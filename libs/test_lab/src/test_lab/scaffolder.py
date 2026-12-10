@@ -3,7 +3,7 @@
 # provides: DataAnalysisRecipeScaffolder class (scaffold, dataset_id, column_slug, field_slugs) — generates a data
 #           analysis recipe ZIP with data analysis recipe fragments (input_fields, a tier file per table and per join) and a master YAML.
 #           joins pre-filled with ingredients: format; 'on': quoted; each tier is its own key, tier1: !include of a file with steps (D-0250).
-# consumes: polars, pathlib, typing, yaml, re, io, zipfile (stdlib/third-party)
+# consumes: polars, pathlib, typing, yaml, re, io, zipfile (stdlib/third-party), libs/utils/src/utils/field_suggest.py
 #           test_lab.bootstrapper (DataAnalysisRecipeBootstrapper, IncludeRef, represent_include)
 # consumed_by: libs/test_lab/tests/test_scaffolder.py, app/modules/test_lab_studio.py
 # @end_deps
@@ -20,7 +20,8 @@ from utils import action_names
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.example_data import EXAMPLE_DATA_SUFFIX, example_data_text
 
-from test_lab.bootstrapper import ENTITY_ID_NAMES, DataAnalysisRecipeBootstrapper, IncludeRef, represent_include
+from utils.field_suggest import infer_fields, sanitize_name
+from test_lab.bootstrapper import DataAnalysisRecipeBootstrapper, IncludeRef, represent_include
 
 
 yaml.add_representer(IncludeRef, represent_include, Dumper=yaml.SafeDumper)
@@ -85,11 +86,11 @@ class DataAnalysisRecipeScaffolder:
 
     def dataset_id(self, tsv_path) -> str:
         """The id this scaffold gives the dataset of a data file: the key of its steps and of its schema."""
-        return self._bs._sanitize_name(Path(tsv_path).stem)
+        return sanitize_name(Path(tsv_path).stem)
 
     def column_slug(self, column: str) -> str:
         """The name this scaffold gives a column of a file: the key of its input field, the name a step uses."""
-        return self._bs._sanitize_name(column)
+        return sanitize_name(column)
 
     def field_slugs(self, tsv_path) -> List[str]:
         """The columns of a data file under the names the scaffolded recipe gives them, in the order of the file."""
@@ -108,16 +109,16 @@ class DataAnalysisRecipeScaffolder:
             dataset_ids.append(dataset_id)
 
             df = pl.read_csv(tsv_p, separator='\t', n_rows=100)
-            fields, pk_candidates = self._infer_fields(df)
+            fields, pk_candidates = infer_fields(df, self._bs.cardinality_threshold)
 
             self._write_fragment(zf, f"{fragments_prefix}/{dataset_id}_input_fields.yaml", fields)
             self._write_wrangling(zf, f"{fragments_prefix}/{dataset_id}_wrangling.yaml",
                                   pk_candidates, steps.get(dataset_id, []))
 
         if metadata_path is not None:
-            meta_id = self._bs._sanitize_name(Path(metadata_path).stem)
+            meta_id = sanitize_name(Path(metadata_path).stem)
             df_meta = pl.read_csv(metadata_path, separator='\t', n_rows=100)
-            meta_fields, meta_pk = self._infer_fields(df_meta)
+            meta_fields, meta_pk = infer_fields(df_meta, self._bs.cardinality_threshold)
             self._write_fragment(zf, f"{fragments_prefix}/{meta_id}_input_fields.yaml", meta_fields)
             self._write_wrangling(zf, f"{fragments_prefix}/{meta_id}_wrangling.yaml", meta_pk, [])
 
@@ -151,22 +152,6 @@ class DataAnalysisRecipeScaffolder:
         if metadata_path is not None:
             listed["metadata_schema"] = self._bs.source_path(metadata_path)
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}{EXAMPLE_DATA_SUFFIX}", example_data_text(data_analysis_recipe_id, listed))
-
-    def _infer_fields(self, df: pl.DataFrame):
-        fields = {}
-        pk_candidates = []
-        for col in df.columns:
-            safe_col = self.column_slug(col)
-            fields[safe_col] = {
-                "type": self._bs._map_dtype(df[col]),
-                "ui_label": col.replace('_', ' ').title(),
-                "original_name": col,
-            }
-            if safe_col in ENTITY_ID_NAMES:
-                fields[safe_col]["is_entity_id"] = True
-            if df[col].n_unique() == len(df):
-                pk_candidates.append(safe_col)
-        return fields, pk_candidates
 
     def _write_fragment(self, zf, arcname: str, content: dict):
         zf.writestr(arcname, yaml.safe_dump(content, sort_keys=False, allow_unicode=True))
@@ -216,7 +201,7 @@ class DataAnalysisRecipeScaffolder:
         }
 
         if metadata_path is not None:
-            meta_id = self._bs._sanitize_name(Path(metadata_path).stem)
+            meta_id = sanitize_name(Path(metadata_path).stem)
             master["metadata_schema"] = self._bs.table_block(
                 data_analysis_recipe_id, meta_id, "Metadata", entity_id=self._bs.declares_entity_id(metadata_path), metadata=True)
 
