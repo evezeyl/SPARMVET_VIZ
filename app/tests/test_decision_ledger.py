@@ -194,9 +194,14 @@ CONFIRMED = re.compile(r"; confirmed by (D-\d{4})$")
 REPLACED = re.compile(r"; replaced by (D-\d{4}) \(recorded by (D-\d{4})\)$")
 MAY_CHANGE = {"taken_by", "status", "relation"}
 
-# Third documented exception (Eve, 2026-12-10, D-1191): commit 79d8620f edited the relation of D-1161 only, to remove the
-# citation of its own number. Pinned to this commit pair, this line and this field; nothing else is allowed.
-RELATION_FIX_ALLOWLIST = {("615211c4", "79d8620f"): {"D-1161": {"relation"}}}
+# Third documented exception (Eve, 2026-12-10, D-1191): the relation of D-1161 lost the citation of its own number (made in
+# commit 79d8620f). The exception is keyed by the change itself (line, field, exact old value, exact new value), not by commits,
+# so it holds between any two versions where exactly this change appears (a branch based before 79d8620f that merges dev too).
+_D1161_REL_HEAD = ("consistent with D-0951 and D-0593 to D-0596: HOME still never changes an id and does no cleaning; ")
+_D1161_REL_TAIL = (" is done by TEST_LAB in a corrected copy of the user's file, shown and counted; HOME only warns "
+                   "(with the same check function); check against D-0996 (trimming stays the recipe's strip)")
+RELATION_FIX_ALLOWLIST = {("D-1161", "relation", _D1161_REL_HEAD + "the cleaning of D-1161" + _D1161_REL_TAIL,
+                           _D1161_REL_HEAD + "the cleaning" + _D1161_REL_TAIL)}
 
 
 def _after(a, b):
@@ -232,7 +237,7 @@ def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
     return versions
 
 
-def check_old_lines_unchanged(path, baseline, allowed=None):
+def check_old_lines_unchanged(path, baseline, allowed=RELATION_FIX_ALLOWLIST):
     """No earlier line changes, with ONE exception (Eve, 2026-11-16, D-0161).
 
     A line that was RELAYED (taken by REVIEW SESSION) may become taken by EVE / DECIDED, or be marked replaced,
@@ -247,7 +252,8 @@ def check_old_lines_unchanged(path, baseline, allowed=None):
         changed = {f for f in dl.FIELDS if new[f] != old[f]}
         if not changed:
             continue
-        if allowed and changed <= allowed.get(number, set()):
+        changed -= {f for f in changed if (number, f, old[f], new[f]) in allowed}
+        if not changed:
             continue
         assert changed <= MAY_CHANGE, "%s changed its field %s" % (number, sorted(changed - MAY_CHANGE))
         assert old["taken_by"] == "REVIEW SESSION" and old["status"] == "RELAYED", "%s was not a relayed line, it may not change" % number
@@ -264,7 +270,7 @@ def check_old_lines_unchanged(path, baseline, allowed=None):
             assert entries[m.group(1)]["status"] == "DECIDED" and _after(number, m.group(1)), "%s: the replacing line is not decided or not later" % number
 
 
-def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimum=3, allowlist=RELATION_FIX_ALLOWLIST):
+def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimum=3):
     """Each pair of versions that follow each other, and the last commit against the working file, obeys the rule of the earlier lines.
 
     Past versions are checked for their decision LINES only (no line removed or changed, numbers continuous, statuses
@@ -275,7 +281,7 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
     assert len(versions) >= minimum
     for (old_label, old_path), (new_label, new_path) in zip(versions, versions[1:]):
         try:
-            check_old_lines_unchanged(new_path, dl.read_ledger(old_path), allowlist.get((old_label, new_label)))
+            check_old_lines_unchanged(new_path, dl.read_ledger(old_path))
         except AssertionError as exc:
             raise AssertionError("%s -> %s: %s" % (old_label, new_label, exc))
         check_numbering(new_path)
@@ -576,26 +582,30 @@ def test_real_ledger_relations_name_numbers_that_exist():
 
 
 def test_the_relation_fix_allowlist_is_narrow(tmp_path):
-    """The exception of D-1191 holds for one pair, one line and one field; any other change still fails."""
+    """The exception of D-1191 is keyed by the change itself: the exact old -> new value of one field of one line; any other change fails."""
     old = _ledger_text([1, 2])
     old = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning of D-0002 is shown")
     fixed = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning is shown")
+    other_new_value = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning is shown, plus more")
     other_field = _set_fields(fixed, "D-0002", decision="another decision")
-    other_line = _set_fields(_set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning is shown"), "D-0001", relation="changed")
-    allow = {("pairold", "pairnew"): {"D-0002": {"relation"}}}
+    other_line = _set_fields(fixed, "D-0001", relation="changed")
+    allow = {("D-0002", "relation", "consistent with D-0001 and the cleaning of D-0002 is shown",
+              "consistent with D-0001 and the cleaning is shown")}
 
-    def run(new_text, label=("pairold", "pairnew"), allowed=allow):
+    def run(new_text, old_text=old, allowed=allow):
         a = tmp_path / "a.md"
         b = tmp_path / "b.md"
-        a.write_text(old, encoding="utf-8")
+        a.write_text(old_text, encoding="utf-8")
         b.write_text(new_text, encoding="utf-8")
-        check_old_lines_unchanged(b, dl.read_ledger(a), allowed.get(label))
+        check_old_lines_unchanged(b, dl.read_ledger(a), allowed)
 
-    run(fixed)  # the one allowed change passes
-    for bad in (other_field, other_line):
+    run(fixed)  # the one allowed change passes, whatever commits lie between the two versions
+    for bad in (other_new_value, other_field, other_line):
         with pytest.raises(AssertionError):
             run(bad)
     with pytest.raises(AssertionError):
-        run(fixed, label=("x", "y"))  # another commit pair is not covered
-    # the real allowlist names exactly one pair, one line, one field
-    assert RELATION_FIX_ALLOWLIST == {("615211c4", "79d8620f"): {"D-1161": {"relation"}}}
+        run(fixed, allowed=set())  # without the allowlist the same change fails
+    # the real allowlist names exactly one change: line D-1161, field relation
+    assert len(RELATION_FIX_ALLOWLIST) == 1
+    ((number, field, old_v, new_v),) = RELATION_FIX_ALLOWLIST
+    assert (number, field) == ("D-1161", "relation") and old_v.replace("the cleaning of D-1161", "the cleaning") == new_v
