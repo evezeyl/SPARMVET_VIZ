@@ -36,7 +36,7 @@ ALLOWED = {
     "libs/utils/src/utils/recipe_factory.py": (1, "writes the author's list of a recipe it builds (a writer, not a reader)"),
     "libs/viz_gallery/src/viz_gallery/example_recipe.py": (1, "reads back the author's list of a gallery example recipe it has just built (a gallery recipe has no audit list)"),
     "libs/utils/src/utils/engine_keys_migration.py": (1, "a migration tool that rewrites old recipe FILES (text): it reads the key of a file as written"),
-    "libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py": (1, "Blueprint's navigator reads the author's tier-1 steps of a join to number them by their place in the FILE; Blueprint shows the original recipe, which has no audit list"),
+    "libs/utils/src/utils/recipe_structure.py": (1, "`_places` numbers the tier-1 steps of a join by their place in the recipe so that a step the graph refuses can be taken out of a COPY; the author's recipe has no audit list here (moved from Blueprint's navigator, BP-S21a)"),
     "app/modules/audit_places.py": (1, "`bake_place_steps` appends the audit steps written at a table or a plot to the author's list of a COPY of the recipe, for the reproducibility part of the export (the recipe alone then builds the audited table); it goes when the export holds the audit recipe (D-0324)"),
     "app/handlers/blueprint_handlers.py": (3, "Blueprint edits the ORIGINAL recipe: it reads the steps of an uploaded fragment and of a tier file, and its writer replaces the author's list and leaves any audit list alone"),
     "app/modules/data_analysis_recipe_validator.py": (5, "reads the steps of an UPLOADED fragment file (an author's file): the checker refuses audit keys there"),

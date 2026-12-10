@@ -8,15 +8,16 @@ Held here:
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_structure_passed_once.py -q
 
 # @deps
-# consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py
+# consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py
 # doc: .claude/knowledge/decision_ledger.md (D-0031)
 # @end_deps
 """
 import pytest
 
-from blueprint_arch import data_analysis_recipe_navigator as navigator
+from utils import recipe_structure as navigator
 from blueprint_arch.data_analysis_recipe_navigator import (
-    build_plot_lineage, build_schema_registry, build_sibling_map, recipe_structure_of_file)
+    build_schema_registry, build_sibling_map)
+from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file
 
 from test_shipped_navigator_on_graph import SHIPPED
 

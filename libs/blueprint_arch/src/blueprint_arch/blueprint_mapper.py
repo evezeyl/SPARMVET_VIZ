@@ -2,7 +2,7 @@
 
 # @deps
 # provides: class:BlueprintMapper, constant:_CY_COLOURS
-# consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
+# consumes: libs/utils/src/utils/recipe_structure.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/handlers/blueprint_handlers.py
 # doc: .claude/rules/rules_ui_dashboard.md
 # @end_deps
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from blueprint_arch.data_analysis_recipe_navigator import recipe_structure
+from utils.recipe_structure import recipe_structure
 
 
 # ── Cytoscape node/edge colours ───────────────────────────────────────────────

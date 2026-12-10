@@ -169,7 +169,7 @@ The old BLUEPRINT files (`app/handlers/blueprint_handlers.py`, `app/modules/wran
 | `app/modules/help_registry.py:52`, `:79` | `blueprint_arch.schema_registry` | S7 |
 | `app/modules/audit_view.py:31` | `blueprint_arch.t3_translator.UntranslatableNode` | S5 |
 | `app/modules/audit_places.py:31` | `blueprint_arch.t3_translator.translate_t3_node` | S5 |
-| `app/handlers/export_handlers.py:1955` | `blueprint_arch.data_analysis_recipe_navigator` (export lineage) | S21a |
+| `app/handlers/export_handlers.py:1955` | `blueprint_arch.data_analysis_recipe_navigator` (export lineage) | S21a (done: the functions are in `utils.recipe_structure`; row gone from the allow-list) |
 
 Uses of the WrangleStudio object handed to HOME (not imports; an `ast` import test cannot see them; S21 checks them by a grep test of the names): `app/handlers/home_theater.py:1527` (`render_ui`), `:2899` (`build_sidebar_ui`), `app/handlers/audit_stack.py:262` (`logic_stack`, a "legacy fallback" when `home_state is None`), `app/src/server.py:202` (`define_server`).
 

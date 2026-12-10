@@ -10,10 +10,8 @@ Run from project root:
 import pytest
 from pathlib import Path
 
-from blueprint_arch.data_analysis_recipe_navigator import (
-    build_plot_lineage,
-    get_plot_ids_in_group,
-)
+from blueprint_arch.data_analysis_recipe_navigator import get_plot_ids_in_group
+from utils.recipe_structure import build_plot_lineage
 
 DATA_ANALYSIS_RECIPE = "testing/recipes/1_test_data_ST22_dummy.yaml"
 

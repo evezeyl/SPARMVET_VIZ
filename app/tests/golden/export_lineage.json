@@ -1,0 +1,3452 @@
+{
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:AMR_phenotype_reference",
+   "DS:PlasmidFinder",
+   "DS:ResFinder",
+   "DS:metadata_schema",
+   "T1:AMR_phenotype_reference",
+   "T1:PlasmidFinder",
+   "T1:PlasmidFinder_with_metadata",
+   "T1:ResFinder",
+   "T1:ResFinder_with_metadata",
+   "T1:metadata_schema",
+   "T2:AMR_phenotype_reference",
+   "T2:PlasmidFinder",
+   "T2:PlasmidFinder_with_metadata",
+   "T2:ResFinder",
+   "T2:ResFinder_with_metadata",
+   "T2:metadata_schema",
+   "T3:multi_resistance_by_country",
+   "T3:multi_resistance_by_source",
+   "T3:plasmid_by_country"
+  ],
+  "plots": {
+   "multi_resistance_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Country",
+     "rel": "",
+     "schema_id": "multi_resistance_by_country",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "multi_resistance_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Source",
+     "rel": "",
+     "schema_id": "multi_resistance_by_source",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "plasmid_by_country": [
+    {
+     "label": "PlasmidFinder",
+     "rel": "",
+     "schema_id": "PlasmidFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "PlasmidFinder / wrangling",
+     "rel": "PlasmidFinder",
+     "schema_id": "PlasmidFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "PlasmidFinder_with_metadata",
+     "rel": "PlasmidFinder_with_metadata",
+     "schema_id": "PlasmidFinder_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Plasmid Prevalence by Country",
+     "rel": "",
+     "schema_id": "plasmid_by_country",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty_no_null_text.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty_no_null_text.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:AMR_phenotype_reference",
+   "DS:PlasmidFinder",
+   "DS:ResFinder",
+   "DS:metadata_schema",
+   "T1:AMR_phenotype_reference",
+   "T1:PlasmidFinder",
+   "T1:PlasmidFinder_with_metadata",
+   "T1:ResFinder",
+   "T1:ResFinder_with_metadata",
+   "T1:metadata_schema",
+   "T2:AMR_phenotype_reference",
+   "T2:PlasmidFinder",
+   "T2:PlasmidFinder_with_metadata",
+   "T2:ResFinder",
+   "T2:ResFinder_with_metadata",
+   "T2:metadata_schema",
+   "T3:multi_resistance_by_country",
+   "T3:multi_resistance_by_source",
+   "T3:plasmid_by_country"
+  ],
+  "plots": {
+   "multi_resistance_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Country",
+     "rel": "",
+     "schema_id": "multi_resistance_by_country",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "multi_resistance_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Source",
+     "rel": "",
+     "schema_id": "multi_resistance_by_source",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "plasmid_by_country": [
+    {
+     "label": "PlasmidFinder",
+     "rel": "",
+     "schema_id": "PlasmidFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "PlasmidFinder / wrangling",
+     "rel": "PlasmidFinder",
+     "schema_id": "PlasmidFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "PlasmidFinder_with_metadata",
+     "rel": "PlasmidFinder_with_metadata",
+     "schema_id": "PlasmidFinder_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Plasmid Prevalence by Country",
+     "rel": "",
+     "schema_id": "plasmid_by_country",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:AMR_phenotype_reference",
+   "DS:PlasmidFinder",
+   "DS:ResFinder",
+   "DS:metadata_schema",
+   "T1:AMR_phenotype_reference",
+   "T1:PlasmidFinder",
+   "T1:PlasmidFinder_with_metadata",
+   "T1:ResFinder",
+   "T1:ResFinder_with_metadata",
+   "T1:metadata_schema",
+   "T2:AMR_phenotype_reference",
+   "T2:PlasmidFinder",
+   "T2:PlasmidFinder_with_metadata",
+   "T2:ResFinder",
+   "T2:ResFinder_with_metadata",
+   "T2:metadata_schema",
+   "T3:multi_resistance_by_country",
+   "T3:multi_resistance_by_source",
+   "T3:plasmid_by_country"
+  ],
+  "plots": {
+   "multi_resistance_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Country",
+     "rel": "",
+     "schema_id": "multi_resistance_by_country",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "multi_resistance_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "ResFinder",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "AMR_phenotype_reference",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "ResFinder_with_metadata",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Source",
+     "rel": "",
+     "schema_id": "multi_resistance_by_source",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "plasmid_by_country": [
+    {
+     "label": "PlasmidFinder",
+     "rel": "",
+     "schema_id": "PlasmidFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "PlasmidFinder / wrangling",
+     "rel": "PlasmidFinder",
+     "schema_id": "PlasmidFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "metadata_schema",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "PlasmidFinder_with_metadata",
+     "rel": "PlasmidFinder_with_metadata",
+     "schema_id": "PlasmidFinder_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Plasmid Prevalence by Country",
+     "rel": "",
+     "schema_id": "plasmid_by_country",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/area_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:area_simple"
+  ],
+  "plots": {
+   "area_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Area Chart",
+     "rel": "",
+     "schema_id": "area_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/bar_grouped/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:bar_grouped"
+  ],
+  "plots": {
+   "bar_grouped": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Grouped Bar Chart",
+     "rel": "",
+     "schema_id": "bar_grouped",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:bar_horizontal"
+  ],
+  "plots": {
+   "bar_horizontal": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Horizontal Bar Chart",
+     "rel": "",
+     "schema_id": "bar_horizontal",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/bar_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:bar_simple"
+  ],
+  "plots": {
+   "bar_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Bar Simple",
+     "rel": "",
+     "schema_id": "bar_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:beeswarm_sina"
+  ],
+  "plots": {
+   "beeswarm_sina": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Beeswarm / Sina Plot",
+     "rel": "",
+     "schema_id": "beeswarm_sina",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:boxplot_faceted"
+  ],
+  "plots": {
+   "boxplot_faceted": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Boxplot Faceted",
+     "rel": "",
+     "schema_id": "boxplot_faceted",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:boxplot_simple"
+  ],
+  "plots": {
+   "boxplot_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Boxplot Simple",
+     "rel": "",
+     "schema_id": "boxplot_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/bubble/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:bubble"
+  ],
+  "plots": {
+   "bubble": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Bubble Chart",
+     "rel": "",
+     "schema_id": "bubble",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/connected_scatter/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:connected_scatter"
+  ],
+  "plots": {
+   "connected_scatter": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Connected Scatter Plot",
+     "rel": "",
+     "schema_id": "connected_scatter",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:density_2d_bin"
+  ],
+  "plots": {
+   "density_2d_bin": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "2D Bin Density",
+     "rel": "",
+     "schema_id": "density_2d_bin",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/density_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:density_simple"
+  ],
+  "plots": {
+   "density_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Density Simple",
+     "rel": "",
+     "schema_id": "density_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/dumbbell/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:dumbbell"
+  ],
+  "plots": {
+   "dumbbell": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Dumbbell Chart",
+     "rel": "",
+     "schema_id": "dumbbell",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/ecdf/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:ecdf"
+  ],
+  "plots": {
+   "ecdf": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "ECDF Plot",
+     "rel": "",
+     "schema_id": "ecdf",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/error_bar/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:error_bar"
+  ],
+  "plots": {
+   "error_bar": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Error Bar / Point Range",
+     "rel": "",
+     "schema_id": "error_bar",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/freqpoly/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:freqpoly"
+  ],
+  "plots": {
+   "freqpoly": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Frequency Polygon",
+     "rel": "",
+     "schema_id": "freqpoly",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:heatmap_correlation"
+  ],
+  "plots": {
+   "heatmap_correlation": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Heatmap Correlation",
+     "rel": "",
+     "schema_id": "heatmap_correlation",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/histogram_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:histogram_simple"
+  ],
+  "plots": {
+   "histogram_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Histogram Simple",
+     "rel": "",
+     "schema_id": "histogram_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/jitter_strip/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:jitter_strip"
+  ],
+  "plots": {
+   "jitter_strip": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Jitter Strip Plot",
+     "rel": "",
+     "schema_id": "jitter_strip",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/line_grouped/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:line_grouped"
+  ],
+  "plots": {
+   "line_grouped": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Line Chart (Grouped)",
+     "rel": "",
+     "schema_id": "line_grouped",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/line_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:line_simple"
+  ],
+  "plots": {
+   "line_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Line Chart (Simple)",
+     "rel": "",
+     "schema_id": "line_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:lollipop_advanced"
+  ],
+  "plots": {
+   "lollipop_advanced": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Lollipop Advanced",
+     "rel": "",
+     "schema_id": "lollipop_advanced",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/point_faceted/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:point_faceted"
+  ],
+  "plots": {
+   "point_faceted": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Point Faceted",
+     "rel": "",
+     "schema_id": "point_faceted",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/point_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:point_simple"
+  ],
+  "plots": {
+   "point_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Point Simple",
+     "rel": "",
+     "schema_id": "point_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/proportion_bar/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:proportion_bar"
+  ],
+  "plots": {
+   "proportion_bar": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Proportion Bar Chart",
+     "rel": "",
+     "schema_id": "proportion_bar",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/qq_plot/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:qq_plot"
+  ],
+  "plots": {
+   "qq_plot": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Q-Q Plot (Quantile-Quantile)",
+     "rel": "",
+     "schema_id": "qq_plot",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:ridgeline_advanced"
+  ],
+  "plots": {
+   "ridgeline_advanced": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Density in Stacked Panels",
+     "rel": "",
+     "schema_id": "ridgeline_advanced",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:scatter_smooth"
+  ],
+  "plots": {
+   "scatter_smooth": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Scatter Plot with Smoother",
+     "rel": "",
+     "schema_id": "scatter_smooth",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/stacked_area/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:stacked_area"
+  ],
+  "plots": {
+   "stacked_area": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Stacked Area Chart",
+     "rel": "",
+     "schema_id": "stacked_area",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/stacked_bar/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:stacked_bar"
+  ],
+  "plots": {
+   "stacked_bar": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Stacked Bar Chart",
+     "rel": "",
+     "schema_id": "stacked_bar",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/step_chart/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:step_chart"
+  ],
+  "plots": {
+   "step_chart": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Step Chart",
+     "rel": "",
+     "schema_id": "step_chart",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/tile_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:tile_simple"
+  ],
+  "plots": {
+   "tile_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Tile Simple",
+     "rel": "",
+     "schema_id": "tile_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:violin_boxplot"
+  ],
+  "plots": {
+   "violin_boxplot": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Violin + Boxplot Overlay",
+     "rel": "",
+     "schema_id": "violin_boxplot",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/violin_faceted/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:violin_faceted"
+  ],
+  "plots": {
+   "violin_faceted": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Violin Faceted",
+     "rel": "",
+     "schema_id": "violin_faceted",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "assets/gallery_data/violin_simple/data_analysis_recipe.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:example",
+   "T1:example",
+   "T2:example",
+   "T3:violin_simple"
+  ],
+  "plots": {
+   "violin_simple": [
+    {
+     "label": "example",
+     "rel": "",
+     "schema_id": "example",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "example / wrangling",
+     "rel": "example",
+     "schema_id": "example",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Violin Simple",
+     "rel": "",
+     "schema_id": "violin_simple",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/1_test_data_ST22_dummy.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/1_test_data_ST22_dummy.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:AMR_phenotype_reference",
+   "DS:APEC_STEC_virulence_genes",
+   "DS:Bracken",
+   "DS:FastP",
+   "DS:MLST",
+   "DS:PlasmidFinder",
+   "DS:QA_aggregated_no_key",
+   "DS:QA_year_types",
+   "DS:Quality_metrics",
+   "DS:Quast",
+   "DS:ResFinder",
+   "DS:Summary",
+   "DS:Summary_quality",
+   "DS:VirulenceFinder",
+   "DS:metadata_schema",
+   "T1:AMR_phenotype_reference",
+   "T1:APEC_STEC_virulence_genes",
+   "T1:AR1_MLST_Serotype_Virulence",
+   "T1:Bracken",
+   "T1:Bracken_with_metadata",
+   "T1:FastP",
+   "T1:FastP_with_metadata",
+   "T1:MLST",
+   "T1:MLST_with_metadata",
+   "T1:PlasmidFinder",
+   "T1:PlasmidFinder_with_metadata",
+   "T1:QA_AMR_per_sample",
+   "T1:QA_L50_integer",
+   "T1:QA_ST_with_NA",
+   "T1:QA_aggregated_no_key",
+   "T1:QA_fanout_exhibit",
+   "T1:QA_population_zscore",
+   "T1:QA_year_types",
+   "T1:QC_Reads_Anchor",
+   "T1:Quality_metrics",
+   "T1:Quast",
+   "T1:Quast_with_metadata",
+   "T1:ResFinder",
+   "T1:ResFinder_with_metadata",
+   "T1:ST22_Anchor",
+   "T1:Summary",
+   "T1:Summary_phenotype_length_fragmentation",
+   "T1:Summary_quality",
+   "T1:VirulenceFinder",
+   "T1:metadata_schema",
+   "T2:AMR_phenotype_reference",
+   "T2:APEC_STEC_virulence_genes",
+   "T2:AR1_MLST_Serotype_Virulence",
+   "T2:Bracken",
+   "T2:Bracken_with_metadata",
+   "T2:FastP",
+   "T2:FastP_with_metadata",
+   "T2:MLST",
+   "T2:MLST_with_metadata",
+   "T2:PlasmidFinder",
+   "T2:PlasmidFinder_with_metadata",
+   "T2:QA_AMR_per_sample",
+   "T2:QA_L50_integer",
+   "T2:QA_ST_with_NA",
+   "T2:QA_aggregated_no_key",
+   "T2:QA_fanout_exhibit",
+   "T2:QA_population_zscore",
+   "T2:QA_year_types",
+   "T2:QC_Reads_Anchor",
+   "T2:Quality_metrics",
+   "T2:Quast",
+   "T2:Quast_with_metadata",
+   "T2:ResFinder",
+   "T2:ResFinder_with_metadata",
+   "T2:ST22_Anchor",
+   "T2:Summary",
+   "T2:Summary_phenotype_length_fragmentation",
+   "T2:Summary_quality",
+   "T2:VirulenceFinder",
+   "T2:metadata_schema",
+   "T3:amr_heatmap",
+   "T3:assembly_quality_dotplot",
+   "T3:miaou",
+   "T3:mlst_bar",
+   "T3:multi_resistance_by_country",
+   "T3:multi_resistance_by_source",
+   "T3:phenotype_genome_length_fragmentation",
+   "T3:plasmid_by_country",
+   "T3:qa_aggregated_no_key",
+   "T3:qa_amr_genes_per_sample",
+   "T3:qa_facet_by_mapping",
+   "T3:qa_fanout_rows_per_sample",
+   "T3:qa_l50_integer",
+   "T3:qa_population_zscore",
+   "T3:qa_sequence_type_missing",
+   "T3:qa_year_label",
+   "T3:qc_reads_horizontal_barplot",
+   "T3:virulence_bar",
+   "T3:virulence_variants",
+   "T3:year_distribution"
+  ],
+  "plots": {
+   "amr_heatmap": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR Heatmap",
+     "rel": "",
+     "schema_id": "amr_heatmap",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ],
+   "assembly_quality_dotplot": [
+    {
+     "label": "Quast",
+     "rel": "",
+     "schema_id": "Quast",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Quast / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+     "schema_id": "Quast",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "Quast_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml",
+     "schema_id": "Quast_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Assembly Quality Dotplot",
+     "rel": "",
+     "schema_id": "assembly_quality_dotplot",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "miaou": [
+    {
+     "label": "Quast",
+     "rel": "",
+     "schema_id": "Quast",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Quast / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+     "schema_id": "Quast",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "Quast_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_Metadata_wrangling.yaml",
+     "schema_id": "Quast_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Miaou \ud83d\udc08",
+     "rel": "",
+     "schema_id": "miaou",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "mlst_bar": [
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "MLST_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier1.yaml",
+     "schema_id": "MLST_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "MLST Bar",
+     "rel": "",
+     "schema_id": "mlst_bar",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "multi_resistance_by_country": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Country",
+     "rel": "",
+     "schema_id": "multi_resistance_by_country",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "multi_resistance_by_source": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "AMR_phenotype_reference",
+     "rel": "",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "AMR_phenotype_reference / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/AMR_phenotype_reference_wrangling.yaml",
+     "schema_id": "AMR_phenotype_reference",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_Metadata_wrangling.yaml",
+     "schema_id": "ResFinder_with_metadata",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Multi-Resistance by Source",
+     "rel": "",
+     "schema_id": "multi_resistance_by_source",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "phenotype_genome_length_fragmentation": [
+    {
+     "label": "Summary",
+     "rel": "",
+     "schema_id": "Summary",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Summary / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Summary_wrangling.yaml",
+     "schema_id": "Summary",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Summary_quality",
+     "rel": "",
+     "schema_id": "Summary_quality",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "Summary_quality / wrangling",
+     "rel": "Summary_quality",
+     "schema_id": "Summary_quality",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "Summary_phenotype_length_fragmentation",
+     "rel": "1_test_data_ST22_dummy/assembly/Summary_phenotype_length_fragmentation_assembly.yaml",
+     "schema_id": "Summary_phenotype_length_fragmentation",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Phenotype Genome Length Fragmentation",
+     "rel": "",
+     "schema_id": "phenotype_genome_length_fragmentation",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "plasmid_by_country": [
+    {
+     "label": "PlasmidFinder",
+     "rel": "",
+     "schema_id": "PlasmidFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "PlasmidFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/PlasmidFinder_wrangling_tier1.yaml",
+     "schema_id": "PlasmidFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "PlasmidFinder_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/PlasmidFinder_Metadata_wrangling.yaml",
+     "schema_id": "PlasmidFinder_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Plasmid Prevalence by Country",
+     "rel": "",
+     "schema_id": "plasmid_by_country",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_aggregated_no_key": [
+    {
+     "label": "QA_aggregated_no_key",
+     "rel": "",
+     "schema_id": "QA_aggregated_no_key",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "QA_aggregated_no_key / wrangling (tier 1; tier 2 only where QA_aggregated_no_key is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_aggregated_no_key_tier1.yaml",
+     "schema_id": "QA_aggregated_no_key",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA Aggregated No Key",
+     "rel": "",
+     "schema_id": "qa_aggregated_no_key",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_amr_genes_per_sample": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_AMR_per_sample",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_AMR_per_sample_tier1.yaml",
+     "schema_id": "QA_AMR_per_sample",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "QA AMR Genes Per Sample",
+     "rel": "",
+     "schema_id": "qa_amr_genes_per_sample",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_facet_by_mapping": [
+    {
+     "label": "QA_year_types",
+     "rel": "",
+     "schema_id": "QA_year_types",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "QA_year_types / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_year_types.yaml",
+     "schema_id": "QA_year_types",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA Facet By Mapping",
+     "rel": "",
+     "schema_id": "qa_facet_by_mapping",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_fanout_rows_per_sample": [
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "VirulenceFinder",
+     "rel": "",
+     "schema_id": "VirulenceFinder",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "VirulenceFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+     "schema_id": "VirulenceFinder",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_fanout_exhibit",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_fanout_exhibit_tier1.yaml",
+     "schema_id": "QA_fanout_exhibit",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "QA Fanout Rows Per Sample",
+     "rel": "",
+     "schema_id": "qa_fanout_rows_per_sample",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_l50_integer": [
+    {
+     "label": "Quast",
+     "rel": "",
+     "schema_id": "Quast",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Quast / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+     "schema_id": "Quast",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_L50_integer",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_L50_integer.yaml",
+     "schema_id": "QA_L50_integer",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "QA L50 Integer",
+     "rel": "",
+     "schema_id": "qa_l50_integer",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_population_zscore": [
+    {
+     "label": "Quast",
+     "rel": "",
+     "schema_id": "Quast",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Quast / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+     "schema_id": "Quast",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_population_zscore",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_population_zscore_tier1.yaml",
+     "schema_id": "QA_population_zscore",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "QA Population Zscore",
+     "rel": "",
+     "schema_id": "qa_population_zscore",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_sequence_type_missing": [
+    {
+     "label": "Summary_quality",
+     "rel": "",
+     "schema_id": "Summary_quality",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Summary_quality / wrangling",
+     "rel": "Summary_quality",
+     "schema_id": "Summary_quality",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA_ST_with_NA",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_ST_with_NA.yaml",
+     "schema_id": "QA_ST_with_NA",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "QA Sequence Type Missing",
+     "rel": "",
+     "schema_id": "qa_sequence_type_missing",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ],
+   "qa_year_label": [
+    {
+     "label": "QA_year_types",
+     "rel": "",
+     "schema_id": "QA_year_types",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "QA_year_types / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/QA_year_types.yaml",
+     "schema_id": "QA_year_types",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "QA Year Label",
+     "rel": "",
+     "schema_id": "qa_year_label",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ],
+   "qc_reads_horizontal_barplot": [
+    {
+     "label": "FastP",
+     "rel": "",
+     "schema_id": "FastP",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "FastP / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+     "schema_id": "FastP",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Quast",
+     "rel": "",
+     "schema_id": "Quast",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "Quast / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Quast_wrangling.yaml",
+     "schema_id": "Quast",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "Bracken",
+     "rel": "",
+     "schema_id": "Bracken",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "Bracken / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/Bracken_wrangling.yaml",
+     "schema_id": "Bracken",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 7,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "QC_Reads_Anchor",
+     "rel": "1_test_data_ST22_dummy/wrangling/QC_Reads_Anchor_wrangling.yaml",
+     "schema_id": "QC_Reads_Anchor",
+     "step": 9,
+     "type": "join"
+    },
+    {
+     "label": "QC Reads Horizontal Barplot",
+     "rel": "",
+     "schema_id": "qc_reads_horizontal_barplot",
+     "step": 10,
+     "type": "plot_spec"
+    }
+   ],
+   "virulence_bar": [
+    {
+     "label": "FastP",
+     "rel": "",
+     "schema_id": "FastP",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "FastP / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+     "schema_id": "FastP",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 7,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "VirulenceFinder",
+     "rel": "",
+     "schema_id": "VirulenceFinder",
+     "step": 9,
+     "type": "data_source"
+    },
+    {
+     "label": "VirulenceFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+     "schema_id": "VirulenceFinder",
+     "step": 10,
+     "type": "wrangling"
+    },
+    {
+     "label": "APEC_STEC_virulence_genes",
+     "rel": "",
+     "schema_id": "APEC_STEC_virulence_genes",
+     "step": 11,
+     "type": "data_source"
+    },
+    {
+     "label": "APEC_STEC_virulence_genes / wrangling",
+     "rel": "APEC_STEC_virulence_genes",
+     "schema_id": "APEC_STEC_virulence_genes",
+     "step": 12,
+     "type": "wrangling"
+    },
+    {
+     "label": "ST22_Anchor",
+     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml",
+     "schema_id": "ST22_Anchor",
+     "step": 13,
+     "type": "join"
+    },
+    {
+     "label": "Virulence Bar",
+     "rel": "",
+     "schema_id": "virulence_bar",
+     "step": 14,
+     "type": "plot_spec"
+    }
+   ],
+   "virulence_variants": [
+    {
+     "label": "FastP",
+     "rel": "",
+     "schema_id": "FastP",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "FastP / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/FastP_wrangling.yaml",
+     "schema_id": "FastP",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "ResFinder",
+     "rel": "",
+     "schema_id": "ResFinder",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "ResFinder / wrangling (tier 1; tier 2 only where ResFinder is plotted directly)",
+     "rel": "1_test_data_ST22_dummy/wrangling/ResFinder_wrangling_tier1.yaml",
+     "schema_id": "ResFinder",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 7,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 8,
+     "type": "wrangling"
+    },
+    {
+     "label": "VirulenceFinder",
+     "rel": "",
+     "schema_id": "VirulenceFinder",
+     "step": 9,
+     "type": "data_source"
+    },
+    {
+     "label": "VirulenceFinder / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/VirulenceFinder_wrangling.yaml",
+     "schema_id": "VirulenceFinder",
+     "step": 10,
+     "type": "wrangling"
+    },
+    {
+     "label": "APEC_STEC_virulence_genes",
+     "rel": "",
+     "schema_id": "APEC_STEC_virulence_genes",
+     "step": 11,
+     "type": "data_source"
+    },
+    {
+     "label": "APEC_STEC_virulence_genes / wrangling",
+     "rel": "APEC_STEC_virulence_genes",
+     "schema_id": "APEC_STEC_virulence_genes",
+     "step": 12,
+     "type": "wrangling"
+    },
+    {
+     "label": "ST22_Anchor",
+     "rel": "1_test_data_ST22_dummy/wrangling/ST22_Anchor_wrangling_tier1.yaml",
+     "schema_id": "ST22_Anchor",
+     "step": 13,
+     "type": "join"
+    },
+    {
+     "label": "Virulence Variants",
+     "rel": "",
+     "schema_id": "virulence_variants",
+     "step": 14,
+     "type": "plot_spec"
+    }
+   ],
+   "year_distribution": [
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/metadata_schema_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "MLST_with_metadata",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_Metadata_wrangling_tier1.yaml",
+     "schema_id": "MLST_with_metadata",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Year Distribution",
+     "rel": "",
+     "schema_id": "year_distribution",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/3_test_no_joins.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/3_test_no_joins.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:MLST",
+   "T1:MLST",
+   "T2:MLST",
+   "T3:sequence_type_counts"
+  ],
+  "plots": {
+   "sequence_type_counts": [
+    {
+     "label": "MLST",
+     "rel": "",
+     "schema_id": "MLST",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "MLST / wrangling",
+     "rel": "1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml",
+     "schema_id": "MLST",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Sequence Type Counts",
+     "rel": "",
+     "schema_id": "sequence_type_counts",
+     "step": 3,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/cgmlst_hamming.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:additional_information",
+   "DS:hamming",
+   "T1:additional_information",
+   "T1:hamming",
+   "T1:pairs",
+   "T1:typing_qc",
+   "T2:additional_information",
+   "T2:hamming",
+   "T2:pairs",
+   "T2:typing_qc",
+   "T3:hamming_scatter",
+   "T3:missing_alleles_categories",
+   "T3:pct_typed"
+  ],
+  "plots": {
+   "hamming_scatter": [
+    {
+     "label": "hamming",
+     "rel": "",
+     "schema_id": "hamming",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "hamming / wrangling",
+     "rel": "hamming",
+     "schema_id": "hamming",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "additional_information",
+     "rel": "",
+     "schema_id": "additional_information",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "additional_information / wrangling",
+     "rel": "additional_information",
+     "schema_id": "additional_information",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "pairs",
+     "rel": "pairs",
+     "schema_id": "pairs",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Hamming distances",
+     "rel": "",
+     "schema_id": "hamming_scatter",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "missing_alleles_categories": [
+    {
+     "label": "hamming",
+     "rel": "",
+     "schema_id": "hamming",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "hamming / wrangling",
+     "rel": "hamming",
+     "schema_id": "hamming",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "additional_information",
+     "rel": "",
+     "schema_id": "additional_information",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "additional_information / wrangling",
+     "rel": "additional_information",
+     "schema_id": "additional_information",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "typing_qc",
+     "rel": "typing_qc",
+     "schema_id": "typing_qc",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Isolates with missing alleles",
+     "rel": "",
+     "schema_id": "missing_alleles_categories",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ],
+   "pct_typed": [
+    {
+     "label": "hamming",
+     "rel": "",
+     "schema_id": "hamming",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "hamming / wrangling",
+     "rel": "hamming",
+     "schema_id": "hamming",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "additional_information",
+     "rel": "",
+     "schema_id": "additional_information",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "additional_information / wrangling",
+     "rel": "additional_information",
+     "schema_id": "additional_information",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "typing_qc",
+     "rel": "typing_qc",
+     "schema_id": "typing_qc",
+     "step": 5,
+     "type": "join"
+    },
+    {
+     "label": "Percent of alleles typed per isolate",
+     "rel": "",
+     "schema_id": "pct_typed",
+     "step": 6,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/figshare_integration.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/figshare_integration.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:fg_genotypes",
+   "DS:fg_phenotypes",
+   "DS:metadata_schema",
+   "T1:fg_genotypes",
+   "T1:fg_phenotypes",
+   "T1:figshare_triple_join",
+   "T1:metadata_schema",
+   "T2:fg_genotypes",
+   "T2:fg_phenotypes",
+   "T2:figshare_triple_join",
+   "T2:metadata_schema",
+   "T3:plot_a_phenotype_bar",
+   "T3:plot_b_genotype_bar",
+   "T3:plot_c_resistance_class"
+  ],
+  "plots": {
+   "plot_a_phenotype_bar": [
+    {
+     "label": "fg_phenotypes",
+     "rel": "",
+     "schema_id": "fg_phenotypes",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "schema_id": "fg_phenotypes",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "fg_genotypes",
+     "rel": "",
+     "schema_id": "fg_genotypes",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_genotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+     "schema_id": "fg_genotypes",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "figshare_triple_join",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+     "schema_id": "figshare_triple_join",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Plot A Phenotype Bar",
+     "rel": "",
+     "schema_id": "plot_a_phenotype_bar",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "plot_b_genotype_bar": [
+    {
+     "label": "fg_phenotypes",
+     "rel": "",
+     "schema_id": "fg_phenotypes",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "schema_id": "fg_phenotypes",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "fg_genotypes",
+     "rel": "",
+     "schema_id": "fg_genotypes",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_genotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+     "schema_id": "fg_genotypes",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "figshare_triple_join",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+     "schema_id": "figshare_triple_join",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Plot B Genotype Bar",
+     "rel": "",
+     "schema_id": "plot_b_genotype_bar",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ],
+   "plot_c_resistance_class": [
+    {
+     "label": "fg_phenotypes",
+     "rel": "",
+     "schema_id": "fg_phenotypes",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_phenotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_phenotypes_wrangling.yaml",
+     "schema_id": "fg_phenotypes",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "fg_genotypes",
+     "rel": "",
+     "schema_id": "fg_genotypes",
+     "step": 3,
+     "type": "data_source"
+    },
+    {
+     "label": "fg_genotypes / wrangling",
+     "rel": "figshare_integration/wrangling/fg_genotypes_wrangling.yaml",
+     "schema_id": "fg_genotypes",
+     "step": 4,
+     "type": "wrangling"
+    },
+    {
+     "label": "metadata_schema",
+     "rel": "",
+     "schema_id": "metadata_schema",
+     "step": 5,
+     "type": "data_source"
+    },
+    {
+     "label": "metadata_schema / wrangling",
+     "rel": "figshare_integration/wrangling/fg_metadata_wrangling.yaml",
+     "schema_id": "metadata_schema",
+     "step": 6,
+     "type": "wrangling"
+    },
+    {
+     "label": "figshare_triple_join",
+     "rel": "figshare_integration/wrangling/figshare_triple_join_steps.yaml",
+     "schema_id": "figshare_triple_join",
+     "step": 7,
+     "type": "join"
+    },
+    {
+     "label": "Plot C Resistance Class",
+     "rel": "",
+     "schema_id": "plot_c_resistance_class",
+     "step": 8,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/retest/retest_bad_select_column.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/retest/retest_bad_select_column.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:Genes",
+   "T1:Genes",
+   "T1:Genes_joined",
+   "T2:Genes",
+   "T2:Genes_joined",
+   "T3:bad_select_genes_bar"
+  ],
+  "plots": {
+   "bad_select_genes_bar": [
+    {
+     "label": "Genes",
+     "rel": "",
+     "schema_id": "Genes",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Genes / wrangling",
+     "rel": "Genes",
+     "schema_id": "Genes",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Genes_joined",
+     "rel": "Genes_joined",
+     "schema_id": "Genes_joined",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Genes",
+     "rel": "",
+     "schema_id": "bad_select_genes_bar",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/retest/retest_broken_header.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/retest/retest_broken_header.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:Genes",
+   "T1:Genes",
+   "T1:Genes_joined",
+   "T2:Genes",
+   "T2:Genes_joined",
+   "T3:broken_header_genes_bar"
+  ],
+  "plots": {
+   "broken_header_genes_bar": [
+    {
+     "label": "Genes",
+     "rel": "",
+     "schema_id": "Genes",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Genes / wrangling",
+     "rel": "Genes",
+     "schema_id": "Genes",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Genes_joined",
+     "rel": "Genes_joined",
+     "schema_id": "Genes_joined",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Genes",
+     "rel": "",
+     "schema_id": "broken_header_genes_bar",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/retest/retest_tier2.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/retest/retest_tier2.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:Samples",
+   "T1:All_samples",
+   "T1:Result",
+   "T1:Samples",
+   "T2:All_samples",
+   "T2:Result",
+   "T2:Samples",
+   "T3:samples_per_year",
+   "T3:value_by_group"
+  ],
+  "plots": {
+   "samples_per_year": [
+    {
+     "label": "Samples",
+     "rel": "",
+     "schema_id": "Samples",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Samples / wrangling",
+     "rel": "Samples",
+     "schema_id": "Samples",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "All_samples",
+     "rel": "All_samples",
+     "schema_id": "All_samples",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Samples per year (join without tier2)",
+     "rel": "",
+     "schema_id": "samples_per_year",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ],
+   "value_by_group": [
+    {
+     "label": "Samples",
+     "rel": "",
+     "schema_id": "Samples",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Samples / wrangling",
+     "rel": "Samples",
+     "schema_id": "Samples",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Result",
+     "rel": "Result",
+     "schema_id": "Result",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Value by group (join with a tier2 step)",
+     "rel": "",
+     "schema_id": "value_by_group",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/retest/retest_top_n_other.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/retest/retest_top_n_other.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:Variants",
+   "T1:Variants",
+   "T1:Variants_joined",
+   "T2:Variants",
+   "T2:Variants_joined",
+   "T3:variants_bar"
+  ],
+  "plots": {
+   "variants_bar": [
+    {
+     "label": "Variants",
+     "rel": "",
+     "schema_id": "Variants",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Variants / wrangling",
+     "rel": "Variants",
+     "schema_id": "Variants",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Variants_joined",
+     "rel": "Variants_joined",
+     "schema_id": "Variants_joined",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Rows per grouped variant",
+     "rel": "",
+     "schema_id": "variants_bar",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ },
+ "testing/recipes/stress_test_master.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
+ "testing/recipes/stress_test_master.yaml": {
+  "left_out": [],
+  "nodes": [
+   "DS:Stress_Source",
+   "T1:Master_Collection",
+   "T1:Stress_Source",
+   "T2:Master_Collection",
+   "T2:Stress_Source",
+   "T3:stress_species_amr"
+  ],
+  "plots": {
+   "stress_species_amr": [
+    {
+     "label": "Stress_Source",
+     "rel": "",
+     "schema_id": "Stress_Source",
+     "step": 1,
+     "type": "data_source"
+    },
+    {
+     "label": "Stress_Source / wrangling",
+     "rel": "stress_test_master/wrangling/Stress_Source_wrangling.yaml",
+     "schema_id": "Stress_Source",
+     "step": 2,
+     "type": "wrangling"
+    },
+    {
+     "label": "Master_Collection",
+     "rel": "stress_test_master/wrangling/Master_Collection_steps.yaml",
+     "schema_id": "Master_Collection",
+     "step": 3,
+     "type": "join"
+    },
+    {
+     "label": "Species x AMR Distribution",
+     "rel": "",
+     "schema_id": "stress_species_amr",
+     "step": 4,
+     "type": "plot_spec"
+    }
+   ]
+  }
+ }
+}
