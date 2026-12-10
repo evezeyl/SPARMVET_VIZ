@@ -45,32 +45,54 @@ No open question in this section today. Item 39 is answered (2026-12-02); see th
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. About the BLUEPRINT user space. Three open questions (items 87 to 89). Answer them one at a time. Their design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`, section 11.
+About the BLUEPRINT user space. No open question in this section today. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
 
-**87. Export of a recipe from BLUEPRINT to HOME.** When a recipe is ready, how does it go to HOME? The user moves it by hand (D-1134). The options:
-- (a) The export is made only when HOME would open the recipe. Unfinished work is kept and shared as a session export. Recommended: building is never blocked, and the hand-over is always safe (D-1025 says "after validation").
-- (b) The export is always possible. The problems are listed and the user confirms.
-
-Also, three smaller points:
-- (c) The exported file gets a dated name, `<id>_YYYY-MM-DD` (D-0393). Recommended, yes. It changes the recipe id, because the id is the file name; the new name is shown before the export.
-- (d) The example-data file and the data copies go with the recipe only when the user ticks it. The paths written in them are for the folder the user says HOME will read from. Recommended.
-- (e) When the user names a folder, BLUEPRINT checks the exported id against the recipes in that folder, because two recipes may not share an id in the folders the app reads (D-0914). It warns with the name of the file that clashes. Recommended. BLUEPRINT never reads HOME's folder by itself (D-1133).
-
-**88. The Claude helper in BLUEPRINT.** The helper sends text to the Claude service. Three choices:
-- (a) What leaves the machine: the recipe text, the check problems, and the column names and types (recommended). Or also a summary of the values (counts, ranges). Or also rows. In every case the user sees exactly what is sent.
-- (b) May the `anthropic` Python package be added as a dependency of `blueprint_arch`? Recommended, yes. The other way is plain web calls written by us.
-- (c) The helper needs a clean, known setup (D-1138). The command-line tool normally also reads the user's own instructions files and runs their hooks. Two ways to turn that off:
-  - (a) Turn off the instructions files and hooks. Verified. The user's own login still works. Whether it also stops the memory of the user's sessions is not yet proven (a test is planned). Recommended.
-  - (b) Use an API key only, never the login. Then the command-line tool and the web service need the same key. A user without an API key has no Claude panel.
-
-Note: the instructions of the helper are being made shorter and clearer (D-1141). The cost per question should drop from about 16,000 tokens.
-
-**89. Where BLUEPRINT keeps its work (sessions and drafts).** Recommended (D-0885, D-1025): each BLUEPRINT work is a session in `SPARMVET-VIZ_APP/blueprint/sessions/<session id>/`. Each change is written at once. The imported original is never written. Sessions are listed by name and by the day of the last change, and only the user deletes them. Drafts of the old folder `blueprint_drafts` are not read; the user is told once that they stay on disk until deleted by hand. The other option: an explicit Save inside the session as well (a second state to keep in step with the journal).
-Also recommended (D-0847): the app refuses to start when the BLUEPRINT folder sits inside the folder HOME reads recipes from, with one plain line. An import may copy from any file the user names. Files that the recipe includes must stay inside that recipe's project folder; if not, the user is told (6.3 of the design).
 
 ## 6. TEST_LAB
 
-About the TEST_LAB user space. No open question in this section today.
+About the TEST_LAB user space. The study is in `tmpAI/panel/testlab_study/` (round 1: the scientist, the architect, the user and an independent review). TEST_LAB exists only in the developer and qa deployments (`test_lab_enabled`); no other user sees it. Seven items are open: 90 to 96. Item 90 is the first to answer.
+
+**90. May the wrong results be fixed now, as bug fixes?** (Answer this first.)
+- What is chosen: whether the faults that give wrong output are fixed now, while the rest of TEST_LAB waits for BLUEPRINT (D-1133, D-0896).
+- Why it matters: the faults were run, not only read. An id with leading zeros is lost: `001` is refused by the scaffold, and `010` becomes `0`. A text value late in a file (`NA` at row 116, `>32` at row 151) makes the scaffold crash. The example-data file holds `/tmp/...` paths that the app refuses. The 198 tests pass anyway, because no test has numeric ids or more than 100 rows.
+- Options: (a) fix only these faults now, with one slice of failing tests first; the rest waits. (b) Wait: all TEST_LAB work waits for BLUEPRINT, the faults stay in the developer and qa deployments.
+- Recommendation: (a). The fixes add no design; they stop wrong output in code that is already built.
+
+**91. Id matching: one global text step, or one step per id?**
+- What is chosen: how a reconciliation writes its fix. Today one step is written for all ids (`_` to `-`).
+- Why it matters: `EC_01` becomes `EC-01` and no longer joins, so a sample vanishes. In `001, 002, 010, 123` the step `^.{2}` gives `1, 2, 0, 3`: `010` and `123` are lost or wrong. The screen showed them as matches.
+- Options: (a) one step per id, checked on the real ids before it is written; refuse when a shown match would be lost. (b) Keep one global step and show the counts before and after; the user accepts it.
+- Recommendation: (a).
+
+**92. Similar ids: accept pair by pair, or by a threshold?**
+- What is chosen: whether guessed matches are used, and how.
+- Why it matters: the threshold starts at 0.7. `Ecoli_2023_001` and `Ecoli_2023_010` score 0.93; `S10` and `S100` score 0.86. They are different samples. The guesses are saved in a file, but the scaffold never applies them, so the saved file and the recipe disagree without a word.
+- Options: (a) each pair offered and accepted by the user, none by default. (b) Keep the threshold. (c) No guessing at all.
+- Recommendation: (a).
+
+**93. Does the scaffold move into BLUEPRINT?**
+- What is chosen: where the one scaffold (the step that makes a first recipe from data files) lives.
+- Why it matters: there are four type checks, and the same file can give different recipes. The reader of the bootstrapper looks at 100 rows, the script at the whole file. The script refuses the id `001` (E03); the panel accepts it.
+- Options: (a) one scaffold core in `libs/utils`, used by the TEST_LAB panel now and by BLUEPRINT later; the two old scripts are retired. (b) Keep both. (c) Nothing in TEST_LAB until BLUEPRINT has it.
+- Recommendation: (a).
+
+**94. Join key and join kind: always asked, never filled in?**
+- What is chosen: whether the user picks the join key and the join kind, or the tool does.
+- Why it matters: today the key is filled in as `sample_id` and every join is an inner join. Rows whose id is missing in one file are dropped, and nothing says how many.
+- Options: (a) the user picks both, nothing is defaulted, and the screen shows the rows kept and removed before the join runs. (b) Keep the default and show only the count.
+- Recommendation: (a).
+
+**95. Where do the example-data paths point?**
+- What is chosen: the base folder of the paths in `<id>.data.yaml`.
+- Why it matters: the paths are written for the project root, but BLUEPRINT would read them from the recipe's own folder. The same text then names different files. The generated header also says "project root", which is wrong for a moved folder.
+- Options: (a) paths relative to the recipe's own folder, and the reader is told to use that folder. (b) Project-root paths, as HOME reads them today.
+- Recommendation: (a), so that the recipe folder can be moved as one piece.
+
+**96. Anonymiser and synthetic data: now, or later?**
+- What is chosen: whether these two tools are fixed now or deferred.
+- Why it matters: the anonymiser gives `S1` and `S1 ` two codes, and codes depend on row order (the same file in another order gets swapped codes). Its hash is unsalted, so known public ids can be found again by trial. The synthetic tool has no seed in the screen, draws sequence types from 11 to 131 (not all exist), and tests types only, not science.
+- Options: (a) defer both; label the synthetic output "tests types only" now, and show and save its seed. (b) Fix both now. (c) Leave as is.
+- Recommendation: (a).
 
 ## 7. Other (records, documents, process)
 
@@ -118,6 +140,9 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 89: BLUEPRINT sessions as in HOME, separate folder: D-1144; branching and the lineage map: D-1145.
+- 88: the Claude helper: recipe sent, data only on request; key kept safely; on/off; API and login with a toggle: D-1143.
+- 87: export only when it passes the check; dated name; example-data file; id clash warning: D-1142.
 - 86: Opus for the panel, then a review on Sonnet: D-1132.
 - 75: question 4 (publish to ghcr.io too, or by hand only) answered: D-1079 (Docker Hub and ghcr.io), D-1080. Your push to Docker Hub is still a to-do on your machine.
 - 76: D-1088, confirmed by D-1121.
@@ -219,6 +244,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 ## Counts
 
 2026-12-10 (scribe): item 86 is answered (D-1132). New items 87 to 89 (section 5 BLUEPRINT, from the study round 2, design.md section 11 Q4 to Q6). Open: 87, 88, 89.
+2026-12-10 (scribe): new items 90 to 96 added in section 6 TEST_LAB (from `tmpAI/panel/testlab_study/`, review_sonnet.md section 5). Open: 87, 88, 89 (BLUEPRINT) and 90 to 96 (TEST_LAB).
+2026-12-10 (scribe): 87 to 89 answered as D-1142 to D-1145 (section 5 BLUEPRINT now holds no item). Open: 90 to 96 (TEST_LAB, section 6 untouched).
 2026-12-10: items 75 to 84 answered (D-1079 to D-1099, refined by D-1100 and D-1118; 76 confirmed by D-1121) and moved to the answered index; sections 1 and 7 cleared of them. New item 86 (BLUEPRINT-TESTLAB-STUDY-1 panel model) added in section 1. Open: 86 only.
 2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
 2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
