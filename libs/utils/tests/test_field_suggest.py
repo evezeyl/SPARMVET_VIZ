@@ -83,3 +83,20 @@ def test_the_not_imported_line_follows_the_ingestions_rule():
     assert fs.not_imported_sentence([]) == ""
     assert fs.not_imported_sentence(["c"]) == "1 column of the file is not imported: c."
     assert fs.not_imported_sentence(["c", "d", "e"]) == "3 columns of the file are not imported: c, d, e."
+
+
+LEADING = Path(__file__).parent / "data" / "leading_zeros.tsv"
+
+
+def test_a_column_that_keeps_leading_zeros_is_suggested_as_text_D1188():
+    fields, _ = fs.suggest_input_fields(LEADING)
+    assert fields["sample_id"]["type"] in ("String", "Categorical")      # "007", not 7
+    assert fields["zip"]["type"] in ("String", "Categorical")
+    assert fields["count"]["type"] == "Int64"                           # no leading zero: still a number
+    assert fields["level"]["type"] == "Int64"                           # "0" alone is a number
+    assert fields["weight"]["type"] == "Float64"                        # "0.5" is a number
+
+
+@pytest.mark.parametrize("value, keeps", [("007", True), ("0123", True), ("0", False), ("10", False), ("0.5", False), ("", False)])
+def test_what_counts_as_a_leading_zero(value, keeps):
+    assert fs.keeps_leading_zero(pl.Series([value, "5"], dtype=pl.String)) is keeps

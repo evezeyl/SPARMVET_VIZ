@@ -149,3 +149,15 @@ def test_deleting_a_field_that_the_recipe_uses_is_not_blocked_the_checker_report
     Journal(tmp_path, tmp_path / "j").commit(change)                       # not blocked
     after = {(p.code, p.path) for p in check_recipe_file(recipe).problems}
     assert after - before                                                  # the checker names what the deletion broke
+
+
+def test_a_leading_zero_field_is_prefilled_as_text_and_the_maker_can_change_it_D1188(tmp_path):
+    recipe, _ = make(tmp_path, EMPTY)
+    data = tmp_path / "z.tsv"
+    data.write_text("Sample ID\tn\n007\t1\n008\t2\n")
+    journal = Journal(recipe.parent, tmp_path / "j")
+    journal.commit(change_for(recipe, prefill_input_fields(recipe, TABLE, data)))
+    fields = yaml.safe_load(read(recipe))["data_schemas"]["T"]["input_fields"]
+    assert fields["sample_id"]["type"] in ("String", "Categorical") and fields["n"]["type"] == "Int64"
+    journal.commit(change_for(recipe, set_field_type(TABLE, "sample_id", "Int64")))
+    assert yaml.safe_load(read(recipe))["data_schemas"]["T"]["input_fields"]["sample_id"]["type"] == "Int64"

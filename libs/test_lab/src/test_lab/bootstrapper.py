@@ -12,7 +12,7 @@ import yaml
 import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
-from utils.field_suggest import ENTITY_ID_NAMES, SAMPLE_ROWS, infer_fields, sanitize_name
+from utils.field_suggest import ENTITY_ID_NAMES, infer_fields, read_sample, sanitize_name
 from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_check import spec as recipe_spec
 
@@ -51,7 +51,7 @@ class DataAnalysisRecipeBootstrapper:
         The names are `<table_id>_input_fields.yaml` and `<table_id>_wrangling.yaml`. Returns the candidate-key hint line
         (empty when no column is unique), which the tier file starts with as a comment.
         """
-        df = pl.read_csv(tsv_path, separator='\t', n_rows=SAMPLE_ROWS)
+        df = read_sample(tsv_path)
         fields, pk_candidates = infer_fields(df, self.cardinality_threshold)
 
         with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w') as f:
