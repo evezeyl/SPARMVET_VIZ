@@ -54,69 +54,18 @@ Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BL
 
 ## 6. TEST_LAB
 
-The TEST_LAB design is `tmpAI/panel/testlab_study/round4/design.md` (revision 2, reviewed on Sonnet). The questions below are its section 16 (design Q1 to Q7); the design's own number is in brackets.
+The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/design.md` (its revision 3 is task TESTLAB-DESIGN-REV3 in `tasks.md`). The questions of its section 16 (design Q1 to Q7) were items 128 to 134: answered 2026-12-10, D-1184 to D-1190 (see the answered index).
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
-**128. Where the step that changes data is built (Answer this first.) [design Q1]**
-Blocks the build plan. The step that writes a corrected copy of a data file can be built in the strongest model's lane after BLUEPRINT's step S8b, or earlier or later. Example: a user corrects an id column and the app writes the corrected copy.
-- (A) At the first free place in that lane: BLUEPRINT is not delayed; TEST_LAB's screen comes about at step 10 or 11.
-- (B) After BLUEPRINT's step S8b, with its pure part built earlier: TEST_LAB's first version at step 7; BLUEPRINT's first screen one step later.
-- (C) By the smaller model beside BLUEPRINT: BLUEPRINT's strongest-model work is not delayed, but one of its steps is longer.
+**136. Unusual spaces and invisible characters: fix ticked or not ticked? [follow-up of item 130, D-1186]**
+When TEST_LAB finds unusual spaces or invisible characters inside a value, the fix can be offered in two ways. Example: "Sample 12" with a no-break space, which does not match "Sample 12" in another file.
+- (a) The fix is already ticked: one click accepts all kinds; each kind can be unticked; everything is recorded in the change table.
+- (b) Nothing is ticked: the user ticks each kind.
 
-In every option the branch `task/id-encoding-fixes` is reviewed and merged, or dropped, before step 3.
-Recommendation: (B). It gets both tools into the app soon, and it keeps the strongest model on the code that changes data. It reconsiders nothing decided; it uses your priority of D-1166.
+Recommendation: (a). Users do not know that these characters exist, and the fix is safe; the change table records what was done.
 
-**129. Which deployments turn TEST_LAB on [design Q2, part i]**
-Blocks the TEST_LAB library slices. The packaging line is done (`utils` in `libs/test_lab/pyproject.toml`, D-1182), so this no longer blocks on that point. Today TEST_LAB is on in `developer.yaml` and `qa.yaml`. Example: a release for scientists with TEST_LAB on, and the web demo with it off.
-- (a) One switch for all TEST_LAB tools.
-- (b) One switch per tool.
-
-Recommendation: (a), on in the release you give to scientists, off in `web-demo` and in the pipeline deployments. It relates to D-1158 and reconsiders nothing; it asks only for the form of the switch.
-
-**130. Unusual spaces and invisible characters inside a value [design Q3]. Reconsiders D-0707 in part and D-1161.**
-Blocks the cleaning step of TEST_LAB. Example: a cell reads "Sample 12" but holds a no-break space, so it does not match "Sample 12" in another file.
-- (a) You decide each kind with one click, and the count is shown. Nothing inside a value is removed automatically.
-- (b) Such characters are removed automatically and counted (the earlier wording of D-0707 and D-1161).
-
-The ends of a cell are trimmed in both cases (D-1176). Recommendation: (a). It is the stricter choice that you made in D-1177 (the user decides).
-
-**131. What is retired beyond the three pieces of D-1175 [design Q4]. Reconsiders D-1175 in part ("every function kept") and D-0923 in part.**
-Blocks the rebuild of the id tools in TEST_LAB. Example: fuzzy matching paired `S011` with `S001`, which is a wrong match.
-- (i) Replaced inside TEST_LAB, with the function kept and its successor named: exact match, pattern suggestions, the overlap summary, many-to-many, the match table, the reformatter, the AquaSynthesizer class, scenarios as a file you hold. The old modules are removed after the successors' tests pass.
-- (ii) Dropped without a successor, each one yours to keep if you want it: fuzzy matching; dummy columns guessed from their names (this contradicts D-1181); the anonymiser's hash mode (not anonymous for structured ids); the step that builds a de-anonymising recipe step; the recipe-id check in TEST_LAB (D-0923; the check script and BLUEPRINT keep it, because TEST_LAB writes no recipe).
-
-Recommendation: (i) yes; (ii) drop each one. Reconsidering: D-1175 said every function stays.
-
-**132. The type suggestion when it moves to BLUEPRINT [design Q5]**
-Blocks the proof of BLUEPRINT's step S11c. Relates to D-1163 and D-1181. Example: a column of codes "001" and "002", read as numbers, becomes 1 and 2, and the leading zeros are lost.
-- (a) Fix it in the move: a text type for a column whose values keep leading zeros; all rows read as text; no column is marked as an id by its name; the join key is asked.
-- (b) Copy the old suggestion as it is.
-
-Recommendation: (a). Copying known defects would be a half fix.
-
-**133. Conversion and writing defaults, seven small points [design Q6]**
-Each point can be answered alone. Blocks nothing by itself.
-- (a) Headers: spaces and invisible characters in a header are shown at the trim step, header by header, with "keep as in the file". Two headers equal after the trim are an item.
-- (b) Excel dates are written as `YYYY-MM-DD` without asking, and listed in the change table.
-- (c) A column shown differently from what it stores: your choice per column.
-- (d) An old `.xls` file is refused with "save it as .xlsx".
-- (e) Groups inside fields are decided before the copy is written; "keep all as written" is one click per kind.
-- (f) The example-data file is written for corrected copies only when asked; always for dummy data.
-- (g) No Claude helper in the first version: it would send data values. Dummy data is the way to work with an AI.
-
-Recommendation: yes to each.
-
-**134. A file that is not UTF-8 in HOME [design Q7]. Reconsiders D-1177 in part ("HOME warns"); D-1178 is read the same way.**
-Blocks the HOME part of TEST_LAB's Unicode step. Example: a file of Norwegian names saved in an older encoding, where the letters æ, ø and å do not read correctly.
-- (a) HOME keeps refusing such a file and names the encoding. Data Import adds "Test Lab converts it to UTF-8" only where TEST_LAB is offered.
-- (b) HOME reads it after a warning. This is a conversion inside HOME, which the rule of no cleaning in HOME forbids (D-0595, D-0596).
-
-Recommendation: (a). It changes D-1177 from a warning to a refusal with a message.
-
-
-
-
+@eve: 
 
 ## 7. Other (records, documents, process)
 
@@ -127,6 +76,15 @@ Recommendation: (a). It changes D-1177 from a warning to a refusal with a messag
 - the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
+
+**135. The ledger history test fails after commit 79d8620f (relation of D-1161). [records]**
+Commit 79d8620f edited the relation field of D-1161 (a line of Eve's) to remove a citation of its own number. The ledger header allows a change after a commit only for a relayed line that she later confirmed, so the history walk in `app/tests/test_decision_ledger.py` is red on dev. Options:
+- (A) A third documented exception: an allowlist pinned to commit 79d8620f, for the relation field of D-1161 only, written in the ledger header and in the test.
+- (B) The history walk starts after that commit (the start point of the walk moves).
+
+Recommendation: (A), the narrowest choice, and documented. It blocks: the ledger test stays red on dev until this is answered.
+
+@eve: 
 
 ## Deferred after 2 - DEMO
 
@@ -147,6 +105,8 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 128 to 134: D-1184 to D-1190 (TEST_LAB: the corrected-copy step after BLUEPRINT's S8b, TEST_LAB's first version at step 7; one switch for all TEST_LAB tools; unusual spaces and invisible characters decided per kind, nothing removed automatically; every id function kept, grouped; text type for leading zeros, changeable; .xls converted; Claude helper off by default and only in BLUEPRINT; HOME refuses a file that is not UTF-8, with a known limit).
 
 - 114 to 127 and Q-028: D-1167 to D-1181 (row-count study; plots reused per recipe; cgMLST isolate table; test recipes kept; lineage naming and spacing; warnings, no refusals; Gallery texts later; TEST_LAB: duplicate code retired, every cell trimmed, the user chooses Unicode cases, change table and recorded decisions, ask before reusing choices; HOME warns and points to TEST_LAB; data-agnostic join key).
 
@@ -257,6 +217,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-10 (scribe, answers to items 128 to 134): answered and recorded as D-1184 to D-1190; new item 135 (section 7 Other, ledger history test) and item 136 (section 6 TEST_LAB, follow-up of 130). Open: 135, 136 (2). Ledger total 1190 (EVE 1167, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, TEST_LAB design round 4, revision 2): new items 128 to 134 in section 6 TEST_LAB (the seven questions of `design.md` section 16; 128 is first). Item 129's packaging part is answered by D-1182. Open: 128 to 134 (7). Ledger total 1183 (EVE 1160, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 
 2026-12-10 (scribe, Eve's answers to items 114 to 127 and Q-028, recorded as D-1167 to D-1181): open questions none (section 1 0; section 2 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 0 open, items 20, 21, 31 to 36, 47 settled earlier). Ledger total 1181.
