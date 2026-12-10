@@ -194,6 +194,15 @@ CONFIRMED = re.compile(r"; confirmed by (D-\d{4})$")
 REPLACED = re.compile(r"; replaced by (D-\d{4}) \(recorded by (D-\d{4})\)$")
 MAY_CHANGE = {"taken_by", "status", "relation"}
 
+# Third documented exception (Eve, 2026-12-10, D-1191): the relation of D-1161 lost the citation of its own number (made in
+# commit 79d8620f). The exception is keyed by the change itself (line, field, exact old value, exact new value), not by commits,
+# so it holds between any two versions where exactly this change appears (a branch based before 79d8620f that merges dev too).
+_D1161_REL_HEAD = ("consistent with D-0951 and D-0593 to D-0596: HOME still never changes an id and does no cleaning; ")
+_D1161_REL_TAIL = (" is done by TEST_LAB in a corrected copy of the user's file, shown and counted; HOME only warns "
+                   "(with the same check function); check against D-0996 (trimming stays the recipe's strip)")
+RELATION_FIX_ALLOWLIST = {("D-1161", "relation", _D1161_REL_HEAD + "the cleaning of D-1161" + _D1161_REL_TAIL,
+                           _D1161_REL_HEAD + "the cleaning" + _D1161_REL_TAIL)}
+
 
 def _after(a, b):
     return int(a[2:]) < int(b[2:])
@@ -228,7 +237,7 @@ def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
     return versions
 
 
-def check_old_lines_unchanged(path, baseline):
+def check_old_lines_unchanged(path, baseline, allowed=RELATION_FIX_ALLOWLIST):
     """No earlier line changes, with ONE exception (Eve, 2026-11-16, D-0161).
 
     A line that was RELAYED (taken by REVIEW SESSION) may become taken by EVE / DECIDED, or be marked replaced,
@@ -241,6 +250,9 @@ def check_old_lines_unchanged(path, baseline):
         assert number in entries, "%s was lost" % number
         new = entries[number]
         changed = {f for f in dl.FIELDS if new[f] != old[f]}
+        if not changed:
+            continue
+        changed -= {f for f in changed if (number, f, old[f], new[f]) in allowed}
         if not changed:
             continue
         assert changed <= MAY_CHANGE, "%s changed its field %s" % (number, sorted(changed - MAY_CHANGE))
@@ -567,3 +579,33 @@ def test_a_line_keeps_the_colon_of_the_old_ledger_after_hedged():
 
 def test_real_ledger_relations_name_numbers_that_exist():
     check_relations(REAL_LEDGER)
+
+
+def test_the_relation_fix_allowlist_is_narrow(tmp_path):
+    """The exception of D-1191 is keyed by the change itself: the exact old -> new value of one field of one line; any other change fails."""
+    old = _ledger_text([1, 2])
+    old = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning of D-0002 is shown")
+    fixed = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning is shown")
+    other_new_value = _set_fields(old, "D-0002", relation="consistent with D-0001 and the cleaning is shown, plus more")
+    other_field = _set_fields(fixed, "D-0002", decision="another decision")
+    other_line = _set_fields(fixed, "D-0001", relation="changed")
+    allow = {("D-0002", "relation", "consistent with D-0001 and the cleaning of D-0002 is shown",
+              "consistent with D-0001 and the cleaning is shown")}
+
+    def run(new_text, old_text=old, allowed=allow):
+        a = tmp_path / "a.md"
+        b = tmp_path / "b.md"
+        a.write_text(old_text, encoding="utf-8")
+        b.write_text(new_text, encoding="utf-8")
+        check_old_lines_unchanged(b, dl.read_ledger(a), allowed)
+
+    run(fixed)  # the one allowed change passes, whatever commits lie between the two versions
+    for bad in (other_new_value, other_field, other_line):
+        with pytest.raises(AssertionError):
+            run(bad)
+    with pytest.raises(AssertionError):
+        run(fixed, allowed=set())  # without the allowlist the same change fails
+    # the real allowlist names exactly one change: line D-1161, field relation
+    assert len(RELATION_FIX_ALLOWLIST) == 1
+    ((number, field, old_v, new_v),) = RELATION_FIX_ALLOWLIST
+    assert (number, field) == ("D-1161", "relation") and old_v.replace("the cleaning of D-1161", "the cleaning") == new_v

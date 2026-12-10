@@ -78,6 +78,10 @@ def _table_paths(recipe_file: Path) -> list[tuple[str, str]]:
     return found
 
 
+# the longest owner part a Windows process can have (pid up to 2**32, a creation time far in the future), D-1115
+INTAKE_NAME = session_data.intake_owner_prefix(2**32 - 1, "z" * 8) + "0" * INTAKE_TOKEN_HEX
+
+
 def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
     sessions = app_folder(USER, "sessions") / SESSION_ID_LONGEST
     sha = hashlib.sha256(b"x").hexdigest()
@@ -86,7 +90,7 @@ def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
         copy = session_data.copy_rel(sha, suffix)
         found.append(("a data copy of a session", _after_user(sessions / copy)))
         found.append(("a data copy being written", _after_user((sessions / copy).with_name(f".{'0' * session_data.TEMPORARY_HEX}.tmp"))))
-        intake_copy = app_folder(USER, "session_intake") / ("0" * INTAKE_TOKEN_HEX) / copy
+        intake_copy = app_folder(USER, "session_intake") / INTAKE_NAME / copy
         found.append(("a data copy of a view not yet a session", _after_user(intake_copy)))
         found.append(("a data copy of an unpacked session zip", _after_user(app_folder(USER, "sessions") / (".i" + "0" * 8) / SESSION_ID_LONGEST / copy)))
     found.append(("the register", _after_user(sessions / session_register.REGISTER_FILE)))
@@ -101,7 +105,7 @@ def _fixed_paths(template_ids: list[str]) -> list[tuple[str, str]]:
     for template in template_ids:
         found.append((f"the copy of the session export of {template}", _after_user(exports / f"20261208_121112_{template}_session_99.zip")))
         found.append((f"the copy of {template} in a session", _after_user(sessions / recipe_copy.copy_file_name(template))))
-        found.append((f"the copy of {template} in a view's intake", _after_user(app_folder(USER, "session_intake") / ("0" * INTAKE_TOKEN_HEX) / ("0" * 24) / recipe_copy.copy_file_name(template))))
+        found.append((f"the copy of {template} in a view's intake", _after_user(app_folder(USER, "session_intake") / INTAKE_NAME / ("0" * 24) / recipe_copy.copy_file_name(template))))
     return found
 
 

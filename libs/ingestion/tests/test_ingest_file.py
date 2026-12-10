@@ -70,8 +70,6 @@ TEXT_SCHEMA = {"null_values": [], "strip": False, "input_fields": {"id": {"type"
 DAMAGED = [
     ("extra field, String-only", TEXT_SCHEMA, b"id\tv\na\tb\nc\td\textra\n"),
     ("extra field, typed", SCHEMA, b"Sample ID\tscore\ns1\t5\ns2\t7\textra\n"),
-    ("not UTF-8, String-only", TEXT_SCHEMA, b"id\tv\na\tb\xff\n"),
-    ("not UTF-8, typed (a String column)", SCHEMA, b"Sample ID\tscore\ns\xff\t5\n"),
     ("unterminated quote, String-only", TEXT_SCHEMA, b'id\tv\na\t"b\nc\td\n'),
     ("unterminated quote, typed", SCHEMA, b'Sample ID\tscore\n"s1\t5\ns2\t7\n'),
 ]
@@ -86,6 +84,16 @@ def test_the_whole_file_is_read_so_damage_outside_the_header_and_the_typed_colum
     assert "my_upload.tsv" in str(err.value) and "cannot be read in full" in str(err.value)
     assert "ComputeError" not in str(err.value) and "Failed to read" not in str(err.value)
     assert "UTF-8" in err.value.tip and "tab-separated fields" in err.value.tip
+
+
+@pytest.mark.parametrize("schema,content", [(TEXT_SCHEMA, b"id\tv\na\tb\xff\n"), (SCHEMA, b"Sample ID\tscore\ns\xff\t5\n")])
+def test_a_byte_that_is_not_utf8_is_named_as_the_encoding_with_the_file_given(tmp_path, schema, content):
+    f = tmp_path / "x.tsv"
+    f.write_bytes(content)
+    with pytest.raises(IngestionError) as err:
+        ingest_file(f, "D", schema, file_name="my_upload.tsv")
+    assert "my_upload.tsv" in str(err.value) and "not UTF-8" in str(err.value)
+    assert "UTF-8" in err.value.tip
 
 
 def test_the_engines_own_ingest_is_unchanged_it_stays_lazy_and_fails_only_when_the_table_is_collected(tmp_path):
@@ -110,3 +118,78 @@ def test_an_empty_file_is_empty_in_plain_words(tmp_path):
     with pytest.raises(IngestionError) as err:
         ingest_file(f, "S", SCHEMA, file_name="my_upload.tsv")
     assert str(err.value) == "The file 'my_upload.tsv' is empty: it has no header line and no rows." and "NoDataError" not in str(err.value)
+
+
+# D-1177: a file that is not UTF-8 is refused with the encoding named, before the column check (PROVISIONAL wording)
+ENC_SCHEMA = {"null_values": [], "strip": True,
+              "input_fields": {"sample_id": {"type": "String"}, "country": {"type": "String"}}}
+ENC_TEXT = "sample_id\tcountry\nS1\tNorgeæøå\n"
+
+
+@pytest.mark.parametrize("name,raw", [
+    ("utf16_bom", ENC_TEXT.encode("utf-16")),
+    ("utf16_le_nobom", ENC_TEXT.encode("utf-16-le")),
+    ("utf16_be_nobom", ENC_TEXT.encode("utf-16-be")),
+])
+def test_utf16_gives_the_encoding_sentence_not_the_column_message(tmp_path, name, raw):
+    f = tmp_path / f"{name}.tsv"
+    f.write_bytes(raw)
+    with pytest.raises(IngestionError) as err:
+        ingest_file(f, "S", ENC_SCHEMA)
+    assert "UTF-16" in err.value.message and "not UTF-8" in err.value.message
+    assert "not found" not in err.value.message and "UTF-8" in err.value.tip
+
+
+def test_cp1252_in_the_data_gives_the_encoding_sentence(tmp_path):
+    f = tmp_path / "cp.tsv"
+    f.write_bytes("sample_id\tcountry\nS1\tNorgé ø\n".encode("cp1252"))
+    with pytest.raises(IngestionError) as err:
+        ingest_file(f, "S", ENC_SCHEMA)
+    assert "not UTF-8" in err.value.message and "Windows-1252" in err.value.message
+
+
+def test_cp1252_in_the_header_gives_the_encoding_sentence_in_ingest_too(tmp_path):
+    f = tmp_path / "cph.tsv"
+    f.write_bytes("sample_id\tpaís\nS1\tx\n".encode("cp1252"))
+    with pytest.raises(IngestionError, match="not UTF-8"):
+        ingest(f, "S", ENC_SCHEMA)
+
+
+def test_utf8_with_norwegian_letters_reads_fine(tmp_path):
+    f = tmp_path / "ok.tsv"
+    f.write_text(ENC_TEXT, encoding="utf-8")
+    assert ingest_file(f, "S", ENC_SCHEMA).collect()["country"].to_list() == ["Norgeæøå"]
+
+
+def test_utf8_with_a_bom_reads_fine(tmp_path):
+    f = tmp_path / "bom.tsv"
+    f.write_bytes(b"\xef\xbb\xbf" + ENC_TEXT.encode("utf-8"))
+    assert ingest_file(f, "S", ENC_SCHEMA).collect().height == 1
+
+
+def test_utf8_with_a_missing_column_keeps_the_column_message(tmp_path):
+    f = tmp_path / "miss.tsv"
+    f.write_text("sample_id\tother\nS1\tx\n", encoding="utf-8")
+    with pytest.raises(IngestionError) as err:
+        ingest_file(f, "S", ENC_SCHEMA)
+    assert "not UTF-8" not in err.value.message and "country" in err.value.message
+
+
+def _long_file(tmp_path, tail: bytes):
+    f = tmp_path / "long.tsv"
+    rows = b"".join(b"S%d\tNorge\n" % i for i in range(12000))      # well over 64 KB of valid UTF-8
+    assert len(rows) > 70000
+    f.write_bytes(b"sample_id\tcountry\n" + rows + tail)
+    return f
+
+
+def test_a_non_utf8_byte_after_64kb_gets_the_encoding_message_in_validate_read(tmp_path):
+    from ingestion.ingestor import validate_read
+    f = _long_file(tmp_path, "S99\tNorgé\n".encode("cp1252"))
+    lf = ingest(f, "S", ENC_SCHEMA)          # the head is fine: the lazy read does not see the byte
+    with pytest.raises(IngestionError, match="not UTF-8 text") as err:
+        validate_read(lf, "S", "my.tsv", path=f)
+    assert "cannot be read in full" not in err.value.message
+    with pytest.raises(IngestionError, match="not UTF-8 text"):
+        ingest_file(f, "S", ENC_SCHEMA)
+
