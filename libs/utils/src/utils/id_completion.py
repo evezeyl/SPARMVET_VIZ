@@ -36,6 +36,7 @@ If deleted: the ids of the tables are never made equal.
 # @end_deps
 """
 import re
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -431,11 +432,37 @@ class DuplicateId:
     differing: Tuple[str, ...]
 
 
-def duplicate_ids(lf: pl.LazyFrame, id_column: str) -> List[DuplicateId]:
+def _row_start_lines(path: Path) -> List[int]:
+    """The physical file line each data row starts on (the header is line 1): a quoted cell may hold a line break, so the row number is not the line. Blank
+    lines are not rows (the reader skips them too)."""
+    import csv
+    lines: List[int] = []
+    with open(path, newline="", encoding="utf-8", errors="replace") as handle:
+        reader = csv.reader(handle, delimiter="\t", quotechar='"')
+        previous_end = 0
+        first = True
+        for row in reader:
+            start = previous_end + 1
+            previous_end = reader.line_num
+            if first:
+                first = False
+                continue
+            if row:
+                lines.append(start)
+    return lines
+
+
+def duplicate_ids(lf: pl.LazyFrame, id_column: str, path: Optional[Path] = None) -> List[DuplicateId]:
     """The usable ids that appear more than once in the table as read (strip, missing-value words and declared type applied, no recipe step), in the order of their
     first line. An id is judged as `read_ids` judges it: compared as text, as written; a line with no usable id (missing, empty, only spaces) is not an id and is
-    never a repeat (it is listed by the checks of the ids). Reads the id column and, for the repeated ids only, the other columns."""
+    never a repeat (it is listed by the checks of the ids). Reads the id column and, for the repeated ids only, the other columns.
+    With `path` (the text file `lf` was read from) the lines are the physical file lines, also when a quoted cell holds a line break; without it they are
+    the row number plus 1 (the header is line 1), which is the file line only when no cell holds a line break."""
     frame = lf.with_row_index("_row", offset=2).collect()    # offset 2: the header is line 1 of the file
+    if path is not None:
+        starts = _row_start_lines(Path(path))
+        if len(starts) == frame.height:       # a mismatch (a file the reader reads otherwise) keeps the row numbers rather than guessing
+            frame = frame.with_columns(pl.Series("_row", starts, dtype=frame.schema["_row"]))
     ids = frame.get_column(id_column).cast(pl.String)
     usable = ids.is_not_null() & (ids.str.strip_chars() != "")
     first_line: Dict[str, int] = {}

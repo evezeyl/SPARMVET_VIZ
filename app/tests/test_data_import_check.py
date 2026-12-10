@@ -475,7 +475,7 @@ def test_a_file_the_engine_cannot_read_in_full_is_refused_and_the_old_file_is_un
     out = run(w, w.upload(f"{ds_id}.tsv", content, ds_id))
     error = out.verdicts[0].error
     assert not out.ok and out.written == [] and out.tables_written == []
-    assert "cannot be read in full" in error and "ComputeError" not in error and "Failed to read" not in error
+    assert ("not UTF-8 text" in error if "UTF-8" in label else "cannot be read in full" in error) and "ComputeError" not in error and "Failed to read" not in error
     assert place.read_bytes() == before and not list(w.data.glob("*.import-tmp")) and w.stored() == []
     # the same bytes at the place of the data file: the engine fails too, so the refusal is not stricter than the build
     e = World(tmp_path / "engine")

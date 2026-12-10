@@ -17,7 +17,7 @@ from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, complete_table, declared_id_columns, duplicate_ids, participant_of, participants,
                                  plan_material, read_ids, union_of)
-from ingestion.ingestor import find_dataset_file, ingest, validate_read
+from ingestion.ingestor import file_kind, find_dataset_file, ingest, validate_read
 from transformer.anchor import read_anchor_if_key, write_anchor
 from app.modules.engine_registry import data_entry
 from app.modules.session_data import SessionFile, user_file_name
@@ -577,7 +577,8 @@ class DataOrchestrator:
             return []
         with contextlib.redirect_stdout(io.StringIO()):   # the ingestion's line for undeclared columns was printed when the table was read for the check
             lf = self._read_plain(ds_id, ds_schema, recipe_id)[0]
-        return duplicate_ids(lf, columns[0])
+        located = self.locate_dataset_file(recipe_id, ds_id, ds_schema)
+        return duplicate_ids(lf, columns[0], located if located is not None and file_kind(located) == "tsv" else None)
 
     def _ids_memo_key(self, recipe_id: str | None, recipe: dict, p: Participant, schema: dict) -> tuple | None:
         """What decides the ids of a table as read: the bytes of its file and the declarations that shape the read (`utils.id_completion.plan_material`: the id column

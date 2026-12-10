@@ -159,3 +159,38 @@ def test_an_upload_for_another_table_that_shares_the_metadata_file_is_refused_to
     with contextlib.redirect_stdout(io.StringIO()):
         verdicts = check_candidates(orch(tmp_path), "w", [candidate(tmp_path, "sample_id\tyear\ns1\t1\ns1\t1\n", "B")])
     assert not verdicts[0].ok and "'s1' on lines 2, 3 (identical rows)" in verdicts[0].error
+
+
+QUOTED = 'sample_id\tyear\n"s0\nx\ny\nz"\t1\ns2\t2\ns1\t1\ns1\t1\n'     # s1 is on file lines 7 and 8 (the quoted id of row 1 spans lines 2 to 5)
+
+
+def test_the_repeat_is_told_on_file_lines_when_a_quoted_cell_holds_line_breaks_in_the_data_check(tmp_path):
+    path, _ = make(tmp_path, QUOTED)
+    problems = check(path).problems
+    assert len(problems) == 1 and "'s1' on lines 7, 8" in problems[0].problem and "lines 5, 6" not in problems[0].problem
+
+
+def test_the_repeat_is_told_on_file_lines_when_a_quoted_cell_holds_line_breaks_in_data_import(tmp_path):
+    make(tmp_path, "sample_id\tyear\ns1\t1\n")
+    with contextlib.redirect_stdout(io.StringIO()):
+        out = apply_import(orch(tmp_path), "w", [candidate(tmp_path, QUOTED, "metadata_schema")], tmp_path / "store")
+    assert not out.ok and "'s1' on lines 7, 8" in out.verdicts[0].error
+
+
+def test_a_utf16_metadata_is_refused_as_a_file_with_the_encoding_named_in_both_places(tmp_path):
+    text = "sample_id\tyear\ns1\t1\n"
+    path, meta = make(tmp_path, text)
+    meta.write_bytes(text.encode("utf-16"))
+    problems = check(path).problems
+    mine = [p for p in problems if p.table == "metadata_schema"]
+    assert len(mine) == 1 and mine[0].kind == "wrong_file" and "UTF-16" in mine[0].problem and "not found" not in mine[0].problem
+    other = tmp_path / "o"
+    other.mkdir()
+    make(other, "sample_id\tyear\ns1\t1\n")
+    up = other / "up"
+    up.mkdir()
+    f = up / "0.tsv"
+    f.write_bytes(text.encode("utf-16"))
+    with contextlib.redirect_stdout(io.StringIO()):
+        out = apply_import(orch(other), "w", [Candidate(name="meta.tsv", tmp_path=f, ds_id="metadata_schema")], other / "store")
+    assert not out.ok and "UTF-16" in out.verdicts[0].error and "not found" not in out.verdicts[0].error
