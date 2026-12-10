@@ -523,7 +523,7 @@ class SessionManager:
     def new_intake_dir(self) -> Path:
         """A new intake folder for one view (W4a, `session_data`): its uploads and the fresh copy of a template wait there until HOME's sync makes the session. Not created here."""
         while True:
-            folder = self.intake_root / uuid.uuid4().hex[:INTAKE_TOKEN_HEX]
+            folder = self.intake_root / (session_data.intake_owner_prefix() + uuid.uuid4().hex[:INTAKE_TOKEN_HEX])
             if not folder.exists():
                 return folder
 
