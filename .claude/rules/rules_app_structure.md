@@ -113,7 +113,7 @@ app/
 
 **Moved to `libs/blueprint_arch/` in Phase 29 (ADR-067).** The module is formally shared infrastructure (ADR-074) — importable from any context without Shiny side-effects.
 
-The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exports seven public functions (no leading underscore). Internal sub-helpers within those functions remain private.
+The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exports five public functions (no leading underscore). `build_plot_lineage`, `recipe_structure`, `recipe_structure_of_file` and `sibling_map` moved unchanged to `libs/utils/src/utils/recipe_structure.py` (BP-S21a, D-1136: HOME's export uses them, so they belong to a shared library). Internal sub-helpers within those functions remain private.
 
 | Public Function | Signature | Returns |
 |---|---|---|
@@ -122,7 +122,6 @@ The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exp
 | `build_lineage_chain(selected_rel, ctx_map)` | `str, dict → list[dict]` | Ordered `[{rel, schema_id, role, label, is_active}]` |
 | `load_fields_file(abs_path)` | `Path → dict` | ADR-041 Rich Dict with ADR-014 unnesting |
 | `resolve_fields_for_schema(schema_id, ctx_map, inc_map)` | `str, dict, dict → dict` | ADR-041 Rich Dict, recursive with cycle guard |
-| `build_plot_lineage(plot_id, data_analysis_recipe_path)` | `str, str → list[dict]` | Backward trace from a plot to its T1 root (ADR-074). Used by export bundle lineage graph. |
 | `get_plot_ids_in_group(group_id, data_analysis_recipe_path)` | `str, str → list[str]` | Forward trace — all plot IDs declared in an analysis group (ADR-074). |
 
 **Import pattern** (from any context):
@@ -130,8 +129,9 @@ The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exp
 from blueprint_arch.data_analysis_recipe_navigator import (
     build_sibling_map, build_schema_registry, build_lineage_chain,
     load_fields_file, resolve_fields_for_schema,
-    build_plot_lineage, get_plot_ids_in_group
+    get_plot_ids_in_group
 )
+from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file   # `str, str → list[dict]`: backward trace of a plot to its T1 root (ADR-074), used by the export bundle lineage graph
 ```
 
 ---

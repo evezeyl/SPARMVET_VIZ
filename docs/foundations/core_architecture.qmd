@@ -45,7 +45,7 @@ Pure Python — importable from headless scripts, test suites, and CLI tools wit
 
 | Module | Location | Role |
 |---|---|---|
-| `data_analysis_recipe_navigator.py` | `libs/blueprint_arch/` (ADR-067) | Pure data analysis recipe introspection engine: `build_sibling_map`, `build_schema_registry`, `build_lineage_chain`, `load_fields_file`, `resolve_fields_for_schema`, `build_plot_lineage`, `get_plot_ids_in_group`. |
+| `data_analysis_recipe_navigator.py` | `libs/blueprint_arch/` (ADR-067) | Pure data analysis recipe introspection engine: `build_sibling_map`, `build_schema_registry`, `build_lineage_chain`, `load_fields_file`, `resolve_fields_for_schema`, `get_plot_ids_in_group`. `build_plot_lineage` and `recipe_structure_of_file` moved to `libs/utils/src/utils/recipe_structure.py` (BP-S21a). |
 | `schema_registry.py` | `libs/blueprint_arch/` (ADR-075) | Headless-safe catalog of `ui_schema` dicts registered by `@register_action` and `@register_plot_component`. Powers Blueprint IDE form generation. |
 | `orchestrator.py` | `app/modules/` | `DataOrchestrator` — Tier 1 assembly bridge (Parquet materialization). |
 | `wrangle_studio.py` | `app/modules/` | `WrangleStudio` — Blueprint Architect visual builder class. |

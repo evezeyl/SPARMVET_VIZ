@@ -34,8 +34,8 @@ from utils.recipe_loader import load_recipe
 from blueprint_arch import blueprint_mapper, data_analysis_recipe_navigator as navigator
 from blueprint_arch.blueprint_mapper import BlueprintMapper
 from blueprint_arch.data_analysis_recipe_navigator import (
-    build_lineage_chain, build_plot_lineage, build_schema_registry, build_sibling_map, get_plot_ids_in_group, recipe_structure,
-    recipe_structure_of_file)
+    build_lineage_chain, build_schema_registry, build_sibling_map, get_plot_ids_in_group)
+from utils.recipe_structure import build_plot_lineage, recipe_structure, recipe_structure_of_file
 
 STEP = {"action": "polars_select", "exprs": ["sample_id"]}
 
