@@ -9,6 +9,9 @@ a function), none by text search:
    that matches no import is stale and fails; the list is empty after S21. The old BLUEPRINT files are excluded by name until S21;
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
+Relative imports are resolved against the file's package and judged by the same rules. An import under `if TYPE_CHECKING:` counts
+in rules 1 to 3 (the design says no import at all) and is skipped in rule 4 (`rules_runtime_environment.md` section 4: a
+TYPE_CHECKING-only import in a library is not a Clear Lines violation).
 The checker is a function of a root folder and a configuration, so each rule is shown to fail on a small tree the test builds.
 
 # @deps
@@ -63,19 +66,54 @@ def source_files(root: Path, top: str) -> List[Path]:
     return found
 
 
-def imported_modules(path: Path) -> Dict[str, int]:
-    """{module name: first line} for every absolute import of the file, at any depth. `from a import b` also gives `a.b`, because
-    `b` may be a module."""
+def _package_of(relative: str) -> List[str]:
+    """The dotted package of a file, from its path under the root: `libs/<lib>/src/` is not part of it."""
+    parts = relative.split("/")[:-1]
+    if parts[:1] == ["libs"] and len(parts) >= 3 and parts[2] == "src":
+        parts = parts[3:]
+    return parts
+
+
+def _type_checking_lines(tree: ast.AST) -> Set[int]:
+    """The lines of every statement inside an `if TYPE_CHECKING:` (or `typing.TYPE_CHECKING`) body."""
+    lines: Set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If):
+            test = node.test
+            name = test.id if isinstance(test, ast.Name) else getattr(test, "attr", None)
+            if name == "TYPE_CHECKING":
+                for statement in node.body:
+                    lines.update(range(statement.lineno, (statement.end_lineno or statement.lineno) + 1))
+    return lines
+
+
+def imported_modules(path: Path, root: Optional[Path] = None, type_checking: bool = True) -> Dict[str, int]:
+    """{module name: first line} for every import of the file, at any depth. `from a import b` also gives `a.b`, because `b` may be
+    a module. A relative import is resolved against the package of the file (needs `root`). With `type_checking=False` the imports
+    under `if TYPE_CHECKING:` are left out."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    skip = set() if type_checking else _type_checking_lines(tree)
+    package = _package_of(path.relative_to(root).as_posix()) if root is not None else []
     found: Dict[str, int] = {}
     for node in ast.walk(tree):
+        if node.__class__ in (ast.Import, ast.ImportFrom) and node.lineno in skip:
+            continue
         if isinstance(node, ast.Import):
             for alias in node.names:
                 found.setdefault(alias.name, node.lineno)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            found.setdefault(node.module, node.lineno)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if root is None or node.level - 1 > len(package):
+                    continue
+                base = package[: len(package) - (node.level - 1)]
+                module = ".".join(base + ([node.module] if node.module else []))
+            else:
+                module = node.module or ""
+            if not module:
+                continue
+            found.setdefault(module, node.lineno)
             for alias in node.names:
-                found.setdefault(f"{node.module}.{alias.name}", node.lineno)
+                found.setdefault(f"{module}.{alias.name}", node.lineno)
     return found
 
 
@@ -98,9 +136,9 @@ def _rel(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def _read(root: Path, path: Path, problems: List[str]) -> Optional[Dict[str, int]]:
+def _read(root: Path, path: Path, problems: List[str], type_checking: bool = True) -> Optional[Dict[str, int]]:
     try:
-        return imported_modules(path)
+        return imported_modules(path, root, type_checking)
     except SyntaxError as error:
         problems.append(f"{_rel(root, path)}: the file cannot be read as Python ({error.msg}, line {error.lineno}), so its imports cannot be checked.")
         return None
@@ -162,7 +200,7 @@ def library_problems(root: Path) -> List[str]:
     for lib in sorted(set(packages.values())):
         allowed = {lib, "utils", *LIBRARY_EXCEPTIONS.get(lib, ())}
         for path in source_files(root, f"libs/{lib}/src"):
-            used = _read(root, path, problems)
+            used = _read(root, path, problems, type_checking=False)
             for module, line in one_per_line(used):
                 owner = packages.get(module.split(".")[0])
                 if owner and owner not in allowed:
@@ -270,3 +308,36 @@ def test_rule4_libraries_import_only_utils(tmp_path):
 def test_unreadable_file_is_reported_not_skipped(tmp_path):
     root = _tree(tmp_path, {"app/shared/a.py": "def (:\n"})
     assert "cannot be read as Python" in "\n".join(new_code_problems(root, SHARED_DIRS, "2"))
+
+
+def test_relative_imports_are_resolved_and_judged(tmp_path):
+    root = _tree(tmp_path, {"app/blueprint/a.py": "from .. import modules\n",
+                            "app/blueprint/b.py": "from ..modules import x\n",
+                            "app/blueprint/sub/c.py": "from ...handlers import y\n",
+                            "app/blueprint/ok.py": "from . import a\nfrom .a import z\n"})
+    problems = new_code_problems(root, NEW_BLUEPRINT_DIRS, "1")
+    assert any("a.py:1" in p for p in problems)
+    assert any("b.py:1" in p for p in problems)
+    assert any("c.py:1" in p for p in problems)
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_relative_import_of_blueprint_from_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/modules/a.py": "from .. import blueprint\n"})
+    assert any("a.py:1" in p for p in home_problems(root, ()))
+
+
+def test_type_checking_import_counts_in_rules_1_to_3_not_in_rule_4(tmp_path):
+    guarded = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from {m} import x\n"
+    root = _tree(tmp_path, {"app/blueprint/a.py": guarded.format(m="app.modules"),
+                            "app/modules/b.py": guarded.format(m="blueprint_arch"),
+                            "libs/utils/src/utils/__init__.py": "",
+                            "libs/transformer/src/transformer/__init__.py": "",
+                            "libs/transformer/src/transformer/c.py": guarded.format(m="ingestion"),
+                            "libs/ingestion/src/ingestion/__init__.py": "",
+                            "libs/ingestion/src/ingestion/d.py": "import transformer\n"})
+    assert any("a.py:3" in p for p in new_code_problems(root, NEW_BLUEPRINT_DIRS, "1"))
+    assert any("b.py:3" in p for p in home_problems(root, ()))
+    problems = library_problems(root)
+    assert not any("c.py" in p for p in problems)
+    assert any("d.py" in p for p in problems)
