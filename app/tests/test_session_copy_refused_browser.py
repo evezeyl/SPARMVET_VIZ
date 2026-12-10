@@ -28,8 +28,11 @@ def test_a_session_whose_copy_is_gone_runs_nothing_and_says_why(page: Page, shin
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
-        expect(page.locator("#home_recipe_waiting_data")).to_contain_text("copy of the template cannot be used", timeout=30_000)
-        expect(page.locator("#home_recipe_waiting_data")).to_contain_text("deleted outside the app")
+        # D-1058: the template's sessions are listed and none opens by itself; the page fixture continues the session and the refusal is told in a notice, in the session's own words
+        expect(page.locator("body")).to_contain_text("This session cannot run", timeout=60_000)
+        expect(page.locator("body")).to_contain_text("copy of its template is no longer in the session's folder")
+        expect(page.locator("body")).to_contain_text("deleted outside the app")
+        expect(page.locator("body")).to_contain_text("Nothing was restored")
         _wait_shiny(page)
         assert page.locator("#home_groups_nav .nav-link").count() == 0, "nothing is built: the template is never run instead"
         expect(page.locator("#home_recipe_run_words")).to_have_count(0)
