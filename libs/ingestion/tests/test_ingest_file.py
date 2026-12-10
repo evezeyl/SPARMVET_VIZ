@@ -173,3 +173,23 @@ def test_utf8_with_a_missing_column_keeps_the_column_message(tmp_path):
     with pytest.raises(IngestionError) as err:
         ingest_file(f, "S", ENC_SCHEMA)
     assert "not UTF-8" not in err.value.message and "country" in err.value.message
+
+
+def _long_file(tmp_path, tail: bytes):
+    f = tmp_path / "long.tsv"
+    rows = b"".join(b"S%d\tNorge\n" % i for i in range(12000))      # well over 64 KB of valid UTF-8
+    assert len(rows) > 70000
+    f.write_bytes(b"sample_id\tcountry\n" + rows + tail)
+    return f
+
+
+def test_a_non_utf8_byte_after_64kb_gets_the_encoding_message_in_validate_read(tmp_path):
+    from ingestion.ingestor import validate_read
+    f = _long_file(tmp_path, "S99\tNorgé\n".encode("cp1252"))
+    lf = ingest(f, "S", ENC_SCHEMA)          # the head is fine: the lazy read does not see the byte
+    with pytest.raises(IngestionError, match="not UTF-8 text") as err:
+        validate_read(lf, "S", "my.tsv", path=f)
+    assert "cannot be read in full" not in err.value.message
+    with pytest.raises(IngestionError, match="not UTF-8 text"):
+        ingest_file(f, "S", ENC_SCHEMA)
+

@@ -237,12 +237,13 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
     fit its declared type fail only when the rows are read. Only the Polars errors of `CONTENT_ERRORS` are turned into the file problem and the Polars error
     is the `__cause__`; any other error (a bug) passes through unchanged. The table is read and dropped (one count of the missing values per column, which
     evaluates every column, streaming)."""
+    if path is not None:
+        check_text_encoding(Path(path), dataset_name, file_name, full=True)    # before the collect: the reader's own error would hide the encoding
     try:
         lf.null_count().collect(engine="streaming")
     except CONTENT_ERRORS as exc:
         raise _unreadable(file_name, exc, dataset_name) from exc
     if path is not None:
-        check_text_encoding(Path(path), dataset_name, file_name, full=True)
         check_row_widths(Path(path), dataset_name, file_name)
 
 
