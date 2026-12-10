@@ -2121,6 +2121,12 @@
 - **consumed_by:** `libs/utils/src/utils/recipe_forms.py`, `libs/utils/tests/test_step_problems.py`, `libs/transformer/tests/test_ui_schemas.py`, `libs/transformer/tests/test_action_schema_examples.py`, `libs/blueprint_arch/src/blueprint_arch/widget_text.py`, `libs/blueprint_arch/tests/test_schema_registry.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 8; checks ST03`, `ST04`, `ST07`, `ST09`, `ST10`, `ST11; R3)`, `.claude/knowledge/architecture_decisions.md (ADR-075)`
 
+## `libs/utils/src/utils/value_variants.py`
+- **Role:** `ref`
+- **provides:** `function:variant_groups`, `function:spelled`, `function:cleaned`, `function:group_sentence`, `constant:KINDS`, `constant:HOME_KINDS`, `constant:RULES_VERSION`
+- **consumed_by:** `(none yet: slice TL2 wires it to utils.id_completion`, `slice TL5a to test_lab.cleaning)`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (6.1)`, `.claude/knowledge/decision_ledger.md (D-1161)`
+
 ## `libs/utils/tests/test_engine_boundary.py`
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/engine_boundary.py`, `libs/utils/src/utils/engines.py`
@@ -2149,6 +2155,11 @@
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/table_compare.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0485`, `D-0488`, `D-0489)`
+
+## `libs/utils/tests/test_value_variants.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (6.1`, `13)`
 
 ## `libs/viz_factory/src/viz_factory/arguments.py`
 - **Role:** `plot`

@@ -251,7 +251,7 @@ def test_cleaned_values():
     assert cleaned("  S1" + NBSP) == "S1"                      # ends trimmed with HOME's set, the no-break space at the end too
     assert cleaned("A" + NBSP + "B") == "A B"                  # an inner unusual space is a plain space
     assert cleaned("A  B") == "A  B"                           # inner plain spaces are never collapsed (D-1176)
-    assert cleaned("S1\u001f") == "S1\u001f"                   # HOME's strip does not remove U+001C to U+001F; Python's str.strip() does
+    assert cleaned("S1\u001f") == "S1"                         # U+001F is a control character (5.8, RULES_VERSION 2): removed, not trimmed
     assert cleaned("\u0085S1\u3000") == "S1"                  # but it removes U+0085 and the ideographic space
     assert cleaned("S\u200b\u200b") == "S" and cleaned(ZW) == ""
     assert cleaned("Tromsø") == "Tromsø" and cleaned("S010") == "S010"
@@ -384,3 +384,20 @@ def test_a_big_set_with_many_values_gives_the_same_result_twice():
     values = [f"S{n:03d}" for n in range(1, 400)] + [f"s{n:03d}" for n in range(1, 400, 7)] + [f"S{n:03d}" + ZW for n in range(1, 400, 11)]
     w = where(*values)
     assert variant_groups(w) == variant_groups(dict(reversed(list(w.items()))))
+
+
+@pytest.mark.parametrize("ch", ["\u0007", "\u0000", "\u001f", "\u007f", "\u0085", "\u009f"])
+def test_control_characters_are_invisible(ch):
+    groups = variant_groups({"S010": [("a", 1)], f"S010{ch}": [("b", 2)]})
+    assert [g.kind for g in groups] == [vv.INVISIBLE_OR_FORM]
+    assert cleaned(f"S0{ch}10") == "S010"
+
+
+@pytest.mark.parametrize("ch", ["\t", "\n", "\r"])
+def test_tab_lf_cr_are_kept_inside_a_value(ch):
+    assert cleaned(f"S{ch}1") == f"S{ch}1"
+    assert variant_groups({"S1": [("a", 1)], f"S{ch}1": [("b", 2)]}, kinds=(vv.INVISIBLE_OR_FORM,)) == []
+
+
+def test_rules_version_is_2():
+    assert RULES_VERSION == 2
