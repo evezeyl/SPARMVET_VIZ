@@ -222,9 +222,9 @@ def inline_text(value: Any, *, flow: bool = False) -> str:
     # a text with a line break is written double-quoted with escapes, so that it stays on one line wherever it is placed
     style = '"' if isinstance(value, str) and ("\n" in value or "\r" in value) else None
     if flow:
-        text = yaml.dump([value], Dumper=_RecipeDumper, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True).strip()
+        text = yaml.dump([value], Dumper=_RecipeDumper, sort_keys=False, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True).strip()
         return text[1:-1]
-    text = yaml.dump(value, Dumper=_RecipeDumper, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True)
+    text = yaml.dump(value, Dumper=_RecipeDumper, sort_keys=False, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True)
     if text.endswith("\n...\n"):
         text = text[:-5]
     return text.strip("\n")
