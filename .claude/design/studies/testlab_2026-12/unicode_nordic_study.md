@@ -41,7 +41,7 @@ Other findings:
 1. For each of UTF-8, UTF-8 BOM, UTF-16 LE/BE with BOM, UTF-16 LE without BOM (ASCII header), cp1252, Latin-1: a file `id\tname` with `Å1 Tromsø`, `Ø2 Bodø`, `Æ3 Ålesund`; detector verdict equals HOME's `check_text_encoding`; the converted UTF-8 equals the source text exactly.
 2. cp1252 file with `– — ' ' " "` and NBSP converts exactly; the same bytes named Latin-1 give the "bytes 93/94 are control characters" warning.
 3. cp1252 file with byte 0x81: strict decode refuses with line and byte; naming Latin-1 reads it.
-4. Mac Roman `æøå` (bytes BE BF E5): the proposal says cp1252; the preview line shows the wrong letters (`¾¿å`... must be visible to the user); naming Mac Roman gives `æøå`.
+4. Mac Roman `æøå` (bytes BE BF E5): the proposal says cp1252; the preview line shows the wrong letters (`¾¿å`... must be visible to the user); naming Mac Roman gives `æøå`. Mac Roman is not added to TEST_LAB (D-1199).
 5. NFD `Å` as a UTF-8, UTF-16 and `.xlsx` cell stays NFD through conversion; the set check reports it as a look-alike of NFC `Å`. A cp1252 file cannot hold NFD: converting from it never produces NFD.
 6. `αβ` in a UTF-8, UTF-16, `.xlsx` and `.xls` file survives; in cp1252/Latin-1 the writer is refused or warns, never a silent `?` (check the TEST_LAB writer never writes a substitute character).
 7. `.xlsx` and `.xls` cells with `æøåÆØÅ éüß µ°± – — ' ' " "`, NBSP, `αβ`, NFD `Å` read as text identical; both read with `pl.read_excel(engine="calamine")`.
