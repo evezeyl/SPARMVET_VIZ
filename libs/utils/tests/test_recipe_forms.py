@@ -1,0 +1,259 @@
+"""The forms of a recipe from the specification (`utils.recipe_forms`, `utils.recipe_check.actions_at`; D-1135, D-1140, D-1198).
+
+What each test holds (design of BLUEPRINT round 2, section 2.4):
+- every key of every element of `recipe_spec.yaml` has its description (kind, source, help) and a field in the form;
+- the actions offered at a place are the ones the checker accepts there, by the checker's own rule, and nothing reads the
+  registry's `context` (D-1140 ii);
+- a value of every kind is written by the text edit and read back equal (`utils.recipe_edit`);
+- the `help` of a parameter is one line of text (the registry checks its own declarations).
+These use made-up catalogues; the registries themselves are walked by `app/tests/test_recipe_forms_registries.py`.
+"""
+import copy
+
+import pytest
+
+from utils import recipe_edit
+from utils.recipe_check import Problem, actions_at, check_recipe, spec, step_place_problems
+from utils.recipe_forms import choices, form_of, layer_form, place_actions, place_engine, step_form, value_fits
+from utils.recipe_tiers import AUDIT_COMMENT
+from utils.ui_schema import STEP_KEYS, WIDGETS, schema_declaration_problems
+
+DATA, PLOT = spec()["engines"]["data_engine"][0], spec()["engines"]["plot_engine"][0]
+ELEMENTS = [name for name in spec()["elements"] if name != "tiers"]
+PLACES = {"schema": ["tier1", "tier2"], "join": ["tier1", "tier2"], "plot": ["tier3"]}
+
+
+def catalogs(**extra):
+    """Three made-up actions: one of tier 1 only (a join), one anywhere, one of the plot engine (a step the data engine does not run)."""
+    found = {
+        "actions": {"polars_join": {"params": {}, "context": ["assembly"]},
+                    "act_any": {"params": {"col": {"widget": "string", "label": "Column", "required": True, "help": "The column"}},
+                                "context": ["t1"]},
+                    "act_plot": {"params": {}, "context": ["t2"]}},
+        "action_engines": {"polars_join": DATA, "act_any": DATA, "act_plot": PLOT},
+        "components": {"geom_bar"}, "component_engines": {"geom_bar": PLOT}, "themes": {"theme_bw"},
+        "component_schemas": {"geom_bar": {"params": {"width": {"widget": "number", "label": "Width", "required": False}}}},
+    }
+    found.update(extra)
+    return found
+
+
+def recipe(tier_engine=None):
+    tier1 = {"steps": []}
+    if tier_engine:
+        tier1["data_engine"] = tier_engine
+    return {
+        "id": "r", "spec_version": 1, "data_engine": DATA, "plot_engine": PLOT, "info": {"ui_label": "R", "extra_note": "free"},
+        "data_schemas": {"A": {"ui_label": "A", "source": {"type": "local_tsv"}, "null_values": [], "strip": True,
+                               "input_fields": {"sample_id": {"type": "String"}}, "tier1": tier1, "tier2": {"steps": []}}},
+        "joins": {"J": {"ui_label": "J", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}, "tier2": {"steps": []}}},
+        "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "target_dataset": "A", "mapping": {"x": "sample_id"},
+                                                                   "layers": [{"name": "geom_bar"}], "tier3": {"steps": []}}}}},
+    }
+
+
+# -- the specification describes every key ------------------------------------------------------------------------------
+
+def test_every_spec_key_has_a_form():
+    data = spec()
+    for element in ELEMENTS:
+        body = data["elements"][element]
+        keys = body["keys"]
+        assert set(keys) == set(body["required"]) | set(body["optional"]), f"{element}: keys and required/optional differ"
+        for key, described in keys.items():
+            assert described["kind"] in data["key_kinds"], f"{element}.{key}: unknown kind {described['kind']!r}"
+            assert isinstance(described["help"], str) and described["help"].strip() and "\n" not in described["help"], f"{element}.{key}: help"
+            if "choices_from" in described:
+                assert described["choices_from"] in data["choice_sources"], f"{element}.{key}: unknown source"
+            if described["kind"] in ("element", "elements", "element_list"):
+                assert described["element"] in ELEMENTS, f"{element}.{key}: names no element"
+            assert set(described) <= {"kind", "help", "choices_from", "element"}, f"{element}.{key}: {set(described)}"
+        form = form_of(element)
+        assert [f.key for f in form.fields] == list(keys)
+        for item in form.fields:
+            value_fits(item.kind, None)   # every kind has its rule (raises otherwise)
+            assert item.required == (item.key in body["required"])
+
+
+def test_every_source_and_kind_is_used_or_resolvable():
+    data = spec()
+    used_kinds = {d["kind"] for e in ELEMENTS for d in data["elements"][e]["keys"].values()} | {d["kind"] for d in data["step_keys"].values()}
+    assert used_kinds == set(data["key_kinds"]), "a kind is described and never used, or used and not described"
+    resolvable = set(data["choice_sources"]) - {"place.actions"}
+    for source in resolvable:
+        assert choices(source, recipe(), catalogs()) is not None, source
+
+
+def test_step_keys_are_the_keys_a_step_may_carry():
+    assert set(spec()["step_keys"]) == set(STEP_KEYS) - {"id", AUDIT_COMMENT}
+
+
+# -- the form of an element ---------------------------------------------------------------------------------------------
+
+def test_form_of_holds_values_choices_and_problems():
+    raw = recipe()
+    problems = [Problem("S05", "E", "data_schemas.A.source.type", "wrong"), Problem("S01", "E", "data_schemas.A", "whole"),
+                Problem("FD02", "E", "data_schemas.A.input_fields.sample_id.type", "deep")]
+    form = form_of("schema", raw["data_schemas"]["A"], recipe=raw, catalogs=catalogs(), path="data_schemas.A", problems=problems)
+    assert form.field("strip").value is True and form.field("strip").present
+    assert not form.field("description").present
+    assert [p.code for p in form.field("source").problems] == ["S05"]
+    assert [p.code for p in form.field("input_fields").problems] == ["FD02"]
+    assert [p.code for p in form.problems] == ["S01"]
+    plot = form_of("plot", raw["analysis_groups"]["g"]["plots"]["p"], recipe=raw, catalogs=catalogs())
+    assert plot.field("target_dataset").choices == ("A", "J")
+    assert plot.field("theme").choices == ("theme_bw",)
+    assert plot.field("taxonomy").choices[0][0] == spec()["gallery"]["axes"][0]
+    assert form_of("field", {"type": "String"}).field("categories").applies_to == ("Enum",)
+
+
+def test_form_of_free_and_extra_keys():
+    raw = recipe()
+    info = form_of("info", raw["info"])
+    assert info.field("extra_note").kind == "text" and info.extra_keys == ()
+    group = form_of("group", {"ui_label": "g", "plots": {}, "label": "old"})
+    assert group.extra_keys == ("label",)
+    with pytest.raises(ValueError):
+        form_of("no_such_element")
+
+
+def test_facts_win_over_what_is_read():
+    raw = recipe()
+    form = form_of("plot", {}, recipe=raw, facts={"recipe.tables_and_joins": ["X"]})
+    assert form.field("target_dataset").choices == ("X",)
+    with pytest.raises(ValueError):
+        choices("no.such.source")
+
+
+# -- the actions of a place: the checker's rule -------------------------------------------------------------------------
+
+def test_actions_at_is_the_checkers_rule():
+    cat = catalogs()
+    assert actions_at("tier1", DATA, cat) == ("polars_join", "act_any")
+    assert actions_at("tier2", DATA, cat) == ("act_any",)
+    assert actions_at("tier3", DATA, cat) == ("act_any",)
+    assert actions_at("tier1", PLOT, cat) == ("act_plot",)
+    # a tier-1 list given by the catalogues is honoured, as the checker honours it
+    assert actions_at("tier2", DATA, catalogs(tier1_only=frozenset())) == ("polars_join", "act_any")
+    with pytest.raises(ValueError):
+        actions_at("tier4", DATA, cat)
+    with pytest.raises(ValueError):
+        actions_at("tier1", DATA, {})
+
+
+@pytest.mark.parametrize("element,tier", [(e, t) for e, tiers in PLACES.items() for t in tiers])
+def test_the_form_offers_what_the_checker_accepts(element, tier):
+    """For each action, a step placed at the place is checked; the actions with no problem at the step are the ones `place_actions` offers."""
+    cat = catalogs()
+    accepted = []
+    for name in cat["actions"]:
+        raw = recipe()
+        holder = {"schema": raw["data_schemas"]["A"], "join": raw["joins"]["J"], "plot": raw["analysis_groups"]["g"]["plots"]["p"]}[element]
+        step = {"action": name, **({"col": "sample_id"} if name == "act_any" else {})}
+        holder[tier]["steps"].append(step)
+        where = {"schema": "data_schemas.A", "join": "joins.J", "plot": "analysis_groups.g.plots.p"}[element] + f".{tier}.steps[1]"
+        result = check_recipe(raw, "build", catalogs=cat)
+        if not [p for p in result.errors if p.path == where or p.path.startswith(where + ".")]:
+            accepted.append(name)
+    ident = {"schema": "A", "join": "J", "plot": "p"}[element]
+    assert list(place_actions(recipe(), (element, ident, tier), cat)) == accepted
+
+
+def test_the_engine_of_the_block_is_read_as_the_checker_reads_it():
+    cat = catalogs()
+    assert place_engine(recipe(), ("schema", "A", "tier1")) == DATA
+    assert place_engine(recipe(tier_engine=PLOT), ("schema", "A", "tier1")) == PLOT
+    assert place_actions(recipe(tier_engine=PLOT), ("schema", "A", "tier1"), cat) == ("act_plot",)
+    with pytest.raises(ValueError):
+        place_engine(recipe(), ("plot", "p", "tier1"))
+
+
+def test_nothing_reads_context():
+    """D-1140 (ii): the registry's `context` is not read by the new code; whatever it says, the offer and the forms are the same."""
+    plain = catalogs()
+    for value in ([], ["nowhere"], None):
+        other = catalogs()
+        for schema in other["actions"].values():
+            if value is None:
+                schema.pop("context", None)
+            else:
+                schema["context"] = value
+        for tier in ("tier1", "tier2", "tier3"):
+            assert actions_at(tier, DATA, other) == actions_at(tier, DATA, plain)
+        assert step_form("act_any", catalogs=other) == step_form("act_any", catalogs=plain)
+
+
+def test_step_place_problems_codes():
+    cat = catalogs()
+    assert [c for c, _, _ in step_place_problems("polars_join", "tier2", DATA, cat)] == ["ST05"]
+    assert [c for c, _, _ in step_place_problems("act_plot", "tier1", DATA, cat)] == ["EN02"]
+    assert [c for c, _, _ in step_place_problems("act_any", "tier1", DATA, catalogs(action_engines={}))] == ["EN03"]
+    assert step_place_problems("act_any", "tier3", DATA, cat) == []
+
+
+# -- the forms of a step and of a layer ---------------------------------------------------------------------------------
+
+def test_step_form_reads_the_registry_entry():
+    problems = [Problem("ST04", "E", "s.col", "missing")]
+    form = step_form("act_any", {"action": "act_any", "zzz": 1}, catalogs=catalogs(), path="s", problems=problems)
+    assert [f.key for f in form.fields] == ["action", "comment", "col"]
+    col = form.field("col")
+    assert (col.widget, col.label, col.help, col.required) == ("string", "Column", "The column", True)
+    assert [p.code for p in col.problems] == ["ST04"]
+    assert form.extra_keys == ("zzz",)
+    with pytest.raises(ValueError):
+        step_form("nope", catalogs=catalogs())
+    bad = catalogs()
+    bad["actions"]["act_any"]["params"]["col"]["widget"] = "slider"
+    with pytest.raises(ValueError):
+        step_form("act_any", catalogs=bad)
+
+
+def test_layer_form_reads_the_registry_entry():
+    form = layer_form("geom_bar", {"name": "geom_bar", "params": {"width": 0.5, "nope": 1}}, catalogs=catalogs())
+    assert form.field("width").value == 0.5 and form.field("width").widget in WIDGETS
+    assert form.extra_keys == ("nope",)
+    with pytest.raises(ValueError):
+        layer_form("geom_nope", catalogs=catalogs())
+    with pytest.raises(ValueError):
+        layer_form("geom_bar", catalogs={})
+
+
+# -- kinds: what a form can show, and the round trip through the text edit ----------------------------------------------
+
+SAMPLES = {"text": "a name", "long_text": "line one\nline two", "bool": False, "whole_number": 7, "choice": "A",
+           "text_list": ["NA", "-"], "mapping": {"x": "col"}, "element": {"ui_label": "x"}, "elements": {"a": {"type": "String"}},
+           "element_list": [{"name": "geom_bar"}], "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+           "steps": [{"action": "act_any", "col": "x"}], "params": {"width": 0.5}, "taxonomy": {"family": "Ranking"},
+           "completion": {"marker": "A_not_in_original_data", "meaning": "m"}, "fixed": 1, "free": ["a", {"b": 1}]}
+
+
+def test_every_kind_has_a_sample():
+    assert set(SAMPLES) == set(spec()["key_kinds"])
+
+
+@pytest.mark.parametrize("kind", sorted(SAMPLES))
+def test_a_form_value_round_trips(kind):
+    """A value of each kind, set through the text edit, reads back equal, and still fits its kind."""
+    text = "id: r\nholder:\n  value: old   # beside\nother: 1\n"
+    edit = recipe_edit.set_value(text, ("holder", "value"), SAMPLES[kind])
+    back = recipe_edit.read_text(edit.text)["holder"]["value"]
+    assert back == SAMPLES[kind] and type(back) is type(SAMPLES[kind])
+    assert value_fits(kind, back)
+
+
+@pytest.mark.parametrize("kind,wrong", [("text", 3), ("bool", "yes"), ("whole_number", True), ("whole_number", 1.5), ("text_list", "NA"),
+                                        ("text_list", [1]), ("mapping", []), ("ingredients", [{"dataset_id": "A", "x": 1}]),
+                                        ("element_list", [1]), ("steps", {}), ("params", [])])
+def test_a_value_of_another_form_does_not_fit(kind, wrong):
+    assert not value_fits(kind, wrong)
+    with pytest.raises(ValueError):
+        value_fits("no_such_kind", 1)
+
+
+# -- the help of a parameter --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("help_,ok", [("One line.", True), ("", False), ("   ", False), ("two\nlines", False), (3, False)])
+def test_the_help_of_a_parameter_is_one_line(help_, ok):
+    schema = {"params": {"col": {"widget": "string", "label": "Column", "required": True, "help": help_}}}
+    assert (schema_declaration_problems(schema) == []) is ok

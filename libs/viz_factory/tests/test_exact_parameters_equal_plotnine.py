@@ -192,6 +192,14 @@ def test_the_colour_spelling_of_an_overlay_entry_describes_the_color_parameter()
     assert params["color"]["label"] == "Point colour" and "colour" not in params
 
 
+
+def test_an_overlay_may_carry_the_help_line_of_a_parameter():
+    """D-1140: an optional `help` per parameter, shown by the forms (`utils.recipe_forms`); it changes nothing that is accepted."""
+    params, _ = exact_parameters("geom_point", schema_of("geom_point", overlay={"size": {"widget": "number", "label": "Point size", "help": "The size of each point"}}))
+    plain, _ = exact_parameters("geom_point", schema_of("geom_point"))
+    assert params["size"]["help"] == "The size of each point"
+    assert set(params) == set(plain)
+
 def test_not_exposed_must_name_an_accepted_parameter_and_give_a_reason():
     with pytest.raises(ComponentParameterError, match="geom_point.*'zzz'"):
         exact_parameters("geom_point", schema_of("geom_point", not_exposed={"zzz": "because"}))
