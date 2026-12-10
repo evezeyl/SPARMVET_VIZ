@@ -22,10 +22,15 @@ About the recipe spec and the deployment lists. Items 120 to 123 come from the r
 
 **120. A rule for the number of rows of a table (RECIPE-ROW-COUNT-ASSERT). (Answer this first.)**
 - What is chosen: whether a recipe may state how many rows a table must have, and what happens when it has another number.
-- Why it matters: an information table with exactly one row, joined on a key that repeats, doubles every row; a cross join with an empty table empties it. Nothing warns today (`.claude/design/current_limits.md` line 42; tasks.md, RECIPE-ROW-COUNT-ASSERT).
-- Options: a. a rule on the table in the recipe ("exactly N rows" or "at most N"), checked at load and at upload, with a plain refusal; b. a visible step that fails the build with a plain message; c. only the preparation script checks.
-- Recommendation: none is written in the task. To be formulated before Eve answers.
-- Decisions: D-0033 (unknown keys are refused, so this changes the spec: her decision), D-0706. Blocks: silent wrong tables in the deployment.
+- Why it matters: an example. Your information table has exactly one row, and a join uses a key that is the same on every line. If a second row slips in, every row of the other table is doubled (3 rows become 6). If the table is empty, an inner join empties the other table (3 rows become 0). Nothing warns (`.claude/design/current_limits.md` line 42, run on 2026-11-28: constant key, 3 rows joined with 0, 1 and 2 rows give inner 0, 3, 6 and left 3, 3, 6).
+- What exists today (verified): a join step can already carry `validate: m:1` (the form offers it, `libs/transformer/src/transformer/actions/polars_calls.py:91`); with 2 rows the join then fails with "did not fulfill m:1 validation" (run, current_limits.md line 42). So a join can protect itself, but only if the recipe maker thinks of it, and it does not say "this table must have one row". I found no step or rule that checks a row count (searched `libs/transformer/src`).
+- Options:
+  a. A rule on the table in the recipe ("exactly N rows" or "at most N"), checked when the recipe loads and when data is uploaded, with a plain refusal that names the table and the count. Pro: one place, found before any figure is drawn; works for every recipe. Con: it adds a key to the recipe spec (D-0033: unknown keys are refused, so the spec and the checker change).
+  b. A visible step in the table's steps that stops the build with a plain message when the count is wrong. Pro: no new key in the table; the check is a step you can see in the recipe. Con: a new action to add and document; it only runs when the table is built, so it is found later than in a.
+  c. Only the preparation script checks. Pro: nothing to build. Con: nothing protects an upload or a table changed by hand; this is the case that fails silently.
+  d. Do nothing new; tell recipe makers to write `validate: m:1` on such joins. Pro: works now. Con: protects only the joins where the maker remembers; the table itself is not checked.
+- Recommendation: a, with d written in the recipe guide meanwhile. Reason: the damage is silent and the user cannot see it in a figure; a refusal at load costs the user nothing, and it says "this table must have one row" where the intent is. Eve decides, because it changes the recipe spec.
+- Decisions: D-0033, D-0706 (after the demo; options a, b, c as above). Blocks: silent wrong tables in the deployment.
 
 **121. The same plot id in two recipes (PLOT-ID-RULE-CONFLICT).**
 - What is chosen: the wording of the rule for plot ids. Either per recipe (D-0771, decided 2026-11-29), or once for the whole folder as section 8 of `rules_data_analysis_recipe_structure.md` and check X5 say today.
@@ -42,11 +47,15 @@ About the recipe spec and the deployment lists. Items 120 to 123 come from the r
 - Decisions: D-1063, D-0702. Task CGMLST-ISOLATE-TABLE.
 
 **123. Which test-only recipes a deployment lists (LISTED-RECIPES-OPEN).**
-- What is chosen: (a) whether `config/deployment/local/local.yaml` keeps no list (about 30 tests open test-only recipes through it); (b) a positive list (a recipe is shown only when listed) or an exclusion list (a recipe she adds is hidden until it is listed); (c) whether web-demo, demo-vetinst and the other deployments still offer the test-only recipes, or are restricted.
-- Why it matters: the demo deployment already has a list (D-0872, key `listed_data_analysis_recipes`); the others show the test-only recipes.
-- Options: as in (a) to (c).
-- Recommendation: none is written in the task. To be formulated.
-- Decisions: D-0872. Blocks nothing.
+- What is chosen: how each deployment decides which recipes HOME offers.
+- How it works today (verified): the deployment file may have the key `listed_data_analysis_recipes`; with it, HOME offers exactly the named recipes and a name not in the folder stops the app with a plain message; without it, every recipe of the folder is offered (`app/src/bootloader.py:544-575`). So today the list is a positive list. Three files use it: `testing/deployments/202612_demo_deployment.yaml`, `cgmlst_full_default.yaml` and the release settings. `testing/deployments/local.yaml`, `web-demo.yaml` and `demo-vetinst.yaml` have no list and read the folder `testing/recipes/` (5 recipes, among them the stress test and the test-only ones). Note: the file the task calls `config/deployment/local/local.yaml` is `testing/deployments/local.yaml`.
+- Why it matters: a person who opens `web-demo` or `demo-vetinst` sees the test-only recipes next to the real ones. In local.yaml the missing list is useful: tests in 10 test files name this file and open test-only recipes through it (listing only 3 would break them).
+- Options:
+  a. Keep it as it is: a list only where a deployment is shown to others (demo, release); local.yaml stays without one. Pro: nothing breaks; the demo already works. Con: web-demo and demo-vetinst still show test recipes.
+  b. a plus a list for web-demo and demo-vetinst too. Pro: nothing for the public to see that is test-only. Con: two more files to keep in step with the recipes; a new recipe is invisible until added (that is the point of a positive list).
+  c. Change to an exclusion list (everything except the named test recipes). Pro: a new real recipe appears by itself. Con: a new test recipe appears for everybody until someone lists it; this is the unsafe direction for a shared deployment; also a second key and a second rule.
+- Recommendation: b. Reason: a positive list is already built and tested (the demo and the release use it), it fails safe, and the only cost is one line per new recipe. local.yaml stays without a list (your tests need the whole folder).
+- Decisions: D-0872 (hide test-only recipes by the deployment's list for now; other options studied later). Blocks nothing.
 
 ## 3. HOME, not blocking
 
@@ -57,10 +66,13 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
 Reviewed 2026-12-10: items 124 to 126 added (from tasks.md "Needs Eve's word before build", review of the deferred items).
 
 **124. The colours and symbols of the lineage map (LINEAGE-LEGEND-1).**
-- What is chosen: whether the colour meaning and the symbols of the map in "Path of the data" stay as built. Built now (`ui_implementation_contract.md` section 2, D-0916, D-0925): grey = can be viewed but not edited; teal = editable place; red = lineage not yet followable; black = chosen; amber = built from the choice; `*` = holds an audit step; square = table; circle = figure.
-- Why it matters: D-0862 says the colours show meaning and risk, not tiers; the review of the meaning waits for her.
-- Options: a. keep as built; b. change what D-0862 asks (the changes to be formulated).
-- Recommendation: none is written in the task. To be formulated.
+- What is chosen: whether the colours and symbols of the map in "Path of the data" stay as they are. Built now (`ui_implementation_contract.md` section 2, D-0916, D-0925, D-0926): grey = can be viewed, not edited (source files, the figure of a plot); teal = an editable place whose lineage can be followed; red = a place where the lineage cannot yet be followed (still editable, D-0925); black = chosen; amber = built from the chosen place; `*` = holds an audit step; square = table, circle = figure; hover gives an outline and no colour change. The legend says each meaning once.
+- Why it matters: D-0862 (2026-11-30) asked to review the colours after the demo so that colour shows something useful, for example risky places or places with steps that can be followed. Since then you confirmed this very legend on 2026-12-01 (D-0916): red already means "steps cannot yet be followed" and teal "can be followed", which is your second example. What is not shown is "risky places". An example of a risky place: a table that many plots read, where one audit step changes many figures.
+- Options:
+  a. Keep as built (the colours of D-0916). Pro: confirmed by you, tested, nothing to change. Con: no signal for risk.
+  b. Keep the colours and add a risk mark (a small symbol, not a colour, so the meaning of the colours does not change), for example for a table that more than a number of plots are built from. Pro: shows the risk you named. Con: you must say what counts as risky and the number; a new symbol in the legend.
+  c. Change the colours. Pro: none that I can name. Con: breaks the confirmed legend and its tests.
+- Recommendation: a for now, and b only if you name what is risky. Reason: D-0862 was answered in large part by D-0916; the open part is a definition of "risky" that only you can give. I did not find a decision that defines it.
 - Decisions: D-0862, D-0854, D-0916, D-0925, D-0926.
 
 **125. Session limits: a warning or a refusal above 20 sessions (SESSION-GROWTH-LIMITS-CONFIG).**
@@ -71,10 +83,14 @@ Reviewed 2026-12-10: items 124 to 126 added (from tasks.md "Needs Eve's word bef
 - Decisions: D-0994, D-0997, D-0722, D-1015.
 
 **126. A tag on an earlier session whose data was changed by hand (HOME-TAG-EARLIER-SESSION-1).**
-- What is chosen: the tag shown on an earlier session when its data file was changed by hand. Eve chose that the earlier session stays untouched (D-0825).
-- Why it matters: the user can see that a session no longer matches its data.
-- Options: to be formulated (the task holds none). Still deferred: see "Deferred after 2 - DEMO".
-- Recommendation: none is written in the task.
+- What is chosen: whether the earlier session gets a visible tag when its data file was changed by hand and a new session was made for the changed file.
+- How it works today (verified): the new session records the event `found_on_disk` and HOME shows one notice with the file name, the date and the earlier session (`app/modules/session_manager.py:638-657`). The earlier session is not touched (D-0825, your option a). So the earlier session's card gives no sign that its data file no longer matches. Whether this detector is still reached after the recipe stopped naming data files (W5) is not verified in this pass: ask the builder before relying on the tag.
+- Why it matters: an example. You change `metadata.tsv` by hand and open the recipe; a new session starts, and the old one still looks fine in the list. A week later you open the old one and do not know that its file is another file.
+- Options:
+  a. No tag (as built). Pro: the earlier session stays exactly as saved, as D-0825 says; nothing to build. Con: the card is silent.
+  b. A tag shown on the card only, computed when the list is drawn (the register file is not changed). Pro: respects D-0825 (nothing written to the earlier session). Con: it must compare the file now with the recorded hash at each draw; it needs the file to be there.
+  c. Write the tag into the earlier session's register. Pro: simple to show. Con: changes the earlier session after the fact, against D-0825.
+- Recommendation: b, when the session behaviour is reviewed (D-0826 says after the demo, with the session behaviour). It informs and changes nothing (principle 3). If you prefer, leave it deferred: it blocks nothing.
 - Decisions: D-0825, D-0826 (Q-034).
 
 ## 4. GALLERY, not blocking
@@ -92,18 +108,20 @@ About the GALLERY user space: the Gallery texts, the info fields, the pictures.
 Item 39 is answered (2026-12-02); see the answered index.
 
 **127. The Gallery texts that changed (GALLERY-TEXTS-SHOW-EVE).**
-- What is chosen: Eve reads the Gallery texts that changed; the coordinator shows them to her. The task set this for Monday 2026-12-07; the demo is past.
-- Why it matters: the texts are hers to accept before they go on; each changed picture is also shown to her first (D-0892).
-- Options: a. review now; b. later, in a batch.
-- Recommendation: none is written in the task. To be formulated.
+- What is chosen: when you review the Gallery texts that changed. Your decision of 2026-12-02 (D-0933): the texts were rewritten without showing you each one; you review them after the demo, from Tuesday 2026-12-08 ("your task is to review the text shown"). The demo is past (D-1046 put it on Monday 2026-12-07).
+- Why it matters: the texts (`example_meta.md` of the 34 examples and their info fields) are what a user reads to choose and read a plot; the pictures you see first (D-0892, each changed picture is shown to you before it is written). Until you read them, they are the agents' words, not yours.
+- Options:
+  a. Review now: the coordinator shows you the changed texts in one batch, with the old and new text side by side. Pro: it was your own plan for this week. Con: it takes your reading time (34 texts).
+  b. Review later, in batches by family (Distribution, Comparison and the others). Pro: shorter sittings. Con: texts stay unreviewed longer.
+  c. Review only the texts the agents mark as changed in meaning (not in spelling). Pro: least reading. Con: depends on the agents' judgment of "meaning".
+- Recommendation: b, starting with the examples used in the demo. Reason: the demo examples are the ones other people see; the rest can follow in batches. This is only an order of work; you decide.
 - Decisions: D-0933, D-1046, D-0892.
-
 
 ## 5. BLUEPRINT
 
 About the BLUEPRINT user space. No numbered open question today. BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
 
-Q-026 (Blueprint lists only the recipes of the app folder): the question text is NOT FOUND in the working tree (checked 2026-12-10, review section A row 3). Its ledger lines are D-0394 and D-1134; no task holds it. To be formulated with Eve. Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
+Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BLUEPRINT decisions of 2026-12-10 (see the answered index). Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
 
 ## 6. TEST_LAB
 
@@ -161,7 +179,7 @@ The four questions below come from the TEST_LAB data-matching study, round 3 (`t
 
 **Not in these questions.** The study's missing points go to the TEST_LAB design, not to Eve's questions now: a header edit breaks the recipe's `original_name`; a decimal-comma conversion changes values; repeats in data tables (not only the metadata); Excel input; a group spanning the metadata and a data table. The study's flags 2 (UTF-16 refusal) and 4 (line numbers of repeats) are bugs and are tasks UTF16-REFUSAL-MESSAGE-1 and ID-DUPLICATE-LINE-NUMBERS-1, not questions.
 
-Q-028 (TEST_LAB uses `sample_id` when the join key is empty; recommendation b): the question text is NOT FOUND in the working tree (checked 2026-12-10, review section A row 5). No task holds it; to be formulated with Eve.
+Q-028 (TEST_LAB uses `sample_id` when the join key is empty; its old text is in git, commit 2a4c2056, recommendation b): goes to the BLUEPRINT and TEST_LAB design as a requirement, because the scaffold moves to BLUEPRINT (D-1163): the join key is always asked from the user and never filled in silently. As built it is both pre-filled with "sample_id" (`app/handlers/test_lab_handlers.py:341`) and replaced by "sample_id" when empty (`:423`, `:425`). Tasks: BLUEPRINT-REBUILD-STUDY and TESTLAB-REVIEW-1 carry it; no task line names it yet.
 
 
 
@@ -198,6 +216,7 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- Q-026 (Blueprint lists only the recipes of the app folder): answered by the BLUEPRINT decisions of 2026-12-10: BLUEPRINT never reads HOME's folder or state by itself (D-1133); exports go to a user-named folder with a dated name and an id-clash warning (D-1142); any recipe file the user names can be imported (D-1105). The places study of D-0394 only decides where HOME stores recipes.
 - 105 to 113 and the names line: D-1156 to D-1165 (TEST_LAB for scientists and developers, gated by the deployment; dummy data with the same ids in every file; set check with suggestions; one id check for HOME and TEST_LAB, a study of data-matching problems; what TEST_LAB is for; scaffold to BLUEPRINT; UTF-8; parent paths for shipped data; several users later; name-length guidelines).
 - 97 to 104: example-data paths from the recipe's folder (D-1148); branching at the end of a tier (D-1149); clean CLI context, app rules not erasable (D-1150); plan for several users (D-1151, keys: item 113); keyring (D-1152); input_fields editable, names and types sent (D-1153); summary per action, view of the field and engine help (D-1154); one writer (D-1155).
 - 90 to 96: bug fixes yes; review TEST_LAB's purpose and functions first, then propose the questions again: D-1147.
@@ -304,7 +323,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-10 (scribe, review of the deferred items, demo past, D-1166): "Deferred after 2 - DEMO" reduced to the still-deferred lines; new items 115 to 119 (section 6 TEST_LAB), 120 to 123 (section 2 Recipe, 120 first), 124 to 126 (section 3 HOME), 127 (section 4 GALLERY); Q-026 (section 5) and Q-028 (section 6) recorded as texts NOT FOUND. Open: 115 to 127 (13). Item 114 untouched.
+2026-12-10 (scribe, review of the deferred items, demo past, D-1166): "Deferred after 2 - DEMO" reduced to the still-deferred lines; new items 115 to 119 (section 6 TEST_LAB), 120 to 123 (section 2 Recipe, 120 first), 124 to 126 (section 3 HOME), 127 (section 4 GALLERY); Q-026 (section 5) and Q-028 (section 6) recorded as texts NOT FOUND. Open: 115 to 127 (13). Item 114 untouched. Later the same day: items 120, 123, 124, 126 and 127 written out with options and a recommendation; Q-026 recorded as answered (D-1133, D-1142, D-1105); Q-028 recorded as a requirement of the BLUEPRINT and TEST_LAB design. The open count is unchanged (13).
 
 2026-12-10 (scribe, processing of Eve's answers, items 105 to 113): answered and recorded as D-1156 to D-1165; new item 114 in section 6 TEST_LAB. Open: 114 only. Ledger total 1166 (EVE 1143, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, processing of Eve's answers): items 97 to 104 answered (D-1148 to D-1155); new items 112 and 113 in section 5 BLUEPRINT; new items 105 to 111 in section 6 TEST_LAB. Open: 105 to 113 (9); 105 first. Ledger total 1155 (EVE 1132, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
