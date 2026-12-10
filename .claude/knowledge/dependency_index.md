@@ -1986,9 +1986,9 @@
 
 ## `libs/utils/src/utils/recipe_check.py`
 - **Role:** `ref`
-- **provides:** `function:check_recipe`, `function:spec`, `function:plot_keys`, `class:Problem`, `class:Result`
+- **provides:** `function:check_recipe`, `function:spec`, `function:plot_keys`, `function:actions_at`, `function:step_place_problems`, `function:engine_problems`, `class:Problem`, `class:Result`
 - **consumes:** `libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07)`, `libs/utils/src/utils/recipe_spec.yaml`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/action_names.py`, `libs/utils/src/utils/ui_schema.py`, `libs/utils/src/utils/formula_check.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/polars_types.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/fix_text.py (split_fix`, `with_fix)`, `libs/utils/src/utils/key_drop.py (DropGate: AU04`, `the drop of a key by place`, `audit steps only`, `D-0358)`
-- **consumed_by:** `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 3 to 11`, `14)`
 
 ## `libs/utils/src/utils/recipe_edit.py`
@@ -2004,6 +2004,13 @@
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec)`, `libs/utils/src/utils/recipe_spec.yaml`
 - **consumed_by:** `libs/utils/tests/test_recipe_factory.py`, `libs/utils/src/utils/recipe_edit.py`, `app/tests/test_writers_emit_format_one.py`, `assets/scripts/create_data_analysis_recipe.py`, `assets/scripts/SF_create_data_analysis_recipe.py`, `app/handlers/blueprint_handlers.py (new recipe form)`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 1`, `3`, `4`, `5`, `7)`, `.claude/design/recipe_format_work_order.md (W8)`
+
+## `libs/utils/src/utils/recipe_forms.py`
+- **Role:** `ref`
+- **provides:** `function:form_of`, `function:step_form`, `function:layer_form`, `function:place_actions`, `function:place_engine`, `function:choices`, `function:value_fits`, `function:sources_of`, `class:Field`, `class:Form`
+- **consumes:** `libs/utils/src/utils/recipe_spec.yaml (keys`, `key_kinds`, `choice_sources`, `step_keys)`, `libs/utils/src/utils/recipe_check.py (spec`, `actions_at)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies`, `plot_entries)`, `libs/utils/src/utils/polars_types.py (text_dtype_names`, `PARAMETER_KEYS)`, `libs/utils/src/utils/ui_schema.py (WIDGETS)`
+- **consumed_by:** `libs/utils/tests/test_recipe_forms.py`, `app/tests/test_recipe_forms_registries.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 2.1 to 2.4)`
 
 ## `libs/utils/src/utils/recipe_graph.py`
 - **Role:** `ref`
@@ -2086,7 +2093,7 @@
 ## `libs/utils/src/utils/ui_schema.py`
 - **Role:** `ref`
 - **provides:** `constant:WIDGETS`, `function:expected_shape`, `function:shape_problem`, `function:step_problems`, `function:schema_declaration_problems`, `class:StepProblem`
-- **consumed_by:** `libs/utils/tests/test_step_problems.py`, `libs/transformer/tests/test_ui_schemas.py`, `libs/transformer/tests/test_action_schema_examples.py`, `libs/blueprint_arch/src/blueprint_arch/widget_text.py`, `libs/blueprint_arch/tests/test_schema_registry.py`
+- **consumed_by:** `libs/utils/src/utils/recipe_forms.py`, `libs/utils/tests/test_step_problems.py`, `libs/transformer/tests/test_ui_schemas.py`, `libs/transformer/tests/test_action_schema_examples.py`, `libs/blueprint_arch/src/blueprint_arch/widget_text.py`, `libs/blueprint_arch/tests/test_schema_registry.py`
 - **doc:** `.claude/design/recipe_format_spec.md (section 8; checks ST03`, `ST04`, `ST07`, `ST09`, `ST10`, `ST11; R3)`, `.claude/knowledge/architecture_decisions.md (ADR-075)`
 
 ## `libs/utils/tests/test_engine_boundary.py`
