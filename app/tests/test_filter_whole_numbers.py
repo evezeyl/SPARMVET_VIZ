@@ -103,7 +103,7 @@ def test_a_STORED_row_with_a_decimal_is_read_as_before_it_is_not_refused(row):
 def test_a_stored_decimal_threshold_gives_the_same_rows_in_home_plot_and_recipe_action():
     """The four-way agreement for a stored decimal on an integer column: the HOME table, the plot filter and the exported action."""
     import transformer.actions  # noqa: F401
-    from blueprint_arch.t3_translator import translate_t3_node
+    from utils.t3_translator import translate_t3_node
     from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
     from viz_factory.viz_factory import VizFactory
     lf = pl.LazyFrame({"i": [88, 90, 91], "s": ["a", "b", "c"]})

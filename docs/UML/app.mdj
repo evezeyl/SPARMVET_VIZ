@@ -143106,7 +143106,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "libs/blueprint_arch/src/blueprint_arch/t3_translator.py:translate_t3_node"
+											"value": "libs/utils/src/utils/t3_translator.py:translate_t3_node"
 										}
 									],
 									"description": "Writes an audit node as a recipe step; used by HOME's audit (audit_view, audit_places), not by BLUEPRINT's screens."
@@ -143291,7 +143291,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "libs/blueprint_arch/src/blueprint_arch/t3_translator.py:translate_t3_node"
+											"value": "libs/utils/src/utils/t3_translator.py:translate_t3_node"
 										}
 									],
 									"description": "blueprint_arch: writes an audit node as a recipe step; used by HOME's audit."

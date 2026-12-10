@@ -48,8 +48,6 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
     ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
     ("app/modules/help_registry.py", "blueprint_arch.schema_registry", "S7"),
-    ("app/modules/audit_view.py", "blueprint_arch.t3_translator", "S5"),
-    ("app/modules/audit_places.py", "blueprint_arch.t3_translator", "S5"),
     ("app/handlers/export_handlers.py", "blueprint_arch.data_analysis_recipe_navigator", "S21a"),
 )
 
@@ -270,14 +268,14 @@ def test_rule3_home_importing_blueprint_fails_in_every_form(tmp_path):
 
 
 def test_rule3_allow_list_lets_a_listed_import_pass_and_fails_a_stale_entry(tmp_path):
-    root = _tree(tmp_path, {"app/modules/a.py": "from blueprint_arch.t3_translator import f\n"})
-    assert home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),)) == []
-    problems = home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),
-                                    ("app/modules/gone.py", "blueprint_arch.t3_translator", "S5")))
+    root = _tree(tmp_path, {"app/modules/a.py": "from blueprint_arch.schema_registry import f\n"})
+    assert home_problems(root, (("app/modules/a.py", "blueprint_arch.schema_registry", "S5"),)) == []
+    problems = home_problems(root, (("app/modules/a.py", "blueprint_arch.schema_registry", "S5"),
+                                    ("app/modules/gone.py", "blueprint_arch.schema_registry", "S5")))
     assert len(problems) == 1 and "stale" in problems[0] and "gone.py" in problems[0]
     # the import was removed from the file: the entry is stale
     (root / "app/modules/a.py").write_text("import utils\n", encoding="utf-8")
-    assert any("stale" in p for p in home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),)))
+    assert any("stale" in p for p in home_problems(root, (("app/modules/a.py", "blueprint_arch.schema_registry", "S5"),)))
 
 
 def test_rule3_old_blueprint_files_and_composition_root(tmp_path):

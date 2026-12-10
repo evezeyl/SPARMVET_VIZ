@@ -22,7 +22,7 @@ from app.tests.audit_nodes import filter_rows_of as filter_rows_from_nodes
 from app.modules.audit_places import bake_place_steps
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
-from blueprint_arch.t3_translator import translate_t3_node
+from utils.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 
 GHOST = json.loads((Path(__file__).parent / "data" / "old_session_text_values.json").read_text(encoding="utf-8"))
@@ -86,7 +86,7 @@ def test_the_exported_recipe_is_written_with_typed_values():
 
 
 def test_a_value_that_cannot_be_read_from_its_dtype_is_reported_never_guessed():
-    from blueprint_arch.t3_translator import UntranslatableNode
+    from utils.t3_translator import UntranslatableNode
     bad = [{"node_type": "filter_row", "params": {"column": "year", "op": "ge", "value": "last year", "dtype": "Int64"}}]
     with pytest.raises(UntranslatableNode) as exc:
         steps_of(bad)

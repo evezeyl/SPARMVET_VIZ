@@ -17,7 +17,7 @@ from app.modules.session_manager import SESSION_FORMAT_VERSION, SessionManager, 
 from app.modules.t3_audit_engine import _apply_filter_rows
 from app.tests.audit_nodes import filter_rows_of as filter_rows_from_nodes
 from app.tests.test_filter_defects import LABELS, RULE, _num
-from blueprint_arch.t3_translator import UntranslatableNode, translate_t3_node
+from utils.t3_translator import UntranslatableNode, translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from utils.missing_values import count_missing, dialog_missing_lines
 

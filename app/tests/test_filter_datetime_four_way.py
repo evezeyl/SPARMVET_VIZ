@@ -14,7 +14,7 @@ import pytest
 import transformer.actions  # noqa: F401
 from app.tests.audit_nodes import audited_lf, filter_nodes, home_plot_data
 from app.modules.t3_audit_engine import _apply_filter_rows, dialog_value, ops_for_column, value_choices
-from blueprint_arch.t3_translator import translate_t3_node
+from utils.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from utils.errors import TransformationError
 from utils.filter_values import FilterValueError

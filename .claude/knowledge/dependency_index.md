@@ -305,7 +305,7 @@
 ## `app/modules/audit_places.py`
 - **Role:** `ref`
 - **provides:** `function:steps_by_place_yaml`, `function:place_line`, `function:plots_below`, `function:nodes_reaching_plot`, `function:steps_changing_table`, `function:own_plot_place`, `function:place_nodes`, `function:audit_copy_for`, `function:nodes_signature`, `function:place_words`, `function:place_step_records`, `function:bake_place_steps`, `function:audit_recipe_of`, `function:audit_recipe_sentence`, `function:t3_file_sentence`, `function:nodes_reaching_node`, `class:PlaceLine`, `class:PlaceLines`
-- **consumes:** `app/modules/flat_recipe.py (flat_recipe_of: the one-file writer`, `D-0975)`, `app/modules/metadata_update.py (SET_ASIDE: S7`, `a step set aside is not applied)`, `libs/utils/src/utils/display_names.py (place_line)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph: places`, `below`, `chosen_places_problem`, `lineage_back)`, `libs/utils/src/utils/plan_book.py (PlanBook`, `Plan)`, `libs/utils/src/utils/audit_copy.py (start_audit`, `add_step)`, `libs/utils/src/utils/recipe_tiers.py (collection_body`, `plot_entry)`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node)`, `app/modules/renamed_keys.py (audit_step_defect`, `FIX_IN_APP)`
+- **consumes:** `app/modules/flat_recipe.py (flat_recipe_of: the one-file writer`, `D-0975)`, `app/modules/metadata_update.py (SET_ASIDE: S7`, `a step set aside is not applied)`, `libs/utils/src/utils/display_names.py (place_line)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph: places`, `below`, `chosen_places_problem`, `lineage_back)`, `libs/utils/src/utils/plan_book.py (PlanBook`, `Plan)`, `libs/utils/src/utils/audit_copy.py (start_audit`, `add_step)`, `libs/utils/src/utils/recipe_tiers.py (collection_body`, `plot_entry)`, `libs/utils/src/utils/t3_translator.py (translate_t3_node)`, `app/modules/renamed_keys.py (audit_step_defect`, `FIX_IN_APP)`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/trial_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/session_manager.py`, `app/modules/audit_view.py`, `app/tests/test_audit_places.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#12g`, `.claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md`
 
@@ -843,7 +843,7 @@
 
 ## `app/tests/audit_nodes.py`
 - **Role:** `info`
-- **consumes:** `libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node: the one translation of a node into the registered action)`, `libs/transformer/src/transformer/registry.py (get_action_function: the registered actions the engine runs)`, `libs/viz_factory (home_plot_data)`
+- **consumes:** `libs/utils/src/utils/t3_translator.py (translate_t3_node: the one translation of a node into the registered action)`, `libs/transformer/src/transformer/registry.py (get_action_function: the registered actions the engine runs)`, `libs/viz_factory (home_plot_data)`
 - **consumed_by:** `app/tests/test_filter_four_way.py`, `app/tests/test_filter_datetime_four_way.py`, `app/tests/test_old_session_typed_values.py`, `app/tests/test_na_choice.py`, `app/tests/test_export_view_consistency.py`
 
 ## `app/tests/browser_view.py`
@@ -1157,7 +1157,7 @@
 
 ## `app/tests/test_removed_audit_step_type.py`
 - **Role:** `info`
-- **consumes:** `app/modules/renamed_keys.py`, `app/modules/audit_places.py`, `app/modules/session_manager.py`, `app/modules/bundle_importer.py`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`
+- **consumes:** `app/modules/renamed_keys.py`, `app/modules/audit_places.py`, `app/modules/session_manager.py`, `app/modules/bundle_importer.py`, `libs/utils/src/utils/t3_translator.py`
 
 ## `app/tests/test_removed_step_recompute.py`
 - **Role:** `info`
@@ -1491,13 +1491,6 @@
 - **consumes:** `nothing — catalogs injected at startup by app/src/server.py via register()`
 - **consumed_by:** `app/handlers/blueprint_handlers.py`, `app/modules/wrangle_studio.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md (ADR-075)`, `.claude/rules/rules_app_structure.md §2`
-
-## `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`
-- **Role:** `info`
-- **provides:** `function:translate_t3_node`, `class:UntranslatableNode`
-- **consumes:** `libs/utils/src/utils/na_choice.py (stdlib only)`, `libs/utils/src/utils/filter_values.py`
-- **consumed_by:** `app/modules/audit_places.py (audit_copy_for`, `bake_place_steps)`, `libs/blueprint_arch/tests/test_t3_translator.py`
-- **doc:** `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/reproducible_export_design.md#4D`
 
 ## `libs/blueprint_arch/src/blueprint_arch/widget_text.py`
 - **Role:** `info`
@@ -1843,7 +1836,7 @@
 - **Role:** `ref`
 - **provides:** `function:kind_of`, `function:type_words`, `function:read_filter_value`, `function:check_filter_value`, `function:filter_condition`, `function:check_filter`, `function:unit_and_zone`, `function:duration_ns`, `constant:UNIT_NS`, `class:FilterValueError`
 - **consumes:** `polars`
-- **consumed_by:** `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/transformer/src/transformer/actions/modified.py`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`, `libs/utils/src/utils/recipe_check.py`, `app/handlers/filter_and_audit_handlers.py`, `libs/utils/tests/test_filter_values.py`
+- **consumed_by:** `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/transformer/src/transformer/actions/modified.py`, `libs/utils/src/utils/t3_translator.py`, `libs/utils/src/utils/recipe_check.py`, `app/handlers/filter_and_audit_handlers.py`, `libs/utils/tests/test_filter_values.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-104`
 
 ## `libs/utils/src/utils/filter_words.py`
@@ -1955,7 +1948,7 @@
 - **Role:** `ref`
 - **provides:** `constant:NA_CHOICES`, `function:na_of`, `function:default_na`, `function:with_na`
 - **consumes:** `-`
-- **consumed_by:** `libs/utils/src/utils/filter_words.py`, `libs/utils/src/utils/missing_values.py`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`, `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/modules/session_manager.py`, `app/handlers/filter_and_audit_handlers.py`
+- **consumed_by:** `libs/utils/src/utils/filter_words.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/t3_translator.py`, `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/modules/session_manager.py`, `app/handlers/filter_and_audit_handlers.py`
 - **doc:** `.claude/tasks/tasks.md#NA-RULE-63`
 
 ## `libs/utils/src/utils/path_length.py`
@@ -2102,6 +2095,13 @@
 - **provides:** `function:load_strict`, `class:DuplicateKeyError`
 - **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/widget_text.py`
 - **doc:** `.claude/design/recipe_format_spec.md (check T10)`
+
+## `libs/utils/src/utils/t3_translator.py`
+- **Role:** `ref`
+- **provides:** `function:translate_t3_node`, `class:UntranslatableNode`
+- **consumes:** `libs/utils/src/utils/na_choice.py (stdlib only)`, `libs/utils/src/utils/filter_values.py`
+- **consumed_by:** `app/modules/audit_places.py (audit_copy_for`, `bake_place_steps)`, `libs/utils/tests/test_t3_translator.py`
+- **doc:** `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/design/reproducible_export_design.md#4D`
 
 ## `libs/utils/src/utils/table_compare.py`
 - **Role:** `ref`

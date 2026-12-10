@@ -1,7 +1,7 @@
 """The audit step type `developer_raw_yaml` is removed (AUDIT-RAWYAML-REMOVE-1, Eve 2026-11-12; removal 2026-11-15).
 
 # @deps
-# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, app/modules/bundle_importer.py, libs/blueprint_arch/src/blueprint_arch/t3_translator.py
+# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, app/modules/bundle_importer.py, libs/utils/src/utils/t3_translator.py
 # @end_deps
 
 Before: nothing created such a step, but a session file, an imported bundle or an audit list could still hold one. HOME's

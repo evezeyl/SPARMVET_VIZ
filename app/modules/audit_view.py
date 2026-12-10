@@ -28,7 +28,7 @@ from app.modules.audit_places import audit_copy_for, nodes_reaching_node, nodes_
 from app.modules.audit_run import AuditRun, AuditRunError, run_audit
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
-from blueprint_arch.t3_translator import UntranslatableNode
+from utils.t3_translator import UntranslatableNode
 from utils.audit_copy import AuditCopyError
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraphError, build_graph
