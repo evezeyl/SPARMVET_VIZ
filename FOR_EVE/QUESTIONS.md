@@ -14,9 +14,7 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 Items that block a branch, a slice, or work planned now. Each item says what it blocks.
 
-**86. Decision panel for the BLUEPRINT and TEST_LAB study (BLUEPRINT-TESTLAB-STUDY-1).** Should the three viewpoints (scientist who writes recipes; architect and developer merged; user who is not a developer) run on Sonnet (the project default) or on Opus? The task is tagged opus/high; D-1104 says agents are not spared for this study. Options: Sonnet / Opus.
-
-No other open item in section 1.
+No open item in section 1.
 
 ## 2. Recipe for the demo
 
@@ -99,6 +97,7 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 86: Opus for the panel, then a review on Sonnet: D-1132.
 - 75: question 4 (publish to ghcr.io too, or by hand only) answered: D-1079 (Docker Hub and ghcr.io), D-1080. Your push to Docker Hub is still a to-do on your machine.
 - 76: D-1088, confirmed by D-1121.
 - 77: D-1089.
