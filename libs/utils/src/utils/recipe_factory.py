@@ -15,9 +15,9 @@ These writers are for NEW text. A tool that changes an existing recipe file edit
 the author is kept (spec 6.2); it does not load the file and write it again with this module.
 
 # @deps
-# provides: function:minimal_recipe, function:minimal_schema, function:minimal_join, function:minimal_plot, function:recipe_text, function:write_recipe, function:write_fragment, class:Include
+# provides: function:minimal_recipe, function:minimal_schema, function:minimal_join, function:minimal_plot, function:recipe_text, function:inline_text, function:write_recipe, function:write_fragment, class:Include
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_spec.yaml
-# consumed_by: libs/utils/tests/test_recipe_factory.py, app/tests/test_writers_emit_format_one.py, assets/scripts/create_data_analysis_recipe.py, assets/scripts/SF_create_data_analysis_recipe.py, app/handlers/blueprint_handlers.py (new recipe form)
+# consumed_by: libs/utils/tests/test_recipe_factory.py, libs/utils/src/utils/recipe_edit.py, app/tests/test_writers_emit_format_one.py, assets/scripts/create_data_analysis_recipe.py, assets/scripts/SF_create_data_analysis_recipe.py, app/handlers/blueprint_handlers.py (new recipe form)
 # doc: .claude/design/recipe_format_spec.md (sections 1, 3, 4, 5, 7), .claude/design/recipe_format_work_order.md (W8)
 # @end_deps
 """
@@ -209,6 +209,25 @@ def recipe_text(value: Any, comment: Optional[str] = None) -> str:
     """The YAML text of a recipe or of a fragment, keys in the order given. `comment` becomes `#` lines at the top."""
     head = "".join(f"# {line}\n" if line else "#\n" for line in comment.splitlines()) if comment else ""
     return head + yaml.dump(value, Dumper=_RecipeDumper, sort_keys=False, default_flow_style=False, allow_unicode=True)
+
+
+def inline_text(value: Any, *, flow: bool = False) -> str:
+    """The one-line YAML text of a scalar, an `Include` or an empty collection, written by the same dumper as `recipe_text`.
+
+    For the text edits of `utils.recipe_edit`, which place a new value into an existing line (`key: <value>`, `- <value>`).
+    `flow=True` gives the text that is valid inside a flow collection (`[a, b]`, `{k: v}`): a value with a comma, a bracket
+    or a brace is quoted there. A non-empty collection has no one-line form here: it is written with `recipe_text`."""
+    if isinstance(value, (Mapping, list, tuple)) and len(value):
+        raise ValueError("a non-empty collection is written with recipe_text, not on one line")
+    # a text with a line break is written double-quoted with escapes, so that it stays on one line wherever it is placed
+    style = '"' if isinstance(value, str) and ("\n" in value or "\r" in value) else None
+    if flow:
+        text = yaml.dump([value], Dumper=_RecipeDumper, sort_keys=False, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True).strip()
+        return text[1:-1]
+    text = yaml.dump(value, Dumper=_RecipeDumper, sort_keys=False, default_flow_style=True, default_style=style, width=float("inf"), allow_unicode=True)
+    if text.endswith("\n...\n"):
+        text = text[:-5]
+    return text.strip("\n")
 
 
 def write_recipe(path: Union[str, Path], recipe: Mapping[str, Any], comment: Optional[str] = None, *,
