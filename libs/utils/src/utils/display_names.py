@@ -8,7 +8,7 @@ PROVISIONAL words and form (the builder's reading of the owner's remark).
 # @deps
 # provides: function:readable_name, function:shown_names, function:shown_name, function:kind_tag, function:short_tag, function:tagged_name
 # consumes: libs/utils/src/utils/recipe_tiers.py
-# consumed_by: libs/utils/src/utils/lineage_data.py, app/modules/lineage_view.py, app/modules/audit_places.py, app/handlers/audit_stack.py
+# consumed_by: libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, app/modules/audit_places.py, app/handlers/audit_stack.py
 # doc: .claude/rules/ui_implementation_contract.md#2
 # @end_deps
 """

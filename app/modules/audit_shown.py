@@ -66,7 +66,7 @@ def others_chosen(chosen: Sequence[str], shown_place: Optional[str]) -> int:
 
 def band_lines(name: str, facts: TableFacts, others: int = 0, from_open_plot: Optional[bool] = None, restored_steps: int = 0,
                nothing_note: str = "") -> tuple:
-    """The lines of the band above the preview, first line first. `name` is the text the lineage panel writes for the place (`lineage_view.line_text`); `facts` says original or audited and why
+    """The lines of the band above the preview, first line first. `name` is the text the lineage panel writes for the place (`lineage_layout.line_text`); `facts` says original or audited and why
     (`audit_place_view.table_for`); `others`: the chosen places that are not shown; `from_open_plot`: False when the open plot is not built from what is shown (a step written there does not
     change the open figure); `restored_steps`: the number of audit steps of a restored session (the band says they are applied). A view with nothing to show gives its note."""
     lines = []

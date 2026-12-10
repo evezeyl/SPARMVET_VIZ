@@ -3,7 +3,7 @@
 Pure: no Shiny, no file, no engine call.
 
 FLOW-3 (2026-11-27): the dialog that offered the places of a step as tick lines ("At a table this plot is built from", with its path, its reach and its choice rule) is gone with the pop-up
-(D-0662, D-0675): the places are chosen in "Path of the data" (`lineage_view`, `trial_handlers`), and the rule of places (at most one place on a path, the first places of several original tables
+(D-0662, D-0675): the places are chosen in "Path of the data" (`lineage_layout`, `trial_handlers`), and the rule of places (at most one place on a path, the first places of several original tables
 together) is `RecipeGraph.chosen_places_problem`, written once in `utils.recipe_graph`.
 
 THE NODES THAT ARE WRITTEN AT A PLACE (`place_nodes`, `audit_copy_for`, `nodes_signature`): the audit node of HOME (`session_manager.make_audit_step`) with a `place` (`T1:<table>`,

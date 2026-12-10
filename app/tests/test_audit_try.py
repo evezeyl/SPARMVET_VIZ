@@ -20,7 +20,7 @@ from app.modules.audit_try import (KIND_DROP, TrialRecord, trial_has_state, NOT_
                                    drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model, rows_signature, tried_drop_nodes, tried_nodes, trial_places, world_of)
 from app.modules.audit_view import PlaceAudit
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
-from app.modules.lineage_view import line_text
+from utils.lineage_layout import line_text
 from app.tests.test_audit_view import RECIPE_ID, World
 from utils.lineage_data import lineage_of
 
