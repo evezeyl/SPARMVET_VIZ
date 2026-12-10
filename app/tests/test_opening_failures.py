@@ -35,6 +35,7 @@ from shiny import reactive
 import app.handlers.opening_handlers as handlers
 from app.handlers.opening_handlers import ProvenDrawings, define_server
 from app.modules import build_failure
+from utils import build_failure as utils_build_failure
 from app.modules.build_failure import MACHINE, RECIPE, UNKNOWN, failure_kind
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.engine_registry import PlotEngines
@@ -111,7 +112,7 @@ def test_the_machine_is_found_under_the_engines_own_error():
 def test_the_list_of_the_recipe_fault_types_is_one_tuple_and_names_the_engines_and_checkers_errors():
     from utils.errors import SPARMVET_Error
     assert SPARMVET_Error in build_failure.RECIPE_FAULT_TYPES and pl.exceptions.PolarsError in build_failure.RECIPE_FAULT_TYPES
-    assert errno.ENOSPC in build_failure.MACHINE_ERRNOS and errno.ENOENT not in build_failure.MACHINE_ERRNOS
+    assert errno.ENOSPC in utils_build_failure.MACHINE_ERRNOS and errno.ENOENT not in utils_build_failure.MACHINE_ERRNOS
 
 
 # ---------------------------------------------------------------------------------------------------------------------

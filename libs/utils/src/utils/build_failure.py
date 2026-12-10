@@ -1,0 +1,135 @@
+# engine: python-polars (catches Polars errors of a computed table and cuts the query plan from their text)
+"""
+@deps
+provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:machine_cause, constant:MACHINE_ERRNOS
+consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), polars
+consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/modules/opening_build.py, app/modules/build_failure.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
+doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
+@end_deps
+
+A build that failed, said in plain words: which table, which tier, which step (opening-build, D-0326, D-0327).
+
+Polars raises its own error when a stored table is computed (a column that is not there, a value that does not fit a cast). That
+error names the column and the values but neither the table nor the step, and it carries the plan of the whole query. The app knows
+the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the first step that
+fails, and says it. This runs only after a failure: a build that works is not run twice.
+
+No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/modules/build_failure.py; the part that needs the checkers' error types, `failure_kind`, stays in the app until S7). Pure functions; the orchestrator gives them the way to build a prefix of the steps.
+"""
+from __future__ import annotations
+
+import errno
+import re
+from typing import Any, Callable, Optional, Sequence
+
+import polars as pl
+
+from utils.errors import SPARMVET_Error, TransformationError
+
+# What Polars appends after the sentence that names the problem: the plan of the query. It is long and says nothing a recipe maker can read.
+_PLAN_MARKERS = ("Resolved plan until failure", "Error originated just after this operation", "This error occurred with the following context")
+
+
+def engine_text_without_plan(text: str, limit: int = 400) -> str:
+    """The engine's own sentence in a text, without its plan, one line, at most `limit` characters."""
+    for marker in _PLAN_MARKERS:
+        at = text.find(marker)
+        if at >= 0:
+            text = text[:at]
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit].rstrip() + " ..."
+
+
+def short_engine_text(error: BaseException, limit: int = 400) -> str:
+    """The engine's own sentence without its plan, one line, at most `limit` characters."""
+    return engine_text_without_plan(str(error), limit)
+
+
+def computed_failure(lf: pl.LazyFrame) -> Optional[BaseException]:
+    """The error this plan gives when it is computed in full, or None. The names are checked first (cheap), then the rows."""
+    try:
+        lf.collect_schema()
+        lf.collect()
+    except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
+        return exc
+    return None
+
+
+def first_failing_step(build_prefix: Callable[[int], pl.LazyFrame], count: int) -> Optional[tuple[int, BaseException]]:
+    """(the number of the first step whose prefix fails when computed, its error), or None when no prefix fails.
+
+    `build_prefix(k)` is the table after the first k steps (1 <= k <= count). A prefix that fails stays failing for every longer prefix,
+    so the first failing one is found by halving: a few runs, not one per step. A step that cannot be built at all (the error is
+    raised by `build_prefix` itself) counts as failing.
+    """
+    def attempt(k: int) -> Optional[BaseException]:
+        try:
+            return computed_failure(build_prefix(k))
+        except (pl.exceptions.PolarsError, SPARMVET_Error) as exc:
+            return exc
+
+    if count < 1 or attempt(count) is None:
+        return None
+    low, high = 1, count
+    while low < high:
+        middle = (low + high) // 2
+        found = attempt(middle)
+        if found is None:
+            low = middle + 1
+        else:
+            high = middle
+    return low, attempt(low)
+
+
+def step_failure_error(where: str, steps: Sequence[Any], number: int, error: BaseException, tip: str) -> TransformationError:
+    """The plain error for step `number` (1-based) of `steps`: `where` ("The tier 2 of the table 'C'"), the step, the engine's sentence, a fix."""
+    step = steps[number - 1] if 0 < number <= len(steps) else None
+    action = step.get("action") if isinstance(step, dict) else None
+    named = f"step {number} ('{action}')" if action else f"step {number}"
+    why = short_engine_text(error)
+    extra = getattr(error, "tip", None)
+    return TransformationError(f"{where} cannot be built: {named} failed: {why}" + (f" ({extra})" if extra else ""), tip=tip)
+
+
+def table_failure_error(where: str, error: BaseException, tip: str) -> TransformationError:
+    """The plain error when no single step could be named (the failure shows only with the whole table): `where` and the engine's sentence."""
+    return TransformationError(f"{where} cannot be built: {short_engine_text(error)}", tip=tip)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The machine's failures (opening-build fixes, finding 4)
+# ---------------------------------------------------------------------------------------------------------------------
+
+# PROVISIONAL: the operating-system errors that say the machine or the store failed, never the recipe: no space, quota, no right to write or read, read-only
+# folder, input/output error, too many open files, no memory. "No such file" is NOT here: a data file the recipe names that is missing is the data's fault
+# (the engine says it as an ingestion error); the store folder is made and tested before the opening builds anything (`opening_build.check_store`).
+MACHINE_ERRNOS = frozenset({errno.ENOSPC, errno.EDQUOT, errno.EACCES, errno.EPERM, errno.EROFS, errno.EIO, errno.EMFILE, errno.ENFILE, errno.ENOMEM})
+
+_OS_ERROR_TEXT = re.compile(r"\(os error (\d+)\)")   # how Polars (Rust) writes an operating-system error inside its own error text
+
+
+def _chain(error: BaseException, limit: int = 10):
+    """The error and what it was raised from or while handling, nearest first, each once, at most `limit`."""
+    seen, queue = [], [error]
+    while queue and len(seen) < limit:
+        current = queue.pop(0)
+        if current is None or any(current is other for other in seen):
+            continue
+        seen.append(current)
+        queue += [current.__cause__, current.__context__]
+    return seen
+
+
+def machine_cause(error: BaseException) -> Optional[BaseException]:
+    """The link of the chain that is a failure of the machine (no memory, a disk or rights error), or None. The engine wraps what Polars raised when it wrote a
+    table into its own error, so the chain is read and not only the error on top."""
+    for link in _chain(error):
+        if isinstance(link, MemoryError):
+            return link
+        if isinstance(link, OSError) and link.errno in MACHINE_ERRNOS:
+            return link
+        if isinstance(link, pl.exceptions.PolarsError):
+            found = _OS_ERROR_TEXT.search(str(link))
+            if found and int(found.group(1)) in MACHINE_ERRNOS:
+                return link
+    return None
