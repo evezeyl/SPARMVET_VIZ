@@ -24,6 +24,7 @@ GOLDEN = ROOT / "app/tests/golden/plot_render_recipes.json"
 def _current() -> dict:
     files = sorted(set(glob.glob(str(ROOT / "testing/recipes/*.yaml")) + glob.glob(str(ROOT / "config/data_analysis_recipes/**/*.yaml"), recursive=True)
                        + glob.glob(str(ROOT / "assets/gallery_data/*/data_analysis_recipe.yaml"))))
+    files = [f for f in files if not f.endswith('.data.yaml')]   # an example-data file (D-1022) is not a recipe
     out = {}
     for f in files:
         try:

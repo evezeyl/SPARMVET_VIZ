@@ -1842,7 +1842,6 @@
    }
   }
  },
- "testing/recipes/1_test_data_ST22_dummy.data.yaml": "LOADERR SystemExit",
  "testing/recipes/1_test_data_ST22_dummy.yaml": {
   "amr_heatmap": {
    "plot_defaults": {
@@ -2943,7 +2942,6 @@
    }
   }
  },
- "testing/recipes/3_test_no_joins.data.yaml": "LOADERR SystemExit",
  "testing/recipes/3_test_no_joins.yaml": {
   "sequence_type_counts": {
    "plot_defaults": {
@@ -3182,7 +3180,6 @@
    }
   }
  },
- "testing/recipes/figshare_integration.data.yaml": "LOADERR SystemExit",
  "testing/recipes/figshare_integration.yaml": {
   "plot_a_phenotype_bar": {
    "plot_defaults": {
@@ -3287,7 +3284,6 @@
    }
   }
  },
- "testing/recipes/stress_test_master.data.yaml": "LOADERR SystemExit",
  "testing/recipes/stress_test_master.yaml": {
   "stress_species_amr": {
    "plot_defaults": {
