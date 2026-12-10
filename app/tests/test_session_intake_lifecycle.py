@@ -106,7 +106,7 @@ def test_the_start_of_the_app_removes_the_intake_folders_of_an_earlier_run(tmp_p
     with contextlib.redirect_stdout(io.StringIO()):
         first = Bootloader()
     intake_root = first.get_app_folder(session_data.INTAKE_FOLDER_KEY)
-    left = intake_root / "an_earlier_page" / session_data.DATA_FOLDER
+    left = intake_root / "p999999999-1-an_earlier_page" / session_data.DATA_FOLDER
     left.mkdir(parents=True)
     (left / "abc.tsv").write_text("id\n1\n", encoding="utf-8")
     (intake_root / "stray.txt").write_text("x", encoding="utf-8")
@@ -136,3 +136,38 @@ def test_a_deletion_never_leaves_the_sessions_folder(tmp_path):
     (legacy / "assembly.json").write_text("{}", encoding="utf-8")
     manager.delete_session(legacy.name)
     assert not legacy.exists()
+
+
+def test_a_second_start_keeps_the_intake_of_a_running_process_and_removes_the_dead_ones(tmp_path):
+    import os
+    import subprocess
+    import sys
+    root = tmp_path / "session_intake"
+    mine = root / (session_data.intake_owner_prefix() + "aaaaaaaaaaaa")      # owner: this test process, alive
+    dead = root / "p999999999-1-bbbbbbbbbbbb"                                  # owner: no such process
+    reused = root / f"p{os.getpid()}-0-cccccccccccc"                           # same pid, other start time: a reused pid is not the owner
+    legacy = root / "dddddddddddd"                                             # a folder of an older version has no owner
+    for folder in (mine, dead, reused, legacy):
+        (folder / session_data.DATA_FOLDER).mkdir(parents=True)
+        (folder / session_data.DATA_FOLDER / "x.tsv").write_text("id\n1\n", encoding="utf-8")
+    removed = session_data.clean_intake(root)
+    assert (mine / session_data.DATA_FOLDER / "x.tsv").is_file(), "the copy of a running view is never deleted"      # MUTATION L6 fails here
+    assert sorted(removed) == sorted([dead.name, reused.name, legacy.name])
+    assert not dead.exists() and not reused.exists() and not legacy.exists()
+    # a crashed process: its folder is removed once the process is gone
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        owned = root / f"p{child.pid}-{session_data.process_start(child.pid)}-eeeeeeeeeeee"
+        owned.mkdir()
+        assert session_data.clean_intake(root) == [] and owned.is_dir()
+    finally:
+        child.kill()
+        child.wait()
+    assert session_data.clean_intake(root) == [owned.name] and mine.is_dir()
+
+
+def test_a_new_intake_folder_names_its_owner(tmp_path):
+    manager = SessionManager(tmp_path / "user")
+    folder = manager.new_intake_dir()
+    assert folder.name.startswith(session_data.intake_owner_prefix())
+    assert session_data.intake_owner_alive(folder.name)

@@ -13,7 +13,7 @@ unpacked from a session zip on another machine, is still the same session.
 Before a session exists, its files wait in the INTAKE folder of the view (`SPARMVET-VIZ_APP/session_intake/<view>/`, PROVISIONAL name, the builder's): an upload is checked and kept there
 at once (Data Import, all or none), and so is the flat copy of a template chosen on data that has no session yet; HOME's sync then makes the register and every file the session reads is
 copied into the session's own folder (`take_into_session`), after which the view reads the session's copies (`SessionManager.follow_session_data`) and the intake copies it no longer
-reads are removed (`prune_intake`). The intake is scratch: the whole folder is removed at the start of the app (`clean_intake`).
+reads are removed (`prune_intake`). The intake is scratch: a folder is named by the process that made it (`p<pid>-<start time>-<token>`), and at the start of the app `clean_intake` removes only the folders whose process is gone, so a second app on the same user folder never deletes a running view's copy.
 
 PROVISIONAL (the builder's, the owner has not seen them): the names `data/`, `copy_path`, `session_intake`, the layout `data/<12 hex><suffix>`, every sentence.
 
@@ -24,7 +24,7 @@ app/handlers/home_theater.py (session_intake), app/src/bootloader.py (clean_inta
 from __future__ import annotations
 
 # @deps
-# provides: class:SessionFile, constant:DATA_FOLDER, constant:INTAKE_FOLDER_KEY, function:sha256_of, function:copy_rel, function:path_in, function:write_once, function:put, function:take_into_session, function:session_intake, function:session_files_of_register, function:stored_data_problem, function:copies_of_register, function:data_copies, function:prune_intake, function:remove_intake, function:clean_intake, constant:SESSIONS_README_TEXT
+# provides: class:SessionFile, constant:DATA_FOLDER, constant:INTAKE_FOLDER_KEY, function:sha256_of, function:copy_rel, function:path_in, function:write_once, function:put, function:take_into_session, function:session_intake, function:session_files_of_register, function:stored_data_problem, function:copies_of_register, function:data_copies, function:prune_intake, function:remove_intake, function:clean_intake, function:process_start, function:intake_owner_prefix, function:intake_owner_alive, constant:SESSIONS_README_TEXT
 # consumes: app/modules/session_register.py (current_metadata, file_words), app/modules/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/data_import_session.py, app/modules/session_manager.py, app/modules/recipe_copy.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/src/bootloader.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_register.md#5, .claude/design/session_workspace.md (W4a), .claude/knowledge/decision_ledger.md (D-1034, D-1036, D-0720, D-0744)
@@ -32,7 +32,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
+import sys
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +44,7 @@ DATA_FOLDER = "data"                     # inside a session folder (and an intak
 INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
 
 _CHUNK = 1 << 20
+_OWNER_NAME = re.compile(r"^p(\d+)-([0-9A-Za-z_?:.]+)-")      # the owner of an intake folder, see `intake_owner_prefix`
 
 # D-1115: a copy is named by the FIRST `SHORT_HASH_LENGTH` hex characters of the hash of its content, so that the paths the app writes stay under the limit of Windows (260 characters). The full
 # hash is kept where the content is checked (the register's `sha256`, D-0744); the name only has to tell the files of ONE folder apart. Why 12: a session folder holds a handful of files
@@ -332,13 +335,70 @@ def remove_intake(intake_dir: Path | None) -> None:
         shutil.rmtree(intake_dir, ignore_errors=True)
 
 
+def process_start(pid: int) -> str | None:
+    """A text that identifies the running process `pid` (its start time), or None when no such process runs. Portable without a dependency: Linux reads `/proc`, Windows asks
+    `GetProcessTimes`, any other system asks `ps`; where the start time cannot be read the process is still known to exist and the text is "?" (then only the pid is compared)."""
+    if pid <= 0:
+        return None
+    try:
+        if sys.platform.startswith("linux"):
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+            return stat.rsplit(")", 1)[1].split()[19]            # field 22 (starttime), counted after the "(name)" field
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            handle = kernel.OpenProcess(0x1000, False, pid)       # PROCESS_QUERY_LIMITED_INFORMATION
+            if not handle:
+                return None
+            try:
+                times = [wintypes.FILETIME() for _ in range(4)]
+                if not kernel.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                    return "?"
+                return str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
+            finally:
+                kernel.CloseHandle(handle)
+        import subprocess
+        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
+        text = out.stdout.strip()
+        return text.replace(" ", "_") if out.returncode == 0 and text else None
+    except (OSError, IndexError, ValueError):
+        return None
+    except Exception:                                              # ps missing or ctypes unavailable: the pid alone is compared
+        try:
+            os.kill(pid, 0)
+            return "?"
+        except OSError:
+            return None
+
+
+def intake_owner_prefix() -> str:
+    """The start of the name of an intake folder made by THIS process: `p<pid>-<start time>-` (the owner is in the name, so no marker file and no race between making the folder and marking it)."""
+    start = process_start(os.getpid()) or "?"
+    return f"p{os.getpid()}-{start}-"
+
+
+def intake_owner_alive(folder_name: str) -> bool:
+    """Whether the process named in an intake folder's name still runs (same pid AND same start time, so a reused pid is not mistaken for the owner). A name with no owner (a folder of an
+    older version) has none alive."""
+    match = _OWNER_NAME.match(folder_name)
+    if not match:
+        return False
+    now = process_start(int(match.group(1)))
+    return now is not None and (now == match.group(2) or "?" in (now, match.group(2)))
+
+
 def clean_intake(intake_root: Path) -> list[str]:
-    """Remove every view's intake folder (scratch of the views of an earlier run of the app: a file there was never part of a session); returns the names removed."""
+    """Remove the intake folders that no running process owns (scratch of views of an earlier run, or of a crashed process: a file there was never part of a session); returns the names
+    removed. A folder of a process that still runs (a second app on the same user folder, SESSION-INTAKE-SECOND-PROCESS) is left alone."""
     root = Path(intake_root)
     removed: list[str] = []
     if not root.is_dir():
         return removed
     for child in sorted(root.iterdir()):
+        if intake_owner_alive(child.name):
+            continue
         if child.is_dir():
             shutil.rmtree(child, ignore_errors=True)
             removed.append(child.name)
