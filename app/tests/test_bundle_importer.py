@@ -17,7 +17,7 @@ import yaml
 
 from app.modules.app_root import app_folder
 from app.modules.bundle_importer import BundleImportError, import_bundle, read_effective_run
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, engine_fingerprint, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, engine_fingerprint, load_data_analysis_recipe
 from app.modules.session_manager import SessionManager
 from app.modules.audit_places import bake_place_steps
 from utils.declared_plans import declared_plan_book
@@ -297,7 +297,7 @@ def test_the_session_of_the_import_runs_on_its_own_copy_and_data(tmp_path):
 
 
 def test_the_session_of_the_import_records_the_files_the_bundle_carried(tmp_path):
-    from app.modules.cache_keys import dataset_file_hashes
+    from utils.table_keys import dataset_file_hashes
     from app.modules.session_register import main_data_hash_of
     zb, run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)

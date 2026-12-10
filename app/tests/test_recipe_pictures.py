@@ -15,7 +15,7 @@ import pytest
 from PIL import Image
 
 # imported now: the tests change the working folder (a recipe's data path is relative to it), `PYTHONPATH=.` must not matter then
-import app.modules.cache_keys  # noqa: F401
+import utils.table_keys  # noqa: F401
 import app.modules.data_analysis_recipe_validator  # noqa: F401
 import app.modules.orchestrator  # noqa: F401
 import utils.config_loader  # noqa: F401

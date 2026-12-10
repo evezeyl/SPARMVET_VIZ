@@ -8,7 +8,7 @@ stored tables (SPARMVET-VIZ_APP/tables) of the ORIGINAL and a SEPARATE folder fo
 `home_audit_steps.md` section 7.1). Output: an `AuditRun`, a plain record of what was reused, what was built and which plots are affected.
 
 How: the copy and the original are built by the SAME engine functions (`DataOrchestrator.materialize_tier1`, `materialize_tier2`,
-`materialize_tier3`); the copy is handed to them as a recipe (`cache_keys.loaded_from_resolved`, the `loaded` argument). "Nothing is ever copied: a stage
+`materialize_tier3`); the copy is handed to them as a recipe (`table_keys.loaded_from_resolved`, the `loaded` argument). "Nothing is ever copied: a stage
 is either reused or recomputed":
 - a table whose key in the copy EQUALS its key in the original is not rebuilt and not copied: it is read from the original's stored table (the original's
   table is stored first when it was not, as the app does);
@@ -31,7 +31,7 @@ Consumed by: app/tests/test_audit_run.py. If deleted: nothing runs a copy yet; t
 
 # @deps
 # provides: function:run_audit, function:row_count, function:same_table, function:compare_tables, function:compare_shapes, class:AuditRun, class:TableRun, class:PlotRun, class:AuditRunError
-# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), app/modules/cache_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key)
+# consumes: libs/utils/src/utils/build_failure.py (short_engine_text: the sentence of an audit step that cannot be applied has no plan of the engine), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the original, handed to the check of every copy), app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3 with a handed recipe), libs/utils/src/utils/table_keys.py (loaded_from_resolved, load_data_analysis_recipe), libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_graph.py, libs/transformer/src/transformer/anchor.py (read_anchor_if_key)
 # consumed_by: app/tests/test_audit_run.py, app/tests/test_audit_shared_folder.py, app/modules/audit_trial.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md (section 7.1)
 # @end_deps
@@ -46,7 +46,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import polars as pl
 
 from utils.build_failure import short_engine_text
-from app.modules.cache_keys import (
+from utils.table_keys import (
     DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, load_data_analysis_recipe, loaded_from_resolved, tier2_steps)
 from app.modules.plan_composer import compose_plan_book
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, InputsChanged, tier1_path_for, tier2_path_for

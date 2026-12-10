@@ -74,7 +74,7 @@ def plots_of(raw: dict) -> list[tuple[str, str]]:
 def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots: bool) -> dict:
     """The record of one recipe: T1 and T2 per collection, and the table of every plot. The data files are those the example-data file of the recipe lists
     (W5: a recipe names no data file, D-0967, D-1022), relative to `data_base` (the project root for the shipped recipes)."""
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
     from app.modules.engine_registry import PlotEngines

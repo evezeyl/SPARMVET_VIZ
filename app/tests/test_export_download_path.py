@@ -24,7 +24,7 @@ from shiny import reactive, render, ui
 
 from app.handlers import export_handlers
 from app.modules.app_root import app_folder
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.test_cache_chain import World
 from app.modules.engine_registry import PlotEngines
 

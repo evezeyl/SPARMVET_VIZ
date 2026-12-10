@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from PIL import Image
 
 from app.handlers.export_handlers import _embed_png_provenance, _embed_svg_provenance, build_export_provenance
-from app.modules.cache_keys import tier2_key
+from utils.table_keys import tier2_key
 
 T1 = "a" * 64
 STEPS = [{"action": "filter_eq", "column": "group", "value": "A"}]

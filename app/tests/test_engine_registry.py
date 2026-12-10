@@ -24,7 +24,7 @@ import polars as pl
 import pytest
 
 from app.modules import engine_registry
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import REQUIRED_COVERAGE, checker_catalogs, checker_problems
 from app.modules.engine_registry import PlotEngines, REGISTRY, data_entry, engine_tables, plot_entry
 from app.modules.orchestrator import DataOrchestrator

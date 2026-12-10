@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.opening_build import run_opening
 from app.modules.orchestrator import DataOrchestrator
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema, write_recipe
@@ -64,7 +64,7 @@ class Two:
 
     def opening(self, rid: str):
         with contextlib.redirect_stdout(io.StringIO()):
-            from app.modules.cache_keys import load_data_analysis_recipe
+            from utils.table_keys import load_data_analysis_recipe
             raw = load_data_analysis_recipe(self.recipes / f"{rid}.yaml").raw
             keys = self.orch.compute_data_analysis_recipe_keys(rid)
             return run_opening(self.orch, rid, raw, keys, self.anchors, draw=lambda plot_id, table: None)
@@ -183,7 +183,7 @@ def test_the_stored_tables_of_the_older_naming_are_removed_at_the_start_in_both_
 
 def _audit(two: Two, rid: str, audit_dir: Path):
     from app.modules.audit_run import run_audit
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     from utils.audit_copy import add_step, start_audit
     original = load_data_analysis_recipe(two.recipes / f"{rid}.yaml").raw
     audit = start_audit(original, "1a2b3c4d")

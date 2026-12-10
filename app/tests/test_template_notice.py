@@ -46,7 +46,7 @@ from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from app.modules import template_notice as tn
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import copy_template, take_example
 from app.modules.session_data import session_intake
@@ -333,7 +333,7 @@ def _upload_main(world) -> dict:
 
 def _upload_metadata(world) -> dict:
     """The per-session mapping of an uploaded metadata file (the recipe's own file as bytes: Data Import keeps the copy after its check)."""
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     own = world.view.locate_dataset_file(DEMO, "metadata_schema", load_data_analysis_recipe(world.view.recipe_file(DEMO)).raw["metadata_schema"])
     up = world.tmp / "upload" / "metadata_mine.tsv"
     up.parent.mkdir(parents=True, exist_ok=True)

@@ -17,7 +17,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_shared_folde
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_audit_view import RECIPE_ID, World
 
 

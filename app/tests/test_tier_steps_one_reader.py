@@ -49,7 +49,7 @@ ALLOWED = {
 # The behaviour of the readers that are not the engine is proved in `test_audit_readers_see_audit_steps.py`.
 MUST_USE_THE_HELPER = {
     "app/modules/orchestrator.py": {"tier2_steps": 3, "tier3_steps": 2, "tier_steps": 3},   # 3: the table of a failed tier-1 build is explained by running its steps again (`_explain_table_failure`)
-    "app/modules/cache_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},
+    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},
     "app/modules/engine_record.py": {"step_list": 2},
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)

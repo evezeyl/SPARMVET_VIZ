@@ -10,7 +10,7 @@ returns the ids as warnings, never as a problem.
 PROVISIONAL (D-0613): the form of the block, the marker as a yes/no column, the Source view without the added lines.
 
 # @deps
-# consumes: app/modules/orchestrator.py (id_report, _read_source, read_source), app/modules/data_analysis_recipe_validator.py (check_data_analysis_recipe_data), libs/utils/src/utils/id_completion.py, app/modules/cache_keys.py
+# consumes: app/modules/orchestrator.py (id_report, _read_source, read_source), app/modules/data_analysis_recipe_validator.py (check_data_analysis_recipe_data), libs/utils/src/utils/id_completion.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
 
@@ -24,7 +24,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from utils.errors import DataAnalysisRecipeError

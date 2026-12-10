@@ -10,7 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_filter_dialog_afte
 import pytest
 
 from app.modules.audit_run import AuditRunError
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
 from app.modules.t3_audit_engine import column_types, value_choices
 from app.tests.test_audit_view import RECIPE_ID, World

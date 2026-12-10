@@ -288,7 +288,7 @@ def test_a_file_without_ui_label_is_written_by_its_file_name(tmp_path, monkeypat
 # -- the export and HOME show the same name (D-0409) ----------------------------------------------------------------------------------
 
 def _demo_raw():
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     return load_data_analysis_recipe(REPO / "testing/recipes/1_test_data_ST22_dummy.yaml").config.raw_config
 
 

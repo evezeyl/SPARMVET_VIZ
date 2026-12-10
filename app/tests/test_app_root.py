@@ -116,7 +116,7 @@ def test_every_writer_writes_under_the_app_root(tmp_path):
     the user's place holds the app folder and nothing else."""
     from app.modules.orchestrator import DataOrchestrator
     from app.modules.session_manager import SessionManager
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     repo = Path(__file__).resolve().parents[2]
     user = tmp_path / "user"
     build_app_root(user)

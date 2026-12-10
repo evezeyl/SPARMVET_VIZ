@@ -22,7 +22,7 @@ skip the audit steps silently: `app/tests/test_tier_steps_one_reader.py` fails w
 
 # @deps
 # provides: constant:AUDIT_STEPS, constant:AUDIT_COMMENT, constant:AUDIT_ID, function:author_steps, function:audit_steps_of, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:unapplied_schema_tier2, function:unapplied_join_tier2, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
-# consumed_by: app/modules/cache_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py
+# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py
 # doc: .claude/design/recipe_format_spec.md (DEC16, line 357, S07, X4), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
@@ -248,7 +248,7 @@ def without_data_engines(raw: dict) -> dict:
     """A shallow copy of the recipe without the written data engines of Tier 1: the recipe's `data_engine` and the
     `data_engine` of the tier 1 of every table and join.
 
-    The cache key holds the EFFECTIVE tier-1 engine of each table as its own argument (`cache_keys.tier1_engines`, D-0240), so the
+    The cache key holds the EFFECTIVE tier-1 engine of each table as its own argument (`table_keys.tier1_engines`, D-0240), so the
     text is left out of the material: a table whose tier 1 writes the engine it would inherit anyway has the same key as one
     that writes nothing. The `data_engine` of a tier 2 leaves with the tier-2 list (`without_tier2`). The recipe itself is not changed."""
     material = {k: v for k, v in raw.items() if k != "data_engine"}

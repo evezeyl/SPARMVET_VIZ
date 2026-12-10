@@ -26,7 +26,7 @@ import polars as pl
 import pytest
 
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_download_path import _download_function, _run
@@ -151,7 +151,7 @@ def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table
 def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alone_gives_the_exported_tables(tmp_path, monkeypatch):
     """The recipe in `audit_recipe/`, written to a folder of its own and run by a fresh orchestrator, builds the audited tables and the table of the plot that the bundle holds."""
     import yaml
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     from app.modules.orchestrator import DataOrchestrator
     nodes = [step("T1:T", column="group", value="A", reason="keep group A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"),
              step("T3:p", column="sample_id", op="ne", value="s2", reason="s2 failed")]

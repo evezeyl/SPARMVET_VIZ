@@ -15,7 +15,7 @@ import pytest
 
 from app.handlers.audit_stack import plot_target_dataset
 from app.handlers.home_theater import _collect_all_group_plot_ids, group_tab_label, plot_list_label, plot_tab_label
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.modules.session_manager import extract_primary_keys
 from utils import action_names
 

@@ -17,7 +17,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_warning.py -q
 """
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.id_check_run import id_log_folder, run_id_checks
 from app.modules.id_warning import (READ_IN_APP, ReadStatus, export_sentences, has_warning, log_place_text, mark_read, quiet_line, read_status,
                                     warning_lines)

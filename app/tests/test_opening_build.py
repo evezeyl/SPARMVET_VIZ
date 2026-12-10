@@ -35,7 +35,7 @@ matplotlib.use("Agg")
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.engine_registry import PlotEngines
 from app.modules.opening_build import (
     LARGE_PLOT_ROWS, PLOT, TIER1, TIER2, TIER3, build_plan, collections_of, draw_plot_proof, large_plot_warning, opening_signature,
@@ -216,7 +216,7 @@ def test_the_stored_tables_equal_what_the_old_way_gives(tmp_path):
     """The table of a plot with steps, read from its stored file, is the table `materialize_tier3` computes in memory for a recipe handed in."""
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     open_world(world)
-    from app.modules.cache_keys import loaded_from_resolved
+    from utils.table_keys import loaded_from_resolved
     original = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
     handed = loaded_from_resolved(original, original.raw)
     in_memory = world.orch.materialize_tier3("tiny", "p_steps", tmp_path / "other_anchors", keys=world.orch.compute_data_analysis_recipe_keys("tiny", loaded=handed),

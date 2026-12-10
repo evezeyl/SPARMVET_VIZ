@@ -17,7 +17,7 @@ from app.tests.test_audit_view import RECIPE_ID, World
 
 @pytest.fixture(scope="module")
 def world(tmp_path_factory):
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     yield World(tmp_path_factory.mktemp("vanished_column"))
     clear_data_analysis_recipe_cache()
 

@@ -130,7 +130,7 @@ OLD_NODE = {"node_type": "filter_row", "id": "old1", "created_at": "2026-11-01T1
 
 
 def _write_old_ghost(root, sm):
-    from app.modules.cache_keys import canonical_hash
+    from utils.table_keys import canonical_hash
     steps = [OLD_NODE]
     ghost = {"session_id": "k_k", "data_analysis_recipe_id": "r", "data_analysis_recipe_sha256": "a", "main_data_hash": "b",
              "saved_at": "2026-11-01T10:00:00", "schema_version": SESSION_FORMAT_VERSION,
@@ -232,7 +232,7 @@ def test_the_report_states_the_choice_for_every_filter_step():
 
 @pytest.fixture
 def world(tmp_path):
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     from app.tests.test_cache_chain import World
     clear_data_analysis_recipe_cache()
     w = World(tmp_path)

@@ -44,7 +44,6 @@ LOAD_ALLOWED = {
     "src/bootloader.py": "the gate of the recipes on disk",
     "handlers/recipe_gate_handlers.py": "`load` is a parameter: it loads `orchestrator.recipe_file` (the session's copy)",
     "modules/gallery_examples.py": "the Gallery examples are not recipes of a view",
-    "modules/cache_keys.py": "defines it",
 }
 
 
@@ -121,7 +120,7 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
     """Behaviour (e): a view with the opener (as `server.py` makes it) names the copy to every reader: the recipe file, the keys, the schemas, the files it reads."""
     import shutil
     from app.modules import recipe_copy as rc
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+    from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
     from app.modules.orchestrator import DataOrchestrator
     from app.modules.session_manager import SessionManager
     root = APP.parent

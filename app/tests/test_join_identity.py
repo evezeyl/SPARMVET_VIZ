@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "app" / "tests" / "golden" / "join_identity.json"

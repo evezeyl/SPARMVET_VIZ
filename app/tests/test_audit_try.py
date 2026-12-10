@@ -19,7 +19,7 @@ from app.modules.audit_trial import PlaceTrial, TRIAL_FOLDER
 from app.modules.audit_try import (KIND_DROP, TrialRecord, trial_has_state, NOT_CHANGED, NOTHING_SHOWN, TRIAL_WORDS, band_trial_line, compare_left_label, compare_right_label, drop_condition_lines,
                                    drop_fit_problem, drops_from_selection, end_cause, fit_problem, panel_model, rows_signature, tried_drop_nodes, tried_nodes, trial_places, world_of)
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from utils.lineage_layout import line_text
 from app.tests.test_audit_view import RECIPE_ID, World
 from utils.lineage_data import lineage_of

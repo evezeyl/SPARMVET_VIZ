@@ -5,7 +5,7 @@ figure is written only in the `labs` layer and is not read here. Before the name
 (17 of the 17 plots of the demo recipe: a longer text than the tab); `ui_title` is removed and the report shows what the user saw in HOME.
 
 # @deps
-# consumes: app/handlers/export_handlers.py (plot_report_name, plot_report_lines, _build_methods_section), app/modules/cache_keys.py (load_data_analysis_recipe)
+# consumes: app/handlers/export_handlers.py (plot_report_name, plot_report_lines, _build_methods_section), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe)
 # @end_deps
 """
 from pathlib import Path
@@ -14,7 +14,7 @@ import pytest
 
 from app.handlers.export_handlers import _build_methods_section, plot_report_name
 from app.handlers.home_theater import plot_tab_label
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 
 ROOT = Path(__file__).resolve().parents[2]
 SHIPPED = ["1_test_data_ST22_dummy.yaml", "3_test_no_joins.yaml"]

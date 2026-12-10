@@ -10,7 +10,7 @@ import pytest
 
 from app.handlers.export_handlers import blocked_export_notice, changed_since_view
 from app.tests.audit_nodes import audited_lf as audited_frame, filter_nodes
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import FILTER_A, FILTER_B
 from app.tests.test_tier2_store import Tier2World
 
@@ -129,7 +129,7 @@ def test_the_rule_has_no_way_to_let_exploration_in(world):
     audited table or the export. The only list the export and HOME read is `place_nodes` of the committed audit steps; a row of that shape is not in it, and the audit copy
     refuses it in plain words instead of running it (so a filter tried in Exploration can never change a plot or an exported table)."""
     from app.modules.audit_places import audit_copy_for, place_nodes
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     from utils.audit_copy import AuditCopyError
 
     exploration_row = {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "Utf8", "na": "remove"}

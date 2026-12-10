@@ -39,7 +39,7 @@ from app.modules import example_data_use as edu
 from app.modules import recipe_copy as rc
 from app.modules import session_data
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import NO_SESSION_FILE_WORDS, check_data_analysis_recipe_data, data_status_of, find_data_analysis_recipes
 from app.modules.orchestrator import DataOrchestrator
 from utils.errors import IngestionError
@@ -144,7 +144,7 @@ def test_the_example_data_files_are_not_recipes(world):
 def test_nothing_runs_on_the_example_data_before_the_answer(world):
     view = _view(world)
     assert view.reads_only_session(DEMO) and view.example_offer(DEMO)
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     assert "path" not in DataOrchestrator._schemas_of(load_data_analysis_recipe(world.recipes / f"{DEMO}.yaml").raw)[TABLE]["source"], "W5: a template names no data file"
     assert world.entries[TABLE].path.is_file(), "the file the example-data file lists is there, and is not read before the answer"
     assert view.get_source_files(DEMO) == {}, "no table has a file before the answer: the recipe's own path is not read in its place"      # MUTATION N1 fails here
@@ -336,7 +336,7 @@ def test_every_shipped_template_has_its_example_data_file_except_the_pinned_ones
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
 def test_every_shipped_example_data_file_names_every_table_of_its_template_with_a_file_that_is_there(path):
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     template = path.with_name(path.name.replace(".data.yaml", ".yaml"))
     raw = load_data_analysis_recipe(template).raw
     tables = list(DataOrchestrator._schemas_of(raw))

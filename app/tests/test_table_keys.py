@@ -33,8 +33,8 @@ import pytest
 import yaml
 
 from app.handlers.export_handlers import blocked_export_notice, changed_since_view
-from app.modules import cache_keys
-from app.modules.cache_keys import (
+from utils import table_keys
+from utils.table_keys import (
     DataAnalysisRecipeKeys, TableKeyParts, batch_hash_of, canonical_hash, clear_data_analysis_recipe_cache, collection_tier2_key,
     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, table_definition_for_key, table_key_parts, tier1_key,
     tier2_key,
@@ -237,14 +237,14 @@ def test_a_table_whose_source_has_no_file_has_no_key_and_no_key_holds_nofile():
     raw = recipe()
     parts, coarse = table_key_parts(raw)
     without = {"A": "a1", "X": "x1"}
-    with pytest.raises(cache_keys.TableWithoutFile, match="'B'"):
+    with pytest.raises(table_keys.TableWithoutFile, match="'B'"):
         tier1_key(parts["B"], without)
     loaded = mock.Mock(data_analysis_recipe_sha256="r", table_parts=parts, coarse_parts=coarse, raw=raw)
     keys = data_analysis_recipe_keys(loaded, without)
     assert set(keys.without_file) == {"B", "J"} and set(keys.tier1_keys) == set(parts) - {"B", "J"}
-    with pytest.raises(cache_keys.TableWithoutFile, match="B has no data file"):
+    with pytest.raises(table_keys.TableWithoutFile, match="B has no data file"):
         keys.tier1_key_of("J")
-    with pytest.raises(cache_keys.TableWithoutFile):
+    with pytest.raises(table_keys.TableWithoutFile):
         keys.tier2_key_of("B")
     assert keys.tier1_key_of("A") == t1_keys(raw)["A"]      # a table that does not read B keeps its key
     every = list(keys.tier1_keys.values()) + list(keys.tier2_keys.values()) + list(keys.plot_keys.values()) + [keys.coarse_tier1_key]
@@ -254,14 +254,14 @@ def test_a_table_whose_source_has_no_file_has_no_key_and_no_key_holds_nofile():
 def test_the_engine_and_cache_version_move_every_table_key(monkeypatch):
     raw = recipe()
     before = t1_keys(raw)
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "999")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "999")
     assert moved(before, t1_keys(raw)) == set(before)
 
 
 def test_a_table_key_moves_with_the_version_of_an_engine_library(monkeypatch):
     raw = recipe()
     before = t1_keys(raw)
-    monkeypatch.setattr(cache_keys, "_package_version", lambda name: "0.0.0-other")
+    monkeypatch.setattr(table_keys, "_package_version", lambda name: "0.0.0-other")
     assert moved(before, t1_keys(raw)) == set(before)
 
 
@@ -650,7 +650,7 @@ def test_a_stored_table_is_served_under_the_key_of_its_own_table_only(tmp_path):
 
 def test_the_keys_are_computed_once_from_one_reading_of_the_data_files(tmp_path):
     s = Staged(tmp_path)
-    with mock.patch("app.modules.cache_keys.Path.read_bytes", autospec=True, side_effect=lambda self: b"x" if self.suffix == ".tsv" else b"") as read:
+    with mock.patch("utils.table_keys.Path.read_bytes", autospec=True, side_effect=lambda self: b"x" if self.suffix == ".tsv" else b"") as read:
         s.keys()
     assert sum(1 for c in read.call_args_list if c.args[0].suffix == ".tsv") == 3, "each of the three data files is read once"
 
@@ -698,11 +698,11 @@ def test_the_installed_versions_are_read_once_per_process_not_once_per_key():
     """The engine fingerprint is part of every table key (several per opening). Reading the package files for each one was nine tenths of the time of the keys.
     MUTATION K1: without the memory of `_package_version` the number of reads grows with the number of keys."""
     from unittest import mock
-    from app.modules import cache_keys
-    cache_keys._package_version.cache_clear()
-    with mock.patch.object(cache_keys.metadata, "version", wraps=cache_keys.metadata.version) as reads:
-        first = cache_keys.engine_fingerprint()
+    from utils import table_keys
+    table_keys._package_version.cache_clear()
+    with mock.patch.object(table_keys.metadata, "version", wraps=table_keys.metadata.version) as reads:
+        first = table_keys.engine_fingerprint()
         for _ in range(50):
-            assert cache_keys.engine_fingerprint() == first
+            assert table_keys.engine_fingerprint() == first
     assert reads.call_count == 2, "polars and transformer, each read once"
     assert "polars=" in first and "transformer=" in first

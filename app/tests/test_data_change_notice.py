@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.handlers.export_handlers import changed_since_view
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_change_notice import (data_files_changed_notice, inputs_changed_during_build_notice,
                                             notice_after_data_change)
 from app.tests.test_cache_chain import World

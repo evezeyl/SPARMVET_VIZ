@@ -36,7 +36,7 @@ import pytest
 
 from app.modules import plan_composer
 from app.modules.audit_run import AuditRunError, run_audit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.modules.opening_build import plan_places
 from app.modules.orchestrator import DataOrchestrator, tier2_parts
 from app.modules.plan_composer import compose_candidate_plan_book, compose_plan_book

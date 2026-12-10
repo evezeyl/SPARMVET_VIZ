@@ -18,7 +18,7 @@ from app.modules.session_manager import make_audit_step
 
 @pytest.fixture(scope="module")
 def world(tmp_path_factory):
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     yield World(tmp_path_factory.mktemp("error_names_the_plot"))
     clear_data_analysis_recipe_cache()
 

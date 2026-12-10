@@ -10,7 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_orchestrator_fails
 """
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.listed_data import list_data
 from app.tests.test_cache_chain import World, bump
 

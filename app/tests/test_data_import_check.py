@@ -17,7 +17,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules import data_import_check
 from app.modules import session_data
 from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,

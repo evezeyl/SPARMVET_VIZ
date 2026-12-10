@@ -21,7 +21,7 @@ from app.modules import audit_log_use
 from app.modules import data_import_session as dis
 from app.modules import metadata_update as mu
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
 from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator
