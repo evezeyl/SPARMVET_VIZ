@@ -6,25 +6,22 @@
 # consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
-import contextlib
 import copy
-import hashlib
-import io
 import polars as pl
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
-from utils.id_completion import (IdReport, Participant, TableIds, build_report, complete_table, declared_id_columns, duplicate_ids, participant_of, participants,
-                                 plan_material, read_ids, union_of)
-from ingestion.ingestor import file_kind, find_dataset_file, ingest, validate_read
+from utils.id_completion import IdReport, Participant, TableIds, participants
+from ingestion.ingestor import find_dataset_file
 from transformer.anchor import read_anchor_if_key, write_anchor
+from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, read_plain, read_table, table_ids_as_read
 from app.shared.engines import data_entry
 from app.modules.session_data import SessionFile, user_file_name
 from utils.example_data import example_data_file_of, read_example_data
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
-from utils.table_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, canonical_hash, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
+from utils.table_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
                                     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, plot_tier3_key, tier2_engine, tier2_steps, tier3_steps)
 
 # Parquet metadata key holding the Tier 1 key of the table (ADR-089, ADR-101: a key per table).
@@ -66,9 +63,6 @@ def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> P
     steps of its own has one; a plot without reads the Tier 2 of its target and stores nothing (T3 = T2, D-0343)."""
     return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
 
-
-# How many sets of ids `DataOrchestrator._ids_of` keeps in memory (the oldest goes first). PROVISIONAL.
-IDS_MEMO_LIMIT = 512
 
 # The sub-folder of one import (<imports_dir>/<recipe id>/) that holds its data files.
 IMPORT_DATA_FOLDER = "data"
@@ -228,9 +222,9 @@ class DataOrchestrator:
         # The folder that holds one sub-folder per recipe imported from a bundle (bundle_importer.py):
         # <imports_dir>/<recipe id>/data/<dataset id>.tsv. Its existence for a recipe id is the record of the import.
         self.imports_dir = Path(imports_dir) if imports_dir else None
-        # The ids of a table as read, kept by what decides them (the bytes of its file and its declarations of the ids): see `_ids_of`. In memory only.
-        self._ids_memo: dict[tuple, TableIds] = {}
-        self._read_ok: set[tuple] = set()      # the files (by content and declarations) that were read in full without a content error
+        # What the shared read keeps between reads (`app.shared.build.ReadMemo`): the files read in full without an error, and the ids of a table as read, both kept
+        # by the content of the file and the declarations that shape the read. In memory only, one per view.
+        self.read_memo = ReadMemo()
         # THE PER-SESSION MAPPING (S5; W4a, D-1034): {recipe id: {table: SessionFile}}, the tables this view reads from a copy the app holds (in the session's own folder, or in the
         # view's intake folder until the session exists; `app/modules/session_data.py`) instead of their usual place. Set by an upload (Data Import, after its check), by HOME's sync
         # (the session's own copies) and by a Restore (from the register of the session); a table that is not in it is read as before. One orchestrator is made per browser session (`app/src/server.py`), so each view reads its own
@@ -515,20 +509,10 @@ class DataOrchestrator:
             files = {ds: files[ds] for ds in parts.datasets if ds in files}
         return data_analysis_recipe_keys(loaded, dataset_file_hashes(files)).plot_key_of(plot_id)
 
-    def _read_source(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None) -> tuple[pl.LazyFrame, dict]:
-        """The ONE read of a source table: the file as `_read_plain` reads it and, when `recipe` is handed in and the table takes part in the completion of the
-        ids (`utils.id_completion`), the table with a line for every entity id it lacks and its marker column, before any recipe step. Returns the lazy table
-        and the schema with the file it was read from, so that `prepare_ingredient` (tier 1), the plan of every place and the data check read exactly the
-        same. Without `recipe` the table is as read from its file (the Source view of HOME)."""
-        lf, ds_schema = self._read_plain(ds_id, ds_schema, recipe_id)
-        mine = participant_of(recipe, ds_id) if recipe is not None else None
-        if mine is not None:
-            lf = self._completed(lf, mine, recipe_id, recipe)
-        return lf, ds_schema
-
-    def _read_plain(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> tuple[pl.LazyFrame, dict]:
-        """A source table as the ingestion reads it from its file: the file `locate_dataset_file` names, with the declared types, `strip` and `null_values` the
-        ingestion applies, and nothing else (no completion, no recipe step)."""
+    def _source_file(self, recipe_id: str | None, ds_id: str, ds_schema: dict) -> SourceFile:
+        """The file a table of a recipe is read from in this view and its name as the user knows it (`app.shared.build.SourceFile`): the file
+        `locate_dataset_file` names, and the name it had when it came in (never the hash name of a session copy, `user_file_name`). HOME's half of every
+        read: the shared read (`app.shared.build`) is handed the answer. A table with no file raises the plain error of the place it waits in."""
         located = self.locate_dataset_file(recipe_id, ds_id, ds_schema)
         if located is None:
             if self.reads_only_session(recipe_id):
@@ -539,97 +523,29 @@ class DataOrchestrator:
                     f"{self.import_data_dir(recipe_id)}.",
                     tip=f"Expected {ds_id}.tsv or {ds_id}.parquet there. Import the bundle again; the data of an import is only what its bundle carried.")
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
-        # The declared types, `strip` and `null_values` are applied by the ingestion itself; a value that does not
-        # fit its declared type fails there and names the column and the values.
-        try:
-            lf = ingest(located, ds_id, ds_schema)
-        except IngestionError as error:
-            # a rule of the recipe (a header, a type) names the table; the file it was read from is added so that the person knows which file to correct
-            shown = user_file_name(self._session_files.get(recipe_id or ""), ds_id, located)      # the name the user knows, never the hash name of the copy
-            if shown in error.message or located.name in error.message:
-                raise
-            raise IngestionError(f"{error.message} (file: {shown})", tip=error.tip, pipeline_error=error.pipeline_error) from error
-        self._validate_content(lf, ds_id, ds_schema, located, shown_name=user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
+        return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
+
+    def _locator(self, recipe_id: str | None):
+        """The `locate(table, schema)` the shared read asks for the file of another table that takes part in the completion of the ids: `_source_file` of this view."""
+        return lambda ds_id, ds_schema: self._source_file(recipe_id, ds_id, ds_schema)
+
+    def _read_source(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None) -> tuple[pl.LazyFrame, dict]:
+        """The ONE read of a source table (`app.shared.build.read_table`): the file as `_read_plain` reads it and, when `recipe` is handed in and the table takes
+        part in the completion of the ids (`utils.id_completion`), the table with a line for every entity id it lacks and its marker column, before any recipe
+        step. The file of each table is the one of this view (`_source_file`). Returns the lazy table and the schema, so that `prepare_ingredient` (tier 1), the
+        plan of every place and the data check read exactly the same. Without `recipe` the table is as read from its file (the Source view of HOME)."""
+        lf = read_table(self._source_file(recipe_id, ds_id, ds_schema), ds_id, ds_schema, recipe, self._locator(recipe_id), self.read_memo)
         return lf, ds_schema
 
-    def _validate_content(self, lf: pl.LazyFrame, ds_id: str, ds_schema: dict, file: Path, shown_name: str | None = None) -> None:
-        """Read the file once in full, so that a damaged file raises IngestionError (naming the table and the file, with a tip) HERE, at the read, and not as a raw
-        Polars error at the first `.collect()` of the lazy frame (ADR-034). The result is kept for the same bytes and the same declarations, so a file is read in full
-        once, not once per reader. A file that changes after this check and before a later collect is outside what this can promise; the later collect then fails
-        with the engine's own error, which the build turns into a plain one (`_explain_table_failure`)."""
-        try:
-            key = (str(file), hashlib.sha256(Path(file).read_bytes()).hexdigest(),
-                   canonical_hash({k: v for k, v in ds_schema.items() if k not in ("tier1", "tier2", "tier3", "completion")}))
-        except (OSError, TypeError, ValueError):
-            key = None      # nothing to key on: the file is read in full every time
-        if key is not None and key in self._read_ok:
-            return
-        validate_read(lf, ds_id, shown_name or Path(file).name, path=Path(file))
-        if key is not None:
-            self._read_ok.add(key)
+    def _read_plain(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> tuple[pl.LazyFrame, dict]:
+        """A source table as the ingestion reads it from its file (`app.shared.build.read_plain`): the file of this view, with the declared types, `strip`
+        and `null_values` the ingestion applies, read in full once (ADR-034), and nothing else (no completion, no recipe step)."""
+        return read_plain(self._source_file(recipe_id, ds_id, ds_schema), ds_id, ds_schema, self.read_memo), ds_schema
 
     def duplicate_ids_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> list:
-        """The entity ids that appear on more than one line of a table as it is read from its file (`utils.id_completion.duplicate_ids`: strip, missing-value
-        words and declared type applied, no completion, no step); empty when the table declares no entity id. The metadata data check refuses a file with such
-        an id (D-0775, D-0828). Raises what the read raises."""
-        columns = declared_id_columns(ds_schema)
-        if not columns:
-            return []
-        with contextlib.redirect_stdout(io.StringIO()):   # the ingestion's line for undeclared columns was printed when the table was read for the check
-            lf = self._read_plain(ds_id, ds_schema, recipe_id)[0]
-        located = self.locate_dataset_file(recipe_id, ds_id, ds_schema)
-        return duplicate_ids(lf, columns[0], located if located is not None and file_kind(located) == "tsv" else None)
-
-    def _ids_memo_key(self, recipe_id: str | None, recipe: dict, p: Participant, schema: dict) -> tuple | None:
-        """What decides the ids of a table as read: the bytes of its file and the declarations that shape the read (`utils.id_completion.plan_material`: the id column
-        and its type, `strip`, `null_values`, the source). None when the table has no file to hash (then nothing is kept: the table is read every time)."""
-        located = self.locate_dataset_file(recipe_id, p.table, schema)
-        if located is None or not located.is_file():
-            return None
-        material = plan_material(recipe).get(p.table)
-        if material is None:
-            return None
-        return (p.table, p.kind, p.id_column, hashlib.sha256(located.read_bytes()).hexdigest(), canonical_hash(material))
-
-    def _ids_of(self, recipe_id: str | None, recipe: dict, p: Participant, schema: dict, lf: pl.LazyFrame | None = None) -> TableIds:
-        """The ids of one table as read from its file. WHY a memo: an opening builds every table, and the completion of each one reads the ids of ALL the tables that
-        take part, so without it the same files are read and checked again and again (the demo recipe: about four times slower to open). The key is the content of the
-        file and the declarations that shape the read, so a changed file or a changed declaration is read again and the same bytes never give another set of ids; a
-        read that fails is never kept. `lf` is a table already read, so that it is not read twice."""
-        key = self._ids_memo_key(recipe_id, recipe, p, schema)
-        if key is not None and key in self._ids_memo:
-            return self._ids_memo[key]
-        if lf is None:
-            # WHY: the ingestion prints a line for every file column the recipe does not declare. A table read here for its ids has already told it (or tells it
-            # when it is built); printing it again for every table that is built would bury the console in repeats.
-            with contextlib.redirect_stdout(io.StringIO()):
-                lf = self._read_plain(p.table, schema, recipe_id)[0]
-        found = read_ids(lf, p)
-        if key is not None:
-            if len(self._ids_memo) >= IDS_MEMO_LIMIT:
-                self._ids_memo.pop(next(iter(self._ids_memo)))   # the oldest goes first
-            self._ids_memo[key] = found
-        return found
-
-    def _read_ids(self, recipe_id: str | None, recipe: dict, parts: list[Participant], own: tuple[str, pl.LazyFrame] | None = None) -> list[TableIds]:
-        """The ids of every table that takes part, each table as read from its file (before any completion). `own` is a table already read, so that it is not
-        read twice. A table that cannot be read stops the completion of the others with the plain reason, which names it."""
-        schemas = self._schemas_of(recipe)
-        read = []
-        for p in parts:
-            try:
-                read.append(self._ids_of(recipe_id, recipe, p, schemas[p.table], own[1] if own is not None and own[0] == p.table else None))
-            except Exception as exc:
-                raise IngestionError(
-                    f"The ids of the table '{p.table}' could not be read, so the ids of the tables cannot be made equal: {exc}",
-                    tip=getattr(exc, "tip", None) or f"Check the file and the input_fields of '{p.table}' in the data analysis recipe.") from exc
-        return read
-
-    def _completed(self, lf: pl.LazyFrame, mine: Participant, recipe_id: str | None, recipe: dict) -> pl.LazyFrame:
-        """The table `mine` with the lines for the ids of the union that it lacks (`utils.id_completion.complete_table`): the union is that of the tables as read."""
-        read = self._read_ids(recipe_id, recipe, participants(recipe), own=(mine.table, lf))
-        own_ids = next(t.ids for t in read if t.table == mine.table)
-        return complete_table(lf, mine, union_of(read), own_ids)
+        """The entity ids that appear on more than one line of a table as it is read from the file of this view (`app.shared.build.duplicate_ids_of`); empty
+        when the table declares no entity id. The metadata data check refuses a file with such an id (D-0775, D-0828). Raises what the read raises."""
+        return duplicate_ids_of(ds_id, ds_schema, self._locator(recipe_id), self.read_memo)
 
     def ids_as_read(self, recipe_id: str, skip: tuple[str, ...] = ()) -> tuple[list[Participant], dict[str, TableIds]]:
         """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read
@@ -639,18 +555,13 @@ class DataOrchestrator:
         parts = participants(recipe)
         if not parts:
             return [], {}
-        return parts, {t.table: t for t in self._read_ids(recipe_id, recipe, [p for p in parts if p.table not in skip])}
+        read = table_ids_as_read(recipe, [p for p in parts if p.table not in skip], self._locator(recipe_id), self.read_memo)
+        return parts, {t.table: t for t in read}
 
     def id_report(self, recipe_id: str | None, recipe: dict) -> IdReport | None:
-        """The three checks of the ids of a recipe (D-0581, D-0590): the tables as read, then the same tables as the build reads them (after the completion).
-        None when no table takes part. Warnings only: nothing here refuses a recipe. Reads every table that takes part, twice."""
-        parts = participants(recipe)
-        if not parts:
-            return None
-        schemas = self._schemas_of(recipe)
-        read = self._read_ids(recipe_id, recipe, parts)
-        completed = [read_ids(self._read_source(p.table, schemas[p.table], recipe_id, recipe)[0], p) for p in parts]
-        return build_report(parts, read, completed)
+        """The three checks of the ids of a recipe (D-0581, D-0590; `app.shared.build.id_report`) on the files of this view. None when no table takes part.
+        Warnings only: nothing here refuses a recipe."""
+        return id_report(recipe, self._locator(recipe_id), self.read_memo)
 
     def prepare_ingredient(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None, audit: bool = False) -> pl.LazyFrame:
         """Read one dataset of a data analysis recipe and apply its input contract and tier-1 wrangling (its T1).
