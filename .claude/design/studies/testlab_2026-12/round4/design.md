@@ -250,7 +250,7 @@ The kinds, strongest first (`utils.value_variants`; levels as in the round-3 pro
 | separator kind | medium | `S_009` / `S-009` / `S.009` | |
 | separator missing | weak | `S-009` / `S009` | also joins `S1-2` and `S12` (verified) |
 | leading zeros | weak | `S001` / `S01` / `S1` | also joins different samples when both exist |
-| one id inside another | weak | `S001` / `S001_R1` | PROVISIONAL (pipelines add suffixes); uses `utils.id_patterns` |
+| one id inside another | weak | `S001` / `S001_R1` | PROVISIONAL (pipelines add suffixes); standard library only (2.2) |
 | similar spelling | a guess | `S011` / `S001` | TEST_LAB only, 5.9 |
 
 - **Which values**: the id columns of all files form one set (a group may span the metadata and a data table, each member with its files and lines). Every other column is grouped within its own column of its own file: a choice for `NO` in `country` never reaches `NO` in another column.
@@ -354,7 +354,7 @@ def group_sentence(group: Group, what: str) -> str   # the one text, used by HOM
 def cleaned(value: str) -> str                 # the suggested form: NFC, no format characters, inner Unicode spaces as plain spaces, trimmed; never NFKC
 ```
 
-The key of the strongest kind is: the one-letter Unicode form (NFC), format characters removed (Unicode category Cf), Unicode spaces as a plain space, ends trimmed with HOME's strip set. NFKC is never used (it changes `²` to `2` and full-width digits). Pure standard library; no Polars, no file.
+The key of the strongest kind is: the one-letter Unicode form (NFC), format characters (Unicode category Cf) and control characters (U+0000 to U+001F except tab, line feed and carriage return; U+007F to U+009F) removed, Unicode spaces as a plain space, ends trimmed with HOME's strip set. NFKC is never used (it changes `²` to `2` and full-width digits). Pure standard library; no Polars, no file.
 
 ### 6.2 HOME's look-alike warning (D-1178: HOME expects clean pipeline data, warns on capitals and invisible look-alikes, points to TEST_LAB, never changes an id)
 

@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
-RULES_VERSION = 1
+RULES_VERSION = 2
 
 # strongest first
 INVISIBLE_OR_FORM = "invisible_or_form"
@@ -86,10 +86,18 @@ class Group:
 
 # ---- the keys: each kind ignores one more difference than the kind before it (NFKC is never used)
 
+# Design 5.8: control characters U+0000 to U+001F except tab, LF and CR, and U+007F to U+009F (category Cc) are invisible; tab, LF, CR stay.
+_KEPT_CONTROLS = "\t\n\r"
+
+
+def _is_invisible_control(ch: str) -> bool:
+    return unicodedata.category(ch) == "Cc" and ch not in _KEPT_CONTROLS
+
+
 def _form_key(value: str) -> str:
-    """One-letter Unicode form (NFC), no format characters (category Cf), Unicode spaces as a plain space, ends trimmed with HOME's set."""
+    """One-letter Unicode form (NFC), no format characters (Cf) and no control characters (5.8), Unicode spaces as a plain space, ends trimmed with HOME's set."""
     text = unicodedata.normalize("NFC", value)
-    text = "".join("" if unicodedata.category(c) == "Cf" else (" " if unicodedata.category(c) == "Zs" else c) for c in text)
+    text = "".join("" if (unicodedata.category(c) == "Cf" or _is_invisible_control(c)) else (" " if unicodedata.category(c) == "Zs" else c) for c in text)
     return text.strip(STRIP_SET)
 
 
@@ -189,7 +197,7 @@ def variant_groups(where: Mapping[str, Iterable[Place]], kinds: Sequence[str] = 
 # ---- what is shown
 
 def cleaned(value: str) -> str:
-    """The suggested form of a value: NFC, no format characters, inner Unicode spaces as plain spaces, ends trimmed. Never NFKC."""
+    """The suggested form of a value: NFC, no format or control characters (tab, LF, CR kept), inner Unicode spaces as plain spaces, ends trimmed. Never NFKC."""
     return _form_key(value)
 
 
