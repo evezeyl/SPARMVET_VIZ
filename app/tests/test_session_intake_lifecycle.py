@@ -106,7 +106,7 @@ def test_the_start_of_the_app_removes_the_intake_folders_of_an_earlier_run(tmp_p
     with contextlib.redirect_stdout(io.StringIO()):
         first = Bootloader()
     intake_root = first.get_app_folder(session_data.INTAKE_FOLDER_KEY)
-    left = intake_root / "p999999999-1-an_earlier_page" / session_data.DATA_FOLDER
+    left = intake_root / "pzik0zj-1-an_earlier_page" / session_data.DATA_FOLDER
     left.mkdir(parents=True)
     (left / "abc.tsv").write_text("id\n1\n", encoding="utf-8")
     (intake_root / "stray.txt").write_text("x", encoding="utf-8")
@@ -144,8 +144,8 @@ def test_a_second_start_keeps_the_intake_of_a_running_process_and_removes_the_de
     import sys
     root = tmp_path / "session_intake"
     mine = root / (session_data.intake_owner_prefix() + "aaaaaaaaaaaa")      # owner: this test process, alive
-    dead = root / "p999999999-1-bbbbbbbbbbbb"                                  # owner: no such process
-    reused = root / f"p{os.getpid()}-0-cccccccccccc"                           # same pid, other start time: a reused pid is not the owner
+    dead = root / "pzik0zj-1-bbbbbbbbbbbb"                                  # owner: no such process
+    reused = root / (session_data.intake_owner_prefix(os.getpid(), "0") + "cccccccccccc")                           # same pid, other start time: a reused pid is not the owner
     legacy = root / "dddddddddddd"                                             # a folder of an older version has no owner
     for folder in (mine, dead, reused, legacy):
         (folder / session_data.DATA_FOLDER).mkdir(parents=True)
@@ -157,7 +157,7 @@ def test_a_second_start_keeps_the_intake_of_a_running_process_and_removes_the_de
     # a crashed process: its folder is removed once the process is gone
     child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
-        owned = root / f"p{child.pid}-{session_data.process_start(child.pid)}-eeeeeeeeeeee"
+        owned = root / (session_data.intake_owner_prefix(child.pid) + "eeeeeeeeeeee")
         owned.mkdir()
         assert session_data.clean_intake(root) == [] and owned.is_dir()
     finally:
@@ -171,3 +171,84 @@ def test_a_new_intake_folder_names_its_owner(tmp_path):
     folder = manager.new_intake_dir()
     assert folder.name.startswith(session_data.intake_owner_prefix())
     assert session_data.intake_owner_alive(folder.name)
+
+
+class _FakeKernel:
+    """A stand-in for kernel32 (the Windows branch runs here on any system)."""
+    def __init__(self, handle=7, times_ok=True, low=0, high=0):
+        self.handle, self.times_ok, self.low, self.high = handle, times_ok, low, high
+        self.closed = []
+
+        def open_process(access, inherit, pid):
+            return self.handle
+        self.OpenProcess = open_process
+
+        def get_times(handle, created, *rest):
+            created._obj.dwLowDateTime, created._obj.dwHighDateTime = self.low, self.high
+            return 1 if self.times_ok else 0
+        self.GetProcessTimes = get_times
+
+        def close(handle):
+            self.closed.append(handle)
+            return 1
+        self.CloseHandle = close
+
+
+def _windows(monkeypatch, kernel, last_error=0):
+    import ctypes
+    monkeypatch.setattr(session_data.sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "WinDLL", lambda *a, **k: kernel, raising=False)
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: last_error, raising=False)
+    monkeypatch.setattr(session_data.os, "kill", lambda *a: pytest.fail("os.kill terminates a process on Windows"))
+
+
+def test_windows_branch_dead_process_and_unreadable_ones(monkeypatch):
+    _windows(monkeypatch, _FakeKernel(handle=0), last_error=87)
+    assert session_data.process_start(4242) is None                                   # no such pid: gone
+    _windows(monkeypatch, _FakeKernel(handle=0), last_error=5)
+    assert session_data.process_start(4242) == session_data.UNKNOWN_START             # access denied: cannot tell, the folder is kept
+    assert session_data.intake_owner_alive(session_data.intake_owner_prefix(4242, "abc") + "x")
+
+
+def test_windows_branch_reads_the_creation_time_and_closes_the_handle_once(monkeypatch):
+    kernel = _FakeKernel(low=0x10, high=0x2)
+    _windows(monkeypatch, kernel)
+    filetime = (0x2 << 32) | 0x10
+    assert session_data.process_start(4242) == session_data._base36(filetime // 10_000_000)
+    assert kernel.closed == [7]
+    failing = _FakeKernel(times_ok=False)
+    _windows(monkeypatch, failing)
+    assert session_data.process_start(4242) == session_data.UNKNOWN_START             # GetProcessTimes failed: only the pid is compared
+    assert failing.closed == [7]
+
+
+def test_windows_branch_an_unexpected_error_never_calls_os_kill(monkeypatch):
+    import ctypes
+    kernel = _FakeKernel()
+    kernel.OpenProcess = lambda *a: (_ for _ in ()).throw(ctypes.ArgumentError("bad"))
+    _windows(monkeypatch, kernel)
+    assert session_data.process_start(4242) == session_data.UNKNOWN_START             # os.kill is patched to fail the test if called
+
+
+def test_ps_branch_forces_the_c_locale_and_a_non_ascii_month_cannot_make_a_folder_ownerless(monkeypatch):
+    import subprocess
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen["env"] = kwargs["env"]
+        return subprocess.CompletedProcess(cmd, 0, stdout="Do 10. M\u00e4r 2026 12:00:00\n", stderr="")
+    monkeypatch.setattr(session_data.sys, "platform", "darwin")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    start = session_data.process_start(4242)
+    assert seen["env"]["LC_ALL"] == "C"                                               # MUTATION L8 fails here
+    name = session_data.intake_owner_prefix(4242, start) + "0" * 12
+    assert session_data._OWNER_NAME.match(name), "a non-ASCII month must not make the folder look ownerless"       # MUTATION L9 fails here
+
+
+def test_a_process_that_cannot_be_seen_keeps_its_folder(monkeypatch, tmp_path):
+    monkeypatch.setattr(session_data.sys, "platform", "linux")
+    monkeypatch.setattr(session_data.Path, "read_text", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError()))   # /proc hides it (hidepid)
+    monkeypatch.setattr(session_data.os, "kill", lambda pid, sig: (_ for _ in ()).throw(PermissionError()))            # but it exists
+    assert session_data.process_start(4242) == session_data.UNKNOWN_START
+    monkeypatch.setattr(session_data.os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))        # really gone
+    assert session_data.process_start(4242) is None

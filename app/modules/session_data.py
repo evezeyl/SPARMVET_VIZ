@@ -44,7 +44,7 @@ DATA_FOLDER = "data"                     # inside a session folder (and an intak
 INTAKE_FOLDER_KEY = "session_intake"     # the key of the intake folder in `app_root.FOLDERS`: the files of a view that has no session yet; scratch, removed at start
 
 _CHUNK = 1 << 20
-_OWNER_NAME = re.compile(r"^p(\d+)-([0-9A-Za-z_?:.]+)-")      # the owner of an intake folder, see `intake_owner_prefix`
+_OWNER_NAME = re.compile(r"^p([0-9a-z]+)-([0-9a-z?]+)-")      # the owner of an intake folder, see `intake_owner_prefix`
 
 # D-1115: a copy is named by the FIRST `SHORT_HASH_LENGTH` hex characters of the hash of its content, so that the paths the app writes stay under the limit of Windows (260 characters). The full
 # hash is kept where the content is checked (the register's `sha256`, D-0744); the name only has to tell the files of ONE folder apart. Why 12: a session folder holds a handful of files
@@ -335,58 +335,100 @@ def remove_intake(intake_dir: Path | None) -> None:
         shutil.rmtree(intake_dir, ignore_errors=True)
 
 
+UNKNOWN_START = "?"      # the process exists (or cannot be told apart) and its start time cannot be read: only the pid is compared, and the folder is kept
+
+
+def _base36(number: int) -> str:
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    out = ""
+    while True:
+        number, rest = divmod(number, 36)
+        out = digits[rest] + out
+        if not number:
+            return out
+
+
+def _windows_start(pid: int) -> str | None:
+    """Windows: the creation time of the process in whole seconds (base 36), None when there is no such process, "?" for anything else (access denied, an unexpected error).
+    Never calls `os.kill`: on Windows it terminates the process."""
+    import ctypes
+    from ctypes import wintypes
+    try:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        kernel.GetProcessTimes.restype = wintypes.BOOL
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel.CloseHandle.restype = wintypes.BOOL
+        handle = kernel.OpenProcess(0x1000, False, pid)           # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None if ctypes.get_last_error() == 87 else UNKNOWN_START    # 87: invalid parameter = no such pid; 5 (access denied) and the rest: cannot tell
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            if not kernel.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
+                return UNKNOWN_START
+            return _base36(((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime) // 10_000_000)
+        finally:
+            kernel.CloseHandle(handle)
+    except Exception:
+        return UNKNOWN_START
+
+
+def _posix_exists(pid: int) -> bool | None:
+    """Signal 0 on a posix system only checks: True it exists, False it does not, None cannot tell (no permission is still a process)."""
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return None
+
+
 def process_start(pid: int) -> str | None:
-    """A text that identifies the running process `pid` (its start time), or None when no such process runs. Portable without a dependency: Linux reads `/proc`, Windows asks
-    `GetProcessTimes`, any other system asks `ps`; where the start time cannot be read the process is still known to exist and the text is "?" (then only the pid is compared)."""
+    """A short text that identifies the running process `pid` (its start time), None when there is no such process, `UNKNOWN_START` when it cannot be told (the caller then keeps
+    the folder: the safe side is that a running view never loses its copy). Portable without a dependency: Linux reads `/proc`, Windows asks `GetProcessTimes`, any other system
+    asks `ps` (with LC_ALL=C: the text must not depend on the language)."""
     if pid <= 0:
         return None
     try:
-        if sys.platform.startswith("linux"):
-            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
-            return stat.rsplit(")", 1)[1].split()[19]            # field 22 (starttime), counted after the "(name)" field
         if sys.platform == "win32":
-            import ctypes
-            from ctypes import wintypes
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            kernel.OpenProcess.restype = wintypes.HANDLE
-            handle = kernel.OpenProcess(0x1000, False, pid)       # PROCESS_QUERY_LIMITED_INFORMATION
-            if not handle:
-                return None
+            return _windows_start(pid)
+        if sys.platform.startswith("linux"):
             try:
-                times = [wintypes.FILETIME() for _ in range(4)]
-                if not kernel.GetProcessTimes(handle, *[ctypes.byref(t) for t in times]):
-                    return "?"
-                return str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
-            finally:
-                kernel.CloseHandle(handle)
+                stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+                return _base36(int(stat.rsplit(")", 1)[1].split()[19]))      # field 22 (starttime), counted after the "(name)" field
+            except FileNotFoundError:
+                exists = _posix_exists(pid)      # /proc may hide other users' processes (hidepid): only "no such process" means gone
+                return None if exists is False else UNKNOWN_START
+        import re as _re
         import subprocess
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5)
-        text = out.stdout.strip()
-        return text.replace(" ", "_") if out.returncode == 0 and text else None
-    except (OSError, IndexError, ValueError):
-        return None
-    except Exception:                                              # ps missing or ctypes unavailable: the pid alone is compared
-        try:
-            os.kill(pid, 0)
-            return "?"
-        except OSError:
-            return None
+        env = dict(os.environ, LC_ALL="C", LANG="C")
+        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=env)
+        text = _re.sub(r"[^0-9a-z]+", "", out.stdout.lower())
+        if out.returncode == 0 and text:
+            return text
+        return None if _posix_exists(pid) is False else UNKNOWN_START
+    except Exception:
+        return UNKNOWN_START
 
 
-def intake_owner_prefix() -> str:
-    """The start of the name of an intake folder made by THIS process: `p<pid>-<start time>-` (the owner is in the name, so no marker file and no race between making the folder and marking it)."""
-    start = process_start(os.getpid()) or "?"
-    return f"p{os.getpid()}-{start}-"
+def intake_owner_prefix(pid: int | None = None, start: str | None = None) -> str:
+    """The start of the name of an intake folder made by THIS process (or by `pid` with `start`, for a test): `p<pid base 36>-<start time>-` (the owner is in the name, so no marker
+    file and no race between making the folder and marking it; short, because Windows paths are limited, D-1115)."""
+    pid = os.getpid() if pid is None else pid
+    return f"p{_base36(pid)}-{start or process_start(pid) or UNKNOWN_START}-"
 
 
 def intake_owner_alive(folder_name: str) -> bool:
-    """Whether the process named in an intake folder's name still runs (same pid AND same start time, so a reused pid is not mistaken for the owner). A name with no owner (a folder of an
-    older version) has none alive."""
+    """Whether the process named in an intake folder's name may still run (same pid AND same start time, so a reused pid is not mistaken for the owner). When it cannot be told the
+    answer is True (the folder is kept). A name with no owner (a folder of an older version) has none alive: a still running OLDER version of the app loses its intake files."""
     match = _OWNER_NAME.match(folder_name)
     if not match:
         return False
-    now = process_start(int(match.group(1)))
-    return now is not None and (now == match.group(2) or "?" in (now, match.group(2)))
+    now = process_start(int(match.group(1), 36))
+    return now is not None and (UNKNOWN_START in (now, match.group(2)) or now == match.group(2))
 
 
 def clean_intake(intake_root: Path) -> list[str]:
