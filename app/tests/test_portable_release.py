@@ -37,6 +37,17 @@ build = _load("build_portable_release", ROOT / "assets" / "scripts" / "build_por
 launch = _load("release_launch", ROOT / "release" / "launch.py")
 
 
+@pytest.fixture(autouse=True)
+def _restore_process_state():
+    """launch.main sets SPARMVET_DEPLOYMENT, PYTHONPATH, PATH (quarto, tinytex) and changes sys.path and the folder: restore all, so that a later test in the same worker does not see them."""
+    environ, path, cwd = dict(os.environ), list(sys.path), os.getcwd()
+    yield
+    os.environ.clear()
+    os.environ.update(environ)
+    sys.path[:] = path
+    os.chdir(cwd)
+
+
 @pytest.fixture(scope="module")
 def profile():
     return build.load_profile()
