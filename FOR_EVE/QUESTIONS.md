@@ -45,93 +45,24 @@ No open question in this section today. Item 39 is answered (2026-12-02); see th
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. 2 open questions (112 and 113), 112 first. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`. Items 97 to 104 are answered (2026-12-10, D-1148 to D-1155; see the answered index).
-
-**112. Where the shipped example data lives, now that paths start at the recipe's folder (follows D-1148).**
-- What is chosen: the shipped example data sits in `testing/data/`, outside the recipe folders. Where should it sit, so that each recipe finds its data from its own folder?
-- Why it matters: example: the template ST22 reads `../data/fastp.tsv` if the data stays in `testing/data/`. If the template folder is moved to another computer on its own, that path breaks, unless the data moves with it.
-- Options:
-  a. Move the data into a `data/` folder next to each recipe. Each template folder carries its own data; a file used by several recipes is copied to each.
-  b. Allow a path to go up to a parent folder inside the project (for example `../data/fastp.tsv`), never outside the project. The path rules PA01 and PA02 of the recipe check change.
-- Recommendation: option b for the shipped templates (one copy of each file, a small change). Every BLUEPRINT export still writes its own `data/` folder (option a).
-- Decisions: D-1148, D-1022, D-0967.
-
-**113. Helper keys of a deployment that may have several users (follows D-1151).**
-- What is chosen: how a deployment says whether it is shared by several people, and whose key the Claude helper uses.
-- Why it matters: today each launch of the app serves one person (a laptop, the portable zip, the container on one's own machine). On a shared server, one app opened by several people in their browsers, the command-line login and the system keyring belong to the account that runs the server, so every user would use one person's login.
-- Options:
-  a. Plan now: a deployment key `users: one` or `many`. A missing line counts as `many` (the safe side: no command-line login and no keyring; each person types their own API key, kept only while their session is open). The allowed backends are listed in `backends`.
-  b. Build for one user per launch now: refuse the helper in a deployment marked shared, and study multi-user deployments later (with the Galaxy stage, where each user may start their own copy).
-- Recommendation: option a. It is cheap, it is the safe default, and it fits "plan for multi-user"; the real deployment types are studied later.
-- Decisions: D-1151, D-1143, D-1146, ADR-076.
+About the BLUEPRINT user space. No open question today. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`. Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
 
 ## 6. TEST_LAB
 
-The study is in `tmpAI/panel/testlab_study/` (round 2). TEST_LAB is today only in the developer and qa deployments.
+Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
-**105. Who uses TEST_LAB in the release. (Answer this first.)**
-- What is chosen: are the TEST_LAB tools for scientists in the release, or for developers only?
-- Why it matters: if scientists get the set check and the reformatter, the screens for them must be built now. Example: a scientist checks that `amr.tsv` and `metadata.tsv` hold the same samples before upload; without the set check she finds the gap only in HOME.
+**114. Three old pieces of code that do a job another tool already does (item 109 asked again, in clearer words).**
+- What is chosen: every function of TEST_LAB stays (D-1162). The question is only about duplicate code, in three places:
+  1. the command line of the dummy-data tool (`aqua_synthesizer.py`, used by no screen; it ignores its options for errors and has no seed). The dummy data itself stays, as a screen tool, fixed to D-1159;
+  2. the Excel extractor (`extractor.py`), a second way to turn Excel sheets into TSV beside the reformatter, which no screen calls. The conversion of Excel and CSV to TSV stays;
+  3. the step that changes all ids of a column at once (`EC_01` became `EC-01` and stopped matching; `010` became `0`). The id matching stays, with suggestions accepted one by one (D-1160).
+- Also: an id correction is written into a corrected copy of the FILE, never as a step in the recipe, because HOME completes the ids before the recipe's steps run, so a renamed id gives two rows for one sample (verified by a run).
+- Why it matters: example: the dummy-data command line turned the ids 001, 002, 003 into 2, 3, 2. An id fix written as a tier-1 step, for example renaming `S-009` to `S009`, leaves two `S009` rows, one of them empty.
 - Options:
-  a. Scientists get the set check and the reformatter in the release (screen work starts now).
-  b. Developers only; TEST_LAB stays in the developer and qa deployments and no screen work is needed now.
-- Recommendation: a for the set check and the reformatter.
-- Decisions: D-0884, D-1098, D-0896.
-
-**106. Every dummy file holds every sample by default, or a random pick.**
-- What is chosen: when the dummy-data tool makes several files, does every file hold the whole set of samples by default?
-- Why it matters: example: the demo run gave a gene that is empty for 3 samples, because the files drew from one pool with shares of 0.55 and 0.8. A file then misses samples that another file has.
-- Options:
-  a. Every file holds every id by default; subsets only by a named share.
-  b. Keep the random pick of D-0205 (the same id set, a random subset per file).
-- Recommendation: a: all ids by default, subsets by a named share.
-- Decisions: D-1147 (same set unless error options are used), D-0205.
-
-**107. The set check: information only, or also corrected copies.**
-- What is chosen: the set check (are all ids in every file, the same way?) only reports, or may it also write corrected copies with a list of the changes?
-- Why it matters: example: `S-009` in `mlst.tsv` is the sample `S009` of the metadata. An information line says so. A corrected copy would rename it and list the change, so the user gets a new file to check.
-- Options:
-  a. Information only first; corrected copies later as an opt-in.
-  b. Corrected copies now, with a change list.
-- Recommendation: a. This touches D-0951 in spirit.
-- Decisions: D-0951.
-
-**108. HOME's warning for capital letters and spaces: the same function as the set check?**
-- What is chosen: the warning in HOME for ids that differ only by capitals or spaces (D-0951, not built) uses the same function as the set check, with the same words.
-- Why it matters: example: `S009 ` (a trailing space) in metadata and `s009` in a data file. HOME and TEST_LAB must say the same thing about it, or the user sees two different answers.
-- Options:
-  a. One function, the same words, in both places.
-  b. HOME writes its own warning.
+  a. Retire the three pieces of duplicate code, keep every function; ids are corrected in the files.
+  b. Keep them.
 - Recommendation: a.
-- Decisions: D-0951.
-
-**109. Retire the dummy-data command line, the Excel extractor and the id step applied to a whole column.**
-- What is chosen: three older TEST_LAB tools go: the AquaSynthesizer command line, the Excel extractor and the global id step. And a rule: ids are fixed in the files, never as recipe steps, because HOME completes the ids before tier 1.
-- Why it matters: example: the dummy-data command line turned the ids 001, 002, 003 into 2, 3, 2. An id fix written as a tier-1 step, for example renaming `S-009` to `S009`, leaves two `S009` rows, one of them empty, because HOME has already completed the ids at the read.
-- Options:
-  a. Retire the three tools; ids are fixed in the files. This reopens ADR-084 section 6 ("bake in").
-  b. Keep the tools and the global id step.
-- Recommendation: a.
-- Decisions: ADR-084 section 6, D-0707, D-0593 to D-0596.
-
-**110. The scaffold moves to BLUEPRINT and leaves TEST_LAB.**
-- What is chosen: the scaffold (the tool that makes a recipe from TSV files) moves to BLUEPRINT, so there is one scaffolder.
-- Why it matters: example: a person with a new TSV file wants a first recipe. Today there are two scaffolders (one in TEST_LAB, one in `assets/scripts/create_data_analysis_recipe.py`), and they can give different results.
-- Options:
-  a. The scaffold moves to BLUEPRINT; one scaffolder.
-  b. The scaffold stays in TEST_LAB.
-- Recommendation: a.
-- Decisions: D-1135 (one writer of recipe text), D-1133.
-
-**111. The text encoding of a file is named by the user.**
-- What is chosen: when a file is read, the user names its text encoding (for example UTF-8 or Latin-1). A detected value is only proposed.
-- Why it matters: example: a country name in a Latin-1 file read as UTF-8 comes out with wrong letters, and the wrong letters look like different values in the filters.
-- Options:
-  a. The user names the encoding; a detected value is only proposed.
-  b. The app guesses the encoding and uses it.
-- Recommendation: a.
-- Decisions: none recorded yet for the encoding; to be checked against the ledger by the coordinator.
-
+- Decisions: D-1162, D-1159, D-1160, ADR-084 section 6 ("bake in" a fix into the recipe: reconsidered by option a).
 
 
 
@@ -183,6 +114,7 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 105 to 113 and the names line: D-1156 to D-1165 (TEST_LAB for scientists and developers, gated by the deployment; dummy data with the same ids in every file; set check with suggestions; one id check for HOME and TEST_LAB, a study of data-matching problems; what TEST_LAB is for; scaffold to BLUEPRINT; UTF-8; parent paths for shipped data; several users later; name-length guidelines).
 - 97 to 104: example-data paths from the recipe's folder (D-1148); branching at the end of a tier (D-1149); clean CLI context, app rules not erasable (D-1150); plan for several users (D-1151, keys: item 113); keyring (D-1152); input_fields editable, names and types sent (D-1153); summary per action, view of the field and engine help (D-1154); one writer (D-1155).
 - 90 to 96: bug fixes yes; review TEST_LAB's purpose and functions first, then propose the questions again: D-1147.
 - 89: BLUEPRINT sessions as in HOME, separate folder: D-1144; branching and the lineage map: D-1145.
@@ -288,6 +220,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-10 (scribe, processing of Eve's answers, items 105 to 113): answered and recorded as D-1156 to D-1165; new item 114 in section 6 TEST_LAB. Open: 114 only. Ledger total 1166 (EVE 1143, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, processing of Eve's answers): items 97 to 104 answered (D-1148 to D-1155); new items 112 and 113 in section 5 BLUEPRINT; new items 105 to 111 in section 6 TEST_LAB. Open: 105 to 113 (9); 105 first. Ledger total 1155 (EVE 1132, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, BLUEPRINT round 2): new items 97 to 104 added in section 5 BLUEPRINT (design.md sections 6.2, 7.3, 11, 12 and review_sonnet item 6; item 97 is the first to answer). Open: 97 to 104 (section 5 only).
 2026-12-10 (scribe, D-1147): item 90 answered (bug fixes yes); items 91 to 96 withdrawn, to be proposed again after the review of TEST_LAB's purpose. Open questions: none.
