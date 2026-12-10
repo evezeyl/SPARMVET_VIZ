@@ -4,6 +4,14 @@ The golden file `golden/export_lineage.json` was recorded with the code at `blue
 structure of each recipe: what the graph left out, its nodes, and the steps of every plot as the export writes them into its lineage
 graph). A change of the moved code, or a recipe that is drawn differently, fails here.
 
+The golden file covers EVERY shipped recipe (the folders `_paths()` lists): a new or edited recipe fails until the file is regenerated. Check
+the diff of the file first (a changed line must be a change you meant), then regenerate it from the project root:
+
+    PYTHONPATH=. ./.venv/bin/python -c "import json, pathlib as P; import app.tests.test_export_lineage_golden as t; \\
+    P.Path('app/tests/golden/export_lineage.json').write_text(json.dumps({str(P.Path(p).relative_to(t.ROOT)): t._record(p) for p in t._paths()}, indent=1, sort_keys=True), encoding='utf-8')"
+
+(PYTHONPATH must also hold every `libs/*/src` folder when the libraries are not installed editable.)
+
 # @deps
 # consumes: libs/utils/src/utils/recipe_structure.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (S21a), .claude/knowledge/decision_ledger.md (D-1136)

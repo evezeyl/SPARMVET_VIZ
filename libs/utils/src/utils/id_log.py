@@ -26,12 +26,12 @@ Pure Python (YAML only), no Shiny, no Polars.
 import os
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import yaml
 
+from utils.timestamps import now_iso
 from utils.id_completion import IdReport, added_line_words
 
 FORMAT = 1
@@ -52,10 +52,6 @@ class LogOutcome:
     problem: Optional[str] = None
 
 
-def _now() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
 def log_path(folder: Path, session_id: str) -> Path:
     """The file of one session: `<folder>/<session id>.id_log.yaml`. A session id has only letters, digits and underscore (S1); anything else is refused, so a name cannot leave the folder."""
     if not session_id or Path(session_id).name != session_id or session_id in (".", ".."):
@@ -65,7 +61,7 @@ def log_path(folder: Path, session_id: str) -> Path:
 
 def build_entry(report: IdReport, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, who: str = AUTOMATIC, session_id: str = "") -> Dict[str, Any]:
     """The entry of kind `checks`: the date, who wrote it, the session, the fingerprints of the recipe and of the data (the data fingerprint holds the metadata file too), the report."""
-    return {"kind": CHECKS, "when": when or _now(), "who": who, "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
+    return {"kind": CHECKS, "when": when or now_iso(), "who": who, "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash,
             "ids": report.as_dict()}
 
 
@@ -157,7 +153,7 @@ def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: st
     is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries."""
     if not who or not who.strip() or who.strip() == AUTOMATIC:
         raise ValueError("A record that the log was read needs the name or the initials of the person who read it.")
-    entry = {"kind": READ, "when": when or _now(), "who": who.strip(), "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
+    entry = {"kind": READ, "when": when or now_iso(), "who": who.strip(), "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
     text = entry_text(entry)
     try:
         path = log_path(folder, session_id)
