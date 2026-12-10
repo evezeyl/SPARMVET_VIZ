@@ -6,14 +6,15 @@ here so that BLUEPRINT and TEST_LAB use the same code without importing each oth
 recipe maker: it is a proposal, shown before it is applied, and every field can be corrected or deleted (D-1153).
 
 The suggestion is made from the first rows of the file (`SAMPLE_ROWS`). A text column with few distinct values is suggested as `Categorical`, else
-`String`; a column of whole numbers as `Int64`, and so on. The type of a column that keeps leading zeros is NOT yet suggested as text (D-1188 is
-decided but not built here: the file is read with Polars' own inference, so "007" reads as 7).
+`String`; a column of whole numbers as `Int64`, and so on. A column where a value keeps a leading zero ("007", "0123") is suggested as
+a text type (`Categorical` or `String`, by the usual cardinality rule; D-1188, BP-S11d): read as a number it would lose the zeros, and two ids ("007", "7") would become one. `read_sample` does this; the
+type stays editable (`set_field_type`). Not built, proposed: a plus sign, digit strings longer than Int64 (see the report of BP-S11d).
 
 # @deps
-# provides: function:sanitize_name, function:map_dtype, function:infer_fields, function:suggest_input_fields, function:columns_not_imported, function:not_imported_sentence, constant:ENTITY_ID_NAMES, constant:SAMPLE_ROWS, constant:CARDINALITY_THRESHOLD
+# provides: function:sanitize_name, function:map_dtype, function:infer_fields, function:suggest_input_fields, function:read_sample, function:keeps_leading_zero, constant:LEADING_ZERO, function:columns_not_imported, function:not_imported_sentence, constant:ENTITY_ID_NAMES, constant:SAMPLE_ROWS, constant:CARDINALITY_THRESHOLD
 # consumes: polars (the engine)
 # consumed_by: libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/src/utils/recipe_edit.py, libs/utils/tests/test_field_suggest.py
-# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (2.5), .claude/knowledge/decision_ledger.md (D-1153, D-1163)
+# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (2.5), .claude/knowledge/decision_ledger.md (D-1153, D-1163, D-1188)
 # @end_deps
 """
 import re
@@ -28,6 +29,8 @@ ENTITY_ID_NAMES = ("id", "sample_id", "isolate_id")
 CARDINALITY_THRESHOLD = 15
 # The number of rows of the file the suggestion looks at.
 SAMPLE_ROWS = 100
+# A value of two or more characters that starts with a zero and goes on with a digit: read as a number, the zero is lost (D-1188).
+LEADING_ZERO = re.compile(r"^0\d")
 
 
 def sanitize_name(name: str) -> str:
@@ -76,9 +79,25 @@ def infer_fields(df: pl.DataFrame, cardinality_threshold: int = CARDINALITY_THRE
     return fields, pk_candidates
 
 
+def keeps_leading_zero(text_column: pl.Series) -> bool:
+    """True when a value of the column (read as text) starts with a zero and a digit: "007", "0123". "0", "0.5" and "10" do not."""
+    return bool(text_column.drop_nulls().str.contains(LEADING_ZERO.pattern).any())
+
+
+def read_sample(data_file: Union[str, Path], n_rows: int = SAMPLE_ROWS) -> pl.DataFrame:
+    """The first rows of a tab-separated file, typed by Polars, except that a column that keeps leading zeros stays text (D-1188).
+
+    The file is read twice: once with Polars' inference, once as text; a column that the inference made a number and whose text keeps a
+    leading zero is taken from the text read. The one reader of the suggestion: TEST_LAB and BLUEPRINT call it, none reads the sample itself."""
+    df = pl.read_csv(data_file, separator='\t', n_rows=n_rows)
+    text = pl.read_csv(data_file, separator='\t', n_rows=n_rows, infer_schema_length=0)
+    keep = [c for c in df.columns if df[c].dtype != pl.String and keeps_leading_zero(text[c])]
+    return df.with_columns([text[c] for c in keep]) if keep else df
+
+
 def suggest_input_fields(data_file: Union[str, Path], cardinality_threshold: int = CARDINALITY_THRESHOLD) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
     """The suggestion for a tab-separated data file: `infer_fields` on its first `SAMPLE_ROWS` rows. Nothing is written."""
-    df = pl.read_csv(data_file, separator='\t', n_rows=SAMPLE_ROWS)
+    df = read_sample(data_file)
     return infer_fields(df, cardinality_threshold)
 
 

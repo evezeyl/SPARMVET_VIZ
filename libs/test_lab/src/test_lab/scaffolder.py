@@ -20,7 +20,7 @@ from utils import action_names
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.example_data import EXAMPLE_DATA_SUFFIX, example_data_text
 
-from utils.field_suggest import infer_fields, sanitize_name
+from utils.field_suggest import infer_fields, read_sample, sanitize_name
 from test_lab.bootstrapper import DataAnalysisRecipeBootstrapper, IncludeRef, represent_include
 
 
@@ -108,7 +108,7 @@ class DataAnalysisRecipeScaffolder:
             dataset_id = self.dataset_id(tsv_p)
             dataset_ids.append(dataset_id)
 
-            df = pl.read_csv(tsv_p, separator='\t', n_rows=100)
+            df = read_sample(tsv_p)
             fields, pk_candidates = infer_fields(df, self._bs.cardinality_threshold)
 
             self._write_fragment(zf, f"{fragments_prefix}/{dataset_id}_input_fields.yaml", fields)
@@ -117,7 +117,7 @@ class DataAnalysisRecipeScaffolder:
 
         if metadata_path is not None:
             meta_id = sanitize_name(Path(metadata_path).stem)
-            df_meta = pl.read_csv(metadata_path, separator='\t', n_rows=100)
+            df_meta = read_sample(metadata_path)
             meta_fields, meta_pk = infer_fields(df_meta, self._bs.cardinality_threshold)
             self._write_fragment(zf, f"{fragments_prefix}/{meta_id}_input_fields.yaml", meta_fields)
             self._write_wrangling(zf, f"{fragments_prefix}/{meta_id}_wrangling.yaml", meta_pk, [])
