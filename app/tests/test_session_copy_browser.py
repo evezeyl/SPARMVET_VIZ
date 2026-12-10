@@ -62,10 +62,11 @@ def test_choosing_the_template_opens_the_session_of_this_data_on_its_own_copy(pa
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, DEMO)
+        # the theater is built after the answer (opening of all tables and plots): under a loaded machine this takes well over 30 s, so the wait is 90 s
         # the template differs from the session's older copy: the notice comes first and nothing is drawn until it is answered (D-1060); the session keeps its copy
         page.locator("#template_keep").click(timeout=60_000)
         try:
-            page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=COPY_GROUP, timeout=30_000)
+            page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=COPY_GROUP, timeout=90_000)
         except Exception as exc:  # noqa: BLE001
             raise AssertionError(f"the view does not run the session's copy: tabs {_group_tabs(page)}; page {page.inner_text('#dynamic_tabs')[:800]!r}") from exc
         assert not any(DISK_GROUP in t and COPY_GROUP not in t for t in _group_tabs(page)), _group_tabs(page)
