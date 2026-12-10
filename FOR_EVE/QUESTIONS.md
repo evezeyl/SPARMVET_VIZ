@@ -79,7 +79,6 @@ One line each: what, the ledger number, the task or the place.
 Reviewed 2026-12-10 (demo past, D-1166): only what is still deferred stays here; active items are tasks in .claude/tasks/tasks.md.
 
 - Update of a session to the current recipe: D-0958, task SESSION-UPDATE-TO-TEMPLATE; deferred, Eve said "later".
-- Tag on an earlier session whose data was changed by hand: D-0826, D-0825, task HOME-TAG-EARLIER-SESSION-1; the tag is not decided (question 126).
 - Release versioning and a format number for export bundles: D-0824, task RELEASE-FORMAT-NUMBER-1; before the first release (RELEASE-READINESS, D-0964).
 - D-3, publishing the demo data: D-0912; Eve's own step (her fork first, then the Norwegian Veterinary Institute).
 - Engine refactor and the Gallery engine plan: D-0856, D-0964, task ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1; part of the renewal.
