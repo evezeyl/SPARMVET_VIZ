@@ -4,6 +4,12 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-10] - BP-S8a: the read of a source table moves to `app/shared/build.py` (D-1137; branch `task/bp-s8a`)
+
+- ⚠️ **The read is one shared function now (no shim).** `app/shared/build.py` holds `read_table` (the ingestion with the declared types, the full read check of ADR-034, the completion of the ids of D-0613), `read_plain`, `table_ids_as_read`, `id_report`, `duplicate_ids_of`, the `SourceFile` (a file and the name the user knows) and the `ReadMemo` (files read in full, ids as read; `IDS_MEMO_LIMIT` moved with it). The private methods `_validate_content`, `_ids_memo_key`, `_ids_of`, `_read_ids` and `_completed` of `DataOrchestrator`, its attributes `_ids_memo` and `_read_ok` and its constant `IDS_MEMO_LIMIT` are gone; the orchestrator owns a `read_memo`.
+- HOME's half stays in HOME: `DataOrchestrator._source_file` says which file a table is read from in a view (the session copies, D-1034; no path in place of a session's file, D-0968) and its shown name (`user_file_name`); `_read_source`, `_read_plain`, `duplicate_ids_of`, `ids_as_read` and `id_report` hand it to the shared functions.
+- Nothing HOME does changed: the data check, the plain, completed and Source reads, the repeated ids and the checks of the ids of every shipped, retest and Gallery recipe are byte-equal before and after (recorded); the golden baseline is unchanged. Test: `app/tests/test_shared_read_table.py`.
+
 ## [2026-12-10] - BP-S7: `app/shared/`, the pieces HOME and BLUEPRINT both use (D-1137; branch `task/bp-s7`)
 
 - ⚠️ **Modules moved; the old import paths are gone (no shim).** `app/modules/engine_registry.py` -> `app/shared/engines.py` (`REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`); `engine_tables` -> `app/shared/catalogues.py`; `checker_catalogs` (was in `app/modules/data_analysis_recipe_validator.py`) -> `app/shared/catalogues.py`, with the new `action_schemas` and `component_schemas`; `app/modules/build_failure.py` -> `app/shared/failure_kind.py`; `app/modules/notification_utils.py` and `app/modules/result_lines.py` -> one module `app/shared/notices.py`; `app/modules/timestamps.py` -> `utils.timestamps`; `app/modules/error_notice.py` -> `utils.error_notice`.
