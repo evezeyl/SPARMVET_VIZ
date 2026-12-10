@@ -25,7 +25,8 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 REPO = Path(__file__).resolve().parents[2]
 
-NOT_WALKED = {"tests", ".venv", "venv", ".git", ".claude", "worktrees", "tmpAI", "tmp", "archives", "EVE_WORK", "__pycache__",
+# every folder whose name starts with "." (.git, .claude, .venv, ...) is skipped in the walk below, so none is named here
+NOT_WALKED = {"tests", "venv", "worktrees", "tmpAI", "tmp", "archives", "EVE_WORK", "__pycache__",
               "node_modules", "build", "dist", "site-packages"}
 
 # what is BLUEPRINT's code, seen from HOME (rule 3)
@@ -59,7 +60,7 @@ def source_files(root: Path, top: str) -> List[Path]:
     if not start.is_dir():
         return found
     for folder, dirs, files in os.walk(start):
-        dirs[:] = sorted(d for d in dirs if d not in NOT_WALKED and not d.endswith(".egg-info"))
+        dirs[:] = sorted(d for d in dirs if d not in NOT_WALKED and not d.startswith(".") and not d.endswith(".egg-info"))
         found += [Path(folder) / name for name in sorted(files) if name.endswith(".py")]
     return found
 
