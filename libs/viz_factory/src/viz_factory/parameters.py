@@ -48,8 +48,8 @@ LAYER_NOT_EXPOSED = {
 FUNCTION_ONLY = "takes a Python function; a recipe holds data, not code"
 SIGNATURE_NOT_EXPOSED = {"rescaler": FUNCTION_ONLY, "oob": FUNCTION_ONLY}
 
-# Keys an overlay entry may hold. `default` and `required` are not among them: plotnine says both.
-OVERLAY_KEYS = frozenset({"widget", "label", "options", "hint", "multi", "items", "value_widget", "min_items", "preview"})
+# Keys an overlay entry may hold. `default` and `required` are not among them: plotnine says both. `help` is the optional help line of the parameter (D-1140).
+OVERLAY_KEYS = frozenset({"widget", "label", "help", "options", "hint", "multi", "items", "value_widget", "min_items", "preview"})
 SIMPLE_ANNOTATIONS = {"bool": "bool", "int": "number", "float": "number", "str": "string"}
 
 

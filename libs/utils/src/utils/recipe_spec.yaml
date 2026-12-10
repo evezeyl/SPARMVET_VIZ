@@ -5,6 +5,10 @@
 # with an optional `data_engine` and `steps` (D-0250), a plot entry holds its content directly with no `spec:` (D-0237, D-0252),
 # the one app-side name is `ui_label`, on the recipe's `info`, a table, a join, an input field, a group and a plot entry (D-0253, D-0409, D-0410, D-0468;
 # `ui_title` is removed everywhere), and four dead `plot_defaults` keys are removed (D-0242, D-0220). No format 2 (D-0469).
+# The `keys:` block of each element, `key_kinds`, `choice_sources` and `step_keys` DESCRIBE the keys for the forms of BLUEPRINT (kind, where the
+# allowed values come from, one help line; D-1140): they add no key and no requirement, the checker does not read them, and they do not change
+# `format_version` (D-1140 iii: on condition that every shipped and retest recipe gives the same check result; a test holds it). The help lines
+# are PROVISIONAL words (an agent's, BP-S11).
 format_version: 1
 
 # the engine names (data_engine, plot_engine) are in utils/engines.py, one place for the checker and the libraries
@@ -13,30 +17,93 @@ elements:
   top:
     required: [id, spec_version, data_engine, plot_engine, info, data_schemas, analysis_groups]
     optional: [entity, additional_datasets_schemas, metadata_schema, joins, plot_defaults]
+    keys:
+      id: {kind: text, help: "The id of the recipe; it equals the file name without .yaml"}
+      spec_version: {kind: fixed, help: "The version of the recipe format this recipe is written in; written by the app"}
+      data_engine: {kind: choice, choices_from: engines.data_engine, help: "The engine that runs the data steps of every tier that names none of its own"}
+      plot_engine: {kind: choice, choices_from: engines.plot_engine, help: "The engine that draws every plot that names none of its own"}
+      info: {kind: element, element: info, help: "The name and the description of the recipe, and who to contact"}
+      data_schemas: {kind: elements, element: schema, help: "The tables of data, each read from one file, by id"}
+      analysis_groups: {kind: elements, element: group, help: "The groups of plots (the tabs of HOME), by id"}
+      entity: {kind: element, element: entity, help: "What one entity is (for example a sample) and which table lists them all"}
+      additional_datasets_schemas: {kind: elements, element: schema, help: "Look-up tables (databases, references), by id; their ids are not completed"}
+      metadata_schema: {kind: element, element: schema, help: "The metadata table: the table that describes the entities of the data tables"}
+      joins: {kind: elements, element: join, help: "The joined tables, each built from its ingredients, by id"}
+      plot_defaults: {kind: element, element: plot_defaults, help: "What every plot of the recipe gets unless the plot says otherwise"}
   info:
     required: []
     optional: [ui_label, description, subtitle, contact, version, comment]
     free_form: true
+    keys:
+      ui_label: {kind: text, help: "The name of the recipe (the HOME banner and the lists show it)"}
+      description: {kind: long_text, help: "What the recipe shows and for what question"}
+      subtitle: {kind: text, help: "A short line under the name"}
+      contact: {kind: text, help: "Who to contact when something is wrong with the recipe"}
+      version: {kind: text, help: "The version of the recipe, as its maker counts them"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
   entity:
     required: [noun, plural, population]
     optional: []
+    keys:
+      noun: {kind: text, help: "What one entity is called, for example sample"}
+      plural: {kind: text, help: "The plural, for example samples"}
+      population: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table that lists every entity once"}
   schema:
     required: [ui_label, source, null_values, strip, input_fields, tier1]
     optional: [description, comment, tier2, completion]
+    keys:
+      ui_label: {kind: text, help: "The name of the table shown in the app"}
+      source: {kind: element, element: source, help: "How the data file of the table is read"}
+      null_values: {kind: text_list, help: "The words that mean a missing value in the file (empty: none)"}
+      strip: {kind: bool, help: "Remove the spaces around each text value before the missing-value words are applied"}
+      input_fields: {kind: elements, element: field, help: "The columns imported from the file, by name, each with its type"}
+      tier1: {kind: element, element: tier, help: "The steps of tier 1: the cleaning shared by everything built from this table"}
+      description: {kind: long_text, help: "The grain of the table: what one row is"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run only when a plot reads this table directly"}
+      completion: {kind: completion, help: "What a line the app adds for an entity this table lacks means for this table"}
   # W5 (D-0967, D-1000): a recipe names no data file; the source says only how the file is read. A `path` is refused (S05).
   source:
     required: [type]
     optional: []
     types: [local_tsv, local_parquet]
+    keys:
+      type: {kind: choice, choices_from: source.types, help: "How the file is read"}
   field:
     required: [type]
     optional: [ui_label, categories, precision, scale, format, time_unit, time_zone, original_name, is_entity_id, null_values, strip]
+    keys:
+      type: {kind: choice, choices_from: polars_text_types, help: "The Polars type the column is read as"}
+      ui_label: {kind: text, help: "The name of the column shown in the app"}
+      categories: {kind: text_list, help: "The levels of an Enum, in their order"}
+      precision: {kind: whole_number, help: "The number of digits of a Decimal"}
+      scale: {kind: whole_number, help: "The number of digits after the point of a Decimal"}
+      format: {kind: text, help: "How a date or a time is written in the file, for example %Y-%m-%d"}
+      time_unit: {kind: text, help: "The unit of a Datetime: ns, us or ms"}
+      time_zone: {kind: text, help: "The time zone of a Datetime, for example Europe/Oslo"}
+      original_name: {kind: text, help: "The header of the column in the file, when it differs from the name used in the recipe"}
+      is_entity_id: {kind: bool, help: "This column identifies the entity (for example the sample id)"}
+      null_values: {kind: text_list, help: "The words that mean a missing value in this column; they replace those of the table"}
+      strip: {kind: bool, help: "Remove the spaces around each value of this column; it replaces the choice of the table"}
   join:
     required: [ui_label, ingredients, tier1]
     optional: [description, comment, labels, tier2]
+    keys:
+      ui_label: {kind: text, help: "The name of the joined table shown in the app"}
+      ingredients: {kind: ingredients, choices_from: recipe.tables, help: "The tables this one is made of; the first is the base the joins start from"}
+      tier1: {kind: element, element: tier, help: "The steps of tier 1: the joins, and the steps shared by everything built from this table"}
+      description: {kind: long_text, help: "The grain of the joined table (what one row is) and the kind of each join"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+      labels: {kind: mapping, help: "Display names of columns: column name to the text shown"}
+      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run only when a plot reads this table"}
   group:
     required: [ui_label, plots]
     optional: [description, comment]
+    keys:
+      ui_label: {kind: text, help: "The name of the group (the tab of HOME)"}
+      plots: {kind: elements, element: plot, help: "The plots of the group, by id, in the order of the tabs"}
+      description: {kind: long_text, help: "The question the plots of the group answer"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
   # The plot entry holds its content directly (no `spec:`). Order where present: plot_engine first, ui_label,
   # description, comment, taxonomy, the content (target_dataset, mapping, layers, theme, palette, ...), then tier3 (D-0237, D-0253).
   # `target_dataset`, `mapping` and `layers` are required too; the checker reports their absence as PS02 and PS03.
@@ -47,6 +114,22 @@ elements:
     # The keys of the entry that belong to the app, not to the plot content: the plot library takes the other keys of the
     # entry as the content of the plot and ignores these (it still refuses a key that is on neither list).
     entry_keys: [plot_engine, ui_label, description, comment, taxonomy, tier3]
+    keys:
+      ui_label: {kind: text, help: "The name of the plot (its tab, the lists and the report)"}
+      plot_engine: {kind: choice, choices_from: engines.plot_engine, help: "The engine that draws this plot, when it is not the one of the recipe"}
+      description: {kind: long_text, help: "What is drawn and what is counted"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+      taxonomy: {kind: taxonomy, choices_from: gallery.terms, help: "The Gallery axes of the plot, one term per axis"}
+      target_dataset: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table the plot is drawn from"}
+      mapping: {kind: mapping, help: "Which column is drawn by which aesthetic (x, y, fill, ...)"}
+      layers: {kind: element_list, element: layer, help: "The components of the plot, in order (at least one geom or stat)"}
+      theme: {kind: choice, choices_from: catalogs.themes, help: "The theme of the plot"}
+      facet_by: {kind: free, help: "The column (or columns) that split the plot into panels"}
+      palette: {kind: free, help: "The colours of the plot: the name of a palette"}
+      labels: {kind: mapping, help: "Display names of columns in this plot: column name to the text shown"}
+      guides: {kind: free, help: "The legends of the plot"}
+      filters: {kind: free, help: "Filters of a plot are written as steps of its tier3"}
+      tier3: {kind: element, element: tier, help: "The data steps for this plot only; steps shared by several plots belong in tier 1 or 2"}
   # one tier of a table, of a join, or tier3 of a plot entry: the key of the tier holds this mapping (D-0250)
   # PROVISIONAL (piece C-1, D-0332): an AUDIT recipe (profile `audit`) also holds a second list, `audit_steps`, in a tier, and `audit_comment` on each
   # of its steps. They are NOT listed here: they are legal in the audit profile only, are judged by the checker (`AU01` to `AU04`) and are named in code
@@ -55,16 +138,66 @@ elements:
   tier:
     required: [steps]
     optional: [data_engine]
+    keys:
+      steps: {kind: steps, help: "The steps of the tier, in the order they run"}
+      data_engine: {kind: choice, choices_from: engines.data_engine, help: "The engine that runs the steps of this tier, when it is not the one of the recipe"}
   plot_defaults:
     required: []
     optional: [palette, theme, layers, random_state]
+    keys:
+      palette: {kind: free, help: "The palette every plot gets unless it names its own"}
+      theme: {kind: choice, choices_from: catalogs.themes, help: "The theme every plot gets unless it names its own"}
+      layers: {kind: element_list, element: layer, help: "Layers added to every plot (a theme layer sets the font, the legend position, the panel spacing)"}
+      random_state: {kind: whole_number, help: "The one seed of the random layers of the recipe"}
   layer:
     required: [name]
     optional: [params, comment]
+    keys:
+      name: {kind: choice, choices_from: catalogs.components, help: "The plot component"}
+      params: {kind: params, help: "The arguments of the component, from its registry entry"}
+      comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
   tiers:
     schema: [tier1, tier2]
     join: [tier1, tier2]
     plot: [tier3]
+
+# The keys every step may carry besides the parameters of its action (`id` and `audit_comment` are the app's, audit steps only; `utils.ui_schema.STEP_KEYS`).
+step_keys:
+  action: {kind: choice, choices_from: place.actions, help: "The action of the step; only the actions the check accepts at this place are offered"}
+  comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
+
+# The kinds of a key in the `keys:` blocks: what a form shows for it. The value of a key is judged by the checker, not by the kind.
+key_kinds:
+  text: "one line of text"
+  long_text: "text over one or more lines"
+  bool: "true or false"
+  whole_number: "a whole number"
+  choice: "one value of the named source `choices_from`"
+  text_list: "a list of texts (may be empty)"
+  mapping: "a mapping of a name to a value"
+  element: "a nested element of this file (`element`)"
+  elements: "a mapping of ids, each an element of this file (`element`)"
+  element_list: "a list, each item an element of this file (`element`)"
+  ingredients: "an ordered list of {dataset_id: <table id>} from `choices_from`; the first is the base"
+  steps: "an ordered list of steps; each step's action is a choice of the place, its parameters come from the action's registry entry"
+  params: "the arguments of the component the layer names, from its registry entry"
+  taxonomy: "one term per axis of gallery.axes, from gallery.terms"
+  completion: "the completion block of a table (the keys of `completion.keys`)"
+  fixed: "written by the app; shown, not edited"
+  free: "the form of the value is not described as data: written as YAML text and judged by the checker"
+
+# The named sources of the allowed values (`choices_from`). The caller gives the ones that are not in this file, as data, like the checker's catalogues.
+choice_sources:
+  engines.data_engine: "the data engines of this app (utils/engines.py)"
+  engines.plot_engine: "the plot engines of this app (utils/engines.py)"
+  source.types: "elements.source.types of this file"
+  polars_text_types: "the Polars types a text file can hold (utils.polars_types.text_dtype_names)"
+  recipe.tables: "the ids of the tables of the recipe (data_schemas, additional_datasets_schemas, metadata_schema)"
+  recipe.tables_and_joins: "the ids of the tables and of the joins of the recipe"
+  catalogs.themes: "the themes of the plot registry (the checker's catalogues)"
+  catalogs.components: "the plot components of the plot registry (the checker's catalogues)"
+  gallery.terms: "the terms of each axis (gallery.terms of this file)"
+  place.actions: "the actions the check accepts at the place of the step (utils.recipe_check.actions_at)"
 
 # the engine of what a step or a component belongs to comes from the registries (`engine` of each entry, D-0238) and is given to
 # the checker in its catalogues (`action_engines`, `component_engines`); the names of the engines are in utils/engines.py
