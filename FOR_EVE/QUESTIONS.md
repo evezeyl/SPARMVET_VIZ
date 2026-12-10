@@ -58,6 +58,17 @@ The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
+**143. Capitals: ß and ss, ﬁ and fi.** The new look-alike check, `utils.value_variants` (merged 2026-12-10), groups values that differ only in capitals and says "Only capitals differ". It uses Python's casefold, which also puts "ß" with "ss" and the ligature "ﬁ" with "fi". For those cases the sentence is not true. The Nordic letters Ø, Æ and Å are not affected. No decision covers this (ledger lines D-1177, D-1178, D-1186 and D-1199 checked).
+- (a) Keep casefold and change the sentence for these cases.
+- (b) Use lower() after Unicode NFC, so ß/ss and ﬁ/fi are not grouped as capitals, and add a test that pins it.
+- Recommendation: b. It is simpler and the sentence stays true. ﬁ/fi would still be caught as invisible or compatibility look-alikes only if a rule covers it; today none does.
+
+**144. Overlapping groups in HOME's look-alike warning.** A group such as "S1" plus "S1" with a zero-width space can sit inside a larger group "S1", "S1" with a zero-width space, "s1". HOME's warning (TL2, not built) would then print two lines for the same values. Design section 6.2 says "one line per group" and does not cover overlaps.
+- (a) Show both lines.
+- (b) Show only the larger group, which holds all the values, and leave out the smaller one inside it.
+- Recommendation: b, one line per set of values.
+- TL2, HOME's warning, waits for this answer.
+
 ## 7. Other (records, documents, process)
 
 **What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
@@ -200,6 +211,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-10 night (scribe, TL1 review): new items 143 and 144 in section 6 TEST_LAB. Open: 143, 144 (2).
 
 2026-12-10 (scribe, answers to items 135 and 136): answered and recorded as D-1191 and D-1192. Open: none of 135, 136 (0). Ledger total 1192 (EVE 1169, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, answers to items 128 to 134): answered and recorded as D-1184 to D-1190; new item 135 (section 7 Other, ledger history test) and item 136 (section 6 TEST_LAB, follow-up of 130). Open: 135, 136 (2). Ledger total 1190 (EVE 1167, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
