@@ -17,6 +17,7 @@ import copy
 import datetime
 import hashlib
 import math
+import os
 import random
 from pathlib import Path
 
@@ -31,6 +32,9 @@ NAMED_ROOTS = ("testing/recipes", "assets/gallery_data", "config/data_analysis_r
 DEPLOYMENT_FOLDERS = ("config/deployment", "testing/deployments")
 SEED = 20261210
 RANDOM_EDITS_PER_FILE = 60
+FULL = os.environ.get("SPARMVET_FULL_RECIPE_EDIT_GATE") == "1"
+SAMPLE_ONE_IN = 12                  # sample mode: about one node in this many, besides the first node of every kind of each file
+SAMPLE_RANDOM_EDITS_PER_FILE = 3
 
 # a refusal that is not a fault of the placement: the file itself has a shape the module refuses on purpose
 ALLOWED_REFUSALS = ("is written", "anchors and aliases", "more than one YAML document", "does not read as YAML")
@@ -224,7 +228,23 @@ def _move(path, source, target):
     return mutate
 
 
-def run_file(path, *, random_edits=RANDOM_EDITS_PER_FILE, seed=SEED, tally=None, part=0, parts=1):
+def sample_nodes(nodes, where, seed=SEED):
+    """The nodes of the sample of one file: the first node of every kind (root, scalar, mapping, sequence, sequence of more than
+    one item) and about one in SAMPLE_ONE_IN of the others, chosen by a seeded generator so that every run is the same."""
+    rng = random.Random(int(hashlib.sha256(f"sample:{seed}:{where}".encode()).hexdigest()[:12], 16))
+    seen = set()
+    chosen = []
+    for npath, node in nodes:
+        kind = (type(node).__name__, bool(npath), isinstance(node, yaml.SequenceNode) and len(node.value) > 1)
+        if kind not in seen:
+            seen.add(kind)
+            chosen.append((npath, node))
+        elif rng.randrange(SAMPLE_ONE_IN) == 0:
+            chosen.append((npath, node))
+    return chosen
+
+
+def run_file(path, *, random_edits=RANDOM_EDITS_PER_FILE, seed=SEED, tally=None, part=0, parts=1, sample=False):
     """Every systematic edit and `random_edits` seeded random edits on one file; returns the tally. A large file is run in
     `parts` parts (every `parts`-th node), so that the parts run on several test workers; the random edits run in part 0."""
     tally = tally or Tally()
@@ -240,7 +260,7 @@ def run_file(path, *, random_edits=RANDOM_EDITS_PER_FILE, seed=SEED, tally=None,
         return tally
     nodes = list(node_paths(root, keys))
     collection = {"a": 1, "b": [1, 2]}
-    for npath, node in nodes[part::parts]:
+    for npath, node in (sample_nodes(nodes, where, seed) if sample else nodes[part::parts]):
         if npath and isinstance(node, yaml.ScalarNode):
             check_edit(tally, text, value, "set scalar", npath, lambda p=npath: re_.set_value(text, p, "edited value: x"), _set(npath, "edited value: x"), where)
         if npath:
@@ -324,6 +344,8 @@ def _cases():
     """(file, part, parts): a file with many nodes is cut into parts of about NODES_PER_PART nodes."""
     fast = type("_Fast", (getattr(yaml, "CSafeLoader", yaml.SafeLoader),), {})
     cases = []
+    if not FULL:
+        return [(path, 0, 1) for path in FILES]
     for path in FILES:
         try:
             root = yaml.compose(path.read_bytes().decode("utf-8"), Loader=fast)
@@ -349,7 +371,10 @@ def _case_id(case):
 @pytest.mark.parametrize("case", _cases(), ids=_case_id)
 def test_every_edit_of_every_node_is_exact_or_refused(case):
     path, part, parts = case
-    tally = run_file(path, part=part, parts=parts)
+    if FULL:
+        tally = run_file(path, part=part, parts=parts)
+    else:
+        tally = run_file(path, random_edits=SAMPLE_RANDOM_EDITS_PER_FILE, sample=True)
     assert not tally.silent, "\n".join(tally.silent[:20])
     assert not placement_refusals(tally), f"edits refused for their placement: {placement_refusals(tally)}"
 
