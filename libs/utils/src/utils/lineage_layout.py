@@ -1,5 +1,7 @@
 """What the lineage panel of HOME hands to the browser: the plain data of `utils.lineage_data.lineage_of`, with the layout and the words (LINEAGE-VIEW-G, D-0629, D-0634).
 
+Moved from app/modules/lineage_view.py (BP-S2, D-1136) so that BLUEPRINT draws the same map: HOME's behaviour is unchanged.
+
 Pure: no Shiny, no file, no engine call. The panel is a list (the reader and the text twin of every dot) and a map of dots (one small dot per node, arrows left to right). This
 module decides everything the browser only has to draw: the level of each node (the longest path from a root), the position of each dot, the dots that remain when the user asks for
 "around my selection" (the lineage back and forward of the chosen place) and the plain sentences of the text area. The browser script (`app/src/www/lineage_view.js`) keeps no rule
@@ -21,12 +23,12 @@ brackets only where two names would be equal), then "Table" or "Result data" and
 THE CLASSES: `tier1` (a table after its tier 1), `tier2` (after its tier 2), `result` (a plot, or a result table nothing is built from). The colour of a class is
 in `config/ui/theme.css` section 29; the words and the colours are PROVISIONAL (D-0634: "NOT decided: the exact colours and words").
 
-Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineage_view.py. If deleted: HOME's Audit mode has no lineage panel.
+Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineage_layout.py. If deleted: HOME's Audit mode has no lineage panel.
 
 # @deps
 # provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
 # consumes: libs/utils/src/utils/display_names.py (tagged_name, kind_tag, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
-# consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_view.py
+# consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_layout.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
 # @end_deps
 """

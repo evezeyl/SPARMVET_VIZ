@@ -152,7 +152,7 @@
 ## `app/handlers/home_theater.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (home_theater)`, `output:dynamic_tabs`, `output:home_mode_row_ui`, `output:home_mode_title_ui`, `effect:_sync_mode_row_shown`, `calc:_home_gate (MODE-ROW-REDRAW-1)`, `output:home_plots_area_ui`, `output:home_data_preview`, `output:home_col_selector_ui`, `output:step_bar_ui (mounted here`, `defined in step_bar_handlers)`, `output:sidebar_nav_ui`, `output:sidebar_tools_ui`, `output:right_sidebar_content_ui`, `output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui`, `output:source_table_ui`, `output:mode_caption_ui`, `output:compare_switch_ui`, `output:plot_cmp_label_{p_id}`, `output:plot_badge_{p_id}`, `output:plot_reshuffle_{p_id} (Audit mode only`, `D-0341)`, `output:data_strip_ui (Table to view`, `Exploration only`, `slice 3a)`, `output:shown_band_ui (the band of the shown item`, `slice 3a)`, `output:trial_plot_label_ui`, `output:trial_left_switch_ui`, `effect:_track_trial_left`, `output:plot_cmp_left_label_{p_id}`, `effect:_forget_shown_item`, `effect:_tab_shows_its_plot`, `effect:_track_view_inputs`, `effect:_drive_right_panel`, `effect:_open_audit_mode_after_restore`, `effect:_sync_active_space (the open user space as a value of its own`, `D-0502)`
-- **consumes:** `app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7`, `the audit steps applied again after a metadata update)`, `app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar`, `the one entry that creates an audit step`, `mounted as step_bar_ui)`, `app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline)`, `app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step`, `its panel and its ends; FLOW-2: the marks`, `the reason and Add)`, `app/modules/audit_try.py (the words and rules of a trial)`, `app/modules/audit_trial.py (PlaceTrial: the engine of a trial)`, `app/modules/audit_place_view.py (viewed`, `table_for`, `view_identity`, `Readers: the ONE reader of the table shown in Audit mode`, `slice 3a)`, `app/modules/audit_shown.py (band_lines`, `others_chosen`, `open_subtab_of`, `plot_area_title`, `table_shown_lines)`, `app/modules/audit_places.py (plots_below: the plots built from a table shown)`, `app/modules/lineage_view.py (line_text: the name of a place)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui)`, `app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe`, `for the rule of a key drop)`, `app/modules/orchestrator.py (plot_read_error_text`, `read_source: the Source view`, `D-0310)`, `app/modules/wrangle_studio.py`, `app/modules/test_lab_studio.py`, `app/modules/gallery_viewer.py`, `libs/viz_factory/src/viz_factory/viz_factory.py (render`, `show_draw_errors)`, `libs/utils/src/utils/config_loader.py`, `app/modules/t3_audit_engine.py (_apply_filter_rows`, `stored_table_identity`, `source_table_identity`, `rows_built_on`, `view_key`, `viewed_table)`, `app/modules/audit_places.py (nodes_reaching_plot`, `own_plot_place`, `place_nodes: the audit steps of a plot at every tier)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS: the audit copy that gives every audited table)`, `app/modules/view_badge.py (view_badge`, `plot_badge`, `has_plot_steps`, `has_tier2_steps`, `PREVIEW_ROW_LIMIT)`, `libs/utils/src/utils/recipe_graph.py (build_graph`, `source_tables_of_plot)`, `app/modules/session_manager.py (LegacySessionError)`, `app/modules/plot_seeds.py`, `app/modules/sidebar_registry.py`, `app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open`, `D-0502)`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/data_import_handlers.py`, `app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)`, `app/modules/frame_widths.py (right_panel_open: the right panel follows the mode`, `D-0375`, `D-0385; HOME`, `BLUEPRINT: the nav values)`, `app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits)`, `app/handlers/id_warning_handlers.py (define_server: the red warning of the ids)`, `app/modules/opening_build.py (opening_signature`, `plot_render_recipe: the recipe handed to the plot engine`, `D-0237`, `D-0239)`, `libs/utils/src/utils/engines.py (plot_engine_slot`, `through it)`
+- **consumes:** `app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7`, `the audit steps applied again after a metadata update)`, `app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar`, `the one entry that creates an audit step`, `mounted as step_bar_ui)`, `app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline)`, `app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step`, `its panel and its ends; FLOW-2: the marks`, `the reason and Add)`, `app/modules/audit_try.py (the words and rules of a trial)`, `app/modules/audit_trial.py (PlaceTrial: the engine of a trial)`, `app/modules/audit_place_view.py (viewed`, `table_for`, `view_identity`, `Readers: the ONE reader of the table shown in Audit mode`, `slice 3a)`, `app/modules/audit_shown.py (band_lines`, `others_chosen`, `open_subtab_of`, `plot_area_title`, `table_shown_lines)`, `app/modules/audit_places.py (plots_below: the plots built from a table shown)`, `libs/utils/src/utils/lineage_layout.py (line_text: the name of a place)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `libs/utils/src/utils/filter_words.py (value_text`, `no_value_words: the words of a filter step`, `one function)`, `app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui)`, `app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe`, `for the rule of a key drop)`, `app/modules/orchestrator.py (plot_read_error_text`, `read_source: the Source view`, `D-0310)`, `app/modules/wrangle_studio.py`, `app/modules/test_lab_studio.py`, `app/modules/gallery_viewer.py`, `libs/viz_factory/src/viz_factory/viz_factory.py (render`, `show_draw_errors)`, `libs/utils/src/utils/config_loader.py`, `app/modules/t3_audit_engine.py (_apply_filter_rows`, `stored_table_identity`, `source_table_identity`, `rows_built_on`, `view_key`, `viewed_table)`, `app/modules/audit_places.py (nodes_reaching_plot`, `own_plot_place`, `place_nodes: the audit steps of a plot at every tier)`, `app/modules/audit_view.py (PlaceAudit`, `AUDIT_ERRORS: the audit copy that gives every audited table)`, `app/modules/view_badge.py (view_badge`, `plot_badge`, `has_plot_steps`, `has_tier2_steps`, `PREVIEW_ROW_LIMIT)`, `libs/utils/src/utils/recipe_graph.py (build_graph`, `source_tables_of_plot)`, `app/modules/session_manager.py (LegacySessionError)`, `app/modules/plot_seeds.py`, `app/modules/sidebar_registry.py`, `app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open`, `D-0502)`, `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/data_import_handlers.py`, `app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)`, `app/modules/frame_widths.py (right_panel_open: the right panel follows the mode`, `D-0375`, `D-0385; HOME`, `BLUEPRINT: the nav values)`, `app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits)`, `app/handlers/id_warning_handlers.py (define_server: the red warning of the ids)`, `app/modules/opening_build.py (opening_signature`, `plot_render_recipe: the recipe handed to the plot engine`, `D-0237`, `D-0239)`, `libs/utils/src/utils/engines.py (plot_engine_slot`, `through it)`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-043`, `.claude/knowledge/architecture_decisions.md#ADR-044`, `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-047`, `.claude/knowledge/architecture_decisions.md#ADR-051`, `.claude/knowledge/architecture_decisions.md#ADR-073`, `.claude/knowledge/architecture_decisions.md#ADR-085`, `.claude/knowledge/architecture_decisions.md#ADR-094`, `.claude/knowledge/architecture_decisions.md#ADR-097`, `.claude/knowledge/architecture_decisions.md#ADR-099`, `.claude/rules/ui_implementation_contract.md#4`, `.claude/rules/ui_implementation_contract.md#5`
 
@@ -172,7 +172,7 @@
 ## `app/handlers/lineage_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (lineage_handlers)`, `output:lineage_panel_ui`, `effect:_send_marks`, `effect:_send_shown`, `effect:_show_place`
-- **consumes:** `app/modules/audit_shown.py (request_to_show)`, `app/modules/lineage_view.py (view_data)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `app/modules/audit_places.py (place_words)`, `app/src/www/lineage_view.js`
+- **consumes:** `app/modules/audit_shown.py (request_to_show)`, `libs/utils/src/utils/lineage_layout.py (view_data)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `app/modules/audit_places.py (place_words)`, `app/src/www/lineage_view.js`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#2`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0627`, `D-0629`, `D-0634)`
 
@@ -455,6 +455,13 @@
 - **consumed_by:** `app/handlers/example_data_handlers.py`, `app/modules/pipeline_data.py`, `app/tests/test_example_data_session.py`
 - **doc:** `.claude/design/session_workspace.md (W4)`, `.claude/design/session_register.md (section 9o)`, `.claude/knowledge/decision_ledger.md (D-1022`, `D-0966`, `D-0967)`
 
+## `app/modules/export_copy.py`
+- **Role:** `ref`
+- **provides:** `function:write_export_copy`, `function:export_copy_notice`, `constant:EXPORTS_KEY`
+- **consumes:** `app/modules/app_root.py (FOLDERS: the folder `exports`)`, `libs/utils/src/utils/durable_io.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/handlers/session_handlers.py`, `app/tests/test_export_copy.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1095`, `D-1100)`
+
 ## `app/modules/export_fields_store.py`
 - **Role:** `ref`
 - **provides:** `ExportFieldsStore`, `EXPORT_FIELD_DEFAULTS`, `EXPORT_LABEL_FIELD`, `EXPORT_LABEL_DEFAULT`, `REMEMBERED_EXPORT_FIELDS`
@@ -545,12 +552,11 @@
 - **consumed_by:** `app/handlers/id_warning_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_id_warning.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0582`, `D-0585`, `D-0613)`, `.claude/rules/ui_implementation_contract.md#7.2`
 
-## `app/modules/lineage_view.py`
+## `app/modules/lineage_diagrams.py`
 - **Role:** `ref`
-- **provides:** `function:layout`, `function:view_data`, `function:around_ids`, `function:built_from_sentence`, `function:node_detail`, `function:line_text`, `function:tier_class`, `function:column_headings`, `function:graph_labels`, `constant:DX`, `constant:DY`, `constant:MARGIN`, `constant:TOP`
-- **consumes:** `libs/utils/src/utils/display_names.py (tagged_name`, `kind_tag`, `short_tag)`, `libs/utils/src/utils/lineage_data.py (Lineage`, `LineageNode)`
-- **consumed_by:** `app/handlers/lineage_handlers.py`, `app/tests/test_lineage_view.py`
-- **doc:** `.claude/rules/ui_implementation_contract.md#2`, `.claude/knowledge/decision_ledger.md (D-0629`, `D-0634)`
+- **provides:** `function:diagrams_for`, `function:cell_lines`, `function:estimated_width_px`, `function:fig_width_inches`, `constant:FIG_WIDTH_INCHES`, `constant:PLOTS_PER_DIAGRAM`, `constant:INIT_LINE`, `class:LineageDiagram`
+- **consumes:** `app/modules/qmd_text.py (mermaid_label)`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_lineage_diagrams.py`
 
 ## `app/modules/metadata_update.py`
 - **Role:** `ref`
@@ -558,6 +564,13 @@
 - **consumes:** `-`
 - **consumed_by:** `app/modules/data_import_check.py`, `app/modules/audit_places.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/data_import_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_metadata_update.py`
 - **doc:** `.claude/design/session_register.md (S7)`, `.claude/knowledge/decision_ledger.md (D-0713 to D-0715`, `D-0763`, `D-0775`, `D-0828`, `D-0958`, `D-0985 to D-0987)`
+
+## `app/modules/name_budget.py`
+- **Role:** `ref`
+- **provides:** `function:name_problem`, `function:longest_paths`
+- **consumes:** `constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py)`
+- **consumed_by:** `app/modules/data_analysis_recipe_validator.py`, `app/tests/test_name_budget.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1115`, `D-1117`, `D-1120`, `D-1126)`
 
 ## `app/modules/notification_utils.py`
 - **Role:** `ref`
@@ -662,6 +675,12 @@
 - **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_report_pdf_layout.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#7`
 
+## `app/modules/report_render.py`
+- **Role:** `ref`
+- **provides:** `function:render_command`, `function:render_timeout`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_report_render.py`
+- **doc:** `.claude/rules/ui_implementation_contract.md#7`
+
 ## `app/modules/result_lines.py`
 - **Role:** `ref`
 - **provides:** `function:result_id`, `function:all_result_ids`, `class:Scope`, `constant:PANELS`, `function:scope_change`
@@ -678,7 +697,7 @@
 
 ## `app/modules/session_data.py`
 - **Role:** `ref`
-- **provides:** `class:SessionFile`, `constant:DATA_FOLDER`, `constant:INTAKE_FOLDER_KEY`, `function:sha256_of`, `function:copy_rel`, `function:path_in`, `function:write_once`, `function:put`, `function:take_into_session`, `function:session_intake`, `function:session_files_of_register`, `function:stored_data_problem`, `function:copies_of_register`, `function:data_copies`, `function:prune_intake`, `function:remove_intake`, `function:clean_intake`, `constant:SESSIONS_README_TEXT`
+- **provides:** `class:SessionFile`, `constant:DATA_FOLDER`, `constant:INTAKE_FOLDER_KEY`, `function:sha256_of`, `function:copy_rel`, `function:path_in`, `function:write_once`, `function:put`, `function:take_into_session`, `function:session_intake`, `function:session_files_of_register`, `function:stored_data_problem`, `function:copies_of_register`, `function:data_copies`, `function:prune_intake`, `function:remove_intake`, `function:clean_intake`, `function:process_start`, `function:intake_owner_prefix`, `function:intake_owner_alive`, `constant:SESSIONS_README_TEXT`
 - **consumes:** `app/modules/session_register.py (current_metadata`, `file_words)`, `app/modules/error_notice.py (notice)`
 - **consumed_by:** `app/modules/orchestrator.py`, `app/modules/data_import_check.py`, `app/modules/data_import_session.py`, `app/modules/session_manager.py`, `app/modules/recipe_copy.py`, `app/handlers/session_handlers.py`, `app/handlers/home_theater.py`, `app/src/bootloader.py`, `app/tests/test_session_sandbox.py`
 - **doc:** `.claude/design/session_register.md#5`, `.claude/design/session_workspace.md (W4a)`, `.claude/knowledge/decision_ledger.md (D-1034`, `D-1036`, `D-0720`, `D-0744)`
@@ -737,6 +756,11 @@
 - **consumes:** `polars`, `app/modules/orchestrator.py (TIER1_KEY_META`, `TIER2_KEY_META`, `tier2_path_for)`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/filter_words.py`, `libs/utils/src/utils/na_choice.py`
 - **consumed_by:** `app/handlers/home_theater.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_filter_dialog_values.py`, `app/tests/test_filter_four_way_pickers.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_filter_value_kept.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-051`
+
+## `app/modules/temp_folder.py`
+- **Role:** `ref`
+- **provides:** `function:temporary_folder`, `function:remove_folder`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_temp_folder.py`
 
 ## `app/modules/template_notice.py`
 - **Role:** `ref`
@@ -1041,6 +1065,10 @@
 - **Role:** `info`
 - **consumes:** `app/modules/id_warning.py`, `app/modules/id_check_run.py`, `libs/utils/src/utils/id_log.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0582`, `D-0585`, `D-0613)`
+
+## `app/tests/test_import_boundary.py`
+- **Role:** `info`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1136)`, `.claude/rules/rules_runtime_environment.md (section 4)`
 
 ## `app/tests/test_left_sidebar_redraw_wiring.py`
 - **Role:** `info`
@@ -1756,8 +1784,14 @@
 - **Role:** `ref`
 - **provides:** `function:readable_name`, `function:shown_names`, `function:shown_name`, `function:kind_tag`, `function:short_tag`, `function:tagged_name`
 - **consumes:** `libs/utils/src/utils/recipe_tiers.py`
-- **consumed_by:** `libs/utils/src/utils/lineage_data.py`, `app/modules/lineage_view.py`, `app/modules/audit_places.py`, `app/handlers/audit_stack.py`
+- **consumed_by:** `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/lineage_layout.py`, `app/modules/audit_places.py`, `app/handlers/audit_stack.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#2`
+
+## `libs/utils/src/utils/durable_io.py`
+- **Role:** `ref`
+- **provides:** `function:fsync_file`, `function:fsync_dir`
+- **consumed_by:** `libs/transformer/src/transformer/anchor.py`
+- **doc:** `.claude/rules/rules_runtime_environment.md`
 
 ## `libs/utils/src/utils/engine_boundary.py`
 - **Role:** `ref`
@@ -1864,6 +1898,13 @@
 - **consumed_by:** `libs/utils/tests/test_lineage_data.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0627`, `D-0629 to D-0634)`, `.claude/rules/ui_implementation_contract.md#2`
 
+## `libs/utils/src/utils/lineage_layout.py`
+- **Role:** `ref`
+- **provides:** `function:layout`, `function:view_data`, `function:around_ids`, `function:built_from_sentence`, `function:node_detail`, `function:line_text`, `function:tier_class`, `function:column_headings`, `function:graph_labels`, `constant:DX`, `constant:DY`, `constant:MARGIN`, `constant:TOP`
+- **consumes:** `libs/utils/src/utils/display_names.py (tagged_name`, `kind_tag`, `short_tag)`, `libs/utils/src/utils/lineage_data.py (Lineage`, `LineageNode)`
+- **consumed_by:** `app/handlers/lineage_handlers.py`, `app/tests/test_lineage_layout.py`
+- **doc:** `.claude/rules/ui_implementation_contract.md#2`, `.claude/knowledge/decision_ledger.md (D-0629`, `D-0634)`
+
 ## `libs/utils/src/utils/lineage_records.py`
 - **Role:** `ref`
 - **provides:** `class:Walk`, `class:Line`, `class:Gone`, `class:Outside`, `class:Occurrence`, `class:Hop`, `class:StepRef`, `class:SourceColumn`, `class:Reach`, `class:Reason`, `class:Note`, `class:Start`, `class:SortedSet`, `class:KeyNeed`, `class:Consequence`, `class:DropFacts`, `class:Certainty`, `constant:GROUPS`, `constant:LEVELS`, `constant:HOW_VALUES`, `constant:REASON_CODES`, `constant:NOTE_CODES`, `constant:VALUE_NOTES`, `constant:CONSEQUENCE_CODES`, `constant:JOIN_NOT_YET_FOLLOWED`
@@ -1884,6 +1925,13 @@
 - **consumed_by:** `libs/utils/src/utils/key_drop.py`, `libs/utils/src/utils/remove_from_all.py (certainty_from`, `uncertain_ends)`, `libs/utils/tests/test_lineage_walk.py`, `libs/utils/tests/test_lineage_walk_follow.py`, `libs/utils/tests/test_lineage_walk_properties.py`, `libs/utils/tests/test_lineage_drop.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0347`, `D-0346`, `D-0351`, `D-0195`, `D-0353`, `D-0352`, `D-0357`, `D-0337`, `D-0356`, `D-0355`, `D-0358`, `D-0297`, `D-0451`, `D-0452`, `D-0454`, `D-0460`, `D-0486)`, `.claude/design/home_audit_steps.md`
 
+## `libs/utils/src/utils/location_overrides.py`
+- **Role:** `ref`
+- **provides:** `constant:LOCATION_VARIABLES`, `constant:HOST_VARIABLE`, `constant:PORT_VARIABLE`, `constant:LOCK_KEY`, `class:LocationOverrideError`, `class:Applied`, `function:apply_to_locations`, `function:origin_lines`, `function:resolve_host_port`
+- **consumes:** `libs/utils/src/utils/path_expansion.py`
+- **consumed_by:** `app/src/bootloader.py`, `release/launch.py`, `release/container_start.py`, `app/tests/test_location_overrides.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1096`, `D-1101`, `D-1098)`
+
 ## `libs/utils/src/utils/missing_values.py`
 - **Role:** `ref`
 - **provides:** `function:count_missing`, `function:missing_sentences`, `function:keep_missing`, `function:dialog_missing_lines`, `function:dialog_lines`, `function:count_empty_text`, `function:empty_text_sentence`, `function:column_missing_words`, `constant:COUNTS_FAILED`, `function:na_choice_texts`
@@ -1897,6 +1945,12 @@
 - **consumes:** `-`
 - **consumed_by:** `libs/utils/src/utils/filter_words.py`, `libs/utils/src/utils/missing_values.py`, `libs/blueprint_arch/src/blueprint_arch/t3_translator.py`, `app/modules/t3_audit_engine.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `app/modules/session_manager.py`, `app/handlers/filter_and_audit_handlers.py`
 - **doc:** `.claude/tasks/tasks.md#NA-RULE-63`
+
+## `libs/utils/src/utils/path_length.py`
+- **Role:** `ref`
+- **provides:** `constant:WINDOWS_MAX_PATH`, `constant:USER_DATA_RELATIVE_BUDGET`, `constant:APP_FOLDER_RELATIVE_BUDGET`, `function:too_long`, `function:on_windows`, `function:path_problem`, `function:folder_problem`, `function:longest_allowed_folder`
+- **consumed_by:** `libs/transformer/src/transformer/anchor.py`, `release/launch.py`, `app/tests/test_runtime_paths.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1115)`
 
 ## `libs/utils/src/utils/pipeline_error.py`
 - **Role:** `ref`
@@ -1937,11 +1991,18 @@
 - **consumed_by:** `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 3 to 11`, `14)`
 
+## `libs/utils/src/utils/recipe_edit.py`
+- **Role:** `ref`
+- **provides:** `function:set_value`, `function:add_key`, `function:remove_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
+- **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`
+- **consumed_by:** `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`
+
 ## `libs/utils/src/utils/recipe_factory.py`
 - **Role:** `ref`
-- **provides:** `function:minimal_recipe`, `function:minimal_schema`, `function:minimal_join`, `function:minimal_plot`, `function:recipe_text`, `function:write_recipe`, `function:write_fragment`, `class:Include`
+- **provides:** `function:minimal_recipe`, `function:minimal_schema`, `function:minimal_join`, `function:minimal_plot`, `function:recipe_text`, `function:inline_text`, `function:write_recipe`, `function:write_fragment`, `class:Include`
 - **consumes:** `libs/utils/src/utils/recipe_check.py (spec)`, `libs/utils/src/utils/recipe_spec.yaml`
-- **consumed_by:** `libs/utils/tests/test_recipe_factory.py`, `app/tests/test_writers_emit_format_one.py`, `assets/scripts/create_data_analysis_recipe.py`, `assets/scripts/SF_create_data_analysis_recipe.py`, `app/handlers/blueprint_handlers.py (new recipe form)`
+- **consumed_by:** `libs/utils/tests/test_recipe_factory.py`, `libs/utils/src/utils/recipe_edit.py`, `app/tests/test_writers_emit_format_one.py`, `assets/scripts/create_data_analysis_recipe.py`, `assets/scripts/SF_create_data_analysis_recipe.py`, `app/handlers/blueprint_handlers.py (new recipe form)`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 1`, `3`, `4`, `5`, `7)`, `.claude/design/recipe_format_work_order.md (W8)`
 
 ## `libs/utils/src/utils/recipe_graph.py`

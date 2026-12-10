@@ -141538,7 +141538,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/lineage_view.py"
+											"value": "libs/utils/src/utils/lineage_layout.py"
 										},
 										{
 											"_type": "Tag",
@@ -141548,7 +141548,7 @@
 											},
 											"name": "test",
 											"kind": "string",
-											"value": "app/tests/test_lineage_view.py"
+											"value": "app/tests/test_lineage_layout.py"
 										}
 									],
 									"description": "Pure words, layout and subsets of the lineage panel (no Shiny)"

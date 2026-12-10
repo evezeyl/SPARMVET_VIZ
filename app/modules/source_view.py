@@ -5,7 +5,7 @@ The original file of a table is the node `DS:<table>` of the recipe graph. It is
 SHOW it: it becomes the shown item like any place, its table is the file as read (`audit_place_view.table_for`, tier "Source"), and the screen says plainly that no audit step
 can be written there. This module holds the words and the two small rules around that, so that they can be tested without a browser.
 
-2026-12-01 (Eve): the source files are grey dots at the beginning of the lineage map, each with a "Show" in the list (`lineage_view.view_data`); the metadata is NOT drawn as its own source
+2026-12-01 (Eve): the source files are grey dots at the beginning of the lineage map, each with a "Show" in the list (`lineage_layout.view_data`); the metadata is NOT drawn as its own source
 file (the map leaves it out; `source_entries` still lists it, the rule of the graph). PROVISIONAL (the builder's choices): all the words.
 """
 from __future__ import annotations

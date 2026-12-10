@@ -1,7 +1,7 @@
 """
 The lineage panel of HOME in Audit mode (LINEAGE-VIEW-G, D-0629, D-0634, D-0627).
 
-Two-Category Law (ADR-045): this module contains @render.* / @reactive.* only; the words and the layout are in app/modules/lineage_view.py.
+Two-Category Law (ADR-045): this module contains @render.* / @reactive.* only; the words and the layout are in libs/utils/src/utils/lineage_layout.py.
 
 WHAT THE USER SEES. In Audit mode, below the header strip of HOME, a collapsible panel "Path of the data" (open when Audit mode is entered). Inside: a list of the tables and plots of the recipe by
 independent graph (the reader and the text twin of every dot) and a map of dots with arrows. The user chooses the places of an audit step in either, and shows one of them. The panel is drawn once for
@@ -17,7 +17,7 @@ PROVISIONAL (the builder's choices, not decided by the owner): the title and the
 
 # @deps
 # provides: function:define_server (lineage_handlers), output:lineage_panel_ui, effect:_send_marks, effect:_send_shown, effect:_show_place
-# consumes: app/modules/audit_shown.py (request_to_show), app/modules/lineage_view.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/lineage_view.js
+# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/lineage_view.js
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0627, D-0629, D-0634)
 # @end_deps
@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from shiny import reactive, render, ui
 
 from app.modules.audit_shown import request_to_show
-from app.modules.lineage_view import view_data
+from utils.lineage_layout import view_data
 from app.modules.notification_utils import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
 from app.modules.plan_composer import PlanComposerBug

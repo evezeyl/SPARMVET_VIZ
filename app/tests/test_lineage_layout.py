@@ -1,6 +1,6 @@
 """The data the lineage panel hands to the browser: layout, subsets, words (LINEAGE-VIEW-G, D-0629, D-0634).
 
-Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_lineage_view.py -q
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_lineage_layout.py -q
 
 What is proved (the design expects: one dot and one list line for every node, the list is the text twin of the map; no two dots share a place; an arrow always runs forward; "around my
 selection" keeps exactly the lineage back and forward of the place and has its own compact layout; the metadata is never drawn; what cannot be chosen says why; the data is plain JSON):
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.lineage_view import DX, TOP, around_ids, column_headings, graph_labels, layout, node_detail, tier_class, view_data
+from utils.lineage_layout import DX, TOP, around_ids, column_headings, graph_labels, layout, node_detail, tier_class, view_data
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils.lineage_data import lineage_of
@@ -365,7 +365,7 @@ def _node(**kw):
 
 
 def test_made_of_tag_marks_only_the_joins_the_app_does_not_follow():
-    from app.modules.lineage_view import made_of_tag
+    from utils.lineage_layout import made_of_tag
     from utils.lineage_data import JoinStep
     def tag(*hows):
         return made_of_tag(_node(join_base="A", joins=tuple(JoinStep(k + 1, h, "B%d" % k, False, (("id",), ("id",))) for k, h in enumerate(hows))))
@@ -380,17 +380,17 @@ def test_made_of_tag_marks_only_the_joins_the_app_does_not_follow():
 
 
 def test_the_mark_follows_followed_joins_without_other_edits(monkeypatch):
-    from app.modules import lineage_view
+    from utils import lineage_layout
     from utils import step_effects
     from utils.lineage_data import JoinStep
     node = _node(join_base="A", joins=(JoinStep(1, "full", "B", False, ()),))
-    assert lineage_view.made_of_tag(node) == "= A + B (full)"
+    assert lineage_layout.made_of_tag(node) == "= A + B (full)"
     monkeypatch.setattr(step_effects, "FOLLOWED_JOINS", step_effects.FOLLOWED_JOINS + ("full",))
-    assert lineage_view.made_of_tag(node) == "= A + B"
+    assert lineage_layout.made_of_tag(node) == "= A + B"
 
 
 def test_a_joined_table_with_no_readable_join_step_shows_the_set_and_says_so():
-    from app.modules.lineage_view import made_of_lines, made_of_tag
+    from utils.lineage_layout import made_of_lines, made_of_tag
     node = _node(made_of=("A", "B"), brings_metadata=True)
     assert made_of_tag(node) == "= A + B + meta"
     lines = made_of_lines(node)
@@ -421,7 +421,7 @@ def test_equal_display_names_keep_their_id_in_brackets_in_the_tag():
 
 
 def made_of_tag_of(node):
-    from app.modules.lineage_view import made_of_tag
+    from utils.lineage_layout import made_of_tag
     return made_of_tag(node)
 
 

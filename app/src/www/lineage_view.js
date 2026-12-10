@@ -2,7 +2,7 @@
 //
 // Vanilla JS, no external dependencies, ADR-071 compliant (no CDN). First-party script, not a vendored asset.
 //
-// The server draws the container once per recipe (app/handlers/lineage_handlers.py) with the data of app/modules/lineage_view.py in a <script type="application/json"> tag;
+// The server draws the container once per recipe (app/handlers/lineage_handlers.py) with the data of libs/utils/src/utils/lineage_layout.py in a <script type="application/json"> tag;
 // this script builds the list and the map from it and handles hover, focus, keyboard, choice, pan, zoom and the size of the parts in the browser, so that a click never makes the
 // server draw the panel again (ui_implementation_contract.md section 14, R4). The server is told the choice with Shiny.setInputValue('lineage_chosen', [...ids], {priority:'event'});
 // it checks the choice again at Try (RecipeGraph.chosen_places_problem). The only rules kept here: one chosen place for each independent graph, and "all original tables of this
@@ -541,7 +541,7 @@
         }
         e.el.setAttribute("class", "spv-lin-edge" + ((chosenSet[e.from] || built[e.from]) && built[e.to] ? " built" : ""));
       });
-      // the number of each independent graph, at its first dot among the dots shown (the rule of graph_labels in lineage_view.py: the lowest x, then the lowest y)
+      // the number of each independent graph, at its first dot among the dots shown (the rule of graph_labels in lineage_layout.py: the lowest x, then the lowest y)
       var firsts = {};
       s.ids.forEach(function (i) {
         var p = s.pos[i], g = byId[i].gnum;
