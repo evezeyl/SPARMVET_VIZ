@@ -31,9 +31,9 @@ MOVED = {
     "failure_kind": "app/shared/failure_kind.py",
     "make_notifier": "app/shared/notices.py", "scope_change": "app/shared/notices.py", "result_id": "app/shared/notices.py",
     "issue_entry": "libs/utils/src/utils/error_notice.py", "what_failed": "libs/utils/src/utils/error_notice.py",
+    "now_iso": "libs/utils/src/utils/timestamps.py",
 }
-# Not listed: `now_iso`, which `audit_trial` and `session_register` keep as a public function that calls `utils.timestamps.now_iso` (a
-# delegation that existed before the move, read by their callers), and the general words `notice` and `sort_key`.
+# Not listed: the general words `notice` and `sort_key`.
 OLD_MODULES = ("app.modules.engine_registry", "app.modules.build_failure", "app.modules.notification_utils", "app.modules.result_lines",
                "app.modules.timestamps", "app.modules.error_notice")
 

@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 
 from app.modules.session_manager import SessionManager, make_audit_step
+from utils.timestamps import now_iso
 
 
 def data_files(folder: Path, main: str = "sample_id\tgene\nS1\tblaZ\n", meta: str | None = "sample_id\tspecies\nS1\tcat\n") -> dict:
@@ -52,10 +53,9 @@ def kept_tiny_copy(manager: SessionManager, session_id: str, recipe_id: str = "t
     """The record of a tiny copy of the template `recipe_id` (`tiny_copy`) kept in the folder of `session_id` (W4a), for a test that builds a register itself
     (`sr.new_register(..., session_id=..., recipe_copy=...)`)."""
     from app.modules import recipe_copy as rc
-    from app.modules import session_register as sr
     folder = manager.root / session_id
     folder.mkdir(parents=True, exist_ok=True)
-    return rc.keep(folder, tiny_copy(recipe_id), sr.now_iso())
+    return rc.keep(folder, tiny_copy(recipe_id), now_iso())
 
 
 def write_register(manager: SessionManager, session_id: str, files: dict, recipe_id: str = "tiny", recipe_sha: str = "a" * 64, label: str = "") -> dict:
@@ -66,7 +66,7 @@ def write_register(manager: SessionManager, session_id: str, files: dict, recipe
     from app.modules import session_register as sr
     try:
         (manager.root / session_id).mkdir(parents=True, exist_ok=True)
-        record = rc.keep(manager.root / session_id, tiny_copy(recipe_id), sr.now_iso())
+        record = rc.keep(manager.root / session_id, tiny_copy(recipe_id), now_iso())
     except OSError:
         record = None
     register = sr.new_register(recipe_id, recipe_sha, files, label=label, session_id=session_id, recipe_copy=record)

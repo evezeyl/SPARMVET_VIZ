@@ -85,10 +85,6 @@ def delete_notice(session_id: str) -> str:
     return "The audit log of this session is deleted with it. Exports already made keep their own copy of the log."
 
 
-def _now() -> str:
-    return timestamps.now_iso()
-
-
 def _canonical(record: Mapping[str, Any]) -> str:
     return json.dumps(record, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
 
@@ -170,7 +166,7 @@ class AuditLog:
                         raise AuditLogError(f"The last line of the audit log is not a record ({error}); no record is added to a log that was cut or edited.") from error
                     if _hash_of(last) != last.get("hash"):
                         raise AuditLogError("The last record of the audit log does not match its hash; no record is added to a log that was changed.")
-                record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or _now(), "event": event, **fields, "prev": last.get("hash", "")}
+                record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or timestamps.now_iso(), "event": event, **fields, "prev": last.get("hash", "")}
                 record["hash"] = _hash_of(record)
                 handle.write((_canonical(record) + "\n").encode("utf-8"))
                 handle.flush()

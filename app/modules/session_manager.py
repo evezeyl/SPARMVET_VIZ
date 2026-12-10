@@ -104,7 +104,7 @@ def make_audit_step(
     node: AuditStep = {
         "node_type": node_type,
         "id": node_id or uuid.uuid4().hex,
-        "created_at": _now_iso(),
+        "created_at": timestamps.now_iso(),
         "params": params,
         "reason": reason,
         "active": True,
@@ -599,7 +599,7 @@ class SessionManager:
                 record = None
                 if copy is not None:
                     from app.modules import recipe_copy as rc
-                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text), sr.now_iso(), getattr(copy, "label", None))
+                    record = rc.keep(folder, rc.FlatCopy(recipe_id=copy.recipe_id, text=copy.text), timestamps.now_iso(), getattr(copy, "label", None))
                 held = session_data.take_into_session(folder, intake, files)
                 register = sr.new_register(recipe_id, (record or {}).get("sha256", ""), files, session_id=session_id, recipe_name=recipe_name, source=source, intake=held,
                                            recipe_copy=record)
@@ -709,7 +709,7 @@ class SessionManager:
             # S7: the metadata version the steps of this save were applied and measured on (a Restore reads that version again); optional fields, the format number does not change
             "metadata_version": register.get("current_metadata_version"),
             "metadata_sha256": (sr.current_metadata(register) or {}).get("sha256"),
-            "saved_at": _now_iso(),
+            "saved_at": timestamps.now_iso(),
             "versions": av.current_versions(),      # W1 (D-0961): the software this save was made with; Restore refuses another app, polars or plotnine version
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
@@ -1390,7 +1390,7 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
 
     PROVISIONAL (D-0281 "keep both"): the list, Restore and Delete find a session by the id inside its register.
     """
-    when = _now_iso()
+    when = timestamps.now_iso()
     for path in folder.rglob("*.json"):
         try:
             data = json.loads(path.read_text())
@@ -1413,10 +1413,6 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
 def _reason(exc: BaseException) -> str:
     """The error as one line of plain text: `ErrorType: its own words`."""
     return f"{type(exc).__name__}: {' '.join(str(exc).split()) or 'no message'}"
-
-
-def _now_iso() -> str:
-    return timestamps.now_iso()
 
 
 def _timestamp() -> str:

@@ -4,7 +4,7 @@ the audit entry redesign found the steps in UTC with no zone and the log in loca
 What is proved: every writer gives the one form and the same offset; the sort follows the moment named, not the characters (two offsets, a clock that goes back); a time the user's clock showed is the
 first 16 characters; an export (README, `effective_run.yaml`, `audit_steps.yaml`, the view of the log) writes the form everywhere.
 
-Mutation index (each seen failing): MUTATION T1 `audit_trial.now_iso` goes back to UTC with no zone (a naive stamp); MUTATION T2 `sort_key` orders by the text.
+Mutation index (each seen failing): MUTATION T1 `utils.timestamps.now_iso` goes back to UTC with no zone (a naive stamp); MUTATION T2 `sort_key` orders by the text.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_times_one_form.py -q
 """
@@ -14,7 +14,7 @@ from datetime import datetime
 import yaml
 
 from app.modules import audit_log as L
-from app.modules import audit_trial, session_register
+from app.modules import session_register
 from utils import timestamps
 from app.modules.audit_add import stamp_added
 from app.modules.session_manager import make_audit_step
@@ -24,10 +24,12 @@ from app.tests.test_export_audited_tables import export, step
 FORM = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
 
 
-def test_every_writer_gives_the_one_form_and_the_machines_offset():
+def test_every_writer_gives_the_one_form_and_the_machines_offset(tmp_path):
     offset = datetime.now().astimezone().utcoffset()
     node = make_audit_step("filter_row", {"column": "c", "op": "eq", "value": 1, "dtype": "Int64"}, reason="r", place="T1:t")
-    for text in (timestamps.now_iso(), audit_trial.now_iso(), session_register.now_iso(), node["created_at"], L._now()):
+    register = session_register.new_register("r", "a" * 64, {})
+    record = L.AuditLog(tmp_path / "s.audit_log.jsonl").append("log_opened", {})
+    for text in (timestamps.now_iso(), node["created_at"], register["created_at"], register["last_used"], record["time"]):
         assert FORM.match(text), text
         assert timestamps.parse(text).utcoffset() == offset, text
 
