@@ -2,12 +2,12 @@
 
 The dispatcher `PlotEngines.render` alone chooses between the entry's own engine and the recipe's default. The small recipe
 dictionary a caller builds carries the recipe's default (`plot_engine_slot`) and the entry in `plots`. These tests run the
-dictionary of HOME (built by `opening_build.plot_render_recipe`, which HOME calls in both places, checked with `ast`) and the real generator of the export through the real
+dictionary of HOME (built by `utils.plot_render_recipe`, which HOME calls in both places, checked with `ast`) and the real generator of the export through the real
 dispatcher with a stand-in engine, so a dispatcher that ignores the entry's own engine fails here (before, the caller's slot
 repeated the own engine and hid that break).
 
 # @deps
-# consumes: app/modules/opening_build.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/engine_registry.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
+# consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/engine_registry.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
 # doc: .claude/knowledge/decision_ledger.md (D-0237, D-0219)
 # @end_deps
 """
@@ -57,7 +57,7 @@ def home_calls_the_one_builder(relative):
 
 def test_the_builder_of_home_hands_over_the_recipe_default_and_the_dispatcher_lets_the_entry_win(stand_in):
     import polars as pl
-    from app.modules.opening_build import plot_render_recipe
+    from utils.plot_render_recipe import plot_render_recipe
     assert len(home_calls_the_one_builder("app/handlers/home_theater.py")) == 2, \
         "HOME builds the plot dictionary in two places (plot and comparison) through plot_render_recipe; update this test"
     spec = {"plot_engine": "python-stand-in", "target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}], "ui_label": "P"}

@@ -1,0 +1,3325 @@
+{
+ "assets/gallery_data/area_simple/data_analysis_recipe.yaml": {
+  "area_simple": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "area_simple": {
+     "description": "Drawn with geom_area; x is year, y is cumulative_resistant.",
+     "layers": [
+      {
+       "name": "geom_area",
+       "params": {
+        "alpha": 0.6,
+        "fill": "#2196f3"
+       }
+      },
+      {
+       "name": "geom_line",
+       "params": {
+        "color": "#1565c0",
+        "size": 1.0
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Resistant isolates recorded since 2018",
+        "x": "Year",
+        "y": "Cumulative resistant isolates (n)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "x": "year",
+      "y": "cumulative_resistant"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric",
+      "sample_size": "any",
+      "show": "trend"
+     },
+     "ui_label": "Area Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/bar_grouped/data_analysis_recipe.yaml": {
+  "bar_grouped": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "bar_grouped": {
+     "description": "Drawn with geom_col; x is species, y is resistance_rate, fill is drug_class.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {
+        "position": "dodge"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Antibiotic class",
+        "title": "Resistance by species and antibiotic class",
+        "x": "Species",
+        "y": "Resistant isolates (%)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "drug_class",
+      "x": "species",
+      "y": "resistance_rate"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical",
+      "sample_size": "any",
+      "show": "comparison"
+     },
+     "ui_label": "Grouped Bar Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/bar_horizontal/data_analysis_recipe.yaml": {
+  "bar_horizontal": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "bar_horizontal": {
+     "description": "Drawn with geom_col; x is amr_class, y is mean_resistance.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {
+        "fill": "#ef5350"
+       }
+      },
+      {
+       "name": "coord_flip",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Resistance by antibiotic class",
+        "x": "Antibiotic class",
+        "y": "Resistant isolates (%)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "x": "amr_class",
+      "y": "mean_resistance"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "any",
+      "show": "ranking"
+     },
+     "ui_label": "Horizontal Bar Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/bar_simple/data_analysis_recipe.yaml": {
+  "bar_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "bar_simple": {
+     "description": "Drawn with geom_bar; fill is amr_class, x is species; the bar height is the number of rows.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Antibiotic class",
+        "x": "Species",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "species"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Comparison",
+      "pattern": "2 Categorical",
+      "sample_size": "any",
+      "show": "frequency"
+     },
+     "ui_label": "Bar Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/beeswarm_sina/data_analysis_recipe.yaml": {
+  "beeswarm_sina": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "beeswarm_sina": {
+     "description": "Drawn with geom_sina; x is species, y is mic_value, color is species.",
+     "layers": [
+      {
+       "name": "geom_sina",
+       "params": {
+        "alpha": 0.6,
+        "random_state": 0,
+        "size": 2
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         0.125,
+         0.25,
+         0.5,
+         1,
+         2,
+         4,
+         8,
+         16
+        ],
+        "labels": [
+         "0.125",
+         "0.25",
+         "0.5",
+         "1",
+         "2",
+         "4",
+         "8",
+         "16"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "color"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "MIC by species (sina plot)",
+        "x": "Species",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "species",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "distribution"
+     },
+     "ui_label": "Beeswarm / Sina Plot"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/boxplot_faceted/data_analysis_recipe.yaml": {
+  "boxplot_faceted": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "boxplot_faceted": {
+     "description": "Drawn with geom_boxplot; fill is amr_class, x is amr_class, y is mic_value.",
+     "layers": [
+      {
+       "name": "geom_boxplot",
+       "params": {}
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "species",
+        "ncol": 2
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "fill"
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         2,
+         4,
+         8,
+         16,
+         32,
+         64,
+         128
+        ],
+        "labels": [
+         "2",
+         "4",
+         "8",
+         "16",
+         "32",
+         "64",
+         "128"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Antibiotic class",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "amr_class",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical (Faceted)",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Boxplot Faceted"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/boxplot_simple/data_analysis_recipe.yaml": {
+  "boxplot_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "boxplot_simple": {
+     "description": "Drawn with geom_boxplot; x is amr_class, y is mic_value.",
+     "layers": [
+      {
+       "name": "geom_boxplot",
+       "params": {
+        "fill": "#90caf9"
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         2,
+         4,
+         8,
+         16,
+         32,
+         64,
+         128
+        ],
+        "labels": [
+         "2",
+         "4",
+         "8",
+         "16",
+         "32",
+         "64",
+         "128"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Antibiotic class",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "amr_class",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Boxplot Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/bubble/data_analysis_recipe.yaml": {
+  "bubble": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "bubble": {
+     "description": "Drawn with geom_point; x is sample_size, y is mean_resistance, size is pct_resistant, color is species.",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {
+        "alpha": 0.7
+       }
+      },
+      {
+       "name": "scale_size",
+       "params": {
+        "name": "Fraction resistant",
+        "range": [
+         4,
+         20
+        ]
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "size": "Fraction resistant",
+        "x": "Isolates tested (n)",
+        "y": "Resistant isolates (%)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "size": "pct_resistant",
+      "x": "sample_size",
+      "y": "mean_resistance"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Correlation",
+      "pattern": "2 Numeric, 1 Categorical",
+      "sample_size": "any",
+      "show": "relationship"
+     },
+     "ui_label": "Bubble Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/connected_scatter/data_analysis_recipe.yaml": {
+  "connected_scatter": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "connected_scatter": {
+     "description": "Drawn with geom_path; x is resistance_rate, y is consumption_ddd, group is drug_class, color is drug_class; each point is labelled with its year.",
+     "layers": [
+      {
+       "name": "geom_path",
+       "params": {
+        "arrow": null,
+        "size": 0.8
+       }
+      },
+      {
+       "name": "geom_point",
+       "params": {
+        "size": 3
+       }
+      },
+      {
+       "name": "geom_text",
+       "params": {
+        "nudge_y": 0.04,
+        "size": 8,
+        "va": "bottom"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Antibiotic class",
+        "title": "Antibiotic consumption and resistance, labelled by year",
+        "x": "Resistant isolates (%)",
+        "y": "Consumption (DDD per 1000 inhabitants per day)"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "drug_class",
+      "group": "drug_class",
+      "label": "year",
+      "x": "resistance_rate",
+      "y": "consumption_ddd"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Correlation",
+      "pattern": "2 Numeric",
+      "sample_size": "any",
+      "show": "trend"
+     },
+     "ui_label": "Connected Scatter Plot"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/density_2d_bin/data_analysis_recipe.yaml": {
+  "density_2d_bin": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "density_2d_bin": {
+     "description": "Drawn with geom_bin_2d; x is log_mic_drug_a, y is log_mic_drug_b; one bin is one dilution step on each axis, centred on the whole numbers.",
+     "layers": [
+      {
+       "name": "geom_bin_2d",
+       "params": {
+        "breaks": [
+         [
+          -3.5,
+          -2.5,
+          -1.5,
+          -0.5,
+          0.5,
+          1.5,
+          2.5,
+          3.5,
+          4.5,
+          5.5
+         ],
+         [
+          -3.5,
+          -2.5,
+          -1.5,
+          -0.5,
+          0.5,
+          1.5,
+          2.5,
+          3.5,
+          4.5,
+          5.5,
+          6.5
+         ]
+        ]
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Isolates (n)",
+        "title": "Isolate counts, drug A against drug B",
+        "x": "log2 MIC, drug A",
+        "y": "log2 MIC, drug B"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "log_mic_drug_a",
+      "y": "log_mic_drug_b"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Correlation",
+      "pattern": "2 Numeric",
+      "sample_size": "medium+",
+      "show": "relationship"
+     },
+     "ui_label": "2D Bin Density"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/density_simple/data_analysis_recipe.yaml": {
+  "density_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "density_simple": {
+     "description": "Drawn with geom_density; fill is species, x is growth_index.",
+     "layers": [
+      {
+       "name": "geom_density",
+       "params": {
+        "alpha": 0.4
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Species",
+        "x": "Growth index (arbitrary units)",
+        "y": "Density"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "species",
+      "x": "growth_index"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Density Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/dumbbell/data_analysis_recipe.yaml": {
+  "dumbbell": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "dumbbell": {
+     "description": "Drawn with geom_line; x is resistance_rate, y is species, group is species, color is year_label.",
+     "layers": [
+      {
+       "name": "geom_line",
+       "params": {
+        "color": "#b3b3b3",
+        "size": 1.5
+       }
+      },
+      {
+       "name": "geom_point",
+       "params": {
+        "size": 4
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Year",
+        "title": "Resistance, 2015 against 2023",
+        "x": "Resistant isolates (%)",
+        "y": "Species"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "year_label",
+      "group": "species",
+      "x": "resistance_rate",
+      "y": "species"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical",
+      "sample_size": "any",
+      "show": "change"
+     },
+     "ui_label": "Dumbbell Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/ecdf/data_analysis_recipe.yaml": {
+  "ecdf": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "ecdf": {
+     "description": "Drawn with stat_ecdf; x is log2_mic (log2 of mic_value, made in tier 1), color is species.",
+     "layers": [
+      {
+       "name": "stat_ecdf",
+       "params": {
+        "size": 1.2
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "title": "Cumulative distribution of MIC by species",
+        "x": "log2 MIC (one step is one two-fold dilution)",
+        "y": "Proportion of isolates with log2 MIC at or below x"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "log2_mic"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "distribution"
+     },
+     "ui_label": "ECDF Plot"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/error_bar/data_analysis_recipe.yaml": {
+  "error_bar": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "error_bar": {
+     "description": "Drawn with geom_pointrange; x is species, y is mean_mic, ymin is ci_low, ymax is ci_high, color is species.",
+     "layers": [
+      {
+       "name": "geom_pointrange",
+       "params": {
+        "size": 1.0
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "title": "Mean log2 MIC with 95% confidence interval by species",
+        "x": "Species",
+        "y": "Mean log2 MIC"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "species",
+      "y": "mean_mic",
+      "ymax": "ci_high",
+      "ymin": "ci_low"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "any",
+      "show": "uncertainty"
+     },
+     "ui_label": "Error Bar / Point Range"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/freqpoly/data_analysis_recipe.yaml": {
+  "freqpoly": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "freqpoly": {
+     "description": "Drawn with geom_freqpoly; x is log2_mic (log2 of mic_value, made in tier 1), color is species.",
+     "layers": [
+      {
+       "name": "geom_freqpoly",
+       "params": {
+        "binwidth": 1,
+        "size": 1.0
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "title": "MIC frequency polygon by species",
+        "x": "log2 MIC (one step is one two-fold dilution)",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "log2_mic"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "frequency"
+     },
+     "ui_label": "Frequency Polygon"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/heatmap_correlation/data_analysis_recipe.yaml": {
+  "heatmap_correlation": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "heatmap_correlation": {
+     "description": "Drawn with geom_tile; fill is correlation, x is var1, y is var2, label is correlation.",
+     "layers": [
+      {
+       "name": "geom_tile",
+       "params": {}
+      },
+      {
+       "name": "geom_text",
+       "params": {
+        "color": "black",
+        "size": 12
+       }
+      },
+      {
+       "name": "scale_fill_gradient2",
+       "params": {
+        "high": "red",
+        "limits": [
+         -1,
+         1
+        ],
+        "low": "blue",
+        "mid": "white",
+        "midpoint": 0,
+        "name": "Correlation (r)"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Correlation of the MIC of four drugs",
+        "x": "Drug",
+        "y": "Drug"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "fill": "correlation",
+      "label": "correlation",
+      "x": "var1",
+      "y": "var2"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Advanced",
+      "family": "Correlation",
+      "pattern": "3 Numeric (Matrix)",
+      "sample_size": "any",
+      "show": "relationship"
+     },
+     "ui_label": "Heatmap Correlation"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/histogram_simple/data_analysis_recipe.yaml": {
+  "histogram_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "histogram_simple": {
+     "description": "Drawn with geom_histogram; x is mic_value.",
+     "layers": [
+      {
+       "name": "geom_histogram",
+       "params": {
+        "bins": 12,
+        "color": "#1565c0",
+        "fill": "#90caf9"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "MIC value",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric",
+      "sample_size": "medium+",
+      "show": "frequency"
+     },
+     "ui_label": "Histogram Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/jitter_strip/data_analysis_recipe.yaml": {
+  "jitter_strip": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "jitter_strip": {
+     "description": "Drawn with geom_jitter; x is species, y is resistance_pct, color is species.",
+     "layers": [
+      {
+       "name": "geom_jitter",
+       "params": {
+        "alpha": 0.6,
+        "random_state": 0,
+        "size": 2,
+        "width": 0.2
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Species",
+        "y": "Resistant isolates (%)"
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "color"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "species",
+      "y": "resistance_pct"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "distribution"
+     },
+     "ui_label": "Jitter Strip Plot"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/line_grouped/data_analysis_recipe.yaml": {
+  "line_grouped": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "line_grouped": {
+     "description": "Drawn with geom_line; x is year, y is mean_resistance, color is species.",
+     "layers": [
+      {
+       "name": "geom_line",
+       "params": {
+        "size": 1.0
+       }
+      },
+      {
+       "name": "geom_point",
+       "params": {
+        "size": 2
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "x": "Year",
+        "y": "Resistant isolates (%)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "year",
+      "y": "mean_resistance"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric, 1 Categorical",
+      "sample_size": "medium+",
+      "show": "trend"
+     },
+     "ui_label": "Line Chart (Grouped)"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/line_simple/data_analysis_recipe.yaml": {
+  "line_simple": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "line_simple": {
+     "description": "Drawn with geom_line; x is year, y is mean_resistance.",
+     "layers": [
+      {
+       "name": "geom_line",
+       "params": {
+        "size": 1.2
+       }
+      },
+      {
+       "name": "geom_point",
+       "params": {
+        "size": 3
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Resistance over time",
+        "x": "Year",
+        "y": "Resistant isolates (%)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "x": "year",
+      "y": "mean_resistance"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric",
+      "sample_size": "any",
+      "show": "trend"
+     },
+     "ui_label": "Line Chart (Simple)"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/lollipop_advanced/data_analysis_recipe.yaml": {
+  "lollipop_advanced": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "lollipop_advanced": {
+     "description": "Drawn with geom_pointrange; x is species, y is avg_growth; the line runs from y_zero to avg_growth.",
+     "layers": [
+      {
+       "name": "geom_pointrange",
+       "params": {
+        "color": "darkred",
+        "size": 1
+       }
+      },
+      {
+       "name": "coord_flip",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Species",
+        "y": "Average growth index (arbitrary units)"
+       }
+      },
+      {
+       "name": "theme_bw",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "x": "species",
+      "y": "avg_growth",
+      "ymax": "avg_growth",
+      "ymin": "y_zero"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "any",
+      "show": "ranking"
+     },
+     "ui_label": "Lollipop Advanced"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/point_faceted/data_analysis_recipe.yaml": {
+  "point_faceted": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "point_faceted": {
+     "description": "Drawn with geom_point; x is date, y is growth_index; one panel for each species.",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {}
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "species",
+        "ncol": 2
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Date",
+        "y": "Growth index (arbitrary units)"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "date",
+      "y": "growth_index"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "trend"
+     },
+     "ui_label": "Point Faceted"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/point_simple/data_analysis_recipe.yaml": {
+  "point_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "point_simple": {
+     "description": "Drawn with geom_point; color is species, x is date, y is growth_index.",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "x": "Date",
+        "y": "Growth index (arbitrary units)"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "date",
+      "y": "growth_index"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "trend"
+     },
+     "ui_label": "Point Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/proportion_bar/data_analysis_recipe.yaml": {
+  "proportion_bar": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "proportion_bar": {
+     "description": "Drawn with geom_col; x is species, y is count, fill is amr_class.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "position_fill",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Antibiotic class",
+        "x": "Species",
+        "y": "Share of recorded resistances"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "species",
+      "y": "count"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Part-to-Whole",
+      "pattern": "1 Numeric, 2 Categorical",
+      "sample_size": "any",
+      "show": "proportion"
+     },
+     "ui_label": "Proportion Bar Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/qq_plot/data_analysis_recipe.yaml": {
+  "qq_plot": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qq_plot": {
+     "description": "Drawn with geom_qq; sample is log_mic, color is species.",
+     "layers": [
+      {
+       "name": "geom_qq",
+       "params": {
+        "alpha": 0.7
+       }
+      },
+      {
+       "name": "geom_qq_line",
+       "params": {
+        "size": 0.8
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "title": "Q-Q plot of log2 MIC by species",
+        "x": "Theoretical normal quantiles",
+        "y": "Sample quantiles of log2 MIC"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "sample": "log_mic"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Advanced",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "normality"
+     },
+     "ui_label": "Q-Q Plot (Quantile-Quantile)"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/ridgeline_advanced/data_analysis_recipe.yaml": {
+  "ridgeline_advanced": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "ridgeline_advanced": {
+     "description": "Drawn with geom_density; fill is species, x is growth_index.",
+     "layers": [
+      {
+       "name": "geom_density",
+       "params": {
+        "alpha": 0.7
+       }
+      },
+      {
+       "name": "facet_grid",
+       "params": {
+        "rows": "species",
+        "scales": "free_y"
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "fill"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Growth index (arbitrary units)",
+        "y": "Density"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "fill": "species",
+      "x": "growth_index"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Advanced",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Density in Stacked Panels"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/scatter_smooth/data_analysis_recipe.yaml": {
+  "scatter_smooth": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "scatter_smooth": {
+     "description": "Drawn with geom_point; x is year, y is resistance_rate, color is species.",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {
+        "alpha": 0.7,
+        "size": 2
+       }
+      },
+      {
+       "name": "geom_smooth",
+       "params": {
+        "alpha": 0.15,
+        "method": "lm",
+        "se": true
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Species",
+        "title": "Resistance trend with a linear fit",
+        "x": "Year",
+        "y": "Resistant isolates (%)"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "species",
+      "x": "year",
+      "y": "resistance_rate"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Correlation",
+      "pattern": "2 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "relationship"
+     },
+     "ui_label": "Scatter Plot with Smoother"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/stacked_area/data_analysis_recipe.yaml": {
+  "stacked_area": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "stacked_area": {
+     "description": "Drawn with geom_area; x is year, y is count, fill is species.",
+     "layers": [
+      {
+       "name": "geom_area",
+       "params": {
+        "alpha": 0.85,
+        "position": "stack"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Species",
+        "title": "Isolate counts over time by species (stacked)",
+        "x": "Year",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "species",
+      "x": "year",
+      "y": "count"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric, 1 Categorical",
+      "sample_size": "medium+",
+      "show": "trend"
+     },
+     "ui_label": "Stacked Area Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/stacked_bar/data_analysis_recipe.yaml": {
+  "stacked_bar": {
+   "plot_defaults": {},
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "stacked_bar": {
+     "description": "Drawn with geom_col; x is species, y is count, fill is amr_class.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "position_stack",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Antibiotic class",
+        "x": "Species",
+        "y": "Recorded resistances (n)"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "species",
+      "y": "count"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Part-to-Whole",
+      "pattern": "1 Numeric, 2 Categorical",
+      "sample_size": "any",
+      "show": "frequency"
+     },
+     "ui_label": "Stacked Bar Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/step_chart/data_analysis_recipe.yaml": {
+  "step_chart": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "step_chart": {
+     "description": "Drawn with geom_step; x is year, y is breakpoint_change, color is drug_class.",
+     "layers": [
+      {
+       "name": "geom_step",
+       "params": {
+        "size": 1.2
+       }
+      },
+      {
+       "name": "geom_point",
+       "params": {
+        "size": 2.5
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "color": "Antibiotic class",
+        "title": "Illustrative breakpoint history",
+        "x": "Year",
+        "y": "Susceptible breakpoint (mg/L)"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "drug_class",
+      "x": "year",
+      "y": "breakpoint_change"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Evolution",
+      "pattern": "1 Year, 1 Numeric, 1 Categorical",
+      "sample_size": "any",
+      "show": "trend"
+     },
+     "ui_label": "Step Chart"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/tile_simple/data_analysis_recipe.yaml": {
+  "tile_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "tile_simple": {
+     "description": "Drawn with geom_tile; fill is mean_growth_index (the mean of each species and class, made in tier 1), x is species, y is amr_class; the number in each tile is the number of isolates.",
+     "layers": [
+      {
+       "name": "geom_tile",
+       "params": {}
+      },
+      {
+       "name": "geom_text",
+       "params": {
+        "color": "black",
+        "size": 11
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Mean growth index (arbitrary units)",
+        "x": "Species",
+        "y": "Antibiotic class"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "mean_growth_index",
+      "label": "isolates",
+      "x": "species",
+      "y": "amr_class"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical",
+      "sample_size": "any",
+      "show": "comparison"
+     },
+     "ui_label": "Tile Simple"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/violin_boxplot/data_analysis_recipe.yaml": {
+  "violin_boxplot": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "violin_boxplot": {
+     "description": "Drawn with geom_violin; x is species, y is mic_value, fill is species.",
+     "layers": [
+      {
+       "name": "geom_violin",
+       "params": {
+        "alpha": 0.4,
+        "trim": true
+       }
+      },
+      {
+       "name": "geom_boxplot",
+       "params": {
+        "outlier_alpha": 0.5,
+        "width": 0.1
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         0.125,
+         0.25,
+         0.5,
+         1,
+         2,
+         4,
+         8,
+         16,
+         32,
+         64
+        ],
+        "labels": [
+         "0.125",
+         "0.25",
+         "0.5",
+         "1",
+         "2",
+         "4",
+         "8",
+         "16",
+         "32",
+         "64"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Species",
+        "title": "MIC by species (violin and boxplot)",
+        "x": "Species",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "species",
+      "x": "species",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "individual points",
+      "show": "distribution"
+     },
+     "ui_label": "Violin + Boxplot Overlay"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/violin_faceted/data_analysis_recipe.yaml": {
+  "violin_faceted": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "violin_faceted": {
+     "description": "Drawn with geom_violin; fill is species, x is species, y is mic_value.",
+     "layers": [
+      {
+       "name": "geom_violin",
+       "params": {
+        "trim": true
+       }
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "amr_class"
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "fill"
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         2,
+         4,
+         8,
+         16,
+         32,
+         64,
+         128
+        ],
+        "labels": [
+         "2",
+         "4",
+         "8",
+         "16",
+         "32",
+         "64",
+         "128"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Species",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "species",
+      "x": "species",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical (Faceted)",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Violin Faceted"
+    }
+   }
+  }
+ },
+ "assets/gallery_data/violin_simple/data_analysis_recipe.yaml": {
+  "violin_simple": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "violin_simple": {
+     "description": "Drawn with geom_violin; fill is amr_class, x is amr_class, y is mic_value.",
+     "layers": [
+      {
+       "name": "geom_violin",
+       "params": {
+        "trim": true
+       }
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "fill"
+       }
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "breaks": [
+         2,
+         4,
+         8,
+         16,
+         32,
+         64,
+         128
+        ],
+        "labels": [
+         "2",
+         "4",
+         "8",
+         "16",
+         "32",
+         "64",
+         "128"
+        ],
+        "trans": "log2"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "x": "Antibiotic class",
+        "y": "MIC value (log2 scale)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "amr_class",
+      "y": "mic_value"
+     },
+     "target_dataset": "example",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical",
+      "sample_size": "medium+",
+      "show": "distribution"
+     },
+     "ui_label": "Violin Simple"
+    }
+   }
+  }
+ },
+ "testing/recipes/1_test_data_ST22_dummy.data.yaml": "LOADERR SystemExit",
+ "testing/recipes/1_test_data_ST22_dummy.yaml": {
+  "amr_heatmap": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "amr_heatmap": {
+     "description": "Heatmap showing AMR gene presence across samples.",
+     "layers": [
+      {
+       "name": "geom_tile",
+       "params": {
+        "color": "white",
+        "size": 0.1
+       }
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 1,
+        "size": 8,
+        "target": "axis_text_x",
+        "vjust": 0.5
+       }
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "size": 4,
+        "target": "axis_text_y"
+       }
+      },
+      {
+       "name": "theme_minimal",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "AMR Genes Presence by Category"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "predicted_phenotype",
+      "x": "gene",
+      "y": "sample_id"
+     },
+     "target_dataset": "ResFinder",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Correlation",
+      "pattern": "1 Numeric, 2 Categorical"
+     },
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_fill_null",
+        "columns": [
+         "gene"
+        ],
+        "value": "no hit"
+       }
+      ]
+     },
+     "ui_label": "AMR Heatmap"
+    }
+   }
+  },
+  "assembly_quality_dotplot": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "assembly_quality_dotplot": {
+     "description": "One boxplot per assembly measure (N50, total length, largest contig) showing how the values spread over the samples, to see outliers.",
+     "layers": [
+      {
+       "name": "geom_boxplot",
+       "params": {}
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "~metric",
+        "scales": "free"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Assembly Quality Metrics (Quast)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "metric",
+      "x": "metric",
+      "y": "value"
+     },
+     "target_dataset": "Quast_with_metadata",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "Assembly Quality Dotplot"
+    }
+   }
+  },
+  "miaou": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "miaou": {
+     "description": "Miaou! Distribution of assembly metrics across sources \u2014 the boss's favourite shape. Violin plot showing the distribution of n50, total_length, and largest_contig per source, facetted by metric. Wide bellies = wide spread, narrow tails = consistent values.",
+     "layers": [
+      {
+       "name": "geom_violin",
+       "params": {}
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "~metric",
+        "scales": "free_y"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "\ud83d\udc31 Miaou \u2014 Assembly Metric Distributions by Source"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "source",
+      "x": "source",
+      "y": "value"
+     },
+     "target_dataset": "Quast_with_metadata",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "Miaou \ud83d\udc08"
+    }
+   }
+  },
+  "mlst_bar": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "mlst_bar": {
+     "description": "Bar chart showing frequency of sequence types by territory. Bar chart showing the frequency of MLST sequence types, filled by the origin country.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "scale_x_discrete",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "MLST Sequence Type Distribution by Country"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "country",
+      "x": "sequence_type"
+     },
+     "target_dataset": "MLST_with_metadata",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "MLST Bar"
+    }
+   }
+  },
+  "multi_resistance_by_country": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "multi_resistance_by_country": {
+     "description": "Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per country: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the country) with the share and its 95% Wilson interval; with so few samples the interval is wide. The countrys are not ranked (alphabetical order); a sample with no country in the metadata is the group 'no country'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by country), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 0,
+        "hjust": 0.5,
+        "size": 9,
+        "target": "axis_text_x",
+        "vjust": 1
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\nA genotype predicts resistance, it does not prove it. The groups are not ranked.",
+        "fill": "Multi-resistant",
+        "title": "Multi-resistant samples (at least 3 antimicrobial categories) by Country",
+        "x": "Country",
+        "y": "Number of samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "multiresistant",
+      "x": "group_label",
+      "y": "n_samples"
+     },
+     "target_dataset": "ResFinder_with_metadata",
+     "theme": "theme_light",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_fill_null",
+        "columns": [
+         "country"
+        ],
+        "comment": "A sample with no country in the metadata is not hidden: it is its own group, told as no country (the metadata file is not changed).",
+        "value": "no country"
+       },
+       {
+        "action": "polars_unique",
+        "comment": "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.",
+        "keep": "first",
+        "maintain_order": true,
+        "subset": [
+         "sample_id"
+        ]
+       },
+       {
+        "action": "polars_group_by",
+        "by": [
+         "country",
+         "multiresistant"
+        ],
+        "comment": "The number of samples of each country that are not multi-resistant (No) and that are (Yes).",
+        "maintain_order": true,
+        "named_aggs": {
+         "n_samples": "pl.len()"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "n: all samples of the country.",
+        "named_exprs": {
+         "group_n": "pl.col('n_samples').sum().over('country')"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "k: the samples of the country that are multi-resistant.",
+        "named_exprs": {
+         "group_k": "(pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('country')"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).",
+        "named_exprs": {
+         "share_low": "((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "Upper end of the 95% Wilson interval.",
+        "named_exprs": {
+         "share_high": "((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "The text of the bar: the country, then k of n with the share and its interval (rounded for reading).",
+        "named_exprs": {
+         "group_label": "pl.format('{}\\n{} of {} multi-resistant\\n({}%, 95% CI {}-{}%)', pl.col('country'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))"
+        }
+       },
+       {
+        "action": "polars_sort",
+        "by": [
+         "country",
+         "multiresistant"
+        ],
+        "comment": "The groups are not ranked: alphabetical order of the country, No before Yes.",
+        "maintain_order": true
+       }
+      ]
+     },
+     "ui_label": "Multi-Resistance by Country"
+    }
+   }
+  },
+  "multi_resistance_by_source": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "multi_resistance_by_source": {
+     "description": "Counts SAMPLES, not resistance gene hits. Multi-resistant = predicted resistance in at least 3 antimicrobial categories (Magiorakos et al. 2012, doi 10.1111/j.1469-0691.2011.03570.x; the categories are those of the reference table of the recipe; a predicted phenotype unknown[...] is a non-detection and is never counted). All samples of the metadata are counted (42 in the demo data), one bar per source: the samples that are not multi-resistant (No) and the samples that are (Yes), and a sample with no resistance gene hit counts as No. The text under each bar is k of n (the samples that are multi-resistant of all samples of the source) with the share and its 95% Wilson interval; with so few samples the interval is wide. The sources are not ranked (alphabetical order); a sample with no source in the metadata is the group 'no source'. The count is built in the plot's own tier 3 (one row per sample from the table ResFinder_with_metadata, then counted by source), so no other plot or table is changed. The figure shows a prediction from the genes: a genotype predicts resistance and does not prove it; a phenotypic test is the reference.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 0,
+        "hjust": 0.5,
+        "size": 9,
+        "target": "axis_text_x",
+        "vjust": 1
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "All samples of the metadata are counted; a sample with no resistance gene hit counts as No.\nA genotype predicts resistance, it does not prove it. The groups are not ranked.",
+        "fill": "Multi-resistant",
+        "title": "Multi-resistant samples (at least 3 antimicrobial categories) by Source",
+        "x": "Source",
+        "y": "Number of samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "multiresistant",
+      "x": "group_label",
+      "y": "n_samples"
+     },
+     "target_dataset": "ResFinder_with_metadata",
+     "theme": "theme_light",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_fill_null",
+        "columns": [
+         "source"
+        ],
+        "comment": "A sample with no source in the metadata is not hidden: it is its own group, told as no source (the metadata file is not changed).",
+        "value": "no source"
+       },
+       {
+        "action": "polars_unique",
+        "comment": "One row per sample (the flag is the same on every line of a sample). The samples with no hit are in the table with the status no hit, so all samples of the metadata are counted.",
+        "keep": "first",
+        "maintain_order": true,
+        "subset": [
+         "sample_id"
+        ]
+       },
+       {
+        "action": "polars_group_by",
+        "by": [
+         "source",
+         "multiresistant"
+        ],
+        "comment": "The number of samples of each source that are not multi-resistant (No) and that are (Yes).",
+        "maintain_order": true,
+        "named_aggs": {
+         "n_samples": "pl.len()"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "n: all samples of the source.",
+        "named_exprs": {
+         "group_n": "pl.col('n_samples').sum().over('source')"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "k: the samples of the source that are multi-resistant.",
+        "named_exprs": {
+         "group_k": "(pl.col('n_samples') * (pl.col('multiresistant') == 'Yes')).sum().over('source')"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "Lower end of the 95% Wilson interval of k / n (z = 1.96; Wilson 1927).",
+        "named_exprs": {
+         "share_low": "((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) - 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "Upper end of the 95% Wilson interval.",
+        "named_exprs": {
+         "share_high": "((pl.col('group_k') / pl.col('group_n') + 1.96 ** 2 / (2 * pl.col('group_n')) + 1.96 * ((pl.col('group_k') / pl.col('group_n')) * (1 - pl.col('group_k') / pl.col('group_n')) / pl.col('group_n') + 1.96 ** 2 / (4 * pl.col('group_n') ** 2)).sqrt()) / (1 + 1.96 ** 2 / pl.col('group_n'))) * 100"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "The text of the bar: the source, then k of n with the share and its interval (rounded for reading).",
+        "named_exprs": {
+         "group_label": "pl.format('{}\\n{} of {} multi-resistant\\n({}%, 95% CI {}-{}%)', pl.col('source'), pl.col('group_k'), pl.col('group_n'), (pl.col('group_k') / pl.col('group_n') * 100).round(0).cast(pl.Int64), pl.col('share_low').round(0).cast(pl.Int64), pl.col('share_high').round(0).cast(pl.Int64))"
+        }
+       },
+       {
+        "action": "polars_sort",
+        "by": [
+         "source",
+         "multiresistant"
+        ],
+        "comment": "The groups are not ranked: alphabetical order of the source, No before Yes.",
+        "maintain_order": true
+       }
+      ]
+     },
+     "ui_label": "Multi-Resistance by Source"
+    }
+   }
+  },
+  "phenotype_genome_length_fragmentation": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "phenotype_genome_length_fragmentation": {
+     "description": "Each point is one sample and one quality measure (genome length, N50, number of contigs): the measure against the phenotype count (resistance points of the sample), coloured by sequence type, with a trend line, one panel per measure.",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {
+        "alpha": 0.6,
+        "position": "jitter",
+        "random_state": 0,
+        "size": 2.5
+       }
+      },
+      {
+       "name": "geom_smooth",
+       "params": {
+        "alpha": 0.2,
+        "color": "black",
+        "method": "lm",
+        "se": true
+       }
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "~ quality_metric",
+        "ncol": 1,
+        "scales": "free_y"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Phenotype Score correlation with Assembly Metrics",
+        "x": "Resistance Score (Count of Resistance Phenotypes)",
+        "y": "Metric Value"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "ST",
+      "x": "phenotype_count",
+      "y": "quality_value"
+     },
+     "target_dataset": "Summary_phenotype_length_fragmentation",
+     "ui_label": "Phenotype Genome Length Fragmentation"
+    }
+   }
+  },
+  "plasmid_by_country": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "plasmid_by_country": {
+     "description": "Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar 'no plasmid hit' of its country; a sample with no country in the metadata is the panel 'no country'. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 1,
+        "size": 7,
+        "target": "axis_text_x",
+        "vjust": 0.5
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'.",
+        "title": "Samples with each plasmid type, by Country",
+        "x": "Plasmid type",
+        "y": "Number of samples"
+       }
+      }
+     ],
+     "mapping": {
+      "facet_by": "country_label",
+      "x": "plasmid_name",
+      "y": "n_samples"
+     },
+     "target_dataset": "PlasmidFinder_with_metadata",
+     "theme": "theme_light",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_fill_null",
+        "columns": [
+         "plasmid_name"
+        ],
+        "comment": "A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible (D-0623).",
+        "value": "no plasmid hit"
+       },
+       {
+        "action": "polars_fill_null",
+        "columns": [
+         "country"
+        ],
+        "comment": "A sample with no country in the metadata is not hidden: it is its own panel, told as no country (the metadata file is not changed).",
+        "value": "no country"
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "n: the samples of the country (every sample has at least one line, a no-hit line included).",
+        "named_exprs": {
+         "country_n": "pl.col('sample_id').n_unique().over('country')"
+        }
+       },
+       {
+        "action": "polars_group_by",
+        "by": [
+         "country",
+         "country_n",
+         "plasmid_name"
+        ],
+        "comment": "The number of samples of each country in which the plasmid type is found.",
+        "maintain_order": true,
+        "named_aggs": {
+         "n_samples": "pl.col('sample_id').n_unique()"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "comment": "The panel title: the country and its number of samples.",
+        "named_exprs": {
+         "country_label": "pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))"
+        }
+       },
+       {
+        "action": "polars_sort",
+        "by": [
+         "country",
+         "plasmid_name"
+        ],
+        "comment": "Alphabetical order of the country and of the plasmid type (the groups are not ranked).",
+        "maintain_order": true
+       }
+      ]
+     },
+     "ui_label": "Plasmid Prevalence by Country"
+    }
+   }
+  },
+  "qa_aggregated_no_key": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_aggregated_no_key": {
+     "description": "Data of this plot is an aggregate with no sample_id column (issue 60). Canary for the audit reach. The data of this plot is an aggregate with no sample_id column, so removing a sample by its ID cannot change it.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect 9 segments, 42 samples (Norway 2024: 19); no sample_id here",
+        "title": "QA: samples per country and year (aggregated, no sample_id)",
+        "x": "Country",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "year_label",
+      "x": "country",
+      "y": "n_samples"
+     },
+     "target_dataset": "QA_aggregated_no_key",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Comparison",
+      "pattern": "1 Numeric, 2 Categorical"
+     },
+     "ui_label": "QA Aggregated No Key"
+    }
+   }
+  },
+  "qa_amr_genes_per_sample": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_amr_genes_per_sample": {
+     "description": "Samples without an AMR gene must stay (long T1, one row per sample in T2). Canary for samples that vanish from a long table. A sample without any AMR gene must appear at 0, not disappear. T1 is long (74 rows), T2 has one row per sample (42).",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect 30 samples: 4 with 0 genes, 41 genes in total (best hits only)",
+        "title": "QA: AMR genes per sample",
+        "x": "AMR genes in the sample",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "country",
+      "x": "n_amr_genes"
+     },
+     "target_dataset": "QA_AMR_per_sample",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric"
+     },
+     "ui_label": "QA AMR Genes Per Sample"
+    }
+   }
+  },
+  "qa_facet_by_mapping": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_facet_by_mapping": {
+     "description": "facet_by written in mapping must give 3 panels. Canary for the documented spelling of facets. The panels must exist; if the plot has a single panel, facet_by in mapping is being ignored (issue 65).",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect 3 panels: France, Germany, Norway",
+        "title": "QA: facet_by written in mapping",
+        "x": "Year",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "facet_by": "country",
+      "fill": "year_label",
+      "x": "year_label"
+     },
+     "target_dataset": "QA_year_types",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Categorical, 1 Categorical"
+     },
+     "ui_label": "QA Facet By Mapping"
+    }
+   }
+  },
+  "qa_fanout_rows_per_sample": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_fanout_rows_per_sample": {
+     "description": "EXHIBIT of a known defect (issue 68) - rows are inflated on purpose. Exhibit of a known defect. Each sample has as many rows as its AMR gene hits times its virulence gene rows (a sample with no AMR gene hit counts as one hit), so a sample with more hits weighs more. The defect is shown on purpose.",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "coord_flip",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Inflated on purpose (issue 68): AMR genes x virulence genes",
+        "title": "QA EXHIBIT: rows per sample after joining two long tables",
+        "x": "Sample",
+        "y": "Rows after the join"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "sample_id",
+      "y": "rows_per_sample"
+     },
+     "target_dataset": "QA_fanout_exhibit",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "QA Fanout Rows Per Sample"
+    }
+   }
+  },
+  "qa_l50_integer": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_l50_integer": {
+     "description": "Integer column for threshold filters (L50 >= 8.5 must keep 9, not 8). Canary for thresholds on an integer column. A filter \"L50 >= 8.5\" must remove the bar at 8 and keep 9; \"L50 < 8.5\" must keep 8.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "scale_x_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect values 4 to 14, 42 samples; L50 >= 8.5 keeps 9, not 8",
+        "title": "QA: samples per L50 (integer column)",
+        "x": "L50 (number of contigs holding half of the assembly)",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "L50"
+     },
+     "target_dataset": "QA_L50_integer",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric"
+     },
+     "ui_label": "QA L50 Integer"
+    }
+   }
+  },
+  "qa_population_zscore": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_population_zscore": {
+     "description": "A z-score across all samples, the case where the place of a removal changes the numbers of the other samples. Canary for the audit placement rule. The z-score of each sample is computed across all 42 samples, so removing a sample before this step changes every other value.",
+     "layers": [
+      {
+       "name": "geom_boxplot",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect z-scores over 42 samples (mean 0, sd 1 over all 42); a removal before the step shifts all of them",
+        "title": "QA: N50 z-score per sample (depends on all samples)",
+        "x": "Country",
+        "y": "N50 z-score"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "country",
+      "y": "n50_zscore"
+     },
+     "target_dataset": "QA_population_zscore",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "QA Population Zscore"
+    }
+   }
+  },
+  "qa_sequence_type_missing": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_sequence_type_missing": {
+     "description": "A missing sequence type must stay visible as missing. Canary for missing values. The 2 samples without a sequence type must be visible as missing, not dropped and not filled.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "coord_flip",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect 42 samples: 2 without a sequence type (shown as nan)",
+        "title": "QA: samples per sequence type",
+        "x": "Sequence type",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "ST"
+     },
+     "target_dataset": "QA_ST_with_NA",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Categorical"
+     },
+     "ui_label": "QA Sequence Type Missing"
+    }
+   }
+  },
+  "qa_year_label": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qa_year_label": {
+     "description": "The year label has no \".0\"; the numeric year stays numeric. Canary for types. The text label of the year has no \".0\"; the numeric year column stays numeric for range filters.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "subtitle": "Expect 2022: 9, 2023: 8, 2024: 25 and never 2022.0",
+        "title": "QA: samples per year (text label)",
+        "x": "Year",
+        "y": "Samples"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "country",
+      "x": "year_label"
+     },
+     "target_dataset": "QA_year_types",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Categorical"
+     },
+     "ui_label": "QA Year Label"
+    }
+   }
+  },
+  "qc_reads_horizontal_barplot": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "qc_reads_horizontal_barplot": {
+     "description": "Provides a distribution of total reads per sample by taxonomy proportion. Shows total reads (FastP) colored by the proportion of the top-ranking taxon (Bracken).",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "coord_flip",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Reads Quality & Taxonomy Proportion"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "proportion_1",
+      "x": "sample_id",
+      "y": "total_reads"
+     },
+     "target_dataset": "QC_Reads_Anchor",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Distribution",
+      "pattern": "1 Numeric, 2 Categorical"
+     },
+     "ui_label": "QC Reads Horizontal Barplot"
+    }
+   }
+  },
+  "virulence_bar": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "virulence_bar": {
+     "description": "One bar per sample: the number of DIFFERENT virulence genes detected in the sample (VirulenceFinder) that are on the APEC/STEC list of the recipe. It counts genes, not table rows: the table behind the figure (ST22_Anchor) has one row per sample, virulence gene and AMR gene hit, so counting its rows would make a sample with more AMR hits look more virulent. The plot's own tier 3 makes one row per sample with the genes joined into one text (virulence_genes) and their number (virulence_gene_count). Only the genes of the APEC/STEC list are counted (the list has 11 genes; VirulenceFinder reports 48 different genes in the demo data); a sample with none of them is not in the table behind the figure.",
+     "layers": [
+      {
+       "name": "theme_minimal",
+       "params": {}
+      },
+      {
+       "name": "geom_col",
+       "params": {
+        "width": 0.7
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Virulence genes per sample (APEC/STEC list)",
+        "x": "Sample Id",
+        "y": "Number of different virulence genes"
+       }
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 90,
+        "hjust": 1,
+        "size": 6,
+        "target": "axis_text_x",
+        "vjust": 0.5
+       }
+      }
+     ],
+     "mapping": {
+      "x": "sample_id",
+      "y": "virulence_gene_count"
+     },
+     "target_dataset": "ST22_Anchor",
+     "taxonomy": {
+      "difficulty": "Intermediate",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_group_by",
+        "by": [
+         "sample_id"
+        ],
+        "comment": "One row per sample: the number of different virulence genes and the genes themselves, joined into one text, in alphabetical order (Eve, 2026-12-01: the VirulenceFinder results carry no identity or overlap, so the genes of a sample are collected, not filtered by a hit quality).",
+        "maintain_order": true,
+        "named_aggs": {
+         "virulence_gene_count": "pl.col('Selected_Virulence_Genes').drop_nulls().n_unique()",
+         "virulence_genes": "pl.col('Selected_Virulence_Genes').drop_nulls().unique().sort().str.join(', ')"
+        }
+       },
+       {
+        "action": "polars_sort",
+        "by": [
+         "virulence_gene_count",
+         "sample_id"
+        ],
+        "comment": "The samples with most genes first; the sample id breaks a tie.",
+        "descending": [
+         true,
+         false
+        ],
+        "maintain_order": true
+       }
+      ]
+     },
+     "ui_label": "Virulence Bar"
+    }
+   }
+  },
+  "virulence_variants": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "virulence_variants": {
+     "description": "Heatmap with one tile per sample and selected virulence gene, coloured by whether the gene was detected.",
+     "layers": [
+      {
+       "name": "geom_tile",
+       "params": {
+        "color": "white",
+        "size": 0.1
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Integrated Virulence & MLST Typing"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "status",
+      "x": "Selected_Virulence_Genes",
+      "y": "sample_id"
+     },
+     "target_dataset": "ST22_Anchor",
+     "taxonomy": {
+      "difficulty": "Advanced",
+      "family": "Correlation",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "Virulence Variants"
+    }
+   }
+  },
+  "year_distribution": {
+   "plot_defaults": {
+    "theme": "theme_minimal"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "year_distribution": {
+     "description": "Bars count samples (one row per sample) per year, coloured by country. The result (T2) keeps only the years 2023 to 2025; the raw data table (T1) also holds 2022, so compare the two data tables to verify the toggle.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "scale_x_continuous",
+       "params": {
+        "breaks_integer": true
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Sample Count by Year (T1 = all years, T2 = 2023\u20132025 only)"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "country",
+      "x": "year"
+     },
+     "target_dataset": "MLST_with_metadata",
+     "taxonomy": {
+      "difficulty": "Simple",
+      "family": "Ranking",
+      "pattern": "1 Numeric, 1 Categorical"
+     },
+     "ui_label": "Year Distribution"
+    }
+   }
+  }
+ },
+ "testing/recipes/3_test_no_joins.data.yaml": "LOADERR SystemExit",
+ "testing/recipes/3_test_no_joins.yaml": {
+  "sequence_type_counts": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "sequence_type_counts": {
+     "description": "Bars count samples (one row per sample) for each MLST sequence type.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Sequence Type Counts (no join)",
+        "x": "Sequence Type"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "sequence_type"
+     },
+     "target_dataset": "MLST",
+     "ui_label": "Sequence Type Counts"
+    }
+   }
+  }
+ },
+ "testing/recipes/cgmlst_hamming.yaml": {
+  "hamming_scatter": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "hamming_scatter": {
+     "description": "One point for each (missing alleles of the pair, hamming) value; the size is the number of pairs at that point. hamming is a raw count over the loci called in both isolates (missing loci are ignored). Pairs share isolates, so they are not independent: no p-value, correlation or line should be read from this plot. A pair that includes an isolate that lost many alleles shows a lower distance partly because fewer loci are compared. The number of isolates and pairs is in the data preview.\n",
+     "layers": [
+      {
+       "name": "geom_point",
+       "params": {
+        "alpha": 0.3
+       }
+      },
+      {
+       "name": "scale_color_identity",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "Red: hamming distance of 7 or less. Distance counts loci called in both isolates.\nPairs are not independent; no test is made.",
+        "size": "Number of pairs",
+        "title": "Hamming distances",
+        "x": "Missing alleles in the pair",
+        "y": "Hamming distance"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "point_colour",
+      "size": "n_pairs",
+      "x": "missing_alleles_pair",
+      "y": "hamming"
+     },
+     "target_dataset": "pairs",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_group_by",
+        "by": [
+         "missing_alleles_pair",
+         "hamming"
+        ],
+        "maintain_order": true,
+        "named_aggs": {
+         "n_pairs": "pl.len()"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "named_exprs": {
+         "point_colour": "pl.when(pl.col('hamming') <= 7).then(pl.lit('#d62828')) .otherwise(pl.lit('#345beb'))"
+        }
+       }
+      ]
+     },
+     "ui_label": "Hamming distances"
+    }
+   }
+  },
+  "missing_alleles_categories": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "missing_alleles_categories": {
+     "description": "Number of isolates in each category of missing alleles (0 to 10, 11 to 20, 21 to 30 inclusive, 31 or more). The limits are chosen by the recipe maker. Each bar shows its count; an empty category is shown as an empty place. An isolate with no count would be in the category \"missing\" (not drawn here).\n",
+     "layers": [
+      {
+       "name": "geom_col",
+       "params": {}
+      },
+      {
+       "name": "scale_fill_identity",
+       "params": {}
+      },
+      {
+       "name": "geom_text",
+       "params": {
+        "va": "bottom"
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Isolates with missing alleles"
+       }
+      },
+      {
+       "name": "scale_x_discrete",
+       "params": {
+        "drop": false,
+        "limits": [
+         "0-10",
+         "11-20",
+         "21-30",
+         "31+"
+        ]
+       }
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "Counts only; the categories are not a standard.",
+        "title": "Number of isolates per category of missing alleles",
+        "x": "Missing alleles per isolate (limits chosen by the recipe maker)",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "bar_colour",
+      "label": "n_isolates",
+      "x": "category",
+      "y": "n_isolates"
+     },
+     "target_dataset": "typing_qc",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_with_columns",
+        "named_exprs": {
+         "category": "pl.when(pl.col('missing_alleles_isolate').is_null()).then(pl.lit('missing')) .when(pl.col('missing_alleles_isolate') <= 10).then(pl.lit('0-10')) .when(pl.col('missing_alleles_isolate') <= 20).then(pl.lit('11-20')) .when(pl.col('missing_alleles_isolate') <= 30).then(pl.lit('21-30')) .otherwise(pl.lit('31+'))"
+        }
+       },
+       {
+        "action": "polars_group_by",
+        "by": [
+         "category"
+        ],
+        "maintain_order": true,
+        "named_aggs": {
+         "n_isolates": "pl.len()"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "named_exprs": {
+         "bar_colour": "pl.when(pl.col('category') == '0-10').then(pl.lit('#2e9e5b')) .when(pl.col('category') == '11-20').then(pl.lit('#a8d672')) .when(pl.col('category') == '21-30').then(pl.lit('#f28e2b')) .otherwise(pl.lit('#d62828'))"
+        }
+       }
+      ]
+     },
+     "ui_label": "Isolates with missing alleles"
+    }
+   }
+  },
+  "pct_typed": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "pct_typed": {
+     "description": "Percent of the scheme typed, per isolate (typed / scheme size). The scheme size is the same for all isolates of a dataset in the real data; the data preview of Typing QC shows it. Percentages are comparable between schemes of different size, counts are not. One isolate far from the others stretches the axis.\n",
+     "layers": [
+      {
+       "name": "geom_histogram",
+       "params": {
+        "binwidth": 1,
+        "boundary": 0
+       }
+      },
+      {
+       "name": "scale_fill_identity",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "caption": "Green: 95 % or more typed; orange: 90 to under 95 %; red: under 90 %.\nRead the axis range before reading a difference.",
+        "title": "% of alleles typed per isolate (relative to scheme size)",
+        "x": "% of the scheme typed",
+        "y": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "bar_colour",
+      "x": "pct_typed"
+     },
+     "target_dataset": "typing_qc",
+     "tier3": {
+      "steps": [
+       {
+        "action": "polars_with_columns",
+        "named_exprs": {
+         "pct_typed": "pl.col('typed_alleles_isolate') / pl.col('scheme_size') * 100"
+        }
+       },
+       {
+        "action": "polars_with_columns",
+        "named_exprs": {
+         "bar_colour": "pl.when(pl.col('pct_typed') >= 95).then(pl.lit('#2e9e5b')) .when(pl.col('pct_typed') >= 90).then(pl.lit('#f28e2b')) .otherwise(pl.lit('#d62828'))"
+        }
+       }
+      ]
+     },
+     "ui_label": "Percent of alleles typed per isolate"
+    }
+   }
+  }
+ },
+ "testing/recipes/figshare_integration.data.yaml": "LOADERR SystemExit",
+ "testing/recipes/figshare_integration.yaml": {
+  "plot_a_phenotype_bar": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "plot_a_phenotype_bar": {
+     "description": "Bars count the rows of the joined table for each antibiotic (mic_id), coloured by predicted phenotype; the joined table repeats every antibiotic test once per resistance gene row of its sample, so a sample with more genes weighs more.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Phenotypic Resistance per Antibiotic"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "predicted_phenotype",
+      "x": "mic_id"
+     },
+     "target_dataset": "figshare_triple_join",
+     "taxonomy": {
+      "difficulty": "Beginner",
+      "family": "Distribution",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "Plot A Phenotype Bar"
+    }
+   }
+  },
+  "plot_b_genotype_bar": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "plot_b_genotype_bar": {
+     "description": "Bars count the rows of the joined table for each host animal, coloured by gene family; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Resistance Gene Families by Host"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "gene_name_family",
+      "x": "host_animal_common"
+     },
+     "target_dataset": "figshare_triple_join",
+     "taxonomy": {
+      "difficulty": "Beginner",
+      "family": "Distribution",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "Plot B Genotype Bar"
+    }
+   }
+  },
+  "plot_c_resistance_class": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "plot_c_resistance_class": {
+     "description": "Bars count the rows of the joined table for each resistance class, coloured by host animal; the joined table repeats every gene row once per antibiotic test of its sample, so a sample with more tests weighs more.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "title": "Resistance Class by Host Animal"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "host_animal_common",
+      "x": "resistance_class"
+     },
+     "target_dataset": "figshare_triple_join",
+     "taxonomy": {
+      "difficulty": "Beginner",
+      "family": "Distribution",
+      "pattern": "2 Categorical"
+     },
+     "ui_label": "Plot C Resistance Class"
+    }
+   }
+  }
+ },
+ "testing/recipes/stress_test_master.data.yaml": "LOADERR SystemExit",
+ "testing/recipes/stress_test_master.yaml": {
+  "stress_species_amr": {
+   "plot_defaults": {
+    "theme": "theme_bw"
+   },
+   "plot_engine": "python-plotnine",
+   "plots": {
+    "stress_species_amr": {
+     "description": "Bars count records for each species, coloured by antibiotic class.",
+     "layers": [
+      {
+       "name": "geom_bar",
+       "params": {}
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "AMR Class",
+        "title": "STRESS TEST: Species x AMR Distribution",
+        "x": "Species",
+        "y": "Observed Count"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "amr_class",
+      "x": "species"
+     },
+     "target_dataset": "Master_Collection",
+     "ui_label": "Species x AMR Distribution"
+    }
+   }
+  }
+ }
+}

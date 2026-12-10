@@ -1,9 +1,9 @@
 # engine: python-plotnine+python-polars (builds the tables as LazyFrames and closes the matplotlib figure of each drawing proof)
 """
 @deps
-provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:plot_render_recipe, function:draw_plot_proof, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
-consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), app/modules/cache_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/modules/build_failure.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/engines.py (plot_engine_slot)
-consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/handlers/home_theater.py (plot_render_recipe: the recipe HOME draws a plot from), app/tests/test_opening_build.py, app/tests/test_opening_failures.py
+provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:draw_plot_proof, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
+consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), app/modules/cache_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/modules/build_failure.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)
+consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/tests/test_opening_build.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
 
@@ -38,6 +38,7 @@ import polars as pl
 from app.modules.orchestrator import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.build_failure import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
+from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries, tier2_steps, tier3_steps
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
@@ -136,14 +137,6 @@ class OpeningResult:
     @property
     def ok(self) -> bool:
         return not self.problems and self.stopped is None
-
-
-def plot_render_recipe(raw: dict, plot_id: str, spec: dict) -> dict:
-    """The recipe HOME hands the plot engine to draw `plot_id`: the plot entry, the recipe's `plot_defaults` and its plot engine. The one place that makes
-    it: HOME's plot, the comparison pane and the opening's proof of drawing all call this."""
-    import copy
-    from utils.engines import plot_engine_slot
-    return {"plots": {plot_id: copy.deepcopy(spec)}, "plot_defaults": raw.get("plot_defaults", {}), **plot_engine_slot(raw)}
 
 
 def draw_plot_proof(viz_factory, raw: dict, plot_id: str, lf: pl.LazyFrame) -> None:
