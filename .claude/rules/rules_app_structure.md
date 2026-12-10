@@ -41,7 +41,8 @@ app/
 │   └── bootloader.py      # Path authority & app features bootstrap (ADR-031).
 │
 ├── modules/               # App-layer modules: importable and testable. May import Shiny for UI-helper classes (by design — app layer only).
-│   ├── orchestrator.py         # DataOrchestrator — Tier 1/Tier 2 assembly bridge; the cache keys come from utils.table_keys.
+│   ├── orchestrator.py         # DataOrchestrator — HOME's build: the session's files (locator), the keys and cache (utils.table_keys), the audit copies, the tier 3;
+│   │                           # it runs the parts, the store and the explanations of app/shared/build.py (BP-S8a, BP-S8b).
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
 │   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class (~2360 lines, the largest module).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
@@ -70,6 +71,9 @@ app/
 │   ├── catalogues.py           # checker_catalogs(), engine_tables(), action_schemas(), component_schemas(): the registries as plain data, one place.
 │   ├── build.py                # The read of a source table (BP-S8a): read_table (the ingestion, the full read check, the completion of the ids), read_plain, id_report,
 │   │                           # duplicate_ids_of; the caller hands in the file and its shown name (SourceFile) and a locate for the other tables; ReadMemo.
+│   │                           # The parts of tier 1 and tier 2 (BP-S8b): ingredient_parts, join_parts (JoinParts), tier2_parts, schemas_of; the store into a folder
+│   │                           # the caller names: tier1/2/3_path_for, stored_stem, TIER1/2/3_KEY_META, store_table; the failure explanations: explain_table_failure,
+│   │                           # explain_join_failure, explain_tier2_failure; inputs_changed_during_build_notice. The keys and the cache stay the caller's.
 │   ├── engines.py              # The choice of the engine: REGISTRY, data_entry, plot_entry, PlotEngines (D-0219, D-0247).
 │   ├── failure_kind.py         # failure_kind(), RECIPE_FAULT_TYPES: a fault of the recipe or its data, or of the machine.
 │   └── notices.py              # make_notifier() and the result lines of the panels (result_id, Scope, scope_change, combine).
@@ -190,9 +194,10 @@ def define_server(input, output, session, *,
 | The static Shiny HTML shell / CSS | `app/src/ui.py` |
 | Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |
-| Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
-| The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels, the read of a source table (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
-| Which file a table is read from in HOME (the session copies, the name the user knows) | `app/modules/orchestrator.py` (`locate_dataset_file`, `_source_file`); the read itself is `app/shared/build.py` |
+| Tier 1/Tier 2 parts (the engine and the steps of a tier, the assembler of a join), the store of a built table into a named folder, the naming of the stored tables, the plain error of a failed tier-1 or tier-2 build | `app/shared/build.py` (BP-S8b; HOME and BLUEPRINT share it) |
+| When HOME builds or serves a stored table (its keys, its cache, the audit copies, the tier 3) | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
+| The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels, the read of a source table and the build of tier 1 and tier 2 (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
+| Which file a table is read from in HOME (the session copies, the name the user knows) | `app/modules/orchestrator.py` (`locate_dataset_file`, `_source_file`, `locator`); the read itself is `app/shared/build.py` |
 | Visual plot composition / predicate pushdown ops | `libs/viz_factory/` |
 | Data wrangling actions | `libs/transformer/` |
 

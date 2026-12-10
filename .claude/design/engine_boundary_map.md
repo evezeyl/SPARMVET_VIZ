@@ -68,7 +68,7 @@ Line numbers: the mark is the first line of each of the 91 marked files of the f
 | Entry file of the data library | `libs/transformer/src/transformer/engine_python_polars.py` | The wrangler that runs a tier. |
 | Entry file of the plot library | `libs/viz_factory/src/viz_factory/engine_python_plotnine.py` | The plot factory. |
 | Read of a source table | `app/shared/build.py` (`read_table`, shared by HOME and BLUEPRINT, BP-S8a); the file of each table is HOME's `app/modules/orchestrator.py` | A file in, a Polars LazyFrame out (the ingestion, the full read check, the completion of the ids). |
-| Run of a tier | `app/modules/orchestrator.py` | A Polars LazyFrame in and out (the engine's own object, not a neutral one). |
+| Run of a tier | `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`: the engine entry and the steps of tier 1 and tier 2; `store_table`: the store into a folder the caller names; shared by HOME and BLUEPRINT, BP-S8b); HOME's `app/modules/orchestrator.py` runs them with its keys and cache, and runs the tier 3 (BP-S8c moves it) | A Polars LazyFrame in and out (the engine's own object, not a neutral one). |
 | Action registry | `libs/transformer/src/transformer/actions/base.py` | A function on a LazyFrame; every action carries an `engine` field. |
 | Component registry | `libs/viz_factory/src/viz_factory/registry.py` | A schema dictionary; every component carries an `engine` field. |
 | Drawing | `libs/viz_factory/src/viz_factory/viz_factory.py`, called through the plot dispatcher of `app/shared/engines.py` | A Polars table in, converted to pandas inside, a plotnine object out. |
