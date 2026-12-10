@@ -1,7 +1,7 @@
 """The error a plot shows in its own place is readable (demo walk 2026-12-05, finding 1; D-0766: "the plot shows its own error in its place").
 
 # @deps
-# consumes: app/modules/plot_error_figure.py (readable_error, error_figure), app/modules/build_failure.py (engine_text_without_plan)
+# consumes: app/modules/plot_error_figure.py (readable_error, error_figure), libs/utils/src/utils/build_failure.py (engine_text_without_plan)
 # consumed_by: -
 # doc: .claude/knowledge/decision_ledger.md (D-0766), .claude/rules/rules_data_engine.md#1
 # @end_deps

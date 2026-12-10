@@ -2,7 +2,7 @@
 
 @deps
 provides: function:readable_error, function:error_figure
-consumes: app/modules/build_failure.py (engine_text_without_plan), libs/viz_factory/src/viz_factory/checked_plot.py (text_error_figure)
+consumes: libs/utils/src/utils/build_failure.py (engine_text_without_plan), libs/viz_factory/src/viz_factory/checked_plot.py (text_error_figure)
 consumed_by: app/handlers/home_theater.py (the plot handlers: the plot and the original pane of Compare)
 doc: .claude/knowledge/decision_ledger.md (D-0766), .claude/rules/rules_data_engine.md#1
 @end_deps
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Union
 
-from app.modules.build_failure import engine_text_without_plan
+from utils.build_failure import engine_text_without_plan
 
 
 def readable_error(error: Union[BaseException, str], limit: int = 700) -> str:
