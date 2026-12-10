@@ -10,6 +10,8 @@ and `seed_register` writes a register of a chosen recipe on chosen files into th
 """
 from pathlib import Path
 
+from utils.timestamps import now_iso
+
 
 def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
     from utils.table_keys import batch_hash_of, dataset_file_hashes
@@ -49,7 +51,7 @@ def seed_register(sm, recipe_id: str, files: dict, label: str = "", steps: list 
     copy = rc.import_template(path, recipe_id) if path.is_file() else rc.FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")      # a recipe id with no template: a one-line copy
     session_id = sr.new_session_id()
     (sm.root / session_id).mkdir(parents=True, exist_ok=True)
-    record = rc.keep(sm.root / session_id, copy, sr.now_iso(), recipe_id)
+    record = rc.keep(sm.root / session_id, copy, now_iso(), recipe_id)
     intake = None
     if kept:
         from app.modules import session_data

@@ -19,7 +19,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules.data_analysis_recipe_validator import checker_catalogs, uploaded_recipe_report
+from app.modules.data_analysis_recipe_validator import uploaded_recipe_report
+from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import spec
 
 TEXT = (Path(__file__).resolve().parents[2] / "config/ui/agents/blueprint_default.md").read_text(encoding="utf-8")

@@ -61,10 +61,16 @@ app/
 │   ├── audit_log_use.py        # Where the log is and the writes the entry, the bin, the restore and the export make; never stops a step (no Shiny).
 │   ├── audit_tiers.py          # The right panel of Audit mode per tier: which tiers the item shown has, the recipe's own steps (no Shiny).
 │   ├── view_badge.py           # What a data/plot panel shows (e.g. "T2 identical to T1").
-│   ├── notification_utils.py   # make_notifier() — shared notification/alert helper.
 │   ├── renamed_keys.py         # Old configuration key/flag/name refusal (ADR-091/092).
 │   ├── deployment_error.py     # DeploymentError, exit_if_errors — fail-fast error records.
 │   └── help_registry.py        # Help content registry (not wired into the running app, F-20).
+│
+├── shared/                # What HOME and BLUEPRINT both use (D-1137; slice BP-S7). Imports the libraries (and Shiny for the notices) only,
+│   │                      # never app.modules, app.handlers or app.src (rule 2 of app/tests/test_import_boundary.py).
+│   ├── catalogues.py           # checker_catalogs(), engine_tables(), action_schemas(), component_schemas(): the registries as plain data, one place.
+│   ├── engines.py              # The choice of the engine: REGISTRY, data_entry, plot_entry, PlotEngines (D-0219, D-0247).
+│   ├── failure_kind.py         # failure_kind(), RECIPE_FAULT_TYPES: a fault of the recipe or its data, or of the machine.
+│   └── notices.py              # make_notifier() and the result lines of the panels (result_id, Scope, scope_change, combine).
 │
 ├── handlers/              # Shiny wiring only. One concern per file.
 │   ├── __init__.py
@@ -183,6 +189,7 @@ def define_server(input, output, session, *,
 | Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |
 | Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
+| The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
 | Visual plot composition / predicate pushdown ops | `libs/viz_factory/` |
 | Data wrangling actions | `libs/transformer/` |
 

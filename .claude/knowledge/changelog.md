@@ -4,6 +4,12 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-10] - BP-S7: `app/shared/`, the pieces HOME and BLUEPRINT both use (D-1137; branch `task/bp-s7`)
+
+- ⚠️ **Modules moved; the old import paths are gone (no shim).** `app/modules/engine_registry.py` -> `app/shared/engines.py` (`REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`); `engine_tables` -> `app/shared/catalogues.py`; `checker_catalogs` (was in `app/modules/data_analysis_recipe_validator.py`) -> `app/shared/catalogues.py`, with the new `action_schemas` and `component_schemas`; `app/modules/build_failure.py` -> `app/shared/failure_kind.py`; `app/modules/notification_utils.py` and `app/modules/result_lines.py` -> one module `app/shared/notices.py`; `app/modules/timestamps.py` -> `utils.timestamps`; `app/modules/error_notice.py` -> `utils.error_notice`.
+- `app/shared/` imports the libraries (and Shiny for the notices) only, never `app.modules`, `app.handlers` or `app.src` (rule 2 of `app/tests/test_import_boundary.py`). `app/modules/help_registry.py` reads the catalogues there instead of `blueprint_arch.schema_registry` (its dead fall-back to the missing `PLOT_COMPONENT_REGISTRY` is gone); `app/src/server.py` fills the old BLUEPRINT's `schema_registry` from them until S21.
+- Nothing HOME does changed: the catalogues and HOME's gate verdict, advices and data check on every shipped, retest and Gallery recipe are equal before and after (recorded). Test: `app/tests/test_shared_catalogues.py`.
+
 ## [2026-12-10] - BP-S6: the keys of the stored tables moved to the library `utils` (D-1136; behaviour unchanged)
 
 - ⚠️ **`app/modules/cache_keys.py` is now `libs/utils/src/utils/table_keys.py`** (`from utils.table_keys import ...`). The old module is gone; no alias is left. Every importer in `app/`, `libs/` and `assets/` was changed. Nothing in a key moved: the cache version is still 6, and the keys of every table and plot of every shipped template and Gallery example are equal before and after (`tmpAI/reports/bp-s6_builder.md`).

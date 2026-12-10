@@ -38,7 +38,7 @@ from app.handlers.opening_handlers import ProvenDrawings, define_server, opening
 from app.modules.app_root import app_folder
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import rejected_recipe_text
-from app.modules.engine_registry import PlotEngines
+from app.shared.engines import PlotEngines
 from app.modules.opening_build import opening_signature
 from app.src.bootloader import Bootloader
 from app.tests.test_tier3_reader import KEEP_FROM_2, Tier3World

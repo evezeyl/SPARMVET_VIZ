@@ -17,7 +17,7 @@ class Gate:
         self.effects, self.outputs, self.told = {}, {}, []
         monkeypatch.setattr(handlers.reactive, "Effect", lambda fn: self.effects.setdefault(fn.__name__, fn) and fn)
         monkeypatch.setattr(handlers, "render", SimpleNamespace(ui=lambda fn: fn))
-        monkeypatch.setattr("app.modules.notification_utils.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
+        monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
         statuses = statuses or {}
         self.boot = SimpleNamespace(available_data_analysis_recipes=dict.fromkeys(available, 1), data_analysis_recipe_gate_version=0,
                                     rejected_data_analysis_recipes=rejected or {}, data_status=lambda name, *a, **k: statuses.get(name, DataStatus()))

@@ -21,7 +21,7 @@ from __future__ import annotations
 from shiny import reactive, render, ui
 
 from app.modules import template_notice as tn
-from app.modules.notification_utils import make_notifier
+from app.shared.notices import make_notifier
 from app.modules.recipe_start import recipe_choice
 
 NOTICE_ID = "template_notice_ui"

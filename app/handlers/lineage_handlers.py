@@ -31,7 +31,7 @@ from shiny import reactive, render, ui
 
 from app.modules.audit_shown import request_to_show
 from utils.lineage_layout import view_data
-from app.modules.notification_utils import make_notifier
+from app.shared.notices import make_notifier
 from app.modules.orchestrator_helpers import accordion_open
 from app.modules.plan_composer import PlanComposerBug
 from utils.lineage_data import Lineage, lineage_of

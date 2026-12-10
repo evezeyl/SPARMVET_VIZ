@@ -14,7 +14,7 @@ import polars as pl
 
 from app.modules import wrangle_studio
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema, write_recipe
-from app.modules.engine_registry import PlotEngines
+from app.shared.engines import PlotEngines
 
 SOURCE = Path(wrangle_studio.__file__)
 

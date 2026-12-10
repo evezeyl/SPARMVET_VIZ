@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import check_recipe
 from utils.step_migration import NEW_ACTIONS, REMOVED_ACTIONS
 

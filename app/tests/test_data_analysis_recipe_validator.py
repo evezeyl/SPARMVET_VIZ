@@ -202,7 +202,7 @@ def test_an_unknown_theme_is_refused_with_ps05(tmp_path):
 
 def test_the_gate_and_the_gallery_use_the_same_catalogues():
     from app.modules import gallery_examples
-    from app.modules.data_analysis_recipe_validator import checker_catalogs
+    from app.shared.catalogues import checker_catalogs
     assert gallery_examples.checker_catalogs is checker_catalogs
     assert set(checker_catalogs()) >= {"actions", "components", "component_arguments", "themes"}
 

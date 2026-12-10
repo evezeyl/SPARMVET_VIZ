@@ -1,10 +1,10 @@
 """The checker's catalogues carry what each plot component is to plotnine, and a wrong argument says it (ADR-106 V1).
 
 # @deps
-# consumes: app/modules/data_analysis_recipe_validator.py (checker_catalogs), libs/utils/src/utils/recipe_check.py
+# consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_check.py
 # @end_deps
 """
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import check_recipe
 
 

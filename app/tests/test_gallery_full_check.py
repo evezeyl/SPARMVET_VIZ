@@ -12,7 +12,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from app.modules.gallery_examples import check_gallery, rebuild_gallery_index
 
 ROOT = Path(__file__).resolve().parents[2]

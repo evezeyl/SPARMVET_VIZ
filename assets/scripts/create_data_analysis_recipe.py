@@ -36,7 +36,7 @@ Examples (from the project root):
 
 # @deps
 # provides: script:create_data_analysis_recipe
-# consumes: app/modules/data_analysis_recipe_validator.py (checker_catalogs), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_plot, Include, write_recipe, write_fragment), libs/utils/src/utils/recipe_check.py (check_recipe), libs/utils/src/utils/polars_types.py (text_dtype_names)
+# consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_plot, Include, write_recipe, write_fragment), libs/utils/src/utils/recipe_check.py (check_recipe), libs/utils/src/utils/polars_types.py (text_dtype_names)
 # consumed_by: app/tests/test_writers_emit_format_one.py
 # doc: .claude/design/recipe_format_spec.md (sections 4, 7), .claude/rules/rules_asset_scripts.md, docs/appendix/running_helper_scripts.qmd
 # @end_deps
@@ -206,7 +206,7 @@ def checker_catalogs() -> dict:
     """The catalogs of actions and plot components of the app. `app` is found only from the project root with PYTHONPATH=.,
     so it is imported here and not at the top: `--help` works without it, and a run without it says what to type."""
     try:
-        from app.modules.data_analysis_recipe_validator import checker_catalogs as app_catalogs
+        from app.shared.catalogues import checker_catalogs as app_catalogs
     except ModuleNotFoundError as error:
         if error.name != "app":
             raise

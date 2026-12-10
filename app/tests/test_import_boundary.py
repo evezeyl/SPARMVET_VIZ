@@ -48,7 +48,6 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "blueprint_arch.schema_registry", "S7, entry gone in S21"),
     ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
     ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
-    ("app/modules/help_registry.py", "blueprint_arch.schema_registry", "S7"),
     ("app/handlers/export_handlers.py", "blueprint_arch.data_analysis_recipe_navigator", "S21a"),
 )
 

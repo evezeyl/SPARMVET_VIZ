@@ -34,7 +34,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from app.modules import timestamps
+from utils import timestamps
 
 try:                                    # an advisory lock is how two sessions of one app add to one file safely; where the OS has none the add still goes (one writer at a time in practice)
     import fcntl
@@ -83,10 +83,6 @@ def delete_for_session(folder: Path, session_id: str) -> bool:
 def delete_notice(session_id: str) -> str:
     """The sentence a session's deletion adds to its confirmation (D-0683; PROVISIONAL words)."""
     return "The audit log of this session is deleted with it. Exports already made keep their own copy of the log."
-
-
-def _now() -> str:
-    return timestamps.now_iso()
 
 
 def _canonical(record: Mapping[str, Any]) -> str:
@@ -170,7 +166,7 @@ class AuditLog:
                         raise AuditLogError(f"The last line of the audit log is not a record ({error}); no record is added to a log that was cut or edited.") from error
                     if _hash_of(last) != last.get("hash"):
                         raise AuditLogError("The last record of the audit log does not match its hash; no record is added to a log that was changed.")
-                record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or _now(), "event": event, **fields, "prev": last.get("hash", "")}
+                record: Dict[str, Any] = {"seq": int(last.get("seq", 0)) + 1, "time": when or timestamps.now_iso(), "event": event, **fields, "prev": last.get("hash", "")}
                 record["hash"] = _hash_of(record)
                 handle.write((_canonical(record) + "\n").encode("utf-8"))
                 handle.flush()

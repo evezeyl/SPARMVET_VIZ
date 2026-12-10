@@ -23,7 +23,8 @@ from utils.recipe_graph import build_graph
 
 import transformer.actions  # noqa: F401  (registers the actions)
 import viz_factory.viz_factory  # noqa: F401  (registers the plot components)
-from app.modules.data_analysis_recipe_validator import checker_catalogs, validate_data_analysis_recipe, validate_data_analysis_recipe_data
+from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
+from app.shared.catalogues import checker_catalogs
 from app.modules.orchestrator import DataOrchestrator
 from blueprint_arch.data_analysis_recipe_navigator import generate_branch_plan
 from blueprint_arch.new_recipe import new_recipe_draft

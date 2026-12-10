@@ -27,7 +27,7 @@
 | `app/handlers/gallery_handlers.py` | Gallery Shiny wiring (ADR-037/045/093) | Reactive hooks → Gallery UI | `_update_gallery_options`, `gallery_preview_img`, `gallery_md_content` |
 | `app/handlers/ingestion_handlers.py` | Ingestion & app features Shiny wiring (ADR-045) | Reactive hooks → Ingest/App features | `handle_ingest`, `update_app_features_context` |
 | `app/modules/orchestrator.py` | Tier 1 Ingestion & Assembly Bridge | Data analysis recipe + Data → Parquet | `DataOrchestrator (orchestrator.py)` |
-| `app/modules/engine_registry.py` | The one place that imports the engine entry files; chooses the library by the data analysis recipe's `data_engine` / `plot_engine` (D-0219, D-0247) | Recipe value → engine entry (`ENTRY`) | `REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`, `engine_tables` |
+| `app/shared/engines.py` | The one place that imports the engine entry files; chooses the library by the data analysis recipe's `data_engine` / `plot_engine` (D-0219, D-0247) | Recipe value → engine entry (`ENTRY`) | `REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`, `engine_tables` |
 | `libs/utils/src/utils/table_keys.py` | Keys of the stored tables, one key per table, a series of labelled parts (ADR-089, ADR-101; the engine of a tier is an argument of that tier's key, the plot engine is in no table key, cache version 6, D-0240) | Resolved data analysis recipe + data → `tier1_key`, `tier2_key` | `tier1_key`, `tier2_key`, `collection_tier2_key`, `ENGINE_CACHE_VERSION` |
 | `libs/ingestion/src/ingestion/ingestor.py` | Reads sources, early validation | File → LazyFrame | `DataIngestor (ingestor.py)`, `scan_csv` |
 | `libs/transformer/src/transformer/data_wrangler.py` | Layer 1 execution (Atomic) | Dataset → LazyFrame | `DataWrangler`, `@register_action` |
@@ -293,7 +293,7 @@ All user-facing notifications (audit operations, import, export, session) must u
 
 **Usage in a new handler:**
 ```python
-from app.handlers.notification_utils import make_notifier
+from app.shared.notices import make_notifier
 
 def define_my_server(input, output, session, *, ..., notification_log=None):
     _notify = make_notifier(notification_log)
@@ -493,7 +493,7 @@ bootloader.get_palettes()          # → {name: [hex, ...]} — never empty
 
 ```python
 # app/src/server.py — the only place that is given the palettes; the plot engine dispatcher builds the VizFactory
-# of the engine `python-plotnine` once, with them (app/modules/engine_registry.py, D-0247)
+# of the engine `python-plotnine` once, with them (app/shared/engines.py, D-0247)
 PlotEngines(palette_registry=bootloader.get_palettes())
 ```
 

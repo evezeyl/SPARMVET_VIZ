@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules import notification_utils
-from app.modules.result_lines import PANELS, Scope, all_result_ids, combine, panel_ids, result_id, scope_change
+from app.shared import notices
+from app.shared.notices import PANELS, Scope, all_result_ids, combine, panel_ids, result_id, scope_change
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -87,12 +87,12 @@ def test_combine_of_nothing_is_no_line():
 @pytest.fixture
 def shown(monkeypatch):
     calls = []
-    monkeypatch.setattr(notification_utils.ui, "notification_show", lambda msg, **kw: calls.append((msg, kw)))
+    monkeypatch.setattr(notices.ui, "notification_show", lambda msg, **kw: calls.append((msg, kw)))
     return calls
 
 
 def test_a_panel_notifier_always_uses_the_id_of_its_panel(shown):
-    notify = notification_utils.make_notifier(None, "export")
+    notify = notices.make_notifier(None, "export")
     notify("one")
     notify("two", type="warning", duration=9)
     assert [kw["id"] for _, kw in shown] == ["spv-result-export"] * 2      # the second REPLACES the first on the screen (M3)
@@ -100,12 +100,12 @@ def test_a_panel_notifier_always_uses_the_id_of_its_panel(shown):
 
 
 def test_a_notifier_without_a_panel_is_a_plain_notification(shown):
-    notification_utils.make_notifier(None)("plain")
+    notices.make_notifier(None)("plain")
     assert "id" not in shown[0][1]
 
 
 def test_what_one_action_says_is_shown_once_when_it_ends(shown):
-    notify = notification_utils.make_notifier(None, "session")
+    notify = notices.make_notifier(None, "session")
     with notify.action():
         notify("data loaded", type="message", duration=8)
         notify("restored", type="warning", duration=12)
@@ -114,14 +114,14 @@ def test_what_one_action_says_is_shown_once_when_it_ends(shown):
 
 
 def test_an_action_that_says_one_thing_shows_that_thing_as_it_is(shown):
-    notify = notification_utils.make_notifier(None, "session")
+    notify = notices.make_notifier(None, "session")
     with notify.action():
         notify("only", type="message", duration=4)
     assert shown[0][0] == "only"
 
 
 def test_an_action_that_ends_by_an_error_still_shows_its_line_and_the_error_goes_on(shown):
-    notify = notification_utils.make_notifier(None, "session")
+    notify = notices.make_notifier(None, "session")
     with pytest.raises(RuntimeError):
         with notify.action():
             notify("before the error", type="message")
@@ -130,7 +130,7 @@ def test_an_action_that_ends_by_an_error_still_shows_its_line_and_the_error_goes
 
 
 def test_an_action_with_no_message_shows_nothing_and_a_nested_action_shows_once_at_the_end(shown):
-    notify = notification_utils.make_notifier(None, "session")
+    notify = notices.make_notifier(None, "session")
     with notify.action():
         pass
     assert shown == []
@@ -143,7 +143,7 @@ def test_an_action_with_no_message_shows_nothing_and_a_nested_action_shows_once_
 
 
 def test_the_decorator_makes_a_whole_function_one_action(shown):
-    notify = notification_utils.make_notifier(None, "data_import")
+    notify = notices.make_notifier(None, "data_import")
 
     @notify.as_one_result
     def finish(x):
@@ -160,7 +160,7 @@ def test_every_message_is_still_kept_in_the_alerts_log_one_by_one(shown):
         def get(self): return self.v
         def set(self, v): self.v = v
     log = Log()
-    notify = notification_utils.make_notifier(log, "export")
+    notify = notices.make_notifier(log, "export")
     with notify.action():
         notify("a")
         notify("b")

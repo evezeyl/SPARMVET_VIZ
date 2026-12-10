@@ -67,7 +67,7 @@ class _Panel:
         monkeypatch.setattr(export_handlers.reactive, "event", lambda *a, **k: (lambda fn: fn))
         monkeypatch.setattr(export_handlers.render, "download", lambda **k: (lambda fn: fn))
         monkeypatch.setattr(export_handlers.render, "ui", lambda fn: fn)
-        monkeypatch.setattr("app.modules.notification_utils.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
+        monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
         from app.tests.test_export_download_path import _Bootloader
         from app.tests.test_cache_chain import World
         world = World(tmp_path)

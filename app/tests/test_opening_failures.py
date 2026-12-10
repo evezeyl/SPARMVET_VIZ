@@ -2,7 +2,7 @@
 
 The opening reports as problems only what the recipe or its data is at fault for, and refuses no recipe for it (D-0766). A full disk, a folder that cannot be written, no memory, or a failure the app does not know
 is not the recipe's: the opening stops, says so in plain words, refuses nothing (for any session), and the recipe opens when it is tried again after the machine is
-right. The list of the error types that are the recipe's is in ONE place: `build_failure.RECIPE_FAULT_TYPES` (PROVISIONAL), the machine's in `MACHINE_ERRNOS`.
+right. The list of the error types that are the recipe's is in ONE place: `app.shared.failure_kind.RECIPE_FAULT_TYPES` (PROVISIONAL), the machine's in `MACHINE_ERRNOS`.
 
 What is proved, headless on a real world (`Tier3World`) and, for the handler, on the REAL `Bootloader`:
 - `failure_kind` says MACHINE for no memory, for an operating-system error of a disk (no space, no right, read-only), also when it is the cause of the engine's own error, and
@@ -34,11 +34,10 @@ from shiny import reactive
 
 import app.handlers.opening_handlers as handlers
 from app.handlers.opening_handlers import ProvenDrawings, define_server
-from app.modules import build_failure
 from utils import build_failure as utils_build_failure
-from app.modules.build_failure import MACHINE, RECIPE, UNKNOWN, failure_kind
+from app.shared.failure_kind import MACHINE, RECIPE, RECIPE_FAULT_TYPES, UNKNOWN, failure_kind
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.engine_registry import PlotEngines
+from app.shared.engines import PlotEngines
 from app.modules.opening_build import draw_plot_proof, opening_signature, run_opening
 from app.tests.test_opening_handler import FakeProgress, Opening, real_opening, gate  # noqa: F401  (the fixture too)
 from app.tests.test_tier3_reader import KEEP_FROM_2, Tier3World
@@ -105,13 +104,13 @@ def test_the_machine_is_found_under_the_engines_own_error():
     with pytest.raises(TransformationError, match="The tier 2 of the table 'C' cannot be built") as raised:
         the_engine_wraps_the_disk_error()
     wrapped = raised.value
-    assert isinstance(wrapped, build_failure.RECIPE_FAULT_TYPES), "on its own that error says the recipe"
+    assert isinstance(wrapped, RECIPE_FAULT_TYPES), "on its own that error says the recipe"
     assert failure_kind(wrapped) == MACHINE, "but its cause is the disk"
 
 
 def test_the_list_of_the_recipe_fault_types_is_one_tuple_and_names_the_engines_and_checkers_errors():
     from utils.errors import SPARMVET_Error
-    assert SPARMVET_Error in build_failure.RECIPE_FAULT_TYPES and pl.exceptions.PolarsError in build_failure.RECIPE_FAULT_TYPES
+    assert SPARMVET_Error in RECIPE_FAULT_TYPES and pl.exceptions.PolarsError in RECIPE_FAULT_TYPES
     assert errno.ENOSPC in utils_build_failure.MACHINE_ERRNOS and errno.ENOENT not in utils_build_failure.MACHINE_ERRNOS
 
 

@@ -8,18 +8,19 @@ refused with the words of D-0239 ("no library for this engine in this app", and 
 no engine at all is refused too. No path falls back to the engine that exists because it is the only one (D-0050).
 
 The libraries do not import each other: this module imports the entry file of each (`engine_python_polars.py`,
-`engine_python_plotnine.py`) and nothing else of the engines, and builds what the checker needs to know about each name
-(`engine_tables`). The names of the engines are in `utils.engines`, one table for everyone.
+`engine_python_plotnine.py`) and nothing else of the engines. What the checker needs to know about the engine of each action
+and component is in `app/shared/catalogues.py` (`engine_tables`). The names of the engines are in `utils.engines`, one table for
+everyone. Shared by HOME and BLUEPRINT (D-1137): it imports no HOME module (`app/tests/test_import_boundary.py`, rule 2).
 
-Consumed by: `app/modules/orchestrator.py`, `app/modules/data_analysis_recipe_validator.py` (the checker's catalogues),
-`app/src/server.py`, `app/modules/gallery_examples.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`.
+Consumed by: `app/modules/orchestrator.py`, `app/src/server.py`, `app/modules/gallery_examples.py`, `assets/scripts/golden_baseline.py`,
+`assets/scripts/recipe_pictures.py`.
 If deleted: no tier is run and no plot is drawn by the app.
 
 # @deps
-# provides: constant:REGISTRY, function:data_entry, function:plot_entry, function:engine_tables, class:PlotEngines (render, record_of: what the export records of a drawn plot)
-# consumes: libs/utils/src/utils/engines.py, libs/utils/src/utils/errors.py, libs/transformer/src/transformer/engine_python_polars.py, libs/viz_factory/src/viz_factory/engine_python_plotnine.py, libs/transformer/src/transformer/actions/base.py (ACTION_ENGINES), libs/viz_factory/src/viz_factory/registry.py (COMPONENT_ENGINES)
-# consumed_by: app/modules/orchestrator.py, app/handlers/export_handlers.py (PlotEngines.record_of, passed in), app/modules/data_analysis_recipe_validator.py, app/modules/gallery_examples.py, app/src/server.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/tests/test_engine_registry.py
-# doc: .claude/knowledge/decision_ledger.md (D-0219, D-0238, D-0239, D-0247, D-0050)
+# provides: constant:REGISTRY, function:data_entry, function:plot_entry, class:PlotEngines (render, record_of: what the export records of a drawn plot)
+# consumes: libs/utils/src/utils/engines.py, libs/utils/src/utils/errors.py, libs/transformer/src/transformer/engine_python_polars.py, libs/viz_factory/src/viz_factory/engine_python_plotnine.py
+# consumed_by: app/modules/orchestrator.py, app/handlers/export_handlers.py (PlotEngines.record_of, passed in), app/modules/gallery_examples.py, app/src/server.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/tests/test_engine_registry.py
+# doc: .claude/knowledge/decision_ledger.md (D-0219, D-0238, D-0239, D-0247, D-0050, D-1137)
 # @end_deps
 """
 from typing import Any, Dict, Optional
@@ -59,20 +60,6 @@ def plot_entry(entry: Any, recipe: Any, plot_id: str) -> PlotEngineEntry:
     if not isinstance(found, PlotEngineEntry):
         raise engines.engine_error("plot_engine", engine, where=f"Plot '{plot_id}'", error=VisualizationError)
     return found
-
-
-def engine_tables() -> dict:
-    """The engine of every registered action and plot component, for the checker (`action_engines`, `component_engines`).
-
-    Read from the registries of the libraries: each registering decorator stores the field `engine` (D-0238), so the checker
-    refuses a step under another engine's block by what the registry says, not by the prefix of a name.
-    """
-    import transformer.actions  # noqa: F401  (importing it registers the actions)
-    import viz_factory  # noqa: F401  (importing it registers the plot components)
-    from transformer.actions.base import ACTION_ENGINES
-    from viz_factory.registry import COMPONENT_ENGINES
-
-    return {"action_engines": dict(ACTION_ENGINES), "component_engines": dict(COMPONENT_ENGINES)}
 
 
 class PlotEngines:

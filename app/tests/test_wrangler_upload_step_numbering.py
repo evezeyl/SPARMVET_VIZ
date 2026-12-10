@@ -9,7 +9,8 @@ import re
 import polars as pl
 import pytest
 
-from app.modules.data_analysis_recipe_validator import checker_catalogs, uploaded_recipe_report
+from app.modules.data_analysis_recipe_validator import uploaded_recipe_report
+from app.shared.catalogues import checker_catalogs
 from transformer.data_wrangler import DataWrangler
 from utils import action_names
 from utils.recipe_check import check_recipe

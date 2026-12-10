@@ -25,7 +25,7 @@ from __future__ import annotations
 
 # @deps
 # provides: class:SessionFile, constant:DATA_FOLDER, constant:INTAKE_FOLDER_KEY, function:sha256_of, function:copy_rel, function:path_in, function:write_once, function:put, function:take_into_session, function:session_intake, function:session_files_of_register, function:stored_data_problem, function:copies_of_register, function:data_copies, function:prune_intake, function:remove_intake, function:clean_intake, function:process_start, function:intake_owner_prefix, function:intake_owner_alive, constant:SESSIONS_README_TEXT
-# consumes: app/modules/session_register.py (current_metadata, file_words), app/modules/error_notice.py (notice)
+# consumes: app/modules/session_register.py (current_metadata, file_words), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/modules/data_import_check.py, app/modules/data_import_session.py, app/modules/session_manager.py, app/modules/recipe_copy.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/src/bootloader.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_register.md#5, .claude/design/session_workspace.md (W4a), .claude/knowledge/decision_ledger.md (D-1034, D-1036, D-0720, D-0744)
 # @end_deps
@@ -273,7 +273,7 @@ def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: 
     Restore; never at every read): a copy that is gone (deleted by hand) or whose content is no longer the hash recorded when it was copied in. The file is named by its original name and
     date first, the short hash after (D-0724). PROVISIONAL wording."""
     from app.modules import session_register as sr
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     try:
         mapping = session_files_of_register(register, session_dir, metadata_version)
     except ValueError as exc:

@@ -29,7 +29,7 @@ from typing import Callable, Mapping
 
 from app.modules import app_versions as av
 from utils.table_keys import batch_hash_of
-from app.modules.timestamps import now_iso as _now_iso, sort_key
+from utils.timestamps import now_iso, sort_key
 from utils.id_completion import METADATA_ID
 
 # The format number of a session file (the register and the saves). Every writer writes it and every reader compares it (D-0312): a file with no number, a lower or a higher one is
@@ -85,10 +85,6 @@ def session_format_problem(data, where: str) -> str | None:
     if isinstance(version, int) and not isinstance(version, bool) and version > SESSION_FORMAT_VERSION:
         return f"{where} was saved by a newer version of the app and cannot be opened. Delete it and start a new session."
     return f"{where} was saved by an older version of the app and cannot be opened. Delete it and start a new session."
-
-
-def now_iso() -> str:
-    return _now_iso()
 
 
 def new_session_id(now: datetime | None = None) -> str:

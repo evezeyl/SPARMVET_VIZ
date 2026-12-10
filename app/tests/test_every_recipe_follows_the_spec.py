@@ -22,8 +22,8 @@ import pytest
 import yaml
 
 import transformer.actions  # noqa: F401  (loads the registry the checker reads)
-from app.modules.data_analysis_recipe_validator import (checker_catalogs, checker_problems, find_data_analysis_recipes,
-                                                         validate_data_analysis_recipe, validate_data_analysis_recipe_data)
+from app.modules.data_analysis_recipe_validator import (checker_problems, find_data_analysis_recipes, validate_data_analysis_recipe, validate_data_analysis_recipe_data)
+from app.shared.catalogues import checker_catalogs
 from app.modules.gallery_examples import check_gallery
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph

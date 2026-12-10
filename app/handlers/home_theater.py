@@ -58,7 +58,7 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
-from app.modules.error_notice import notice
+from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
@@ -245,7 +245,7 @@ def define_server(input, output, session, *,
         The recipe HOME shows in this session; the opening writes the recipe it opens, so the gate follower can name it when it is refused on the first screen.
     """
 
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
     _notify_data_changed = make_notifier(notification_log, "data_import", "changed")      # a consequence of a Data Import (or of a change outside the app): a part of that panel's result
 
@@ -3367,7 +3367,7 @@ def define_server(input, output, session, *,
             home_state=home_state,
         )
     # The result lines of the panels (idle -> action -> ONE result -> idle): one effect removes them when the recipe or the mode changes, and raises `areas_epoch` for the result areas
-    # that stay on the page (`app/modules/result_lines.py`)
+    # that stay on the page (`app/shared/notices.py`)
     result_areas_epoch = reactive.Value(0)
     define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, home_state=home_state, areas_epoch=result_areas_epoch)
     define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))

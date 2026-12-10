@@ -64,7 +64,7 @@ from app.modules.audit_places import audit_copy_for, nodes_signature, place_word
 from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
-from app.modules.timestamps import now_iso as _now_iso
+from utils.timestamps import now_iso
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
@@ -139,11 +139,6 @@ def _plain(text: str) -> str:
 def new_token() -> str:
     """A short name for one session's trial folder."""
     return uuid.uuid4().hex[:12]
-
-
-def now_iso() -> str:
-    """The time stamp of a step: the one form of the app (`app/modules/timestamps.py`: ISO 8601, local, with the offset)."""
-    return _now_iso()
 
 
 def with_applied_at(nodes: Iterable[dict], when: Optional[str] = None) -> List[dict]:

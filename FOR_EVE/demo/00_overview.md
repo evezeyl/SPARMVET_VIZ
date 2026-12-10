@@ -107,15 +107,15 @@ Source: architect review, section A (claim check, file references as the reviewe
 | Item | Status | Where (file, line) |
 |---|---|---|
 | Layered libraries, one utility library, separation of roles | Done | `.claude/rules/rules_runtime_environment.md` section 4; `libs/` (8 libraries) |
-| Engine named in the recipe, wrappers per engine | Done | `libs/transformer` and `libs/viz_factory`; `engines.py:45` (ENGINE_TABLE); `engine_registry.py`; checker EN02 in `recipe_check.py` |
-| Engine part of the cache keys | Done | `app/modules/cache_keys.py` (header); plot engine is in no table key (D-0240) |
+| Engine named in the recipe, wrappers per engine | Done | `libs/transformer` and `libs/viz_factory`; `engines.py:45` (ENGINE_TABLE); `app/shared/engines.py`; checker EN02 in `recipe_check.py` |
+| Engine part of the cache keys | Done | `libs/utils/src/utils/table_keys.py` (header); plot engine is in no table key (D-0240) |
 | Code split by engine | Partly: a record, not a move | `libs/utils/src/utils/engine_boundary.py`; `.claude/design/engine_boundary_map.md` (92 places; the moves are not decided) |
 | R (ggplot2), dplyr, maps, time series, alluvial plots | Planned | Two engine rows only; `.claude/design/maps_advanced_geo.md` (design) |
 | Deployments and app features | Done | `config/deployment/` (4-level resolution); `config/app_features/*.yaml` (8 files) |
 | Branding (logo, colours, CSS) | Done | `config/deployment/` template (branding block); `app/src/ui.py` |
 | Recipe states what a missing id means | Done for ids; not for every value | `.claude/rules/rules_data_analysis_recipe_structure.md` section 13 (completion block); `recipe_spec.yaml:24` (`null_values`, `strip` required per table) |
 | Refusals, join guidance, lineage warnings | Partly: anti, right, full and cross joins are not followed in the lineage yet | `app/modules/recipe_check.py`; `libs/utils/src/utils/step_effects.py:30-31` (D-0452) |
-| Hash chain of cache keys | Done | `app/modules/cache_keys.py`; ADR-089, ADR-101 |
+| Hash chain of cache keys | Done | `libs/utils/src/utils/table_keys.py`; ADR-089, ADR-101 |
 | Prevention of changes and data corruption | Partly: a table is served only under its key. The upload hash is taken once, not checked at each read | `.claude/design/session_register.md` (decision 5, D-0744); `.claude/design/home_guardrails.md` section 1. Not tamper-proof (no signature) |
 | Audit export; original recipe never changed | Partly: audit recipe built. The original beside it and an audit log are not built | `app/modules/audit_copy.py`; `.claude/rules/ui_implementation_contract.md` section 7.2 rule 10 |
 | Sessions, unfinished work | Partly: register, save and restore built. Not built: recipe snapshot, metadata update, per-session id log | `.claude/design/session_register.md`; ghost save is off in the qa app features (`current_limits.md`) |

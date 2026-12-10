@@ -245,7 +245,7 @@ def test_an_unknown_kind_is_added_to_the_list_so_that_the_list_is_true():
 # ----------------------------------------------------------------------------------------------------------------------------- one list, one behaviour
 
 def engine_join_kinds():
-    from app.modules.data_analysis_recipe_validator import checker_catalogs      # the registry is read by the app layer; libs/utils must not import the transformer
+    from app.shared.catalogues import checker_catalogs      # the registry is read by the app layer; libs/utils must not import the transformer
     return list(checker_catalogs()["actions"][action_names.JOIN]["params"]["how"]["options"])
 
 

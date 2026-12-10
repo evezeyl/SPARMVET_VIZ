@@ -12,7 +12,7 @@ import polars as pl
 import pytest
 
 import transformer.actions  # noqa: F401
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from app.tests.tiny_recipe import tiny_recipe
 from transformer.data_assembler import DataAssembler
 from utils.errors import TransformationError

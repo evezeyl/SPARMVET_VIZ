@@ -21,7 +21,7 @@ import yaml
 
 import transformer.actions  # noqa: F401  (loads the registry)
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import list_data
 from utils.recipe_loader import check_recipe_file
