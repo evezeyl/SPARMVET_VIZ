@@ -18,15 +18,64 @@ No open item in section 1.
 
 ## 2. Recipe for the demo
 
-About the demo recipe or the demo data.
+About the recipe spec and the deployment lists. Items 120 to 123 come from the review of 2026-12-10 (tasks.md, "Order (2026-12-10)").
 
-No open item today.
+**120. A rule for the number of rows of a table (RECIPE-ROW-COUNT-ASSERT). (Answer this first.)**
+- What is chosen: whether a recipe may state how many rows a table must have, and what happens when it has another number.
+- Why it matters: an information table with exactly one row, joined on a key that repeats, doubles every row; a cross join with an empty table empties it. Nothing warns today (`.claude/design/current_limits.md` line 42; tasks.md, RECIPE-ROW-COUNT-ASSERT).
+- Options: a. a rule on the table in the recipe ("exactly N rows" or "at most N"), checked at load and at upload, with a plain refusal; b. a visible step that fails the build with a plain message; c. only the preparation script checks.
+- Recommendation: none is written in the task. To be formulated before Eve answers.
+- Decisions: D-0033 (unknown keys are refused, so this changes the spec: her decision), D-0706. Blocks: silent wrong tables in the deployment.
+
+**121. The same plot id in two recipes (PLOT-ID-RULE-CONFLICT).**
+- What is chosen: the wording of the rule for plot ids. Either per recipe (D-0771, decided 2026-11-29), or once for the whole folder as section 8 of `rules_data_analysis_recipe_structure.md` and check X5 say today.
+- Why it matters: the stored files and the sessions carry the recipe id, so two recipes may share a plot id without mixing. The check X5 still refuses it (`libs/utils/src/utils/recipe_check.py:1404`); only the Gallery manager runs it.
+- Options: a. follow D-0771 (per recipe; the code and the rule text change); b. keep the folder-wide rule and undo D-0771 for plots.
+- Recommendation: a, the decided rule; Eve confirms only the wording (task text).
+- Decisions: D-0771 (replaces D-0534). Task PLOT-ID-RULE-CONFLICT.
+
+**122. An isolate table for the cgMLST pairs (CGMLST-ISOLATE-TABLE).**
+- What is chosen: whether the cgMLST pair table gets an isolate table (one row per isolate). The pair table would then be joined on isolate1 and isolate2, and a removal would reach both columns.
+- Why it matters: today the pair table has no entity id on purpose, because an id key on a table with two id columns gives incorrect results (D-1063 confirms D-0702; `current_limits.md` line 27).
+- Options: a. build the isolate table (the panel in `tmpAI/panel/cgmlst_entity_id/`: scientist and architect agree on it); b. keep option 1 (no entity id on the pair table).
+- Recommendation: a, as the panel's agreed view (task text). Eve says yes or no.
+- Decisions: D-1063, D-0702. Task CGMLST-ISOLATE-TABLE.
+
+**123. Which test-only recipes a deployment lists (LISTED-RECIPES-OPEN).**
+- What is chosen: (a) whether `config/deployment/local/local.yaml` keeps no list (about 30 tests open test-only recipes through it); (b) a positive list (a recipe is shown only when listed) or an exclusion list (a recipe she adds is hidden until it is listed); (c) whether web-demo, demo-vetinst and the other deployments still offer the test-only recipes, or are restricted.
+- Why it matters: the demo deployment already has a list (D-0872, key `listed_data_analysis_recipes`); the others show the test-only recipes.
+- Options: as in (a) to (c).
+- Recommendation: none is written in the task. To be formulated.
+- Decisions: D-0872. Blocks nothing.
 
 ## 3. HOME, not blocking
 
 About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
 
 Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too. Items 73 and 74 are answered too (2026-12-03: D-1043 to D-1045).
+
+Reviewed 2026-12-10: items 124 to 126 added (from tasks.md "Needs Eve's word before build", review of the deferred items).
+
+**124. The colours and symbols of the lineage map (LINEAGE-LEGEND-1).**
+- What is chosen: whether the colour meaning and the symbols of the map in "Path of the data" stay as built. Built now (`ui_implementation_contract.md` section 2, D-0916, D-0925): grey = can be viewed but not edited; teal = editable place; red = lineage not yet followable; black = chosen; amber = built from the choice; `*` = holds an audit step; square = table; circle = figure.
+- Why it matters: D-0862 says the colours show meaning and risk, not tiers; the review of the meaning waits for her.
+- Options: a. keep as built; b. change what D-0862 asks (the changes to be formulated).
+- Recommendation: none is written in the task. To be formulated.
+- Decisions: D-0862, D-0854, D-0916, D-0925, D-0926.
+
+**125. Session limits: a warning or a refusal above 20 sessions (SESSION-GROWTH-LIMITS-CONFIG).**
+- What is chosen: whether going over the limits (10 GB on disk in total and 20 sessions, both settable in the deployment file) is a warning or a refusal.
+- Why it matters: a refusal stops the user from working; a warning deletes nothing (D-0722).
+- Options: a. a warning (as built; the agent's reading); b. a refusal above 20 sessions.
+- Recommendation: a (the agent's reading in the task; Eve confirms).
+- Decisions: D-0994, D-0997, D-0722, D-1015.
+
+**126. A tag on an earlier session whose data was changed by hand (HOME-TAG-EARLIER-SESSION-1).**
+- What is chosen: the tag shown on an earlier session when its data file was changed by hand. Eve chose that the earlier session stays untouched (D-0825).
+- Why it matters: the user can see that a session no longer matches its data.
+- Options: to be formulated (the task holds none). Still deferred: see "Deferred after 2 - DEMO".
+- Recommendation: none is written in the task.
+- Decisions: D-0825, D-0826 (Q-034).
 
 ## 4. GALLERY, not blocking
 
@@ -40,12 +89,21 @@ Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 an
 
 About the GALLERY user space: the Gallery texts, the info fields, the pictures.
 
-No open question in this section today. Item 39 is answered (2026-12-02); see the answered index.
+Item 39 is answered (2026-12-02); see the answered index.
+
+**127. The Gallery texts that changed (GALLERY-TEXTS-SHOW-EVE).**
+- What is chosen: Eve reads the Gallery texts that changed; the coordinator shows them to her. The task set this for Monday 2026-12-07; the demo is past.
+- Why it matters: the texts are hers to accept before they go on; each changed picture is also shown to her first (D-0892).
+- Options: a. review now; b. later, in a batch.
+- Recommendation: none is written in the task. To be formulated.
+- Decisions: D-0933, D-1046, D-0892.
 
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. No open question today. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`. Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
+About the BLUEPRINT user space. No numbered open question today. BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+
+Q-026 (Blueprint lists only the recipes of the app folder): the question text is NOT FOUND in the working tree (checked 2026-12-10, review section A row 3). Its ledger lines are D-0394 and D-1134; no task holds it. To be formulated with Eve. Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
 
 ## 6. TEST_LAB
 
@@ -63,6 +121,47 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
   b. Keep them.
 - Recommendation: a.
 - Decisions: D-1162, D-1159, D-1160, ADR-084 section 6 ("bake in" a fix into the recipe: reconsidered by option a).
+
+The four questions below come from the TEST_LAB data-matching study, round 3 (`tmpAI/panel/testlab_study/round3/data_matching_study.md`, section 4, and the review `round3/review_sonnet.md`). Each gives the study's recommendation; Eve decides.
+
+**115. Trimming the ends of every cell, not only the ids (in the corrected copy only).**
+- What is chosen: whether spaces at the start and end are removed from every cell of a table, or from the ids only, in the corrected copy that TEST_LAB writes. HOME keeps the recipe's `strip` and never changes an id.
+- Why it matters: with trimming off, `S1` and `S1 ` (a space at the end) are two samples; a field `Norway ` is a different value from `Norway` in a filter.
+- Options: a. every cell, ends only; inner spaces are never collapsed automatically; b. the ids only (D-0707: "where the recipe maker asks").
+- Recommendation (study, question 1): a.
+- Decisions: D-0707, D-0996 (trimming of ids stays the recipe's strip), D-1161, D-1160.
+
+**116. Unicode forms: NFC automatically, never NFKC.**
+- What is chosen: the fixed list of invisible characters is removed and the Unicode form NFC is applied automatically; NFKC is never applied.
+- Why it matters: `Café` written with a combining accent is a second sample beside `Café` (two ids, no warning today). NFKC would also change `²` to `2` and full-width digits, which changes meaning.
+- Options: a. NFC automatically, never NFKC; b. no automatic form change (the user decides each case).
+- Recommendation (study, question 2): a. The study's tests keep `²` and full-width digits unchanged.
+- Decisions: D-1161, D-1164 (UTF-8 for all written files).
+
+**117. HOME's warning on capitals and invisible look-alikes.**
+- What is chosen: whether HOME's warning about two ids that look the same covers capitals only (D-0951), or also the invisible look-alikes (a zero-width space, a byte-order mark, a non-breaking space when `strip` is off). The same function serves the set check of TEST_LAB.
+- Why it matters: `S010` in the metadata and `s010` in an AMR file are two samples in HOME today, and nothing warns; `S1` with an invisible space is also a second id with no warning.
+- Options: a. capitals only (D-0951); b. capitals and invisible look-alikes. HOME only warns in both cases and never changes an id (D-0996).
+- Recommendation (study, question 3): b. The other levels stay in TEST_LAB.
+- Decisions: D-0951, D-0996, D-1161. Task ID-LOOKALIKE-WARN-1.
+
+**118. When the corrected copy may be written.**
+- What is chosen: whether TEST_LAB writes the corrected copy when the user chose "keep separate" for a group, even if the groups were not merged. Every group must be decided before any copy is written.
+- Why it matters: a user who decides that two ids are different must still get a copy, but a copy must never be written while a group is open.
+- Options: a. only when the groups are merged; b. when every group is decided, "keep separate" counting as a decision.
+- Recommendation (study, section 2, option B, "recommended"): b.
+- Decisions: D-1161, D-1160, D-0951.
+
+**119. A replay of the same files reuses the choices already made.**
+- What is chosen: when the same files come back with the same choices, the copies are byte-identical; when a file has changed, the earlier choices apply only to the exact values listed, and only new groups are asked about.
+- Why it matters: a user who re-sends a corrected file should not answer the same questions again, and should be told when the input changed (the sha256 is compared).
+- Options: a. reuse the choices and ask only for new groups; b. ask every time.
+- Recommendation (study, question 5): a.
+- Decisions: D-1161, D-1160.
+
+**Not in these questions.** The study's missing points go to the TEST_LAB design, not to Eve's questions now: a header edit breaks the recipe's `original_name`; a decimal-comma conversion changes values; repeats in data tables (not only the metadata); Excel input; a group spanning the metadata and a data table. The study's flags 2 (UTF-16 refusal) and 4 (line numbers of repeats) are bugs and are tasks UTF16-REFUSAL-MESSAGE-1 and ID-DUPLICATE-LINE-NUMBERS-1, not questions.
+
+Q-028 (TEST_LAB uses `sample_id` when the join key is empty; recommendation b): the question text is NOT FOUND in the working tree (checked 2026-12-10, review section A row 5). No task holds it; to be formulated with Eve.
 
 
 
@@ -82,33 +181,18 @@ They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in 
 
 One line each: what, the ledger number, the task or the place.
 
-- Item 65 (BLUEPRINT's sessions and draft recipes): back when BLUEPRINT is redesigned (D-1030, D-1025).
+Reviewed 2026-12-10 (demo past, D-1166): only what is still deferred stays here; active items are tasks in .claude/tasks/tasks.md.
 
-- BLUEPRINT and TEST_LAB are on hold until the BLUEPRINT design (D-0848, D-0846, D-0847). Q-026 (Blueprint lists only the recipes of the app folder; decide with the recipe-places study, D-0394), Q-027 (the button "Add plot wrangling", D-0305), Q-028 (Test Lab uses `sample_id` when the join key is empty; recommendation b).
-- Q-017 b, several chosen places shown: D-0804, D-0890 (HOME-CHOSEN-SEVERAL-1).
-- Q-017 l, short tag "= A + B + meta" for a joined table: D-0813 (HOME-JOIN-TAG-1).
-- Q-018 j, one sentence for values computed earlier in the tier: D-0820 (HOME-VALUE-SENTENCE-1).
-- Q-018 k, one sentence for a removal after head, sample or unique: D-0821 (HOME-REMOVAL-AFTER-HEAD-1).
-- Q-018 e follow-up: a full join followed by "remove from all" and the study of full joins: D-0844, D-0887, D-0897 (H-2, a study first; maybe after the demo).
-- Q-019, release versioning and a format number for export bundles: D-0824 (RELEASE-FORMAT-NUMBER-1).
-- Q-020, the taxonomy study and the axes: D-0830, D-0858 (GALLERY-AXES-STUDY-1).
-- Q-021, chart type words: D-0831 (GALLERY-CHART-TYPE-1).
-- Q-024, the index file for a read-only folder and its test: D-0834 (GALLERY-INDEX-FILE-TEST-1).
-- Q-034, the tag on an earlier session whose data was changed by hand: D-0826 (HOME-TAG-EARLIER-SESSION-1).
-- Every session restorable, a session on the recipe's own data: D-0836 (SESSION-DEFAULT-DATA-RESTORABLE-STUDY). Status 2026-12-03: its premise (a session on the recipe's own data, not copied) changes under D-1034, where every session holds its own copy of its data; to be re-read before it is built.
-- Q-044, HOME reopens the last session by itself after a reload: D-0849 (after the demo).
-- Source table read-only from the lineage: D-0842 (after the demo; built earlier if the work finishes earlier, D-0860).
-- Plots as a place that is not selectable yet: D-0853.
-- A legend in "Path of the data": D-0854 (the legend itself is built, D-0916).
-- Better selecting and showing on the lineage map: D-0855; the Show buttons stay for the demo: D-0868.
-- Engine specificity and the Gallery engine choice: D-0856; BLUEPRINT engine specificity and its study: D-0857.
-- The colour meaning and symbols of the lineage map, reviewed after the demo: D-0862.
-- Virulence genes (Q-043 d): D-0797.
-- D-3 publishing the demo data: her fork first, then the Norwegian Veterinary Institute, public afterwards: D-0912.
-- D-4 contributing guide, issue templates and tests: D-0913.
-- Q-020 and Q-021 (Gallery axes and chart type words): D-0830, D-0831.
-- update to the current recipe, reconsider later: D-0958 (item 29; W3 has no update button; S7 has no update part).
-- Q-049 and D-0878: a column drop at the table, the wording of the chooser; the drop at T1 and T2 is built before the demo, the rest after.
+- Update of a session to the current recipe: D-0958, task SESSION-UPDATE-TO-TEMPLATE; deferred, Eve said "later".
+- Tag on an earlier session whose data was changed by hand: D-0826, D-0825, task HOME-TAG-EARLIER-SESSION-1; the tag is not decided (question 126).
+- Release versioning and a format number for export bundles: D-0824, task RELEASE-FORMAT-NUMBER-1; before the first release (RELEASE-READINESS, D-0964).
+- D-3, publishing the demo data: D-0912; Eve's own step (her fork first, then the Norwegian Veterinary Institute).
+- Engine refactor and the Gallery engine plan: D-0856, D-0964, task ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1; part of the renewal.
+- Maintenance panel of sessions (sortable list, multi-select delete): D-0944, task SESSION-REGISTER-S11; LATER, waits for S3 and S5.
+- Galaxy and IRIDA (23-C to 23-E, PIPELINE-PATHS-GALAXY, current_limits.md line 62): D-1048, D-0976; waits for the Galaxy study.
+- Other deferred tasks (tasks.md), reason as the review of 2026-12-10 gives it: THEME-BUILDER-PROPOSAL-1 (waits for Eve's yes, D-0256); DEFERRED-SHORT-KEYS-1 (only if needed, D-0242); STAT-FUNCTION-POLARS-WAY-LATER-1 and USER-FUNCTIONS-EVALUATION-LATER-1 (reopen on need, D-0275, D-0276); STAT-FUNCTION-NONFINITE-WARN-1 (waits with the text form, D-0261); CODE-DOCS-RETROSPECTIVE (pre-deployment sprint not begun); VIZ-GEOM-MAP-1 and GALLERY-MAP (architecture choice; Solution B study); GALLERY-FLOW (needs a design pass and an ADR); EXPORT-TUBEMAP (blocked by the stability of BLUEPRINT); UX-PLOTSTYLE-1 (too much for now); RECIPE-STEPS-TRIED (waits for her recipe draft path); DATA-PATHS-FULL-IN-EXPORT-AND-SESSION (her choice a, b or c); OTHER-PYTHON-PATHS-1 and CONTAINER-RECIPE-UPDATE-1 (D-0263; container deferred); RESEARCH-LIMS-1 (LIMS project); RECIPE-SWITCH-AUDIT-RECIPE (parked, D-0690); DECISION-HASH-REMOVE-1 (gate: the audit export texts, D-0025, D-0345); WHOLE-PICTURE-SOURCES-MOVE and LINEAGE-SCOPE-STUDY-MOVE (when the build they describe is merged, D-0691); DEPS-REVIEW-1 (no upgrade until more advanced, Eve 2026-11-05).
+
+Removed from this section 2026-12-10 (answered, done, superseded, or active; they live in tasks.md or in the answered index): BLUEPRINT's sessions (D-1030 now active under D-1166); the hold on BLUEPRINT and TEST_LAB (D-0846, D-0847, D-0848; superseded by D-1166); Q-026 and Q-028 (their texts are not in the working tree: see sections 5 and 6); Q-027 (answered by D-0305); Q-017 b and l, Q-018 j, k and e (active or studied, see tasks); Q-020 and Q-021 (done, D-0830 and D-0831 in merge 707a564a); Q-024 (active, GALLERY-INDEX-FILE-TEST-1); Q-044 (superseded by D-0950); the session default study (superseded by D-0966 and D-1034); the source table read-only, the plot place, the legend, the Show buttons (answered or done); the BLUEPRINT engine study (active); the colour meaning of the map (question 124); the virulence genes (done); D-4 (active: D-0913 says right after the demo); the column drop wording (T1 and T2 answered by D-0878; chooser wording active).
 
 ## Answered index
 
@@ -219,6 +303,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-11-28 and 2026-11-29: the hand-copied session folder refused (D-0742); "keep both" on an equal session import refused (D-0743); no hash of a stored file at every read (D-0744); a table with zero rows is valid (D-0745); both upload refusals lifted (D-0746); exact duplicate rows removed as a visible step (D-0747); the stored file of a plot belongs to its recipe (D-0771, replaces D-0534); exploration filters cleared when the data choice changes (D-0772); a metadata table no join uses refused in HOME (D-0773); date and time comparisons kept (D-0774); a duplicated id in the metadata refused at the data check (D-0775); samples with no hit get a line (D-0776, D-0777); the no-hit wording and the counts (D-0787 to D-0794, D-0801); the ledger of the export re-runs the checks of Add (D-0784); one ordered list of a table's steps (D-0779); a column drop at every tier with a warning (D-0781); the reason box and Add (D-0778 to D-0780, D-0782, D-0783, D-0790); the audit log and the session names (D-0785, D-0823); the logs in the app folder (D-0748); the parked session (D-0786, D-0825); the three parked branches (D-0749); the rows that look doubled after a join (D-0757, D-0758); the VirulenceFinder step removed (D-0759); the recipe with a bug and the data checked only when chosen (D-0766 to D-0768, D-0769, D-0770); HOME's Audit flow (D-0802 to D-0817); the lineage walk and the trial (D-0818 to D-0822); the layout of the test data (D-0801); the recipe of the names (D-0827 to D-0829).
 
 ## Counts
+
+2026-12-10 (scribe, review of the deferred items, demo past, D-1166): "Deferred after 2 - DEMO" reduced to the still-deferred lines; new items 115 to 119 (section 6 TEST_LAB), 120 to 123 (section 2 Recipe, 120 first), 124 to 126 (section 3 HOME), 127 (section 4 GALLERY); Q-026 (section 5) and Q-028 (section 6) recorded as texts NOT FOUND. Open: 115 to 127 (13). Item 114 untouched.
 
 2026-12-10 (scribe, processing of Eve's answers, items 105 to 113): answered and recorded as D-1156 to D-1165; new item 114 in section 6 TEST_LAB. Open: 114 only. Ledger total 1166 (EVE 1143, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, processing of Eve's answers): items 97 to 104 answered (D-1148 to D-1155); new items 112 and 113 in section 5 BLUEPRINT; new items 105 to 111 in section 6 TEST_LAB. Open: 105 to 113 (9); 105 first. Ledger total 1155 (EVE 1132, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
