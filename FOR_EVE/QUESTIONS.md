@@ -48,9 +48,16 @@ No open question in this section today.
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. No numbered open question today. BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+About the BLUEPRINT user space. Open numbered question: item 145 (pre-filling the fields). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
 
 Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BLUEPRINT decisions of 2026-12-10 (see the answered index). Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
+
+**145. Pre-filling the fields of a table that already has fields (BLUEPRINT).** When a table gets a data file, BLUEPRINT proposes its input fields from the file (one field per column, a type, the original name). Built now, PROVISIONAL: if the table already has fields, the proposal is refused with "delete them first", so nothing the recipe maker wrote is replaced silently. Design 2.5 does not say. The ledger lines checked are D-1153 (the fields are pre-filled from the data and the user can correct or delete them; it does not say what happens to fields already there), D-1163 and D-1188.
+- (a) Keep the refusal.
+- (b) Propose only the columns that are not declared yet, and leave the others.
+- (c) Replace all fields, after a preview of what changes.
+- Recommendation: b. It adds what is missing and never touches what the maker wrote, and the user still sees the change before it is applied.
+- Note: it is not blocking; the screen is built later (BP-S18).
 
 ## 6. TEST_LAB
 
@@ -212,6 +219,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 night (scribe): new item 145 in section 5 BLUEPRINT. Open: 143, 144, 145 (3).
 2026-12-10 night (scribe, TL1 review): new items 143 and 144 in section 6 TEST_LAB. Open: 143, 144 (2).
 
 2026-12-10 (scribe, answers to items 135 and 136): answered and recorded as D-1191 and D-1192. Open: none of 135, 136 (0). Ledger total 1192 (EVE 1169, AGENT 16, NOT STATED 3, REVIEW SESSION 4).

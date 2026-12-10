@@ -981,6 +981,11 @@
 - **consumes:** `app/handlers/export_handlers.py (export_bundle_download`, `tables_no_plot_reads)`, `app/tests/test_export_download_path.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#72`
 
+## `app/tests/test_field_edits_equal_home.py`
+- **Role:** `info`
+- **consumes:** `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/field_suggest.py`, `libs/ingestion/src/ingestion/ingestor.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
+
 ## `app/tests/test_filter_between_both_values.py`
 - **Role:** `info`
 - **consumes:** `app/modules/t3_audit_engine.py (between_ends`, `dialog_value`, `BetweenIncomplete`, `EmptyBox`, `BETWEEN_INCOMPLETE_LINE)`, `app/handlers/filter_and_audit_handlers.py (_filter_add_row`, `filter_add_reason_ui)`, `app/tests/test_shiny_plot_errors.py (staged_app)`, `app/tests/browser_view.py`
@@ -1616,7 +1621,7 @@
 ## `libs/test_lab/src/test_lab/bootstrapper.py`
 - **Role:** `info`
 - **provides:** `DataAnalysisRecipeBootstrapper class (bootstrap`, `id_cleaning_steps) — infers TSV schemas`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`
+- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
 
 ## `libs/test_lab/src/test_lab/extractor.py`
@@ -1634,7 +1639,7 @@
 ## `libs/test_lab/src/test_lab/scaffolder.py`
 - **Role:** `info`
 - **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`
+- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
 
 ## `libs/transformer/src/transformer/actions/base.py`
@@ -1848,6 +1853,13 @@
 - **consumed_by:** `app/modules/orchestrator.py`, `app/modules/example_data_use.py`, `app/modules/pipeline_data.py (W6`, `the same kind of file)`, `app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes)`, `app/src/bootloader.py`, `assets/scripts/move_data_paths.py`, `assets/scripts/check_recipe_ids.py`
 - **doc:** `.claude/design/session_workspace.md (W4)`, `.claude/design/session_register.md (section 9o)`, `.claude/knowledge/decision_ledger.md (D-1022`, `D-0967`, `D-0966)`
 
+## `libs/utils/src/utils/field_suggest.py`
+- **Role:** `ref`
+- **provides:** `function:sanitize_name`, `function:map_dtype`, `function:infer_fields`, `function:suggest_input_fields`, `function:columns_not_imported`, `function:not_imported_sentence`, `constant:ENTITY_ID_NAMES`, `constant:SAMPLE_ROWS`, `constant:CARDINALITY_THRESHOLD`
+- **consumes:** `polars (the engine)`
+- **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/tests/test_field_suggest.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163)`
+
 ## `libs/utils/src/utils/filter_values.py`
 - **Role:** `ref`
 - **provides:** `function:kind_of`, `function:type_words`, `function:read_filter_value`, `function:check_filter_value`, `function:filter_condition`, `function:check_filter`, `function:unit_and_zone`, `function:duration_ns`, `constant:UNIT_NS`, `class:FilterValueError`
@@ -2021,8 +2033,8 @@
 
 ## `libs/utils/src/utils/recipe_edit.py`
 - **Role:** `ref`
-- **provides:** `function:set_value`, `function:add_key`, `function:remove_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
-- **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`
+- **provides:** `function:prefill_input_fields`, `function:set_field_type`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
+- **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/polars_types.py`
 - **consumed_by:** `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`
 
@@ -2175,10 +2187,20 @@
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/recipe_spec.yaml`
 
+## `libs/utils/tests/test_field_suggest.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/field_suggest.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
+
 ## `libs/utils/tests/test_key_candidates.py`
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (key_candidates_for`, `key_candidate_sources)`, `libs/utils/src/utils/recipe_loader.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0485`, `D-0489)`
+
+## `libs/utils/tests/test_recipe_edit_fields.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/field_suggest.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
 
 ## `libs/utils/tests/test_table_compare.py`
 - **Role:** `ref`
