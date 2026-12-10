@@ -30,7 +30,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/modules/orchestrator.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit), app/modules/opening_build.py (plan_places), app/modules/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
+# consumes: app/modules/orchestrator.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
 # consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, app/modules/cache_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -42,7 +42,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from app.modules.build_failure import step_failure_error
+from utils.build_failure import step_failure_error
 from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
 from app.modules.orchestrator import (DataOrchestrator, refuse_audit_steps_outside_an_audit, tier2_parts, tier3_frames, tier3_parts)
 from utils import audit_copy, recipe_tiers
