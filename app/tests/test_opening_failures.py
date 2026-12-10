@@ -36,7 +36,7 @@ import app.handlers.opening_handlers as handlers
 from app.handlers.opening_handlers import ProvenDrawings, define_server
 from utils import build_failure as utils_build_failure
 from app.shared.failure_kind import MACHINE, RECIPE, RECIPE_FAULT_TYPES, UNKNOWN, failure_kind
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.shared.engines import PlotEngines
 from app.modules.opening_build import draw_plot_proof, opening_signature, run_opening
 from app.tests.test_opening_handler import FakeProgress, Opening, real_opening, gate  # noqa: F401  (the fixture too)

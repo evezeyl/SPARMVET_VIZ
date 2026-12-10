@@ -35,7 +35,7 @@ import polars as pl
 import pytest
 
 from app.modules.audit_run import AuditRunError, run_audit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, loaded_from_resolved
+from utils.table_keys import clear_data_analysis_recipe_cache, loaded_from_resolved
 from app.tests.test_plan_composer import DEMO, shipped
 from app.tests.uncertain_drop_world import World, author_version, build_all, changed_tables, lost_and_rest, step_drop, tsv_frame, with_author_step
 from utils import key_drop

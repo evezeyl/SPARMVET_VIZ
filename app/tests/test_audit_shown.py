@@ -15,7 +15,7 @@ import pytest
 from app.modules.audit_place_view import AUDIT, ORIGINAL, AUDITED, TableFacts, view_identity, viewed
 from app.modules.audit_places import nodes_reaching_node, plots_below
 from app.modules.audit_shown import (CHOOSE_FIRST, band_lines, others_chosen, open_subtab_of, plot_area_title, request_to_show, selection_problem, table_shown_in_panel, table_shown_lines, NO_PLOT_WORDS)
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from utils.lineage_layout import line_text
 from app.modules.t3_audit_engine import view_change_notice
 from app.tests.test_audit_view import RECIPE_ID, World

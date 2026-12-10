@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 import transformer.actions  # noqa: F401  (loads the registry)
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import check_recipe_file

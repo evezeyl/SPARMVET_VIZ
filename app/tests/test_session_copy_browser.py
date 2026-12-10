@@ -19,7 +19,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 DEMO = "1_test_data_ST22_dummy"
@@ -46,7 +46,7 @@ def _an_older_version(folder: Path) -> Path:
 def _seed(sm, tmp_path, label: str) -> str:
     """A session of the demo template on its real data whose copy is the older version."""
     from app.tests.real_data_identity import real_files, seed_register
-    return seed_register(sm, DEMO, real_files(DEMO), label=label, template=_an_older_version(tmp_path / f"older_{label}"))
+    return seed_register(sm, DEMO, real_files(DEMO), label=label, template=_an_older_version(tmp_path / f"older_{label}"), kept=real_files(DEMO))
 
 
 def _group_tabs(page: Page) -> list[str]:
@@ -60,7 +60,10 @@ def test_choosing_the_template_opens_the_session_of_this_data_on_its_own_copy(pa
     sm = SessionManager(bootloader.get_location("user_data"))
     key = _seed(sm, tmp_path, "w2_older_copy")
     try:
-        _load_data_analysis_recipe(page, shiny_app.url)
+        _open_app(page, shiny_app.url)
+        _choose_recipe(page, DEMO)
+        # the template differs from the session's older copy: the notice comes first and nothing is drawn until it is answered (D-1060); the session keeps its copy
+        page.locator("#template_keep").click(timeout=60_000)
         try:
             page.wait_for_function("(g) => [...document.querySelectorAll('#home_groups_nav .nav-link')].some(e => e.textContent.includes(g))", arg=COPY_GROUP, timeout=30_000)
         except Exception as exc:  # noqa: BLE001

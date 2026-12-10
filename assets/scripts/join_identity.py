@@ -99,7 +99,7 @@ def keys_record(keys) -> dict:
 
 def template_record(recipe_id: str, folder: Path) -> dict:
     """Joins, the groups of tables that read the same file, the keys and the rows of one template."""
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache, dataset_file_hashes, load_data_analysis_recipe
+    from utils.table_keys import clear_data_analysis_recipe_cache, dataset_file_hashes, load_data_analysis_recipe
     from app.modules.orchestrator import DataOrchestrator
     gb = _golden()
     clear_data_analysis_recipe_cache()

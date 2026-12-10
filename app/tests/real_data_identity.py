@@ -14,7 +14,7 @@ from utils.timestamps import now_iso
 
 
 def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
-    from app.modules.cache_keys import batch_hash_of, dataset_file_hashes
+    from utils.table_keys import batch_hash_of, dataset_file_hashes
     from app.modules.orchestrator import DataOrchestrator
     from app.src.bootloader import bootloader
     orchestrator = DataOrchestrator(
@@ -29,7 +29,7 @@ def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
 
 def real_files(recipe_id: str) -> dict:
     """`{table: {"path", "sha256"}}` of the data files the app really opens for the recipe (what HOME keeps as `data_files`)."""
-    from app.modules.cache_keys import dataset_file_hashes
+    from utils.table_keys import dataset_file_hashes
     _hash, files = data_identity(recipe_id)
     hashes = dataset_file_hashes(files)
     return {t: {"path": str(p), "sha256": hashes[t]} for t, p in files.items()}

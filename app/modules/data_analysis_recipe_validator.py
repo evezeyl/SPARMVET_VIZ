@@ -51,6 +51,7 @@ from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_
 from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import check_recipe_file, load_recipe
 from utils.recipe_tiers import tier3_steps
+from utils.table_keys import load_error_text
 
 # What the recipe checker must have looked at before a recipe is accepted (its `coverage`): the form of the file, every
 # step against the action registry, every plot layer against the component registry, every step and layer against the engine of its block,
@@ -141,12 +142,6 @@ def unread_steps_problem(name: str, location: str, written: int, read: int) -> O
         "This is a fault of the app, not of the data analysis recipe: report it. A recipe is never accepted on a partial check.")
 
 
-def _load_error_text(stderr_text: str, exc: BaseException) -> str:
-    """Prefer the first [FATAL] line printed by ConfigManager; fall back to the exception."""
-    for line in stderr_text.splitlines():
-        if line.startswith("[FATAL]"):
-            return f"cannot load data analysis recipe: {line.removeprefix('[FATAL]').strip()}"
-    return f"cannot load data analysis recipe (YAML or include error): {exc}"
 
 
 FRAGMENT_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
@@ -277,7 +272,7 @@ def load_config_or_problems(path: Union[str, Path]):
         with redirect_stderr(captured):
             return ConfigManager(str(path)), []
     except (Exception, SystemExit) as exc:
-        return None, [f"[LOAD] {_load_error_text(captured.getvalue(), exc)}"]
+        return None, [f"[LOAD] {load_error_text(captured.getvalue(), exc)}"]
 
 
 def uploaded_recipe_report(raw, profile: str = "build") -> list[str]:
@@ -418,7 +413,7 @@ def engine_load_problems(path: Union[str, Path]) -> list[DataAnalysisRecipeProbl
         with redirect_stderr(captured):
             raw = ConfigManager(str(path)).raw_config
     except (Exception, SystemExit) as exc:
-        return [DataAnalysisRecipeProblem(name, "load", _load_error_text(captured.getvalue(), exc))]
+        return [DataAnalysisRecipeProblem(name, "load", load_error_text(captured.getvalue(), exc))]
     if not isinstance(raw, dict):
         return [DataAnalysisRecipeProblem(name, "load", "data analysis recipe root is not a mapping")]
 
@@ -564,7 +559,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[s
         with redirect_stderr(captured):
             raw = ConfigManager(str(path)).raw_config
     except (Exception, SystemExit) as exc:
-        return DataCheck([DataAnalysisRecipeProblem(name, "load", _load_error_text(captured.getvalue(), exc))])
+        return DataCheck([DataAnalysisRecipeProblem(name, "load", load_error_text(captured.getvalue(), exc))])
 
     orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir, example_base=example_base)
     if session_files:

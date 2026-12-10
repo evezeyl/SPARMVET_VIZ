@@ -35,7 +35,7 @@ import pytest
 
 from app.modules.audit_run import (
     BUILT, FROM_AUDIT_STORE, FROM_ORIGINAL, NONE, AuditRun, AuditRunError, run_audit)
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.modules.orchestrator import TIER1_KEY_META, DataOrchestrator, tier1_path_for
 from app.tests.test_table_keys import FILTER_A, ROOT, Staged, recipe, stores_during
 from transformer.anchor import read_anchor_if_key
@@ -470,7 +470,7 @@ def test_the_run_reads_the_audit_steps_of_tier_2_of_a_table_that_has_none_of_its
 def handed(world, recipe: dict, original: bool = True):
     """A recipe handed to the engine as an audit copy, the way a direct caller does it (no `run_audit`)."""
     import dataclasses
-    from app.modules.cache_keys import ResolvedRecipe
+    from utils.table_keys import ResolvedRecipe
     loaded = loaded_from_resolved(load_data_analysis_recipe(world.recipes / "staged.yaml"), recipe)
     return loaded if original else dataclasses.replace(loaded, config=ResolvedRecipe(recipe))
 

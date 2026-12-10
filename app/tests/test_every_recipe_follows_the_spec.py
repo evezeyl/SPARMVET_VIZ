@@ -324,7 +324,7 @@ def test_an_audit_recipe_beside_its_original_passes_the_check_and_is_a_copy_for_
     original as a clash by default (D-0534 stands), gives none with the exemption switched on explicitly, and with the key removed it clashes again (D-0354, D-0690)."""
     import yaml
     from app.modules.audit_places import audit_recipe_of
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     from app.modules.session_manager import make_audit_step
     work = _copy_pipelines(tmp_path)
     original = work / "1_test_data_ST22_dummy.yaml"

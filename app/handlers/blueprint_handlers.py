@@ -92,8 +92,8 @@ from app.modules.data_analysis_recipe_validator import (
     load_config_or_problems,
     validate_data_analysis_recipe_data,
     fragment_tiers,
-    _load_error_text,
 )
+from utils.table_keys import load_error_text
 from blueprint_arch.join_designer import (
     check_join_keys, compute_key_match, build_join_step, parse_join_step, JOIN_HOW_OPTIONS,
 )
@@ -225,7 +225,7 @@ def run_join_preview(materialise, key_rows, left_ing, right_ing, left_keys, righ
     except JOIN_PREVIEW_USER_ERRORS as exc:
         return {"error": f"Preview failed: {exc}"}
     except SystemExit as exc:  # a recipe file that cannot be loaded: ConfigManager calls sys.exit(1)
-        return {"error": f"Preview failed: {_load_error_text(captured.getvalue(), exc)}"}
+        return {"error": f"Preview failed: {load_error_text(captured.getvalue(), exc)}"}
     stats["verdict"] = verdict
     stats["error"] = None
     stats["_meta"] = {"left_ing": left_ing, "right_ing": right_ing,

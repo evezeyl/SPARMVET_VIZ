@@ -16,7 +16,7 @@ import zipfile
 import pytest
 import yaml
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.plot_issue_reporter import plot_warning_text
 from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _download_function, _run

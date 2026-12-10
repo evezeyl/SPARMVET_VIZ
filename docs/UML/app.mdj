@@ -26478,7 +26478,7 @@
 									}
 								}
 							],
-							"documentation": "Original box text:\noriginal T1 per collection. Key = E . rC . dC, stored in the file (ADR-089, ADR-101: each stored table has its own key, built, cache_keys.py tier1_key)"
+							"documentation": "Original box text:\noriginal T1 per collection. Key = E . rC . dC, stored in the file (ADR-089, ADR-101: each stored table has its own key, built, table_keys.py tier1_key)"
 						},
 						{
 							"_type": "FCProcess",
@@ -115035,7 +115035,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. The input, made from nothing: the entry file and every file it includes (ConfigManager.loaded_files). Read by app/modules/cache_keys.py:492 load_data_analysis_recipe; kept in memory while no file changes (content digest, cache_keys.py:354 files_signature).",
+							"documentation": "BUILT. The input, made from nothing: the entry file and every file it includes (ConfigManager.loaded_files). Read by libs/utils/src/utils/table_keys.py:492 load_data_analysis_recipe; kept in memory while no file changes (content digest, table_keys.py:354 files_signature).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115055,7 +115055,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:load_data_analysis_recipe"
+									"value": "libs/utils/src/utils/table_keys.py:load_data_analysis_recipe"
 								}
 							]
 						},
@@ -115096,7 +115096,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. The input: the source data files of the recipe. sha256 of the bytes of each file, MISSING:<id> when there is no file (cache_keys.py:140 dataset_file_hashes). Read once for each computation of the keys (app/modules/orchestrator.py:221-240).",
+							"documentation": "BUILT. The input: the source data files of the recipe. sha256 of the bytes of each file, MISSING:<id> when there is no file (table_keys.py:140 dataset_file_hashes). Read once for each computation of the keys (app/modules/orchestrator.py:221-240).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115116,7 +115116,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:dataset_file_hashes"
+									"value": "libs/utils/src/utils/table_keys.py:dataset_file_hashes"
 								}
 							]
 						},
@@ -115143,7 +115143,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Made from: ENGINE_CACHE_VERSION '6' (cache_keys.py:81), the installed polars and transformer versions (cache_keys.py:130 engine_fingerprint) and the effective data engine of each tier (utils.engines.tier_engine; cache_keys.py:172-188). The plot engine and the plotnine version are in NO table key (D-0240). Protects from: serving a table made by other code.",
+							"documentation": "BUILT. Made from: ENGINE_CACHE_VERSION '6' (table_keys.py:81), the installed polars and transformer versions (table_keys.py:130 engine_fingerprint) and the effective data engine of each tier (utils.engines.tier_engine; table_keys.py:172-188). The plot engine and the plotnine version are in NO table key (D-0240). Protects from: serving a table made by other code.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115163,7 +115163,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:engine_fingerprint"
+									"value": "libs/utils/src/utils/table_keys.py:engine_fingerprint"
 								},
 								{
 									"_type": "Tag",
@@ -115200,7 +115200,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. R, data_analysis_recipe_sha256. Made from: relative_path:sha256 of each recipe file, sorted, hashed again (cache_keys.py:340). Stored: session files, id log, export. Checked: Restore (warning), export key check, import recipe leg. Protects from: working or exporting from other recipe files than the ones you looked at. Never decides what to rebuild.",
+							"documentation": "BUILT. R, data_analysis_recipe_sha256. Made from: relative_path:sha256 of each recipe file, sorted, hashed again (table_keys.py:340). Stored: session files, id log, export. Checked: Restore (warning), export key check, import recipe leg. Protects from: working or exporting from other recipe files than the ones you looked at. Never decides what to rebuild.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115220,7 +115220,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:data_analysis_recipe_fileset_hash"
+									"value": "libs/utils/src/utils/table_keys.py:data_analysis_recipe_fileset_hash"
 								}
 							]
 						},
@@ -115247,7 +115247,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. D, data_batch_hash. Made from: id:sha256 lines of all data files, sorted by id, hashed again (cache_keys.py:151 batch_hash_of); empty when there is no file. Stored and checked like R. Protects from: a changed data file going unnoticed. Never decides what to rebuild.",
+							"documentation": "BUILT. D, data_batch_hash. Made from: id:sha256 lines of all data files, sorted by id, hashed again (table_keys.py:151 batch_hash_of); empty when there is no file. Stored and checked like R. Protects from: a changed data file going unnoticed. Never decides what to rebuild.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115267,7 +115267,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:batch_hash_of"
+									"value": "libs/utils/src/utils/table_keys.py:batch_hash_of"
 								}
 							]
 						},
@@ -115294,7 +115294,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. rC = definition of the table and of everything upstream (recipe graph), the shared top-level parts and the id declarations of the tables that take part in the completion of the ids; dC = canonical hash of the data files the table reads (every file when the key is coarse, the fail-safe) (cache_keys.py:249 table_key_parts). Protects from: rebuilding a table when only another table changed, and from reusing one when its own input changed.",
+							"documentation": "BUILT. rC = definition of the table and of everything upstream (recipe graph), the shared top-level parts and the id declarations of the tables that take part in the completion of the ids; dC = canonical hash of the data files the table reads (every file when the key is coarse, the fail-safe) (table_keys.py:249 table_key_parts). Protects from: rebuilding a table when only another table changed, and from reusing one when its own input changed.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115314,7 +115314,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:table_key_parts"
+									"value": "libs/utils/src/utils/table_keys.py:table_key_parts"
 								},
 								{
 									"_type": "Tag",
@@ -115351,7 +115351,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Key of a stored tier 1 table (cache_keys.py:292 tier1_key). A series of labelled parts, label- and 32 hex characters each, joined with '.', not hashed again; a1 only when an audit step is at tier 1 of the table or upstream. Stored in the footer of the table's Parquet file (sparmvet_tier1_key). Protects from: a stale or foreign table being used.",
+							"documentation": "BUILT. Key of a stored tier 1 table (table_keys.py:292 tier1_key). A series of labelled parts, label- and 32 hex characters each, joined with '.', not hashed again; a1 only when an audit step is at tier 1 of the table or upstream. Stored in the footer of the table's Parquet file (sparmvet_tier1_key). Protects from: a stale or foreign table being used.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115371,7 +115371,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:tier1_key"
+									"value": "libs/utils/src/utils/table_keys.py:tier1_key"
 								},
 								{
 									"_type": "Tag",
@@ -115408,7 +115408,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Key of tier 2 (cache_keys.py:300 tier2_key, :305 collection_tier2_key). With no tier-2 steps and no audit step it is the T1 key and nothing is stored twice. Footer: sparmvet_tier2_key.",
+							"documentation": "BUILT. Key of tier 2 (table_keys.py:300 tier2_key, :305 collection_tier2_key). With no tier-2 steps and no audit step it is the T1 key and nothing is stored twice. Footer: sparmvet_tier2_key.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115428,7 +115428,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:collection_tier2_key"
+									"value": "libs/utils/src/utils/table_keys.py:collection_tier2_key"
 								},
 								{
 									"_type": "Tag",
@@ -115465,7 +115465,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Key of the table a plot reads (cache_keys.py:321 tier3_key, :327 plot_tier3_key; DataAnalysisRecipeKeys.plot_key_of). With no tier-3 steps and no audit step it is the T2 key. The table is stored only for a plot with its own tier-3 steps (app/modules/orchestrator.py:820-855, D-0343): footer sparmvet_tier3_key.",
+							"documentation": "BUILT. Key of the table a plot reads (table_keys.py:321 tier3_key, :327 plot_tier3_key; DataAnalysisRecipeKeys.plot_key_of). With no tier-3 steps and no audit step it is the T2 key. The table is stored only for a plot with its own tier-3 steps (app/modules/orchestrator.py:820-855, D-0343): footer sparmvet_tier3_key.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115485,7 +115485,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:plot_tier3_key"
+									"value": "libs/utils/src/utils/table_keys.py:plot_tier3_key"
 								},
 								{
 									"_type": "Tag",
@@ -115506,7 +115506,7 @@
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
 							"name": "Stored table, key in its file footer",
-							"documentation": "BUILT. One Parquet file per table in <user_data>/anchors with its key in the footer: sparmvet_tier1_key, sparmvet_tier2_key, sparmvet_tier3_key and sparmvet_cache_version (orchestrator.py:28-32; cache_keys.py:97). The old name sparmvet_decision_hash is written with the same value (anchor.py:154); its retirement is D-0345, not built.",
+							"documentation": "BUILT. One Parquet file per table in <user_data>/anchors with its key in the footer: sparmvet_tier1_key, sparmvet_tier2_key, sparmvet_tier3_key and sparmvet_cache_version (orchestrator.py:28-32; table_keys.py:97). The old name sparmvet_decision_hash is written with the same value (anchor.py:154); its retirement is D-0345, not built.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115923,7 +115923,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Made from: the audit operations of one tier, in list order, without id, reason or comment, and with no position among the author's steps (cache_keys.py:224 tier1_audit_part, :234 audit_part; libs/utils/src/utils/audit_copy.py:101 audit_operation). a1 follows dC, a2 follows s2, a3 follows s3. A copy with no audit step has exactly the keys of its original.",
+							"documentation": "BUILT. Made from: the audit operations of one tier, in list order, without id, reason or comment, and with no position among the author's steps (table_keys.py:224 tier1_audit_part, :234 audit_part; libs/utils/src/utils/audit_copy.py:101 audit_operation). a1 follows dC, a2 follows s2, a3 follows s3. A copy with no audit step has exactly the keys of its original.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115943,7 +115943,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:audit_part"
+									"value": "libs/utils/src/utils/table_keys.py:audit_part"
 								},
 								{
 									"_type": "Tag",
@@ -115980,7 +115980,7 @@
 									}
 								}
 							],
-							"documentation": "PARTIAL. The audit copy is the recipe plus audit_steps lists, in memory (libs/utils/src/utils/audit_copy.py). Its own identity hash is canonical_hash of the resolved dictionary (cache_keys.py:422 loaded_from_resolved): PROVISIONAL, the identity of a copy written to a file is not decided. Its table keys come from the same functions as the original's.",
+							"documentation": "PARTIAL. The audit copy is the recipe plus audit_steps lists, in memory (libs/utils/src/utils/audit_copy.py). Its own identity hash is canonical_hash of the resolved dictionary (table_keys.py:422 loaded_from_resolved): PROVISIONAL, the identity of a copy written to a file is not decided. Its table keys come from the same functions as the original's.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116000,7 +116000,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/cache_keys.py:loaded_from_resolved"
+									"value": "libs/utils/src/utils/table_keys.py:loaded_from_resolved"
 								}
 							]
 						},
@@ -121155,7 +121155,7 @@
 													"top": 420,
 													"width": 219,
 													"height": 26,
-													"text": "[Component: orchestrator, cache_keys]",
+													"text": "[Component: orchestrator, table_keys]",
 													"wordWrap": true
 												},
 												{
@@ -124409,7 +124409,7 @@
 											"value": "UMLComponent DataOrchestrator in Requirements (satisfies the requirements of REQ-CORE)"
 										}
 									],
-									"technology": "orchestrator, cache_keys",
+									"technology": "orchestrator, table_keys",
 									"description": "Builds and reads Tier 1 and Tier 2, checks the chained keys."
 								},
 								{
@@ -125763,7 +125763,7 @@
 													"top": 573,
 													"width": 219,
 													"height": 26,
-													"text": "[Component: orchestrator, cache_keys]",
+													"text": "[Component: orchestrator, table_keys]",
 													"wordWrap": true
 												},
 												{
@@ -125899,7 +125899,7 @@
 													"top": 558,
 													"width": 219,
 													"height": 13,
-													"text": "cache_keys",
+													"text": "table_keys",
 													"wordWrap": true
 												},
 												{
@@ -125915,7 +125915,7 @@
 													"top": 573,
 													"width": 219,
 													"height": 26,
-													"text": "[Component: app/modules/cache_keys.py]",
+													"text": "[Component: libs/utils/src/utils/table_keys.py]",
 													"wordWrap": true
 												},
 												{
@@ -135173,7 +135173,7 @@
 									"_parent": {
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
 									},
-									"name": "cache_keys",
+									"name": "table_keys",
 									"tags": [
 										{
 											"_type": "Tag",
@@ -135193,7 +135193,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/modules/cache_keys.py:DataAnalysisRecipeKeys"
+											"value": "libs/utils/src/utils/table_keys.py:DataAnalysisRecipeKeys"
 										},
 										{
 											"_type": "Tag",
@@ -135206,7 +135206,7 @@
 											"value": "ADR-089"
 										}
 									],
-									"technology": "app/modules/cache_keys.py",
+									"technology": "libs/utils/src/utils/table_keys.py",
 									"description": "Chained content keys of a data analysis recipe and its data."
 								},
 								{

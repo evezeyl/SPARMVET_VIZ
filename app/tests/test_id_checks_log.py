@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks, write_id_log
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, NOT_IN_ORIGINAL, quiet, world

@@ -21,7 +21,7 @@ import re
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_audit_view import World
 from utils import key_drop
 from utils.lineage_data import lineage_of

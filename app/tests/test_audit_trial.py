@@ -33,7 +33,7 @@ from app.modules import audit_trial as audit_trial_module
 from app.modules.audit_run import compare_tables, same_table
 from app.modules.audit_trial import (NO_ROW_CHANGED, TABLE_CHANGED, TRIAL_FOLDER, TRIAL_REASON, PlaceTrial, TrialRefused, clean_trials, with_applied_at)
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for
 from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_view import PIPELINES, RECIPE_ID, World

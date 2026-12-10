@@ -13,7 +13,7 @@ Pure of Shiny. Consumed by: app/handlers/home_theater.py, app/handlers/export_ha
 
 # @deps
 # provides: class:PlaceAudit (run_of, plot_lazy, table_lazy, affected_plots, forget), constant:AUDIT_ERRORS
-# consumes: app/modules/audit_places.py (audit_copy_for, nodes_signature), app/modules/audit_run.py (run_audit, AuditRun), app/modules/cache_keys.py (load_data_analysis_recipe), app/modules/orchestrator.py (DataOrchestrator)
+# consumes: app/modules/audit_places.py (audit_copy_for, nodes_signature), app/modules/audit_run.py (run_audit, AuditRun), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/modules/orchestrator.py (DataOrchestrator)
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_trial.py, app/tests/test_audit_view.py
 # doc: .claude/rules/ui_implementation_contract.md#12g, .claude/knowledge/architecture_decisions.md#adr-101
 # @end_deps
@@ -26,7 +26,7 @@ from typing import Any, Callable, Iterable, List, Optional
 
 from app.modules.audit_places import audit_copy_for, nodes_reaching_node, nodes_reaching_plot, nodes_signature
 from app.modules.audit_run import AuditRun, AuditRunError, run_audit
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from utils.t3_translator import UntranslatableNode
 from utils.audit_copy import AuditCopyError

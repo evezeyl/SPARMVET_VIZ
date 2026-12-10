@@ -5,7 +5,7 @@ Mutation index (each seen failing): MUTATION K1 `tiers_of` gives a table shown a
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_tiers.py -q
 
 # @deps
-# consumes: app/modules/audit_tiers.py, app/modules/cache_keys.py (load_data_analysis_recipe)
+# consumes: app/modules/audit_tiers.py, libs/utils/src/utils/table_keys.py (load_data_analysis_recipe)
 # doc: .claude/knowledge/decision_ledger.md (D-0779)
 # @end_deps
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 
 
 @pytest.fixture(scope="module")

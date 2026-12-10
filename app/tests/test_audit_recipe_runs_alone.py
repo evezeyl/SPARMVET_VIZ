@@ -23,7 +23,7 @@ import yaml
 from pathlib import Path
 
 from app.modules.audit_places import audit_recipe_of
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, tier2_steps
+from utils.table_keys import clear_data_analysis_recipe_cache, tier2_steps
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_audit_view import RECIPE_ID, ROOT, World
@@ -151,7 +151,7 @@ def test_the_audit_recipe_is_the_sessions_flat_copy_plus_the_steps(world, tmp_pa
     (each the last step of its tier, with its comment) and the id and info."""
     from app.modules.flat_recipe import recipe_text
     from app.modules.recipe_copy import import_template, run_on, fresh_record
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     copy_ = import_template(world.loaded.path)
     run = run_on(tmp_path / "copies", copy_, fresh_record(copy_, "2026-12-03T10:00:00"))
     flat = yaml.safe_load(run.path.read_text(encoding="utf-8"))

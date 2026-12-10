@@ -28,7 +28,7 @@ from app.modules.app_root import app_folder
 from app.modules.audit_session_save import save_audit_session
 from app.modules.session_manager import SessionManager
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import World
 from app.tests.test_session_unreadable_files_told import _save
 from app.tests.register_seed import seed_session

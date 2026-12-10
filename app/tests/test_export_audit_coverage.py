@@ -19,7 +19,7 @@ import yaml
 
 from app.modules import audit_log as L
 from app.modules.audit_add import stamp_added
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_export_audited_tables import export, step
 
 

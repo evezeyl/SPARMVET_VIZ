@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules import cache_keys
-from app.modules.cache_keys import (
+from utils import table_keys
+from utils.table_keys import (
     clear_data_analysis_recipe_cache, load_data_analysis_recipe, data_analysis_recipe_fileset_hash,
     tier1_key, tier2_engine, tier2_key, tier2_steps,
 )
@@ -184,7 +184,7 @@ def test_unknown_new_section_counts_as_tier1(tmp_path):
 def test_engine_version_moves_the_keys(tmp_path, monkeypatch):
     entry = make_data_analysis_recipe(tmp_path)
     _, t1a, t2a = keys_of(entry)
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "999")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "999")
     _, t1b, t2b = keys_of(entry)
     assert t1a != t1b and t2a != t2b
 

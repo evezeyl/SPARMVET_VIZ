@@ -19,7 +19,7 @@ import zipfile
 import pytest
 import yaml
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.engine_record import NOT_RUN, engine_record, failed_plot_record
 from app.shared.engines import REGISTRY, PlotEngines, data_entry, plot_entry
 from app.tests.test_cache_chain import FILTER_A, World

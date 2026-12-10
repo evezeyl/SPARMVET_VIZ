@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator, NoDataFile, NoSessionFile
 from app.modules.session_manager import SessionManager
 from utils.errors import IngestionError

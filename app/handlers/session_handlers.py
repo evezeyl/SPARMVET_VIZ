@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -1051,7 +1051,7 @@ def define_session_server(input, output, session, *,
             # a mismatch means the ghost file was corrupted or hand-edited outside the app.
             # Empty stored hash = a ghost written before this field existed — nothing to
             # check, not a mismatch.
-            from app.modules.cache_keys import canonical_hash as _canonical_hash
+            from utils.table_keys import canonical_hash as _canonical_hash
             _saved_t3_sha = latest.get("audit_steps_sha256", "")
             if _saved_t3_sha:
                 _recomputed = _canonical_hash({

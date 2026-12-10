@@ -46,7 +46,7 @@ from app.modules import session_data
 from app.modules import session_growth
 from app.modules import session_register as sr
 from app.modules import template_notice as tn
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import copy_template, take_example

@@ -21,7 +21,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_manager import SessionManager
 from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
 from app.shared.catalogues import action_schemas, component_schemas
 from app.shared.engines import PlotEngines

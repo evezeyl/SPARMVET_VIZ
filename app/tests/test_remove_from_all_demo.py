@@ -22,7 +22,7 @@ import polars as pl
 import pytest
 
 from app.modules.audit_run import run_audit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils import audit_copy, remove_from_all as rfa
@@ -177,7 +177,7 @@ QUALITY_PLACES_TO_UNTICK = ["QC_Reads_Anchor", "Quast_with_metadata", "FastP", "
 
 def _entity_rows_per_plot(demo, audit_recipe, out_dir):
     """Run the audit copy with the app's own run, then read each plot's own table the way the app reads it and count the rows of the entity (any text column equal to it)."""
-    from app.modules.cache_keys import loaded_from_resolved
+    from utils.table_keys import loaded_from_resolved
     run = run_audit(demo.orch, RECIPE_ID, audit_recipe, demo.anchors, out_dir)
     loaded = loaded_from_resolved(load_data_analysis_recipe(PIPELINES / f"{RECIPE_ID}.yaml"), audit_recipe, demo.plans)
     keys = demo.orch.compute_data_analysis_recipe_keys(RECIPE_ID, loaded=loaded)

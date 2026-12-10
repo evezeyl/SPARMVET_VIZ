@@ -13,7 +13,7 @@ from unittest import mock
 import pytest
 
 from app.handlers import export_handlers
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _download_function, _run
 

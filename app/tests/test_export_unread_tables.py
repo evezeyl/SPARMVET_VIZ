@@ -31,7 +31,7 @@ import polars as pl
 import pytest
 
 from app.handlers.export_handlers import tables_no_plot_reads
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.audit_nodes import filter_nodes
 from app.tests.listed_data import list_data

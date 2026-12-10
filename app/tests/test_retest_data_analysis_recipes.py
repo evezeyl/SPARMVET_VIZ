@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.src.bootloader import Bootloader

@@ -60,7 +60,7 @@ from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.modules.data_change_notice import inputs_changed_during_build_notice, notice_after_data_change
 from app.modules.data_analysis_recipe_validator import data_status_text, rejected_recipe_text
 from app.modules.held_files_view import held_file_blocks
@@ -2162,7 +2162,7 @@ def define_server(input, output, session, *,
             from app.modules.session_manager import extract_primary_keys, data_source_of, files_now, found_on_disk_notice
             from app.modules.session_data import session_intake
             # One read of the data files gives both the batch hash and the per-file hashes the Restore compares (G1: a session is restored only on its own data).
-            from app.modules.cache_keys import batch_hash_of as _batch_hash_of
+            from utils.table_keys import batch_hash_of as _batch_hash_of
             # W2 (D-0954, D-0975): the view runs the flat copy of the template of the session of this data (`recipe_file` opens it at the first read: found, or imported now)
             _run = orchestrator.recipe_run(data_analysis_recipe_id)
             new_data_files = files_now(orchestrator, data_analysis_recipe_id)

@@ -16,8 +16,8 @@ import copy
 
 import pytest
 
-from app.modules import cache_keys
-from app.modules.cache_keys import (
+from utils import table_keys
+from utils.table_keys import (
     TableKeyParts, canonical_hash, collection_tier2_key, table_key_parts, tier1_engines, tier1_key, tier1_material, tier2_engine, tier2_key,
 )
 
@@ -281,8 +281,8 @@ def test_other_data_gives_other_keys():
 
 
 def test_the_cache_version_is_6_and_a_version_5_key_is_another_key(monkeypatch):
-    assert cache_keys.ENGINE_CACHE_VERSION == "6"
+    assert table_keys.ENGINE_CACHE_VERSION == "6"
     raw = recipe()
     now = keys(raw)
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
     assert moved(now, keys(raw)) == {"A", "B", "C", "J", "J2", "C2"}

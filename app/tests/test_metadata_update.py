@@ -22,7 +22,7 @@ from app.modules import session_register as sr
 from app.modules.audit_places import place_nodes
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, apply_import, check_candidates
 from app.modules.session_data import session_files_of_register
 from app.modules.orchestrator import DataOrchestrator

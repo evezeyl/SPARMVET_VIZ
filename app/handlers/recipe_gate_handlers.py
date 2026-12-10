@@ -197,7 +197,7 @@ def tell_tables_rebuilt(bootloader, notify) -> bool:
     """Tell the user, once, that the stored tables are rebuilt (D-0240); True when it was told.
 
     The bootloader gives the sentence to the first session that asks after a start that removed stored tables of another cache
-    version, and to nobody after or when nothing was removed. The wording is PROVISIONAL (`cache_keys.STORED_TABLES_REBUILT_NOTICE`).
+    version, and to nobody after or when nothing was removed. The wording is PROVISIONAL (`table_keys.STORED_TABLES_REBUILT_NOTICE`).
     """
     text = bootloader.take_stored_tables_notice()
     if text:

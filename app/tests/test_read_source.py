@@ -15,7 +15,7 @@ import polars as pl
 from app.tests.example_data_templates import has_example_data
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from ingestion.ingestor import ingest
 from app.tests.test_cache_chain import FILTER_A, World, bump
@@ -228,7 +228,7 @@ def _pinned(world, mutate):
 
 def _audit_copy(world, *steps):
     """A real audit copy (`utils.audit_copy`) of the recipe on disk, as `loaded_from_resolved` hands it to the engine."""
-    from app.modules.cache_keys import loaded_from_resolved
+    from utils.table_keys import loaded_from_resolved
     from utils.audit_copy import add_step, start_audit
     original = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
     audit = start_audit(original.raw, "1a2b3c4d")
@@ -364,7 +364,7 @@ def test_a_source_read_through_an_audit_copy_goes_through_the_guard_of_the_build
     assert world.orch.read_source("tiny", "T", loaded=sound).collect().height == 3
     broken = audit.recipe
     broken["data_schemas"]["T"]["tier1"]["steps"].append({"action": "polars_drop", "columns": ["group"]})
-    from app.modules.cache_keys import loaded_from_resolved
+    from utils.table_keys import loaded_from_resolved
     with pytest.raises(DataAnalysisRecipeError, match="not the original plus sound audit steps"):
         world.orch.read_source("tiny", "T", loaded=loaded_from_resolved(load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"), broken))
     unsound = _audit_copy(world, ("T1:C", FILTER_A))[1]

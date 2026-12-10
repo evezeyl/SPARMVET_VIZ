@@ -13,7 +13,7 @@ Timings are suggestions.
 
 | Goal | Mechanism | Where |
 |---|---|---|
-| Same data and recipe give the same result | Recipe steps only from a list of registered actions; cache keys | `libs/transformer`; `app/modules/cache_keys.py` |
+| Same data and recipe give the same result | Recipe steps only from a list of registered actions; cache keys | `libs/transformer`; `libs/utils/src/utils/table_keys.py` |
 | Nothing changes silently | Id warnings, recipe checks with permanent codes, the id log | `app/modules/recipe_check.py`; `libs/utils/src/utils/id_log.py` |
 | Adjustments are documented | Adjustment copy of the recipe; each step has a reason | `app/modules/audit_copy.py`; `app/modules/audit_places.py` |
 | The app does not choose for the user | Informs and warns; the user writes the reason and decides | `.claude/rules/ui_implementation_contract.md` section 3 |
@@ -56,7 +56,7 @@ Timings are suggestions.
 - Read one key aloud: the parts are labelled, for example `E` (engine and version), `rC`
   (recipe content), `dC` (data content), `a1` to `a3` (audit steps), `s2`, `s3`.
 - The keys say "same state". A key never decides a rebuild by itself. The fail-safe is a coarse key:
-  at worst an extra rebuild, never a wrong reuse (`app/modules/cache_keys.py`, ADR-089, ADR-101).
+  at worst an extra rebuild, never a wrong reuse (`libs/utils/src/utils/table_keys.py`, ADR-089, ADR-101).
 - Say: "a table is served only under its key. It is not tamper-proof: there is no signature."
 
 ## 6. Audit and export (about 6 minutes)

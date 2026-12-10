@@ -24,7 +24,7 @@ from unittest import mock
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, clear_data_analysis_recipe_cache
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, clear_data_analysis_recipe_cache
 from app.modules.orchestrator import TIER3_KEY_META, tier3_path_for
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, KEEP_UP_TO_4, Tier3World
 
@@ -160,7 +160,7 @@ def test_a_table_built_while_its_inputs_changed_is_returned_and_not_stored(tmp_p
 
 
 def test_a_recipe_handed_in_stores_no_tier3_table(tmp_path):
-    from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
+    from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
     world = Tier3World(tmp_path, tier2=[KEEP_FROM_2])
     original = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml")
     handed = loaded_from_resolved(original, original.raw)

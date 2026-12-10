@@ -24,7 +24,7 @@ import yaml
 
 matplotlib.use("Agg")
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache  # noqa: E402
+from utils.table_keys import clear_data_analysis_recipe_cache  # noqa: E402
 from app.modules.orchestrator import DataOrchestrator  # noqa: E402
 from app.tests.listed_data import copy_template  # noqa: E402
 from utils.config_loader import ConfigManager  # noqa: E402

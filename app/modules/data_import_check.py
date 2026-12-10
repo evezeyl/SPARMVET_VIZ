@@ -45,7 +45,7 @@ from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids
 from app.modules import metadata_update
 from app.modules import session_register
-from app.modules.cache_keys import dataset_file_hashes
+from utils.table_keys import dataset_file_hashes
 
 # The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
 SEPARATOR = " — "

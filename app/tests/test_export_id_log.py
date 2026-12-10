@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.id_check_run import id_log_folder
 from app.tests.test_export_unread_tables import Wide, _export, _members, _zip
 

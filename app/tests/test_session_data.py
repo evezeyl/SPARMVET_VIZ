@@ -36,7 +36,7 @@ from shiny import reactive
 
 from app.modules import session_data
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.session_data import SessionFile, put, session_intake
 from app.modules.session_data import SHORT_HASH_LENGTH

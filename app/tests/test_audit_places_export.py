@@ -23,7 +23,7 @@ from utils.audit_copy import AuditCopyError
 from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
 from app.modules.audit_view import PlaceAudit
 from utils.declared_plans import declared_plan_book
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step

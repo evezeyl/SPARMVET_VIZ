@@ -14,7 +14,7 @@ import pytest
 from app.modules.audit_place_view import AUDIT, NOT_A_STEP_PLACE, SOURCE, Readers, step_place_refusal, table_for, viewed
 from app.modules.audit_try import trial_places
 from app.modules.audit_shown import band_lines, request_to_show
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.source_view import BAND_LINE, TRY_REFUSAL, is_source_place, source_entries, source_name, try_refusal
 from app.tests.test_audit_view import World
 from utils.lineage_data import lineage_of

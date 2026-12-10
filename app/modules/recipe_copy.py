@@ -25,7 +25,7 @@ If deleted: a session cannot keep its template, and every view runs the template
 
 # @deps
 # provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
-# consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), app/modules/cache_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
+# consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
 # @end_deps
@@ -43,7 +43,7 @@ from typing import Mapping
 import yaml
 
 from app.modules import session_data
-from app.modules.cache_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
+from utils.table_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from utils.timestamps import now_iso
 
@@ -67,7 +67,7 @@ class SeveralSessions(CopyError):
 
 
 def recipe_sha256_of(recipe_id: str, content_sha256: str) -> str:
-    """The recipe hash of a flat copy: the hash the loader gives its run file `<recipe id>.yaml` (a file set of one file, `cache_keys.fileset_hash_of`), so the register, the keys of the
+    """The recipe hash of a flat copy: the hash the loader gives its run file `<recipe id>.yaml` (a file set of one file, `table_keys.fileset_hash_of`), so the register, the keys of the
     view and the saves record one number for the copy."""
     return fileset_hash_of([(f"{recipe_id}.yaml", content_sha256)])
 

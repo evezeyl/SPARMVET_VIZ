@@ -23,7 +23,7 @@ import pytest
 from app.modules.audit_places import audit_copy_for
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_try import trial_places
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step

@@ -15,7 +15,7 @@ import copy
 import pytest
 from shiny import reactive
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.t3_audit_engine import dialog_rows_signature, stored_table_identity
 from app.tests.home_harness import Home as _Home
 from app.tests.test_tier3_reader import Tier3World, ids

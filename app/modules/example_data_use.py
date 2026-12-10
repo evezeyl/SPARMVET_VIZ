@@ -16,7 +16,7 @@ PROVISIONAL (the builder's): every sentence; the reading of "first run" above; "
 
 # @deps
 # provides: class:ExampleTaken, function:take_example_data, function:copy_listed, function:session_on_listing, function:example_session, function:follow_example_session, function:notice_lines, constant:QUESTION
-# consumes: app/modules/session_data.py (put, session_files_of_register), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), app/modules/cache_keys.py (dataset_file_hashes)
+# consumes: app/modules/session_data.py (put, session_files_of_register), app/modules/orchestrator.py (example_data_of, intake_dir, set_session_files), app/modules/session_register.py (SOURCE_EXAMPLE), libs/utils/src/utils/table_keys.py (dataset_file_hashes)
 # consumed_by: app/handlers/example_data_handlers.py, app/modules/pipeline_data.py, app/tests/test_example_data_session.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0966, D-0967)
 # @end_deps
@@ -94,7 +94,7 @@ def session_on_listing(session_manager, recipe_id: str, example, content_sha256:
         return None
     if not example.found or example.problems or example.unlisted or not example.entries or any(not e.usable for e in example.entries.values()):
         return None
-    from app.modules.cache_keys import dataset_file_hashes
+    from utils.table_keys import dataset_file_hashes
     hashes = dataset_file_hashes({t: e.path for t, e in example.entries.items()})
     register = session_manager.find_session(recipe_id, {t: {"path": str(e.path), "sha256": hashes[t]} for t, e in example.entries.items()}, content_sha256)
     if register is None or not holds_all_copies(register):

@@ -39,13 +39,13 @@ did not write it there (`AuditCopy.original` says), and the emptied `audit_steps
 PROVISIONAL, not decided and not built here: where the copy is written to a file, the date and initials of a step, the log of added and removed steps, the key
 under `info` that names the original.
 
-Consumed by: app/modules/cache_keys.py (the audit parts of the keys), app/modules/audit_run.py (the run of a copy), libs/utils/tests/test_audit_copy.py.
+Consumed by: libs/utils/src/utils/table_keys.py (the audit parts of the keys), app/modules/audit_run.py (the run of a copy), libs/utils/tests/test_audit_copy.py.
 If deleted: no audit copy can be made, checked or keyed.
 
 # @deps
 # provides: function:start_audit, function:add_step, function:remove_step, function:all_audit_steps, function:with_audit_steps, function:integrity_errors, function:is_audit_id, function:audit_operation, function:parse_place, class:AuditCopy, class:AuditStep, class:AuditCopyError
 # consumes: libs/utils/src/utils/key_drop.py (DropGate: a key column cannot be dropped where a join later reads it, D-0358, D-0297; `plans`: the engine's plan book of the original), libs/utils/src/utils/plan_book.py (PlanBook), libs/utils/src/utils/recipe_tiers.py (AUDIT_STEPS, AUDIT_COMMENT, AUDIT_ID, collection_bodies, collection_body, plot_entries, plot_entry, plot_targets, without_audit_steps, audit_step_places), libs/utils/src/utils/action_names.py (AUDIT_ACTIONS)
-# consumed_by: app/modules/cache_keys.py, app/modules/audit_run.py, libs/utils/tests/test_audit_copy.py, app/tests/test_audit_keys.py, app/tests/test_audit_run.py
+# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/audit_run.py, libs/utils/tests/test_audit_copy.py, app/tests/test_audit_keys.py, app/tests/test_audit_run.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md, .claude/design/recipe_format_spec.md (DEC18)
 # @end_deps
 """

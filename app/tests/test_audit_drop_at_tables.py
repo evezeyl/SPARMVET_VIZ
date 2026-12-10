@@ -34,7 +34,7 @@ from app.modules.audit_places import audit_recipe_of
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import NO_ROW_CHANGED, TABLE_CHANGED, PlaceTrial
 from app.modules.audit_try import drop_fit_problem, trial_places
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_audit_join_key_drops import _nodes_of, _trial_of_drop

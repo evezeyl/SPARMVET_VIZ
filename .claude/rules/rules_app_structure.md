@@ -41,9 +41,8 @@ app/
 │   └── bootloader.py      # Path authority & app features bootstrap (ADR-031).
 │
 ├── modules/               # App-layer modules: importable and testable. May import Shiny for UI-helper classes (by design — app layer only).
-│   ├── orchestrator.py         # DataOrchestrator — Tier 1/Tier 2 assembly bridge, cache keys.
+│   ├── orchestrator.py         # DataOrchestrator — Tier 1/Tier 2 assembly bridge; the cache keys come from utils.table_keys.
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
-│   ├── cache_keys.py           # DataAnalysisRecipeKeys, chained content keys (ADR-089).
 │   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class (~2360 lines, the largest module).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
@@ -189,7 +188,7 @@ def define_server(input, output, session, *,
 | The static Shiny HTML shell / CSS | `app/src/ui.py` |
 | Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |
-| Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `app/modules/cache_keys.py` |
+| Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
 | The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
 | Visual plot composition / predicate pushdown ops | `libs/viz_factory/` |
 | Data wrangling actions | `libs/transformer/` |

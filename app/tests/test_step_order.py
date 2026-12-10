@@ -45,7 +45,7 @@ import yaml
 from app.modules.audit_places import audit_copy_for, bake_place_steps
 from app.modules.audit_run import AuditRunError
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, tier2_key
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, tier2_key
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils.audit_copy import all_audit_steps
