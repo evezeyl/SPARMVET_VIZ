@@ -45,7 +45,80 @@ No open question in this section today. Item 39 is answered (2026-12-02); see th
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. No open question in this section today. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+About the BLUEPRINT user space. 8 open questions (97 to 104), 97 first. The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+
+**97. Where the example-data paths point. (Answer this first.)**
+- What is chosen: a recipe's example-data file lists the data file of each table. Each path starts at a folder. Today the paths start at the project root. Should they start at the folder of the recipe instead?
+- Why it matters: when BLUEPRINT exports a recipe for HOME, it can write the example data next to the recipe. With paths from the project root, the exported folder cannot carry its own data. Example: the export `ST22_2026-12-10` is moved to another computer with its copies in `data/`; the path `data/fastp.tsv` works there only if it starts at the recipe's folder.
+- Options:
+  a. Paths relative to the recipe's own folder. The export writes the copies into `data/` inside the exported folder, and the folder moves as one piece. HOME must read these paths from the recipe's folder. The 10 shipped example-data files are rewritten. Their data sits in `testing/data`, outside the recipe folders, so either the data moves under the recipe folders, or paths to a parent folder inside the project are allowed (the path rules PA01 and PA02 decide this).
+  b. Paths from the project root, as today. HOME needs no change. The export cannot know where the user will put the data, so it writes the paths for the place the user names and tells the user where the data must go.
+- What HOME must change for option a (slice S15a): the reader calls at `orchestrator.py:349, 467, 476` pass the project root as base (default at `:247`). For a template's example-data file the base becomes that file's folder; the pipeline data file keeps its own base (to be confirmed). The cache signature at `:461` uses the same base, and the header text of `example_data.py:153` ("Paths are relative to the project root") changes.
+- Recommendation: option a. It is the reading of the design and of the review panel (item 6 of `tmpAI/panel/testlab_study/review_sonnet.md`). Reason: a folder that moves as one piece is what the export promises; option b makes every exported recipe depend on the computer it was made on. The cost is one HOME slice and the rewrite of the 10 files.
+- Decisions: D-1142 (question 4, export for HOME), D-1022 (example-data file), D-0967 (no data path in the recipe), D-1134.
+
+**98. A branch in the middle of a table's tier 1 (design question Q7).**
+- What is chosen: two tables often need the same first steps and then different ones (the demo recipe's `Summary` and `Summary_quality`). Today a split inside tier 1 is written as a second table with the first steps copied. Is that acceptable, or should one table be allowed to start from another table's tier 1, so that the shared steps are computed once?
+- Why it matters: example: a cleaning of 10,000 samples is repeated for two outputs. With copied steps it is computed twice, and when someone edits one copy the two can drift apart.
+- Options:
+  a. Keep the format. The steps are copied (works today; repeated text and repeated computing).
+  b. Change the format so that a table or join can name another table's tier 1 as its start (computed once). This changes the specification, the checker and HOME's build, and needs the golden baseline and its own `format_version` decision.
+- Recommendation (MINE, the scribe's reading of design section 11): option a for the first version. BLUEPRINT's other branch actions can be built first. Reason: option b touches HOME's build; option a costs only repeated steps. Revisit b when the cost of computing twice is measured.
+- Decisions: D-1145 (branching, ADR-082 question 3), D-1140 (iii, no format bump without a decision), J04 (a join cannot read a join).
+
+**99. The clean context of the Claude helper's command line (to be confirmed).**
+- What is chosen: when the helper runs through the Claude command line, it can load the person's own settings, hooks and memory notes, which change its answers. The plan starts it with `--setting-sources ""`, so none of them load. The coordinator read D-1143 this way; you have not confirmed it.
+- Why it matters: example: a personal memory note "write dates in full" would quietly change the recipe the helper proposes, and the same request would give other results on another computer.
+- Options:
+  a. Use the flag, and let the probe of slice S16 prove that personal memory does not load.
+  b. Run the helper from an empty folder and do not rely on the flag. Less certain: other settings may still load.
+- Recommendation: option a, with the probe as the test. If the probe shows that personal memory still loads, switch to b and bring it back to you. Reason: the flag is the only option the plan can prove.
+- Decisions: D-1143 and D-1146; the proof is slice S16.
+
+**100. How the deployment says whether the helper is allowed, and whose key it uses (to be confirmed).**
+- What is chosen: three new keys in the app features file of a deployment. (1) `backends`: the list of allowed backends, for example `[claude_api, claude_cli]`, instead of today's single `backend` key (this changes the form of an ADR-076 key). (2) `users: one` or `many`: whether one person or several people use the app. (3) `key: deployment`: the key is read from the environment variable of the deployment.
+- Why it matters: example: on a shared server for a whole group, the command-line backend uses the login of the account that runs the server. If that is allowed for many users, every user uses one person's login. So a shared deployment must say `many`, and the command line and the keyring are then refused at start.
+- Options:
+  a. The three keys as above. `users` counts as `many` when the line is missing (the safe side).
+  b. Keep one `backend` key and put the rule in the app's code.
+- Recommendation: option a. Reason: the deployment, not the code, knows whether it is shared, and a forgotten line then gives the safer result. `developer.yaml` would declare `one`. No deployment file says `users` today.
+- Decisions: D-1143, D-1146, ADR-076 section 2, ADR-071 (positive inclusion), `rules_app_features_flags.md` group D.
+
+**101. The system keyring as a new dependency (to be confirmed).**
+- What is chosen: a person may ask the app to remember the API key on the computer ("Remember on this computer"), in the system keyring (KDE Wallet or Secret Service). That needs the `keyring` Python package, which is not installed today. It would be declared in `blueprint_arch` only, and imported only where the keyring is offered.
+- Why it matters: example: on a desktop the person does not want to type the key in each session. Without a keyring the key is typed in each session (kept only in memory) or comes from an environment variable set by the deployment.
+- Options:
+  a. Add `keyring`, offered only on deployments for one user (desktop, standalone).
+  b. No keyring: the environment variable or a key typed in each session only.
+- Recommendation: option a, limited to one-user deployments, added when slice S16b is built. Reason: it removes the retyping and is refused on shared servers. Our tests do not prove the safety of the keyring itself.
+- Decisions: D-1143 (each user's key is kept for that user only, kept safely), D-1146.
+
+**102. Column names and types count as part of the recipe (to be confirmed).**
+- What is chosen: the helper receives the recipe text. Column names and types are written in the recipe (`input_fields`), so the design sends them without asking. Data values are never sent without a yes.
+- Why it matters: example: the helper proposes `polars_cast` on `Year` only if it knows that `Year` is a column of type `Float64`. Asking the person each time would slow every request.
+- Options:
+  a. Names and types count as recipe: sent without asking.
+  b. They count as data: asked first, each time.
+- Recommendation: option a. Reason: they are already in the recipe file the person is editing, and no value of the data is sent.
+- Decisions: D-1143 ("the recipe is sent without asking, data only after asking"), design section 7.
+
+**103. One line per action for the helper, and the rule sections in its instructions (to be confirmed).**
+- What is chosen: each action and component in the registries gets a `summary`, one line. The helper's instructions name the recipe rules in one line each, with the section of the spec they come from (`rules_data_analysis_recipe_structure.md`, sections 7 and 11). The plan is about 2,100 characters, instead of the 200 lines of `config/ui/agents/blueprint_default.md`, which describe three tools the new adapters do not have.
+- Why it matters: example: when the person asks to "cast Year", the helper must know that `polars_cast` is the action and what it does. A long description costs more and makes the helper guess.
+- Options:
+  a. A `summary` field per action and component; the rules in the instructions, one line each.
+  b. The full description of each action sent every time (longer, more guessing).
+- Recommendation: option a. Reason: short, and it points to the spec instead of copying it.
+- Decisions: D-1138, D-1141 (concise instructions), D-1140 (a `keys:` block and a `help` per parameter in the spec).
+
+**104. The one writer of the recipe text (design point F2, to be confirmed).**
+- What it is: the factory `recipe_factory.py` is the one writer of recipe text (D-1135). The plan adds a text-edit function of the same family. It puts the factory's new text into an existing file and keeps every comment. The design says it is not a second writer.
+- Why it matters: example: a person writes the comment "check with the lab" above a step. After an edit by BLUEPRINT the comment must still be there. A second writer that rewrote the file its own way could drop it.
+- Options:
+  a. The text-edit function uses the factory's text and belongs to the same family (the design's reading).
+  b. A separate writer inside BLUEPRINT. This contradicts "one writer" (D-1135).
+- Recommendation: option a, with the property test on every shipped recipe file before the edit slice is built (D-1139). Reason: one writer keeps D-1135, and the test shows that comments survive.
+- Decisions: D-1135, D-0174, D-1139 (question 2), `recipe_format_spec.md` section 6.2 and DEC07.
 
 
 ## 6. TEST_LAB
@@ -207,6 +280,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-10 (scribe, BLUEPRINT round 2): new items 97 to 104 added in section 5 BLUEPRINT (design.md sections 6.2, 7.3, 11, 12 and review_sonnet item 6; item 97 is the first to answer). Open: 97 to 104 (section 5 only).
 2026-12-10 (scribe, D-1147): item 90 answered (bug fixes yes); items 91 to 96 withdrawn, to be proposed again after the review of TEST_LAB's purpose. Open questions: none.
 2026-12-10 (scribe): item 86 is answered (D-1132). New items 87 to 89 (section 5 BLUEPRINT, from the study round 2, design.md section 11 Q4 to Q6). Open: 87, 88, 89.
 2026-12-10 (scribe): new items 90 to 96 added in section 6 TEST_LAB (from `tmpAI/panel/testlab_study/`, review_sonnet.md section 5). Open: 87, 88, 89 (BLUEPRINT) and 90 to 96 (TEST_LAB).
