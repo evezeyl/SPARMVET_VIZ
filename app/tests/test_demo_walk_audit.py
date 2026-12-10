@@ -43,7 +43,7 @@ from app.tests.browser_view import open_plot, add_to_pipeline, preview_rows, set
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
 from app.tests.test_lineage_view_browser import _clear_choice, _line, _open_panel
-from app.tests.test_shiny_smoke import _choose_fb_op, _choose_recipe, _load_data_analysis_recipe, _open_app, _open_filters_panel, _wait_shiny
+from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _choose_fb_op, _choose_recipe, _open_app, _open_filters_panel, _wait_shiny
 from app.tests.example_data_page import answer
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the walk answers the example-data question by hand, as the demo does (example_data_page.py)
@@ -87,7 +87,10 @@ def stage_open(page: Page, url: str) -> None:
     expect(page.locator("#home_example_data_question")).to_contain_text("It is not your own data", timeout=60_000)
     assert page.locator(".nav-link:has-text('Quality Control')").count() == 0, "nothing is shown before the answer"
     answer(page, "continue")
-    _load_data_analysis_recipe(page, url, RECIPE)
+    # Wait for the theater in THIS page. _load_data_analysis_recipe would load the page again when the tabs are not drawn yet (the opening runs after the answer),
+    # and the new page lists the session just made ("Sessions of this template") and loads nothing: the walk then waited 60 s for tabs that never came.
+    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=OPENING_WAIT_MS)
+    _wait_shiny(page, OPENING_WAIT_MS)
     _open_filters_panel(page)
     open_plot(page, "amr_heatmap")
     _wait_shiny(page)
