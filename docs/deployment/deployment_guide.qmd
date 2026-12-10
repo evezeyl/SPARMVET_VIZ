@@ -288,10 +288,8 @@ For operators and developers who need to programmatically query the data analysi
 ## 9.1 Import
 
 ```python
-from blueprint_arch.data_analysis_recipe_navigator import (
-    build_plot_lineage,
-    get_plot_ids_in_group,
-)
+from blueprint_arch.data_analysis_recipe_navigator import get_plot_ids_in_group
+from utils.recipe_structure import build_plot_lineage
 ```
 
 ## 9.2 Usage examples

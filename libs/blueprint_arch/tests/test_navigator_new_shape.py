@@ -17,7 +17,8 @@ from utils.recipe_loader import check_recipe_file
 
 from blueprint_arch.blueprint_mapper import BlueprintMapper
 from blueprint_arch.data_analysis_recipe_navigator import (
-    build_lineage_chain, build_plot_lineage, build_schema_registry, build_sibling_map, resolve_fields_for_schema)
+    build_lineage_chain, build_schema_registry, build_sibling_map, resolve_fields_for_schema)
+from utils.recipe_structure import build_plot_lineage
 
 STEP = {"action": "polars_select", "exprs": ["sample_id"]}
 

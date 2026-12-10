@@ -116,7 +116,7 @@ def test_a_diagram_that_would_be_taller_than_the_page_is_cut_into_more_parts():
 def _recipe_graph(name: str):
     """The nodes, edges, plots of each plot's lineage and the groups of a shipped recipe, as the export builds them (`export_handlers`, the Data Lineage section)."""
     from app.handlers.export_handlers import export_plot_entries, export_plot_groups
-    from blueprint_arch.data_analysis_recipe_navigator import build_plot_lineage, recipe_structure_of_file
+    from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file
     from utils.config_loader import ConfigManager
     path = str(ROOT / "testing" / "recipes" / f"{name}.yaml")
     cfg, structure = ConfigManager(path), recipe_structure_of_file(path)
