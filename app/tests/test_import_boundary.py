@@ -9,6 +9,12 @@ a function), none by text search:
    that matches no import is stale and fails; the list is empty after S21. The old BLUEPRINT files are excluded by name until S21;
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
+TEST_LAB (design round 4, section 2.3; slice TL0) adds four rules, named T1 to T4 so that they are not mixed with the four above:
+T1. `app/testlab/` and `libs/test_lab/` import nothing of `app.modules`, `app.handlers` or `app.src`;
+T2. `libs/test_lab` imports only utils of the repository's libraries (rule 4 above, which keeps the named exception unused);
+T3. HOME's files import nothing of `test_lab` or `app.testlab`, except the entries of ALLOWED_TESTLAB_IMPORTS, each removed by TL10;
+    the composition root may import `app.testlab`; a stale entry fails;
+T4. with `test_lab_enabled` off, neither `test_lab` nor `app.testlab` is in `sys.modules` after the app is imported (ADR-071).
 Relative imports are resolved against the file's package and judged by the same rules. An import under `if TYPE_CHECKING:` counts
 in rules 1 to 3 (the design says no import at all) and is skipped in rule 4 (`rules_runtime_environment.md` section 4: a
 TYPE_CHECKING-only import in a library is not a Clear Lines violation).
@@ -49,6 +55,21 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
     ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
     ("app/handlers/export_handlers.py", "blueprint_arch.data_analysis_recipe_navigator", "S21a"),
+)
+
+
+# TEST_LAB (rules T1 to T4)
+TESTLAB_DIRS = ("app/testlab", "libs/test_lab/src")
+TESTLAB_MODULES = ("test_lab", "app.testlab", "app.modules.test_lab_studio", "app.handlers.test_lab_handlers")
+NEW_TESTLAB_APP_DIR = "app/testlab"
+TESTLAB_COMPOSITION_ROOT = {"app/src/server.py": ("app.testlab",)}
+# (HOME file, imported module, the slice that removes it): the old TEST_LAB code that HOME's tree still imports, from the grep of 2026-12-10
+ALLOWED_TESTLAB_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
+    ("app/src/server.py", "app.modules.test_lab_studio", "TL10"),
+    ("app/src/server.py", "app.handlers.test_lab_handlers", "TL10"),
+    ("app/handlers/test_lab_handlers.py", "test_lab", "TL10"),
+    ("app/handlers/test_lab_handlers.py", "app.modules.test_lab_studio", "TL10"),
+    ("app/modules/test_lab_studio.py", "test_lab", "TL10"),
 )
 
 
@@ -157,25 +178,35 @@ def new_code_problems(root: Path, dirs: Sequence[str], rule: str) -> List[str]:
 
 def home_problems(root: Path, allowed: Sequence[Tuple[str, str, str]]) -> List[str]:
     """Rule 3: HOME's files import nothing of BLUEPRINT outside the allow-list; a stale entry fails."""
+    return _home_side_problems(root, allowed, BLUEPRINT_MODULES, set(OLD_BLUEPRINT_FILES), NEW_BLUEPRINT_DIRS + SHARED_DIRS,
+                               COMPOSITION_ROOT, "3", "BLUEPRINT's code")
+
+
+def home_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]]) -> List[str]:
+    """Rule T3: HOME's files import nothing of TEST_LAB outside the allow-list; a stale entry fails."""
+    return _home_side_problems(root, allowed, TESTLAB_MODULES, set(), (NEW_TESTLAB_APP_DIR,), TESTLAB_COMPOSITION_ROOT, "T3", "TEST_LAB's code")
+
+
+def _home_side_problems(root: Path, allowed: Sequence[Tuple[str, str, str]], forbidden: Sequence[str], skipped: Set[str],
+                        skipped_dirs: Sequence[str], composition_root: Dict[str, Tuple[str, ...]], rule: str, what: str) -> List[str]:
     problems: List[str] = []
-    skipped = set(OLD_BLUEPRINT_FILES)
     allowed_pairs = {(f, m) for f, m, _ in allowed}
     matched: Set[Tuple[str, str]] = set()
     for path in source_files(root, "app"):
         relative = _rel(root, path)
-        if relative in skipped or any(relative.startswith(d + "/") for d in NEW_BLUEPRINT_DIRS + SHARED_DIRS):
+        if relative in skipped or any(relative.startswith(d + "/") for d in skipped_dirs):
             continue
         used = _read(root, path, problems)
-        for module, line in one_per_line(used, BLUEPRINT_MODULES):
-            if not is_in(module, BLUEPRINT_MODULES):
+        for module, line in one_per_line(used, forbidden):
+            if not is_in(module, forbidden):
                 continue
-            if is_in(module, COMPOSITION_ROOT.get(relative, ())):
+            if is_in(module, composition_root.get(relative, ())):
                 continue
             hit = [pair for pair in allowed_pairs if pair[0] == relative and is_in(module, (pair[1],))]
             if hit:
                 matched.update(hit)
                 continue
-            problems.append(f"{relative}:{line}: HOME imports {module}, which is BLUEPRINT's code (rule 3). Move what it needs into a library "
+            problems.append(f"{relative}:{line}: HOME imports {module}, which is {what} (rule {rule}). Move what it needs into a library "
                             "(libs/utils) that both import; do not add an entry to the allow-list without the slice that removes it.")
     for file, module, slice_ in sorted(allowed):
         if (file, module) not in matched:
@@ -184,7 +215,7 @@ def home_problems(root: Path, allowed: Sequence[Tuple[str, str, str]]) -> List[s
     return problems
 
 
-def library_problems(root: Path) -> List[str]:
+def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]] = None) -> List[str]:
     """Rule 4: utils imports no other library; a domain library imports only utils (and its named exception)."""
     problems: List[str] = []
     libs_dir = root / "libs"
@@ -196,7 +227,7 @@ def library_problems(root: Path) -> List[str]:
             if pkg.is_dir() and not pkg.name.endswith(".egg-info"):
                 packages[pkg.name] = lib
     for lib in sorted(set(packages.values())):
-        allowed = {lib, "utils", *LIBRARY_EXCEPTIONS.get(lib, ())}
+        allowed = {lib, "utils", *(LIBRARY_EXCEPTIONS if exceptions is None else exceptions).get(lib, ())}
         for path in source_files(root, f"libs/{lib}/src"):
             used = _read(root, path, problems, type_checking=False)
             for module, line in one_per_line(used):
@@ -212,11 +243,40 @@ def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_H
             + home_problems(root, allowed) + library_problems(root))
 
 
+def all_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_TESTLAB_IMPORTS) -> List[str]:
+    return new_code_problems(root, TESTLAB_DIRS, "T1") + home_testlab_problems(root, allowed)
+
+
 # --- the real tree ---------------------------------------------------------------------------------------------------------------
 
 def test_repository_respects_the_boundary():
     problems = all_problems(REPO)
     assert not problems, "\n".join(problems)
+
+
+def test_repository_respects_the_testlab_boundary():
+    problems = all_testlab_problems(REPO)
+    assert not problems, "\n".join(problems)
+
+
+def test_testlab_allow_list_rows_name_tl10_and_no_duplicates():
+    pairs = [(f, m) for f, m, _ in ALLOWED_TESTLAB_IMPORTS]
+    assert len(pairs) == len(set(pairs))
+    assert all(s == "TL10" for _, _, s in ALLOWED_TESTLAB_IMPORTS)
+
+
+def test_ruleT4_flag_off_loads_no_testlab_module():
+    """ADR-071: with test_lab_enabled off, importing the app puts neither test_lab nor app.testlab in sys.modules."""
+    import subprocess
+    import sys
+    from app.tests.subprocess_env import app_env
+    code = ("import sys, app.src.main\n"
+            "print('LOADED', sorted(m for m in sys.modules if m.split('.')[0] == 'test_lab' or m == 'app.testlab' or m.startswith('app.testlab.')))")
+    result = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, timeout=300,
+                            env=app_env(SPARMVET_APP_FEATURES="standalone", SPARMVET_DATA_ANALYSIS_RECIPE="1_test_data_ST22_dummy"))
+    line = [l for l in result.stdout.splitlines() if l.startswith("LOADED")]
+    assert line, f"the app did not import:\n{result.stdout[-1500:]}\n{result.stderr[-1500:]}"
+    assert line[0] == "LOADED []", line[0]
 
 
 def test_allow_list_entries_name_real_slices_and_no_duplicates():
@@ -339,3 +399,55 @@ def test_type_checking_import_counts_in_rules_1_to_3_not_in_rule_4(tmp_path):
     problems = library_problems(root)
     assert not any("c.py" in p for p in problems)
     assert any("d.py" in p for p in problems)
+
+
+# --- TEST_LAB rules T1 to T4 on planted trees ------------------------------------------------------------------------------------
+
+def test_ruleT1_testlab_code_importing_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/testlab/a.py": "from app.modules import x\n",
+                            "app/testlab/b.py": "def f():\n    import app.handlers.home_theater\n",
+                            "app/testlab/c.py": "from ..src import server\n",
+                            "libs/test_lab/src/test_lab/d.py": "from app.src import server\n",
+                            "libs/test_lab/src/test_lab/e.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from app.modules import y\n",
+                            "app/testlab/ok.py": "import utils\nfrom app.shared import notices\nfrom . import a\n"})
+    problems = new_code_problems(root, TESTLAB_DIRS, "T1")
+    for needle in ("a.py:1", "b.py:2", "c.py:1", "d.py:1", "e.py:3"):
+        assert any(needle in p for p in problems), needle
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_ruleT2_testlab_library_imports_only_utils_when_the_exception_is_unused(tmp_path):
+    files = {f"libs/{lib}/src/{lib}/__init__.py": "" for lib in ("utils", "test_lab", "transformer", "viz_factory", "blueprint_arch", "connector")}
+    for i, lib in enumerate(("transformer", "viz_factory", "blueprint_arch", "connector")):
+        files[f"libs/test_lab/src/test_lab/m{i}.py"] = f"import {lib}\n"
+    files["libs/test_lab/src/test_lab/ok.py"] = "import utils\n"
+    problems = library_problems(_tree(tmp_path, files))
+    for i in range(4):
+        assert any(f"m{i}.py:1" in p for p in problems), i
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_ruleT3_home_importing_testlab_fails_in_every_form(tmp_path):
+    root = _tree(tmp_path, {"app/modules/a.py": "import test_lab\n",
+                            "app/modules/b.py": "def f():\n    from test_lab.reading import x\n",
+                            "app/modules/c.py": "from app import testlab\n",
+                            "app/handlers/d.py": "from app.testlab.screen import y\n",
+                            "app/modules/e.py": "from .. import testlab\n",
+                            "app/modules/f.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import test_lab\n",
+                            "app/testlab/own.py": "from test_lab import x\n",
+                            "app/modules/ok.py": "import utils\n"})
+    problems = home_testlab_problems(root, ())
+    for name in "abcdef":
+        assert any(f"/{name}.py" in p for p in problems), name
+    assert not any("ok.py" in p or "own.py" in p for p in problems)
+
+
+def test_ruleT3_allow_list_composition_root_and_stale_entry(tmp_path):
+    root = _tree(tmp_path, {"app/src/server.py": "from app.testlab import wire\nfrom app.modules.test_lab_studio import S\n",
+                            "app/modules/a.py": "from app.testlab import wire\n"})
+    problems = home_testlab_problems(root, ())
+    assert len(problems) == 2 and any("server.py:2" in p for p in problems) and any("a.py" in p for p in problems)
+    ok = (("app/src/server.py", "app.modules.test_lab_studio", "TL10"), ("app/modules/a.py", "app.testlab", "TL10"))
+    assert home_testlab_problems(root, ok) == []
+    stale = home_testlab_problems(root, ok + (("app/modules/gone.py", "test_lab", "TL10"),))
+    assert len(stale) == 1 and "stale" in stale[0] and "gone.py" in stale[0]
