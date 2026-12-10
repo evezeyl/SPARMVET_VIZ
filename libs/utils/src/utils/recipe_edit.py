@@ -30,6 +30,10 @@ collection in block style; a comment line above a removed key or item stays wher
 replaced or removed value goes with it and is named in `TextEdit.removed_comments`; a comment beside the key of a
 replaced value stays beside the key. Line endings follow the file (CRLF stays CRLF); a byte-order mark stays.
 
+The input fields of a table (design 2.5, D-1153): `prefill_input_fields`, `set_field_type` and `delete_field` BUILD an edit (a
+`SetValue`, `AddKey` or `RemoveKey`) like any other; `change_for` computes it (shown before it is applied), the journal writes it
+as one change with one undo. The proposal is made by `utils.field_suggest`, the one place of the suggestion.
+
 Not handled, refused with a reason: a file with YAML anchors and aliases (`&a`, `*a`; the factory never writes them), a key
 written twice in one mapping, more than one YAML document in a file, a value that a recipe cannot hold.
 
@@ -38,8 +42,8 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
-# consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py
+# provides: function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
 # consumed_by: libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
 # @end_deps
@@ -61,6 +65,8 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 import yaml
 
 from utils.durable_io import fsync_dir, fsync_file
+from utils.field_suggest import suggest_input_fields
+from utils.polars_types import text_dtype_names
 from utils.recipe_factory import Include, inline_text, recipe_text
 
 PathPart = Any
@@ -1190,3 +1196,50 @@ def _write_bytes(path: Path, data: bytes) -> None:
     fsync_file(tmp)
     os.replace(tmp, path)
     fsync_dir(path.parent)
+
+
+# -- the input fields of a table (design 2.5)
+
+def prefill_input_fields(recipe_file: Union[str, Path], table_path: Sequence[PathPart], data_file: Union[str, Path], *,
+                         texts: Optional[Mapping[Union[str, Path], str]] = None) -> Edit:
+    """The edit that gives a table the `input_fields` suggested from its data file: one field per column (type, label, exact file
+    header). `table_path` is the path of the table in the resolved recipe (for example `("data_schemas", "Summary")`). Only a
+    table with no fields is pre-filled: a table that has fields is refused, because the proposal would replace what the recipe
+    maker wrote or corrected (to start again, delete the fields first). Nothing is read from the recipe's files but the text;
+    nothing is written."""
+    recipe_file = Path(os.path.normpath(Path(recipe_file).absolute()))
+    table_path = tuple(table_path)
+    texts_now = {Path(os.path.normpath(Path(p).absolute())): t for p, t in (texts or {}).items()}
+    try:
+        table = _get(_resolve(recipe_file, texts_now), table_path)
+    except (KeyError, IndexError, TypeError):
+        raise EditRefused(f"{_path_words(table_path)} is not in the recipe")
+    if not isinstance(table, dict):
+        raise EditRefused(f"{_path_words(table_path)} is not a table")
+    if table.get("input_fields"):
+        raise EditRefused(f"{_path_words(table_path)} has input fields already: the suggestion would replace them; delete them first")
+    try:
+        fields, _ = suggest_input_fields(data_file)
+    except Exception as error:  # the file cannot be read as a table: the reason is the reader's
+        raise EditRefused(f"the data file {Path(data_file).name} cannot be read to suggest the input fields ({_one_line(error)})")
+    if not fields:
+        raise EditRefused(f"the data file {Path(data_file).name} has no column")
+    if "input_fields" in table:
+        return SetValue(table_path + ("input_fields",), fields)
+    return AddKey(table_path, "input_fields", fields)
+
+
+def set_field_type(table_path: Sequence[PathPart], field: str, type_name: str) -> SetValue:
+    """The edit that gives the input field `field` of a table another type. The type must be one the installed Polars can read
+    from text (`utils.polars_types.text_dtype_names`, the list the checker uses, FD02): another name is refused with the list.
+    A parameter of the old type (`precision`, `format`, ...) stays where it is: the checker reports it (FD05)."""
+    names = text_dtype_names()
+    if type_name not in names:
+        raise EditRefused(f"{type_name!r} is not a type a text file can hold; the types are: {', '.join(names)}")
+    return SetValue(tuple(table_path) + ("input_fields", field, "type"), type_name)
+
+
+def delete_field(table_path: Sequence[PathPart], field: str) -> RemoveKey:
+    """The edit that deletes the input field `field` of a table: the column is then not imported (the ingestion says so in a
+    warning). A step, a join key or `is_entity_id` that still uses it is reported by the checker, never blocked here (D-0009)."""
+    return RemoveKey(tuple(table_path) + ("input_fields", field))

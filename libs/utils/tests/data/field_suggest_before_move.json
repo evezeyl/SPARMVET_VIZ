@@ -1,0 +1,7751 @@
+{
+ ".claude/design/lab_revision/prior_work/probes_step4_2026-11-21/simple_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "ID",
+    "is_entity_id": true
+   },
+   "measurement": {
+    "type": "Float64",
+    "ui_label": "Measurement",
+    "original_name": "Measurement"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "Group"
+   }
+  },
+  "pk": [
+   "id",
+   "measurement",
+   "group"
+  ],
+  "names": {
+   "ID": "id",
+   "Measurement": "measurement",
+   "Group": "group"
+  }
+ },
+ ".claude/design/studies/lineage_scope_2026-11/sources/MAP.tsv": {
+  "fields": {
+   "old_path": {
+    "type": "String",
+    "ui_label": "Old Path",
+    "original_name": "old_path"
+   },
+   "new_path": {
+    "type": "String",
+    "ui_label": "New Path",
+    "original_name": "new_path"
+   }
+  },
+  "pk": [
+   "old_path",
+   "new_path"
+  ],
+  "names": {
+   "old_path": "old_path",
+   "new_path": "new_path"
+  }
+ },
+ ".claude/design/studies/whole_picture_2026-11/sources/MAP.tsv": {
+  "fields": {
+   "old_path": {
+    "type": "String",
+    "ui_label": "Old Path",
+    "original_name": "old_path"
+   },
+   "new_path": {
+    "type": "String",
+    "ui_label": "New Path",
+    "original_name": "new_path"
+   }
+  },
+  "pk": [
+   "old_path",
+   "new_path"
+  ],
+  "names": {
+   "old_path": "old_path",
+   "new_path": "new_path"
+  }
+ },
+ ".claude/outdated/design/studies/scratch_records_2026-11/MAP.tsv": {
+  "fields": {
+   "old_path": {
+    "type": "String",
+    "ui_label": "Old Path",
+    "original_name": "old_path"
+   },
+   "new_path": {
+    "type": "String",
+    "ui_label": "New Path",
+    "original_name": "new_path"
+   }
+  },
+  "pk": [
+   "old_path",
+   "new_path"
+  ],
+  "names": {
+   "old_path": "old_path",
+   "new_path": "new_path"
+  }
+ },
+ "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "String",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "accession": {
+    "type": "String",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Plasmid": "plasmid",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "Accession": "accession"
+  }
+ },
+ "app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "String",
+    "ui_label": "Gene",
+    "original_name": "Gene"
+   },
+   "predicted_phenotype": {
+    "type": "String",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "identity": {
+    "type": "String",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "Gene": "gene",
+   "Predicted Phenotype": "predicted_phenotype",
+   "%Identity": "identity",
+   "%Overlap": "overlap"
+  }
+ },
+ "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "app/tests/equality/data/emptied/test_data_PlasmidFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "identity": {
+    "type": "Int64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "accession": {
+    "type": "String",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   }
+  },
+  "pk": [
+   "overlap"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Plasmid": "plasmid",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "Accession": "accession"
+  }
+ },
+ "app/tests/equality/data/emptied/test_data_ResFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "Gene"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Gene": "gene",
+   "Predicted Phenotype": "predicted_phenotype",
+   "%Identity": "identity",
+   "%Overlap": "overlap"
+  }
+ },
+ "app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "app/tests/golden/resfinder_abromics/old_after_derive_categories.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "gene"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "cge_predicted_phenotype"
+   },
+   "amr_categories_summary": {
+    "type": "Categorical",
+    "ui_label": "Amr Categories Summary",
+    "original_name": "AMR_Categories_Summary"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "gene": "gene",
+   "cge_predicted_phenotype": "cge_predicted_phenotype",
+   "AMR_Categories_Summary": "amr_categories_summary"
+  }
+ },
+ "app/tests/golden/resfinder_abromics/old_final.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "amr_categories_summary": {
+    "type": "Categorical",
+    "ui_label": "Amr Categories Summary",
+    "original_name": "AMR_Categories_Summary"
+   },
+   "gene_count": {
+    "type": "Int64",
+    "ui_label": "Gene Count",
+    "original_name": "gene_count"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "AMR_Categories_Summary": "amr_categories_summary",
+   "gene_count": "gene_count"
+  }
+ },
+ "assets/gallery_data/area_simple/example_data.tsv": {
+  "fields": {
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "cumulative_resistant": {
+    "type": "Int64",
+    "ui_label": "Cumulative Resistant",
+    "original_name": "cumulative_resistant"
+   }
+  },
+  "pk": [
+   "year",
+   "cumulative_resistant"
+  ],
+  "names": {
+   "year": "year",
+   "cumulative_resistant": "cumulative_resistant"
+  }
+ },
+ "assets/gallery_data/bar_grouped/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "drug_class": {
+    "type": "Categorical",
+    "ui_label": "Drug Class",
+    "original_name": "drug_class"
+   },
+   "resistance_rate": {
+    "type": "Float64",
+    "ui_label": "Resistance Rate",
+    "original_name": "resistance_rate"
+   }
+  },
+  "pk": [
+   "resistance_rate"
+  ],
+  "names": {
+   "species": "species",
+   "drug_class": "drug_class",
+   "resistance_rate": "resistance_rate"
+  }
+ },
+ "assets/gallery_data/bar_horizontal/example_data.tsv": {
+  "fields": {
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "mean_resistance": {
+    "type": "Float64",
+    "ui_label": "Mean Resistance",
+    "original_name": "mean_resistance"
+   }
+  },
+  "pk": [
+   "amr_class",
+   "mean_resistance"
+  ],
+  "names": {
+   "amr_class": "amr_class",
+   "mean_resistance": "mean_resistance"
+  }
+ },
+ "assets/gallery_data/bar_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "value": {
+    "type": "Float64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [
+   "id",
+   "value"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "amr_class": "amr_class",
+   "value": "value"
+  }
+ },
+ "assets/gallery_data/beeswarm_sina/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "mic_value": "mic_value"
+  }
+ },
+ "assets/gallery_data/boxplot_faceted/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   }
+  },
+  "pk": [
+   "id",
+   "mic_value"
+  ],
+  "names": {
+   "id": "id",
+   "amr_class": "amr_class",
+   "mic_value": "mic_value",
+   "species": "species"
+  }
+ },
+ "assets/gallery_data/boxplot_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   }
+  },
+  "pk": [
+   "id",
+   "mic_value"
+  ],
+  "names": {
+   "id": "id",
+   "amr_class": "amr_class",
+   "mic_value": "mic_value",
+   "species": "species"
+  }
+ },
+ "assets/gallery_data/bubble/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "sample_size": {
+    "type": "Int64",
+    "ui_label": "Sample Size",
+    "original_name": "sample_size"
+   },
+   "mean_resistance": {
+    "type": "Float64",
+    "ui_label": "Mean Resistance",
+    "original_name": "mean_resistance"
+   },
+   "pct_resistant": {
+    "type": "Float64",
+    "ui_label": "Pct Resistant",
+    "original_name": "pct_resistant"
+   }
+  },
+  "pk": [
+   "species",
+   "sample_size",
+   "mean_resistance",
+   "pct_resistant"
+  ],
+  "names": {
+   "species": "species",
+   "sample_size": "sample_size",
+   "mean_resistance": "mean_resistance",
+   "pct_resistant": "pct_resistant"
+  }
+ },
+ "assets/gallery_data/connected_scatter/example_data.tsv": {
+  "fields": {
+   "drug_class": {
+    "type": "Categorical",
+    "ui_label": "Drug Class",
+    "original_name": "drug_class"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "resistance_rate": {
+    "type": "Float64",
+    "ui_label": "Resistance Rate",
+    "original_name": "resistance_rate"
+   },
+   "consumption_ddd": {
+    "type": "Float64",
+    "ui_label": "Consumption Ddd",
+    "original_name": "consumption_ddd"
+   }
+  },
+  "pk": [
+   "resistance_rate",
+   "consumption_ddd"
+  ],
+  "names": {
+   "drug_class": "drug_class",
+   "year": "year",
+   "resistance_rate": "resistance_rate",
+   "consumption_ddd": "consumption_ddd"
+  }
+ },
+ "assets/gallery_data/density_2d_bin/example_data.tsv": {
+  "fields": {
+   "log_mic_drug_a": {
+    "type": "Float64",
+    "ui_label": "Log Mic Drug A",
+    "original_name": "log_mic_drug_a"
+   },
+   "log_mic_drug_b": {
+    "type": "Float64",
+    "ui_label": "Log Mic Drug B",
+    "original_name": "log_mic_drug_b"
+   }
+  },
+  "pk": [],
+  "names": {
+   "log_mic_drug_a": "log_mic_drug_a",
+   "log_mic_drug_b": "log_mic_drug_b"
+  }
+ },
+ "assets/gallery_data/density_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "growth_index": {
+    "type": "Float64",
+    "ui_label": "Growth Index",
+    "original_name": "growth_index"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   }
+  },
+  "pk": [
+   "id",
+   "growth_index"
+  ],
+  "names": {
+   "id": "id",
+   "growth_index": "growth_index",
+   "species": "species"
+  }
+ },
+ "assets/gallery_data/dumbbell/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "year_label": {
+    "type": "Int64",
+    "ui_label": "Year Label",
+    "original_name": "year_label"
+   },
+   "resistance_rate": {
+    "type": "Float64",
+    "ui_label": "Resistance Rate",
+    "original_name": "resistance_rate"
+   }
+  },
+  "pk": [
+   "resistance_rate"
+  ],
+  "names": {
+   "species": "species",
+   "year_label": "year_label",
+   "resistance_rate": "resistance_rate"
+  }
+ },
+ "assets/gallery_data/ecdf/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "mic_value": "mic_value"
+  }
+ },
+ "assets/gallery_data/error_bar/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mean_mic": {
+    "type": "Float64",
+    "ui_label": "Mean Mic",
+    "original_name": "mean_mic"
+   },
+   "ci_low": {
+    "type": "Float64",
+    "ui_label": "Ci Low",
+    "original_name": "ci_low"
+   },
+   "ci_high": {
+    "type": "Float64",
+    "ui_label": "Ci High",
+    "original_name": "ci_high"
+   }
+  },
+  "pk": [
+   "species",
+   "mean_mic",
+   "ci_low",
+   "ci_high"
+  ],
+  "names": {
+   "species": "species",
+   "mean_mic": "mean_mic",
+   "ci_low": "ci_low",
+   "ci_high": "ci_high"
+  }
+ },
+ "assets/gallery_data/freqpoly/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "mic_value": "mic_value"
+  }
+ },
+ "assets/gallery_data/heatmap_correlation/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "var1": {
+    "type": "Categorical",
+    "ui_label": "Var1",
+    "original_name": "var1"
+   },
+   "var2": {
+    "type": "Categorical",
+    "ui_label": "Var2",
+    "original_name": "var2"
+   },
+   "correlation": {
+    "type": "Float64",
+    "ui_label": "Correlation",
+    "original_name": "correlation"
+   }
+  },
+  "pk": [],
+  "names": {
+   "id": "id",
+   "var1": "var1",
+   "var2": "var2",
+   "correlation": "correlation"
+  }
+ },
+ "assets/gallery_data/histogram_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   }
+  },
+  "pk": [
+   "id",
+   "mic_value"
+  ],
+  "names": {
+   "id": "id",
+   "mic_value": "mic_value",
+   "amr_class": "amr_class"
+  }
+ },
+ "assets/gallery_data/jitter_strip/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "resistance_pct": {
+    "type": "Float64",
+    "ui_label": "Resistance Pct",
+    "original_name": "resistance_pct"
+   }
+  },
+  "pk": [
+   "id"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "resistance_pct": "resistance_pct"
+  }
+ },
+ "assets/gallery_data/line_grouped/example_data.tsv": {
+  "fields": {
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mean_resistance": {
+    "type": "Float64",
+    "ui_label": "Mean Resistance",
+    "original_name": "mean_resistance"
+   }
+  },
+  "pk": [],
+  "names": {
+   "year": "year",
+   "species": "species",
+   "mean_resistance": "mean_resistance"
+  }
+ },
+ "assets/gallery_data/line_simple/example_data.tsv": {
+  "fields": {
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "mean_resistance": {
+    "type": "Float64",
+    "ui_label": "Mean Resistance",
+    "original_name": "mean_resistance"
+   },
+   "n_isolates": {
+    "type": "Int64",
+    "ui_label": "N Isolates",
+    "original_name": "n_isolates"
+   }
+  },
+  "pk": [
+   "year",
+   "mean_resistance"
+  ],
+  "names": {
+   "year": "year",
+   "mean_resistance": "mean_resistance",
+   "n_isolates": "n_isolates"
+  }
+ },
+ "assets/gallery_data/lollipop_advanced/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "avg_growth": {
+    "type": "Float64",
+    "ui_label": "Avg Growth",
+    "original_name": "avg_growth"
+   },
+   "y_zero": {
+    "type": "Float64",
+    "ui_label": "Y Zero",
+    "original_name": "y_zero"
+   }
+  },
+  "pk": [
+   "id",
+   "species",
+   "avg_growth"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "avg_growth": "avg_growth",
+   "y_zero": "y_zero"
+  }
+ },
+ "assets/gallery_data/point_faceted/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "date": {
+    "type": "String",
+    "ui_label": "Date",
+    "original_name": "date"
+   },
+   "growth_index": {
+    "type": "Float64",
+    "ui_label": "Growth Index",
+    "original_name": "growth_index"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   }
+  },
+  "pk": [
+   "id"
+  ],
+  "names": {
+   "id": "id",
+   "date": "date",
+   "growth_index": "growth_index",
+   "species": "species",
+   "amr_class": "amr_class"
+  }
+ },
+ "assets/gallery_data/point_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "date": {
+    "type": "String",
+    "ui_label": "Date",
+    "original_name": "date"
+   },
+   "growth_index": {
+    "type": "Float64",
+    "ui_label": "Growth Index",
+    "original_name": "growth_index"
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   }
+  },
+  "pk": [
+   "id"
+  ],
+  "names": {
+   "id": "id",
+   "date": "date",
+   "growth_index": "growth_index",
+   "species": "species"
+  }
+ },
+ "assets/gallery_data/proportion_bar/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "count": {
+    "type": "Int64",
+    "ui_label": "Count",
+    "original_name": "count"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "amr_class": "amr_class",
+   "count": "count"
+  }
+ },
+ "assets/gallery_data/qq_plot/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   },
+   "log_mic": {
+    "type": "Float64",
+    "ui_label": "Log Mic",
+    "original_name": "log_mic"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "mic_value": "mic_value",
+   "log_mic": "log_mic"
+  }
+ },
+ "assets/gallery_data/ridgeline_advanced/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "growth_index": {
+    "type": "Float64",
+    "ui_label": "Growth Index",
+    "original_name": "growth_index"
+   }
+  },
+  "pk": [
+   "id",
+   "growth_index"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "growth_index": "growth_index"
+  }
+ },
+ "assets/gallery_data/scatter_smooth/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "resistance_rate": {
+    "type": "Float64",
+    "ui_label": "Resistance Rate",
+    "original_name": "resistance_rate"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "year": "year",
+   "resistance_rate": "resistance_rate"
+  }
+ },
+ "assets/gallery_data/stacked_area/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "count": {
+    "type": "Int64",
+    "ui_label": "Count",
+    "original_name": "count"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "year": "year",
+   "count": "count"
+  }
+ },
+ "assets/gallery_data/stacked_bar/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "count": {
+    "type": "Int64",
+    "ui_label": "Count",
+    "original_name": "count"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "amr_class": "amr_class",
+   "count": "count"
+  }
+ },
+ "assets/gallery_data/step_chart/example_data.tsv": {
+  "fields": {
+   "drug_class": {
+    "type": "Categorical",
+    "ui_label": "Drug Class",
+    "original_name": "drug_class"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   },
+   "breakpoint_change": {
+    "type": "Float64",
+    "ui_label": "Breakpoint Change",
+    "original_name": "breakpoint_change"
+   }
+  },
+  "pk": [],
+  "names": {
+   "drug_class": "drug_class",
+   "year": "year",
+   "breakpoint_change": "breakpoint_change"
+  }
+ },
+ "assets/gallery_data/tile_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "growth_index": {
+    "type": "Float64",
+    "ui_label": "Growth Index",
+    "original_name": "growth_index"
+   }
+  },
+  "pk": [
+   "id",
+   "growth_index"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "amr_class": "amr_class",
+   "growth_index": "growth_index"
+  }
+ },
+ "assets/gallery_data/violin_boxplot/example_data.tsv": {
+  "fields": {
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   }
+  },
+  "pk": [],
+  "names": {
+   "species": "species",
+   "mic_value": "mic_value"
+  }
+ },
+ "assets/gallery_data/violin_faceted/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   }
+  },
+  "pk": [
+   "id",
+   "mic_value"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "mic_value": "mic_value",
+   "amr_class": "amr_class"
+  }
+ },
+ "assets/gallery_data/violin_simple/example_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "mic_value": {
+    "type": "Float64",
+    "ui_label": "Mic Value",
+    "original_name": "mic_value"
+   }
+  },
+  "pk": [
+   "id",
+   "mic_value"
+  ],
+  "names": {
+   "id": "id",
+   "amr_class": "amr_class",
+   "mic_value": "mic_value"
+  }
+ },
+ "assets/test_uploads/Bracken_valid_changed.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "taxon_1": {
+    "type": "Categorical",
+    "ui_label": "Taxon 1",
+    "original_name": "taxon_1"
+   },
+   "count_1": {
+    "type": "Int64",
+    "ui_label": "Count 1",
+    "original_name": "count_1"
+   },
+   "proportion_1": {
+    "type": "Float64",
+    "ui_label": "Proportion 1",
+    "original_name": "proportion_1"
+   },
+   "taxon_2": {
+    "type": "Categorical",
+    "ui_label": "Taxon 2",
+    "original_name": "taxon_2"
+   },
+   "count_2": {
+    "type": "Int64",
+    "ui_label": "Count 2",
+    "original_name": "count_2"
+   },
+   "proportion_2": {
+    "type": "Float64",
+    "ui_label": "Proportion 2",
+    "original_name": "proportion_2"
+   },
+   "taxon_3": {
+    "type": "Categorical",
+    "ui_label": "Taxon 3",
+    "original_name": "taxon_3"
+   },
+   "count_3": {
+    "type": "Int64",
+    "ui_label": "Count 3",
+    "original_name": "count_3"
+   },
+   "proportion_3": {
+    "type": "Float64",
+    "ui_label": "Proportion 3",
+    "original_name": "proportion_3"
+   },
+   "taxon_4": {
+    "type": "Categorical",
+    "ui_label": "Taxon 4",
+    "original_name": "taxon_4"
+   },
+   "count_4": {
+    "type": "Int64",
+    "ui_label": "Count 4",
+    "original_name": "count_4"
+   },
+   "proportion_4": {
+    "type": "Float64",
+    "ui_label": "Proportion 4",
+    "original_name": "proportion_4"
+   },
+   "taxon_5": {
+    "type": "Categorical",
+    "ui_label": "Taxon 5",
+    "original_name": "taxon_5"
+   },
+   "count_5": {
+    "type": "Int64",
+    "ui_label": "Count 5",
+    "original_name": "count_5"
+   },
+   "proportion_5": {
+    "type": "Float64",
+    "ui_label": "Proportion 5",
+    "original_name": "proportion_5"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "count_1",
+   "count_2",
+   "proportion_2",
+   "count_3",
+   "proportion_3",
+   "count_4",
+   "proportion_4",
+   "proportion_5"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "taxon_1": "taxon_1",
+   "count_1": "count_1",
+   "proportion_1": "proportion_1",
+   "taxon_2": "taxon_2",
+   "count_2": "count_2",
+   "proportion_2": "proportion_2",
+   "taxon_3": "taxon_3",
+   "count_3": "count_3",
+   "proportion_3": "proportion_3",
+   "taxon_4": "taxon_4",
+   "count_4": "count_4",
+   "proportion_4": "proportion_4",
+   "taxon_5": "taxon_5",
+   "count_5": "count_5",
+   "proportion_5": "proportion_5"
+  }
+ },
+ "assets/test_uploads/FastP_error_missing_column.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "assets/test_uploads/FastP_error_misspelled_header.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_readx": {
+    "type": "Int64",
+    "ui_label": "Total Readx",
+    "original_name": "total_readx"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_readx",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_readx": "total_readx",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "assets/test_uploads/FastP_error_no_header.tsv": {
+  "fields": {
+   "32557144": {
+    "type": "Int64",
+    "ui_label": "32557144",
+    "original_name": "32557144"
+   },
+   "3196007": {
+    "type": "Int64",
+    "ui_label": "3196007",
+    "original_name": "3196007"
+   },
+   "936595500": {
+    "type": "Int64",
+    "ui_label": "936595500",
+    "original_name": "936595500"
+   },
+   "0_9129054561685199": {
+    "type": "Float64",
+    "ui_label": "0.9129054561685199",
+    "original_name": "0.9129054561685199"
+   },
+   "0_7719735161401967": {
+    "type": "Float64",
+    "ui_label": "0.7719735161401967",
+    "original_name": "0.7719735161401967"
+   },
+   "0_5019958720835264": {
+    "type": "Float64",
+    "ui_label": "0.5019958720835264",
+    "original_name": "0.5019958720835264"
+   },
+   "0_011540463184764958": {
+    "type": "Float64",
+    "ui_label": "0.011540463184764958",
+    "original_name": "0.011540463184764958"
+   },
+   "1007469": {
+    "type": "Int64",
+    "ui_label": "1007469",
+    "original_name": "1007469"
+   },
+   "280951": {
+    "type": "Int64",
+    "ui_label": "280951",
+    "original_name": "280951"
+   },
+   "993396": {
+    "type": "Int64",
+    "ui_label": "993396",
+    "original_name": "993396"
+   },
+   "711682134": {
+    "type": "Int64",
+    "ui_label": "711682134",
+    "original_name": "711682134"
+   },
+   "0_8473347407212886": {
+    "type": "Float64",
+    "ui_label": "0.8473347407212886",
+    "original_name": "0.8473347407212886"
+   },
+   "0_5053499058370123": {
+    "type": "Float64",
+    "ui_label": "0.5053499058370123",
+    "original_name": "0.5053499058370123"
+   },
+   "0_9571840764060648": {
+    "type": "Float64",
+    "ui_label": "0.9571840764060648",
+    "original_name": "0.9571840764060648"
+   }
+  },
+  "pk": [
+   "32557144",
+   "3196007",
+   "936595500",
+   "0_9129054561685199",
+   "0_7719735161401967",
+   "0_5019958720835264",
+   "0_011540463184764958",
+   "1007469",
+   "280951",
+   "993396",
+   "711682134",
+   "0_8473347407212886",
+   "0_5053499058370123",
+   "0_9571840764060648"
+  ],
+  "names": {
+   "32557144": "32557144",
+   "3196007": "3196007",
+   "936595500": "936595500",
+   "0.9129054561685199": "0_9129054561685199",
+   "0.7719735161401967": "0_7719735161401967",
+   "0.5019958720835264": "0_5019958720835264",
+   "0.011540463184764958": "0_011540463184764958",
+   "1007469": "1007469",
+   "280951": "280951",
+   "993396": "993396",
+   "711682134": "711682134",
+   "0.8473347407212886": "0_8473347407212886",
+   "0.5053499058370123": "0_5053499058370123",
+   "0.9571840764060648": "0_9571840764060648"
+  }
+ },
+ "assets/test_uploads/FastP_error_wrong_delimiter.tsv": {
+  "fields": {
+   "sample_id_total_reads_total_bases_q20_rate_q30_rate_gc_content_duplication_rate_passed_filter_reads_low_quality_reads_total_reads_after_total_bases_after_q30_rate_after_gc_content_after_ratio_reads_after": {
+    "type": "String",
+    "ui_label": "Sample Id,Total Reads,Total Bases,Q20 Rate,Q30 Rate,Gc Content,Duplication Rate,Passed Filter Reads,Low Quality Reads,Total Reads After,Total Bases After,Q30 Rate After,Gc Content After,Ratio Reads After",
+    "original_name": "sample_id,total_reads,total_bases,q20_rate,q30_rate,gc_content,duplication_rate,passed_filter_reads,low_quality_reads,total_reads_after,total_bases_after,q30_rate_after,gc_content_after,ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id_total_reads_total_bases_q20_rate_q30_rate_gc_content_duplication_rate_passed_filter_reads_low_quality_reads_total_reads_after_total_bases_after_q30_rate_after_gc_content_after_ratio_reads_after"
+  ],
+  "names": {
+   "sample_id,total_reads,total_bases,q20_rate,q30_rate,gc_content,duplication_rate,passed_filter_reads,low_quality_reads,total_reads_after,total_bases_after,q30_rate_after,gc_content_after,ratio_reads_after": "sample_id_total_reads_total_bases_q20_rate_q30_rate_gc_content_duplication_rate_passed_filter_reads_low_quality_reads_total_reads_after_total_bases_after_q30_rate_after_gc_content_after_ratio_reads_after"
+  }
+ },
+ "assets/test_uploads/FastP_gap_text_in_numeric_column.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_reads": {
+    "type": "Categorical",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_reads": "total_reads",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "assets/test_uploads/FastP_ok_extra_column.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   },
+   "an_extra_column": {
+    "type": "Categorical",
+    "ui_label": "An Extra Column",
+    "original_name": "an_extra_column"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_reads",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_reads": "total_reads",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after",
+   "an_extra_column": "an_extra_column"
+  }
+ },
+ "assets/test_uploads/FastP_valid_changed.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_reads": "total_reads",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv": {
+  "fields": {
+   "predicted_phenotype": {
+    "type": "String",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "amr_category__class": {
+    "type": "Categorical",
+    "ui_label": "Amr Category (Class)",
+    "original_name": "AMR Category (Class)"
+   },
+   "typical_resistance_genes": {
+    "type": "Categorical",
+    "ui_label": "Typical Resistance Genes",
+    "original_name": "Typical Resistance Genes"
+   }
+  },
+  "pk": [
+   "predicted_phenotype"
+  ],
+  "names": {
+   "Predicted Phenotype": "predicted_phenotype",
+   "AMR Category (Class)": "amr_category__class",
+   "Typical Resistance Genes": "typical_resistance_genes"
+  }
+ },
+ "libs/transformer/tests/data/fg_genotypes.tsv": {
+  "fields": {
+   "host_animal_common": {
+    "type": "Categorical",
+    "ui_label": "Host Animal Common",
+    "original_name": "host_animal_common"
+   },
+   "sample_id": {
+    "type": "String",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "String",
+    "ui_label": "Gene",
+    "original_name": "gene"
+   },
+   "gene_type": {
+    "type": "Categorical",
+    "ui_label": "Gene Type",
+    "original_name": "gene_type"
+   },
+   "gene_identifier": {
+    "type": "String",
+    "ui_label": "Gene Identifier",
+    "original_name": "gene_identifier"
+   },
+   "gene_name_family": {
+    "type": "Categorical",
+    "ui_label": "Gene Name Family",
+    "original_name": "gene_name_family"
+   },
+   "resistance_class": {
+    "type": "Categorical",
+    "ui_label": "Resistance Class",
+    "original_name": "resistance_class"
+   }
+  },
+  "pk": [],
+  "names": {
+   "host_animal_common": "host_animal_common",
+   "sample_id": "sample_id",
+   "gene": "gene",
+   "gene_type": "gene_type",
+   "gene_identifier": "gene_identifier",
+   "gene_name_family": "gene_name_family",
+   "resistance_class": "resistance_class"
+  }
+ },
+ "libs/transformer/tests/data/fg_metadata.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "String",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "host_animal_species": {
+    "type": "Categorical",
+    "ui_label": "Host Animal Species",
+    "original_name": "host_animal_species"
+   },
+   "host_animal_common": {
+    "type": "Categorical",
+    "ui_label": "Host Animal Common",
+    "original_name": "host_animal_common"
+   },
+   "specimen_source_tissue": {
+    "type": "String",
+    "ui_label": "Specimen Source Tissue",
+    "original_name": "specimen_source_tissue"
+   },
+   "final_diagnosis": {
+    "type": "String",
+    "ui_label": "Final Diagnosis",
+    "original_name": "final_diagnosis"
+   },
+   "animal_infection_site_uti": {
+    "type": "Categorical",
+    "ui_label": "Animal Infection Site Uti",
+    "original_name": "animal_infection_site_uti"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "host_animal_species": "host_animal_species",
+   "host_animal_common": "host_animal_common",
+   "specimen_source_tissue": "specimen_source_tissue",
+   "final_diagnosis": "final_diagnosis",
+   "animal_infection_site_uti": "animal_infection_site_uti"
+  }
+ },
+ "libs/transformer/tests/data/fg_phenotypes.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "String",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "mic_id": {
+    "type": "Categorical",
+    "ui_label": "Mic Id",
+    "original_name": "mic_id"
+   },
+   "breakpoint": {
+    "type": "Categorical",
+    "ui_label": "Breakpoint",
+    "original_name": "breakpoint"
+   },
+   "phenotype": {
+    "type": "Categorical",
+    "ui_label": "Phenotype",
+    "original_name": "phenotype"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "mic_id": "mic_id",
+   "breakpoint": "breakpoint",
+   "phenotype": "phenotype"
+  }
+ },
+ "libs/transformer/tests/data/modif_filter_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/modif_join_where_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "lo": {
+    "type": "Int64",
+    "ui_label": "Lo",
+    "original_name": "lo"
+   },
+   "hi": {
+    "type": "Int64",
+    "ui_label": "Hi",
+    "original_name": "hi"
+   }
+  },
+  "pk": [
+   "id",
+   "lo",
+   "hi"
+  ],
+  "names": {
+   "id": "id",
+   "lo": "lo",
+   "hi": "hi"
+  }
+ },
+ "libs/transformer/tests/data/modif_join_where_test_right.tsv": {
+  "fields": {
+   "rid": {
+    "type": "Categorical",
+    "ui_label": "Rid",
+    "original_name": "rid"
+   },
+   "v": {
+    "type": "Int64",
+    "ui_label": "V",
+    "original_name": "v"
+   }
+  },
+  "pk": [
+   "rid",
+   "v"
+  ],
+  "names": {
+   "rid": "rid",
+   "v": "v"
+  }
+ },
+ "libs/transformer/tests/data/polars_all_horizontal_test.tsv": {
+  "fields": {
+   "a": {
+    "type": "Boolean",
+    "ui_label": "A",
+    "original_name": "a"
+   },
+   "b": {
+    "type": "Boolean",
+    "ui_label": "B",
+    "original_name": "b"
+   }
+  },
+  "pk": [],
+  "names": {
+   "a": "a",
+   "b": "b"
+  }
+ },
+ "libs/transformer/tests/data/polars_any_horizontal_test.tsv": {
+  "fields": {
+   "a": {
+    "type": "Boolean",
+    "ui_label": "A",
+    "original_name": "a"
+   },
+   "b": {
+    "type": "Boolean",
+    "ui_label": "B",
+    "original_name": "b"
+   }
+  },
+  "pk": [],
+  "names": {
+   "a": "a",
+   "b": "b"
+  }
+ },
+ "libs/transformer/tests/data/polars_bottom_k_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_cast_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_coalesce_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_count_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_cum_count_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_cum_sum_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_describe_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_nans_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_nulls_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_dt_truncate_test.tsv": {
+  "fields": {
+   "d": {
+    "type": "Categorical",
+    "ui_label": "D",
+    "original_name": "d"
+   }
+  },
+  "pk": [
+   "d"
+  ],
+  "names": {
+   "d": "d"
+  }
+ },
+ "libs/transformer/tests/data/polars_explode_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "l": {
+    "type": "Categorical",
+    "ui_label": "L",
+    "original_name": "l"
+   }
+  },
+  "pk": [
+   "id",
+   "l"
+  ],
+  "names": {
+   "id": "id",
+   "l": "l"
+  }
+ },
+ "libs/transformer/tests/data/polars_fill_nan_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_fill_null_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_first_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_gather_every_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_group_by_dynamic_test.tsv": {
+  "fields": {
+   "d": {
+    "type": "Categorical",
+    "ui_label": "D",
+    "original_name": "d"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "country"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   }
+  },
+  "pk": [
+   "d",
+   "f"
+  ],
+  "names": {
+   "d": "d",
+   "country": "country",
+   "f": "f"
+  }
+ },
+ "libs/transformer/tests/data/polars_group_by_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_head_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_interpolate_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_asof_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "site": {
+    "type": "Categorical",
+    "ui_label": "Site",
+    "original_name": "site"
+   },
+   "t": {
+    "type": "Int64",
+    "ui_label": "T",
+    "original_name": "t"
+   },
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   }
+  },
+  "pk": [
+   "id",
+   "t",
+   "x"
+  ],
+  "names": {
+   "id": "id",
+   "site": "site",
+   "t": "t",
+   "x": "x"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_asof_test_right.tsv": {
+  "fields": {
+   "site": {
+    "type": "Categorical",
+    "ui_label": "Site",
+    "original_name": "site"
+   },
+   "t": {
+    "type": "Int64",
+    "ui_label": "T",
+    "original_name": "t"
+   },
+   "v": {
+    "type": "Int64",
+    "ui_label": "V",
+    "original_name": "v"
+   }
+  },
+  "pk": [
+   "v"
+  ],
+  "names": {
+   "site": "site",
+   "t": "t",
+   "v": "v"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_test_right.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "v": {
+    "type": "Int64",
+    "ui_label": "V",
+    "original_name": "v"
+   }
+  },
+  "pk": [
+   "id",
+   "v"
+  ],
+  "names": {
+   "id": "id",
+   "v": "v"
+  }
+ },
+ "libs/transformer/tests/data/polars_last_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_limit_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_list_join_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "l": {
+    "type": "Categorical",
+    "ui_label": "L",
+    "original_name": "l"
+   }
+  },
+  "pk": [
+   "id",
+   "l"
+  ],
+  "names": {
+   "id": "id",
+   "l": "l"
+  }
+ },
+ "libs/transformer/tests/data/polars_list_slice_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "l": {
+    "type": "Categorical",
+    "ui_label": "L",
+    "original_name": "l"
+   }
+  },
+  "pk": [
+   "id",
+   "l"
+  ],
+  "names": {
+   "id": "id",
+   "l": "l"
+  }
+ },
+ "libs/transformer/tests/data/polars_max_horizontal_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_max_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_mean_horizontal_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_mean_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_median_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_min_horizontal_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_min_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_null_count_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_pivot_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_quantile_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_rank_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   }
+  },
+  "pk": [
+   "id"
+  ],
+  "names": {
+   "id": "id",
+   "x": "x",
+   "n": "n"
+  }
+ },
+ "libs/transformer/tests/data/polars_remove_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_rename_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_reverse_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_rolling_test.tsv": {
+  "fields": {
+   "d": {
+    "type": "Categorical",
+    "ui_label": "D",
+    "original_name": "d"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "country"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   }
+  },
+  "pk": [
+   "d",
+   "f"
+  ],
+  "names": {
+   "d": "d",
+   "country": "country",
+   "f": "f"
+  }
+ },
+ "libs/transformer/tests/data/polars_round_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_sample_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_select_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_shift_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_slice_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_sort_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_std_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_extract_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_replace_all_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_split_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_splitn_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_strip_chars_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_sum_horizontal_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Float64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/transformer/tests/data/polars_sum_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_tail_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_top_k_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_unique_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_unnest_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Int64",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "st": {
+    "type": "Categorical",
+    "ui_label": "St",
+    "original_name": "st"
+   }
+  },
+  "pk": [
+   "id",
+   "st"
+  ],
+  "names": {
+   "id": "id",
+   "st": "st"
+  }
+ },
+ "libs/transformer/tests/data/polars_unpivot_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_var_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_with_columns_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/polars_with_row_index_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/step_top_n_other_test.tsv": {
+  "fields": {
+   "id": {
+    "type": "Categorical",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "g": {
+    "type": "Categorical",
+    "ui_label": "G",
+    "original_name": "g"
+   },
+   "n": {
+    "type": "Int64",
+    "ui_label": "N",
+    "original_name": "n"
+   },
+   "f": {
+    "type": "Float64",
+    "ui_label": "F",
+    "original_name": "f"
+   },
+   "s": {
+    "type": "Categorical",
+    "ui_label": "S",
+    "original_name": "s"
+   }
+  },
+  "pk": [
+   "id",
+   "n",
+   "f",
+   "s"
+  ],
+  "names": {
+   "id": "id",
+   "g": "g",
+   "n": "n",
+   "f": "f",
+   "s": "s"
+  }
+ },
+ "libs/transformer/tests/data/virulencefinder_isolation_method.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "metadata_isolation_method": {
+    "type": "Categorical",
+    "ui_label": "Metadata Isolation Method",
+    "original_name": "metadata_isolation_method"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "metadata_isolation_method": "metadata_isolation_method"
+  }
+ },
+ "libs/viz_factory/tests/test_data/boxplot_test_data.tsv": {
+  "fields": {
+   "x": {
+    "type": "Categorical",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "group": "group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/date_test_data.tsv": {
+  "fields": {
+   "date": {
+    "type": "Categorical",
+    "ui_label": "Date",
+    "original_name": "date"
+   },
+   "value": {
+    "type": "Int64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [
+   "date",
+   "value"
+  ],
+  "names": {
+   "date": "date",
+   "value": "value"
+  }
+ },
+ "libs/viz_factory/tests/test_data/facet_test_data.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "row_group": {
+    "type": "Categorical",
+    "ui_label": "Row Group",
+    "original_name": "row_group"
+   },
+   "col_group": {
+    "type": "Categorical",
+    "ui_label": "Col Group",
+    "original_name": "col_group"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "row_group": "row_group",
+   "col_group": "col_group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_bar_test.tsv": {
+  "fields": {
+   "city": {
+    "type": "Categorical",
+    "ui_label": "City",
+    "original_name": "city"
+   },
+   "population": {
+    "type": "Float64",
+    "ui_label": "Population",
+    "original_name": "population"
+   },
+   "region": {
+    "type": "Categorical",
+    "ui_label": "Region",
+    "original_name": "region"
+   }
+  },
+  "pk": [
+   "city",
+   "population"
+  ],
+  "names": {
+   "city": "city",
+   "population": "population",
+   "region": "region"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_boxplot_test.tsv": {
+  "fields": {
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   },
+   "value": {
+    "type": "Int64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [
+   "value"
+  ],
+  "names": {
+   "group": "group",
+   "value": "value"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_col_test.tsv": {
+  "fields": {
+   "category": {
+    "type": "Categorical",
+    "ui_label": "Category",
+    "original_name": "category"
+   },
+   "count": {
+    "type": "Int64",
+    "ui_label": "Count",
+    "original_name": "count"
+   }
+  },
+  "pk": [
+   "category",
+   "count"
+  ],
+  "names": {
+   "category": "category",
+   "count": "count"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_density_test.tsv": {
+  "fields": {
+   "value": {
+    "type": "Float64",
+    "ui_label": "Value",
+    "original_name": "value"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [
+   "value"
+  ],
+  "names": {
+   "value": "value",
+   "group": "group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_errorbar_test.tsv": {
+  "fields": {
+   "city": {
+    "type": "Categorical",
+    "ui_label": "City",
+    "original_name": "city"
+   },
+   "mean": {
+    "type": "Float64",
+    "ui_label": "Mean",
+    "original_name": "mean"
+   },
+   "lower": {
+    "type": "Float64",
+    "ui_label": "Lower",
+    "original_name": "lower"
+   },
+   "upper": {
+    "type": "Float64",
+    "ui_label": "Upper",
+    "original_name": "upper"
+   }
+  },
+  "pk": [
+   "city",
+   "mean",
+   "lower",
+   "upper"
+  ],
+  "names": {
+   "city": "city",
+   "mean": "mean",
+   "lower": "lower",
+   "upper": "upper"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_histogram_test.tsv": {
+  "fields": {
+   "value": {
+    "type": "Float64",
+    "ui_label": "Value",
+    "original_name": "value"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [
+   "value"
+  ],
+  "names": {
+   "value": "value",
+   "group": "group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_jitter_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Categorical",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_line_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "group": "group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_point_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "category": {
+    "type": "Categorical",
+    "ui_label": "Category",
+    "original_name": "category"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "category": "category"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_smooth_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Float64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_text_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "label": {
+    "type": "Categorical",
+    "ui_label": "Label",
+    "original_name": "label"
+   }
+  },
+  "pk": [
+   "x",
+   "y",
+   "label"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "label": "label"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_tile_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Categorical",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "z": {
+    "type": "Int64",
+    "ui_label": "Z",
+    "original_name": "z"
+   }
+  },
+  "pk": [
+   "z"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "z": "z"
+  }
+ },
+ "libs/viz_factory/tests/test_data/geom_violin_test.tsv": {
+  "fields": {
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   },
+   "value": {
+    "type": "Int64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [],
+  "names": {
+   "group": "group",
+   "value": "value"
+  }
+ },
+ "libs/viz_factory/tests/test_data/math_test_data.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/viz_factory/tests/test_data/position_test_data.tsv": {
+  "fields": {
+   "x": {
+    "type": "Categorical",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   },
+   "subgroup": {
+    "type": "Categorical",
+    "ui_label": "Subgroup",
+    "original_name": "subgroup"
+   }
+  },
+  "pk": [
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "group": "group",
+   "subgroup": "subgroup"
+  }
+ },
+ "libs/viz_factory/tests/test_data/scale_color_discrete_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [
+   "x",
+   "y",
+   "group"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "group": "group"
+  }
+ },
+ "libs/viz_factory/tests/test_data/scale_color_gradient2_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/viz_factory/tests/test_data/scale_color_gradient_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y"
+  }
+ },
+ "libs/viz_factory/tests/test_data/scale_datetime_test.tsv": {
+  "fields": {
+   "date": {
+    "type": "Categorical",
+    "ui_label": "Date",
+    "original_name": "date"
+   },
+   "value": {
+    "type": "Int64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [
+   "date",
+   "value"
+  ],
+  "names": {
+   "date": "date",
+   "value": "value"
+  }
+ },
+ "libs/viz_factory/tests/test_data/scale_identity_test.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "color": {
+    "type": "Categorical",
+    "ui_label": "Color",
+    "original_name": "color"
+   },
+   "alpha": {
+    "type": "Float64",
+    "ui_label": "Alpha",
+    "original_name": "alpha"
+   },
+   "size": {
+    "type": "Int64",
+    "ui_label": "Size",
+    "original_name": "size"
+   },
+   "shape": {
+    "type": "Categorical",
+    "ui_label": "Shape",
+    "original_name": "shape"
+   },
+   "linetype": {
+    "type": "Categorical",
+    "ui_label": "Linetype",
+    "original_name": "linetype"
+   }
+  },
+  "pk": [
+   "x",
+   "y",
+   "color",
+   "alpha",
+   "size",
+   "shape",
+   "linetype"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "color": "color",
+   "alpha": "alpha",
+   "size": "size",
+   "shape": "shape",
+   "linetype": "linetype"
+  }
+ },
+ "libs/viz_factory/tests/test_data/theme_test_data.tsv": {
+  "fields": {
+   "x": {
+    "type": "Int64",
+    "ui_label": "X",
+    "original_name": "x"
+   },
+   "y": {
+    "type": "Int64",
+    "ui_label": "Y",
+    "original_name": "y"
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   }
+  },
+  "pk": [
+   "x",
+   "y"
+  ],
+  "names": {
+   "x": "x",
+   "y": "y",
+   "group": "group"
+  }
+ },
+ "libs/viz_gallery/tests/data/example_data.tsv": {
+  "fields": {
+   "sampleid": {
+    "type": "Int64",
+    "ui_label": "Sampleid",
+    "original_name": "SampleID"
+   },
+   "value": {
+    "type": "Float64",
+    "ui_label": "Value",
+    "original_name": "Value"
+   },
+   "category": {
+    "type": "Categorical",
+    "ui_label": "Category",
+    "original_name": "Category"
+   }
+  },
+  "pk": [
+   "sampleid",
+   "value"
+  ],
+  "names": {
+   "SampleID": "sampleid",
+   "Value": "value",
+   "Category": "category"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/Virulence_genes_APEC/Virulence_genes_APEC.tsv": {
+  "fields": {
+   "gene_name": {
+    "type": "Categorical",
+    "ui_label": "Gene Name",
+    "original_name": "Gene_name"
+   },
+   "location": {
+    "type": "Categorical",
+    "ui_label": "Location",
+    "original_name": "Location"
+   },
+   "name_plasmid": {
+    "type": "Categorical",
+    "ui_label": "Name Plasmid",
+    "original_name": "Name_plasmid"
+   },
+   "virulencefinder": {
+    "type": "Categorical",
+    "ui_label": "Virulencefinder",
+    "original_name": "VirulenceFinder"
+   }
+  },
+  "pk": [
+   "gene_name"
+  ],
+  "names": {
+   "Gene_name": "gene_name",
+   "Location": "location",
+   "Name_plasmid": "name_plasmid",
+   "VirulenceFinder": "virulencefinder"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "taxon_1": {
+    "type": "Categorical",
+    "ui_label": "Taxon 1",
+    "original_name": "taxon_1"
+   },
+   "count_1": {
+    "type": "Int64",
+    "ui_label": "Count 1",
+    "original_name": "count_1"
+   },
+   "proportion_1": {
+    "type": "Float64",
+    "ui_label": "Proportion 1",
+    "original_name": "proportion_1"
+   },
+   "taxon_2": {
+    "type": "Categorical",
+    "ui_label": "Taxon 2",
+    "original_name": "taxon_2"
+   },
+   "count_2": {
+    "type": "Int64",
+    "ui_label": "Count 2",
+    "original_name": "count_2"
+   },
+   "proportion_2": {
+    "type": "Float64",
+    "ui_label": "Proportion 2",
+    "original_name": "proportion_2"
+   },
+   "taxon_3": {
+    "type": "Categorical",
+    "ui_label": "Taxon 3",
+    "original_name": "taxon_3"
+   },
+   "count_3": {
+    "type": "Int64",
+    "ui_label": "Count 3",
+    "original_name": "count_3"
+   },
+   "proportion_3": {
+    "type": "Float64",
+    "ui_label": "Proportion 3",
+    "original_name": "proportion_3"
+   },
+   "taxon_4": {
+    "type": "Categorical",
+    "ui_label": "Taxon 4",
+    "original_name": "taxon_4"
+   },
+   "count_4": {
+    "type": "Int64",
+    "ui_label": "Count 4",
+    "original_name": "count_4"
+   },
+   "proportion_4": {
+    "type": "Float64",
+    "ui_label": "Proportion 4",
+    "original_name": "proportion_4"
+   },
+   "taxon_5": {
+    "type": "Categorical",
+    "ui_label": "Taxon 5",
+    "original_name": "taxon_5"
+   },
+   "count_5": {
+    "type": "Int64",
+    "ui_label": "Count 5",
+    "original_name": "count_5"
+   },
+   "proportion_5": {
+    "type": "Float64",
+    "ui_label": "Proportion 5",
+    "original_name": "proportion_5"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "count_1",
+   "proportion_1",
+   "count_2",
+   "proportion_2",
+   "count_3",
+   "proportion_3",
+   "count_4",
+   "proportion_4",
+   "proportion_5"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "taxon_1": "taxon_1",
+   "count_1": "count_1",
+   "proportion_1": "proportion_1",
+   "taxon_2": "taxon_2",
+   "count_2": "count_2",
+   "proportion_2": "proportion_2",
+   "taxon_3": "taxon_3",
+   "count_3": "count_3",
+   "proportion_3": "proportion_3",
+   "taxon_4": "taxon_4",
+   "count_4": "count_4",
+   "proportion_4": "proportion_4",
+   "taxon_5": "taxon_5",
+   "count_5": "count_5",
+   "proportion_5": "proportion_5"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_Detailed_Summary_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "data": {
+    "type": "String",
+    "ui_label": "Data",
+    "original_name": "Data"
+   },
+   "data_type": {
+    "type": "Categorical",
+    "ui_label": "Data Type",
+    "original_name": "Data Type"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "hsp_length_total_length": {
+    "type": "String",
+    "ui_label": "Hsp Length/Total Length",
+    "original_name": "HSP Length/Total Length"
+   },
+   "contig": {
+    "type": "String",
+    "ui_label": "Contig",
+    "original_name": "Contig"
+   },
+   "start": {
+    "type": "Int64",
+    "ui_label": "Start",
+    "original_name": "Start"
+   },
+   "end": {
+    "type": "Int64",
+    "ui_label": "End",
+    "original_name": "End"
+   },
+   "accession": {
+    "type": "String",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap",
+   "start",
+   "end"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Data": "data",
+   "Data Type": "data_type",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "HSP Length/Total Length": "hsp_length_total_length",
+   "Contig": "contig",
+   "Start": "start",
+   "End": "end",
+   "Accession": "accession"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_reads",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_reads": "total_reads",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "scheme": {
+    "type": "Categorical",
+    "ui_label": "Scheme",
+    "original_name": "Scheme"
+   },
+   "sequence_type": {
+    "type": "String",
+    "ui_label": "Sequence Type",
+    "original_name": "Sequence Type"
+   },
+   "locus_1": {
+    "type": "Categorical",
+    "ui_label": "Locus 1",
+    "original_name": "Locus 1"
+   },
+   "locus_2": {
+    "type": "String",
+    "ui_label": "Locus 2",
+    "original_name": "Locus 2"
+   },
+   "locus_3": {
+    "type": "String",
+    "ui_label": "Locus 3",
+    "original_name": "Locus 3"
+   },
+   "locus_4": {
+    "type": "Categorical",
+    "ui_label": "Locus 4",
+    "original_name": "Locus 4"
+   },
+   "locus_5": {
+    "type": "Categorical",
+    "ui_label": "Locus 5",
+    "original_name": "Locus 5"
+   },
+   "locus_6": {
+    "type": "Categorical",
+    "ui_label": "Locus 6",
+    "original_name": "Locus 6"
+   },
+   "locus_7": {
+    "type": "Categorical",
+    "ui_label": "Locus 7",
+    "original_name": "Locus 7"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Scheme": "scheme",
+   "Sequence Type": "sequence_type",
+   "Locus 1": "locus_1",
+   "Locus 2": "locus_2",
+   "Locus 3": "locus_3",
+   "Locus 4": "locus_4",
+   "Locus 5": "locus_5",
+   "Locus 6": "locus_6",
+   "Locus 7": "locus_7"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "hsp_length_total_length": {
+    "type": "String",
+    "ui_label": "Hsp Length/Total Length",
+    "original_name": "HSP Length/Total Length"
+   },
+   "contig": {
+    "type": "String",
+    "ui_label": "Contig",
+    "original_name": "Contig"
+   },
+   "start": {
+    "type": "Int64",
+    "ui_label": "Start",
+    "original_name": "Start"
+   },
+   "end": {
+    "type": "Int64",
+    "ui_label": "End",
+    "original_name": "End"
+   },
+   "accession": {
+    "type": "String",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap",
+   "start",
+   "end"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Plasmid": "plasmid",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "HSP Length/Total Length": "hsp_length_total_length",
+   "Contig": "contig",
+   "Start": "start",
+   "End": "end",
+   "Accession": "accession"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_Quality_metrics_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "quality_module": {
+    "type": "Categorical",
+    "ui_label": "Quality Module",
+    "original_name": "Quality_Module"
+   },
+   "quality_feedback": {
+    "type": "Categorical",
+    "ui_label": "Quality Feedback",
+    "original_name": "Quality_Feedback"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   },
+   "bracken_main_taxon": {
+    "type": "Categorical",
+    "ui_label": "Bracken Main Taxon",
+    "original_name": "bracken_main_taxon"
+   },
+   "proportion_of_main_taxon": {
+    "type": "Float64",
+    "ui_label": "Proportion Of Main Taxon",
+    "original_name": "proportion_of_main_taxon"
+   },
+   "reads_gc_content": {
+    "type": "Float64",
+    "ui_label": "Reads Gc Content",
+    "original_name": "reads_gc_content"
+   },
+   "n50": {
+    "type": "Int64",
+    "ui_label": "N50",
+    "original_name": "N50"
+   },
+   "total_length": {
+    "type": "Int64",
+    "ui_label": "Total Length",
+    "original_name": "Total_length"
+   },
+   "largest_contig": {
+    "type": "Int64",
+    "ui_label": "Largest Contig",
+    "original_name": "Largest_contig"
+   },
+   "num_contigs_500bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 500Bp",
+    "original_name": "num_contigs_500bp"
+   },
+   "num_contigs_0bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 0Bp",
+    "original_name": "num_contigs_0bp"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_reads_after",
+   "ratio_reads_after",
+   "proportion_of_main_taxon",
+   "reads_gc_content",
+   "n50",
+   "total_length",
+   "largest_contig"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Quality_Module": "quality_module",
+   "Quality_Feedback": "quality_feedback",
+   "total_reads_after": "total_reads_after",
+   "ratio_reads_after": "ratio_reads_after",
+   "bracken_main_taxon": "bracken_main_taxon",
+   "proportion_of_main_taxon": "proportion_of_main_taxon",
+   "reads_gc_content": "reads_gc_content",
+   "N50": "n50",
+   "Total_length": "total_length",
+   "Largest_contig": "largest_contig",
+   "num_contigs_500bp": "num_contigs_500bp",
+   "num_contigs_0bp": "num_contigs_0bp"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "n50": {
+    "type": "Int64",
+    "ui_label": "N50",
+    "original_name": "N50"
+   },
+   "total_length": {
+    "type": "Int64",
+    "ui_label": "Total Length",
+    "original_name": "Total_length"
+   },
+   "largest_contig": {
+    "type": "Int64",
+    "ui_label": "Largest Contig",
+    "original_name": "Largest_contig"
+   },
+   "num_contigs_500bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 500Bp",
+    "original_name": "num_contigs_500bp"
+   },
+   "gc_percent": {
+    "type": "Float64",
+    "ui_label": "Gc Percent",
+    "original_name": "GC_percent"
+   },
+   "assembly": {
+    "type": "String",
+    "ui_label": "Assembly",
+    "original_name": "Assembly"
+   },
+   "avg__coverage_depth": {
+    "type": "Int64",
+    "ui_label": "Avg. Coverage Depth",
+    "original_name": "Avg._coverage_depth"
+   },
+   "coverage____1x": {
+    "type": "Float64",
+    "ui_label": "Coverage >= 1X",
+    "original_name": "Coverage_>=_1x"
+   },
+   "l50": {
+    "type": "Int64",
+    "ui_label": "L50",
+    "original_name": "L50"
+   },
+   "l90": {
+    "type": "Int64",
+    "ui_label": "L90",
+    "original_name": "L90"
+   },
+   "mapped": {
+    "type": "Float64",
+    "ui_label": "Mapped",
+    "original_name": "Mapped"
+   },
+   "n_s_per_100_kbp": {
+    "type": "Float64",
+    "ui_label": "N'S Per 100 Kbp",
+    "original_name": "N's_per_100_kbp"
+   },
+   "n90": {
+    "type": "Int64",
+    "ui_label": "N90",
+    "original_name": "N90"
+   },
+   "properly_paired": {
+    "type": "Float64",
+    "ui_label": "Properly Paired",
+    "original_name": "Properly_paired"
+   },
+   "total_length____0_bp": {
+    "type": "Int64",
+    "ui_label": "Total Length >= 0 Bp",
+    "original_name": "Total_length_>=_0_bp"
+   },
+   "total_length____1000_bp": {
+    "type": "Int64",
+    "ui_label": "Total Length >= 1000 Bp",
+    "original_name": "Total_length_>=_1000_bp"
+   },
+   "aun": {
+    "type": "Float64",
+    "ui_label": "Aun",
+    "original_name": "auN"
+   },
+   "left": {
+    "type": "Int64",
+    "ui_label": "Left",
+    "original_name": "left"
+   },
+   "num_contigs_0bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 0Bp",
+    "original_name": "num_contigs_0bp"
+   },
+   "num_contigs_1000bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 1000Bp",
+    "original_name": "num_contigs_1000bp"
+   },
+   "right": {
+    "type": "Int64",
+    "ui_label": "Right",
+    "original_name": "right"
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "n50",
+   "total_length",
+   "largest_contig",
+   "gc_percent",
+   "mapped",
+   "n90",
+   "properly_paired",
+   "total_length____0_bp",
+   "total_length____1000_bp",
+   "aun",
+   "left",
+   "right",
+   "total_reads"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "N50": "n50",
+   "Total_length": "total_length",
+   "Largest_contig": "largest_contig",
+   "num_contigs_500bp": "num_contigs_500bp",
+   "GC_percent": "gc_percent",
+   "Assembly": "assembly",
+   "Avg._coverage_depth": "avg__coverage_depth",
+   "Coverage_>=_1x": "coverage____1x",
+   "L50": "l50",
+   "L90": "l90",
+   "Mapped": "mapped",
+   "N's_per_100_kbp": "n_s_per_100_kbp",
+   "N90": "n90",
+   "Properly_paired": "properly_paired",
+   "Total_length_>=_0_bp": "total_length____0_bp",
+   "Total_length_>=_1000_bp": "total_length____1000_bp",
+   "auN": "aun",
+   "left": "left",
+   "num_contigs_0bp": "num_contigs_0bp",
+   "num_contigs_1000bp": "num_contigs_1000bp",
+   "right": "right",
+   "total_reads": "total_reads"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "Gene"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "hsp_length_total_length": {
+    "type": "String",
+    "ui_label": "Hsp Length/Total Length",
+    "original_name": "HSP Length/Total Length"
+   },
+   "contig": {
+    "type": "String",
+    "ui_label": "Contig",
+    "original_name": "Contig"
+   },
+   "start": {
+    "type": "Int64",
+    "ui_label": "Start",
+    "original_name": "Start"
+   },
+   "end": {
+    "type": "Int64",
+    "ui_label": "End",
+    "original_name": "End"
+   },
+   "accession": {
+    "type": "Categorical",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   },
+   "sequence": {
+    "type": "String",
+    "ui_label": "Sequence",
+    "original_name": "Sequence"
+   },
+   "cge_notes": {
+    "type": "Categorical",
+    "ui_label": "Cge Notes",
+    "original_name": "CGE Notes"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap",
+   "start",
+   "end"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Gene": "gene",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "HSP Length/Total Length": "hsp_length_total_length",
+   "Contig": "contig",
+   "Start": "start",
+   "End": "end",
+   "Accession": "accession",
+   "Sequence": "sequence",
+   "CGE Notes": "cge_notes"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "quality_module": {
+    "type": "Categorical",
+    "ui_label": "Quality Module",
+    "original_name": "Quality Module"
+   },
+   "detected_main_taxon": {
+    "type": "Categorical",
+    "ui_label": "Detected Main Taxon",
+    "original_name": "Detected main taxon"
+   },
+   "genotype": {
+    "type": "Categorical",
+    "ui_label": "Genotype",
+    "original_name": "Genotype"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "scheme": {
+    "type": "Categorical",
+    "ui_label": "Scheme",
+    "original_name": "Scheme"
+   },
+   "sequence_type": {
+    "type": "String",
+    "ui_label": "Sequence Type",
+    "original_name": "Sequence Type"
+   },
+   "genome_length": {
+    "type": "Int64",
+    "ui_label": "Genome Length",
+    "original_name": "Genome Length"
+   },
+   "n50_value": {
+    "type": "Int64",
+    "ui_label": "N50 Value",
+    "original_name": "N50 value"
+   },
+   "number_of_contigs_greater_than_or_equal_to_300_bp": {
+    "type": "Int64",
+    "ui_label": "Number Of Contigs Greater Than Or Equal To 300 Bp",
+    "original_name": "Number of Contigs Greater Than Or Equal To 300 bp"
+   },
+   "quality_module_feedback": {
+    "type": "Categorical",
+    "ui_label": "Quality Module Feedback",
+    "original_name": "Quality Module Feedback"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "genome_length",
+   "n50_value"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Quality Module": "quality_module",
+   "Detected main taxon": "detected_main_taxon",
+   "Genotype": "genotype",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "Plasmid": "plasmid",
+   "Scheme": "scheme",
+   "Sequence Type": "sequence_type",
+   "Genome Length": "genome_length",
+   "N50 value": "n50_value",
+   "Number of Contigs Greater Than Or Equal To 300 bp": "number_of_contigs_greater_than_or_equal_to_300_bp",
+   "Quality Module Feedback": "quality_module_feedback"
+  }
+ },
+ "testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv": {
+  "unreadable": "ComputeError"
+ },
+ "testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "testing/data/STRESS/STRESS_data.tsv": {
+  "fields": {
+   "id": {
+    "type": "String",
+    "ui_label": "Id",
+    "original_name": "id",
+    "is_entity_id": true
+   },
+   "species": {
+    "type": "Categorical",
+    "ui_label": "Species",
+    "original_name": "species"
+   },
+   "collection_date": {
+    "type": "String",
+    "ui_label": "Collection Date",
+    "original_name": "collection_date"
+   },
+   "amr_class": {
+    "type": "Categorical",
+    "ui_label": "Amr Class",
+    "original_name": "amr_class"
+   },
+   "value": {
+    "type": "Float64",
+    "ui_label": "Value",
+    "original_name": "value"
+   }
+  },
+  "pk": [
+   "id"
+  ],
+  "names": {
+   "id": "id",
+   "species": "species",
+   "collection_date": "collection_date",
+   "amr_class": "amr_class",
+   "value": "value"
+  }
+ },
+ "testing/data/by_dataset_id/AMR_phenotype_reference.tsv": {
+  "fields": {
+   "predicted_phenotype": {
+    "type": "String",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "amr_category__class": {
+    "type": "Categorical",
+    "ui_label": "Amr Category (Class)",
+    "original_name": "AMR Category (Class)"
+   },
+   "typical_resistance_genes": {
+    "type": "Categorical",
+    "ui_label": "Typical Resistance Genes",
+    "original_name": "Typical Resistance Genes"
+   }
+  },
+  "pk": [
+   "predicted_phenotype"
+  ],
+  "names": {
+   "Predicted Phenotype": "predicted_phenotype",
+   "AMR Category (Class)": "amr_category__class",
+   "Typical Resistance Genes": "typical_resistance_genes"
+  }
+ },
+ "testing/data/by_dataset_id/APEC_STEC_virulence_genes.tsv": {
+  "fields": {
+   "gene_name": {
+    "type": "Categorical",
+    "ui_label": "Gene Name",
+    "original_name": "Gene_name"
+   },
+   "location": {
+    "type": "Categorical",
+    "ui_label": "Location",
+    "original_name": "Location"
+   },
+   "name_plasmid": {
+    "type": "Categorical",
+    "ui_label": "Name Plasmid",
+    "original_name": "Name_plasmid"
+   },
+   "virulencefinder": {
+    "type": "Categorical",
+    "ui_label": "Virulencefinder",
+    "original_name": "VirulenceFinder"
+   }
+  },
+  "pk": [
+   "gene_name"
+  ],
+  "names": {
+   "Gene_name": "gene_name",
+   "Location": "location",
+   "Name_plasmid": "name_plasmid",
+   "VirulenceFinder": "virulencefinder"
+  }
+ },
+ "testing/data/by_dataset_id/Bracken.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "taxon_1": {
+    "type": "Categorical",
+    "ui_label": "Taxon 1",
+    "original_name": "taxon_1"
+   },
+   "count_1": {
+    "type": "Int64",
+    "ui_label": "Count 1",
+    "original_name": "count_1"
+   },
+   "proportion_1": {
+    "type": "Float64",
+    "ui_label": "Proportion 1",
+    "original_name": "proportion_1"
+   },
+   "taxon_2": {
+    "type": "Categorical",
+    "ui_label": "Taxon 2",
+    "original_name": "taxon_2"
+   },
+   "count_2": {
+    "type": "Int64",
+    "ui_label": "Count 2",
+    "original_name": "count_2"
+   },
+   "proportion_2": {
+    "type": "Float64",
+    "ui_label": "Proportion 2",
+    "original_name": "proportion_2"
+   },
+   "taxon_3": {
+    "type": "Categorical",
+    "ui_label": "Taxon 3",
+    "original_name": "taxon_3"
+   },
+   "count_3": {
+    "type": "Int64",
+    "ui_label": "Count 3",
+    "original_name": "count_3"
+   },
+   "proportion_3": {
+    "type": "Float64",
+    "ui_label": "Proportion 3",
+    "original_name": "proportion_3"
+   },
+   "taxon_4": {
+    "type": "Categorical",
+    "ui_label": "Taxon 4",
+    "original_name": "taxon_4"
+   },
+   "count_4": {
+    "type": "Int64",
+    "ui_label": "Count 4",
+    "original_name": "count_4"
+   },
+   "proportion_4": {
+    "type": "Float64",
+    "ui_label": "Proportion 4",
+    "original_name": "proportion_4"
+   },
+   "taxon_5": {
+    "type": "Categorical",
+    "ui_label": "Taxon 5",
+    "original_name": "taxon_5"
+   },
+   "count_5": {
+    "type": "Int64",
+    "ui_label": "Count 5",
+    "original_name": "count_5"
+   },
+   "proportion_5": {
+    "type": "Float64",
+    "ui_label": "Proportion 5",
+    "original_name": "proportion_5"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "count_1",
+   "proportion_1",
+   "count_2",
+   "proportion_2",
+   "count_3",
+   "proportion_3",
+   "count_4",
+   "proportion_4",
+   "proportion_5"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "taxon_1": "taxon_1",
+   "count_1": "count_1",
+   "proportion_1": "proportion_1",
+   "taxon_2": "taxon_2",
+   "count_2": "count_2",
+   "proportion_2": "proportion_2",
+   "taxon_3": "taxon_3",
+   "count_3": "count_3",
+   "proportion_3": "proportion_3",
+   "taxon_4": "taxon_4",
+   "count_4": "count_4",
+   "proportion_4": "proportion_4",
+   "taxon_5": "taxon_5",
+   "count_5": "count_5",
+   "proportion_5": "proportion_5"
+  }
+ },
+ "testing/data/by_dataset_id/FastP.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   },
+   "total_bases": {
+    "type": "Int64",
+    "ui_label": "Total Bases",
+    "original_name": "total_bases"
+   },
+   "q20_rate": {
+    "type": "Float64",
+    "ui_label": "Q20 Rate",
+    "original_name": "q20_rate"
+   },
+   "q30_rate": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate",
+    "original_name": "q30_rate"
+   },
+   "gc_content": {
+    "type": "Float64",
+    "ui_label": "Gc Content",
+    "original_name": "gc_content"
+   },
+   "duplication_rate": {
+    "type": "Float64",
+    "ui_label": "Duplication Rate",
+    "original_name": "duplication_rate"
+   },
+   "passed_filter_reads": {
+    "type": "Int64",
+    "ui_label": "Passed Filter Reads",
+    "original_name": "passed_filter_reads"
+   },
+   "low_quality_reads": {
+    "type": "Int64",
+    "ui_label": "Low Quality Reads",
+    "original_name": "low_quality_reads"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "total_bases_after": {
+    "type": "Int64",
+    "ui_label": "Total Bases After",
+    "original_name": "total_bases_after"
+   },
+   "q30_rate_after": {
+    "type": "Float64",
+    "ui_label": "Q30 Rate After",
+    "original_name": "q30_rate_after"
+   },
+   "gc_content_after": {
+    "type": "Float64",
+    "ui_label": "Gc Content After",
+    "original_name": "gc_content_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_reads",
+   "total_bases",
+   "q20_rate",
+   "q30_rate",
+   "gc_content",
+   "duplication_rate",
+   "passed_filter_reads",
+   "low_quality_reads",
+   "total_reads_after",
+   "total_bases_after",
+   "q30_rate_after",
+   "gc_content_after",
+   "ratio_reads_after"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "total_reads": "total_reads",
+   "total_bases": "total_bases",
+   "q20_rate": "q20_rate",
+   "q30_rate": "q30_rate",
+   "gc_content": "gc_content",
+   "duplication_rate": "duplication_rate",
+   "passed_filter_reads": "passed_filter_reads",
+   "low_quality_reads": "low_quality_reads",
+   "total_reads_after": "total_reads_after",
+   "total_bases_after": "total_bases_after",
+   "q30_rate_after": "q30_rate_after",
+   "gc_content_after": "gc_content_after",
+   "ratio_reads_after": "ratio_reads_after"
+  }
+ },
+ "testing/data/by_dataset_id/MLST.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "scheme": {
+    "type": "Categorical",
+    "ui_label": "Scheme",
+    "original_name": "Scheme"
+   },
+   "sequence_type": {
+    "type": "String",
+    "ui_label": "Sequence Type",
+    "original_name": "Sequence Type"
+   },
+   "locus_1": {
+    "type": "Categorical",
+    "ui_label": "Locus 1",
+    "original_name": "Locus 1"
+   },
+   "locus_2": {
+    "type": "String",
+    "ui_label": "Locus 2",
+    "original_name": "Locus 2"
+   },
+   "locus_3": {
+    "type": "String",
+    "ui_label": "Locus 3",
+    "original_name": "Locus 3"
+   },
+   "locus_4": {
+    "type": "Categorical",
+    "ui_label": "Locus 4",
+    "original_name": "Locus 4"
+   },
+   "locus_5": {
+    "type": "Categorical",
+    "ui_label": "Locus 5",
+    "original_name": "Locus 5"
+   },
+   "locus_6": {
+    "type": "Categorical",
+    "ui_label": "Locus 6",
+    "original_name": "Locus 6"
+   },
+   "locus_7": {
+    "type": "Categorical",
+    "ui_label": "Locus 7",
+    "original_name": "Locus 7"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Scheme": "scheme",
+   "Sequence Type": "sequence_type",
+   "Locus 1": "locus_1",
+   "Locus 2": "locus_2",
+   "Locus 3": "locus_3",
+   "Locus 4": "locus_4",
+   "Locus 5": "locus_5",
+   "Locus 6": "locus_6",
+   "Locus 7": "locus_7"
+  }
+ },
+ "testing/data/by_dataset_id/PlasmidFinder.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "hsp_length_total_length": {
+    "type": "String",
+    "ui_label": "Hsp Length/Total Length",
+    "original_name": "HSP Length/Total Length"
+   },
+   "contig": {
+    "type": "String",
+    "ui_label": "Contig",
+    "original_name": "Contig"
+   },
+   "start": {
+    "type": "Int64",
+    "ui_label": "Start",
+    "original_name": "Start"
+   },
+   "end": {
+    "type": "Int64",
+    "ui_label": "End",
+    "original_name": "End"
+   },
+   "accession": {
+    "type": "String",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap",
+   "start",
+   "end"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Plasmid": "plasmid",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "HSP Length/Total Length": "hsp_length_total_length",
+   "Contig": "contig",
+   "Start": "start",
+   "End": "end",
+   "Accession": "accession"
+  }
+ },
+ "testing/data/by_dataset_id/QA_aggregated_no_key.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "testing/data/by_dataset_id/QA_year_types.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "testing/data/by_dataset_id/Quality_metrics.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "quality_module": {
+    "type": "Categorical",
+    "ui_label": "Quality Module",
+    "original_name": "Quality_Module"
+   },
+   "quality_feedback": {
+    "type": "Categorical",
+    "ui_label": "Quality Feedback",
+    "original_name": "Quality_Feedback"
+   },
+   "total_reads_after": {
+    "type": "Int64",
+    "ui_label": "Total Reads After",
+    "original_name": "total_reads_after"
+   },
+   "ratio_reads_after": {
+    "type": "Float64",
+    "ui_label": "Ratio Reads After",
+    "original_name": "ratio_reads_after"
+   },
+   "bracken_main_taxon": {
+    "type": "Categorical",
+    "ui_label": "Bracken Main Taxon",
+    "original_name": "bracken_main_taxon"
+   },
+   "proportion_of_main_taxon": {
+    "type": "Float64",
+    "ui_label": "Proportion Of Main Taxon",
+    "original_name": "proportion_of_main_taxon"
+   },
+   "reads_gc_content": {
+    "type": "Float64",
+    "ui_label": "Reads Gc Content",
+    "original_name": "reads_gc_content"
+   },
+   "n50": {
+    "type": "Int64",
+    "ui_label": "N50",
+    "original_name": "N50"
+   },
+   "total_length": {
+    "type": "Int64",
+    "ui_label": "Total Length",
+    "original_name": "Total_length"
+   },
+   "largest_contig": {
+    "type": "Int64",
+    "ui_label": "Largest Contig",
+    "original_name": "Largest_contig"
+   },
+   "num_contigs_500bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 500Bp",
+    "original_name": "num_contigs_500bp"
+   },
+   "num_contigs_0bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 0Bp",
+    "original_name": "num_contigs_0bp"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "total_reads_after",
+   "ratio_reads_after",
+   "proportion_of_main_taxon",
+   "reads_gc_content",
+   "n50",
+   "total_length",
+   "largest_contig"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Quality_Module": "quality_module",
+   "Quality_Feedback": "quality_feedback",
+   "total_reads_after": "total_reads_after",
+   "ratio_reads_after": "ratio_reads_after",
+   "bracken_main_taxon": "bracken_main_taxon",
+   "proportion_of_main_taxon": "proportion_of_main_taxon",
+   "reads_gc_content": "reads_gc_content",
+   "N50": "n50",
+   "Total_length": "total_length",
+   "Largest_contig": "largest_contig",
+   "num_contigs_500bp": "num_contigs_500bp",
+   "num_contigs_0bp": "num_contigs_0bp"
+  }
+ },
+ "testing/data/by_dataset_id/Quast.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "n50": {
+    "type": "Int64",
+    "ui_label": "N50",
+    "original_name": "N50"
+   },
+   "total_length": {
+    "type": "Int64",
+    "ui_label": "Total Length",
+    "original_name": "Total_length"
+   },
+   "largest_contig": {
+    "type": "Int64",
+    "ui_label": "Largest Contig",
+    "original_name": "Largest_contig"
+   },
+   "num_contigs_500bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 500Bp",
+    "original_name": "num_contigs_500bp"
+   },
+   "gc_percent": {
+    "type": "Float64",
+    "ui_label": "Gc Percent",
+    "original_name": "GC_percent"
+   },
+   "assembly": {
+    "type": "String",
+    "ui_label": "Assembly",
+    "original_name": "Assembly"
+   },
+   "avg__coverage_depth": {
+    "type": "Int64",
+    "ui_label": "Avg. Coverage Depth",
+    "original_name": "Avg._coverage_depth"
+   },
+   "coverage____1x": {
+    "type": "Float64",
+    "ui_label": "Coverage >= 1X",
+    "original_name": "Coverage_>=_1x"
+   },
+   "l50": {
+    "type": "Int64",
+    "ui_label": "L50",
+    "original_name": "L50"
+   },
+   "l90": {
+    "type": "Int64",
+    "ui_label": "L90",
+    "original_name": "L90"
+   },
+   "mapped": {
+    "type": "Float64",
+    "ui_label": "Mapped",
+    "original_name": "Mapped"
+   },
+   "n_s_per_100_kbp": {
+    "type": "Float64",
+    "ui_label": "N'S Per 100 Kbp",
+    "original_name": "N's_per_100_kbp"
+   },
+   "n90": {
+    "type": "Int64",
+    "ui_label": "N90",
+    "original_name": "N90"
+   },
+   "properly_paired": {
+    "type": "Float64",
+    "ui_label": "Properly Paired",
+    "original_name": "Properly_paired"
+   },
+   "total_length____0_bp": {
+    "type": "Int64",
+    "ui_label": "Total Length >= 0 Bp",
+    "original_name": "Total_length_>=_0_bp"
+   },
+   "total_length____1000_bp": {
+    "type": "Int64",
+    "ui_label": "Total Length >= 1000 Bp",
+    "original_name": "Total_length_>=_1000_bp"
+   },
+   "aun": {
+    "type": "Float64",
+    "ui_label": "Aun",
+    "original_name": "auN"
+   },
+   "left": {
+    "type": "Int64",
+    "ui_label": "Left",
+    "original_name": "left"
+   },
+   "num_contigs_0bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 0Bp",
+    "original_name": "num_contigs_0bp"
+   },
+   "num_contigs_1000bp": {
+    "type": "Int64",
+    "ui_label": "Num Contigs 1000Bp",
+    "original_name": "num_contigs_1000bp"
+   },
+   "right": {
+    "type": "Int64",
+    "ui_label": "Right",
+    "original_name": "right"
+   },
+   "total_reads": {
+    "type": "Int64",
+    "ui_label": "Total Reads",
+    "original_name": "total_reads"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "n50",
+   "total_length",
+   "largest_contig",
+   "gc_percent",
+   "mapped",
+   "n90",
+   "properly_paired",
+   "total_length____0_bp",
+   "total_length____1000_bp",
+   "aun",
+   "left",
+   "right",
+   "total_reads"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "N50": "n50",
+   "Total_length": "total_length",
+   "Largest_contig": "largest_contig",
+   "num_contigs_500bp": "num_contigs_500bp",
+   "GC_percent": "gc_percent",
+   "Assembly": "assembly",
+   "Avg._coverage_depth": "avg__coverage_depth",
+   "Coverage_>=_1x": "coverage____1x",
+   "L50": "l50",
+   "L90": "l90",
+   "Mapped": "mapped",
+   "N's_per_100_kbp": "n_s_per_100_kbp",
+   "N90": "n90",
+   "Properly_paired": "properly_paired",
+   "Total_length_>=_0_bp": "total_length____0_bp",
+   "Total_length_>=_1000_bp": "total_length____1000_bp",
+   "auN": "aun",
+   "left": "left",
+   "num_contigs_0bp": "num_contigs_0bp",
+   "num_contigs_1000bp": "num_contigs_1000bp",
+   "right": "right",
+   "total_reads": "total_reads"
+  }
+ },
+ "testing/data/by_dataset_id/ResFinder.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "Gene"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "identity": {
+    "type": "Float64",
+    "ui_label": "%Identity",
+    "original_name": "%Identity"
+   },
+   "overlap": {
+    "type": "Float64",
+    "ui_label": "%Overlap",
+    "original_name": "%Overlap"
+   },
+   "hsp_length_total_length": {
+    "type": "String",
+    "ui_label": "Hsp Length/Total Length",
+    "original_name": "HSP Length/Total Length"
+   },
+   "contig": {
+    "type": "String",
+    "ui_label": "Contig",
+    "original_name": "Contig"
+   },
+   "start": {
+    "type": "Int64",
+    "ui_label": "Start",
+    "original_name": "Start"
+   },
+   "end": {
+    "type": "Int64",
+    "ui_label": "End",
+    "original_name": "End"
+   },
+   "accession": {
+    "type": "Categorical",
+    "ui_label": "Accession",
+    "original_name": "Accession"
+   },
+   "sequence": {
+    "type": "String",
+    "ui_label": "Sequence",
+    "original_name": "Sequence"
+   },
+   "cge_notes": {
+    "type": "Categorical",
+    "ui_label": "Cge Notes",
+    "original_name": "CGE Notes"
+   }
+  },
+  "pk": [
+   "identity",
+   "overlap",
+   "start",
+   "end"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Gene": "gene",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "%Identity": "identity",
+   "%Overlap": "overlap",
+   "HSP Length/Total Length": "hsp_length_total_length",
+   "Contig": "contig",
+   "Start": "start",
+   "End": "end",
+   "Accession": "accession",
+   "Sequence": "sequence",
+   "CGE Notes": "cge_notes"
+  }
+ },
+ "testing/data/by_dataset_id/Summary.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "quality_module": {
+    "type": "Categorical",
+    "ui_label": "Quality Module",
+    "original_name": "Quality Module"
+   },
+   "detected_main_taxon": {
+    "type": "Categorical",
+    "ui_label": "Detected Main Taxon",
+    "original_name": "Detected main taxon"
+   },
+   "genotype": {
+    "type": "Categorical",
+    "ui_label": "Genotype",
+    "original_name": "Genotype"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "scheme": {
+    "type": "Categorical",
+    "ui_label": "Scheme",
+    "original_name": "Scheme"
+   },
+   "sequence_type": {
+    "type": "String",
+    "ui_label": "Sequence Type",
+    "original_name": "Sequence Type"
+   },
+   "genome_length": {
+    "type": "Int64",
+    "ui_label": "Genome Length",
+    "original_name": "Genome Length"
+   },
+   "n50_value": {
+    "type": "Int64",
+    "ui_label": "N50 Value",
+    "original_name": "N50 value"
+   },
+   "number_of_contigs_greater_than_or_equal_to_300_bp": {
+    "type": "Int64",
+    "ui_label": "Number Of Contigs Greater Than Or Equal To 300 Bp",
+    "original_name": "Number of Contigs Greater Than Or Equal To 300 bp"
+   },
+   "quality_module_feedback": {
+    "type": "Categorical",
+    "ui_label": "Quality Module Feedback",
+    "original_name": "Quality Module Feedback"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "genome_length",
+   "n50_value"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Quality Module": "quality_module",
+   "Detected main taxon": "detected_main_taxon",
+   "Genotype": "genotype",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "Plasmid": "plasmid",
+   "Scheme": "scheme",
+   "Sequence Type": "sequence_type",
+   "Genome Length": "genome_length",
+   "N50 value": "n50_value",
+   "Number of Contigs Greater Than Or Equal To 300 bp": "number_of_contigs_greater_than_or_equal_to_300_bp",
+   "Quality Module Feedback": "quality_module_feedback"
+  }
+ },
+ "testing/data/by_dataset_id/Summary_quality.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "quality_module": {
+    "type": "Categorical",
+    "ui_label": "Quality Module",
+    "original_name": "Quality Module"
+   },
+   "detected_main_taxon": {
+    "type": "Categorical",
+    "ui_label": "Detected Main Taxon",
+    "original_name": "Detected main taxon"
+   },
+   "genotype": {
+    "type": "Categorical",
+    "ui_label": "Genotype",
+    "original_name": "Genotype"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "Predicted Phenotype"
+   },
+   "cge_predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Cge Predicted Phenotype",
+    "original_name": "CGE Predicted Phenotype"
+   },
+   "plasmid": {
+    "type": "String",
+    "ui_label": "Plasmid",
+    "original_name": "Plasmid"
+   },
+   "scheme": {
+    "type": "Categorical",
+    "ui_label": "Scheme",
+    "original_name": "Scheme"
+   },
+   "sequence_type": {
+    "type": "String",
+    "ui_label": "Sequence Type",
+    "original_name": "Sequence Type"
+   },
+   "genome_length": {
+    "type": "Int64",
+    "ui_label": "Genome Length",
+    "original_name": "Genome Length"
+   },
+   "n50_value": {
+    "type": "Int64",
+    "ui_label": "N50 Value",
+    "original_name": "N50 value"
+   },
+   "number_of_contigs_greater_than_or_equal_to_300_bp": {
+    "type": "Int64",
+    "ui_label": "Number Of Contigs Greater Than Or Equal To 300 Bp",
+    "original_name": "Number of Contigs Greater Than Or Equal To 300 bp"
+   },
+   "quality_module_feedback": {
+    "type": "Categorical",
+    "ui_label": "Quality Module Feedback",
+    "original_name": "Quality Module Feedback"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "genome_length",
+   "n50_value"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Quality Module": "quality_module",
+   "Detected main taxon": "detected_main_taxon",
+   "Genotype": "genotype",
+   "Predicted Phenotype": "predicted_phenotype",
+   "CGE Predicted Phenotype": "cge_predicted_phenotype",
+   "Plasmid": "plasmid",
+   "Scheme": "scheme",
+   "Sequence Type": "sequence_type",
+   "Genome Length": "genome_length",
+   "N50 value": "n50_value",
+   "Number of Contigs Greater Than Or Equal To 300 bp": "number_of_contigs_greater_than_or_equal_to_300_bp",
+   "Quality Module Feedback": "quality_module_feedback"
+  }
+ },
+ "testing/data/by_dataset_id/VirulenceFinder.tsv": {
+  "unreadable": "ComputeError"
+ },
+ "testing/data/by_dataset_id/metadata_schema.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Int64",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "source": {
+    "type": "Categorical",
+    "ui_label": "Source",
+    "original_name": "Source"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "Year"
+   },
+   "country": {
+    "type": "Categorical",
+    "ui_label": "Country",
+    "original_name": "Country"
+   }
+  },
+  "pk": [
+   "sample_id"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "Source": "source",
+   "Year": "year",
+   "Country": "country"
+  }
+ },
+ "testing/data/retest/genes.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Categorical",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "gene"
+   },
+   "predicted_phenotype": {
+    "type": "Categorical",
+    "ui_label": "Predicted Phenotype",
+    "original_name": "predicted_phenotype"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "gene",
+   "predicted_phenotype"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "gene": "gene",
+   "predicted_phenotype": "predicted_phenotype"
+  }
+ },
+ "testing/data/retest/genes_renamed_header.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Categorical",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "gene": {
+    "type": "Categorical",
+    "ui_label": "Gene",
+    "original_name": "gene"
+   },
+   "phenotype_renamed": {
+    "type": "Categorical",
+    "ui_label": "Phenotype Renamed",
+    "original_name": "phenotype_renamed"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "gene",
+   "phenotype_renamed"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "gene": "gene",
+   "phenotype_renamed": "phenotype_renamed"
+  }
+ },
+ "testing/data/retest/samples.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "Categorical",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "group": {
+    "type": "Categorical",
+    "ui_label": "Group",
+    "original_name": "group"
+   },
+   "value": {
+    "type": "Int64",
+    "ui_label": "Value",
+    "original_name": "value"
+   },
+   "year": {
+    "type": "Int64",
+    "ui_label": "Year",
+    "original_name": "year"
+   }
+  },
+  "pk": [
+   "sample_id",
+   "value"
+  ],
+  "names": {
+   "sample_id": "sample_id",
+   "group": "group",
+   "value": "value",
+   "year": "year"
+  }
+ },
+ "testing/data/retest/variants.tsv": {
+  "fields": {
+   "sample_id": {
+    "type": "String",
+    "ui_label": "Sample Id",
+    "original_name": "sample_id",
+    "is_entity_id": true
+   },
+   "variant": {
+    "type": "Categorical",
+    "ui_label": "Variant",
+    "original_name": "variant"
+   }
+  },
+  "pk": [],
+  "names": {
+   "sample_id": "sample_id",
+   "variant": "variant"
+  }
+ },
+ "testing/data/tiny/A.tsv": {
+  "fields": {
+   "a": {
+    "type": "Categorical",
+    "ui_label": "A",
+    "original_name": "a"
+   }
+  },
+  "pk": [],
+  "names": {
+   "a": "a"
+  }
+ }
+}
