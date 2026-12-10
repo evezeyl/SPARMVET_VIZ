@@ -411,7 +411,7 @@ def test_every_yaml_writer_is_safe_and_keeps_the_order_of_keys():
     for base in ("app", "libs"):
         for path in (ROOT / base).rglob("*.py"):
             relative = path.relative_to(ROOT).as_posix()
-            if "/tests/" in relative or relative in NOT_A_RECIPE_WRITER or "/.venv/" in relative:
+            if "/tests/" in relative or relative in NOT_A_RECIPE_WRITER or "/.venv/" in relative or "/build/" in relative:
                 continue
             found = writer_faults(path.read_text(encoding="utf-8"), safe)
             if found:
