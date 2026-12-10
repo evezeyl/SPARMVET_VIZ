@@ -67,6 +67,7 @@ Line numbers: the mark is the first line of each of the 91 marked files of the f
 | The one place that chooses the engine | `app/shared/engines.py`, from the two-row table `libs/utils/src/utils/engines.py` | The recipe and a block go in; an entry comes out. An engine the app has no library for is refused (D-0239). |
 | Entry file of the data library | `libs/transformer/src/transformer/engine_python_polars.py` | The wrangler that runs a tier. |
 | Entry file of the plot library | `libs/viz_factory/src/viz_factory/engine_python_plotnine.py` | The plot factory. |
+| Read of a source table | `app/shared/build.py` (`read_table`, shared by HOME and BLUEPRINT, BP-S8a); the file of each table is HOME's `app/modules/orchestrator.py` | A file in, a Polars LazyFrame out (the ingestion, the full read check, the completion of the ids). |
 | Run of a tier | `app/modules/orchestrator.py` | A Polars LazyFrame in and out (the engine's own object, not a neutral one). |
 | Action registry | `libs/transformer/src/transformer/actions/base.py` | A function on a LazyFrame; every action carries an `engine` field. |
 | Component registry | `libs/viz_factory/src/viz_factory/registry.py` | A schema dictionary; every component carries an `engine` field. |

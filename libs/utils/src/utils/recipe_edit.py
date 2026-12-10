@@ -67,6 +67,7 @@ import yaml
 from utils.durable_io import fsync_dir, fsync_file
 from utils.field_suggest import suggest_input_fields
 from utils.polars_types import text_dtype_names
+from utils.timestamps import now_iso
 from utils.recipe_factory import Include, inline_text, recipe_text
 
 PathPart = Any
@@ -1051,11 +1052,6 @@ def _sha(data: Optional[bytes]) -> Optional[str]:
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 
-def _now() -> str:
-    """Local time to the second with its UTC offset (the one form of D-0928)."""
-    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
-
-
 class Journal:
     """The edit list of a folder of recipe files, on disk: every change written, the texts before and after kept by SHA-256.
 
@@ -1065,7 +1061,7 @@ class Journal:
     texts after back; a new change after an undo clears the redo list. Undo and redo compare the SHA-256 of every file
     with the journal first: a file changed outside the journal is never overwritten, and nothing is changed."""
 
-    def __init__(self, root: Union[str, Path], store: Union[str, Path], clock: Callable[[], str] = _now) -> None:
+    def __init__(self, root: Union[str, Path], store: Union[str, Path], clock: Callable[[], str] = now_iso) -> None:
         self.root = Path(os.path.normpath(Path(root).absolute()))
         self.store = Path(store)
         self.clock = clock

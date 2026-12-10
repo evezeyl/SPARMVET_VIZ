@@ -8,12 +8,12 @@ What this tests, and what the design expects (the three points the brief of this
 2. `run_id_checks`, which HOME's opening calls, can never raise: not for a broken recipe, not for keys that are not what they should be, not for a folder that is not
    a folder.
 3. The ids of a file are read once for the same bytes and the same declarations, and read again when the bytes or a declaration change (the memo of
-   `DataOrchestrator._ids_of`): the opening of a recipe does not get slower with the number of tables that take part.
+   the shared read, `app.shared.build._ids_of`, kept in the orchestrator's `read_memo`): the opening of a recipe does not get slower with the number of tables that take part.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_completion_robust.py -q
 
 # @deps
-# consumes: app/modules/orchestrator.py, app/modules/id_check_run.py, app/modules/plan_composer.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/id_completion.py
+# consumes: app/modules/orchestrator.py, app/shared/build.py (the memo of the ids, IDS_MEMO_LIMIT), app/modules/id_check_run.py, app/modules/plan_composer.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/id_completion.py
 # doc: .claude/knowledge/decision_ledger.md (D-0613, D-0581)
 # @end_deps
 """
@@ -121,17 +121,17 @@ def test_a_blank_sentence_in_a_recipe_is_refused_by_the_gate_of_home_with_a_plai
 # -- the ids of a file are read once for the same bytes and the same declarations ----------------------------------
 
 class Counting:
-    """Count the reads of ids (`utils.id_completion.read_ids` as the orchestrator calls it)."""
+    """Count the reads of ids (`utils.id_completion.read_ids` as the shared read calls it, `app.shared.build`)."""
 
     def __init__(self, monkeypatch):
-        import app.modules.orchestrator as orchestrator_module
+        import app.shared.build as build_module
         self.count = {}
-        real = orchestrator_module.read_ids
+        real = build_module.read_ids
 
         def counted(lf, participant):
             self.count[participant.table] = self.count.get(participant.table, 0) + 1
             return real(lf, participant)
-        monkeypatch.setattr(orchestrator_module, "read_ids", counted)
+        monkeypatch.setattr(build_module, "read_ids", counted)
 
 
 def build_all(orchestrator, tmp_path, recipe):
@@ -202,18 +202,18 @@ def test_a_table_that_cannot_be_read_is_never_kept_and_raises_every_time(tmp_pat
 
 
 def test_the_memo_is_bounded(tmp_path, monkeypatch):
-    import app.modules.orchestrator as orchestrator_module
-    monkeypatch.setattr(orchestrator_module, "IDS_MEMO_LIMIT", 3)
+    import app.shared.build as build_module
+    monkeypatch.setattr(build_module, "IDS_MEMO_LIMIT", 3)
     orchestrator, recipe = world(tmp_path, {t: ["s1"] for t in "ABCDEF"}, metadata=["s1"])
     quiet(orchestrator.id_report, "w", recipe)
-    assert len(orchestrator._ids_memo) <= 3
+    assert 0 < len(orchestrator.read_memo.ids) <= 3
 
 
 def test_the_demo_gives_the_same_report_with_the_memo_as_without_it():
     orchestrator = __import__("app.modules.orchestrator", fromlist=["DataOrchestrator"]).DataOrchestrator(PIPELINES)
     raw = load_data_analysis_recipe(PIPELINES / f"{DEMO}.yaml").raw
     first = quiet(orchestrator.id_report, DEMO, raw).as_dict()
-    orchestrator._ids_memo.clear()
+    orchestrator.read_memo.ids.clear()
     again = quiet(orchestrator.id_report, DEMO, raw).as_dict()
     assert first == again and first["check_3"] == "passed"
 
