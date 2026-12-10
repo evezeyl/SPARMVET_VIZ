@@ -58,15 +58,6 @@ The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
-**136. Unusual spaces and invisible characters: fix ticked or not ticked? [follow-up of item 130, D-1186]**
-When TEST_LAB finds unusual spaces or invisible characters inside a value, the fix can be offered in two ways. Example: "Sample 12" with a no-break space, which does not match "Sample 12" in another file.
-- (a) The fix is already ticked: one click accepts all kinds; each kind can be unticked; everything is recorded in the change table.
-- (b) Nothing is ticked: the user ticks each kind.
-
-Recommendation: (a). Users do not know that these characters exist, and the fix is safe; the change table records what was done.
-
-@eve: 
-
 ## 7. Other (records, documents, process)
 
 **What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
@@ -76,15 +67,6 @@ Recommendation: (a). Users do not know that these characters exist, and the fix 
 - the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
-
-**135. The ledger history test fails after commit 79d8620f (relation of D-1161). [records]**
-Commit 79d8620f edited the relation field of D-1161 (a line of Eve's) to remove a citation of its own number. The ledger header allows a change after a commit only for a relayed line that she later confirmed, so the history walk in `app/tests/test_decision_ledger.py` is red on dev. Options:
-- (A) A third documented exception: an allowlist pinned to commit 79d8620f, for the relation field of D-1161 only, written in the ledger header and in the test.
-- (B) The history walk starts after that commit (the start point of the walk moves).
-
-Recommendation: (A), the narrowest choice, and documented. It blocks: the ledger test stays red on dev until this is answered.
-
-@eve: 
 
 ## Deferred after 2 - DEMO
 
@@ -106,6 +88,8 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 135: D-1191 (the ledger gets a third documented exception: an allowlist pinned to commit 79d8620f, D-1161, relation field only; option A).
+- 136: D-1192 (TEST_LAB: the fix for unusual spaces and invisible characters is offered already ticked, one click for all kinds, each kind can be unticked, all recorded in the change table; option a; refines D-1186).
 - 128 to 134: D-1184 to D-1190 (TEST_LAB: the corrected-copy step after BLUEPRINT's S8b, TEST_LAB's first version at step 7; one switch for all TEST_LAB tools; unusual spaces and invisible characters decided per kind, nothing removed automatically; every id function kept, grouped; text type for leading zeros, changeable; .xls converted; Claude helper off by default and only in BLUEPRINT; HOME refuses a file that is not UTF-8, with a known limit).
 
 - 114 to 127 and Q-028: D-1167 to D-1181 (row-count study; plots reused per recipe; cgMLST isolate table; test recipes kept; lineage naming and spacing; warnings, no refusals; Gallery texts later; TEST_LAB: duplicate code retired, every cell trimmed, the user chooses Unicode cases, change table and recorded decisions, ask before reusing choices; HOME warns and points to TEST_LAB; data-agnostic join key).
@@ -217,6 +201,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-10 (scribe, answers to items 135 and 136): answered and recorded as D-1191 and D-1192. Open: none of 135, 136 (0). Ledger total 1192 (EVE 1169, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, answers to items 128 to 134): answered and recorded as D-1184 to D-1190; new item 135 (section 7 Other, ledger history test) and item 136 (section 6 TEST_LAB, follow-up of 130). Open: 135, 136 (2). Ledger total 1190 (EVE 1167, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-10 (scribe, TEST_LAB design round 4, revision 2): new items 128 to 134 in section 6 TEST_LAB (the seven questions of `design.md` section 16; 128 is first). Item 129's packaging part is answered by D-1182. Open: 128 to 134 (7). Ledger total 1183 (EVE 1160, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 
