@@ -16,7 +16,7 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _choose_recipe, _open_app, _wait_shiny
 from app.modules.session_data import SHORT_HASH_LENGTH
 
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
@@ -44,7 +44,7 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
     manager.delete_all_sessions()
     msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[OPEN_RECIPE]))
     step = make_audit_step("filter_row", {"column": "year", "op": "gt", "value": 1900, "dtype": "Int64"}, REASON, place="T3:mlst_bar")
-    earlier = seed_register(manager, OPEN_RECIPE, real_files(OPEN_RECIPE), label="earlier data", steps=[step])
+    earlier = seed_register(manager, OPEN_RECIPE, real_files(OPEN_RECIPE), label="earlier data", steps=[step], kept=real_files(OPEN_RECIPE))
 
     lines = TABLE_FILE.read_text().splitlines(keepends=True)
     other = tmp_path / "ResFinder_one_row_less.tsv"
@@ -57,7 +57,9 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         return list(app.glob(f"session_intake/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv")) + list(app.glob(f"sessions/*/data/{sha[:SHORT_HASH_LENGTH]}.tsv"))
     original = TABLE_FILE.read_bytes()
     try:
-        _load_data_analysis_recipe(page, shiny_app.url)
+        # the seeded session holds a step, so the list of the template's sessions is continued and HOME opens in Audit mode, which draws no group tabs (D-1058, restored steps open Audit mode)
+        _open_app(page, shiny_app.url)
+        _choose_recipe(page, OPEN_RECIPE)
         page.locator("#nav_accordion").get_by_text("Data Import").first.click()
         _wait_shiny(page)
         page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=10_000)
