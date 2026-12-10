@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), app/modules/cache_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), app/modules/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4)
 # consumes: app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -32,7 +32,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
-from app.modules.cache_keys import tier2_steps, tier3_steps
+from utils.table_keys import tier2_steps, tier3_steps
 from app.modules.orchestrator import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
 from app.modules.error_notice import notice, what_failed
@@ -210,7 +210,7 @@ def build_export_provenance(
     import subprocess as _sp
     import sys
 
-    from app.modules.cache_keys import canonical_hash, engine_fingerprint
+    from utils.table_keys import canonical_hash, engine_fingerprint
 
     # Git info (EXPORT-VERSION-1)
     # W1 (D-0961): the app version, polars, plotnine and the commit come from the ONE function that reads them (`app/modules/app_versions.py`); `unknown` when a value cannot be read
@@ -1763,7 +1763,7 @@ def define_export_server(input, output, session, *,
             # as the audited table files are (D-0619). A step that cannot be written as an action stops this part with a notice and an ERROR.txt, never left out.
             def _plans_of_original():
                 """The engine's plan book of the ORIGINAL recipe, for the rule of a key drop that the export re-checks (the same check as Add): built when a step needs it, nothing stored."""
-                from app.modules.cache_keys import load_data_analysis_recipe as _load_recipe
+                from utils.table_keys import load_data_analysis_recipe as _load_recipe
                 from app.modules.plan_composer import compose_plan_book as _compose
                 return _compose(orchestrator, data_analysis_recipe_id, _load_recipe(orchestrator.recipe_file(data_analysis_recipe_id)))
 

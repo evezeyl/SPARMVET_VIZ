@@ -22,9 +22,9 @@ import polars as pl
 import pytest
 import yaml
 
-from app.modules import cache_keys
+from utils import table_keys
 from app.modules.bundle_importer import import_bundle
-from app.modules.cache_keys import CACHE_VERSION_META, STORED_TABLES_REBUILT_NOTICE, clear_data_analysis_recipe_cache
+from utils.table_keys import CACHE_VERSION_META, STORED_TABLES_REBUILT_NOTICE, clear_data_analysis_recipe_cache
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.modules.session_manager import SessionManager
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_zip
@@ -64,7 +64,7 @@ def test_the_notice_is_the_one_sentence_the_review_session_proposed_PROVISIONAL(
 
 
 def test_a_table_stored_under_version_5_is_not_served_and_is_rebuilt_with_the_mark_of_version_6(tmp_path, monkeypatch):
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
     w = World(tmp_path)
     assert len(w.build()) == 3
     old_key = w.stored_key()
@@ -80,7 +80,7 @@ def test_a_table_stored_under_version_5_is_not_served_and_is_rebuilt_with_the_ma
 def test_a_table_written_by_version_5_with_no_version_mark_is_rebuilt_not_served(tmp_path, monkeypatch):
     """What an old file really is: the key of version 5 and no version mark at all."""
     w = World(tmp_path)
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
     key_4 = w.orch.compute_data_analysis_recipe_keys("tiny").tier1_key_of("C")
     monkeypatch.undo()
     clear_data_analysis_recipe_cache()
@@ -163,7 +163,7 @@ def test_the_stored_tables_carry_the_mark_of_the_version_that_wrote_them(tmp_pat
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
     w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)
     for table in (w.anchor, tier2_path_for(w.anchor)):
-        assert get_parquet_metadata_hash(str(table), CACHE_VERSION_META) == cache_keys.ENGINE_CACHE_VERSION
+        assert get_parquet_metadata_hash(str(table), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 
 # --- the sweep at the start of the app -----------------------------------------------------------------------------------------
@@ -243,7 +243,7 @@ def test_a_start_with_nothing_stored_shows_no_notice(launch):
     from app.src.bootloader import Bootloader
     assert Bootloader().take_stored_tables_notice() is None
     launch.mkdir(parents=True, exist_ok=True)
-    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
+    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, table_keys.ENGINE_CACHE_VERSION)
     assert Bootloader().take_stored_tables_notice() is None
     assert (launch / "r@C.parquet").exists()
 
@@ -252,8 +252,8 @@ def test_the_start_removes_a_stored_table_of_the_older_naming_even_of_this_cache
     """D-0771: a table whose name holds no recipe id belongs to no recipe, whatever its cache version; a named table of this version stays."""
     from app.src.bootloader import Bootloader
     launch.mkdir(parents=True, exist_ok=True)
-    _store(launch / "C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
-    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, cache_keys.ENGINE_CACHE_VERSION)
+    _store(launch / "C.parquet", "k", TIER1_KEY_META, table_keys.ENGINE_CACHE_VERSION)
+    _store(launch / "r@C.parquet", "k", TIER1_KEY_META, table_keys.ENGINE_CACHE_VERSION)
     boot = Bootloader()
     assert not (launch / "C.parquet").exists() and (launch / "r@C.parquet").exists()
     assert boot.take_stored_tables_notice() is None, "this is not the cache-version notice"
@@ -282,7 +282,7 @@ def test_the_recipe_hash_does_not_depend_on_the_cache_version(tmp_path, monkeypa
     w = World(tmp_path)
     entry = w.data_analysis_recipes_dir / "tiny.yaml"
     sha_5 = SessionManager.compute_data_analysis_recipe_sha256(entry)
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
     clear_data_analysis_recipe_cache()
     sha_4 = SessionManager.compute_data_analysis_recipe_sha256(entry)
     assert sha_4 == sha_5
@@ -303,7 +303,7 @@ def test_the_recipe_hash_is_the_hash_of_the_files_so_an_engine_written_in_the_re
 def test_a_session_of_version_5_restores_and_its_tables_are_rebuilt_from_the_recipe_and_data(tmp_path, monkeypatch):
     """A session record holds no table key and no table path (the app writes `parquet_paths: {}`): restoring it brings back the
     audit steps; the tables are read through the orchestrator's key check, which rebuilds what carries another version."""
-    monkeypatch.setattr(cache_keys, "ENGINE_CACHE_VERSION", "5")
+    monkeypatch.setattr(table_keys, "ENGINE_CACHE_VERSION", "5")
     w = World(tmp_path)
     w.build()
     old_key = w.stored_key()

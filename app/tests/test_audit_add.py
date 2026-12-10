@@ -128,7 +128,7 @@ def test_the_leaving_question_counts_the_pending_places():
 @pytest.fixture(scope="module")
 def graph():
     from pathlib import Path
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     return build_graph(load_data_analysis_recipe(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").raw)
 
 

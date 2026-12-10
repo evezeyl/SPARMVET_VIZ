@@ -8,7 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_join_validate_orch
 """
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import bump
 from app.tests.test_orchestrator_fails_loudly import _build, _two_tables
 

@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), app.modules.cache_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
+# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -38,7 +38,7 @@ from app.modules.data_analysis_recipe_validator import (
     find_data_analysis_recipes,
     data_status_of,
 )
-from app.modules.cache_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
 from utils import location_overrides
 from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
@@ -299,7 +299,7 @@ class Bootloader:
     def take_stored_tables_notice(self) -> str | None:
         """The one sentence that tells the user that the stored tables are rebuilt, the first time it is asked for after a start
         that removed tables of another cache version; None every time after, and at a start that removed nothing. PROVISIONAL
-        wording (`cache_keys.STORED_TABLES_REBUILT_NOTICE`)."""
+        wording (`table_keys.STORED_TABLES_REBUILT_NOTICE`)."""
         with self._stored_tables_notice_lock:
             text, self._stored_tables_notice = self._stored_tables_notice, None
             return text
@@ -533,7 +533,7 @@ class Bootloader:
         re-run while the server is running. A recipe added, fixed, or removed on disk after
         the process started is not picked up until the app is restarted. Rescanning per
         session (or on a timer) is a separate, bigger change — live rescan would also need to
-        invalidate `load_data_analysis_recipe`'s in-memory cache (`app/modules/cache_keys.py`)
+        invalidate `load_data_analysis_recipe`'s in-memory cache (`libs/utils/src/utils/table_keys.py`)
         and any session already using a now-removed recipe — and is not needed to close this
         issue: the common deployment pattern is "restart after changing recipes", same as any
         other app features/deployment config change today."""

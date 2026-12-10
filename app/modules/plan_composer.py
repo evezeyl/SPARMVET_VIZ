@@ -25,13 +25,13 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 
 Pure: no Shiny, no write. It reads the data files the way the build does (`DataOrchestrator._read_source`).
 
-Consumed by: app/modules/audit_run.py (the gate of an audit step), app/modules/cache_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
+Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
 # consumes: app/modules/orchestrator.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
-# consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, app/modules/cache_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
+# consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
 """
@@ -321,7 +321,7 @@ _RECIPE_WIDE_KEYS = ("data_engine", "plot_engine")
 
 
 def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: Optional[RecipeGraph] = None, reuse: Optional[Composition] = None) -> Composition:
-    """The plan of every place of `loaded` (the original recipe, or an audit copy in the form `cache_keys.loaded_from_resolved` gives) with the lazy tables behind it.
+    """The plan of every place of `loaded` (the original recipe, or an audit copy in the form `table_keys.loaded_from_resolved` gives) with the lazy tables behind it.
 
     `graph` is the graph of the same recipe when the caller has it (the walk needs it too); else it is built from `loaded.raw` (and `RecipeGraphError` goes up when
     the recipe cannot be drawn). `reuse`: the composition of a recipe that differs only in some places (the audit as it is now, for a candidate with one more step): the places
@@ -364,7 +364,7 @@ def compose_candidate_plan_book(orchestrator: DataOrchestrator, recipe_id: str, 
     for a refused drop). `original` is the `LoadedDataAnalysisRecipe` the audit was made from; `plans` is the plan book of that original (the gate of a key drop reads it).
     `base`: the `Composition` of the audit as it is now (`compose`): only the place and what is read from it are planned again; the rest, sources included, is taken from it
     (measured on the demo recipe: `tmpAI/lbfb_0b/out_ST22.json`). Without it the whole recipe is composed again, with the same result."""
-    from app.modules.cache_keys import loaded_from_resolved
+    from utils.table_keys import loaded_from_resolved
     trial = audit_copy.AuditCopy(copy.deepcopy(audit.original), copy.deepcopy(audit.recipe), audit.audit_id, audit.created)
     audit_copy.add_step(trial, place, copy.deepcopy(step), comment, plans=plans)
     return compose(orchestrator, recipe_id, loaded_from_resolved(original, trial.recipe, plans), reuse=base).book

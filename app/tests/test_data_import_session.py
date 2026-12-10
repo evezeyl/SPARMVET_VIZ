@@ -31,7 +31,7 @@ from app.modules import data_import_session as dis
 from app.modules import session_data  # noqa: F401 - the module of the copies (W4a)
 from app.modules.session_data import SHORT_HASH_LENGTH
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_import_check import Candidate, check_candidates
 from app.modules.session_data import session_intake
 from app.modules.orchestrator import DataOrchestrator

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 from shiny import reactive
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.home_harness import Home, ViewWorld
 
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")

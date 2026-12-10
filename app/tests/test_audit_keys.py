@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.cache_keys import (
+from utils.table_keys import (
     clear_data_analysis_recipe_cache, collection_tier2_key, plot_tier3_key, table_definition_for_key, table_key_parts, tier1_key)
 from app.tests.test_table_keys import FILES, FILTER_A, FILTER_B, ROOT, SHIPPED, broken_graph, load_raw, recipe
 from utils.audit_copy import AuditCopyError, add_step, all_audit_steps, remove_step, start_audit

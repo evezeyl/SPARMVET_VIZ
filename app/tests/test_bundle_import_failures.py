@@ -14,7 +14,7 @@ from shiny import reactive
 from app.handlers import export_handlers
 from app.modules import bundle_importer
 from app.modules.bundle_importer import BundleImportError, import_bundle
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import SessionManager
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _tree
 

@@ -1,11 +1,11 @@
+# engine: python-polars (puts the installed polars version into every key of a stored table)
 """
 @deps
-provides: function:load_data_analysis_recipe, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part
+provides: function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part
 consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (audit_steps_of, tier2_parts, tier3_parts, without_audit_steps: the audit_steps lists of a copy are the audit parts of a key, not its definition)
-consumed_by: app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_tier3_reader.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
+consumed_by: app/modules/data_analysis_recipe_validator.py, app/handlers/blueprint_handlers.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_tier3_reader.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
 @end_deps
-
 Cache keys of the stored tables (ADR-089 as amended by ADR-101), headless, no Shiny.
 
 The key of a stored table is a SERIES OF LABELLED PARTS joined with dots in execution order, never hashed again (ADR-101 point 2).
@@ -545,8 +545,7 @@ def load_data_analysis_recipe(path: Union[str, Path]) -> LoadedDataAnalysisRecip
         except SystemExit as stop:
             # ConfigManager ends the program on a contradictory file (ADR-077). A recipe broken on disk after the app
             # started (a save from Blueprint, GATE-GAP-1) must not end the session of every reader: an ordinary error.
-            from app.modules.data_analysis_recipe_validator import _load_error_text
-            raise RecipeLoadError(f"{_load_error_text(printed.getvalue(), stop)}; the data analysis recipe cannot be loaded ({key})") from None
+            raise RecipeLoadError(f"{load_error_text(printed.getvalue(), stop)}; the data analysis recipe cannot be loaded ({key})") from None
         files = tuple(os.path.abspath(f) for f in config.loaded_files)
         table_parts, coarse_parts = table_key_parts(config.raw_config)
         loaded = LoadedDataAnalysisRecipe(
@@ -565,3 +564,11 @@ def load_data_analysis_recipe(path: Union[str, Path]) -> LoadedDataAnalysisRecip
 def clear_data_analysis_recipe_cache() -> None:
     with _LOCK:
         _CACHE.clear()
+
+
+def load_error_text(stderr_text: str, exc: BaseException) -> str:
+    """Prefer the first [FATAL] line printed by ConfigManager; fall back to the exception."""
+    for line in stderr_text.splitlines():
+        if line.startswith("[FATAL]"):
+            return f"cannot load data analysis recipe: {line.removeprefix('[FATAL]').strip()}"
+    return f"cannot load data analysis recipe (YAML or include error): {exc}"

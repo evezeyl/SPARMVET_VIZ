@@ -38,7 +38,7 @@ from app.handlers.recipe_gate_handlers import PIPELINE_REFUSED, view_data_status
 from app.modules import pipeline_data as pd
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data, data_status_of
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_data import DATA_FOLDER, session_intake

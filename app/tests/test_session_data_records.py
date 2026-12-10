@@ -276,7 +276,7 @@ def test_home_hands_source_and_intake_to_the_register_and_tells_the_found_file()
 
 def test_a_bundle_import_records_the_bundle_as_the_source_and_the_event_data_kept(tmp_path):
     from app.modules.bundle_importer import import_bundle
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader
     clear_data_analysis_recipe_cache()
     zb, _run, _orig = _build_bundle(tmp_path)

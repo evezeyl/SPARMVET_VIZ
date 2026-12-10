@@ -23,7 +23,7 @@ import pathlib
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
 
 JOIN_M = {"action": "polars_join", "right_ingredient": "M", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}

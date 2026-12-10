@@ -27,7 +27,7 @@ from app.modules.audit_place_view import AUDIT, EXPLORATION, NO_SOURCE_NOTE, Rea
 from app.modules.audit_view import PlaceAudit
 from app.modules.session_manager import make_audit_step
 from app.tests.test_export_unread_tables import Wide, _source
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils.lineage_data import lineage_of

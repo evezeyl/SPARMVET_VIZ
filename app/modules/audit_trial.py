@@ -13,7 +13,7 @@ the same session and the same audit folder (`home_theater._the_place_audit`), so
 or read by the other tab.
 
 THE PLACEHOLDER REASON. `audit_copy.add_step` refuses an empty reason, so the tried steps carry `TRIAL_REASON` inside the trial copy only. It is in no key (the keys hold the operation
-and its order, no reason, no id, no date: `nodes_signature`, `cache_keys`), in no stored file and in no session or export: the caller's own nodes are never changed (copies are made).
+and its order, no reason, no id, no date: `nodes_signature`, `table_keys`), in no stored file and in no session or export: the caller's own nodes are never changed (copies are made).
 
 THE SIGNATURE (`PlaceTrial.signature`): recipe id, the hash of the recipe, the hash of the data, `nodes_signature(applied)` and `nodes_signature(tried)` (id, place, kind and parameters of each
 node, no reason: the places are in it). The same signature is "the same trial": `try_step` returns the stored result; another signature (the condition, the places or the applied list changed: a
@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), app/modules/cache_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -63,7 +63,7 @@ from typing import Any, Iterable, List, Optional, Set, Tuple
 from app.modules.audit_places import audit_copy_for, nodes_signature, place_words
 from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_table
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
-from app.modules.cache_keys import load_data_analysis_recipe, loaded_from_resolved
+from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from app.modules.timestamps import now_iso as _now_iso
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key

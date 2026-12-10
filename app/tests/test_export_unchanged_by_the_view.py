@@ -19,7 +19,7 @@ import zipfile
 import pytest
 from PIL import Image
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.audit_nodes import filter_nodes
 from app.tests.test_export_download_path import _download_function, _run

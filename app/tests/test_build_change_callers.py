@@ -22,7 +22,7 @@ import pytest
 from app.handlers.blueprint_handlers import tell_inputs_changed as blueprint_tell
 from app.handlers.export_handlers import blocked_export_notice, refusal_for_build_changes
 from app.modules import gallery_examples
-from app.modules.cache_keys import DataAnalysisRecipeKeys, clear_data_analysis_recipe_cache
+from utils.table_keys import DataAnalysisRecipeKeys, clear_data_analysis_recipe_cache
 from app.modules.orchestrator import InputsChanged
 from app.tests.test_cache_chain import FILTER_A, World
 

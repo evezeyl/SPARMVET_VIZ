@@ -140,7 +140,7 @@ cannot know what counts as sensitive in a given dataset. Two things needed:
 - Consolidate into one small record (not a second full recipe) — `effective_run.yaml` (or
   similar name) listing: seed-in-effect per plot, and the already-existing provenance fields
   from §1a assembled in one place, plus `engine_fingerprint()` (polars/transformer versions +
-  cache-version constant, `cache_keys.py` — needed as the third leg of hash verification, see
+  cache-version constant, `table_keys.py` — needed as the third leg of hash verification, see
   §4E) and the git commit (already captured, §1a).
 
 **Scope boundary:** no new UI. The capability (pin/override a seed) exists via the data shape;

@@ -183,6 +183,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_U + "plot_text_check.py", _G, NAMES_AS_DATA, "reads the texts that plotnine evaluates: facet formulas and stat functions"),
     ("libs/id_reconciliation/src/id_reconciliation/recipe_steps.py", _P, NAMES_AS_DATA, "writes Polars action names and Polars expression text into recipes"),
     (_U + "t3_translator.py", _P, NAMES_AS_DATA, "writes the Polars filter and drop actions of an audit step"),
+    (_U + "table_keys.py", _P, NAMES_AS_DATA, "puts the installed polars version into every key of a stored table"),
     ("libs/viz_gallery/src/viz_gallery/picture_key.py", _G, NAMES_AS_DATA, "puts the installed plotnine version into the key of a gallery picture"),
     ("app/modules/plan_composer.py", _P, NAMES_AS_DATA, "reads the column plan from a Polars LazyFrame with its schema call"),
     ("assets/scripts/viz_rename_table.py", _G, NAMES_AS_DATA, "the table of old plot component names and the plotnine names that replace them"),

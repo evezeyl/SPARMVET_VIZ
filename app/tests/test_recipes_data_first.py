@@ -27,7 +27,7 @@ import polars as pl
 from app.tests.example_data_templates import has_example_data
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data, validate_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_id_completion_in_the_app import DEMO, NOT_IN_ORIGINAL, PIPELINES, ROOT, quiet

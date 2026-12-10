@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:row_count_note, function:hidden_columns_note, const:PREVIEW_ROW_LIMIT, function:view_badge, function:plot_badge, function:has_tier2_steps, function:has_plot_steps, class:ViewBadge
-consumes: app/modules/cache_keys.py
+consumes: libs/utils/src/utils/table_keys.py
 consumed_by: app/handlers/home_theater.py, app/tests/test_view_badge.py
 doc: https://github.com/evezeyl/SPARMVET_VIZ/issues/17, .claude/knowledge/architecture_decisions.md#adr-086
 @end_deps
@@ -30,7 +30,7 @@ The badge is HTML next to the plot, never part of the image, so it is never expo
 from dataclasses import dataclass
 from typing import Optional
 
-from app.modules.cache_keys import tier2_steps, tier3_steps
+from utils.table_keys import tier2_steps, tier3_steps
 
 # PROVISIONAL words (the owner reads them): T3 of a plot with tier-3 steps in the recipe
 PLOT_STEPS_NOTE = "T3 = T2 plus this plot's own steps of the recipe"

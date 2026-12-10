@@ -17,7 +17,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.src.bootloader import bootloader
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny

@@ -30,7 +30,7 @@ import polars as pl
 import pytest
 from PIL import Image
 
-from app.modules.cache_keys import (
+from utils.table_keys import (
     clear_data_analysis_recipe_cache, data_analysis_recipe_keys, load_data_analysis_recipe, plot_tier3_key, tier3_steps)
 from app.modules.engine_registry import PlotEngines
 from app.modules.orchestrator import DataOrchestrator

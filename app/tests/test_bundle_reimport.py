@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from app.modules.bundle_importer import import_bundle
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules import example_data_use as edu
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.recipe_copy import CopyOpener
@@ -161,7 +161,7 @@ def _real_bundle(tmp_path, monkeypatch, recipe_id, listing, base=ROOT):
     from shiny import reactive, render, ui
     import polars as pl
     from app.modules.engine_registry import PlotEngines
-    from app.modules.cache_keys import load_data_analysis_recipe
+    from utils.table_keys import load_data_analysis_recipe
     captured = {}
     monkeypatch.setattr(render, "download", lambda filename=None, **k: (lambda fn: captured.setdefault("fn", fn)))
     monkeypatch.setattr(reactive, "Effect", lambda fn: fn)

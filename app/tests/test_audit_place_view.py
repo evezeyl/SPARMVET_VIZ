@@ -32,7 +32,7 @@ import pytest
 
 from app.modules.audit_place_view import (AUDIT, columns_digest, EXPLORATION, STATE_WORDS, NothingToShow, Readers, condition_fits, table_for, view_identity, viewed)
 from app.modules.audit_view import PlaceAudit
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
 from app.modules.t3_audit_engine import view_key, viewed_table

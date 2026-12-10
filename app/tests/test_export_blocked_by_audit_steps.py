@@ -10,7 +10,7 @@ import zipfile
 
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.session_manager import make_audit_step
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_download_path import _download_function, _run

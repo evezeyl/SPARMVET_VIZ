@@ -18,7 +18,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_cache_chain import FILTER_A, FILTER_B, World
 
 ROOT = Path(__file__).resolve().parents[2]

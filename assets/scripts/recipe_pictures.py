@@ -53,7 +53,7 @@ Examples (the prefix is the same for every mode):
 
 # @deps
 # provides: script:recipe_pictures
-# consumes: app/modules/orchestrator.py, app/modules/cache_keys.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/config_loader.py, app/modules/engine_registry.py
+# consumes: app/modules/orchestrator.py, libs/utils/src/utils/table_keys.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/config_loader.py, app/modules/engine_registry.py
 # consumed_by: app/tests/test_recipe_pictures.py
 # doc: .claude/rules/rules_asset_scripts.md
 # @end_deps
@@ -239,7 +239,7 @@ def draw_recipe(recipe_id: str, path: Path, data_base: Path, palettes: Optional[
     import matplotlib
     matplotlib.use("Agg")
     import polars as pl
-    from app.modules.cache_keys import clear_data_analysis_recipe_cache
+    from utils.table_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
     from app.modules.engine_registry import PlotEngines

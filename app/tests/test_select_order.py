@@ -11,8 +11,8 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_select_order.py -q
 """
 import pytest
 
-from app.modules import cache_keys
-from app.modules.cache_keys import canonical_hash, clear_data_analysis_recipe_cache, tier1_material
+from utils import table_keys
+from utils.table_keys import canonical_hash, clear_data_analysis_recipe_cache, tier1_material
 from app.tests.test_cache_chain import FILTER_A
 from app.tests.test_tier2_store import Tier2World
 
@@ -107,4 +107,4 @@ def test_the_tier1_material_does_not_depend_on_the_order_of_unordered_things():
 
 
 def test_the_engine_version_was_bumped_for_recipe_format_1():
-    assert int(cache_keys.ENGINE_CACHE_VERSION) >= 4
+    assert int(table_keys.ENGINE_CACHE_VERSION) >= 4

@@ -25,13 +25,13 @@ PROVISIONAL (an agent's choices, D-0613: small open points are built with the ag
 a Boolean column appended as the last column, named by convention `<table>_not_in_original_data` (the owner's pattern, not enforced beyond a free name); the added lines are appended after the table's own lines, in the order of the ids; the
 id is compared as text; a table that declares several entity ids is completed on the first one written.
 
-Consumed by: `app/modules/orchestrator.py` (`_read_source`, `id_report`), `libs/utils/src/utils/recipe_check.py` (E04 to E07), `app/modules/cache_keys.py`.
+Consumed by: `app/modules/orchestrator.py` (`_read_source`, `id_report`), `libs/utils/src/utils/recipe_check.py` (E04 to E07), `libs/utils/src/utils/table_keys.py`.
 If deleted: the ids of the tables are never made equal.
 
 # @deps
 # provides: function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py
-# consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, app/modules/cache_keys.py
+# consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
 """
@@ -224,7 +224,7 @@ def participant_of(raw: dict, table: str, spec: Optional[dict] = None) -> Option
 def plan_material(raw: dict) -> dict:
     """What the completion reads of the recipe, as plain data: for each table that takes part, what decides the ids it holds (its id column, its declared
     type, its `strip` and `null_values`, its source, its `completion` block). The key of a stored table that reads a participant holds it, so that a change in
-    any participant, or a table that starts to declare an entity id, moves the key (cache_keys.py). Empty when no table takes part. Never raises: a recipe
+    any participant, or a table that starts to declare an entity id, moves the key (table_keys.py). Empty when no table takes part. Never raises: a recipe
     with a wrong block is refused elsewhere, and the material then holds what is written."""
     out = {}
     for table, kind, schema in candidate_tables(raw):

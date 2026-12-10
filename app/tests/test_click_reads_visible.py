@@ -20,7 +20,7 @@ from unittest import mock
 import pytest
 from shiny import reactive, render, ui
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.test_session_errors_visible import FakeInput
 from app.tests.test_session_keys_missing_told import Home
 

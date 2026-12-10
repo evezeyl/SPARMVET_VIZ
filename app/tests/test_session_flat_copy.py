@@ -33,7 +33,7 @@ from app.handlers.recipe_gate_handlers import usable_config, view_data_status
 from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
-from app.modules.cache_keys import clear_data_analysis_recipe_cache, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
+from utils.table_keys import clear_data_analysis_recipe_cache, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.listed_data import copy_template, take_example

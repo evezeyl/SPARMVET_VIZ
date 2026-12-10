@@ -4,6 +4,14 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-10] - BP-S6: the keys of the stored tables moved to the library `utils` (D-1136; behaviour unchanged)
+
+- ⚠️ **`app/modules/cache_keys.py` is now `libs/utils/src/utils/table_keys.py`** (`from utils.table_keys import ...`). The old module is gone; no alias is left. Every importer in `app/`, `libs/` and `assets/` was changed. Nothing in a key moved: the cache version is still 6, and the keys of every table and plot of every shipped template and Gallery example are equal before and after (`tmpAI/reports/bp-s6_builder.md`).
+- The one function that module took from HOME, `_load_error_text` of `data_analysis_recipe_validator.py`, now lives in the same module as `load_error_text` (public); the validator and `blueprint_handlers.py` import it from `utils.table_keys`. This removes the only import from `app/` that the module had.
+- Docs: `.claude/rules/rules_app_structure.md`, `rules_data_engine.md`, `rules_data_analysis_recipe_structure.md`, `.claude/knowledge/project_conventions.md`, `docs/foundations/reproducibility_hash_schema.qmd`, the UML model tags (`docs/UML/app.mdj`).
+
+---
+
 ## [2026-12-06] - sessions: a template lists its sessions and loads nothing; a session is template content plus data; the old session is kept; an imported bundle is a session (D-1053, D-1057 to D-1063)
 
 - **Choosing a template loads nothing by itself** (D-1057). HOME lists the sessions of the template ("Sessions of this template": "Continue this session", "Start a new session with data I choose", D-1058; `app/handlers/session_list_handlers.py`, `app/modules/session_choice.py`). The question "Replace it or continue" for example data follows when the user starts a new session.

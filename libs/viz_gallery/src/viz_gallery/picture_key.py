@@ -17,7 +17,7 @@ polars and transformer versions, the picture size and dpi (`PREVIEW_SIZE`), the 
 and the seed are NOT in the key. Evidence and reasons: the report of the task GALLERY-PICTURE-CURRENT. A recipe that
 `!include`s another file is not covered (no shipped example does; a test fails if one appears).
 
-The hashing is plain SHA256 as in `app/modules/cache_keys.py` (`hash_text`); a library may not import `app/`
+The hashing is plain SHA256 as in `libs/utils/src/utils/table_keys.py` (`hash_text`); a library may not import `app/`
 (rules_runtime_environment.md section 4), so the three lines are written here, not shared.
 
 No Shiny import. If deleted: the Gallery cannot say whether a picture is current.

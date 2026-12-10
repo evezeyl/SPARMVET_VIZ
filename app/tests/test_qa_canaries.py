@@ -26,7 +26,7 @@ import pytest
 
 matplotlib.use("Agg")
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.orchestrator import DataOrchestrator
 from utils.config_loader import ConfigManager
 from viz_factory.viz_factory import VizFactory

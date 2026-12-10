@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.audit_try import tried_nodes
-from app.modules.cache_keys import load_data_analysis_recipe
+from utils.table_keys import load_data_analysis_recipe
 from app.modules.session_manager import extract_primary_keys
 from app.tests.test_audit_join_key_drops import _nodes_of, _trial_of_drop
 from utils import key_drop

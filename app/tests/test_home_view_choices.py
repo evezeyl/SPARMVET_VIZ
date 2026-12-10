@@ -18,7 +18,7 @@ import polars as pl
 import pytest
 from shiny import reactive
 
-from app.modules.cache_keys import clear_data_analysis_recipe_cache
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.audit_nodes import audit_state, filter_nodes
 from app.tests.home_harness import Home, ViewWorld, ids
 
