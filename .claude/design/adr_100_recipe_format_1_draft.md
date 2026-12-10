@@ -94,14 +94,14 @@ done; nothing may be hidden. Format 1 makes every recipe explicit, versioned and
 
 | # | Decision | Source | Status |
 |---|---|---|---|
-| 31 | `final_contract` and the schema `output_fields` are removed; the published columns are the last tier-1 step (`polars_select` or `polars_drop`); display names go in `labels` on the collection | DEC23, spec 7.6 | BUILT: CONTRACT-REMOVE-1 (tasks.md:199); refused `recipe_spec.yaml`:62-64, 86-87; `labels` J06 `recipe_check.py`:481-483; cache version "4" `app/modules/cache_keys.py`:42 |
+| 31 | `final_contract` and the schema `output_fields` are removed; the published columns are the last tier-1 step (`polars_select` or `polars_drop`); display names go in `labels` on the collection | DEC23, spec 7.6 | BUILT: CONTRACT-REMOVE-1 (tasks.md:199); refused `recipe_spec.yaml`:62-64, 86-87; `labels` J06 `recipe_check.py`:481-483; cache version "4" `libs/utils/src/utils/table_keys.py`:42 |
 | 32 | J08: a non-key column in both tables of a join is an error with guidance (Polars renames it `name_right` silently) | DEC19, spec 5.2 | PARTLY: the check `recipe_check.py`:599-619 runs only with a recipe graph; the graph is NOT BUILT (RECIPE-GRAPH-UTILS-1) and the app passes none (`data_analysis_recipe_validator.py`:120) |
 
 **F. Plots**
 
 | # | Decision | Source | Status |
 |---|---|---|---|
-| 33 | A schema plotted directly applies its own tier 2; on a schema that is only an ingredient `tier2` is an error | DEC16, spec 7.3 | PARTLY: the error S07 `recipe_check.py`:299-301. NOT BUILT in the engine: `tier2_steps` reads joins only (`cache_keys.py`:90-95; RECIPE-DATASET-TIER2-1, #77) |
+| 33 | A schema plotted directly applies its own tier 2; on a schema that is only an ingredient `tier2` is an error | DEC16, spec 7.3 | PARTLY: the error S07 `recipe_check.py`:299-301. NOT BUILT in the engine: `tier2_steps` reads joins only (`table_keys.py`:90-95; RECIPE-DATASET-TIER2-1, #77) |
 | 34 | The plot entry holds `steps: {tier3: [...]}`; the engine must read it; until then a non-empty list is refused (P05) | DEC17, spec 7.7 | PARTLY: container and P05 `recipe_check.py`:41, 666-674. NOT BUILT: the engine reader (stage-2 package P5, STAGE2-SPEC-1) |
 | 35 | The gallery taxonomy is `taxonomy` on the plot entry, not part of a plot spec; `description` is on the plot entry | DEC21 | BUILT: `recipe_spec.yaml`:40, 94-96 |
 | 36 | Plot axis and legend titles default to the field `label` | DEC22 | NOT VERIFIED: see D3 |
@@ -121,7 +121,7 @@ done; nothing may be hidden. Format 1 makes every recipe explicit, versioned and
 
 | # | Decision | Source | Status |
 |---|---|---|---|
-| 43 | Migration by one tool, text level (comments kept), a golden baseline first, every table difference shown to Eve, one cache bump at release | DEC43, spec 4.1 | BUILT: `assets/scripts/migrate_recipe_format.py`, `app/tests/test_golden_baseline.py`, `cache_keys.py`:42. Number of runs: see D5 |
+| 43 | Migration by one tool, text level (comments kept), a golden baseline first, every table difference shown to Eve, one cache bump at release | DEC43, spec 4.1 | BUILT: `assets/scripts/migrate_recipe_format.py`, `app/tests/test_golden_baseline.py`, `table_keys.py`:42. Number of runs: see D5 |
 | 44 | Errors of a recipe from a data-science point of view are fixed, not documented | DEC10, spec 18 | NOT BUILT: RECIPE-ST22-FIX-1 (#67, #69, #70) |
 | 45 | The worked example is `1_test_data_ST22_dummy` | DEC11 | a documentation choice; nothing to build |
 
