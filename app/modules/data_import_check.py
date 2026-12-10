@@ -26,7 +26,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:table_kind (W5: the format of a table, from source.type), function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile)
+# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from app.modules import session_data
-from app.modules.orchestrator import tier1_path_for
+from app.shared.build import tier1_path_for
 from ingestion.ingestor import ingest_file
 from utils.errors import SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids

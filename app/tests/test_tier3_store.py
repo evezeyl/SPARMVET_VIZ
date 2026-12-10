@@ -25,7 +25,7 @@ import polars as pl
 import pytest
 
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, clear_data_analysis_recipe_cache
-from app.modules.orchestrator import TIER3_KEY_META, tier3_path_for
+from app.shared.build import TIER3_KEY_META, tier3_path_for
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, KEEP_UP_TO_4, Tier3World
 
 
@@ -50,7 +50,7 @@ def stores_during(action) -> list:
         written.append(Path(str(path)).name)
         return real(lf, path, *args, **kwargs)
 
-    with mock.patch("app.modules.orchestrator.write_anchor", side_effect=counting):
+    with mock.patch("app.shared.build.write_anchor", side_effect=counting):
         action()
     return sorted(written)
 

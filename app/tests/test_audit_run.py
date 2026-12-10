@@ -36,7 +36,8 @@ import pytest
 from app.modules.audit_run import (
     BUILT, FROM_AUDIT_STORE, FROM_ORIGINAL, NONE, AuditRun, AuditRunError, run_audit)
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
-from app.modules.orchestrator import TIER1_KEY_META, DataOrchestrator, tier1_path_for
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER1_KEY_META, tier1_path_for
 from app.tests.test_table_keys import FILTER_A, ROOT, Staged, recipe, stores_during
 from transformer.anchor import read_anchor_if_key
 from utils.audit_copy import AuditCopy, add_step, all_audit_steps, remove_step, start_audit

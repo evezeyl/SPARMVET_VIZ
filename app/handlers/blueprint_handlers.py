@@ -40,7 +40,7 @@ from __future__ import annotations
 # note: Apply handler supports multi-select enum (BP-ENUM-PREVIEW-1 — multi:true for date_extract.parts)
 # consumes: libs/utils/src/utils/pipeline_error.py (PipelineError, make_render_payload — DIAG-RUNTIME-BLUEPRINT-1, wired to screen 2026-11-08 ADR-094), app/src/render/pipeline_error_renderers.py (render_blueprint_inline)
 # provides: output:bp_import_error_ui (ADR-094 PIPELINE-ERROR-WIRE-2 — blueprint_inline surface for component/recipe import failures)
-# consumes: libs/utils/src/utils/fix_text.py (fix_prefix), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/data_change_notice.py (inputs_changed_during_build_notice)
+# consumes: libs/utils/src/utils/fix_text.py (fix_prefix), libs/utils/src/utils/errors.py (SPARMVET_Error), app/shared/build.py (inputs_changed_during_build_notice, tier1_path_for)
 # consumes: reactive.Value:selected_lineage_rel (passed from server.py — BP-LINEAGE-NAV-1; _load_component_from_selection watches it)
 # consumed_by: app/src/server.py, app/handlers/home_theater.py (ui.output_ui("blueprint_agent_panel_ui"), ui.output_ui("bp_branch_ui"), ui.output_ui("bp_groups_inventory_ui"), ui.output_ui("bp_meta_form_ui"))
 # doc: .claude/knowledge/architecture_decisions.md#ADR-039, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-075, .claude/knowledge/architecture_decisions.md#ADR-076, .claude/knowledge/architecture_decisions.md#ADR-082
@@ -77,7 +77,7 @@ from utils.recipe_structure import recipe_structure_of_file
 from utils.action_names import JOIN
 from utils.recipe_check import plot_keys
 from utils.recipe_tiers import AUDIT_STEPS, author_steps
-from app.modules.orchestrator import tier1_path_for
+from app.shared.build import tier1_path_for
 from app.modules.orchestrator_helpers import blueprint_is_open
 from app.modules.blueprint_plot_view import plot_view
 from app.modules.blueprint_tier_refusal import other_tier_refusal
@@ -109,7 +109,7 @@ from blueprint_arch.agent_tool_parser import extract_tool_calls
 from blueprint_arch.new_recipe import new_recipe_draft
 from utils.recipe_factory import write_recipe
 from app.modules.validate_runner import StructureCheckError, could_not_run_result, run_structure_check
-from app.modules.data_change_notice import inputs_changed_during_build_notice
+from app.shared.build import inputs_changed_during_build_notice
 from utils.errors import SPARMVET_Error
 from utils.fix_text import fix_prefix
 from utils.pipeline_error import PipelineError, make_render_payload

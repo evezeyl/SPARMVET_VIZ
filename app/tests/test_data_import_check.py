@@ -22,7 +22,8 @@ from app.modules import data_import_check
 from app.modules import session_data
 from app.modules.data_import_check import (Candidate, DataImportWriteError, apply_import, check_candidates,
                                            keep_all, refresh_replaced)
-from app.modules.orchestrator import DataOrchestrator, tier1_path_for
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import tier1_path_for
 from app.tests.listed_data import list_data
 from utils.errors import IngestionError
 

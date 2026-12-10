@@ -42,6 +42,7 @@ from app.modules import session_register as sr
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.modules.data_analysis_recipe_validator import NO_SESSION_FILE_WORDS, check_data_analysis_recipe_data, data_status_of, find_data_analysis_recipes
 from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import schemas_of
 from utils.errors import IngestionError
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now, session_data_refusal
@@ -145,7 +146,7 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
     view = _view(world)
     assert view.reads_only_session(DEMO) and view.example_offer(DEMO)
     from utils.table_keys import load_data_analysis_recipe
-    assert "path" not in DataOrchestrator._schemas_of(load_data_analysis_recipe(world.recipes / f"{DEMO}.yaml").raw)[TABLE]["source"], "W5: a template names no data file"
+    assert "path" not in schemas_of(load_data_analysis_recipe(world.recipes / f"{DEMO}.yaml").raw)[TABLE]["source"], "W5: a template names no data file"
     assert world.entries[TABLE].path.is_file(), "the file the example-data file lists is there, and is not read before the answer"
     assert view.get_source_files(DEMO) == {}, "no table has a file before the answer: the recipe's own path is not read in its place"      # MUTATION N1 fails here
     with pytest.raises(IngestionError, match=NO_SESSION_FILE_WORDS):
@@ -339,9 +340,9 @@ def test_every_shipped_example_data_file_names_every_table_of_its_template_with_
     from utils.table_keys import load_data_analysis_recipe
     template = path.with_name(path.name.replace(".data.yaml", ".yaml"))
     raw = load_data_analysis_recipe(template).raw
-    tables = list(DataOrchestrator._schemas_of(raw))
+    tables = list(schemas_of(raw))
     example = read_example_data(path, template.stem, tables, base=ROOT)
     assert example.found and not example.problems and not example.unlisted, (example.problems, example.unlisted)
     assert all(e.usable for e in example.entries.values()), {t: e.problem for t, e in example.entries.items() if not e.usable}
     for table in example.entries:
-        assert "path" not in DataOrchestrator._schemas_of(raw)[table]["source"], f"{template.name}: {table} still names a data file (W5)"
+        assert "path" not in schemas_of(raw)[table]["source"], f"{template.name}: {table} still names a data file (W5)"

@@ -15,7 +15,7 @@ If deleted: the examples are checked for structure only and the previews cannot 
 
 # @deps
 # provides: function:check_gallery, function:check_gallery_at_start, function:rebuild_gallery_index, function:render_example, function:example_table, function:example_sample, constant:PREVIEW_SIZE
-# consumes: app/shared/catalogues.py (checker_catalogs), libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, app/modules/orchestrator.py, libs/utils/src/utils/table_keys.py, libs/utils/src/utils/config_loader.py, app/shared/engines.py (PlotEngines), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/transformer/src/transformer/actions/base.py
+# consumes: app/shared/catalogues.py (checker_catalogs), libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, app/modules/orchestrator.py, libs/utils/src/utils/table_keys.py, libs/utils/src/utils/config_loader.py, app/shared/engines.py (PlotEngines), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/transformer/src/transformer/actions/base.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 # consumed_by: app/src/bootloader.py, app/handlers/gallery_handlers.py, assets/scripts/refresh_gallery.py, assets/scripts/gallery_previews.py, app/tests/test_gallery_app_path.py
 # doc: .claude/design/recipe_format_spec.md (section 9: G2, G3, D4, D5; section 14)
 # @end_deps
@@ -67,7 +67,7 @@ def tell_inputs_changed(change) -> None:
     """A preview was drawn from a table built while its recipe or data changed: the preview command FAILS with the plain notice
     (Eve's decision D-0181, option b: "The gallery preview command fails (option b) when its input files change during a build"; D-0050 no silent error). A picture that may mix the files
     from before and after the change is never drawn: the example gets no picture, the command prints why and exits with 1."""
-    from app.modules.data_change_notice import inputs_changed_during_build_notice
+    from app.shared.build import inputs_changed_during_build_notice
     raise InputsChangedDuringBuild(inputs_changed_during_build_notice(change.text, "run the command again when the files are stable"))
 
 
@@ -97,7 +97,8 @@ def stage_example(example_dir: Path, work_dir: Path) -> Tuple[Path, Path]:
 def _build(example_dir: Path, work_dir: Path) -> Tuple[dict, str, pl.LazyFrame]:
     """Load the example as the app loads a recipe and build the table its plot reads."""
     from utils.table_keys import clear_data_analysis_recipe_cache
-    from app.modules.orchestrator import DataOrchestrator, tier1_path_for
+    from app.modules.orchestrator import DataOrchestrator
+    from app.shared.build import tier1_path_for
     from utils.config_loader import ConfigManager
 
     example_id = example_dir.name

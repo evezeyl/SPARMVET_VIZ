@@ -25,7 +25,7 @@ import yaml
 from utils import table_keys
 from app.modules.bundle_importer import import_bundle
 from utils.table_keys import CACHE_VERSION_META, STORED_TABLES_REBUILT_NOTICE, clear_data_analysis_recipe_cache
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.modules.session_manager import SessionManager
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_zip
 from app.tests.test_cache_chain import FILTER_A, OLD_MTIME_NS, World, bump

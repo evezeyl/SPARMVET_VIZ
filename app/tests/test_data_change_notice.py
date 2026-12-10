@@ -14,8 +14,8 @@ import pytest
 
 from app.handlers.export_handlers import changed_since_view
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.data_change_notice import (data_files_changed_notice, inputs_changed_during_build_notice,
-                                            notice_after_data_change)
+from app.modules.data_change_notice import data_files_changed_notice, notice_after_data_change
+from app.shared.build import inputs_changed_during_build_notice
 from app.tests.test_cache_chain import World
 
 ROOT = Path(__file__).resolve().parents[2]

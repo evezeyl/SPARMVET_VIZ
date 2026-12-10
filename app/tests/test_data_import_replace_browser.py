@@ -40,10 +40,10 @@ def _listed():
 
 def test_the_assign_list_offers_every_table_of_the_recipe_headless():
     """The dropdown reads the recipe's schemas (data, metadata, look-up), not the empty stand-in of an unopened recipe."""
-    from app.modules.orchestrator import DataOrchestrator
+    from app.shared.build import schemas_of
     from app.modules.orchestrator import load_data_analysis_recipe
     raw = load_data_analysis_recipe(ROOT / "testing" / "recipes" / f"{RECIPE}.yaml").raw
-    schemas = DataOrchestrator._schemas_of(raw)
+    schemas = schemas_of(raw)
     assert "metadata_schema" in schemas and LOOKUP in schemas and "ResFinder" in schemas
     assert set(schemas) == set(_listed()), "every table the template lists has a place in the list"
 
