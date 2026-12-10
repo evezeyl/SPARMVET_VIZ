@@ -23,7 +23,7 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 1. a failure below a failing place keeps the engine's sentence and where it first failed (`PlanFailure.node`, `.step`), not the place it is read at;
 2. a join with no step and more than one ingredient has no plan (the build says "No step list and no ingredients"): its entry is that failure.
 
-Pure: no Shiny, no write. It reads the data files the way the build does (`DataOrchestrator._read_source`).
+Pure: no Shiny, no write. It reads the data files the way the build does (`DataOrchestrator._read_source`, which calls `app.shared.build.read_table`).
 
 Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.

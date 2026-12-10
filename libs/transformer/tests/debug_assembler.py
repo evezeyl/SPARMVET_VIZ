@@ -83,7 +83,7 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
     # 4. Ingest all schemas upfront (mirrors the orchestrator: the declared types, `strip` and `null_values` are applied
     #    by the ingestion itself, then the tier-1 steps of the dataset). A failure stops the run: nothing is skipped.
     #    Before any step, every table that takes part in the completion of the ids gets a line for each entity id it lacks and its marker column
-    #    (`utils.id_completion`, the same calls as `DataOrchestrator._completed`): a recipe step may read a marker column, as the shipped ResFinder does.
+    #    (`utils.id_completion`, the same calls as `app.shared.build.read_table`): a recipe step may read a marker column, as the shipped ResFinder does.
     missing = {ds_id: (listing.entries[ds_id].problem if ds_id in listing.entries else "not listed") for ds_id in all_schemas
                if ds_id not in listing.entries or not listing.entries[ds_id].usable}
     if missing:

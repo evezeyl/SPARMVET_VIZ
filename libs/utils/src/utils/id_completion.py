@@ -25,7 +25,7 @@ PROVISIONAL (an agent's choices, D-0613: small open points are built with the ag
 a Boolean column appended as the last column, named by convention `<table>_not_in_original_data` (the owner's pattern, not enforced beyond a free name); the added lines are appended after the table's own lines, in the order of the ids; the
 id is compared as text; a table that declares several entity ids is completed on the first one written.
 
-Consumed by: `app/modules/orchestrator.py` (`_read_source`, `id_report`), `libs/utils/src/utils/recipe_check.py` (E04 to E07), `libs/utils/src/utils/table_keys.py`.
+Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a source table, BP-S8a), `app/modules/data_import_check.py`, `libs/utils/src/utils/recipe_check.py` (E04 to E07), `libs/utils/src/utils/table_keys.py`.
 If deleted: the ids of the tables are never made equal.
 
 # @deps
