@@ -45,7 +45,28 @@ No open question in this section today. Item 39 is answered (2026-12-02); see th
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. No open question in this section today. BLUEPRINT is on hold until its design (see "Deferred after 2 - DEMO").
+About the BLUEPRINT user space. About the BLUEPRINT user space. Three open questions (items 87 to 89). Answer them one at a time. Their design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`, section 11.
+
+**87. Export of a recipe from BLUEPRINT to HOME.** When a recipe is ready, how does it go to HOME? The user moves it by hand (D-1134). The options:
+- (a) The export is made only when HOME would open the recipe. Unfinished work is kept and shared as a session export. Recommended: building is never blocked, and the hand-over is always safe (D-1025 says "after validation").
+- (b) The export is always possible. The problems are listed and the user confirms.
+
+Also, three smaller points:
+- (c) The exported file gets a dated name, `<id>_YYYY-MM-DD` (D-0393). Recommended, yes. It changes the recipe id, because the id is the file name; the new name is shown before the export.
+- (d) The example-data file and the data copies go with the recipe only when the user ticks it. The paths written in them are for the folder the user says HOME will read from. Recommended.
+- (e) When the user names a folder, BLUEPRINT checks the exported id against the recipes in that folder, because two recipes may not share an id in the folders the app reads (D-0914). It warns with the name of the file that clashes. Recommended. BLUEPRINT never reads HOME's folder by itself (D-1133).
+
+**88. The Claude helper in BLUEPRINT.** The helper sends text to the Claude service. Three choices:
+- (a) What leaves the machine: the recipe text, the check problems, and the column names and types (recommended). Or also a summary of the values (counts, ranges). Or also rows. In every case the user sees exactly what is sent.
+- (b) May the `anthropic` Python package be added as a dependency of `blueprint_arch`? Recommended, yes. The other way is plain web calls written by us.
+- (c) The helper needs a clean, known setup (D-1138). The command-line tool normally also reads the user's own instructions files and runs their hooks. Two ways to turn that off:
+  - (a) Turn off the instructions files and hooks. Verified. The user's own login still works. Whether it also stops the memory of the user's sessions is not yet proven (a test is planned). Recommended.
+  - (b) Use an API key only, never the login. Then the command-line tool and the web service need the same key. A user without an API key has no Claude panel.
+
+Note: the instructions of the helper are being made shorter and clearer (D-1141). The cost per question should drop from about 16,000 tokens.
+
+**89. Where BLUEPRINT keeps its work (sessions and drafts).** Recommended (D-0885, D-1025): each BLUEPRINT work is a session in `SPARMVET-VIZ_APP/blueprint/sessions/<session id>/`. Each change is written at once. The imported original is never written. Sessions are listed by name and by the day of the last change, and only the user deletes them. Drafts of the old folder `blueprint_drafts` are not read; the user is told once that they stay on disk until deleted by hand. The other option: an explicit Save inside the session as well (a second state to keep in step with the journal).
+Also recommended (D-0847): the app refuses to start when the BLUEPRINT folder sits inside the folder HOME reads recipes from, with one plain line. An import may copy from any file the user names. Files that the recipe includes must stay inside that recipe's project folder; if not, the user is told (6.3 of the design).
 
 ## 6. TEST_LAB
 
@@ -197,6 +218,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-10 (scribe): item 86 is answered (D-1132). New items 87 to 89 (section 5 BLUEPRINT, from the study round 2, design.md section 11 Q4 to Q6). Open: 87, 88, 89.
 2026-12-10: items 75 to 84 answered (D-1079 to D-1099, refined by D-1100 and D-1118; 76 confirmed by D-1121) and moved to the answered index; sections 1 and 7 cleared of them. New item 86 (BLUEPRINT-TESTLAB-STUDY-1 panel model) added in section 1. Open: 86 only.
 2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
 2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
