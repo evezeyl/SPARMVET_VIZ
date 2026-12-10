@@ -171,13 +171,13 @@ def same_file_tables(orchestrator: Any, recipe_id: str) -> dict[str, tuple[str, 
     return {table: tuple(sorted(other for other, h in hashes.items() if other != table and h == sha)) for table, sha in hashes.items()}
 
 
-def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any) -> str | None:
+def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any, path: Path | None = None) -> str | None:
     """The refusal of a metadata file in which an entity id appears more than once, or None (D-0775, D-0828): the ids as the ingestion reads them, each repeated id
     with its lines, and whether its rows are identical or in which columns they differ. Only the metadata table is judged; the file is not changed."""
     columns = declared_id_columns(schema)
     if ds_id != METADATA_ID or not columns:
         return None
-    found = duplicate_ids(read, columns[0])
+    found = duplicate_ids(read, columns[0], path)
     if not found:
         return None
     problem, way_out = duplicate_ids_refusal(columns[0], found)
@@ -307,7 +307,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         read = ingest_file(c.tmp_path, c.ds_id, schema, kind=kind, file_name=c.name)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
         return refused(_reason(exc), kind)
-    repeated = _repeated_metadata_ids(c.ds_id, schema, read)
+    repeated = _repeated_metadata_ids(c.ds_id, schema, read, c.tmp_path)
     if repeated:
         return refused(repeated, kind)
     warnings: tuple[str, ...] = ()
@@ -329,7 +329,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         except Exception as exc:  # noqa: BLE001
             message, way_out = _split(_reason(exc))
             return refused(_say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out), kind)
-        repeated = _repeated_metadata_ids(other, schemas[other], read)
+        repeated = _repeated_metadata_ids(other, schemas[other], read, c.tmp_path)
         if repeated:
             return refused(repeated, kind)
     return Verdict(c.name, c.ds_id, c.tmp_path, kind, "", shared, warnings)
