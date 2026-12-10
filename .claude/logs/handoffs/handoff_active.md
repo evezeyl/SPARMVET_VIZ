@@ -1,6 +1,10 @@
 # Handoff: active state (last update 2026-12-10)
 
-## OPEN STATE 2026-12-10 (read this first; newest)
+## OPEN STATE 2026-12-10 evening (read this first; newest)
+
+- **Done, merged into `dev`, not pushed (Eve pushes):** a23b0281 (encoding refusal names the encoding; id fixes); 09c51540 (a second app process keeps the intake folder of a running view); d104e27f (BP-S10 `utils.recipe_edit`); 28bb4d9b (BP-S1 import boundary test); 1839ca98 and f825bafd (ledger allowlist for the D-1161 relation fix, D-1191); c3df38f1 (D-1184 to D-1190); f35ddb99 and f05a3986 (TEST_LAB design revision 3 and its review fixes).
+- **Running:** `task/dev-browser-reds` (test fixes for browser tests broken by the W4a/W5 decisions, in review); `task/bp-s2` (moves `lineage_view` to `utils.lineage_layout`, in review). Reviewers first; merge only with Eve's OK.
+- **Next, in order:** Eve's answers to questions 137 to 141 (asked in the chat; Eve wants a ping when needed while she is away); BP-S3 and the later BLUEPRINT slices; UNICODE-NORDIC-STUDY; PLOT-ID-RULE-CONFLICT; LINEAGE-NAMING-SPACING-1; the nightly browser map rebuild (the map is stale).
 
 - **APP RELEASE PUBLISHED 2026-12-10:** release r9 built from dev f6116f2f (licence fixes; D-1127 to D-1131; GitHub mirror release deps-2026-12 deleted with its tag). Smokes: linux zip, uv way, image runs 1-7 PASS; Windows zip not smoked this round (passed in round 5); licence content checked in each zip and the image. Report `tmpAI/reports/deploy_simple/release_r9_build.md`. Published on Eve's fork as GitHub release demo-0.1.0 (Latest; target f6116f2f; windows, linux and source zips, SHA256SUMS.txt; source zip hash verified): https://github.com/evezeyl/SPARMVET_VIZ/releases/tag/demo-0.1.0
 - **Branches:** fork and institute `dev` and `main` in sync after PRs #95 (fork), #17 and #18 (institute); docs-pages published on both (https://norwegianveterinaryinstitute.github.io/SPARMVET_VIZ/).
