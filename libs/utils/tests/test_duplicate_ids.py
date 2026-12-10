@@ -65,3 +65,13 @@ def test_a_long_list_is_cut_at_the_limit_and_the_count_stays_whole():
     found = duplicate_ids(lf(ids, v=["1"] * len(ids)), "sample_id")
     problem, _ = duplicate_ids_refusal("sample_id", found)
     assert f"{n} id(s)" in problem and "and 5 more repeated id(s)" in problem and f"'s{LISTED_DUPLICATE_IDS - 1}'" in problem and f"'s{LISTED_DUPLICATE_IDS}'" not in problem
+
+
+def test_lines_are_file_lines_when_a_quoted_cell_holds_a_line_break(tmp_path):
+    import polars as pl
+    from utils.id_completion import duplicate_ids
+    f = tmp_path / "m.tsv"
+    f.write_text('sample_id\tnote\nS1\t"a\nb\nc\nd"\nS2\tx\nS1\ty\n', encoding="utf-8")
+    lf = pl.scan_csv(f, separator="\t", infer_schema=False)
+    assert [(d.id, d.lines) for d in duplicate_ids(lf, "sample_id", f)] == [("S1", (2, 7))]
+    assert duplicate_ids(lf, "sample_id")[0].lines == (2, 4)      # no file given: row numbers, as documented

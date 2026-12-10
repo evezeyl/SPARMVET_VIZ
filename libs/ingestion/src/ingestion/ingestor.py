@@ -127,6 +127,46 @@ def _unreadable(shown: str, exc: BaseException, table: Optional[str] = None) -> 
                               "and that the file is saved as UTF-8 text.")
 
 
+def _utf16_guess(head: bytes) -> bool:
+    """True when the first bytes look like UTF-16 text: a byte-order mark, or a zero byte beside every other byte (the form of Excel's "Unicode text")."""
+    if head[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return True
+    sample = head[:400]
+    if len(sample) < 4:
+        return False
+    return sample[1::2].count(0) > len(sample[1::2]) * 0.4 or sample[0::2].count(0) > len(sample[0::2]) * 0.4
+
+
+def check_text_encoding(path: Path, dataset_name: str, file_name: str, full: bool = False, as_text: bool = False) -> None:
+    """Refuse a tab-separated file that is not UTF-8 text BEFORE the headers are checked (D-1177; wording PROVISIONAL). The app reads UTF-8 only and never
+    converts a file (D-0593 to D-0596, D-1164). UTF-16 (a byte-order mark or zero bytes: Excel's "Unicode text") is named as UTF-16; any other byte that is
+    not UTF-8 is named as most likely Windows-1252 or Latin-1 (Excel's "Text (tab delimited)"). `full` decodes the whole file in chunks (one pass); otherwise
+    only the first 64 KB are looked at, which is where the header is. A Parquet file is not text and is not checked (`as_text` says the caller reads it as text whatever its suffix)."""
+    import codecs
+    if not as_text and file_kind(path) != "tsv":
+        return
+    way = "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files."
+    try:
+        with open(path, "rb") as handle:
+            head = handle.read(65536)
+            if _utf16_guess(head):
+                raise IngestionError(f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\").", tip=way)
+            decoder = codecs.getincrementaldecoder("utf-8")()
+            chunk = head
+            while chunk:
+                try:
+                    decoder.decode(chunk, final=False)
+                except UnicodeDecodeError as exc:
+                    raise IngestionError(
+                        f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like Windows-1252 or Latin-1 "
+                        f"(a byte that is not UTF-8 is at position {exc.start}; Excel's \"Text (tab delimited)\" does this with accented letters).", tip=way) from exc
+                if not full:
+                    return
+                chunk = handle.read(1 << 20)
+    except OSError:
+        return      # a file that cannot be opened is told by the read itself
+
+
 def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], kind: Optional[str] = None,
                 file_name: Optional[str] = None) -> pl.LazyFrame:
     """The table the ingestion reads from THIS file for this dataset, whatever the `source` of the schema says; the WHOLE file is read once.
@@ -142,6 +182,8 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
     path = Path(path)
     shown = file_name or path.name
     kind = kind or file_kind(path)
+    if kind != "parquet":
+        check_text_encoding(path, dataset_name, shown, full=True, as_text=True)
     try:
         if kind == "parquet":
             lf = pl.scan_parquet(path)
@@ -157,7 +199,7 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
         if err.__cause__ is not None:
             raise _unreadable(shown, err.__cause__) from err.__cause__
         raise
-    validate_read(lf, dataset_name, shown, path=path)
+    validate_read(lf, dataset_name, shown, path=None if kind == "parquet" else path)
     return lf
 
 
@@ -200,6 +242,7 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
     except CONTENT_ERRORS as exc:
         raise _unreadable(file_name, exc, dataset_name) from exc
     if path is not None:
+        check_text_encoding(Path(path), dataset_name, file_name, full=True)
         check_row_widths(Path(path), dataset_name, file_name)
 
 
@@ -215,6 +258,7 @@ def ingest(path: Path, dataset_name: str, dataset_schema: Dict[str, Any]) -> pl.
     if file_kind(path) == "parquet":
         lf = pl.scan_parquet(path)
     else:
+        check_text_encoding(path, dataset_name, path.name)
         lf = pl.scan_csv(path, separator="\t", infer_schema=False)
     return read_as_declared(lf, dataset_name, dataset_schema, path.name)
 
