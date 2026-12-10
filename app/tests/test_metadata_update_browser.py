@@ -46,7 +46,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
     msig = SessionManager.compute_data_analysis_recipe_sha256(Path(bootloader.discovered_data_analysis_recipes[RECIPE]))
     step = make_audit_step("filter_row", {"column": "host_animal_common", "op": "in", "value": ["cat"], "dtype": "String", "na": "remove"}, REASON,
                            place="T1:figshare_triple_join")
-    sid = seed_register(manager, RECIPE, real_files(RECIPE), label="figshare seeded", steps=[step])
+    sid = seed_register(manager, RECIPE, real_files(RECIPE), label="figshare seeded", steps=[step], kept=real_files(RECIPE))
 
     lines = META.read_text().splitlines(keepends=True)
     header, rows = lines[0], lines[1:]
