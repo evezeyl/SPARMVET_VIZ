@@ -44,7 +44,7 @@ class World:
     def __init__(self, monkeypatch, tmp_path, nodes, answers, *, save_warning=None, register_error=None, log_warning=None):
         self.told = []
         self.saved = []
-        monkeypatch.setattr("app.modules.notification_utils.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
+        monkeypatch.setattr("app.shared.notices.ui.notification_show", lambda msg, type="message", duration=5, **kw: self.told.append((type, str(msg))))
         effects = {}
         monkeypatch.setattr(handlers.reactive, "Effect", lambda priority=0: (lambda fn: effects.setdefault(fn.__name__, fn) and fn))
         monkeypatch.setattr(handlers, "PlaceTrial", FakeTrial)

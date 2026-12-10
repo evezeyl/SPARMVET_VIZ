@@ -21,7 +21,7 @@ import yaml
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
 from app.modules.engine_record import NOT_RUN, engine_record, failed_plot_record
-from app.modules.engine_registry import REGISTRY, PlotEngines, data_entry, plot_entry
+from app.shared.engines import REGISTRY, PlotEngines, data_entry, plot_entry
 from app.tests.test_cache_chain import FILTER_A, World
 from app.tests.test_export_download_path import _download_function, _fresh_cache, _run  # noqa: F401  (the autouse fixture too)
 from utils import engines

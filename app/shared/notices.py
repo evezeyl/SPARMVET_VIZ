@@ -1,0 +1,168 @@
+"""The notices of the panels: a toast with a result id, and the result lines (idle -> action -> ONE result -> idle) (UX-NOTIF-1; Eve, 2026-12-06; PROVISIONAL words and names).
+
+Shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.6): it imports Shiny and nothing of HOME (`app/tests/test_import_boundary.py`, rule 2).
+
+`make_notifier(notification_log, panel, part)` returns `_notify(msg, type, duration)`, which shows a toast (`ui.notification_show`) and
+appends `{"ts": "HH:MM:SS", "msg": ..., "type": ...}` to `notification_log` (the last 20 entries, the Alerts panel). With no log it only shows.
+
+The result lines: a panel (Data Import, Export, Session, the audit trial) writes the result of an action as ONE line. The line belongs to its
+action: the next action of the same panel replaces it (one fixed notification id for each panel), and it is removed when the thing it talks
+about is gone. This module is the one place that names the panels, the ids and the moments of that removal; the handlers only ask it.
+
+Moments (`scope_change`): a change of the recipe or of the mode (Exploration / Audit) removes every result line of every panel. A change of the
+session removes the result areas that stay on the page (the report of an imported bundle, the result block of the metadata update) when it goes
+from one session to another; the notices of the panels are not removed by it, because every change of session is an action of a panel and its own
+result line replaces the earlier one (a session that is made by the upload itself, from no session, must not take away the line of that upload).
+
+# @deps
+# provides: function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
+# consumes: shiny.ui, datetime
+# consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py
+# doc: .claude/rules/ui_implementation_contract.md#result-lines-of-the-panels
+# @end_deps
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime
+from functools import wraps
+
+from shiny import ui
+
+# panel -> the parts of its result line. A part is a second line of the same action (the steps applied again after a metadata upload; `changed`: the note that a source data file of the project changed); the next action of the panel removes all of them.
+PANELS: dict[str, tuple[str, ...]] = {
+    "data_import": ("", "steps", "changed"),
+    "export": ("",),
+    "session": ("",),
+    "audit": ("",),
+}
+
+
+def result_id(panel: str, part: str = "") -> str:
+    """The notification id of a panel's result line (a part of it when `part` is given)."""
+    if panel not in PANELS or part not in PANELS[panel]:
+        raise ValueError(f"No result line '{panel}' / '{part}'. Known: {PANELS}")
+    return f"spv-result-{panel}" + (f"-{part}" if part else "")
+
+
+def panel_ids(panel: str) -> tuple[str, ...]:
+    return tuple(result_id(panel, part) for part in PANELS[panel])
+
+
+def all_result_ids() -> tuple[str, ...]:
+    return tuple(i for panel in PANELS for i in panel_ids(panel))
+
+
+@dataclass(frozen=True)
+class Scope:
+    """What a result line talks about: the recipe, the mode and the session the view was on."""
+    recipe: str = ""
+    mode: str = ""
+    session: str = ""
+
+
+@dataclass(frozen=True)
+class Change:
+    notices: bool       # remove the result lines of every panel
+    areas: bool         # remove the result areas that stay on the page
+
+
+def scope_change(before: Scope | None, now: Scope) -> Change:
+    """What must be removed when the scope moved from `before` to `now`. `before` None is the first look: nothing to remove."""
+    if before is None or before == now:
+        return Change(False, False)
+    base = before.recipe != now.recipe or before.mode != now.mode
+    switched = bool(before.session) and before.session != now.session      # from no session to a session is the upload that made it, not a change
+    return Change(notices=base, areas=base or switched)
+
+
+# -- one action, one line ---------------------------------------------------------------------------------------------------------------
+
+_SEVERITY = {"default": 0, "message": 0, "success": 1, "warning": 2, "error": 3}
+
+
+def combine(messages: list[tuple[str, str, float]]) -> tuple[list[str], str, float]:
+    """The ONE result line of an action that said several things: `(lines, type, duration)`.
+
+    `messages` are `(text, type, duration)` in the order they were said. The lines keep that order; the type is the most serious one said (error, warning, success, message);
+    the duration is the longest (None, a notice that stays until it is closed, wins over a number), so that nothing is taken away sooner than it would have been alone. No message gives no line.
+    """
+    if not messages:
+        return [], "message", 0
+    kind = max((m[1] for m in messages), key=lambda t: _SEVERITY.get(t, 0))
+    return [m[0] for m in messages], kind, (None if any(m[2] is None for m in messages) else max(m[2] for m in messages))
+
+
+# -- the notifier --------------------------------------------------------------------------------------------------------------------------
+
+def make_notifier(notification_log=None, panel: str | None = None, part: str = ""):
+    """Return a _notify callable bound to notification_log.
+
+    Parameters
+    ----------
+    panel, part : str | None
+        The result line this notifier writes (the result lines above): the notification gets that panel's fixed id, so the next result of the panel REPLACES the
+        earlier one (idle -> action -> ONE result). With no panel the notification is a plain one (as before).
+    notification_log : reactive.Value[list] | None
+        Shared reactive list for the Alerts panel. When None, notifications
+        are shown but not logged.
+
+    Returns
+    -------
+    _notify(msg, type="message", duration=5)
+        Drop-in replacement for ui.notification_show with identical call
+        signature for the positional msg and keyword type/duration args.
+    """
+
+    nid = result_id(panel, part) if panel else None
+    held: list = []          # the messages of the action in progress (`_notify.action()`): shown as ONE line when it ends
+    depth = [0]
+
+    def _log(msg, type):
+        if notification_log is None:
+            return
+        ts = datetime.now().strftime("%H:%M:%S")
+        entry = {"ts": ts, "msg": str(msg), "type": type}
+        current = notification_log.get()
+        notification_log.set((current + [entry])[-20:])
+
+    def _show(msg, type, duration):
+        if nid:
+            ui.notification_show(msg, type=type, duration=duration, id=nid)
+        else:
+            ui.notification_show(msg, type=type, duration=duration)
+
+    def _notify(msg, type="message", duration=5):
+        if depth[0] and nid:
+            held.append((str(msg), type, duration))
+        else:
+            _show(msg, type, duration)
+        _log(msg, type)
+
+    @contextmanager
+    def action():
+        """One action of the panel, one result line: what the action says inside this block is shown together, as ONE line, when the block ends (also when it ends by an error
+        or a return). Without a panel it changes nothing."""
+        depth[0] += 1
+        try:
+            yield
+        finally:
+            depth[0] -= 1
+            if depth[0] == 0 and held:
+                lines, kind, duration = combine(list(held))
+                held.clear()
+                _show(lines[0] if len(lines) == 1 else ui.div(*[ui.div(line) for line in lines]), kind, duration)
+
+    def as_one_result(fn):
+        """Decorator: the whole call of `fn` is one action of the panel, so what it says is ONE result line."""
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            with action():
+                return fn(*args, **kwargs)
+        return wrapper
+
+    _notify.action = action
+    _notify.as_one_result = as_one_result
+    return _notify

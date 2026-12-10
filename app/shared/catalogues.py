@@ -1,0 +1,76 @@
+"""The catalogues of the registries as plain data: the one place that builds them (DEC03: one checker, one set of catalogues; D-1137).
+
+`checker_catalogs` is what the recipe checker (`utils.recipe_check.check_recipe`) needs: the actions with their form schema, the plot
+components, the arguments each accepts, what each is to plotnine (exact, modified, own), the themes, the old action names and the engine
+of every action and component. HOME's gate, BLUEPRINT's validate action, the Gallery check, the forms of `utils.recipe_forms` and the
+scripts read it. `action_schemas` and `component_schemas` are the two registries of forms on their own (the help grid, the old
+BLUEPRINT form catalogue that `app/src/server.py` hands to `blueprint_arch.schema_registry` until slice S21).
+
+Built here because only the app layer may read two libraries (Clear Lines). Importing the two libraries registers every action and
+plot component, so a catalogue is never read before the registries are full.
+
+Consumed by: HOME (`app/modules/data_analysis_recipe_validator.py`, `app/modules/gallery_examples.py`), `app/src/server.py`,
+`app/modules/help_registry.py`, `assets/scripts/create_data_analysis_recipe.py`, the tests of the checker.
+If deleted: no recipe is checked (HOME lists no recipe).
+
+# @deps
+# provides: function:checker_catalogs, function:engine_tables, function:action_schemas, function:component_schemas
+# consumes: libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS, ACTION_ENGINES), libs/viz_factory/src/viz_factory/registry.py (PLOT_COMPONENTS, COMPONENT_SCHEMAS, COMPONENT_ENGINES), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), libs/utils/src/utils/step_migration.py (removed_action_catalog)
+# consumed_by: app/modules/data_analysis_recipe_validator.py, app/modules/gallery_examples.py, app/modules/help_registry.py, app/src/server.py, assets/scripts/create_data_analysis_recipe.py, app/tests/test_shared_catalogues.py
+# doc: .claude/knowledge/decision_ledger.md (D-1137, D-0238), .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1, 1.5)
+# @end_deps
+"""
+from utils.step_migration import removed_action_catalog
+
+
+def _registries():
+    """Import the two libraries so that every action and plot component is registered; return their registries."""
+    import transformer.actions  # noqa: F401  (importing it registers the actions)
+    import viz_factory  # noqa: F401  (importing it registers the plot components)
+    from transformer.actions import base as actions
+    from viz_factory import registry as components
+    return actions, components
+
+
+def action_schemas() -> dict:
+    """The form schema (`ui_schema`) of every registered action, by name: a copy of the registry."""
+    actions, _ = _registries()
+    return dict(actions.ACTION_SCHEMAS)
+
+
+def component_schemas() -> dict:
+    """The form schema of every registered plot component, by name: a copy of the registry."""
+    _, components = _registries()
+    return dict(components.COMPONENT_SCHEMAS)
+
+
+def engine_tables() -> dict:
+    """The engine of every registered action and plot component, for the checker (`action_engines`, `component_engines`).
+
+    Read from the registries of the libraries: each registering decorator stores the field `engine` (D-0238), so the checker
+    refuses a step under another engine's block by what the registry says, not by the prefix of a name.
+    """
+    actions, components = _registries()
+    return {"action_engines": dict(actions.ACTION_ENGINES), "component_engines": dict(components.COMPONENT_ENGINES)}
+
+
+def checker_catalogs() -> dict:
+    """The registries as plain data for `check_recipe`: the actions with their form schema, the plot components, the
+    arguments each accepts, what each is to plotnine (exact, modified, own), the forms of the layers, the themes, the old
+    action names and the engine of every action and component."""
+    from viz_factory.arguments import argument_catalog
+
+    _, components_registry = _registries()
+    arguments = argument_catalog()
+    schemas = component_schemas()
+    components = set(components_registry.PLOT_COMPONENTS)
+    return {
+        "actions": action_schemas(),
+        "components": components,
+        "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
+        "component_kinds": {name: schemas[name]["plotnine"] for name in components},
+        "component_schemas": {name: schemas[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
+        "themes": {name for name in components if name.startswith("theme_")},
+        "old_action_names": removed_action_catalog(),
+        **engine_tables(),
+    }

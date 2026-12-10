@@ -22,7 +22,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.data_analysis_recipe_validator import _graph_of, checker_catalogs
+from app.modules.data_analysis_recipe_validator import _graph_of
+from app.shared.catalogues import checker_catalogs
 from app.modules.session_manager import extract_primary_keys
 from utils import join_keys, key_drop
 from utils.audit_copy import AuditCopyError, add_step, integrity_errors, start_audit

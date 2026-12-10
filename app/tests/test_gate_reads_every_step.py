@@ -124,7 +124,7 @@ def test_the_validator_uses_the_one_reader_of_the_engine():
     """The count is held against `DataWrangler.tier_steps`, the reader the orchestrator calls (`prepare_ingredient`)."""
     import inspect
     from app.modules import orchestrator
-    from app.modules.engine_registry import REGISTRY
+    from app.shared.engines import REGISTRY
     from transformer import DataWrangler
     # the orchestrator reaches the reader through the entry of the data engine (D-0219); the entry's class is the validator's
     # `prepare_ingredient` runs what `ingredient_parts` reads, and `ingredient_parts` is where the reader is called (the plan of every place reads the same function)

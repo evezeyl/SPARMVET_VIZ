@@ -179,7 +179,7 @@ def test_the_source_tree_and_the_list_of_engine_places_agree():
 
 def test_the_walk_sees_the_tree_and_leaves_out_what_it_must():
     walked = {path.relative_to(REPO).as_posix() for path in source_files(REPO)}
-    assert "libs/utils/src/utils/engines.py" in walked and "app/modules/engine_registry.py" in walked
+    assert "libs/utils/src/utils/engines.py" in walked and "app/shared/engines.py" in walked
     assert not any(part in NOT_WALKED for path in walked for part in Path(path).parts)
     assert "libs/utils/tests/test_engine_boundary.py" not in walked
 

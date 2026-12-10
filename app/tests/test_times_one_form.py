@@ -1,4 +1,4 @@
-"""Every time the app writes in a session, an audit step, the audit log and an export is of ONE form: ISO 8601, local time, explicit offset, to the second (`app/modules/timestamps.py`; the review of
+"""Every time the app writes in a session, an audit step, the audit log and an export is of ONE form: ISO 8601, local time, explicit offset, to the second (`libs/utils/src/utils/timestamps.py`; the review of
 the audit entry redesign found the steps in UTC with no zone and the log in local time with an offset: one decision could show two hours).
 
 What is proved: every writer gives the one form and the same offset; the sort follows the moment named, not the characters (two offsets, a clock that goes back); a time the user's clock showed is the
@@ -14,7 +14,8 @@ from datetime import datetime
 import yaml
 
 from app.modules import audit_log as L
-from app.modules import audit_trial, session_register, timestamps
+from app.modules import audit_trial, session_register
+from utils import timestamps
 from app.modules.audit_add import stamp_added
 from app.modules.session_manager import make_audit_step
 from app.tests.test_export_audit_coverage import _Effect

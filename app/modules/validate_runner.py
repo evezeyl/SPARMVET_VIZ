@@ -1,6 +1,6 @@
 # @deps
 # provides: function:run_structure_check, function:could_not_run_result, class:StructureCheckError
-# consumes: app/modules/error_notice.py, scripts/audit_data_analysis_recipe_coherence.py
+# consumes: libs/utils/src/utils/error_notice.py, scripts/audit_data_analysis_recipe_coherence.py
 # consumed_by: app/handlers/blueprint_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0050 no silent error), .claude/rules/rules_runtime_environment.md#5
 # @end_deps
@@ -22,7 +22,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.modules.error_notice import notice
+from utils.error_notice import notice
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "audit_data_analysis_recipe_coherence.py"

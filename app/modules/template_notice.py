@@ -24,7 +24,7 @@ If deleted: a session cannot be told that its template changed.
 
 # @deps
 # provides: class:TemplateNotice, class:NewSessionQuestion, class:NewSession, exception:NewSessionRefused, function:check, function:differing_parts, function:changed_on, function:kept_key, function:keep_my_copy, function:new_session_question, function:start_new_session, function:notice_lines, function:question_lines
-# consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), app/modules/timestamps.py
+# consumes: app/modules/recipe_copy.py (import_template, template_files, FlatCopy, CopyError), app/modules/session_register.py (EVENT_TEMPLATE_KEPT, add_event via the session manager), app/modules/audit_places.py (place_words), libs/utils/src/utils/timestamps.py
 # consumed_by: app/handlers/template_notice_handlers.py, app/handlers/session_handlers.py, app/tests/test_template_notice.py
 # doc: .claude/design/session_workspace.md (W7), .claude/design/session_register.md (9m), .claude/knowledge/decision_ledger.md (D-0954, D-0958, D-0979, D-0999 (as changed by D-1062), D-1028 (delete part replaced by D-1061), D-1029)
 # @end_deps

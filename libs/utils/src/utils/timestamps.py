@@ -1,4 +1,4 @@
-"""The ONE form of a time the app writes in a session, an audit step, the audit log and an export (pure code, no Shiny).
+"""utils.timestamps (moved from app/modules/timestamps.py, BP-S7, D-1137). The ONE form of a time the app writes in a session, an audit step, the audit log and an export (pure code, no Shiny).
 
 ISO 8601, local time of the machine WITH its explicit offset, to the second: `2026-12-01T09:57:10+01:00`. Before, the session and the steps were written in UTC with no zone (`...T08:57:10`) and the audit
 log in local time with an offset (`...T09:57:10+01:00`), so one decision could show two hours that looked like two different moments. Local with the offset is what the user's clock showed and what
@@ -9,7 +9,7 @@ Decided: local time with the UTC offset, not UTC (D-0928). PROVISIONAL: the name
 
 # @deps
 # provides: function:now_iso, function:parse, function:sort_key
-# consumed_by: app/modules/audit_trial.py, app/modules/session_manager.py, app/modules/session_register.py, app/modules/audit_log.py, app/handlers/export_handlers.py, app/handlers/audit_stack.py
+# consumed_by: app/modules/audit_trial.py, app/modules/session_manager.py, app/modules/session_register.py, app/modules/audit_log.py, app/modules/template_notice.py, app/handlers/audit_stack.py, app/handlers/metadata_update_handlers.py, app/tests/test_times_one_form.py
 # @end_deps
 """
 from __future__ import annotations

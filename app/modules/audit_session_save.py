@@ -10,14 +10,14 @@ PROVISIONAL (the builder's words): every sentence of the warnings.
 
 # @deps
 # provides: function:save_audit_session
-# consumes: app/modules/session_manager.py (SessionManager.write_t3_ghost), app/modules/error_notice.py (notice), libs/utils/src/utils/pipeline_error.py (PipelineError)
+# consumes: app/modules/session_manager.py (SessionManager.write_t3_ghost), libs/utils/src/utils/error_notice.py (notice), libs/utils/src/utils/pipeline_error.py (PipelineError)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/tests/test_write_t3_ghost_warning.py, app/tests/test_session_keys_missing_told.py
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/decision_ledger.md (D-0302, D-0314, D-0680)
 # @end_deps
 """
 from __future__ import annotations
 
-from app.modules.error_notice import notice
+from utils.error_notice import notice
 from utils.pipeline_error import PipelineError
 
 

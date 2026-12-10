@@ -29,7 +29,7 @@ from shiny import reactive
 from app.modules import metadata_update as mu
 from app.modules.audit_trial import PlaceTrial, new_token
 from app.modules.audit_view import PlaceAudit
-from app.modules.timestamps import now_iso
+from utils.timestamps import now_iso
 from utils.id_completion import METADATA_ID
 
 
@@ -39,7 +39,7 @@ def define_metadata_update_server(input, output, session, *, home_state, session
 
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
     `update_report` a reactive value shared with the Data Import panel; `place_name(place)` the name of a place as the lineage writes it; `condition_of(node)` the step in words."""
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "data_import", "steps")
     _told = {"key": None}      # a run that could not be made is told once for the same session, metadata and steps
 

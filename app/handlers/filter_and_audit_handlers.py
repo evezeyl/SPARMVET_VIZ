@@ -166,7 +166,7 @@ def define_filter_audit_server(input, output, session, *,
         """True in Audit mode while the Result data (T3) of the open plot is shown: the table the form reads is then the AUDITED one (the applied steps are in it)."""
         return _in_audit() and data_view.get() == "T3" and (audit_write_ok is None or audit_write_ok())
 
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
 
     def _clear_exploration_filters() -> tuple[int, int]:

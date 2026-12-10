@@ -111,5 +111,5 @@ def test_st12_the_order_advice_is_one_of_the_advices_shown_to_the_author_and_nev
 
 
 def test_the_app_checker_catalogue_carries_the_removed_action_names():
-    from app.modules.data_analysis_recipe_validator import checker_catalogs
+    from app.shared.catalogues import checker_catalogs
     assert checker_catalogs()["old_action_names"]["polars_join_where"]["use"] == "modif_join_where"

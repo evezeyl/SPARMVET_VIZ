@@ -1,7 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.modules.engine_registry (PlotEngines: the plot engine chosen per plot), app.modules.wrangle_studio (gated: blueprint_enabled or t3_sandbox_enabled), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.catalogues (action_schemas, component_schemas: the old BLUEPRINT's form catalogue), app.shared.notices (make_notifier), app.modules.wrangle_studio (gated: blueprint_enabled or t3_sandbox_enabled), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers
 # provides: reactive.Value:_selected_lineage_rel (shared between wrangle_studio and blueprint_handlers — BP-LINEAGE-NAV-1)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
@@ -23,7 +23,8 @@ from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
 from app.modules.cache_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
-from app.modules.engine_registry import PlotEngines
+from app.shared.catalogues import action_schemas, component_schemas
+from app.shared.engines import PlotEngines
 from app.modules.wrangle_studio import WrangleStudio
 from app.modules.test_lab_studio import TestLabStudio
 from app.modules.gallery_viewer import gallery_viewer
@@ -38,13 +39,11 @@ from app.modules.orchestrator_helpers import (
 # Flags that need the WrangleStudio state object (see server()).
 _WRANGLE_STUDIO_FLAGS = ("blueprint_enabled", "t3_sandbox_enabled")
 
-# Inject action + component catalogs into blueprint_arch schema_registry (ADR-011).
-# server.py is Tier 3 (orchestration) — the only layer allowed to import from multiple libs.
+# The old BLUEPRINT's form catalogue (blueprint_arch.schema_registry, ADR-075) is filled from the one place that reads the
+# registries (app/shared/catalogues.py, D-1137); the injection goes with the old BLUEPRINT (slice S21).
 try:
-    from transformer.actions.base import ACTION_SCHEMAS as _ACTION_SCHEMAS
-    from viz_factory.registry import COMPONENT_SCHEMAS as _COMPONENT_SCHEMAS
     from blueprint_arch.schema_registry import register as _register_schema_catalogs
-    _register_schema_catalogs(_ACTION_SCHEMAS, _COMPONENT_SCHEMAS)
+    _register_schema_catalogs(action_schemas(), component_schemas())
 except ImportError:
     pass
 
@@ -158,7 +157,7 @@ def server(input, output, session):
     if _start_warning:
         # D-0581: a warning, not a stop. One plain line, shown once (an Effect with no reactive reads: the notifier
         # reads and writes the log, so it runs isolated; ui_implementation_contract.md section 14).
-        from app.modules.notification_utils import make_notifier
+        from app.shared.notices import make_notifier
 
         @reactive.Effect
         def _warn_user_folder_not_writable():

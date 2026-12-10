@@ -36,7 +36,7 @@ import polars as pl
 import pytest
 
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.engine_registry import PlotEngines
+from app.shared.engines import PlotEngines
 from app.modules.opening_build import (
     LARGE_PLOT_ROWS, PLOT, TIER1, TIER2, TIER3, build_plan, collections_of, draw_plot_proof, large_plot_warning, opening_signature,
     progress_text, run_opening)

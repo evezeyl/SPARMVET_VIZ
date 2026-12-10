@@ -3,7 +3,7 @@
 @deps
 provides: function:short_engine_text, function:engine_text_without_plan, function:computed_failure, function:first_failing_step, function:step_failure_error, function:table_failure_error, function:machine_cause, constant:MACHINE_ERRNOS
 consumes: libs/utils/src/utils/errors.py (TransformationError, SPARMVET_Error), polars
-consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/modules/opening_build.py, app/modules/build_failure.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
+consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/audit_run.py, app/modules/plot_error_figure.py, app/modules/opening_build.py, app/shared/failure_kind.py (failure_kind), app/tests/test_build_failure_names.py, app/tests/test_opening_failures.py
 doc: .claude/rules/rules_verification_testing.md, .claude/knowledge/decision_ledger.md (D-0176: a step that names a column that does not exist gives a plain message naming the step, the column and a fix; D-1136), .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5)
 @end_deps
 
@@ -14,7 +14,7 @@ error names the column and the values but neither the table nor the step, and it
 the table, the tier and the steps; so after such a failure it runs the steps again, a prefix at a time, to find the first step that
 fails, and says it. This runs only after a failure: a build that works is not run twice.
 
-No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/modules/build_failure.py; the part that needs the checkers' error types, `failure_kind`, stays in the app until S7). Pure functions; the orchestrator gives them the way to build a prefix of the steps.
+No Shiny and no other library of the repository (BP-S3, D-1136: moved from app/modules/build_failure.py; the part that needs the checkers' error types, `failure_kind`, is in `app/shared/failure_kind.py`, BP-S7, D-1137). Pure functions; the orchestrator gives them the way to build a prefix of the steps.
 """
 from __future__ import annotations
 

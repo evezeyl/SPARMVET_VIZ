@@ -77,7 +77,7 @@ def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots:
     from app.modules.cache_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator, tier1_path_for
     from utils.config_loader import ConfigManager
-    from app.modules.engine_registry import PlotEngines
+    from app.shared.engines import PlotEngines
 
     record: dict = {"t1": {}, "t2": {}, "plots": {}}
     clear_data_analysis_recipe_cache()

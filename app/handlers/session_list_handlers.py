@@ -22,7 +22,7 @@ import json
 from shiny import reactive, render, ui
 
 from app.modules import session_choice as sc
-from app.modules.notification_utils import make_notifier
+from app.shared.notices import make_notifier
 from app.modules.recipe_start import recipe_choice
 
 LIST_ID = "session_list_ui"

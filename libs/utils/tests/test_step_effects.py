@@ -119,7 +119,7 @@ def test_unread_pairs_say_only_what_the_plan_shows():
 
 def registered_actions():
     # the public reader of the registered actions is the checker's catalogue (libs/utils has none of its own; it must not import the transformer)
-    from app.modules.data_analysis_recipe_validator import checker_catalogs
+    from app.shared.catalogues import checker_catalogs
     return sorted(checker_catalogs()["actions"])
 
 

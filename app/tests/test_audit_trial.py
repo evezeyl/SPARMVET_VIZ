@@ -482,7 +482,7 @@ def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fal
     legacy = {k: v for k, v in stored[0].items() if k != "applied_at"}
     assert place_step_records(world.graph, [legacy])[0]["committed_at"] == "2020-01-01T08:00:00"      # a step stored before the key existed
     now = with_applied_at([tried[0]])[0]["applied_at"]
-    assert len(now) == 25 and now >= "2026-11-26" and now[19] in "+-" and "applied_at" not in tried[0]      # ISO 8601, local, with the offset (`app/modules/timestamps.py`)
+    assert len(now) == 25 and now >= "2026-11-26" and now[19] in "+-" and "applied_at" not in tried[0]      # ISO 8601, local, with the offset (`libs/utils/src/utils/timestamps.py`)
     later = [step("T1:MLST", value=world.ids[1])]
     trial.try_step(RECIPE_ID, [], later, world.plans)
     live = trial.apply_trial(RECIPE_ID, [], later, "r", world.plans)[0]      # no `when`: the time of the call

@@ -2,7 +2,7 @@
 """
 @deps
 provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:draw_plot_proof, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
-consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), app/modules/cache_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/modules/build_failure.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)
+consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3, tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), app/modules/cache_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)
 consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/tests/test_opening_build.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -19,7 +19,7 @@ A step that cannot be built, or a plot that cannot be drawn, is reported with a 
 (D-0326, D-0327, D-0766): `OpeningResult.problems`. The caller reports them (HOME keeps the recipe listed and names the plot and the reason).
 
 Only a fault of the RECIPE or its data is reported as a problem. A failure of the machine or the store (no space, no right, no memory, a store folder that cannot be used) and a
-failure the app does not know are not the recipe's fault: the opening stops, says so in `OpeningResult.stopped`, and refuses nothing (`build_failure.failure_kind`).
+failure the app does not know are not the recipe's fault: the opening stops, says so in `OpeningResult.stopped`, and refuses nothing (`app.shared.failure_kind.failure_kind`).
 A later opening with equal keys builds nothing: each table is read from its stored file while its key matches (the orchestrator's own rule).
 
 This module builds. It does not know Shiny, the gate or the screen: the progress is a callback, the drawing is a callable.
@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterable, Optional
 import polars as pl
 
 from app.modules.orchestrator import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
-from app.modules.build_failure import MACHINE, RECIPE, failure_kind
+from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries, tier2_steps, tier3_steps

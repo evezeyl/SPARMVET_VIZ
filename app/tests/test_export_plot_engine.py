@@ -6,7 +6,7 @@ orchestrator and a real tiny recipe. A plot whose entry writes `plot_engine: r-g
 is not drawn: the bundle holds `plots/<plot>_ERROR.txt` with the decided words and no picture of that plot. The control draws it.
 
 # @deps
-# consumes: app/handlers/export_handlers.py, app/modules/engine_registry.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
+# consumes: app/handlers/export_handlers.py, app/shared/engines.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
 # doc: .claude/knowledge/decision_ledger.md (D-0219, D-0239, D-0050)
 # @end_deps
 """

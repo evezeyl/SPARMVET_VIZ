@@ -1,8 +1,8 @@
 # engine: python-polars (runs a plan on one row and catches Polars errors)
 """
 @deps
-provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:checker_catalogs, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), function:data_status_of + class:DataStatus + function:data_status_text (D-0760, D-0763, D-0764), function:zero_rows_warning (D-0745), function:data_paths_of (the files the data of a recipe is expected in), class:DataAnalysisRecipeProblem
-consumes: libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/recipe_loader.py (check_recipe_file), libs/utils/src/utils/recipe_tiers.py (tier3_steps: the lookup `materialize_tier3` uses; the tier-3 steps count as read), libs/utils/src/utils/recipe_graph.py (build_graph: the graph the checker's column checks need, J08), libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS), libs/viz_factory/src/viz_factory/arguments.py (argument_catalog), app/modules/engine_registry.py (engine_tables: the `engine` field of every action and component, D-0238), app/modules/orchestrator.py
+provides: function:load_uploaded_recipe, function:load_config_or_problems, function:uploaded_recipe_report, function:validate_data_analysis_recipe, function:checker_problems, function:checker_advices, const:SHOWN_ADVICES, function:home_advice_entries, function:validate_advice_entries, function:engine_load_problems, function:validate_data_analysis_recipe_data, function:check_data_analysis_recipe_data (the problems and the three checks of the ids, warnings only), class:DataCheck, function:find_data_analysis_recipes, function:read_data_analysis_recipe_header, function:resolve_contact, function:rejected_recipe_text (GATE-GAP-1), function:data_status_of + class:DataStatus + function:data_status_text (D-0760, D-0763, D-0764), function:zero_rows_warning (D-0745), function:data_paths_of (the files the data of a recipe is expected in), class:DataAnalysisRecipeProblem
+consumes: libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_loader.py (load_recipe), libs/utils/src/utils/recipe_loader.py (check_recipe_file), libs/utils/src/utils/recipe_tiers.py (tier3_steps: the lookup `materialize_tier3` uses; the tier-3 steps count as read), libs/utils/src/utils/recipe_graph.py (build_graph: the graph the checker's column checks need, J08), libs/transformer/src/transformer/data_wrangler.py, app/shared/catalogues.py (checker_catalogs: the registries as plain data for the checker, with the engine of every action and component, D-0238, D-1137), app/modules/orchestrator.py
 consumed_by: app/tests/test_upload_load_never_exits.py, app/tests/test_upload_recipe_check.py, app/tests/test_data_analysis_recipe_validator.py, app/tests/test_data_analysis_recipe_data_check.py, app/tests/test_retest_data_analysis_recipes.py, app/handlers/blueprint_handlers.py (_handle_validate, BP-VALIDATE-1/VALIDATE-UI-1), app/src/bootloader.py (HOME load gate, ADR-094)
 doc: .claude/tasks/tasks.md (BP-VALIDATE-1, VALIDATE-UI-1), .claude/rules/rules_data_engine.md#3, .claude/knowledge/architecture_decisions.md#ADR-094
 @end_deps
@@ -42,9 +42,9 @@ from typing import Iterator, Optional, Union
 import polars as pl
 import yaml
 from transformer.data_wrangler import DataWrangler
-from utils.step_migration import old_action_hint, removed_action_catalog
-from app.modules.engine_registry import engine_tables
+from utils.step_migration import old_action_hint
 from app.modules.session_data import user_file_name
+from app.shared.catalogues import checker_catalogs
 from utils.config_loader import ConfigManager
 from utils.fix_text import with_fix
 from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids_refusal
@@ -147,31 +147,6 @@ def _load_error_text(stderr_text: str, exc: BaseException) -> str:
         if line.startswith("[FATAL]"):
             return f"cannot load data analysis recipe: {line.removeprefix('[FATAL]').strip()}"
     return f"cannot load data analysis recipe (YAML or include error): {exc}"
-
-
-def checker_catalogs() -> dict:
-    """The registries as plain data for `check_recipe`: the actions with their form schema, the plot components, the
-    arguments each accepts, what each is to plotnine (exact, modified, own) and the themes. The one place that builds them, used by HOME's gate, Blueprint's validate
-    action and the gallery check (DEC03: one checker, one set of catalogues). Built here because only the app layer
-    may read two libraries."""
-    import transformer.actions  # noqa: F401  (importing it registers the actions)
-    import viz_factory  # noqa: F401  (importing it registers the plot components)
-    from transformer.actions.base import ACTION_SCHEMAS
-    from viz_factory.arguments import argument_catalog
-    from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
-
-    arguments = argument_catalog()
-    components = set(PLOT_COMPONENTS)
-    return {
-        "actions": dict(ACTION_SCHEMAS),
-        "components": components,
-        "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
-        "component_kinds": {name: COMPONENT_SCHEMAS[name]["plotnine"] for name in components},
-        "component_schemas": {name: COMPONENT_SCHEMAS[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
-        "themes": {name for name in components if name.startswith("theme_")},
-        "old_action_names": removed_action_catalog(),
-        **engine_tables(),
-    }
 
 
 FRAGMENT_TOOL = "assets/scripts/migrate_recipe_engine_keys.py"

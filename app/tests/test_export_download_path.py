@@ -26,7 +26,7 @@ from app.handlers import export_handlers
 from app.modules.app_root import app_folder
 from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.test_cache_chain import World
-from app.modules.engine_registry import PlotEngines
+from app.shared.engines import PlotEngines
 
 NEW_DATA = "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\ns4\tA\n"
 

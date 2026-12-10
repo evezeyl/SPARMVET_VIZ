@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, app.modules.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -27,7 +27,7 @@ from app.modules import recipe_copy
 from app.modules import template_notice
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
-from app.modules.error_notice import issue_entry, notice
+from utils.error_notice import issue_entry, notice
 from app.modules.plot_issue_reporter import make_issue_reporter
 from app.modules.orchestrator_helpers import accordion_values
 from app.modules.session_manager import (
@@ -102,7 +102,7 @@ def define_session_server(input, output, session, *,
     data_refresh_trigger : reactive.Value[int] | None
         Raised when a Restore or a deletion changed which files this view reads, so that HOME looks at the data again.
     """
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "session")
     # A render may not write a reactive value: what a render finds wrong goes through the plot issue reporter, as a plot's
     # error does (Processing issues table and Alerts panel, once, after the flush).

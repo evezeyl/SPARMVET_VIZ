@@ -34,7 +34,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
-from app.modules import timestamps
+from utils import timestamps
 
 try:                                    # an advisory lock is how two sessions of one app add to one file safely; where the OS has none the add still goes (one writer at a time in practice)
     import fcntl

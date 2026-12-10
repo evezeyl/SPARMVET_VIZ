@@ -15,7 +15,7 @@ If deleted: the examples are checked for structure only and the previews cannot 
 
 # @deps
 # provides: function:check_gallery, function:check_gallery_at_start, function:rebuild_gallery_index, function:render_example, function:example_table, function:example_sample, constant:PREVIEW_SIZE
-# consumes: app/modules/data_analysis_recipe_validator.py (checker_catalogs), libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, app/modules/orchestrator.py, app/modules/cache_keys.py, libs/utils/src/utils/config_loader.py, app/modules/engine_registry.py (PlotEngines), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/transformer/src/transformer/actions/base.py
+# consumes: app/shared/catalogues.py (checker_catalogs), libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, app/modules/orchestrator.py, app/modules/cache_keys.py, libs/utils/src/utils/config_loader.py, app/shared/engines.py (PlotEngines), libs/viz_factory/src/viz_factory/arguments.py, libs/viz_factory/src/viz_factory/registry.py, libs/transformer/src/transformer/actions/base.py
 # consumed_by: app/src/bootloader.py, app/handlers/gallery_handlers.py, assets/scripts/refresh_gallery.py, assets/scripts/gallery_previews.py, app/tests/test_gallery_app_path.py
 # doc: .claude/design/recipe_format_spec.md (section 9: G2, G3, D4, D5; section 14)
 # @end_deps
@@ -32,7 +32,7 @@ from typing import Optional, Tuple, Union
 
 import polars as pl
 
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from viz_gallery.gallery_manager import RECIPE_FILE, Examples, GalleryManager
 from viz_gallery.taxonomy import the_plot
 
@@ -146,7 +146,7 @@ def render_example(example_dir: Union[str, Path], work_dir: Union[str, Path], ou
     """
     import matplotlib
     matplotlib.use("Agg")
-    from app.modules.engine_registry import PlotEngines
+    from app.shared.engines import PlotEngines
 
     out_path = Path(out_path)
     with contextlib.redirect_stdout(io.StringIO()):

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), app/modules/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), app.modules.cache_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -41,7 +41,7 @@ from typing import Any, TypedDict
 
 from app.modules import app_versions as av
 from app.modules import session_data
-from app.modules import timestamps
+from utils import timestamps
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
 from app.modules.audit_places import place_words
@@ -177,7 +177,7 @@ def key_drop_notice(refused: list[dict], restored_ids: int) -> str:
     PROVISIONAL wording (D-0297 asks for plain words; the texts go to Eve with the other texts). One entry per decision (a decision written at several places has
     one copy per place and one id): its column, the places, the reason the user wrote, the sentence of the rule. `restored_ids` is how many other decisions were restored.
     """
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     by_decision: dict[tuple, dict] = {}
     for item in refused:
         entry = by_decision.setdefault((item["id"] or f"{item['place']}/{item['column']}", item["column"]),
@@ -239,7 +239,7 @@ def session_data_refusal(register: dict, current_files: dict | None) -> str | No
     comparison that cannot be made is refused too (steps are never put on data nobody checked). THE METADATA IS DIFFERENT (Eve 2026-11-28): it is updatable; a difference of the metadata
     file alone is no refusal and `session_metadata_change` tells what changed. PROVISIONAL wording. Carrying the steps over to other data is not built and is not promised here.
     """
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     name = register.get("label") or register.get("session_id") or "this session"
     problem = sr.data_problem(register, current_files)
     if problem is None:
@@ -280,7 +280,7 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
     Every save records the main data hash it was written on. A save file moved by hand between sessions, or edited, would put steps made on other data into a view that passed the
     register's check; this compares the save with the register too. A save with no hash cannot be compared and is refused (steps are never put on data nobody checked). PROVISIONAL wording.
     """
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     name = register.get("label") or register.get("session_id") or "this session"
     want = (register.get("main_data") or {}).get("data_hash") or ""
     got = save.get("main_data_hash") or ""
@@ -298,7 +298,7 @@ def session_version_refusal(register: dict, save: dict | None = None, action: st
     The versions compared are the ones the SAVE was made with (a save records its own, so a session that was extended after an upgrade is judged on what the steps were made on); a save with no
     versions falls back to the register's. Only the app, polars and plotnine versions are compared: the git commit is recorded for traceability and never compared (D-0961). A record with no
     versions at all (made before W1) cannot be checked and is refused too (W8, question 66 option b, Eve 2026-12-03). Nothing is converted: a refused session is deleted by the user (D-0962). PROVISIONAL words."""
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     recorded = (save or {}).get("versions") or register.get("versions")
     name = register.get("label") or register.get("session_id") or "this session"
     if not recorded:
@@ -354,7 +354,7 @@ def found_on_disk_notice(session_record: dict) -> str:
 
     The file name and its date come first and the short hash after (the user knows his files by name and date, D-0724). It says what the app did (a new session on this file, the earlier session
     and its steps untouched, the steps not applied to other data: D-0711) and what the user can do."""
-    from app.modules.error_notice import notice
+    from utils.error_notice import notice
     items = session_record["items"]
     shown = "; ".join(f"{i['table']}: now {sr.file_words(i['found'])}, the session was made on {sr.file_words(i['recorded'])}" for i in items)
     return notice(

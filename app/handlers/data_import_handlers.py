@@ -92,7 +92,7 @@ def define_data_import_server(input, output, session, *,
         S7: the result of the last metadata update (D-0987): this panel writes the check of the file (the file, the warning that it is not complete); HOME's effect of the update
         (`metadata_update_handlers`) adds the steps applied again, re-measured or set aside; `data_import_result_ui` shows both.
     """
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log, "data_import")
 
     # Pending upload state: list of {name, tmp_path, ds_id, error}
@@ -299,7 +299,7 @@ def define_data_import_server(input, output, session, *,
             lines.append(ui.div(line, class_="spv-audit-set-aside" if line.startswith("SET ASIDE") else ""))
         return ui.div(*lines, class_="spv-metadata-result", role="status", id="data_import_result")
 
-    # ── Result lines of the panel (`app/modules/result_lines.py`) ────────────
+    # ── Result lines of the panel (`app/shared/notices.py`) ────────────
     # The result of a metadata update belongs to the recipe, the mode and the session it was made in; a change of those takes it away. The files waiting for their table belong to
     # the recipe they were chosen for: another recipe takes them (and their reasons) away.
 

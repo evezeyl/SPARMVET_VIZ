@@ -7,19 +7,19 @@ T06), the recipe writers, the libraries, and the app's choice of the engine all 
 one more library, and an engine this app has no library for is refused with the same words everywhere (D-0239) instead of being
 drawn or run by another engine.
 
-Names only: this module imports no library. The app (`app/modules/engine_registry.py`) is the only place that imports the entry
+Names only: this module imports no library. The app (`app/shared/engines.py`) is the only place that imports the entry
 file of each library and joins them (D-0247).
 
 Consumed by: `utils.recipe_check` (through `spec()["engines"]`), `utils.recipe_factory`, `utils.recipe_migration`,
 `viz_factory.viz_factory` (the refusal), `viz_factory.registry` and `transformer.actions.base` (the engine of each entry),
-`app/modules/engine_registry.py` (the choice), `test_lab` (the recipes it writes).
+`app/shared/engines.py` (the choice), `test_lab` (the recipes it writes).
 If deleted: no recipe can name an engine and the checker refuses every recipe.
 
 # @deps
 # provides: constant:DATA_ENGINE, constant:PLOT_ENGINE, constant:ENGINE_TABLE, constant:ENGINES, class:EngineRow, class:DataEngineEntry, class:PlotEngineEntry, function:engines_of, function:entry_module_name, function:effective_engine, function:engine_versions, function:tier_engine, function:engine_known, function:engine_problem, function:engine_error, function:prefix_problems, function:plot_engine_slot
 # consumes: libs/utils/src/utils/errors.py (DataAnalysisRecipeError: the refusal of an engine the app has no library for)
 # consumed_by: libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/recipe_migration.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/viz_factory/src/viz_factory/registry.py,
-#              libs/transformer/src/transformer/actions/base.py, app/modules/engine_registry.py, app/modules/engine_record.py (tier_engine, effective_engine, engine_versions), app/modules/cache_keys.py (tier_engine),
+#              libs/transformer/src/transformer/actions/base.py, app/shared/engines.py, app/modules/engine_record.py (tier_engine, effective_engine, engine_versions), app/modules/cache_keys.py (tier_engine),
 #              app/handlers/export_handlers.py, app/handlers/home_theater.py, app/modules/wrangle_studio.py (plot_engine_slot: the recipe's default engine in the small recipe dict),
 #              libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/tests/test_engines.py, libs/utils/tests/test_engine_table.py
 # doc: .claude/knowledge/architecture_decisions.md (ADR-106 V8, ADR-100), .claude/knowledge/decision_ledger.md (D-0219, D-0238, D-0239, D-0247)

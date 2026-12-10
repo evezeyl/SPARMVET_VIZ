@@ -12,7 +12,7 @@ What is held here:
 - no code of the app builds a factory, a wrangler or an assembler by itself outside the registry.
 
 # @deps
-# consumes: app/modules/engine_registry.py, app/modules/orchestrator.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/recipe_factory.py, libs/transformer/src/transformer/engine_python_polars.py, libs/viz_factory/src/viz_factory/engine_python_plotnine.py
+# consumes: app/shared/engines.py, app/shared/catalogues.py, app/modules/orchestrator.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/recipe_factory.py, libs/transformer/src/transformer/engine_python_polars.py, libs/viz_factory/src/viz_factory/engine_python_plotnine.py
 # doc: .claude/knowledge/decision_ledger.md (D-0219, D-0238, D-0239, D-0247, D-0050)
 # @end_deps
 """
@@ -23,10 +23,11 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from app.modules import engine_registry
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
-from app.modules.data_analysis_recipe_validator import REQUIRED_COVERAGE, checker_catalogs, checker_problems
-from app.modules.engine_registry import PlotEngines, REGISTRY, data_entry, engine_tables, plot_entry
+from app.modules.data_analysis_recipe_validator import REQUIRED_COVERAGE, checker_problems
+from app.shared.catalogues import checker_catalogs
+from app.shared.catalogues import engine_tables
+from app.shared.engines import PlotEngines, REGISTRY, data_entry, plot_entry
 from app.modules.orchestrator import DataOrchestrator
 from transformer import DataWrangler
 from utils import engines
@@ -78,9 +79,9 @@ def test_every_registered_name_has_an_engine_in_the_tables_given_to_the_checker(
 def test_the_gate_needs_the_engine_coverage_and_a_recipe_checked_without_it_is_not_accepted(monkeypatch, tmp_path):
     assert "engines" in REQUIRED_COVERAGE
     path = write_recipe(tmp_path / "r.yaml", minimal_recipe("r", plots={"p": minimal_plot("table", {"x": "sample_id"})}))
-    from app.modules import data_analysis_recipe_validator as module
+    from app.shared import catalogues
     assert [p for p in checker_problems(path) if "did not cover" in p.problem] == []
-    monkeypatch.setattr(module, "engine_tables", lambda: {})
+    monkeypatch.setattr(catalogues, "engine_tables", lambda: {})
     problems = [p for p in checker_problems(path) if "did not cover" in p.problem]
     assert problems and "engines" in problems[0].problem
 
@@ -441,7 +442,7 @@ ALLOWED = {"assets/scripts/migrate_recipe_format.py"}
 
 def test_no_code_of_the_app_or_of_the_scripts_builds_a_factory_a_wrangler_or_an_assembler_by_itself():
     offenders = []
-    files = [p for folder in ("app/handlers", "app/modules", "app/src") for p in (ROOT / folder).rglob("*.py")] + list((ROOT / "assets/scripts").glob("*.py"))
+    files = [p for folder in ("app/handlers", "app/modules", "app/shared", "app/src") for p in (ROOT / folder).rglob("*.py")] + list((ROOT / "assets/scripts").glob("*.py"))
     for path in files:
         relative = path.relative_to(ROOT).as_posix()
         if relative in ALLOWED:
@@ -451,7 +452,7 @@ def test_no_code_of_the_app_or_of_the_scripts_builds_a_factory_a_wrangler_or_an_
                 name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
                 if name in DIRECT:
                     offenders.append(f"{relative}:{node.lineno} {name}(")
-    assert offenders == [], "build it through app/modules/engine_registry.py: " + ", ".join(offenders)
+    assert offenders == [], "build it through app/shared/engines.py: " + ", ".join(offenders)
 
 
 def test_the_server_gives_the_handlers_the_dispatcher_not_a_factory():

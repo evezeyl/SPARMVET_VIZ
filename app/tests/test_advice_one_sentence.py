@@ -18,7 +18,8 @@ from pathlib import Path
 import pytest
 
 import app.src.bootloader as bootloader_module
-from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES, checker_advices, checker_catalogs, validate_advice_entries
+from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES, checker_advices, validate_advice_entries
+from app.shared.catalogues import checker_catalogs
 from app.src.bootloader import Bootloader
 from app.tests.test_data_analysis_recipe_load_gate import _deployment, clean_launch_env  # noqa: F401
 from app.tests.tiny_recipe import tiny_recipe, write_tiny

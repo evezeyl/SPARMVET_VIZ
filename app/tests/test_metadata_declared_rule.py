@@ -18,7 +18,7 @@ import pytest
 
 import transformer.actions  # noqa: F401  (loads the registry)
 from app.modules.cache_keys import load_data_analysis_recipe
-from app.modules.data_analysis_recipe_validator import checker_catalogs
+from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import check_recipe_file
 

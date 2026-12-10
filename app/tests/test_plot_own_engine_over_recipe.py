@@ -7,7 +7,7 @@ dispatcher with a stand-in engine, so a dispatcher that ignores the entry's own 
 repeated the own engine and hid that break).
 
 # @deps
-# consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/engine_registry.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
+# consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/shared/engines.py, app/tests/test_export_download_path.py, app/tests/test_cache_chain.py
 # doc: .claude/knowledge/decision_ledger.md (D-0237, D-0219)
 # @end_deps
 """
@@ -19,9 +19,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules import engine_registry
 from app.modules.cache_keys import clear_data_analysis_recipe_cache
-from app.modules.engine_registry import PlotEngines, REGISTRY
+from app.shared.engines import PlotEngines, REGISTRY
 from app.tests.test_cache_chain import World
 from app.tests.test_export_download_path import _download_function, _fresh_cache, _run  # noqa: F401  (the autouse fixture too)
 from utils import engines

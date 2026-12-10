@@ -65,9 +65,9 @@ def test_notifier_runs_isolated_outside_a_reactive_context():
 
     from shiny import reactive
 
-    from app.modules.notification_utils import make_notifier
+    from app.shared.notices import make_notifier
     log = reactive.Value([])
-    with mock.patch("app.modules.notification_utils.ui.notification_show") as show:
+    with mock.patch("app.shared.notices.ui.notification_show") as show:
         with pytest.raises(RuntimeError):
             make_notifier(log)("x")
         with reactive.isolate():
