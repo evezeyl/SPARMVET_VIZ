@@ -1,0 +1,343 @@
+"""The import boundary of BLUEPRINT and HOME (D-1136; design round 2, section 1.6; slice BP-S1).
+
+BLUEPRINT is built without importing HOME, and HOME imports nothing of BLUEPRINT. Rules, all read with `ast` (also imports inside
+a function), none by text search:
+1. the new BLUEPRINT code (`app/blueprint/`) imports nothing of `app.modules`, `app.handlers` or `app.src`
+   (`libs/blueprint_arch` joins this rule when the old code is retired, slice S21; until then it is old code);
+2. `app/shared/` imports nothing of `app.modules`, `app.handlers` or `app.src`;
+3. HOME's files import nothing of BLUEPRINT, except the entries of ALLOWED_HOME_IMPORTS, each with the slice that removes it; an entry
+   that matches no import is stale and fails; the list is empty after S21. The old BLUEPRINT files are excluded by name until S21;
+4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
+   `rules_runtime_environment.md` section 4).
+Relative imports are resolved against the file's package and judged by the same rules. An import under `if TYPE_CHECKING:` counts
+in rules 1 to 3 (the design says no import at all) and is skipped in rule 4 (`rules_runtime_environment.md` section 4: a
+TYPE_CHECKING-only import in a library is not a Clear Lines violation).
+The checker is a function of a root folder and a configuration, so each rule is shown to fail on a small tree the test builds.
+
+# @deps
+# doc: .claude/knowledge/decision_ledger.md (D-1136), .claude/rules/rules_runtime_environment.md (section 4)
+# @end_deps
+"""
+import ast
+import os
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Set, Tuple
+
+REPO = Path(__file__).resolve().parents[2]
+
+NOT_WALKED = {"tests", ".venv", "venv", ".git", ".claude", "worktrees", "tmpAI", "tmp", "archives", "EVE_WORK", "__pycache__",
+              "node_modules", "build", "dist", "site-packages"}
+
+# what is BLUEPRINT's code, seen from HOME (rule 3)
+BLUEPRINT_MODULES = ("blueprint_arch", "app.blueprint", "app.modules.wrangle_studio", "app.handlers.blueprint_handlers")
+# HOME's side that BLUEPRINT's new code and the shared package may not import (rules 1 and 2)
+HOME_MODULES = ("app.modules", "app.handlers", "app.src")
+NEW_BLUEPRINT_DIRS = ("app/blueprint",)
+SHARED_DIRS = ("app/shared",)
+# the old BLUEPRINT files, excluded from rule 3 by name until S21 deletes them
+OLD_BLUEPRINT_FILES = ("app/handlers/blueprint_handlers.py", "app/modules/wrangle_studio.py")
+# the composition root wires every user space, so it may import the new BLUEPRINT package
+COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",)}
+# libraries a library may import besides utils: the named exception of test_lab
+LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
+
+# (HOME file, imported module, the slice that removes it); from the grep of 2026-12-10, design section 1.6
+ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
+    ("app/src/server.py", "app.modules.wrangle_studio", "S21"),
+    ("app/src/server.py", "blueprint_arch.schema_registry", "S7, entry gone in S21"),
+    ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
+    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
+    ("app/modules/help_registry.py", "blueprint_arch.schema_registry", "S7"),
+    ("app/modules/audit_view.py", "blueprint_arch.t3_translator", "S5"),
+    ("app/modules/audit_places.py", "blueprint_arch.t3_translator", "S5"),
+    ("app/handlers/export_handlers.py", "blueprint_arch.data_analysis_recipe_navigator", "S21a"),
+)
+
+
+def source_files(root: Path, top: str) -> List[Path]:
+    """Every .py file under `root/top` that is not in a folder that is not walked."""
+    start = root / top
+    found: List[Path] = []
+    if not start.is_dir():
+        return found
+    for folder, dirs, files in os.walk(start):
+        dirs[:] = sorted(d for d in dirs if d not in NOT_WALKED and not d.endswith(".egg-info"))
+        found += [Path(folder) / name for name in sorted(files) if name.endswith(".py")]
+    return found
+
+
+def _package_of(relative: str) -> List[str]:
+    """The dotted package of a file, from its path under the root: `libs/<lib>/src/` is not part of it."""
+    parts = relative.split("/")[:-1]
+    if parts[:1] == ["libs"] and len(parts) >= 3 and parts[2] == "src":
+        parts = parts[3:]
+    return parts
+
+
+def _type_checking_lines(tree: ast.AST) -> Set[int]:
+    """The lines of every statement inside an `if TYPE_CHECKING:` (or `typing.TYPE_CHECKING`) body."""
+    lines: Set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If):
+            test = node.test
+            name = test.id if isinstance(test, ast.Name) else getattr(test, "attr", None)
+            if name == "TYPE_CHECKING":
+                for statement in node.body:
+                    lines.update(range(statement.lineno, (statement.end_lineno or statement.lineno) + 1))
+    return lines
+
+
+def imported_modules(path: Path, root: Optional[Path] = None, type_checking: bool = True) -> Dict[str, int]:
+    """{module name: first line} for every import of the file, at any depth. `from a import b` also gives `a.b`, because `b` may be
+    a module. A relative import is resolved against the package of the file (needs `root`). With `type_checking=False` the imports
+    under `if TYPE_CHECKING:` are left out."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    skip = set() if type_checking else _type_checking_lines(tree)
+    package = _package_of(path.relative_to(root).as_posix()) if root is not None else []
+    found: Dict[str, int] = {}
+    for node in ast.walk(tree):
+        if node.__class__ in (ast.Import, ast.ImportFrom) and node.lineno in skip:
+            continue
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.setdefault(alias.name, node.lineno)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if root is None or node.level - 1 > len(package):
+                    continue
+                base = package[: len(package) - (node.level - 1)]
+                module = ".".join(base + ([node.module] if node.module else []))
+            else:
+                module = node.module or ""
+            if not module:
+                continue
+            found.setdefault(module, node.lineno)
+            for alias in node.names:
+                found.setdefault(f"{module}.{alias.name}", node.lineno)
+    return found
+
+
+def one_per_line(used: Optional[Dict[str, int]], prefixes: Optional[Sequence[str]] = None) -> List[Tuple[str, int]]:
+    """One (module, line) per source line, so that `from a import b` is reported once. With `prefixes`, the entry that matches them is kept."""
+    best: Dict[int, str] = {}
+    for module, line in sorted((used or {}).items(), key=lambda kv: (kv[1], len(kv[0]))):
+        if prefixes is not None and not is_in(module, prefixes):
+            continue
+        best.setdefault(line, module)
+    return sorted((m, l) for l, m in best.items())
+
+
+def is_in(module: str, prefixes: Sequence[str]) -> bool:
+    """True when `module` is one of the prefixes or lies under one of them."""
+    return any(module == p or module.startswith(p + ".") for p in prefixes)
+
+
+def _rel(root: Path, path: Path) -> str:
+    return path.relative_to(root).as_posix()
+
+
+def _read(root: Path, path: Path, problems: List[str], type_checking: bool = True) -> Optional[Dict[str, int]]:
+    try:
+        return imported_modules(path, root, type_checking)
+    except SyntaxError as error:
+        problems.append(f"{_rel(root, path)}: the file cannot be read as Python ({error.msg}, line {error.lineno}), so its imports cannot be checked.")
+        return None
+
+
+def new_code_problems(root: Path, dirs: Sequence[str], rule: str) -> List[str]:
+    """Rules 1 and 2: the files under `dirs` import nothing of HOME's side."""
+    problems: List[str] = []
+    for top in dirs:
+        for path in source_files(root, top):
+            used = _read(root, path, problems)
+            for module, line in one_per_line(used, HOME_MODULES):
+                if is_in(module, HOME_MODULES):
+                    problems.append(f"{_rel(root, path)}:{line}: imports {module} (rule {rule}). This code must not import HOME's modules, handlers or "
+                                    "server; take the value as an argument, or move the piece it needs into a library that both import.")
+    return problems
+
+
+def home_problems(root: Path, allowed: Sequence[Tuple[str, str, str]]) -> List[str]:
+    """Rule 3: HOME's files import nothing of BLUEPRINT outside the allow-list; a stale entry fails."""
+    problems: List[str] = []
+    skipped = set(OLD_BLUEPRINT_FILES)
+    allowed_pairs = {(f, m) for f, m, _ in allowed}
+    matched: Set[Tuple[str, str]] = set()
+    for path in source_files(root, "app"):
+        relative = _rel(root, path)
+        if relative in skipped or any(relative.startswith(d + "/") for d in NEW_BLUEPRINT_DIRS + SHARED_DIRS):
+            continue
+        used = _read(root, path, problems)
+        for module, line in one_per_line(used, BLUEPRINT_MODULES):
+            if not is_in(module, BLUEPRINT_MODULES):
+                continue
+            if is_in(module, COMPOSITION_ROOT.get(relative, ())):
+                continue
+            hit = [pair for pair in allowed_pairs if pair[0] == relative and is_in(module, (pair[1],))]
+            if hit:
+                matched.update(hit)
+                continue
+            problems.append(f"{relative}:{line}: HOME imports {module}, which is BLUEPRINT's code (rule 3). Move what it needs into a library "
+                            "(libs/utils) that both import; do not add an entry to the allow-list without the slice that removes it.")
+    for file, module, slice_ in sorted(allowed):
+        if (file, module) not in matched:
+            problems.append(f"{file}: the allow-list names the import of {module} (removed in {slice_}), but the file no longer imports it. "
+                            "Remove the entry (stale).")
+    return problems
+
+
+def library_problems(root: Path) -> List[str]:
+    """Rule 4: utils imports no other library; a domain library imports only utils (and its named exception)."""
+    problems: List[str] = []
+    libs_dir = root / "libs"
+    if not libs_dir.is_dir():
+        return problems
+    packages: Dict[str, str] = {}
+    for lib in sorted(p.name for p in libs_dir.iterdir() if p.is_dir()):
+        for pkg in (libs_dir / lib / "src").glob("*"):
+            if pkg.is_dir() and not pkg.name.endswith(".egg-info"):
+                packages[pkg.name] = lib
+    for lib in sorted(set(packages.values())):
+        allowed = {lib, "utils", *LIBRARY_EXCEPTIONS.get(lib, ())}
+        for path in source_files(root, f"libs/{lib}/src"):
+            used = _read(root, path, problems, type_checking=False)
+            for module, line in one_per_line(used):
+                owner = packages.get(module.split(".")[0])
+                if owner and owner not in allowed:
+                    problems.append(f"{_rel(root, path)}:{line}: the library {lib} imports {module} of the library {owner} (rule 4). "
+                                    "A library imports only libs/utils" + (" (and its named exception)." if lib in LIBRARY_EXCEPTIONS else "."))
+    return problems
+
+
+def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_HOME_IMPORTS) -> List[str]:
+    return (new_code_problems(root, NEW_BLUEPRINT_DIRS, "1") + new_code_problems(root, SHARED_DIRS, "2")
+            + home_problems(root, allowed) + library_problems(root))
+
+
+# --- the real tree ---------------------------------------------------------------------------------------------------------------
+
+def test_repository_respects_the_boundary():
+    problems = all_problems(REPO)
+    assert not problems, "\n".join(problems)
+
+
+def test_allow_list_entries_name_real_slices_and_no_duplicates():
+    pairs = [(f, m) for f, m, _ in ALLOWED_HOME_IMPORTS]
+    assert len(pairs) == len(set(pairs))
+    assert all(s.strip() for _, _, s in ALLOWED_HOME_IMPORTS)
+
+
+# --- each rule fails on a planted tree ---------------------------------------------------------------------------------------------
+
+def _tree(tmp_path: Path, files: Dict[str, str]) -> Path:
+    for name, text in files.items():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+def test_rule1_new_blueprint_code_importing_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/blueprint/a.py": "from app.modules import x\n",
+                            "app/blueprint/b.py": "def f():\n    import app.handlers.home_theater\n",
+                            "app/blueprint/c.py": "from app.src import server\n",
+                            "app/blueprint/d.py": "from app import modules\n",
+                            "app/blueprint/ok.py": "import utils\nfrom . import a\n"})
+    problems = new_code_problems(root, NEW_BLUEPRINT_DIRS, "1")
+    assert any("a.py:1" in p for p in problems)
+    assert any("b.py:2" in p for p in problems)
+    assert any("c.py:1" in p for p in problems)
+    assert any("d.py:1" in p for p in problems)
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_rule2_shared_code_importing_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/shared/a.py": "from app.modules.orchestrator import DataOrchestrator\n", "app/shared/ok.py": "import polars\n"})
+    problems = new_code_problems(root, SHARED_DIRS, "2")
+    assert len(problems) == 1 and "a.py:1" in problems[0]
+
+
+def test_rule3_home_importing_blueprint_fails_in_every_form(tmp_path):
+    root = _tree(tmp_path, {"app/modules/a.py": "import blueprint_arch\n",
+                            "app/modules/b.py": "def f():\n    from blueprint_arch.x import y\n",
+                            "app/modules/c.py": "from app import blueprint\n",
+                            "app/modules/d.py": "from app.blueprint.x import y\n",
+                            "app/modules/ok.py": "import utils\n"})
+    problems = home_problems(root, ())
+    for name in "abcd":
+        assert any(f"{name}.py" in p for p in problems), name
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_rule3_allow_list_lets_a_listed_import_pass_and_fails_a_stale_entry(tmp_path):
+    root = _tree(tmp_path, {"app/modules/a.py": "from blueprint_arch.t3_translator import f\n"})
+    assert home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),)) == []
+    problems = home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),
+                                    ("app/modules/gone.py", "blueprint_arch.t3_translator", "S5")))
+    assert len(problems) == 1 and "stale" in problems[0] and "gone.py" in problems[0]
+    # the import was removed from the file: the entry is stale
+    (root / "app/modules/a.py").write_text("import utils\n", encoding="utf-8")
+    assert any("stale" in p for p in home_problems(root, (("app/modules/a.py", "blueprint_arch.t3_translator", "S5"),)))
+
+
+def test_rule3_old_blueprint_files_and_composition_root(tmp_path):
+    root = _tree(tmp_path, {"app/handlers/blueprint_handlers.py": "import blueprint_arch\n",
+                            "app/modules/wrangle_studio.py": "import blueprint_arch\n",
+                            "app/src/server.py": "from app.blueprint import wire\n",
+                            "app/modules/other.py": "from app.blueprint import wire\n"})
+    problems = home_problems(root, ())
+    assert len(problems) == 1 and "other.py" in problems[0]
+
+
+def test_rule4_libraries_import_only_utils(tmp_path):
+    files = {}
+    for lib in ("utils", "transformer", "ingestion", "test_lab", "connector"):
+        files[f"libs/{lib}/src/{lib}/__init__.py"] = ""
+    files["libs/utils/src/utils/a.py"] = "import transformer\n"
+    files["libs/transformer/src/transformer/a.py"] = "import ingestion\n"
+    files["libs/transformer/src/transformer/ok.py"] = "import utils\nfrom utils import x\n"
+    files["libs/test_lab/src/test_lab/ok.py"] = "import ingestion\n"
+    files["libs/test_lab/src/test_lab/bad.py"] = "from connector import c\n"
+    problems = library_problems(_tree(tmp_path, files))
+    assert any("utils/a.py:1" in p for p in problems)
+    assert any("transformer/a.py:1" in p for p in problems)
+    assert any("test_lab/bad.py:1" in p for p in problems)
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_unreadable_file_is_reported_not_skipped(tmp_path):
+    root = _tree(tmp_path, {"app/shared/a.py": "def (:\n"})
+    assert "cannot be read as Python" in "\n".join(new_code_problems(root, SHARED_DIRS, "2"))
+
+
+def test_relative_imports_are_resolved_and_judged(tmp_path):
+    root = _tree(tmp_path, {"app/blueprint/a.py": "from .. import modules\n",
+                            "app/blueprint/b.py": "from ..modules import x\n",
+                            "app/blueprint/sub/c.py": "from ...handlers import y\n",
+                            "app/blueprint/ok.py": "from . import a\nfrom .a import z\n"})
+    problems = new_code_problems(root, NEW_BLUEPRINT_DIRS, "1")
+    assert any("a.py:1" in p for p in problems)
+    assert any("b.py:1" in p for p in problems)
+    assert any("c.py:1" in p for p in problems)
+    assert not any("ok.py" in p for p in problems)
+
+
+def test_relative_import_of_blueprint_from_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/modules/a.py": "from .. import blueprint\n"})
+    assert any("a.py:1" in p for p in home_problems(root, ()))
+
+
+def test_type_checking_import_counts_in_rules_1_to_3_not_in_rule_4(tmp_path):
+    guarded = "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from {m} import x\n"
+    root = _tree(tmp_path, {"app/blueprint/a.py": guarded.format(m="app.modules"),
+                            "app/modules/b.py": guarded.format(m="blueprint_arch"),
+                            "libs/utils/src/utils/__init__.py": "",
+                            "libs/transformer/src/transformer/__init__.py": "",
+                            "libs/transformer/src/transformer/c.py": guarded.format(m="ingestion"),
+                            "libs/ingestion/src/ingestion/__init__.py": "",
+                            "libs/ingestion/src/ingestion/d.py": "import transformer\n"})
+    assert any("a.py:3" in p for p in new_code_problems(root, NEW_BLUEPRINT_DIRS, "1"))
+    assert any("b.py:3" in p for p in home_problems(root, ()))
+    problems = library_problems(root)
+    assert not any("c.py" in p for p in problems)
+    assert any("d.py" in p for p in problems)
