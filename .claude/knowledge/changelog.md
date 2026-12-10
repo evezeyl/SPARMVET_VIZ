@@ -4,6 +4,14 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-10] - BP-S7: `app/shared/`, the pieces HOME and BLUEPRINT both use (D-1137; branch `task/bp-s7`)
+
+- ⚠️ **Modules moved; the old import paths are gone (no shim).** `app/modules/engine_registry.py` -> `app/shared/engines.py` (`REGISTRY`, `data_entry`, `plot_entry`, `PlotEngines`); `engine_tables` -> `app/shared/catalogues.py`; `checker_catalogs` (was in `app/modules/data_analysis_recipe_validator.py`) -> `app/shared/catalogues.py`, with the new `action_schemas` and `component_schemas`; `app/modules/build_failure.py` -> `app/shared/failure_kind.py`; `app/modules/notification_utils.py` and `app/modules/result_lines.py` -> one module `app/shared/notices.py`; `app/modules/timestamps.py` -> `utils.timestamps`; `app/modules/error_notice.py` -> `utils.error_notice`.
+- `app/shared/` imports the libraries (and Shiny for the notices) only, never `app.modules`, `app.handlers` or `app.src` (rule 2 of `app/tests/test_import_boundary.py`). `app/modules/help_registry.py` reads the catalogues there instead of `blueprint_arch.schema_registry` (its dead fall-back to the missing `PLOT_COMPONENT_REGISTRY` is gone); `app/src/server.py` fills the old BLUEPRINT's `schema_registry` from them until S21.
+- Nothing HOME does changed: the catalogues and HOME's gate verdict, advices and data check on every shipped, retest and Gallery recipe are equal before and after (recorded). Test: `app/tests/test_shared_catalogues.py`.
+
+---
+
 ## [2026-12-06] - sessions: a template lists its sessions and loads nothing; a session is template content plus data; the old session is kept; an imported bundle is a session (D-1053, D-1057 to D-1063)
 
 - **Choosing a template loads nothing by itself** (D-1057). HOME lists the sessions of the template ("Sessions of this template": "Continue this session", "Start a new session with data I choose", D-1058; `app/handlers/session_list_handlers.py`, `app/modules/session_choice.py`). The question "Replace it or continue" for example data follows when the user starts a new session.

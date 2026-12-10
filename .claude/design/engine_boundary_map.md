@@ -64,13 +64,13 @@ Line numbers: the mark is the first line of each of the 91 marked files of the f
 
 | Seam | Where | What crosses |
 |---|---|---|
-| The one place that chooses the engine | `app/modules/engine_registry.py`, from the two-row table `libs/utils/src/utils/engines.py` | The recipe and a block go in; an entry comes out. An engine the app has no library for is refused (D-0239). |
+| The one place that chooses the engine | `app/shared/engines.py`, from the two-row table `libs/utils/src/utils/engines.py` | The recipe and a block go in; an entry comes out. An engine the app has no library for is refused (D-0239). |
 | Entry file of the data library | `libs/transformer/src/transformer/engine_python_polars.py` | The wrangler that runs a tier. |
 | Entry file of the plot library | `libs/viz_factory/src/viz_factory/engine_python_plotnine.py` | The plot factory. |
 | Run of a tier | `app/modules/orchestrator.py` | A Polars LazyFrame in and out (the engine's own object, not a neutral one). |
 | Action registry | `libs/transformer/src/transformer/actions/base.py` | A function on a LazyFrame; every action carries an `engine` field. |
 | Component registry | `libs/viz_factory/src/viz_factory/registry.py` | A schema dictionary; every component carries an `engine` field. |
-| Drawing | `libs/viz_factory/src/viz_factory/viz_factory.py`, called through the plot dispatcher of `engine_registry.py` | A Polars table in, converted to pandas inside, a plotnine object out. |
+| Drawing | `libs/viz_factory/src/viz_factory/viz_factory.py`, called through the plot dispatcher of `app/shared/engines.py` | A Polars table in, converted to pandas inside, a plotnine object out. |
 | Export | `app/handlers/export_handlers.py` | A plotnine object in, picture bytes out. |
 
 So the dispatch exists for running a tier and drawing a plot. What crosses is still the engine's own object. Names of actions and join kinds that code outside the registry needs are read from `libs/utils/src/utils/action_names.py`, and the lineage reads `READINGS` and `FOLLOWED_JOINS` in `libs/utils/src/utils/step_effects.py`.

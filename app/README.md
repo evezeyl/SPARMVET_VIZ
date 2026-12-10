@@ -28,7 +28,6 @@ app/
 │
 ├── modules/                    ← Importable, testable, Shiny-free
 │   ├── orchestrator.py         ← Tier 1/2 assembly bridge, cache keys
-│   ├── engine_registry.py      ← Joins the engine entry files; chooses the library by `data_engine` / `plot_engine`
 │   ├── wrangle_studio.py       ← Blueprint Architect UI class
 │   ├── gallery_viewer.py       ← Static gallery browser
 │   ├── test_lab_studio.py      ← Test Lab coordinator (renamed from dev_studio.py)
@@ -36,6 +35,12 @@ app/
 │
 │   (Pure data analysis recipe introspection — `DataAnalysisRecipeNavigator` — moved to
 │    `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, ADR-067)
+│
+├── shared/                     ← What HOME and BLUEPRINT both use (D-1137); imports libs only, never app.modules/handlers/src
+│   ├── catalogues.py           ← The registries as plain data for the checker (checker_catalogs, engine_tables)
+│   ├── engines.py              ← Joins the engine entry files; chooses the library by `data_engine` / `plot_engine`
+│   ├── failure_kind.py         ← Whose fault a failure is: the recipe or its data, or the machine
+│   └── notices.py              ← make_notifier() and the result lines of the panels
 │
 └── handlers/                   ← Shiny wiring only (Two-Category Law, ADR-045)
     ├── home_theater.py              ← Home mode: tabs, plots, data preview, sidebar dispatch

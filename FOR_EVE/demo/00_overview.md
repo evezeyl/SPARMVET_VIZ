@@ -107,7 +107,7 @@ Source: architect review, section A (claim check, file references as the reviewe
 | Item | Status | Where (file, line) |
 |---|---|---|
 | Layered libraries, one utility library, separation of roles | Done | `.claude/rules/rules_runtime_environment.md` section 4; `libs/` (8 libraries) |
-| Engine named in the recipe, wrappers per engine | Done | `libs/transformer` and `libs/viz_factory`; `engines.py:45` (ENGINE_TABLE); `engine_registry.py`; checker EN02 in `recipe_check.py` |
+| Engine named in the recipe, wrappers per engine | Done | `libs/transformer` and `libs/viz_factory`; `engines.py:45` (ENGINE_TABLE); `app/shared/engines.py`; checker EN02 in `recipe_check.py` |
 | Engine part of the cache keys | Done | `app/modules/cache_keys.py` (header); plot engine is in no table key (D-0240) |
 | Code split by engine | Partly: a record, not a move | `libs/utils/src/utils/engine_boundary.py`; `.claude/design/engine_boundary_map.md` (92 places; the moves are not decided) |
 | R (ggplot2), dplyr, maps, time series, alluvial plots | Planned | Two engine rows only; `.claude/design/maps_advanced_geo.md` (design) |

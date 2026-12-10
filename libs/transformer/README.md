@@ -43,7 +43,7 @@ tier2: # THE BRANCH: Plot-Ready, Long Data (Optional; only on a schema plotted d
       variable_name: metric
 ```
 
-**The engine.** The library is the data engine `python-polars`. Every registered action carries the field `engine` (set by the decorator, default `python-polars`; an engine the app has no library for is refused at registration), and `engine_python_polars.py` names the engine and exposes `ENTRY` (`DataEngineEntry`: the wrangler and the assembler). `app/modules/engine_registry.py` joins the entry files; the orchestrator chooses the entry by the tier's `data_engine`, else the data analysis recipe's. `DataWrangler.tier_steps(body, "tier1")` reads the written shape of a tier and refuses an older one (`wrangling`, a list) with a message.
+**The engine.** The library is the data engine `python-polars`. Every registered action carries the field `engine` (set by the decorator, default `python-polars`; an engine the app has no library for is refused at registration), and `engine_python_polars.py` names the engine and exposes `ENTRY` (`DataEngineEntry`: the wrangler and the assembler). `app/shared/engines.py` joins the entry files; the orchestrator chooses the entry by the tier's `data_engine`, else the data analysis recipe's. `DataWrangler.tier_steps(body, "tier1")` reads the written shape of a tier and refuses an older one (`wrangling`, a list) with a message.
 
 Joins are written in the `joins` block, where `tier1` (and `tier2`) are written the same way:
 
