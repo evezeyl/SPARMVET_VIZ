@@ -19,9 +19,9 @@ Every problem has a permanent code (the catalogue of spec section 11), a severit
 recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
-# provides: function:check_recipe, function:spec, function:plot_keys, class:Problem, class:Result
+# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result
 # consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
-# consumed_by: libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
+# consumed_by: libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
 """
@@ -105,6 +105,62 @@ def plot_keys() -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
     entry = tuple(plot["entry_keys"])
     content = tuple(key for key in [*plot["required"], *plot["optional"]] if key not in entry)
     return entry, content
+
+
+def engine_problems(kind: str, name: Any, wanted: Any, catalogs: Optional[dict], what: str) -> List[Tuple[str, str, str]]:
+    """`(code, message, fix)` of EN02 (a step or a layer written in a block of another engine) and EN03 (the registry gives no engine for a
+    registered name), for the `kind` 'action' or 'component' named `name` in a block whose engine is `wanted`.
+
+    Nothing is said when the catalogues give no engine table (the coverage then lacks `engines`), when the name is not registered (ST02 and
+    PS04 report that), or when the block names no engine (T04 reports it).
+    """
+    table = (catalogs or {}).get(f"{kind}_engines")
+    if table is None or not isinstance(wanted, str) or not isinstance(name, str):
+        return []  # a block engine that is not text has its one message (T06)
+    # PROVISIONAL (no decision names it; it follows the plain-message rule): a block whose engine is not an engine of this
+    # app at all already has its one real message (T06). An EN02 per step or layer would compare with an engine that cannot
+    # run here, so there is nothing true to compare, and it hid the T06 among dozens of lines. A plot engine written in a
+    # data slot (or the reverse) is an engine of the app: it keeps its EN02.
+    if wanted not in {engine for names in spec()["engines"].values() for engine in names}:
+        return []
+    registry = (catalogs or {}).get(f"{kind}s")
+    if name not in table:
+        if registry is not None and name in registry:
+            return [("EN03", f"the registry gives no engine for the {what} {name!r}, so the check cannot tell which engine runs it. "
+                     "This is a fault of the app, not of the recipe.", "Report it: every registered action and component carries an engine.")]
+        return []
+    if table[name] != wanted:
+        return [("EN02", f"the {what} {name!r} belongs to the engine {table[name]}, but this block is written for the engine {wanted}",
+                 f"move it to a block of the engine {table[name]}, or write the engine of this block as {table[name]}")]
+    return []
+
+
+def step_place_problems(action: Any, tier: str, engine: Any, catalogs: Optional[dict]) -> List[Tuple[str, str, str]]:
+    """`(code, message, fix)` of the problems of an action at a place: ST05 (an action of tier 1 only, written in tier 2 or 3), then EN03 and EN02
+    (the engine of the action against `engine`, the engine of the block). The checker's rule of where a step may go (D-1140: the checker is the
+    only judge); `actions_at` reads the same function, so the actions a form offers are the ones the check accepts there."""
+    found: List[Tuple[str, str, str]] = []
+    tier1_only = (catalogs or {}).get("tier1_only", _TIER1_ONLY_DEFAULT)
+    if tier in ("tier2", "tier3") and isinstance(action, str) and action in tier1_only:
+        found.append(("ST05", f"{action} is only allowed in tier1", "move it to tier1"))
+    found.extend(engine_problems("action", action, engine, catalogs, "step"))
+    return found
+
+
+def actions_at(tier: str, engine: Any, catalogs: dict) -> Tuple[str, ...]:
+    """The registered actions the check accepts at a place: tier `tier` (`tier1`, `tier2`, `tier3`) of a block whose engine is `engine`, in the
+    order of the registry (`catalogs['actions']`, the catalogues the checker gets: an engine brings its own actions, D-1198).
+
+    One rule with the checker (`step_place_problems`, D-1140): nothing here reads the registry's own hints of where an action belongs. Raises
+    ValueError for a tier that is not a tier of the format and when the catalogues hold no actions (nothing could be offered truthfully).
+    """
+    tiers = {name for names in spec()["elements"]["tiers"].values() for name in names}
+    if tier not in tiers:
+        raise ValueError(f"{tier!r} is not a tier of the recipe format (the tiers: {', '.join(sorted(tiers))})")
+    actions = (catalogs or {}).get("actions")
+    if actions is None:
+        raise ValueError("the catalogues hold no actions: the actions of a place come from the registry the checker reads")
+    return tuple(name for name in actions if not step_place_problems(name, tier, engine, catalogs))
 
 
 def _plotnine_note(name: str, kinds: dict) -> str:
@@ -279,29 +335,9 @@ class _Check:
         return self.raw.get(key) if isinstance(self.raw, dict) else None
 
     def check_engine_of(self, kind: str, name: Any, wanted: Any, path: str, what: str) -> None:
-        """EN02: a step or a layer written in a block of another engine; EN03: the registry gives no engine for a registered name.
-
-        `kind` is 'action' or 'component'. Nothing is said when the catalogues give no engine table (the coverage then lacks
-        `engines`), when the name is not registered (ST02 and PS04 report that), or when the block names no engine (T04 reports it).
-        """
-        table = (self.catalogs or {}).get(f"{kind}_engines")
-        if table is None or not isinstance(wanted, str) or not isinstance(name, str):
-            return  # a block engine that is not text has its one message (T06)
-        # PROVISIONAL (no decision names it; it follows the plain-message rule): a block whose engine is not an engine of this
-        # app at all already has its one real message (T06). An EN02 per step or layer would compare with an engine that cannot
-        # run here, so there is nothing true to compare, and it hid the T06 among dozens of lines. A plot engine written in a
-        # data slot (or the reverse) is an engine of the app: it keeps its EN02.
-        if wanted not in {name for names in self.spec["engines"].values() for name in names}:
-            return
-        registry = (self.catalogs or {}).get(f"{kind}s")
-        if name not in table:
-            if registry is not None and name in registry:
-                self.add("EN03", path, f"the registry gives no engine for the {what} {name!r}, so the check cannot tell which engine runs it. "
-                         "This is a fault of the app, not of the recipe.", "Report it: every registered action and component carries an engine.")
-            return
-        if table[name] != wanted:
-            self.add("EN02", path, f"the {what} {name!r} belongs to the engine {table[name]}, but this block is written for the engine {wanted}",
-                     f"move it to a block of the engine {table[name]}, or write the engine of this block as {table[name]}")
+        """EN02: a step or a layer written in a block of another engine; EN03: the registry gives no engine for a registered name (`engine_problems`)."""
+        for code, message, fix in engine_problems(kind, name, wanted, self.catalogs, what):
+            self.add(code, path, message, fix)
 
     def info(self, info: Any) -> None:
         if info is None:
@@ -709,7 +745,6 @@ class _Check:
         """The steps of one list. `audit` is True for an `audit_steps` list of an audit recipe, False for the author's `steps` (where an audit id or an
         `audit_comment` is refused in every profile)."""
         actions = (self.catalogs or {}).get("actions")
-        tier1_only = (self.catalogs or {}).get("tier1_only", _TIER1_ONLY_DEFAULT)
         for index, step in enumerate(steps, start=1):
             where = f"{path}[{index}]"
             if not isinstance(step, dict) or "action" not in step:
@@ -730,9 +765,8 @@ class _Check:
                              f"remove {recipe_tiers.AUDIT_COMMENT}; the author's note is comment")
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
-            if tier in ("tier2", "tier3") and isinstance(step.get("action"), str) and step.get("action") in tier1_only:
-                self.add("ST05", where, f"{step['action']} is only allowed in tier1", "move it to tier1")
-            self.check_engine_of("action", step.get("action"), engine, where, "step")
+            for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`
+                self.add(code, where, message, fix)
             name = step["action"]
             if not isinstance(name, str):
                 self.add("ST01", f"{where}.action", f"the action of a step is a name (text); it is {name!r}", "write - {action: <name>, ...}")

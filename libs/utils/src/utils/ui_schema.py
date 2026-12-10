@@ -3,7 +3,7 @@ The vocabulary of `ui_schema` widgets, and the value shape each widget stands fo
 
 # @deps
 # provides: constant:WIDGETS, function:expected_shape, function:shape_problem, function:step_problems, function:schema_declaration_problems, class:StepProblem
-# consumed_by: libs/utils/tests/test_step_problems.py, libs/transformer/tests/test_ui_schemas.py, libs/transformer/tests/test_action_schema_examples.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py, libs/blueprint_arch/tests/test_schema_registry.py
+# consumed_by: libs/utils/src/utils/recipe_forms.py, libs/utils/tests/test_step_problems.py, libs/transformer/tests/test_ui_schemas.py, libs/transformer/tests/test_action_schema_examples.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py, libs/blueprint_arch/tests/test_schema_registry.py
 # doc: .claude/design/recipe_format_spec.md (section 8; checks ST03, ST04, ST07, ST09, ST10, ST11; R3), .claude/knowledge/architecture_decisions.md (ADR-075)
 # @end_deps
 
@@ -285,6 +285,10 @@ def schema_declaration_problems(schema: dict) -> List[str]:
             found.append(f"{name}: min_items must be a positive whole number, it is {wanted!r}")
         if expected_shape(definition) not in ("list", "list_of_mapping", "mapping"):
             found.append(f"{name}: min_items belongs on a list or a mapping parameter")
+    for name, definition in schema.get("params", {}).items():
+        # `help` (D-1140): the optional help line of a parameter, shown by the forms; one line of text
+        if "help" in definition and not (isinstance(definition["help"], str) and definition["help"].strip() and "\n" not in definition["help"]):
+            found.append(f"{name}: help must be one line of text that is not empty, it is {definition['help']!r}")
     for name, definition in schema.get("params", {}).items():
         for extra in ("min_items_hint", "min_items_why"):
             if extra in definition and ("min_items" not in definition or not isinstance(definition[extra], str)):

@@ -167,6 +167,7 @@ def checker_catalogs() -> dict:
         "components": components,
         "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
         "component_kinds": {name: COMPONENT_SCHEMAS[name]["plotnine"] for name in components},
+        "component_schemas": {name: COMPONENT_SCHEMAS[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
         "themes": {name for name in components if name.startswith("theme_")},
         "old_action_names": removed_action_catalog(),
         **engine_tables(),
