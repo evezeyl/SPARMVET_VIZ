@@ -19,7 +19,7 @@ from app.modules.t3_audit_engine import (
     _apply_filter_rows, compose_datetime, compose_duration, compose_time, dialog_value, ops_for_column, staged_filter_row,
 )
 from app.tests.audit_nodes import audited_lf, filter_nodes, home_plot_data
-from blueprint_arch.t3_translator import translate_t3_node
+from utils.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 
 D, T = datetime.date, datetime.time

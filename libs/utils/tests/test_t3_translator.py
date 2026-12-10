@@ -15,14 +15,14 @@ dedup, its `skipped` dict and its `_t3_origin`-style comment) are gone; the step
 audit table) and `test_writers_emit_format_one.py` (the baked recipe is a format 1 recipe that loads and runs).
 
 Run from project root:
-    PYTHONPATH=. .venv/bin/python -m pytest libs/blueprint_arch/tests/test_t3_translator.py -v
+    PYTHONPATH=. .venv/bin/python -m pytest libs/utils/tests/test_t3_translator.py -v
 """
 import copy
 
 import pytest
 import yaml
 
-from blueprint_arch.t3_translator import (
+from utils.t3_translator import (
     UntranslatableNode,
     translate_t3_node,
 )

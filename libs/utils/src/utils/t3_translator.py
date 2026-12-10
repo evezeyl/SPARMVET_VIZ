@@ -22,7 +22,7 @@ from utils.na_choice import na_of
 # @deps
 # provides: function:translate_t3_node, class:UntranslatableNode
 # consumes: libs/utils/src/utils/na_choice.py (stdlib only), libs/utils/src/utils/filter_values.py
-# consumed_by: app/modules/audit_places.py (audit_copy_for, bake_place_steps), libs/blueprint_arch/tests/test_t3_translator.py
+# consumed_by: app/modules/audit_places.py (audit_copy_for, bake_place_steps), libs/utils/tests/test_t3_translator.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md#4D
 # @end_deps
 

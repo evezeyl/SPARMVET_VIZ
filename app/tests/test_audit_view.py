@@ -33,7 +33,7 @@ from app.modules.cache_keys import clear_data_analysis_recipe_cache, load_data_a
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from app.modules.session_manager import make_audit_step
-from blueprint_arch.t3_translator import UntranslatableNode
+from utils.t3_translator import UntranslatableNode
 from utils.audit_copy import AuditCopyError, start_audit
 from utils.recipe_graph import build_graph
 

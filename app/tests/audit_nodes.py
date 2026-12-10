@@ -1,7 +1,7 @@
 """audit_nodes.py - the audit steps of a plot as the tests write them: filter rows and column drops as audit steps (nodes).
 
 # @deps
-# consumes: libs/blueprint_arch/src/blueprint_arch/t3_translator.py (translate_t3_node: the one translation of a node into the registered action), libs/transformer/src/transformer/registry.py (get_action_function: the registered actions the engine runs)
+# consumes: libs/utils/src/utils/t3_translator.py (translate_t3_node: the one translation of a node into the registered action), libs/transformer/src/transformer/registry.py (get_action_function: the registered actions the engine runs)
 # consumes: libs/viz_factory (home_plot_data)
 # consumed_by: app/tests/test_filter_four_way.py, app/tests/test_filter_datetime_four_way.py, app/tests/test_old_session_typed_values.py, app/tests/test_na_choice.py, app/tests/test_export_view_consistency.py
 # @end_deps
@@ -13,7 +13,7 @@ translated into its registered action (`translate_t3_node`, the translation the 
 
 A test that has a filter row (`column`, `op`, `value`, `dtype`, `na`, `closed`) builds the step from it here: the row is the step's params.
 """
-from blueprint_arch.t3_translator import translate_t3_node
+from utils.t3_translator import translate_t3_node
 from transformer.registry import get_action_function
 
 

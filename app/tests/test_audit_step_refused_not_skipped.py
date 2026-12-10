@@ -29,7 +29,7 @@ from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
 from app.tests.test_audit_places import small
-from blueprint_arch.t3_translator import UntranslatableNode
+from utils.t3_translator import UntranslatableNode
 from utils.audit_copy import AuditCopyError, all_audit_steps
 
 REMOVED = "developer_" + "raw_yaml"

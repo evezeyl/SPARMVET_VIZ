@@ -13,7 +13,7 @@ import pytest
 
 import transformer.actions  # noqa: F401
 from app.modules.t3_audit_engine import _apply_filter_rows
-from blueprint_arch.t3_translator import translate_t3_node
+from utils.t3_translator import translate_t3_node
 from transformer.actions.base import AVAILABLE_WRANGLING_ACTIONS
 from viz_factory.viz_factory import VizFactory
 
