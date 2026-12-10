@@ -159,10 +159,10 @@ def test_both_sessions_are_listed_and_the_one_chosen_loads_its_own_data(page: Pa
     assert page.locator(f"{LIST} .spv-session-list-row").count() == 2
     _nothing_loaded(page)
     page.locator(f"{LIST} .spv-session-list-row").filter(has_text="dysgalactiae").locator(".spv-session-list-continue").click()
+    # the line lives 8 s and is shown when the data is loaded, before the opening of the recipe ends: look for it first, never after the opening wait (on a loaded machine it was gone by then)
+    expect(page.locator(".shiny-notification").filter(has_text="The data of this session is loaded").filter(has_text="dysgalactiae").first).to_be_visible(timeout=OPENING_WAIT_MS)
     page.wait_for_selector(f"#home_groups_nav .nav-link:has-text('{OLD}')", timeout=OPENING_WAIT_MS)
     _wait_shiny(page, OPENING_WAIT_MS)
-    expect(page.locator("body")).to_contain_text("The data of this session is loaded")
-    expect(page.locator(".shiny-notification").filter(has_text="dysgalactiae").first).to_be_visible(timeout=15_000)
     assert page.locator(".shiny-notification").filter(has_text="uberis").count() == 0, "B's data, not A's"
 
 
