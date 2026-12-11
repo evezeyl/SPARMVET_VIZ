@@ -32,7 +32,6 @@ import hashlib
 import json
 import re
 import shutil
-from utils.id_log import log_path as id_log_path
 import uuid
 import zipfile
 from dataclasses import dataclass, field
@@ -50,6 +49,7 @@ from utils.table_keys import batch_hash_of, canonical_hash, dataset_file_hashes
 from app.modules.session_register import SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem
 from utils import join_keys, key_drop
 from utils.id_completion import METADATA_ID
+from utils.id_log import log_path as id_log_path
 from utils.na_choice import with_na
 
 # The node types that are a row filter: each one records `na` (keep or remove the rows with no value).
