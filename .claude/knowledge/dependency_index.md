@@ -394,8 +394,8 @@
 
 ## `app/modules/data_import_check.py`
 - **Role:** `ref`
-- **provides:** `constant:TEST_LAB_WAY_OUT (TL3)`, `function:table_kind (W5: the format of a table`, `from source.type)`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
-- **consumes:** `libs/utils/src/utils/errors.py (NotUtf8Error: the refusal of a file that is not UTF-8`, `found by its type; TL3)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`, `app/shared/build.py (tier1_path_for)`
+- **provides:** `function:same_file_tables`, `function:identical_metadata_refusal`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
+- **consumes:** `app/shared/file_check.py (check_file`, `reason`, `say: the check of one file as the data of a table`, `shared with TEST_LAB; TL6)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`, `app/shared/build.py (tier1_path_for)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_check.py`, `app/tests/test_session_sandbox.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#9`, `.claude/design/session_register.md#5`, `.claude/design/recipe_format_spec.md (DEC24`, `DEC25)`, `D-0034`, `D-0050`, `D-0720`, `D-0744`, `D-0746`, `D-1034`
 
@@ -791,6 +791,13 @@
 - **consumed_by:** `app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine)`, `app/tests/test_opening_failures.py`
 - **doc:** `.claude/rules/rules_verification_testing.md`, `.claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5: failure_kind and RECIPE_FAULT_TYPES need viz_factory`, `so they are in app/shared`, `D-1137)`
 
+## `app/shared/file_check.py`
+- **Role:** `info`
+- **provides:** `constant:SEPARATOR`, `constant:HEADERS_WAY_OUT`, `constant:TEST_LAB_WAY_OUT`, `function:say`, `function:table_kind`, `function:reason`, `class:FileCheck`, `function:check_file`
+- **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `libs/utils/src/utils/errors.py (NotUtf8Error`, `SPARMVET_Error)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids`, `duplicate_ids_refusal)`
+- **consumed_by:** `app/modules/data_import_check.py`, `app/tests/test_file_check.py`, `app/tests/test_data_import_check.py`, `app/tests/test_data_import_not_utf8_hint.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-1162`, `D-1000`, `D-0775`, `D-0828`, `D-1190)`, `.claude/design/studies/testlab_2026-12/round4/design.md (2.2`, `7)`, `.claude/rules/ui_implementation_contract.md#9`
+
 ## `app/shared/gate.py`
 - **Role:** `info`
 - **provides:** `class:DataAnalysisRecipeProblem`, `const:REQUIRED_COVERAGE`, `const:SHOWN_ADVICES`, `class:DataCheck`, `class:TableReader`, `type:NameCheck`, `function:graph_of`, `function:checker_problems`, `function:checker_advices`, `function:home_advice_entries`, `function:validate_advice_entries`, `function:validate_data_analysis_recipe`, `function:engine_load_problems`, `function:check_data`, `function:zero_rows_warning`, `function:count_steps_written`, `function:unread_steps_problem`
@@ -853,6 +860,13 @@
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
 - **consumed_by:** `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_shiny_apply_blocked.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
+
+## `app/tests/data_import_verdicts.py`
+- **Role:** `info`
+- **provides:** `function:record`, `function:compare`
+- **consumes:** `app/modules/data_import_check.py (check_candidates`, `Candidate)`, `app/modules/orchestrator.py (DataOrchestrator)`, `app/modules/gallery_examples.py (stage_example)`, `app/tests/test_data_import_check.py (World)`, `app/tests/test_metadata_update.py (World)`, `app/tests/test_metadata_duplicate_ids.py (make)`
+- **consumed_by:** `app/tests/test_file_check.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (2.2`, `7)`, `.claude/knowledge/decision_ledger.md (D-1137`, `D-1162)`
 
 ## `app/tests/example_data_page.py`
 - **Role:** `info`
