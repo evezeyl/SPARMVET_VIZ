@@ -1,5 +1,5 @@
 # @deps
-# provides: constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
+# provides: function:blueprint_folder_inside_home, constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
 # consumes: app/modules/session_data.py (SESSIONS_README_TEXT: the README of `sessions`)
 # consumed_by: app/src/bootloader.py, app/modules/session_manager.py, app/modules/id_check_run.py, app/modules/audit_trial.py, app/tests/test_app_root.py
 # doc: .claude/design/session_register.md#5b, .claude/knowledge/decision_ledger.md (D-0720, D-0731, D-0739, D-1034)
@@ -32,6 +32,8 @@ FOLDERS: Dict[str, str] = {
     "audit_logs": "logs/audit_logs",   # the audit log of each session (`app/modules/audit_log.py`, D-0679, D-0748)
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
+    "blueprint": "blueprint",          # must come before "blueprint_sessions"; BLUEPRINT's own place (D-1144)
+    "blueprint_sessions": "blueprint/sessions",   # the sessions of BLUEPRINT: SPARMVET-VIZ_APP/blueprint/sessions/<session id>/ (D-1144)
     "recipes": "recipes",
     "exports": "exports",              # every export (the results bundle, the session zip) is also written here when it is made (`app/modules/export_copy.py`, D-1095, D-1100)
     "session_intake": "session_intake",  # W4a: the copies of a view that has no session yet (an upload, a fresh template copy); `app/modules/session_data.py`; scratch, removed at start
@@ -82,6 +84,22 @@ def app_folder(user_data, key: str) -> Path:
     if key not in FOLDERS:
         raise KeyError(f"'{key}' is not a folder of the app folder; the known ones are {sorted(FOLDERS)}.")
     return app_root(user_data) / FOLDERS[key]
+
+
+BLUEPRINT_FOLDER_KEY = "blueprint_sessions"   # the BLUEPRINT sessions folder inside the app folder (not a deployment setting; BP-S12c, D-1144)
+
+
+def blueprint_folder_inside_home(user_data, recipes_folder) -> str:
+    """The plain sentence when the BLUEPRINT folder is inside (or is) the folder HOME reads recipes from, else "" (D-1144; words PROVISIONAL).
+
+    Paths are resolved first, so a link or a `..` cannot hide it. A path only: nothing is made.
+    """
+    blueprint = app_folder(user_data, BLUEPRINT_FOLDER_KEY).resolve()
+    home = Path(recipes_folder).resolve()
+    if blueprint == home or home in blueprint.parents:
+        return (f"The BLUEPRINT folder {blueprint} is inside HOME's recipe folder {home}. "
+                "Move one of them (locations.user_data or locations.data_analysis_recipes in the deployment file); nothing was started.")
+    return ""
 
 
 def _ensure_folder(path: Path, label: str, report: AppRootReport) -> None:
