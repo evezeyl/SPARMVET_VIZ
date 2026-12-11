@@ -34,7 +34,7 @@ from app.modules.home_data_check import check_data_analysis_recipe_data, data_pa
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
 from utils import location_overrides
-from app.modules.app_root import AppRootError, app_folder, app_root, build_app_root
+from app.modules.app_root import AppRootError, app_folder, app_root, blueprint_folder_inside_home, build_app_root
 from app.modules.recipe_start import NO_RECIPE_PROMPT, initial_recipe
 from app.modules.pipeline_data import PIPELINE_DATA_KEY, resolve_pipeline_data
 from app.modules.renamed_keys import (
@@ -187,6 +187,18 @@ class Bootloader:
 
         # Validate required location keys
         self._validate_deployment()
+
+        # 1a. BLUEPRINT's folder must not sit inside the folder HOME reads recipes from (BP-S12c, D-1144; words PROVISIONAL). Checked before anything is made.
+        _inside = blueprint_folder_inside_home(self.get_location("user_data"), self.get_location("data_analysis_recipes"))
+        if _inside:
+            exit_if_errors([DeploymentError(
+                component="Bootloader",
+                problem=_inside,
+                location=f"locations.user_data and locations.data_analysis_recipes in {self.deployment_path}",
+                fix="Name a user directory that is not inside the recipes folder, or a recipes folder that does not contain the user directory.",
+                who="operator",
+                reference="D-1144",
+            )])
 
         # 1b. The app's own folder in the user's place (session register slice S2, M742): built here, once, creating only what is missing.
         try:
