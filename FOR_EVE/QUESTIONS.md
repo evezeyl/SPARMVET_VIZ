@@ -47,28 +47,29 @@ About TEST_LAB. Design: `.claude/design/studies/testlab_2026-12/round4/design.md
 The tool stacks the result files of several batch runs of one pipeline, type by type, and lets you choose one batch for each repeated sample id (D-1211, D-1213).
 Answer each, or write "all as recommended" and list only the ones you change.
 
-1. P1 (step 3 of the order of work). After stacking, you run "Prepare and check files" on the combined files. Recommendation: yes, the stack tool does no cleaning itself (one rule for one thing). Alternative: the tool runs the cleaning itself. Your answer:
-2. P2. You type the name of each batch (required, unique, 40 characters at most); the box is pre-filled with what the file names share. Recommendation: yes. Alternative: none possible (the tool cannot read the folder name). Your answer:
-3. P3 (detail). Output types are found by the same file name in every batch; if that fails, a part that is the same inside one batch and differs between batches (a run prefix such as `run42_`) is taken off. You confirm every proposed type. Recommendation: this two-step rule. Alternative: exact name only. Your answer:
-4. P4. An output type with no id column (a look-up) is stacked but takes no part in the choice; all its rows are kept. Recommendation: yes. Alternative: refuse such a type. Your answer:
+1. P1 (step 3 of the order of work). After stacking, you run "Prepare and check files" on the combined files. Recommendation: yes, the stack tool does no cleaning itself (one rule for one thing). Alternative: the tool runs the cleaning itself. Your answer: @eve: seems good to reuse - who is doing the check ? so yes
+2. P2. You type the name of each batch (required, unique, 40 characters at most); the box is pre-filled with what the file names share. Recommendation: yes. Alternative: none possible (the tool cannot read the folder name). Your answer: @eve: can not the names of the batch be taken from the directory name ? as all batches will need to be in separate directories - and put rule < 40 characters 
+3. P3 (detail). Output types are found by the same file name in every batch; if that fails, a part that is the same inside one batch and differs between batches (a run prefix such as `run42_`) is taken off. You confirm every proposed type. Recommendation: this two-step rule. Alternative: exact name only. Your answer: @eve: exact name - but with a warning if problem so the user can correct and retry
+4. P4. An output type with no id column (a look-up) is stacked but takes no part in the choice; all its rows are kept. Recommendation: yes. Alternative: refuse such a type. Your answer: @eve: we should not have those types of tables - ensure that an id column can be defined, the user choose what is the common id column - and say which files it cant process automatically - add this to the known current limitations - this should eg. cover 95% of our cases if not 100%. eg the lookup tables usually do not come from pipeline results so they are treated differently - because they do not contain observations.  
 5. P6. Optional: a free note per batch (for example the pipeline version), your initials once per run, and up to three columns you tick to see at the choice. No role is guessed from a column name. Recommendation: yes. Alternative: a fixed list of column names looked up. Your answer:
 6. P7. The batches must have the same column names; a missing or extra column stops the run, and all problems are listed at once. Nothing is filled with empty values. Recommendation: yes. Alternative: fill with empty values (not recommended). Your answer:
 7. P8. The same columns in another order are stacked by name, in the order of the first batch, and the screen says so. Recommendation: yes. Alternative: stop on a different order too. Your answer:
-8. P9 (exact kinds). Kinds compared per column: number with a point, number with a decimal comma, date, true/false, text, mixed. Whole numbers and decimals with a point count as ONE kind. A column that is mixed inside one batch also stops the run. Empty cells are no kind. Recommendation: yes to all of this. Alternative: whole numbers and decimals as two kinds (stricter). Your answer:
-9. P10 (metadata type). A metadata file per batch is checked like HOME's metadata: an id repeated inside one batch's file is refused with its lines. Recommendation: yes. Alternative: no check here. Your answer:
-10. P11. A row with no id (empty or only spaces) is kept, counted and listed, and belongs to no choice. Recommendation: yes (the app never repairs it). Alternative: refuse the run. Your answer:
-11. P12. An id is "repeated" when it is in two or more batches in any output type. An id repeated inside one batch (a long table) is not a repeat. Recommendation: yes. Alternative: also count repeats inside one batch. Your answer:
-12. P13. Ids that differ only by spelling (`S010`, `s010`, a no-break space) are listed as look-alikes and never merged. The list does not block Write. Recommendation: yes; the set check owns merging. Alternative: offer to merge here. Your answer:
-13. P15. Write is enabled only when every repeated id is decided; a counter shows "9 of 17 decided". Recommendation: yes. Alternative: allow Write with open ids (their rows from every batch would stay). Your answer:
-14. P16. At each choice you see: rows per batch and type, the batch notes (with a warning when the notes differ), the columns you ticked, and the consequence sentence. No batch is preselected. Recommendation: yes. Alternative: fewer details. Your answer:
-15. P17. A "latest batch" is shown only as a labelled suggestion (the batch you listed last), never selected and never applied without your click. Recommendation: yes. Alternative: a date typed per batch to compute "latest". Your answer:
-16. P18. A button "Keep batch 4 for every undecided id that is in it": your own click, with the ids, the rows lost and the ids that lose a whole type shown first; each id is one decision with its own Undo. Recommendation: yes. Alternative: no bulk button, every id by hand. Your answer:
-17. P20. A list "Decided ids" shows the batch kept and the rows not kept per id, each with Undo, until Write. Recommendation: yes. Alternative: no list. Your answer:
-18. P21. Before Write, one list shows per type the rows read, kept and not kept, and names the ids that lose all rows in a type, with what HOME will do about them. Recommendation: yes. Alternative: one sentence with counts. Your answer:
-19. P23. The rows not kept are written to a file per output type (a header only when empty). It is a record, not data for HOME. Recommendation: yes. Alternative: not written. Your answer:
-20. P24. The record (`batch_choices.tsv`, `batch_record.yaml`) is complete enough to rebuild the combined files byte for byte from the originals. Recommendation: yes, with a test. Alternative: a shorter record. Your answer:
-21. P25. This tool does not clean cells (no trim, no byte-order mark fix); only the compared id is trimmed. Recommendation: yes; cleaning stays in "Prepare and check files". Alternative: apply the same automatic cleaning and write a change table. Your answer:
-22. P27. The tool is a headless library module (`test_lab.batches`, no Shiny, no ingestion) and the screen only wires it. Recommendation: yes. Alternative: logic in the screen code. Your answer:
+8. P9 (exact kinds). Kinds compared per
+9.  column: number with a point, number with a decimal comma, date, true/false, text, mixed. Whole numbers and decimals with a point count as ONE kind. A column that is mixed inside one batch also stops the run. Empty cells are no kind. Recommendation: yes to all of this. Alternative: whole numbers and decimals as two kinds (stricter). Your answer:
+10. P10 (metadata type). A metadata file per batch is checked like HOME's metadata: an id repeated inside one batch's file is refused with its lines. Recommendation: yes. Alternative: no check here. Your answer:
+11. P11. A row with no id (empty or only spaces) is kept, counted and listed, and belongs to no choice. Recommendation: yes (the app never repairs it). Alternative: refuse the run. Your answer:
+12. P12. An id is "repeated" when it is in two or more batches in any output type. An id repeated inside one batch (a long table) is not a repeat. Recommendation: yes. Alternative: also count repeats inside one batch. Your answer:
+13. P13. Ids that differ only by spelling (`S010`, `s010`, a no-break space) are listed as look-alikes and never merged. The list does not block Write. Recommendation: yes; the set check owns merging. Alternative: offer to merge here. Your answer:
+14. P15. Write is enabled only when every repeated id is decided; a counter shows "9 of 17 decided". Recommendation: yes. Alternative: allow Write with open ids (their rows from every batch would stay). Your answer:
+15. P16. At each choice you see: rows per batch and type, the batch notes (with a warning when the notes differ), the columns you ticked, and the consequence sentence. No batch is preselected. Recommendation: yes. Alternative: fewer details. Your answer:
+16. P17. A "latest batch" is shown only as a labelled suggestion (the batch you listed last), never selected and never applied without your click. Recommendation: yes. Alternative: a date typed per batch to compute "latest". Your answer:
+17. P18. A button "Keep batch 4 for every undecided id that is in it": your own click, with the ids, the rows lost and the ids that lose a whole type shown first; each id is one decision with its own Undo. Recommendation: yes. Alternative: no bulk button, every id by hand. Your answer:
+18. P20. A list "Decided ids" shows the batch kept and the rows not kept per id, each with Undo, until Write. Recommendation: yes. Alternative: no list. Your answer:
+19. P21. Before Write, one list shows per type the rows read, kept and not kept, and names the ids that lose all rows in a type, with what HOME will do about them. Recommendation: yes. Alternative: one sentence with counts. Your answer:
+20. P23. The rows not kept are written to a file per output type (a header only when empty). It is a record, not data for HOME. Recommendation: yes. Alternative: not written. Your answer:
+21. P24. The record (`batch_choices.tsv`, `batch_record.yaml`) is complete enough to rebuild the combined files byte for byte from the originals. Recommendation: yes, with a test. Alternative: a shorter record. Your answer:
+22. P25. This tool does not clean cells (no trim, no byte-order mark fix); only the compared id is trimmed. Recommendation: yes; cleaning stays in "Prepare and check files". Alternative: apply the same automatic cleaning and write a change table. Your answer:
+23. P27. The tool is a headless library module (`test_lab.batches`, no Shiny, no ingestion) and the screen only wires it. Recommendation: yes. Alternative: logic in the screen code. Your answer:
 
 Building (slices TB1 to TB-D) starts after this item is answered.
 
@@ -76,7 +77,24 @@ Building (slices TB1 to TB-D) starts after this item is answered.
 
 Housekeeping of the project's own documents, scripts and records.
 
-No open question.
+### 155. How the app knows where the project ends (for the check of D-1156) (asked 2026-12-11)
+
+An example-data path may use `..`, but its real file must stay inside the project (D-1156). Today (PROVISIONAL, as built in BP-S15a) the project end is the folder the app is started from, joined with the nearest `pyproject.toml` above the listing. The review found: started from a parent folder (or `/`), a listing such as `../../out/secret.tsv` outside the project is accepted. The shipped ways (release launcher, container) start in the project folder, so they are safe.
+Options:
+- (a) Keep as built and document "start the app in its folder". Pro: nothing to build. Con: a wrong start folder silently widens what may be read.
+- (b) The deployment file names the project root; the start folder is only the default. Pro: explicit, one place, fits deployments. Con: one more setting that can be wrong.
+- (c) The project root is the folder of the app itself (where `app/` and `config/` are), never the start folder. Pro: cannot depend on how the app is started. Con: a project kept outside the app folder needs (b).
+Recommendation: (c), with (b) as an override for a deployment that keeps its data elsewhere. Reason: the check protects files, so it must not depend on where a person typed the start command.
+Your answer:
+
+### 156. Paths in the pipeline data file (W6) (asked 2026-12-11)
+
+BP-S15a keeps them relative to the project root, because D-1148 names only the example-data files of a recipe.
+Options:
+- (a) Keep project-root paths for the pipeline file. Pro: a pipeline writes it, not a recipe author; no change; nothing breaks. Con: two path rules in the app.
+- (b) Relative to the pipeline file's own folder, like the example data. Pro: one rule. Con: a pipeline must know where its file lands; existing pipeline files and tests change.
+Recommendation: (a) now; revisit if a pipeline needs to move its file.
+Your answer:
 
 ## Deferred after 2 - DEMO
 
@@ -227,4 +245,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-11: open items 154 (1). Ledger total 1224 (EVE 1201, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
+2026-12-11: open items 154, 155, 156 (3). Ledger total 1224 (EVE 1201, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
