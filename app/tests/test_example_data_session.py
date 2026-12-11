@@ -327,7 +327,7 @@ SHIPPED = sorted(p for folder in (RECIPES, RECIPES / "retest") for p in folder.g
 
 
 def test_every_shipped_template_has_its_example_data_file_except_the_pinned_ones():
-    """An example-data file is optional (D-1022); the templates without one are exactly the pinned set (cgMLST: its files are uploaded from the start, Eve 2026-12-06)."""
+    """An example-data file is optional (D-1022); the templates without one are exactly the pinned set (none now: cgMLST has invented example data, D-1203)."""
     without = set()
     for folder in (RECIPES, RECIPES / "retest"):
         for template in find_data_analysis_recipes(folder):
