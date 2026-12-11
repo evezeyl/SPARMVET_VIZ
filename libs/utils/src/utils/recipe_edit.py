@@ -13,7 +13,7 @@ fault can therefore only show as a refusal, never as a silently different recipe
 The new text of an element is made by the one writer of recipe text, `utils.recipe_factory` (`recipe_text` for a block,
 `inline_text` for a value on one line; D-1135, D-1155): this module only places it. It is not a second writer.
 
-Three layers:
+Layers:
 - text edits on the text of one file (`set_value`, `add_key`, `remove_key`, `insert_item`, `remove_item`, `move_item`):
   pure functions, text in, `TextEdit` out (the new text and the region of the old text it replaced, so that a test can
   prove every byte outside it is unchanged);
@@ -21,6 +21,8 @@ Three layers:
   `ReplaceFile`, `AddFile`, `SplitInclude`; `change_for` computes the `Change`, writes nothing): a path in the RESOLVED
   recipe is followed through its `!include` files; a fragment included at more than one place is not changed silently
   (`SharedFragment` names the places; the caller chooses "change all" or `SplitInclude`);
+- several edits as ONE change (`Compound`): a new element and the new fragment file that holds it, steps copied one by one; computed edit by
+  edit on the texts the edits before leave, one journal line, one undo (branch actions, `utils.recipe_branch`);
 - the journal (`Journal`): writes a `Change`, keeps the texts before and after by SHA-256, undo (byte-exact) and redo; a
   new change clears the redo list; undo and redo stop when a file was changed outside the journal.
 
@@ -42,15 +44,16 @@ indexes from 0. The checker prints its paths as text with indexes from 1 (`Probl
 the caller's (BLUEPRINT's check service).
 
 # @deps
-# provides: function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
+# provides: class:Compound, function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
-# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_branch.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
 # @end_deps
 """
 from __future__ import annotations
 
 import copy
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -735,7 +738,19 @@ class SplitInclude:
     new_file: str
 
 
-Edit = Union[SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, ReplaceFile, AddFile, SplitInclude]
+@dataclass(frozen=True)
+class Compound:
+    """Several edits that are ONE change (one journal line, one undo): a new element and the new fragment file that holds it, the
+    steps copied one by one. The edits are computed in order, each on the files as the edits before it leave them, each checked as
+    any edit is (read back equal to the intended recipe); the change holds, for each file, its bytes before the first edit and
+    after the last one. Nothing is written by the computation. `what` is the plain sentence of the change; `notes` are
+    sentences for the user that the caller wants shown with it (they come after the notes of the edits)."""
+    edits: Tuple[Any, ...]
+    what: str
+    notes: Tuple[str, ...] = ()
+
+
+Edit = Union[SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, ReplaceFile, AddFile, SplitInclude, Compound]
 
 
 @dataclass(frozen=True)
@@ -903,10 +918,11 @@ def _text_edit(edit: Edit, text: str, inner: RecipePath) -> TextEdit:
     raise EditRefused(f"{type(edit).__name__} is not an edit of a value")
 
 
-def _mutate(value: Any, edit: Edit, path: RecipePath, resolved_include: Any = None) -> Any:
-    """Apply `edit` to the resolved recipe in memory at `path` (the intended recipe); returns the new root."""
+def _mutate(value: Any, edit: Edit, path: RecipePath) -> Any:
+    """Apply `edit` to the resolved recipe in memory at `path` (the intended recipe); returns the new root. The value of the edit holds
+    no `Include` that can be read: the caller has put the content of each in (`_deep_resolve`)."""
     if isinstance(edit, SetValue):
-        new = copy.deepcopy(resolved_include if isinstance(edit.value, Include) else edit.value)
+        new = copy.deepcopy(edit.value)
         if not path:
             return new
         _get(value, path[:-1])[path[-1]] = new
@@ -960,6 +976,9 @@ def change_for(recipe_file: Union[str, Path], edit: Edit, *, change_shared: bool
     recipes = [recipe_file] + [o for o in dict.fromkeys(others) if o != recipe_file]
     folder = recipe_file.parent
     texts_now = {Path(os.path.normpath(Path(p).absolute())): t for p, t in (texts or {}).items()}
+
+    if isinstance(edit, Compound):
+        return _compound(recipe_file, edit, change_shared, texts_now, others)
 
     def before_bytes(file: Path) -> Optional[bytes]:
         text = _read_file(file, texts_now)
@@ -1028,15 +1047,39 @@ def change_for(recipe_file: Union[str, Path], edit: Edit, *, change_shared: bool
     for r in recipes:
         prefixes = [()] if file == r else places[r].get(file, [])
         intended = copy.deepcopy(before[r])
-        resolved_include = None
-        if isinstance(edit, SetValue) and isinstance(edit.value, Include):
-            resolved_include = _resolve_include(r, edit.value, after)
+        resolved_edit = edit
+        if isinstance(edit, (SetValue, AddKey, InsertItem)):
+            resolved_edit = dataclasses.replace(edit, value=_deep_resolve(r, edit.value, after))
         for prefix in prefixes:
-            intended = _mutate(intended, edit, tuple(prefix) + tuple(inner), resolved_include)
+            intended = _mutate(intended, resolved_edit, tuple(prefix) + tuple(inner))
         if not same_recipe(_resolve(r, after), intended):
             raise EditRefused(f"the edit could not be placed: {r.name} would read as another recipe than the one intended")
     notes = tuple(f"this comment was inside the changed value and is removed: {c}" for c in result.removed_comments)
     return Change(_what(edit), (FileChange(file, before_bytes(file), result.text.encode("utf-8")),), notes)
+
+
+def _compound(recipe_file: Path, edit: Compound, change_shared: bool, texts: Mapping[Path, str], others: Sequence[Path]) -> Change:
+    """The change of a `Compound`: each edit is computed on the files as the edits before it leave them (the texts are handed on in
+    memory, nothing is written), so an edit may place a value that refers to a file an earlier edit adds."""
+    if not edit.edits:
+        raise EditRefused("there is nothing to change")
+    current: Dict[Path, str] = dict(texts)
+    before: Dict[Path, Optional[bytes]] = {}
+    after: Dict[Path, bytes] = {}
+    notes: List[str] = []
+    for sub in edit.edits:
+        if isinstance(sub, Compound):
+            raise EditRefused("a compound edit does not hold another compound edit")
+        change = change_for(recipe_file, sub, change_shared=change_shared, texts=current, other_recipes=others)
+        for fc in change.files:
+            if fc.after is None:
+                raise EditRefused("a compound edit does not remove a file")
+            before.setdefault(fc.file, fc.before)
+            after[fc.file] = fc.after
+            current[fc.file] = fc.after.decode("utf-8")
+        notes.extend(n for n in change.notes if n not in notes)
+    notes.extend(n for n in edit.notes if n not in notes)
+    return Change(edit.what, tuple(FileChange(f, before[f], after[f]) for f in before), tuple(notes))
 
 
 def _resolve_include(recipe_file: Path, include: Include, texts: Mapping[Path, str]) -> Any:
@@ -1044,6 +1087,18 @@ def _resolve_include(recipe_file: Path, include: Include, texts: Mapping[Path, s
     if _read_file(target, texts) is None:
         return include
     return _resolve_file(recipe_file, target, texts, (recipe_file, target))
+
+
+def _deep_resolve(recipe_file: Path, value: Any, texts: Mapping[Path, str]) -> Any:
+    """`value` with every `Include` in it (at any depth) replaced by the content of its file as it reads in `texts`, so that the intended
+    recipe is compared with the recipe the app reads (an include whose file does not exist stays an `Include`)."""
+    if isinstance(value, Include):
+        return _resolve_include(recipe_file, value, texts)
+    if isinstance(value, dict):
+        return {k: _deep_resolve(recipe_file, v, texts) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_deep_resolve(recipe_file, v, texts) for v in value]
+    return value
 
 
 def _check_shared(file: Path, recipe_file: Path, places: Mapping[Path, Mapping[Path, List[RecipePath]]], change_shared: bool) -> None:
@@ -1140,8 +1195,20 @@ class Journal:
             if path.exists():
                 path.unlink()
                 fsync_dir(path.parent)
+                self._drop_empty_folders(path)
         else:
             _write_bytes(path, data)
+
+    def _drop_empty_folders(self, path: Path) -> None:
+        """After a file is removed (undo of a change that made it): the folders the change made and that are empty now go too, up to the root,
+        so that undo leaves the tree as it was."""
+        folder = path.parent
+        while folder != self.root and self.root in folder.parents:
+            try:
+                folder.rmdir()
+            except OSError:
+                return
+            folder = folder.parent
 
     def _append(self, event: dict) -> None:
         self.store.mkdir(parents=True, exist_ok=True)

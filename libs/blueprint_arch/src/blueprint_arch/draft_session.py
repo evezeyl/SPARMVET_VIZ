@@ -6,6 +6,9 @@ What a user of BLUEPRINT needs: a recipe is built in a session; every change is 
 crash loses nothing and the session can be closed and opened again where it was left, undo included. The file a recipe was
 imported from is never written (D-0495, D-0847): the session holds its own copy.
 
+Branch actions (slice S12a, D-1145, D-1149): `DraftSession.branch` writes a new join, a new plot or a copy of a plot at the end of a tier as ONE change (the
+element and its fragment file together; one undo), `copy_steps` is the ordinary edit "Copy steps to ..."; the logic is `utils.recipe_branch`.
+
 The folder of a session (design of BLUEPRINT round 2, 1.3; the root is handed in by the caller, `<app folder>/blueprint`, D-1144):
 
     sessions/<session id>/
@@ -27,7 +30,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 
 # @deps
 # provides: class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
-# consumes: libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# consumes: libs/utils/src/utils/recipe_branch.py (offers_at, branch_edit, copy_steps, plot_path), libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
 # @end_deps
@@ -45,7 +48,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 import yaml
 
@@ -54,6 +57,7 @@ from utils.durable_io import fsync_dir, fsync_file
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.path_length import path_problem
 from utils.recipe_check import RECIPE_ID_FORM, spec
+from utils import recipe_branch
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
 from utils.recipe_loader import RecipeReadCache, load_recipe
@@ -235,6 +239,48 @@ class DraftSession:
             return self.journal.redo()
         finally:
             self._read = None
+
+    # -- branch actions (slice S12a, D-1145, D-1149): `utils.recipe_branch`, one change each, one undo
+    def branch_offers(self, place: str) -> Dict[str, Optional[str]]:
+        """What the end of a tier at `place` (a graph node id: `T1:<table>`, `T2:<table>`, `T3:<plot>`) offers: for each branch action None, or the
+        plain reason it is not offered. EditRefused when the recipe does not read or cannot be drawn as a graph, or `place` is not one of it."""
+        return recipe_branch.offers_at(self.recipe()[0], place)
+
+    def branch_edit(self, action: str, place: str, **params: Any) -> Edit:
+        """The edit of one branch action (`recipe_branch.BRANCH_ACTIONS`) at `place`, computed on the recipe as it reads now; to be shown with
+        `change` and written with `commit`, or written at once with `branch`. A plot copied keeps the comments of the file it is written in."""
+        raw = self.recipe()[0]
+        if action == recipe_branch.COPY_PLOT and "source_text" not in params:
+            params["source_text"] = self._plot_file_text(raw, place)
+        return recipe_branch.branch_edit(raw, action, place, **params)
+
+    def branch(self, action: str, place: str, *, origin: str = "form", change_shared: bool = False, **params: Any) -> dict:
+        """Write one branch action at `place` (one change, one undo); returns its journal line. The new element and its fragment file are written
+        together or not at all."""
+        return self.apply(self.branch_edit(action, place, **params), origin=origin, change_shared=change_shared)
+
+    def copy_steps_edit(self, source: str, target: str, *, steps: Optional[Sequence[int]] = None, at: Optional[int] = None) -> Edit:
+        """The ordinary edit "Copy steps to ...": steps of the tier at `source` copied into the tier at `target` (not a branch)."""
+        return recipe_branch.copy_steps(self.recipe()[0], source, target, steps=steps, at=at)
+
+    def copy_steps(self, source: str, target: str, *, steps: Optional[Sequence[int]] = None, at: Optional[int] = None, origin: str = "form",
+                   change_shared: bool = False) -> dict:
+        """Copy steps from one tier to another (one change, one undo; the change carries the note that the copies are repeated work)."""
+        return self.apply(self.copy_steps_edit(source, target, steps=steps, at=at), origin=origin, change_shared=change_shared)
+
+    def _plot_file_text(self, raw: Any, place: str) -> Optional[str]:
+        """The text of the file that holds the plot at `place` as a whole (an `!include` of the plot entry), or None."""
+        try:
+            kind, _, pid = place.partition(":")
+            path = tuple(recipe_branch.plot_path(raw, pid)) if kind == "T3" else None
+            if path is None:
+                return None
+            for file, paths in include_places(self.recipe_file).items():
+                if path in [tuple(p) for p in paths]:
+                    return file.read_text(encoding="utf-8")
+        except (EditRefused, OSError, UnicodeDecodeError):
+            return None
+        return None
 
     def can_undo(self) -> bool:
         return self.journal.can_undo()
