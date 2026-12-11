@@ -154,6 +154,11 @@ def describe_change(expected: dict | None, found: dict | None) -> str:
     return ", ".join(parts)
 
 
+def has_no_example_data(record: dict) -> bool:
+    """True when the recipe could not be built because it has no example-data file (the engine's own sentence names it)."""
+    return "no example-data file" in str(record.get("load", {}).get("error", ""))
+
+
 def differences(expected: dict, found: dict) -> list[str]:
     """One line per table whose record is not the same; an empty list means result-identical."""
     out: list[str] = []
@@ -174,7 +179,10 @@ def differences(expected: dict, found: dict) -> list[str]:
                 if exp.get(section, {}).get(name) != got.get(section, {}).get(name):
                     out.append(f"{rid}: {section} {name}: {describe_change(exp.get(section, {}).get(name), got.get(section, {}).get(name))}")
     for rid in sorted(set(found["recipes"]) - set(expected["recipes"])):
-        out.append(f"{rid}: new in this run, not in the baseline")
+        if has_no_example_data(found["recipes"][rid]):
+            out.append(f"{rid}: no example data, not covered")      # D-1203: a recipe with no data cannot be in the baseline; say so, do not call it new
+        else:
+            out.append(f"{rid}: new in this run, not in the baseline")
     return out
 
 

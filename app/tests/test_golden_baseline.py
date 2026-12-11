@@ -110,6 +110,15 @@ def test_a_recipe_that_fails_must_keep_failing_the_same_way():
     assert gb.differences(expected, {"polars": "x", "recipes": {"r": {"t1": {}, "t2": {}, "plots": {}}}})
 
 
+def test_a_recipe_with_no_example_data_is_said_not_covered_and_not_new():
+    """D-1203: the check says plainly that a recipe with no example data is not covered; a recipe that built is still 'new'."""
+    nodata = {"load": {"error": "ConfigurationError: The table 'hamming' has no data file: there is no example-data file r.data.yaml next to the recipe"}}
+    found = gb.differences({"polars": "x", "recipes": {}}, {"polars": "x", "recipes": {"r": nodata}})
+    assert found == ["r: no example data, not covered"]
+    built = {"polars": "x", "recipes": {"r": {"t1": {}, "t2": {}, "plots": {}}}}
+    assert gb.differences({"polars": "x", "recipes": {}}, built) == ["r: new in this run, not in the baseline"]
+
+
 # -- the shipped recipes ----------------------------------------------------------------------
 
 def test_the_shipped_recipes_still_build_the_same_tables():
