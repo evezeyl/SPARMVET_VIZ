@@ -68,30 +68,7 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
-### 149. GitHub issue #81 on your fork: close it or keep it? (open, from the issue review of 2026-12-11)
-
-What it is: the issue "Scheduled audits pass while recipes break" on the fork. A comment on it says it could be closed as superseded by the test `app/tests/test_every_recipe_follows_the_spec.py`, which checks every recipe and every Gallery example in the headless test run. But the scheduled audit scripts still do not run the recipe check, so two of the issue's "Done when" boxes are not met.
-
-Options:
-- (a) Close it as superseded. The recipe check then runs only in the test run, not in the scheduled audits; the two unmet boxes are lost from view.
-- (b) Keep it open until the audit scripts run the recipe check.
-
-Recommendation: (b), keep. Closing would hide that two promised checks do not exist; the issue then tells the truth.
-
-What it blocks: nothing. Without your answer the issue stays open and no comment is posted.
-
-### 150. The three open issues #4, #5, #6 on the institute repository: close, keep or move? (open, from the issue review of 2026-12-11)
-
-What they are: "Verify - Transforming", "App utility - Configuration layer" and "Verify If bug or not". They are old to-do notes from the first project phase. None is a copy of an issue on your fork, and they predate the current design.
-
-Options:
-- (a) Close them with a comment that the work is tracked on the fork.
-- (b) Keep them as they are.
-- (c) Move them to the fork (each needs reading first to see what still applies).
-
-Recommendation: (a). They are old notes, not tracking real work; a closing comment points readers to the fork. Nothing in them is lost: they stay readable after closing.
-
-What it blocks: nothing. Without your answer the three issues stay open and nothing is posted.
+No open item in section 7 (items 149 and 150 are answered: D-1209, D-1210; see the answered index).
 
 ## Deferred after 2 - DEMO
 
@@ -112,6 +89,9 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 150: the institute repository's issues #4, #5, #6 are closed as deprecated (closed as not planned, with a comment pointing to the fork; done 2026-12-11): D-1210.
+- 149: GitHub issue #81 stays open until the scheduled audits run the recipe check and its "Done when" boxes are met; then it is closed: D-1209.
 
 - 142: TEST_LAB does not support Mac Roman text files (old Mac files); it is a known limit in current_limits.md; the other formats stay supported: D-1199.
 - 141: an agent adds the fastexcel line to libs/test_lab/pyproject.toml, this once (an exception to the rule that packaging files are written by hand, like D-1182): D-1196.
@@ -238,6 +218,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe, items 149 and 150 answered as D-1209 and D-1210; open blocks removed from section 7). Open: none (0). Ledger total 1210 (EVE 1187, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-11 (scribe, consolidation group 3, issue review): new items 149 and 150 in section 7 Other (GitHub issue #81 of the fork; institute issues #4, #5, #6). Index lines added for 137 to 142; double ledger numbers completed (items 7, 18, 19, 84, 85). Open: 149, 150 (2).
 2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
 2026-12-11 (scribe, items 144 and 148 answered as D-1205 and D-1204; removed from sections 5 and 6). Open: none (0).
