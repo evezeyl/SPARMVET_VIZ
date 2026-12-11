@@ -42,7 +42,7 @@ app/
 │
 ├── modules/               # App-layer modules: importable and testable. May import Shiny for UI-helper classes (by design — app layer only).
 │   ├── orchestrator.py         # DataOrchestrator — HOME's build: the session's files (locator), the keys and cache (utils.table_keys), the audit copies, the tier 3;
-│   │                           # it runs the parts, the store and the explanations of app/shared/build.py (BP-S8a, BP-S8b).
+│   │                           # it runs the parts, the store and the explanations of app/shared/build.py (BP-S8a, BP-S8b, BP-S8c).
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
 │   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class (~2360 lines, the largest module).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
@@ -72,9 +72,9 @@ app/
 │   ├── catalogues.py           # checker_catalogs(), engine_tables(), action_schemas(), component_schemas(): the registries as plain data, one place.
 │   ├── build.py                # The read of a source table (BP-S8a): read_table (the ingestion, the full read check, the completion of the ids), read_plain, id_report,
 │   │                           # duplicate_ids_of; the caller hands in the file and its shown name (SourceFile) and a locate for the other tables; ReadMemo.
-│   │                           # The parts of tier 1 and tier 2 (BP-S8b): ingredient_parts, join_parts (JoinParts), tier2_parts, schemas_of; the store into a folder
+│   │                           # The parts of tier 1, tier 2 and tier 3 (BP-S8b, BP-S8c): ingredient_parts, join_parts (JoinParts), tier2_parts, tier3_parts, tier3_frames, schemas_of; the store into a folder
 │   │                           # the caller names: tier1/2/3_path_for, stored_stem, TIER1/2/3_KEY_META, store_table; the failure explanations: explain_table_failure,
-│   │                           # explain_join_failure, explain_tier2_failure; inputs_changed_during_build_notice. The keys and the cache stay the caller's.
+│   │                           # explain_join_failure, explain_tier2_failure, explain_tier3_failure; inputs_changed_during_build_notice; the draw: draw_plot (returns the checked figure), draw_plot_proof (HOME's opening). The keys and the cache stay the caller's.
 │   ├── engines.py              # The choice of the engine: REGISTRY, data_entry, plot_entry, PlotEngines (D-0219, D-0247).
 │   ├── gate.py                 # HOME's gate, shared with BLUEPRINT (BP-S9, D-1137): the verdict on a recipe (validate_data_analysis_recipe, checker_problems, checker_advices, engine_load_problems) and the check of its data (check_data through a TableReader). HOME's rule of the stored names (name_check) and HOME's reader of the tables are handed in: app/shared imports nothing of app.modules.
 │   ├── failure_kind.py         # failure_kind(), RECIPE_FAULT_TYPES: a fault of the recipe or its data, or of the machine.
@@ -196,7 +196,7 @@ def define_server(input, output, session, *,
 | The static Shiny HTML shell / CSS | `app/src/ui.py` |
 | Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |
-| Tier 1/Tier 2 parts (the engine and the steps of a tier, the assembler of a join), the store of a built table into a named folder, the naming of the stored tables, the plain error of a failed tier-1 or tier-2 build | `app/shared/build.py` (BP-S8b; HOME and BLUEPRINT share it) |
+| Tier 1, Tier 2 and Tier 3 parts (the engine and the steps of a tier, the assembler of a join, the step-by-step run of a tier 3), the store of a built table into a named folder, the naming of the stored tables, the plain error of a failed build, the draw of a plot | `app/shared/build.py` (BP-S8b, BP-S8c; HOME and BLUEPRINT share it) |
 | When HOME builds or serves a stored table (its keys, its cache, the audit copies, the tier 3) | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
 | The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels, the read of a source table and the build of tier 1 and tier 2 (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
 | The verdict on a recipe (HOME's gate) and the check of its data, shared by HOME and BLUEPRINT | `app/shared/gate.py`; HOME's reader of the tables: `app/modules/home_data_check.py`; HOME's sentences about it and the contact: `app/modules/data_analysis_recipe_validator.py` |

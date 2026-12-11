@@ -48,8 +48,8 @@ ALLOWED = {
 # `author_steps` (which would skip the audit steps), lowers the count of the right helper and fails; a new legitimate call raises it and the number is changed on purpose.
 # The behaviour of the readers that are not the engine is proved in `test_audit_readers_see_audit_steps.py`.
 MUST_USE_THE_HELPER = {
-    "app/modules/orchestrator.py": {"tier2_steps": 2, "tier3_steps": 2, "tier_steps": 0},   # the build: the tier 2 (its store check) and the tier 3 of a plot; the tier-1 reader is app/shared/build.py's (BP-S8b)
-    "app/shared/build.py": {"tier2_steps": 1, "tier_steps": 2},   # BP-S8b: `tier2_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
+    "app/modules/orchestrator.py": {"tier2_steps": 2, "tier3_steps": 1, "tier_steps": 0},   # the build: the tier 2 (its store check) and the plot_read_error_text of a plot; the readers of tier 1 and tier 3 are app/shared/build.py's (BP-S8b, BP-S8c)
+    "app/shared/build.py": {"tier2_steps": 1, "tier3_steps": 1, "tier_steps": 2},   # BP-S8b, BP-S8c: `tier2_parts`, `tier3_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
     "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},
     "app/modules/engine_record.py": {"step_list": 2},
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
