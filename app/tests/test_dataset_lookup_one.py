@@ -253,7 +253,7 @@ def test_materialize_tier1_of_an_imported_recipe_holds_the_import_rows(tmp_path)
 def test_the_validator_checks_the_import_file_not_the_exporters_original(tmp_path):
     """The data check of an imported recipe reads the import's own copy: one value differs from the original
     that is still on the machine, and the problem found proves WHICH file was read."""
-    from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe_data
+    from app.modules.home_data_check import validate_data_analysis_recipe_data
     original = _tsv(tmp_path / "exporter_machine" / "T.tsv", "ok")
     (tmp_path / "raw").mkdir()
     imports = tmp_path / "user" / "_imports"

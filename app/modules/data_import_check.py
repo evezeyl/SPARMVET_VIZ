@@ -25,8 +25,8 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no 
 from __future__ import annotations
 
 # @deps
-# provides: function:table_kind (W5: the format of a table, from source.type), function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
+# provides: constant:TEST_LAB_WAY_OUT (TL3), function:table_kind (W5: the format of a table, from source.type), function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
+# consumes: libs/utils/src/utils/errors.py (NotUtf8Error: the refusal of a file that is not UTF-8, found by its type; TL3), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
@@ -41,7 +41,7 @@ from typing import Any, Callable, Iterable
 from app.modules import session_data
 from app.shared.build import tier1_path_for
 from ingestion.ingestor import ingest_file
-from utils.errors import SPARMVET_Error
+from utils.errors import NotUtf8Error, SPARMVET_Error
 from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids
 from app.modules import metadata_update
 from app.modules import session_register
@@ -54,6 +54,10 @@ SEPARATOR = " — "
 # the way out is written for the person who uploads (the ingestion's own text is written for the author of the recipe).
 HEADERS_WAY_OUT = ("Correct the column headers of the file so that they are spelled exactly as the expected file headers above "
                    "(upper and lower case count), then upload it again.")
+
+# PROVISIONAL wording (TL3, D-1190; Eve reads it in TL-W): where the deployment offers TEST_LAB, the way out of a file that is not UTF-8 says that TEST_LAB converts it. The panel
+# is told by its caller whether TEST_LAB is offered (the flag `test_lab_enabled`): this module and the libraries it calls do not know the flags.
+TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again."
 
 _COMMA = {".csv": "a comma-separated file"}
 _EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
@@ -149,9 +153,12 @@ def _format_refusal(name: str, kind: str) -> str | None:
                 "Upload a tab-separated file (.tsv).")
 
 
-def _reason(exc: BaseException) -> str:
+def _reason(exc: BaseException, test_lab_offered: bool = False) -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
-    For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`)."""
+    For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
+    A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
+    if test_lab_offered and isinstance(exc, NotUtf8Error):
+        return str(exc) + SEPARATOR + TEST_LAB_WAY_OUT
     evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
     if isinstance(evidence, dict) and "missing" in evidence:
         return str(exc) + SEPARATOR + HEADERS_WAY_OUT
@@ -185,14 +192,15 @@ def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any, path: Path | Non
     return _say(problem, way_out[:1].upper() + way_out[1:])
 
 
-def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate]) -> list[Verdict]:
+def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], test_lab_offered: bool = False) -> list[Verdict]:
     """Check every candidate before anything is written; one Verdict per candidate, in the same order.
 
     A candidate is accepted when (1) it is assigned to a dataset of the recipe, (2) it has the format of the file the dataset is usually read from, (3) no
     other candidate of the same Apply is assigned to that dataset or to another table that reads the same file, (4) the ingestion reads all of it for that
     dataset (`ingest_file`: the exact `original_name` headers, the declared types, every row), and (5) every other table of the recipe that reads the same
     file reads it too. Any recipe and any deployment: a recipe imported from a bundle and a deployment that finds its data by table name take an upload
-    too (D-0746), because nothing of theirs is written."""
+    too (D-0746), because nothing of theirs is written. `test_lab_offered` (the flag `test_lab_enabled` of the deployment, read by the caller) only adds TEST_LAB to the
+    way out of a file that is not UTF-8 (TL3, D-1190)."""
     candidates = list(candidates)
     try:
         schemas = orchestrator.dataset_schemas(recipe_id)
@@ -205,7 +213,7 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
     except SPARMVET_Error as exc:
         return [Verdict(c.name, c.ds_id, c.tmp_path, "", _reason(exc)) for c in candidates]
     update = _metadata_update_context(orchestrator, recipe_id, candidates, schemas, sharing)
-    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update) for c in candidates]
+    return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered) for c in candidates]
 
 
 @dataclass(frozen=True)
@@ -277,7 +285,7 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
 
 
 def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, assigned: Counter, sharing: dict[str, tuple[str, ...]],
-               update: _UpdateContext | None = None) -> Verdict:
+               update: _UpdateContext | None = None, test_lab_offered: bool = False) -> Verdict:
     def refused(error: str, kind: str = "") -> Verdict:
         return Verdict(c.name, c.ds_id, c.tmp_path, kind, error)
 
@@ -306,7 +314,7 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
     try:
         read = ingest_file(c.tmp_path, c.ds_id, schema, kind=kind, file_name=c.name)
     except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
-        return refused(_reason(exc), kind)
+        return refused(_reason(exc, test_lab_offered), kind)
     repeated = _repeated_metadata_ids(c.ds_id, schema, read, c.tmp_path)
     if repeated:
         return refused(repeated, kind)
@@ -366,7 +374,8 @@ def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:
     return kept
 
 
-def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], intake_dir: Path, verdicts: list[Verdict] | None = None) -> ImportOutcome:
+def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], intake_dir: Path, verdicts: list[Verdict] | None = None,
+                 test_lab_offered: bool = False) -> ImportOutcome:
     """One Apply of the Data Import panel: check every file, keep them all in the view's intake folder only if every one is accepted, and make this view read them (W4a:
     HOME's sync then copies them into the session's own folder, `SessionManager.ensure_register`, and the view reads the session's copies).
 
@@ -377,7 +386,7 @@ def apply_import(orchestrator: Any, recipe_id: str, candidates: Iterable[Candida
     `verdicts` (S8): the verdicts of a check the caller already made on these very candidates (the handler checks first, to tell the user what an Apply of other main data
     does before anything is kept); without it the check is made here. Either way nothing is kept unless every file passed."""
     if verdicts is None:
-        verdicts = check_candidates(orchestrator, recipe_id, candidates)
+        verdicts = check_candidates(orchestrator, recipe_id, candidates, test_lab_offered)
     if not all(v.ok for v in verdicts):
         return ImportOutcome(verdicts)
     try:

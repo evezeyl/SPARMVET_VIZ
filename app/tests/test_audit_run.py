@@ -441,7 +441,7 @@ def test_the_engine_refuses_an_audit_steps_list_in_a_recipe_that_is_not_an_audit
 
 def test_a_recipe_file_with_an_audit_steps_list_is_refused_by_the_load_gate_and_by_the_engine(world):
     """Two lines of defence: the checker (profile run, HOME's gate) and the engine's own reading when it builds from the file."""
-    from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+    from app.shared.gate import validate_data_analysis_recipe
     from utils.errors import DataAnalysisRecipeError
     before = world.original_files()
     world.write_recipe(**{"data_schemas/A/tier1/audit_steps": [{**KEEP_S1, "id": ID1, AUDIT_COMMENT: "x"}]})

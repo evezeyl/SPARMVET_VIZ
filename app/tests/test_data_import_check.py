@@ -503,7 +503,7 @@ MESSY = [
 
 @pytest.mark.parametrize("label,ds_id,content", MESSY, ids=[d[0] for d in MESSY])
 def test_a_damaged_file_is_an_ingestion_error_with_a_tip_on_every_read_and_a_refused_file_in_the_data_check(tmp_path, label, ds_id, content):
-    from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data
+    from app.modules.home_data_check import check_data_analysis_recipe_data
     w = World(tmp_path)
     w.w.write_text("id\nw1\n")          # the other tables are good: only the damaged file is refused
     {"T": w.t, "W": w.w}[ds_id].write_bytes(content)

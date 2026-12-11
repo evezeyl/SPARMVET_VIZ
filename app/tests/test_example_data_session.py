@@ -40,7 +40,8 @@ from app.modules import recipe_copy as rc
 from app.modules import session_data
 from app.modules import session_register as sr
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.data_analysis_recipe_validator import NO_SESSION_FILE_WORDS, check_data_analysis_recipe_data, data_status_of, find_data_analysis_recipes
+from app.modules.data_analysis_recipe_validator import NO_SESSION_FILE_WORDS, data_status_of, find_data_analysis_recipes
+from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import schemas_of
 from utils.errors import IngestionError

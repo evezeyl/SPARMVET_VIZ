@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from app.modules.data_analysis_recipe_validator import checker_advices, validate_data_analysis_recipe
+from app.shared.gate import checker_advices, validate_data_analysis_recipe
 from app.src.bootloader import Bootloader
 from app.tests.test_data_analysis_recipe_load_gate import _deployment, clean_launch_env  # noqa: F401
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
@@ -74,13 +74,13 @@ def test_no_shipped_recipe_gets_a_join_advice():
 # -- the display: the pure functions, and the screens that call them ------------------------------
 
 def test_home_advice_entries_are_sorted_and_skip_empty():
-    from app.modules.data_analysis_recipe_validator import home_advice_entries
+    from app.shared.gate import home_advice_entries
     assert home_advice_entries({"b": ["x"], "a": ["y", "z"], "c": []}) == [("a", ["y", "z"]), ("b", ["x"])]
     assert home_advice_entries({}) == []
 
 
 def test_validate_advice_entries_keep_heading_and_one_sentence_of_text_and_tip():
-    from app.modules.data_analysis_recipe_validator import validate_advice_entries
+    from app.shared.gate import validate_advice_entries
     rows = validate_advice_entries([{"location": "joins.AA", "problem": "p", "tip": "t"},
                                     {"location": "q", "problem": "p2", "tip": None}])
     assert rows == [("Advice: joins.AA", "p. Fix: t"), ("Advice: q", "p2")]
@@ -104,7 +104,7 @@ def test_blueprint_validate_renders_the_advice_entries():
 
 def test_st12_the_order_advice_is_one_of_the_advices_shown_to_the_author_and_never_refuses(tmp_path):
     """DECIDED 4 (Eve, 2026-11-15): a position step after a step that does not fix the row order is advised, not refused."""
-    from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES
+    from app.shared.gate import SHOWN_ADVICES
     assert "ST13" in SHOWN_ADVICES
     path = _recipe_with_float_key(tmp_path)
     assert all(not a.problem.startswith("[ST13]") for a in checker_advices(path))

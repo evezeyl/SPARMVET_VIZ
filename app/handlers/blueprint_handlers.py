@@ -24,7 +24,7 @@ from __future__ import annotations
 # provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — three merged checks: validate_data_analysis_recipe (real engine load path, issue #53) + audit_data_analysis_recipe_coherence.py subprocess (static shape) + validate_data_analysis_recipe_data (data vs contract))
 # provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
 # consumes: app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
-# consumes: app/modules/data_analysis_recipe_validator.py (validate_data_analysis_recipe, validate_data_analysis_recipe_data — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking; uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
+# consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/modules/home_data_check.py (validate_data_analysis_recipe_data), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
 # consumes: app/modules/validate_runner.py (run_structure_check, could_not_run_result, StructureCheckError — the child process of Validate uses sys.executable, D-0050)
 # consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
 # consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
@@ -82,17 +82,10 @@ from app.modules.orchestrator_helpers import blueprint_is_open
 from app.modules.blueprint_plot_view import plot_view
 from app.modules.blueprint_tier_refusal import other_tier_refusal
 from app.modules.plot_defaults_form import form_values, merged_plot_defaults, theme_choices
-from app.modules.data_analysis_recipe_validator import (
-    find_data_analysis_recipes,
-    validate_data_analysis_recipe,
-    checker_advices,
-    validate_advice_entries,
-    uploaded_recipe_report,
-    load_uploaded_recipe,
-    load_config_or_problems,
-    validate_data_analysis_recipe_data,
-    fragment_tiers,
-)
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes, uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems, fragment_tiers
+from app.shared.gate import validate_data_analysis_recipe, checker_advices, validate_advice_entries
+from app.modules.name_budget import name_problem
+from app.modules.home_data_check import validate_data_analysis_recipe_data
 from utils.table_keys import load_error_text
 from blueprint_arch.join_designer import (
     check_join_keys, compute_key_match, build_join_step, parse_join_step, JOIN_HOW_OPTIONS,
@@ -2860,7 +2853,7 @@ def define_server(input, output, session, *,
 
         # Check 1 — the real engine load path (ADR-092, ADR-094, LEGACY-FLAT-WRANGLING-1, ...).
         try:
-            recipe_rule_problems = validate_data_analysis_recipe(path)
+            recipe_rule_problems = validate_data_analysis_recipe(path, name_check=name_problem)
         except Exception as e:
             recipe_rule_problems = []
             ui.notification_show(f"Recipe-rules check could not run: {e}", type="warning", duration=8)

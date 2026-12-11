@@ -17,7 +17,7 @@ import yaml
 
 import transformer.actions  # noqa: F401  (registers the actions)
 import viz_factory  # noqa: F401  (registers the plot components)
-from app.modules.data_analysis_recipe_validator import _graph_of
+from app.shared.gate import graph_of as _graph_of
 from app.shared.catalogues import checker_catalogs
 from app.tests.test_every_recipe_follows_the_spec import GALLERY_RECIPES, RECIPE_FILES, ROOT
 from utils import recipe_check

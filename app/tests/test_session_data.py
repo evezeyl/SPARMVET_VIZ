@@ -271,7 +271,7 @@ def test_the_same_bytes_give_the_same_key_whether_they_are_read_from_a_copy_or_f
 
 
 def test_the_data_check_of_a_view_follows_its_mapping(tmp_path):
-    from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data
+    from app.modules.home_data_check import check_data_analysis_recipe_data
     from app.tests.test_data_import_check import T_OWN, World
     w = World(tmp_path)
     assert not w.w.exists()                                    # the file of W is missing: the recipe waits for an upload

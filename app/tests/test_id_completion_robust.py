@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data
+from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.id_check_run import run_id_checks
 from app.modules.plan_composer import compose_plan_book
 from app.tests.test_id_completion_in_the_app import DEMO, PIPELINES, ROOT, quiet, world

@@ -20,7 +20,8 @@ import pytest
 
 matplotlib.use("Agg")
 
-from app.modules.data_analysis_recipe_validator import rejected_recipe_text, validate_data_analysis_recipe
+from app.modules.data_analysis_recipe_validator import rejected_recipe_text
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 from utils.errors import VisualizationError
 from viz_factory.viz_factory import VizFactory

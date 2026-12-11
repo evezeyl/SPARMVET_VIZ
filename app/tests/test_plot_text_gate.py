@@ -8,7 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_plot_text_gate.py 
 """
 import pytest
 
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 
 CODE = "__import__('os').getcwd()"

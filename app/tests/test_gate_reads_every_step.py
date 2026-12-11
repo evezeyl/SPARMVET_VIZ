@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from app.modules import data_analysis_recipe_validator as validator
-from app.modules.data_analysis_recipe_validator import (
-    count_steps_written, engine_load_problems, unread_steps_problem, validate_data_analysis_recipe_data)
+from app.shared import gate as validator      # the gate: the verdict and the data check moved to app/shared/gate.py (BP-S9)
+from app.shared.gate import count_steps_written, engine_load_problems, unread_steps_problem
+from app.modules.home_data_check import validate_data_analysis_recipe_data
 from transformer.data_wrangler import DataWrangler
 from utils.recipe_factory import minimal_recipe
 
@@ -134,4 +134,4 @@ def test_the_validator_uses_the_one_reader_of_the_engine():
     assert orchestrator.ingredient_parts is build.ingredient_parts
     assert "wrangler.tier_steps(schema" in inspect.getsource(build.ingredient_parts)
     assert REGISTRY["python-polars"].wrangler is DataWrangler
-    assert "DataWrangler.tier_steps" in inspect.getsource(validator.check_data_analysis_recipe_data)
+    assert "DataWrangler.tier_steps" in inspect.getsource(validator.check_data)

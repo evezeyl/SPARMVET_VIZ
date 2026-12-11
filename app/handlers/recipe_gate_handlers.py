@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 from shiny import reactive, render, ui
 
-from app.modules.data_analysis_recipe_validator import home_advice_entries
+from app.shared.gate import home_advice_entries
 from app.shared.notices import make_notifier
 from app.modules.pipeline_data import PIPELINE_REFUSED, refusal_text as _pipeline_refusal_text      # noqa: F401 - W6: a refused handoff of a pipeline's data; PIPELINE_REFUSED is read by its tests
 

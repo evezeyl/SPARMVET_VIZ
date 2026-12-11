@@ -396,7 +396,7 @@ def define_data_import_server(input, output, session, *,
         # own file is never written (D-0720).
         # read BEFORE the copies are made: only a recipe that was waiting for its files is opened again after the upload (a metadata update of an open recipe is not a new run)
         was_waiting = not view_data_status(bootloader, orchestrator, data_analysis_recipe_id).usable
-        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, orchestrator.intake_dir, verdicts)
+        outcome = apply_import(orchestrator, data_analysis_recipe_id, candidates, orchestrator.intake_dir, verdicts, bootloader.is_enabled("test_lab_enabled"))
         verdicts = outcome.verdicts
         updated = [dict(entry, ds_id=v.ds_id, error=v.error) for entry, v in zip(pending, verdicts)]
 
@@ -456,7 +456,7 @@ def define_data_import_server(input, output, session, *,
 
         data_analysis_recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
         candidates = _candidates_of(pending)
-        verdicts = check_candidates(orchestrator, data_analysis_recipe_id, candidates)
+        verdicts = check_candidates(orchestrator, data_analysis_recipe_id, candidates, bootloader.is_enabled("test_lab_enabled"))
         if all(v.ok for v in verdicts):
             # S8: other main data is another session: the user is told before anything is kept, and says yes or no. A file that fails the check never gets here (it writes nothing, as before).
             impact = _impact_of(data_analysis_recipe_id, verdicts)

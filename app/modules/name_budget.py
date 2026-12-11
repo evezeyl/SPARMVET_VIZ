@@ -3,20 +3,20 @@
 The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (Tier 2: `...__T2.parquet`, the Result data of a plot with steps of its own: `...__T3_<plot id>.parquet`) in the folders
 `tables`, `audit_tables` and `audit_trial/<token>` of its own folder below the user data folder. Windows stops a full path at 259 characters, and `utils.path_length.USER_DATA_RELATIVE_BUDGET`
 is the longest path, counted below the user data folder, that the app may write. A recipe whose ids would make one of these paths longer fails at the first write with "No such file or
-directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `data_analysis_recipe_validator`).
+directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `app/shared/gate.py` calls it through `name_check`, which HOME's callers hand in).
 
 The recipe is measured WITH the suffix of its audit recipe (`<id>_audit`, D-1126), so that the audit recipe the export writes can also be opened; an audit recipe itself (`info.audit_of`) is measured as it is.
 On EVERY system (D-1120): the same recipe behaves the same everywhere, and the recipe maker on Linux or Mac finds out at once, not when a Windows colleague opens it. The user data folder
 itself is judged at the start by `release/launch.py`.
 
-Pure: no Shiny. Consumed by: app/modules/data_analysis_recipe_validator.py (the gate), app/tests/test_name_budget.py.
+Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
 """
 from __future__ import annotations
 
 # @deps
 # provides: function:name_problem, function:longest_paths
-# consumed_by: app/modules/data_analysis_recipe_validator.py, app/tests/test_name_budget.py
+# consumed_by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
 # consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps

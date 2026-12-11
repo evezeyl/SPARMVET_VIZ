@@ -15,7 +15,8 @@ import pytest
 
 matplotlib.use("Agg")
 
-from app.modules.data_analysis_recipe_validator import uploaded_recipe_report, validate_data_analysis_recipe
+from app.modules.data_analysis_recipe_validator import uploaded_recipe_report
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 from utils.errors import VisualizationError
 from utils.fix_text import fix_label
