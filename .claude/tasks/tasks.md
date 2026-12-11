@@ -15,6 +15,7 @@ Source: `tmpAI/reports/deferred_review_2026-12-10.md` (revision 2, section F). D
 4. Records of 2026-12-11 (D-1207, D-1209): both tasks below.
 
 - [ ] **RELEASE-CGMLST-EXAMPLE-DATA** `[sonnet/low]` (D-1207, 2026-12-11; replaces D-1077 in part). At the next release: ship the invented cgMLST example data files (D-1203) and `cgmlst_hamming.data.yaml` in the release; update `release/profile.toml` and `app/tests/test_portable_release.py`. Waits for the next release; until then the release ships cgMLST without data. The recipe text stays as written.
+- [ ] **RECIPE-COPY-FALLBACK-CLEANUP** `[sonnet/low]`: `app/modules/recipe_copy.py:261` keeps one fallback folder per process in /tmp (`_FALLBACK_ROOT`), never removed; a small /tmp leak when `intake_dir` is None or not writable (D-1249).
 - [x] **ISSUE-81-AUDITS-RECIPE-CHECK** `[sonnet/medium]` DONE 9dd5d9a8 (merge, 2026-12-11; D-1209, D-1222). Make the scheduled audits run the recipe check; BLUEPRINT's Validate uses only the shared gate and the coherence script is removed (D-1222). Issue #81 closed 2026-12-11.
 - [x] **BROWSER-REDS-2026-12-11** `[sonnet/high]` DONE 3044039f (merge task/browser-reds, 2026-12-11). The 9 browser files red in the full run of dev 9f277564 fixed: one app bug (one result line per "Confirm and add" click); 8 tests brought to D-1058 and D-1203.
 
