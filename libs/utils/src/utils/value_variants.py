@@ -25,7 +25,7 @@ is empty (nothing but invisible characters and spaces) is not grouped, as a miss
 
 # @deps
 # provides: function:variant_groups, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:HOME_KINDS, constant:RULES_VERSION
-# consumed_by: (none yet: slice TL2 wires it to utils.id_completion, slice TL5a to test_lab.cleaning)
+# consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/tests/test_value_variants.py (slice TL2 wires it to utils.id_completion)
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1), .claude/knowledge/decision_ledger.md (D-1161)
 # @end_deps
 """
@@ -96,6 +96,12 @@ def _is_invisible_control(ch: str) -> bool:
 
 def _form_key(value: str) -> str:
     """One-letter Unicode form (NFC), no format characters (Cf) and no control characters (5.8), Unicode spaces as a plain space, ends trimmed with HOME's set."""
+    if value.isascii() and value.isprintable():       # TL5a: the common case, and the same result as the loop below (an ASCII printable value has no control, format or Unicode-space character)
+        return value.strip(STRIP_SET)
+    return _form_key_slow(value)
+
+
+def _form_key_slow(value: str) -> str:
     text = unicodedata.normalize("NFC", value)
     text = "".join("" if (unicodedata.category(c) == "Cf" or _is_invisible_control(c)) else (" " if unicodedata.category(c) == "Zs" else c) for c in text)
     return text.strip(STRIP_SET)
@@ -143,18 +149,24 @@ def _affix_groups(values: Sequence[str]) -> List[Tuple[str, ...]]:
     member is no group.
     """
     keyed = sorted({(_dash_key(v), v) for v in values if _form_key(v)})
-    keys = sorted({k for k, _ in keyed})
+    keys = {k for k, _ in keyed}
 
-    def continues(longer: str, shorter: str) -> bool:
-        return longer != shorter and any(longer.startswith(shorter + s) for s in _SEPARATORS)
+    def parents(key: str) -> List[str]:
+        """The other keys that `key` continues after a separator: every prefix of `key` that ends before a separator and is itself a key (found by looking up
+        each prefix, so the cost is the length of the key, not the number of keys)."""
+        return [key[:i] for i in range(1, len(key)) if key[i] in _SEPARATORS and key[:i] in keys]
 
-    roots = [k for k in keys if k and not any(continues(k, other) for other in keys if other)]
-    out: List[Tuple[str, ...]] = []
-    for root in roots:
-        members = sorted({v for k, v in keyed if k == root or continues(k, root)})
-        if len(members) > 1:
-            out.append(tuple(members))
-    return out
+    parent_of = {k: parents(k) for k in keys if k}
+    roots = sorted(k for k in parent_of if not parent_of[k])
+    root_set = set(roots)
+    members_of: Dict[str, set] = {r: set() for r in roots}
+    for k, v in keyed:          # one pass: a value joins the group of its own key (a root) and of every root it continues
+        if k in root_set:
+            members_of[k].add(v)
+        for parent in parent_of.get(k, ()):
+            if parent in root_set:
+                members_of[parent].add(v)
+    return [tuple(sorted(members_of[r])) for r in roots if len(members_of[r]) > 1]
 
 
 def variant_groups(where: Mapping[str, Iterable[Place]], kinds: Sequence[str] = KINDS) -> List[Group]:
