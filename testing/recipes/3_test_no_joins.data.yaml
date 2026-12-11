@@ -1,6 +1,6 @@
 # Example data of the data analysis template 3_test_no_joins (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: 3_test_no_joins
 tables:
   MLST:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv

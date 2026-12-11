@@ -1,34 +1,34 @@
 # Example data of the data analysis template 1_test_data_ST22_dummy (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: 1_test_data_ST22_dummy
 tables:
   Summary:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
   Summary_quality:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
   Quality_metrics:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_Quality_metrics_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_Quality_metrics_20260307_105756.tsv
   FastP:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv
   Quast:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv
   Bracken:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv
   ResFinder:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv
   PlasmidFinder:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv
   MLST:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv
   VirulenceFinder:
-    path: ./testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv
   QA_year_types:
-    path: ./testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
   QA_aggregated_no_key:
-    path: ./testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
   metadata_schema:
-    path: ./testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
+    path: ../data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv
   APEC_STEC_virulence_genes:
-    path: ./testing/data/1_test_data_ST22_dummy/Virulence_genes_APEC/Virulence_genes_APEC.tsv
+    path: ../data/1_test_data_ST22_dummy/Virulence_genes_APEC/Virulence_genes_APEC.tsv
   AMR_phenotype_reference:
-    path: ./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv
+    path: ../../config/references/amr_phenotypes/test_amr_categories_phenotype.tsv

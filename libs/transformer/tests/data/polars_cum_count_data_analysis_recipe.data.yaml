@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_cum_count (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_cum_count
 tables:
   polars_cum_count:
-    path: libs/transformer/tests/data/polars_cum_count_test.tsv
+    path: polars_cum_count_test.tsv

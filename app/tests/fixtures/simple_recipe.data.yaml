@@ -1,8 +1,8 @@
 # Example data of the data analysis template simple_recipe (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: simple_recipe
 tables:
   primary_data:
-    path: ./testing/data/tiny/A.tsv
+    path: ../../../testing/data/tiny/A.tsv
   metadata_schema:
-    path: ./testing/data/tiny/A.tsv
+    path: ../../../testing/data/tiny/A.tsv

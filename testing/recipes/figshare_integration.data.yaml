@@ -1,10 +1,10 @@
 # Example data of the data analysis template figshare_integration (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: figshare_integration
 tables:
   fg_phenotypes:
-    path: ./libs/transformer/tests/data/fg_phenotypes.tsv
+    path: ../../libs/transformer/tests/data/fg_phenotypes.tsv
   fg_genotypes:
-    path: ./libs/transformer/tests/data/fg_genotypes.tsv
+    path: ../../libs/transformer/tests/data/fg_genotypes.tsv
   metadata_schema:
-    path: ./libs/transformer/tests/data/fg_metadata.tsv
+    path: ../../libs/transformer/tests/data/fg_metadata.tsv

@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_any_horizontal (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_any_horizontal
 tables:
   polars_any_horizontal:
-    path: libs/transformer/tests/data/polars_any_horizontal_test.tsv
+    path: polars_any_horizontal_test.tsv
