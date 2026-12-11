@@ -1,6 +1,19 @@
 # Handoff: active state (last update 2026-12-10)
 
-## OPEN STATE 2026-12-10 evening (read this first; newest)
+## OPEN STATE 2026-12-11 morning, RESTART (read this first; newest)
+
+- **Merged into `dev` today:** BP-S12c (429b3a25), restore-log (14c6f67f), test-gaps (d2917d5b). Records commits: e5215ec8, c1f81d47, D-1200 (ledger), and the processed answers D-1201 to D-1203. `dev` head d2917d5b is 172 commits ahead of origin/dev, never pushed: Eve pushes.
+- **Parked branches (agents stopped; nothing lost; each needs the step named):**
+  1. `task/bp-s16a`, worktree `.claude/worktrees/bp-s16a`, head 69a6c041 (dev merged in, clean). Built: the instructions of BLUEPRINT's Claude helper. Builder report: `tmpAI/reports/bp-s16a_builder.md`. NEXT: a reviewer (the review was stopped before its verdict). The length limit 24,000 is PROVISIONAL and waits for FOR_EVE/QUESTIONS.md item 148.
+  2. `task/cgmlst-example`, worktree `.claude/worktrees/cgmlst-example`, commit 9d00be41: invented cgMLST example data (D-1203), `assets/scripts/cgmlst_synthetic_data.py`, `testing/recipes/cgmlst_hamming.data.yaml`, golden entries for baseline.json, join_identity.json and gate_baseline.json. UNCOMMITTED in the worktree: edits to `app/tests/test_cgmlst_upload_start_browser.py`, `app/tests/test_cgmlst_walk_browser.py` and `testing/recipes/cgmlst_hamming.yaml` (the description now says the example data is invented). The builder was running the two cgMLST browser tests; two tests were FAILING when it was stopped. Likely cause: HOME now asks "Replace it or continue" because the recipe has example data (W4b). NEXT: a builder (sonnet/medium) continues in the same worktree: rerun the two browser files under SPARMVET_APP_FEATURES=qa, one process at a time; adapt a test only where it assumed no example data and say exactly what changed; do not change HOME's behaviour; commit; then a reviewer reviews.
+  3. `task/variants-nfc`, worktree `.claude/worktrees/variants-nfc`, commit 25b137e8: D-1201 (capitals grouped with lower() after NFC; RULES_VERSION 3). libs/utils and libs/test_lab passed (4153). NEXT: a reviewer (the review was stopped before its verdict).
+- **Open questions for Eve:** FOR_EVE/QUESTIONS.md items 144 (rewritten with a use case) and 148.
+- **Next work after these:** BP-FIELDS-PROPOSE-ONLY-EMPTY (D-1200); ANON-PERSONAL-COLUMNS (D-1202); BP-S12a, BP-S14, BP-S15a, BP-S13 and BP-S16 from the BLUEPRINT build block in tasks.md; small tasks: DEMO-VETINST-TEARDOWN, QUARTO-TIMEOUT-UNDER-LOAD (seen again today: Quarto export tests time out at load 15 or more and pass alone), BP-S12C-DEPLOY-TEST, TL5B-DESIGN-NOTES.
+- **Waiting for Eve:** TL9 and TL7 (TL-W), TL2 (item 144), BP-D1 (StarUML), BP-S17 (texts).
+- **Findings to keep:** deleting a table's entity-id field in BLUEPRINT is refused by HOME's structure check (E07, J10); the data check alone does not catch it. The old BLUEPRINT chat panel never loads its instructions file (`blueprint_handlers.py:1870`, a wrong argument); it is replaced at BP-S21. The TL3 hint "Test Lab converts it to UTF-8" is untrue until TL9.
+- The block "2026-12-10 evening" below is older; where it says "Running" for task/dev-browser-reds and task/bp-s2, it is superseded by this block.
+
+## OPEN STATE 2026-12-10 evening (superseded by the block above)
 
 - **Done, merged into `dev`, not pushed (Eve pushes):** a23b0281 (encoding refusal names the encoding; id fixes); 09c51540 (a second app process keeps the intake folder of a running view); d104e27f (BP-S10 `utils.recipe_edit`); 28bb4d9b (BP-S1 import boundary test); 1839ca98 and f825bafd (ledger allowlist for the D-1161 relation fix, D-1191); c3df38f1 (D-1184 to D-1190); f35ddb99 and f05a3986 (TEST_LAB design revision 3 and its review fixes).
 - **Running:** `task/dev-browser-reds` (test fixes for browser tests broken by the W4a/W5 decisions, in review); `task/bp-s2` (moves `lineage_view` to `utils.lineage_layout`, in review). Reviewers first; merge only with Eve's OK.

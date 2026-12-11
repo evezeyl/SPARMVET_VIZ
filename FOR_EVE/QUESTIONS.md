@@ -48,42 +48,15 @@ No open question in this section today.
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. Item 145 is answered (D-1200). Open numbered question: item 148 (length limit of the Claude helper's instructions). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+About the BLUEPRINT user space. Items 145 and 148 are answered (D-1200, D-1204). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
 
 Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BLUEPRINT decisions of 2026-12-10 (see the answered index). Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
-
-**148. Length limit of the instructions sent to the Claude helper for one place of a recipe (BLUEPRINT).** The design proposes at most 20,000 characters. The largest real case is 21,299 characters (about 5,300 tokens): a plot of the demo with 6 tier-3 steps and 5 layers. The build sets the test limit at 24,000 for now (PROVISIONAL).
-- (a) Keep a limit of 24,000. Pro: nothing about the place is left out. Con: a little more text per request.
-- (b) Keep 20,000, and decide what a long place leaves out (for example the parameter help of the layers). Pro: shorter. Con: the helper may miss what it needs.
-- (c) No fixed limit; a test only warns above a size.
-- Recommendation: a. The cost is small and the helper sees the whole place.
-- Blocks: task BP-S16a (merged when reviewed; only the number of the limit waits).
 
 ## 6. TEST_LAB
 
 The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/design.md` (its revision 3 is task TESTLAB-DESIGN-REV3 in `tasks.md`). The questions of its section 16 (design Q1 to Q7) were items 128 to 134: answered 2026-12-10, D-1184 to D-1190 (see the answered index).
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
-
-**144. HOME's warning about ids that look the same: one line or two when the same ids are caught twice.**
-
-What it is about: only HOME's warning (TL2, not built). HOME never cleans: it only says which values look the same. Cleaning, with the user's decisions, is TEST_LAB's job, and TEST_LAB has its own screen. This question does not change TEST_LAB.
-
-The use case. A metadata file has a column sample_id. Row 3 holds "S1". Row 7 holds "S1" followed by an invisible zero-width space, copied from Excel. Row 9 holds "s1" in lower case. To a person all three are the same sample, so the joins will not match them.
-
-The app has two separate checks:
-- (1) "differs only by an invisible character" finds rows 3 and 7;
-- (2) "differs only by capitals" finds rows 3, 7 and 9, because it ignores the invisible character too.
-
-A "group" is one such set of values that one check says look the same. Here group 2 holds all of group 1.
-
-What HOME would show:
-- (a) two lines: "These ids differ only by an invisible character: S1, S1[invisible]." and "These ids differ only by capitals: S1, S1[invisible], s1.";
-- (b) one line, the larger group, naming why each value differs: "These ids look the same: S1, S1 (has an invisible character), s1 (lower case).".
-
-Recommendation: b. One line for one set of values, and each reason is still shown.
-
-Waits for it: TL2.
 
 ## 7. Other (records, documents, process)
 
@@ -115,6 +88,8 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 148: no fixed length limit for the Claude helper's instructions for one place; a test only warns above a size (the helper is mostly used step by step): D-1204.
+- 144: HOME's warning about look-alike ids shows one line per kind of detection (invisible character, capitals), even when one group holds the other: D-1205.
 - 147: invented example data for the cgMLST recipe, made by a fixed-seed script from the structure of the real data; any recipe without example data is reported as not covered: D-1203.
 - 146: anonymising several files: the mapping keeps the personal columns of every file, joined on the id; the user chooses which columns in which file; originals untouched, anonymised files saved separately: D-1202.
 - 143: capitals are grouped with lower() after NFC, not casefold; ß/ss and ﬁ/fi are not grouped: D-1201.
@@ -233,6 +208,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 ## Counts
 
 2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
+2026-12-11 (scribe, items 144 and 148 answered as D-1205 and D-1204; removed from sections 5 and 6). Open: none (0).
 2026-12-11 (scribe, item 145 answered as D-1200; new item 148 in section 5 BLUEPRINT): open 143, 144, 146, 147, 148 (5).
 2026-12-11 (scribe): new item 147 in section 7 Other (cgMLST golden baseline has no example data). Open: 143, 144, 145, 146, 147 (5).
 2026-12-11 night (scribe): new item 146 in section 6 TEST_LAB. Open: 143, 144, 145, 146 (4).

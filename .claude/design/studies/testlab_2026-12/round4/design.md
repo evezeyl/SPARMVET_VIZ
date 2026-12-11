@@ -245,7 +245,7 @@ The kinds, strongest first (`utils.value_variants`; levels as in the round-3 pro
 | Kind | Strength | Example | Note |
 |---|---|---|---|
 | invisible or Unicode form | strong | `S010<U+200B>` / `S010` (when the fix of 5.8 was unticked); `A<U+030A>7` / `Å7` | HOME warns on it (D-1178) |
-| capitals | strong | `S010` / `s010` | HOME warns on it (D-1178); Unicode case folding (`Ø` and `ø`, `Æ` and `æ` fold together, verified) |
+| capitals | strong | `S010` / `s010` | HOME warns on it (D-1178); lower case after NFC (not case folding: `ß`/`ss` and `ﬁ`/`fi` are not capitals, D-1201) (`Ø` and `ø`, `Æ` and `æ` are grouped together by `lower()`, verified) |
 | dash look-alike | medium | `S–009` / `S-009` | |
 | separator kind | medium | `S_009` / `S-009` / `S.009` | |
 | separator missing | weak | `S-009` / `S009` | also joins `S1-2` and `S12` (verified) |

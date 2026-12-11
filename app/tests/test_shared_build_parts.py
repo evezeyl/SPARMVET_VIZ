@@ -172,6 +172,22 @@ def test_a_table_whose_inputs_changed_while_it_was_built_is_returned_and_not_sto
     assert not path.exists()
 
 
+def test_without_a_still_valid_check_the_table_is_always_stored_with_its_key(tmp_path):
+    """`still_valid=None` (the default of `store_table`, as BLUEPRINT's shared tier 3 uses it): no staleness check is asked, the table is stored under its key.
+    With a check that says True it is the same; the check is asked once, when the file is complete and not yet renamed into place (STALE-KEY-STORE-1)."""
+    lf = pl.LazyFrame({"a": [1, 2]})
+    none_path = tier3_path_for(tmp_path, "r", "t", "p")
+    stored = store_table(lf, none_path, TIER3_KEY_META, "k")
+    assert none_path.exists() and stored.collect()["a"].to_list() == [1, 2]
+    assert read_anchor_if_key(none_path, TIER3_KEY_META, "k") is not None and read_anchor_if_key(none_path, TIER3_KEY_META, "other") is None
+
+    calls = []
+    true_path = tier3_path_for(tmp_path, "r", "t", "q")
+    store_table(lf, true_path, TIER3_KEY_META, "k", still_valid=lambda: calls.append(true_path.exists()) or True)
+    assert calls == [False], "asked once, before the file is in place"
+    assert true_path.exists() and read_anchor_if_key(true_path, TIER3_KEY_META, "k") is not None
+
+
 def test_a_name_that_holds_the_separator_is_refused_never_changed(tmp_path):
     with pytest.raises(ValueError, match="cannot be used to name a stored table"):
         tier1_path_for(tmp_path, "a@b", "t")

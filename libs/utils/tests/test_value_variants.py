@@ -448,5 +448,12 @@ def test_tab_lf_cr_are_kept_inside_a_value(ch):
     assert variant_groups({"S1": [("a", 1)], f"S{ch}1": [("b", 2)]}, kinds=(vv.INVISIBLE_OR_FORM,)) == []
 
 
-def test_rules_version_is_2():
-    assert RULES_VERSION == 2
+def test_rules_version_is_3():
+    assert RULES_VERSION == 3
+
+
+def test_capitals_rule_uses_lower_not_casefold_d1201():
+    # D-1201: sharp s and ligatures are not capitals
+    for a, b in [("Straße", "STRASSE"), ("ﬁle", "FILE")]:
+        assert variant_groups({a: [("a", 1)], b: [("b", 2)]}, kinds=(vv.CAPITALS,)) == []
+    assert len(variant_groups({"S1": [("a", 1)], "s1": [("b", 2)]}, kinds=(vv.CAPITALS,))) == 1

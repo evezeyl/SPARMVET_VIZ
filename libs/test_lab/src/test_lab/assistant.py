@@ -37,8 +37,8 @@ line break; the `.xls` choice "I will save it as .xlsx and add it again" is not 
 `changes.tsv` has a third value "reader" (an Excel cell written as text by the reader of TL4) and a column `column_number`; a row of another width is written as it
 is; the words of the messages and of `report.txt` (read by the owner in TL-W).
 
-Open questions, not decided here (`FOR_EVE/QUESTIONS.md`): 143 (casefold, in `utils.value_variants`), 144 (overlapping groups: both are items here; deciding one
-changes the values of the other, which then is a new item or is gone) and 146 (the anonymiser).
+Open questions, not decided here (`FOR_EVE/QUESTIONS.md`): overlapping groups (question 144; D-1205 decides only HOME's warning: both are items here; deciding one
+changes the values of the other, which then is a new item or is gone) and 146 (the anonymiser). The capitals kind uses lower() after NFC (D-1201, answer to 143).
 
 Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected copy.
 """
