@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./scripts/run_audits.sh sunday       # @deps + cross-lib (23:00 Sun)
-#   ./scripts/run_audits.sh wednesday    # data analysis recipe integrity + coherence (22:00 Wed)
+#   ./scripts/run_audits.sh wednesday    # recipe check over every recipe (22:00 Wed)
 #   ./scripts/run_audits.sh thursday     # phase order + changelog + template flags (21:00 Thu)
 #   ./scripts/run_audits.sh friday       # task drift (20:00 Fri)
 #   ./scripts/run_audits.sh all          # run every scheduled audit now
@@ -19,6 +19,8 @@ DATE="$(date +%Y-%m-%d)"
 AUDIT_BRANCH="dev"
 
 cd "${PROJECT_ROOT}"
+# the recipe audit imports the app package, as the tests do
+export PYTHONPATH="${PROJECT_ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
 if [[ ! -x "${PYTHON}" ]]; then
   echo "ERROR: .venv/bin/python not found at ${PYTHON}" >&2
@@ -54,8 +56,7 @@ if [[ "${DAY}" == "sunday" || "${DAY}" == "all" ]]; then
 fi
 
 if [[ "${DAY}" == "wednesday" || "${DAY}" == "all" ]]; then
-  run_audit audit_data_analysis_recipe_integrity.py  audit_data_analysis_recipe
-  run_audit audit_data_analysis_recipe_coherence.py  audit_data_analysis_recipe_coherence
+  run_audit audit_recipe_check.py  audit_recipe_check
 fi
 
 if [[ "${DAY}" == "thursday" || "${DAY}" == "all" ]]; then

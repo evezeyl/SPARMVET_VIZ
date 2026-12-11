@@ -16,7 +16,7 @@ All scripts follow the same interface: `--project-root` (auto-detected) and `--o
 DATE=$(date +%Y-%m-%d)
 .venv/bin/python scripts/audit_cross_lib.py          --output .claude/logs/audits/audit_cross_lib_${DATE}.md
 .venv/bin/python scripts/audit_deps_verify.py        --output .claude/logs/audits/audit_deps_${DATE}.md
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --output .claude/logs/audits/audit_data_analysis_recipe_${DATE}.md
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_${DATE}.md
 .venv/bin/python scripts/audit_task_drift.py         --output .claude/logs/audits/audit_task_drift_${DATE}.md
 .venv/bin/python scripts/audit_app_features_flags.py     --output .claude/logs/audits/audit_templates_${DATE}.md
 .venv/bin/python scripts/audit_phase_order.py        --output .claude/logs/audits/audit_phase_order_${DATE}.md
@@ -103,40 +103,27 @@ See `workspace_standard.md §5-B` for the format for YAML and Markdown files.
 
 ---
 
-### `audit_data_analysis_recipe_integrity.py` — Data analysis recipe Structure Integrity
+### `audit_recipe_check.py` — Recipe check over every recipe
 
-Runs every pipeline data analysis recipe in `testing/recipes/` through `debug_assembler.py`. A data analysis recipe passes if the assembler exits `0`. Assembler scratch artifacts are written to `tmpAI/audit_data_analysis_recipe_integrity/` (agent scratch, not for user review).
+Runs the checks of the app over every recipe that ships: the recipe check, the full validate, the data check (for a recipe with example data) and the set check (a plot id is unique over the recipes shipped together). It covers every recipe folder (`testing/recipes` and its subfolders, the folders the deployments name) and the Gallery examples as the app opens them. The walk and the rules are those of `app/tests/test_every_recipe_follows_the_spec.py`; the script holds no rules of its own.
 
 ```bash
-# Check all data analysis recipes
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py
+# Check every recipe (the repository root must be on PYTHONPATH; run_audits.sh sets it)
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py
 
-# Check a single data analysis recipe
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py \
-    --data-analysis-recipe testing/recipes/my_data_analysis_recipe.yaml
+# Check a single recipe
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --recipe testing/recipes/3_test_no_joins.yaml
 
-# Write report
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py \
-    --output .claude/logs/audits/audit_data_analysis_recipe_2026-05-12.md
+# Write the report
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py \
+    --output .claude/logs/audits/audit_recipe_check_2026-12-11.md
 ```
 
-**What it catches:**
+**Exit codes:** `0` when every recipe passes, `1` when at least one check fails.
 
-- YAML syntax errors
-- A data analysis recipe the assembler cannot load: a missing required key (for example `input_fields` or `tier1`) or a key of an older shape (`wrangling`, `output_fields`), which the data analysis recipe check refuses with the new form
-- Broken `!include` paths
-- Undefined `@register_action` names in wrangling steps
-- A column that a join publishes in its last `polars_select` step but that the earlier steps did not produce
-- Join key dtype mismatches
+**The report** lists each recipe with its checks, errors and advices. A recipe that exists to be refused (a planned fault of the retest, declared in the `EXPECTED_REFUSALS.yml` of its folder) is listed as `EXPECTED REFUSAL` and is no failure; one that stops being refused, or is refused for another reason, fails like any other.
 
-**Fix guidance** for common assembler errors:
-
-| Error | Cause | Fix |
-|---|---|---|
-| `ColumnNotFoundError` | Step references a column before it is created | Check step ordering relative to the join that creates the column |
-| "The join key types differ" (build stops) | Join keys have different declared types; nothing is cast automatically | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table |
-| `FileNotFoundError` | Source file not found | Check the path listed for the table in the example-data file `<recipe id>.data.yaml` (a recipe holds no data path) |
-| Column missing from TSV output | Column not in the join's last `polars_select` step | Add it to the `exprs` of that step |
+**Not scheduled any more:** `audit_data_analysis_recipe_coherence.py` (a static shape check) is no longer part of the scheduled audits, because the recipe check covers it with the rules of the app. The file stays only because BLUEPRINT's Validate runs it; whether to remove it is waiting for the owner's decision.
 
 ---
 
@@ -364,8 +351,8 @@ If you are adding a new domain library, wrangling action, data analysis recipe, 
 | Change | Recommended audits |
 |---|---|
 | New `libs/<name>/` | `audit_cross_lib.py`, `audit_deps_verify.py` |
-| New `@register_action` | `audit_deps_verify.py`, `audit_data_analysis_recipe_integrity.py` |
-| New pipeline data analysis recipe | `audit_data_analysis_recipe_integrity.py` |
+| New `@register_action` | `audit_deps_verify.py`, `audit_recipe_check.py` |
+| New pipeline data analysis recipe | `audit_recipe_check.py` |
 | New / modified app features file | `audit_app_features_flags.py` |
 | New phase in the roadmap | `audit_phase_order.py` |
 | Closing a major phase | `audit_changelog_sync.py` |
@@ -393,7 +380,7 @@ These scripts back the cloud-hosted audit routines managed at [claude.ai/code/ro
 |---|---|---|
 | `audit_deps_verify.py` | Weekly | Sundays 23:00 |
 | `audit_cross_lib.py` | Weekly | Sundays 23:00 |
-| `audit_data_analysis_recipe_integrity.py` | Weekly | Wednesdays 22:00 |
+| `audit_recipe_check.py` | Weekly | Wednesdays 22:00 |
 | `audit_task_drift.py` | Weekly | Fridays 20:00 |
 | `audit_app_features_flags.py` | Weekly | Thursdays 21:00 |
 | `audit_phase_order.py` | Weekly | Thursdays 21:00 |

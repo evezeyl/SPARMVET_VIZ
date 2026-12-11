@@ -19,7 +19,7 @@
 |---------|-----------|----------|--------|----------|----------|---|---|
 | @deps block verification | Weekly | Sundays 23:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-11 | — | Local (systemd) |
 | ADR-011 cross-lib violation scan | Weekly | Sundays 23:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-11 | — | Local (systemd) |
-| Data analysis recipe structure integrity | Weekly | Wednesdays 22:00 | `[x] Active` | 2026-05-20 ❌ (false positive — DATA-ANALYSIS-RECIPE-INCLUDE-1: !include unsupported by debug_assembler) | 2026-05-27 | — | Local (systemd) |
+| Recipe check over every recipe (`check_recipe`, validate, data check, set check; replaces the assembler audit, issue #81) | Weekly | Wednesdays 22:00 | `[x] Active` | not run yet (the first run is the one of 2026-12-11 on `task/issue81`: PASS, 2 expected refusals) | next Wednesday | — | Local (systemd, paused) |
 | Task-to-code drift check | Weekly | Fridays 20:00 | `[x] Active` | 2026-05-09 ✅ | 2026-05-16 | — | Local (systemd) |
 | App features file consistency | On-demand | Manual trigger | `[x] Active` | 2026-05-09 ✅ | — | — | Local (manual) |
 | Phase ordering audit | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
@@ -31,7 +31,7 @@
 | Library test coverage | On-demand | Manual trigger (or pre-release) | `[x] Active` | 2026-05-09 ❌ | LIB-TESTS-BLUEPRINT-1, LIB-TESTS-VIZ-TIMEOUT-1 | 2026-05-09 | Local (manual) |
 | Package dependency health | On-demand | Manual trigger (or monthly) | `[x] Active` | 2026-05-09 ⚠️ | plotnine PATCH upgrade pending | 2026-05-09 | Local (manual) |
 | Parity mandate coverage | On-demand | Manual trigger (or after lib update) | `[x] Active` | 2026-05-09 ✅ | Fixed 2 stale → exclusions | 2026-05-09 | Local (manual) |
-| Data analysis recipe coherence | Weekly | Wednesdays 22:00 | `[x] Active` | 2026-05-20 ✅ (6/6 PASS) | 2026-05-27 | — | Local (systemd) |
+| Data analysis recipe coherence (static shape check) | Not scheduled | Used by BLUEPRINT Validate (`app/modules/validate_runner.py`) | `[~] Not scheduled` | superseded as an audit by the recipe check above (issue #81) | — | — | App (runtime) |
 | Palette registry validity | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
 | **Semantic doc sync** (Agent §17) | On-demand | Manual trigger | `[x] Active` | 2026-05-21 ⚠️ — 4 STALE (generate_branch_plan sig, group_plot_manager returns, get_registered_tools return, Blueprint panel table). 3 fixed this session; DOC-BLUEPRINT-PANELS-1 deferred. | — | — | Agent (on-demand) |
 | **ADR behavioral compliance** (Agent §18) | On-demand | Manual trigger | `[x] Active` | 2026-11-06 ❌ then fixed the same day: ADR-045 render write in wrangle_studio.py (ADR-045-PLOTERR-1, guarded now by app/tests/test_render_purity.py); server.py 287 lines (ADR-045-SERVER-SIZE-1, dead code removed, 237 lines). ADR-053, ADR-011, ADR-071 PASS. | — | — | Agent (on-demand) |
@@ -231,29 +231,17 @@ Once manual test passes:
 
 ---
 
-### 3. Data analysis recipe Structure Integrity Check
+### 3. Recipe Check over Every Recipe
 
-- **Purpose:** Run all data analysis recipes in `testing/recipes/` through the assembler + gallery validator to detect structural errors before they surface at runtime.
+- **Purpose:** Run the check of the app over every recipe that ships and fail when one breaks a rule. It replaces the assembler audit (`audit_data_analysis_recipe_integrity.py`, removed; it ran only `testing/recipes/*.yaml` through the assembler and knew none of the new rules). Issue #81.
 - **Frequency:** Weekly
-- **Schedule:** Wednesdays 22:00 local time (cron: `0 22 * * 3`)
-- **Command:** `.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --output tmp/audit_data_analysis_recipes_$(date +%Y-%m-%d).md`
-- **Output:** `.claude/logs/audits/audit_data_analysis_recipes_YYYY-MM-DD.md`
-- **Violations checked:**
-  - Data analysis recipe file format (valid YAML)
-  - Missing required keys (for example `input_fields`, `tier1`) and keys of an older shape (`wrangling`, `output_fields`)
-  - Broken `!include` references (file not found)
-  - Undefined actions in wrangling steps (not in `@register_action` registry)
-  - Undefined plot components (not in `@register_plot_component` registry)
-  - Join key type mismatches (assembly `action: join` between mismatched column types)
-  - `final_contract` whitelist mismatch (column declared but not produced)
+- **Schedule:** Wednesdays 22:00 local time (cron: `0 22 * * 3`; the timers are paused, see `schedule_commands.md`)
+- **Command:** `PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_$(date +%Y-%m-%d).md` (`./scripts/run_audits.sh wednesday` sets PYTHONPATH). `--recipe <file>` checks one file. Exit 1 when anything fails.
+- **Output:** `.claude/logs/audits/audit_recipe_check_YYYY-MM-DD.md`: each recipe with its checks, errors and advices; a planned fault (an entry of `EXPECTED_REFUSALS.yml`) is listed as "EXPECTED REFUSAL" and is no failure; one that stops being refused, or is refused for another reason, fails.
+- **What it runs (the walk of `app/tests/test_every_recipe_follows_the_spec.py`, imported, not copied):** for every recipe file of every recipe folder (`testing/recipes` and its subfolders, the folders the deployments name): the recipe check (`check_recipe`), the full validate, the data check (recipes with example data); empty or unreadable YAML files; the Gallery examples as the app opens them; the set check (plot ids unique) per deployment folder, over all folders shipped together and over the Gallery.
 - **Owner:** Agent (scheduled)
-- **Status:** `[x] Active` (first run: 2026-05-09 — ✅ PASS, 6/6 data analysis recipes)
-- **Next Run:** 2026-05-14
-
-**Implementation notes:**
-- Call `debug_assembler.py` on each data analysis recipe
-- Call `debug_gallery.py` on each data analysis recipe
-- Collect errors into a summary report
+- **Status:** `[x] Active`
+- **Test:** `app/tests/test_audit_recipe_check.py` (a copy of a recipe with `data_engine` removed makes the audit fail).
 
 ---
 
@@ -442,6 +430,8 @@ Once manual test passes:
 ---
 
 ### 13. Data analysis recipe Coherence
+
+> **Not scheduled any more (issue #81).** The recipe check (routine 3) covers what this static audit checked (unregistered actions and components, join keys, input columns against the data file) with the rules of the app. The script `scripts/audit_data_analysis_recipe_coherence.py` stays only because BLUEPRINT's Validate runs it as a child process (`app/modules/validate_runner.py`); it is no part of `run_audits.sh`. Removing it needs a change of that BLUEPRINT path first (open, see the report of issue #81).
 
 - **Purpose:** Static validation of all data analysis recipes in `testing/recipes/` without running the assembler. Checks four things: (1) TSV source column headers match `input_fields` slugs; (2) all wrangling `action:` names are registered; (3) all `layers: name:` values in plot specs are registered; (4) join `'on':` keys are valid (catches the YAML boolean trap: bare `on:` key). Uses `audit_exclusions.yaml` for known false positives (e.g. assembly-derived join keys not in `input_fields`).
 - **Frequency:** Weekly (Wednesdays 22:00) — same slot as Routine 3 (Data analysis recipe Structure Integrity).
