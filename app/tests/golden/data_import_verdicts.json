@@ -1,0 +1,2464 @@
+{
+ "fixture:broken_parquet#0|test_lab=False": {
+  "error": "The file 'W.parquet' cannot be read in full: parquet: File out of specification: The file must end with PAR1. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:broken_parquet#0|test_lab=True": {
+  "error": "The file 'W.parquet' cannot be read in full: parquet: File out of specification: The file must end with PAR1. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:cp1252#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:cp1252#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:crlf#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:crlf#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:csv_name#0|test_lab=False": {
+  "error": "'T.csv' is a comma-separated file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:csv_name#0|test_lab=True": {
+  "error": "'T.csv' is a comma-separated file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:decimal_in_int#0|test_lab=False": {
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:decimal_in_int#0|test_lab=True": {
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value '2023.0', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:empty#0|test_lab=False": {
+  "error": "The file 'T.tsv' is empty: it has no header line and no rows. — Upload a tab-separated file with a header line and the data rows.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:empty#0|test_lab=True": {
+  "error": "The file 'T.tsv' is empty: it has no header line and no rows. — Upload a tab-separated file with a header line and the data rows.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:extra_column#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:extra_column#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:good#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:good#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:header_only#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:header_only#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:latin1_bytes#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:latin1_bytes#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:long_row#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:long_row#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_final_newline#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_final_newline#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_suffix#0|test_lab=False": {
+  "error": "'T' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv). — Upload a tab-separated file (.tsv).",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_suffix#0|test_lab=True": {
+  "error": "'T' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv). — Upload a tab-separated file (.tsv).",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_table#0|test_lab=False": {
+  "error": "No dataset selected. — Choose the dataset this file replaces.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:no_table#0|test_lab=True": {
+  "error": "No dataset selected. — Choose the dataset this file replaces.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:nul_byte#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:nul_byte#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:one_bad_one_good#0|test_lab=False": {
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:one_bad_one_good#0|test_lab=True": {
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:one_bad_one_good#1|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:one_bad_one_good#1|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:open_quote#0|test_lab=False": {
+  "error": "The file 'T.tsv' cannot be read in full: CSV malformed: expected 0 rows, actual 1 rows, in chunk starting at row_offset 0, length 23. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:open_quote#0|test_lab=True": {
+  "error": "The file 'T.tsv' cannot be read in full: CSV malformed: expected 0 rows, actual 1 rows, in chunk starting at row_offset 0, length 23. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_for_parquet_table#0|test_lab=False": {
+  "error": "",
+  "kind": "parquet",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_for_parquet_table#0|test_lab=True": {
+  "error": "",
+  "kind": "parquet",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_name#0|test_lab=False": {
+  "error": "'T.parquet' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_name#0|test_lab=True": {
+  "error": "'T.parquet' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_wrong_column#0|test_lab=False": {
+  "error": "Column(s) ['id'] declared in input_fields for 'W' not found in the source file (expected file headers: ['id']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:parquet_wrong_column#0|test_lab=True": {
+  "error": "Column(s) ['id'] declared in input_fields for 'W' not found in the source file (expected file headers: ['id']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_decimal#0|test_lab=False": {
+  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_decimal#0|test_lab=True": {
+  "error": "This file is also the data file of the table 'S', and 'S' cannot read it: Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_two_files#0|test_lab=False": {
+  "error": "The datasets 'S', 'U' read the same data file now (files of the same content), and more than one of the files of this Apply is assigned to them. — Upload one file for them: they share one data file.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_two_files#0|test_lab=True": {
+  "error": "The datasets 'S', 'U' read the same data file now (files of the same content), and more than one of the files of this Apply is assigned to them. — Upload one file for them: they share one data file.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_two_files#1|test_lab=False": {
+  "error": "The datasets 'S', 'U' read the same data file now (files of the same content), and more than one of the files of this Apply is assigned to them. — Upload one file for them: they share one data file.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_two_files#1|test_lab=True": {
+  "error": "The datasets 'S', 'U' read the same data file now (files of the same content), and more than one of the files of this Apply is assigned to them. — Upload one file for them: they share one data file.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_via_s#0|test_lab=False": {
+  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_via_s#0|test_lab=True": {
+  "error": "Data schema 'S': values that do not fit the declared type. The column 'value' is declared as Int64. The data holds the values '1.5', '2.5', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:shared_whole#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "S"
+  ],
+  "warnings": []
+ },
+ "fixture:shared_whole#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "S"
+  ],
+  "warnings": []
+ },
+ "fixture:short_row#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') has a row with fewer fields than the header: line 3 has 2 field(s), the header has 3. — Check that every row has as many tab-separated fields as the header line (an empty value still needs its tab), and that no tab was lost in that row. The app does not fill a short row in for you.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:short_row#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') has a row with fewer fields than the header: line 3 has 2 field(s), the header has 3. — Check that every row has as many tab-separated fields as the header line (an empty value still needs its tab), and that no tab was lost in that row. The app does not fill a short row in for you.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:slugs#0|test_lab=False": {
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:slugs#0|test_lab=True": {
+  "error": "Column(s) ['country', 'sample_id', 'year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Country', 'Sample ID', 'Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:text_in_int#0|test_lab=False": {
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:text_in_int#0|test_lab=True": {
+  "error": "Data schema 'T': values that do not fit the declared type. The column 'year' is declared as Int64. The data holds the value 'abc', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'year' really has (Float64 for decimals, String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:tsv_for_parquet_table#0|test_lab=False": {
+  "error": "This dataset is read from a Parquet file; 'W.tsv' is not, and Data Import does not convert files. — Upload a Parquet file for this dataset.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:tsv_for_parquet_table#0|test_lab=True": {
+  "error": "This dataset is read from a Parquet file; 'W.tsv' is not, and Data Import does not convert files. — Upload a Parquet file for this dataset.",
+  "kind": "parquet",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_for_one_table#0|test_lab=False": {
+  "error": "More than one of the files is assigned to the dataset 'T'. — Assign each dataset one file.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_for_one_table#0|test_lab=True": {
+  "error": "More than one of the files is assigned to the dataset 'T'. — Assign each dataset one file.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_for_one_table#1|test_lab=False": {
+  "error": "More than one of the files is assigned to the dataset 'T'. — Assign each dataset one file.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_for_one_table#1|test_lab=True": {
+  "error": "More than one of the files is assigned to the dataset 'T'. — Assign each dataset one file.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_tables_at_once#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_tables_at_once#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_tables_at_once#1|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:two_tables_at_once#1|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:txt_name#0|test_lab=False": {
+  "error": "'T.txt' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv). — Upload a tab-separated file (.tsv).",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:txt_name#0|test_lab=True": {
+  "error": "'T.txt' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv). — Upload a tab-separated file (.tsv).",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_decimal_ok#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_decimal_ok#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_good#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_good#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_text_in_float#0|test_lab=False": {
+  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:u_text_in_float#0|test_lab=True": {
+  "error": "Data schema 'U': values that do not fit the declared type. The column 'value' is declared as Float64. The data holds the value 'x', which cannot be read as that type. — Suggestion: correct the data, or declare the type that column 'value' really has (String if it is text). Suggestion: list the word in null_values if it means missing.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:unknown_table#0|test_lab=False": {
+  "error": "The data analysis recipe 'tiny' has no dataset 'Nope'. — Choose one of the datasets of the recipe.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:unknown_table#0|test_lab=True": {
+  "error": "The data analysis recipe 'tiny' has no dataset 'Nope'. — Choose one of the datasets of the recipe.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:upper_suffix#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:upper_suffix#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16_bom#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16_bom#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16be_nobom#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16be_nobom#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16le_nobom#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf16le_nobom#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf32_bom#0|test_lab=False": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf32_bom#0|test_lab=True": {
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf8_bom#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:utf8_bom#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:w_short#0|test_lab=False": {
+  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:w_short#0|test_lab=True": {
+  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:w_text#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:w_text#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:wrong_header#0|test_lab=False": {
+  "error": "Column(s) ['year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:wrong_header#0|test_lab=True": {
+  "error": "Column(s) ['year'] declared in input_fields for 'T' not found in the source file (expected file headers: ['Year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:xls_name#0|test_lab=False": {
+  "error": "'T.xls' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:xls_name#0|test_lab=True": {
+  "error": "'T.xls' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:xlsx_name#0|test_lab=False": {
+  "error": "'T.xlsx' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "fixture:xlsx_name#0|test_lab=True": {
+  "error": "'T.xlsx' is an Excel file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files. — Convert it to a tab-separated file (.tsv) first, then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:area_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:area_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_grouped:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_grouped:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_horizontal:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_horizontal:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bar_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:beeswarm_sina:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:beeswarm_sina:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:boxplot_faceted:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:boxplot_faceted:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:boxplot_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:boxplot_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bubble:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:bubble:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:connected_scatter:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:connected_scatter:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:density_2d_bin:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:density_2d_bin:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:density_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:density_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:dumbbell:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:dumbbell:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:ecdf:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:ecdf:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:error_bar:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:error_bar:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:freqpoly:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:freqpoly:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:heatmap_correlation:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:heatmap_correlation:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:histogram_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:histogram_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:jitter_strip:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:jitter_strip:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:line_grouped:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:line_grouped:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:line_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:line_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:lollipop_advanced:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:lollipop_advanced:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:point_faceted:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:point_faceted:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:point_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:point_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:proportion_bar:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:proportion_bar:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:qq_plot:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:qq_plot:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:ridgeline_advanced:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:ridgeline_advanced:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:scatter_smooth:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:scatter_smooth:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:stacked_area:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:stacked_area:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:stacked_bar:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:stacked_bar:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:step_chart:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:step_chart:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:tile_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:tile_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_boxplot:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_boxplot:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_faceted:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_faceted:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_simple:example#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "gallery:violin_simple:example#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=False:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=False:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:B#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:B#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=False:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=False:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=False:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:B#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:B#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:clean:strip=True:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's2'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=False:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=False:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:B#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:B#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=False:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=False:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=False:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:B#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:B#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:header_only:strip=True:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's1'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=False:A#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=False:A#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:A#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:A#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:B#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:B#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=False:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=False:A#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=False:A#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:A#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:A#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:B#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:B#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:identical:strip=True:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 2 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 4 (identical rows); 's2' on lines 3, 5 (the rows differ in: year). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=False:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=False:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:B#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:B#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=False:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=False:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=False:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:B#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:B#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:missing_id:strip=True:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 4, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=False:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=False:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:A#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:A#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "B",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:B#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:B#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "A",
+   "metadata_schema"
+  ],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=False:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file 'meta.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: ' s1 '. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=False:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=False:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=False:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=False:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:A#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:A#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:B#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:B#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:metadata_schema#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "metadata:spaces:strip=True:twin=True:metadata_schema#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 3 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:AMR_phenotype_reference:test_amr_categories_phenotype.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:AMR_phenotype_reference:test_amr_categories_phenotype.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:APEC_STEC_virulence_genes:Virulence_genes_APEC.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:APEC_STEC_virulence_genes:Virulence_genes_APEC.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Bracken:test_data_Bracken_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Bracken:test_data_Bracken_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:FastP:test_data_FastP_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:FastP:test_data_FastP_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:MLST:test_data_MLST_results_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:MLST:test_data_MLST_results_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:PlasmidFinder:test_data_PlasmidFinder_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:PlasmidFinder:test_data_PlasmidFinder_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:QA_aggregated_no_key:test_metadata_20260307_105756.tsv#0|test_lab=False": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:QA_aggregated_no_key:test_metadata_20260307_105756.tsv#0|test_lab=True": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:QA_year_types:test_metadata_20260307_105756.tsv#0|test_lab=False": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:QA_year_types:test_metadata_20260307_105756.tsv#0|test_lab=True": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Quality_metrics:test_data_Quality_metrics_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Quality_metrics:test_data_Quality_metrics_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Quast:test_data_Quast_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Quast:test_data_Quast_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:ResFinder:test_data_ResFinder_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:ResFinder:test_data_ResFinder_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Summary:test_data_Summary_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "Summary_quality"
+  ],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Summary:test_data_Summary_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "Summary_quality"
+  ],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Summary_quality:test_data_Summary_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "Summary"
+  ],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:Summary_quality:test_data_Summary_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [
+   "Summary"
+  ],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:VirulenceFinder:test_data_VIGAS_VirulenceFinder_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:VirulenceFinder:test_data_VIGAS_VirulenceFinder_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:metadata_schema:test_metadata_20260307_105756.tsv#0|test_lab=False": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:1_test_data_ST22_dummy.yaml:metadata_schema:test_metadata_20260307_105756.tsv#0|test_lab=True": {
+  "error": "This identical metadata is already uploaded and in use: 'test_metadata_20260307_105756.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:3_test_no_joins.yaml:MLST:test_data_MLST_results_20260307_105756.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:3_test_no_joins.yaml:MLST:test_data_MLST_results_20260307_105756.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:fg_genotypes:fg_genotypes.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:fg_genotypes:fg_genotypes.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:fg_phenotypes:fg_phenotypes.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:fg_phenotypes:fg_phenotypes.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:metadata_schema:fg_metadata.tsv#0|test_lab=False": {
+  "error": "This identical metadata is already uploaded and in use: 'fg_metadata.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:figshare_integration.yaml:metadata_schema:fg_metadata.tsv#0|test_lab=True": {
+  "error": "This identical metadata is already uploaded and in use: 'fg_metadata.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_bad_select_column.yaml:Genes:genes.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_bad_select_column.yaml:Genes:genes.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_broken_header.yaml:Genes:genes_renamed_header.tsv#0|test_lab=False": {
+  "error": "Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_broken_header.yaml:Genes:genes_renamed_header.tsv#0|test_lab=True": {
+  "error": "Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_tier2.yaml:Samples:samples.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_tier2.yaml:Samples:samples.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_top_n_other.yaml:Variants:variants.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:retest/retest_top_n_other.yaml:Variants:variants.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:stress_test_master.yaml:Stress_Source:STRESS_data.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:stress_test_master.yaml:Stress_Source:STRESS_data.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:adds_information#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:adds_information#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:data_as_metadata#0|test_lab=False": {
+  "error": "Column(s) ['value'] declared in input_fields for 'A' not found in the source file (expected file headers: ['value']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:data_as_metadata#0|test_lab=True": {
+  "error": "Column(s) ['value'] declared in input_fields for 'A' not found in the source file (expected file headers: ['value']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:identical#0|test_lab=False": {
+  "error": "This identical metadata is already uploaded and in use: 'meta_v2.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:identical#0|test_lab=True": {
+  "error": "This identical metadata is already uploaded and in use: 'meta_v2.tsv' has exactly the same content as the metadata the session reads now. — Nothing was changed. Upload a metadata file whose content differs to update it.",
+  "kind": "",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:leaving_id#0|test_lab=False": {
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:leaving_id#0|test_lab=True": {
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) of the earlier metadata are missing from it and are in no data table of the session: 's4'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_id#0|test_lab=False": {
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_id#0|test_lab=True": {
+  "error": "The metadata file 'meta_v2.tsv' would change the set of ids of this session; 1 id(s) in its column 'sample_id' are not ids of this session: 's9'. The ids of a session are those of its data tables and of its earlier metadata, and a metadata update keeps them. — A metadata update may add or correct information about the ids of the session, not add or remove ids. Correct the file (remove the new ids, put back the missing ones) and upload it again. The data of other samples is another session: upload its data tables.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_main_data#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_main_data#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_main_data#1|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:new_main_data#1|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:not_described#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": [
+   "The metadata 'meta_v2.tsv' does not describe 1 id(s) of the data of this session: 's3'. The app adds a line for each of them, marked 'missing in original table'. This metadata is NOT complete; you can upload a complete file again."
+  ]
+ },
+ "update:not_described#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": [
+   "The metadata 'meta_v2.tsv' does not describe 1 id(s) of the data of this session: 's3'. The app adds a line for each of them, marked 'missing in original table'. This metadata is NOT complete; you can upload a complete file again."
+  ]
+ },
+ "update:repeat#0|test_lab=False": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:repeat#0|test_lab=True": {
+  "error": "The metadata file has 1 id(s) that appear more than once in the column 'sample_id' (the header is line 1): 's1' on lines 2, 6 (identical rows). — An id must appear once in the metadata: for identical rows delete all but one; for rows that differ merge them or decide which value holds. Repeats that are real (time points, isolates, runs, several sources) belong in a data table with its own id, not in the metadata. Your file is not changed: correct it and upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:text_year#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:text_year#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "update:wrong_header#0|test_lab=False": {
+  "error": "Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ },
+ "update:wrong_header#0|test_lab=True": {
+  "error": "Column(s) ['year'] declared in input_fields for 'metadata_schema' not found in the source file (expected file headers: ['year']). — Correct the column headers of the file so that they are spelled exactly as the expected file headers above (upper and lower case count), then upload it again.",
+  "kind": "tsv",
+  "ok": false,
+  "shared": [],
+  "warnings": []
+ }
+}
