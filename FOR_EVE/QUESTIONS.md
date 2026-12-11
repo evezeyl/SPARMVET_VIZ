@@ -85,6 +85,20 @@ Items 149 and 150 are answered (D-1209, D-1210; see the answered index).
 **Waits for:** your choice; box 5 of #81 and task ISSUE-81-AUDITS-RECIPE-CHECK. Report: `tmpAI/reports/issue81_review.md`.
 Eve (2026-12-11): leans to B, one mechanism; BLUEPRINT may use app/shared and libs/utils (D-1136, D-1137); a scout compares the coherence script with the shared checker (tmpAI/reports/coherence_vs_checker_scout.md) before the options are final.
 
+### 153. Batch stacking tool: questions B1-B7 (section 17 of the TEST_LAB round 4 design) (answered 2026-12-11)
+
+**What it is about.** The batch stacking tool (D-1211) stacks the results of several batch runs of one pipeline. Section 17 of `.claude/design/studies/testlab_2026-12/round4/design.md` asked seven questions. Answered in the coordinator chat, 2026-12-11.
+
+- B1, one choice of batch per repeated id, applied to every output type: D-1214.
+- B2, no "keep all batches" option for a repeated id: D-1215.
+- B3, a column `batch` names the batch of each row, on by default; the tool stops if the column already exists: D-1216.
+- B4, different kinds of values across batches: the tool says so and stops (the files are wrong); this replaces "tell only": D-1217.
+- B5, a batch may have no file for an output type, with a tick to confirm and a warning: D-1218.
+- B6, a metadata file per batch may be stacked as an option; the user's own metadata is checked on its own (a guideline): D-1219.
+- B7, the record of the choices of an earlier stacking can be reused in the first version: D-1220.
+
+How the user gives the files of each batch: OPEN, study running (D-1221).
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -105,6 +119,7 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 153: batch stacking tool, questions B1 to B7: B1 D-1214, B2 D-1215, B3 D-1216, B4 D-1217, B5 D-1218, B6 D-1219, B7 D-1220; how the files of each batch are given is open, study running: D-1221.
 - 152: anonymising several files, two files with different personal values for one id: refuse before anything is written and name the id, column, values and files (as built); later the user picks the value per id on the TEST_LAB screen: D-1212.
 - 150: the institute repository's issues #4, #5, #6 are closed as deprecated (closed as not planned, with a comment pointing to the fork; done 2026-12-11): D-1210.
 - 149: GitHub issue #81 stays open until the scheduled audits run the recipe check and its "Done when" boxes are met; then it is closed: D-1209.
@@ -234,6 +249,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe, items B1 to B7 recorded as item 153 and D-1213 to D-1221; ledger total 1221, EVE 1198). Open: 151 (1); the batch files question is open in D-1221, not numbered here.
 2026-12-11 (scribe): new item 151 (section 7 Other, issue #81 last box) and item 152 (section 6 TEST_LAB, anonymise: conflicting personal values). Open: 151, 152 (2).
 2026-12-11 (scribe, items 149 and 150 answered as D-1209 and D-1210; open blocks removed from section 7). Open: none (0). Ledger total 1210 (EVE 1187, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-11 (scribe, item 152 answered as D-1212; item 151 gets Eve's lean to B, still open). Open: 151 (1). Ledger total 1212 (EVE 1189, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
