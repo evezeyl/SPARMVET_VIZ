@@ -1,7 +1,7 @@
 """Golden record of HOME's gate (slice BP-S9).
 
 Records, for every recipe that ships, for every Gallery example (staged as the app opens it), for the retest recipes and for a set of faulty recipes made here
-(each has ONE fault: an id that differs from the file name, an unknown action, a name too long for the path budget, an empty file, a file that is not YAML, a step
+(each has ONE fault, or ONE advice (ST14, a top_k step: the golden must cover the advice path): an id that differs from the file name, an unknown action, a name too long for the path budget, an empty file, a file that is not YAML, a step
 that no tier reads, a missing include, no plots, a data file that is not there, an empty data file), what the gate says: the problems of the recipe checker in three
 profiles, its advices, the engine load, the verdict (with and without HOME's rules), the check of the data (with and without the ids, in a session that holds its
 data only in itself) and the sentences HOME tells for it, and the check of the data alone. A change that must leave the gate as it was (the move of the verdict and of
@@ -102,6 +102,8 @@ class Recorder:
         put("v_id_differs", lambda t: re.sub(r"^id: .*$", "id: another_name", t, count=1, flags=re.M))
         put("v_unknown_action", lambda t: t.replace("tier1: !include '1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml'", "tier1:\n      steps:\n        - action: polars_nope"))
         put("v_long_name_" + "x" * 150, lambda t: t)
+        put("v_advice_st14", lambda t: t.replace("tier1: !include '1_test_data_ST22_dummy/wrangling/MLST_wrangling.yaml'",
+                                                 "tier1:\n      steps:\n        - action: polars_top_k\n          k: 5\n          by: [sample_id]"))      # an ADVICE (ST14), never a problem
         put("v_empty", lambda t: "")
         put("v_not_yaml", lambda t: "a: [unclosed\n  - b")
         put("v_unread_step", lambda t: t + "\nstray_key:\n  - action: polars_head\n    n: 3\n")

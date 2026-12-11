@@ -2868,6 +2868,113 @@
    "validate_data": [],
    "validate_home": []
   },
+  "variant/v_advice_st14": {
+   "checker_advices": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1]",
+     "problem": "[ST14] Warning: polars_top_k keeps at most k rows: exactly k when the table has k rows or more. If several rows have the same value as the k-th row, only some of them fit, and Polars does not promise which ones. A NaN comes first (last if `reverse` is true for that column). Rows with no value fill the k rows when the real values run out.",
+     "recipe": "v_advice_st14.yaml",
+     "table": null,
+     "tip": "Suggestion: to always keep the same rows, add a row number (`polars_with_row_index`) and use it as the last `by` column. Suggestion: to keep every row that ties with the k best, use `polars_rank` (method `min`) and a filter; this can return more than k rows."
+    }
+   ],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_advice_st14.data.yaml is for the template '3_test_no_joins', not 'v_advice_st14' (its recipe_id); no example data is offered..",
+      "recipe": "v_advice_st14.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_advice_st14.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_advice_st14.data.yaml is for the template '3_test_no_joins', not 'v_advice_st14' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_advice_st14.data.yaml is for the template '3_test_no_joins', not 'v_advice_st14' (its recipe_id); no example data is offered..",
+      "recipe": "v_advice_st14.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_advice_st14.data.yaml is for the template '3_test_no_joins', not 'v_advice_st14' (its recipe_id); no example data is offered..",
+     "recipe": "v_advice_st14.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": []
+  },
   "variant/v_data_empty_file": {
    "checker_advices": [],
    "checker_problems_build": [],
