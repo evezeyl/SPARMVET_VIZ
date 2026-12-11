@@ -91,7 +91,7 @@ def test_the_rows_signature_of_the_filter_form_is_equal_across_a_change_of_view_
 
 def test_stored_table_identity_puts_the_plot_key_in_only_when_it_differs_from_the_tables_key(tmp_path):
     import polars as pl
-    from app.modules.orchestrator import TIER1_KEY_META
+    from app.shared.build import TIER1_KEY_META
     t1 = tmp_path / "t.parquet"
     pl.DataFrame({"a": [1]}).write_parquet(t1, metadata={TIER1_KEY_META: "k1"})
     same = stored_table_identity("T3", "t", "r", "vk", t1, 0, plot_key="K2", table_key="K2")

@@ -1,9 +1,9 @@
-# engine: python-polars (runs the tiers through the engine entry, types tables as LazyFrame and catches Polars errors)
+# engine: python-polars (runs the tiers through the shared parts and the engine entry, types tables as LazyFrame and catches Polars errors)
 # @deps
-# provides: method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:id_report (the three checks of the ids, D-0581, D-0590), method:_source_file + method:_locator (HOME's half of every read: the file of a table in this view and its shown name, handed to app/shared/build.py, BP-S8a), attribute:read_memo, function:tier2_parts, function:tier3_parts, function:tier3_frames, class:JoinParts, method:ingredient_parts, method:join_parts (the engine, the steps and the assembler of a tier: read by the build and by the plan of every place), pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (stores the table of a plot with tier-3 steps by its key, D-0343), function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:stored_stem, constant:STORED_SEPARATOR (the one naming of every stored table, `<recipe id>@<table>`, D-0771), constant:TIER3_KEY_META, function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
+# provides: method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:id_report (the three checks of the ids, D-0581, D-0590), method:_source_file + method:locator (HOME's half of every read and build: the file of a table in this view and its shown name, handed to app/shared/build.py, BP-S8a, BP-S8b), attribute:read_memo, function:tier3_parts, function:tier3_frames, pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (HOME's keys, cache and audit copies around the shared parts and store of app/shared/build.py; stores the table of a plot with tier-3 steps by its key, D-0343), function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
-# consumes: app/shared/build.py (read_table, read_plain, table_ids_as_read, id_report, duplicate_ids_of, SourceFile, ReadMemo: the read of a source table, BP-S8a), app/modules/session_data.py (SessionFile: a table of the per-session mapping; user_file_name), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants), libs/utils/src/utils/build_failure.py (the plain error of a build that failed: table, tier, step), libs/ingestion/src/ingestion/ingestor.py (find_dataset_file: the file of a table of an import), libs/utils/src/utils/recipe_tiers.py (collection_body, audit_step_places), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, libs/utils/src/utils/table_keys.py (collection_tier2_key: the one place that makes the tier-2 key; ENGINE_CACHE_VERSION: the mark written into each stored table; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
-# consumed_by: app/modules/plan_composer.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
+# consumes: app/shared/build.py (read_plain, table_ids_as_read, id_report, duplicate_ids_of, SourceFile, ReadMemo: the read of a source table, BP-S8a; ingredient_parts, join_parts, tier2_parts, schemas_of: the parts of tier 1 and tier 2; store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META: the store; explain_table_failure, explain_join_failure, explain_tier2_failure: the plain error of a failed build, BP-S8b), app/modules/session_data.py (SessionFile: a table of the per-session mapping; user_file_name), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants), libs/utils/src/utils/build_failure.py (the plain error of a failed tier 3: plot, step; tiers 1 and 2 through app/shared/build.py), libs/ingestion/src/ingestion/ingestor.py (find_dataset_file: the file of a table of an import), libs/utils/src/utils/recipe_tiers.py (audit_step_places), app/shared/engines.py (data_entry: the engine that runs a tier 3, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, libs/utils/src/utils/table_keys.py (collection_tier2_key: the one place that makes the tier-2 key; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
+# consumed_by: app/modules/plan_composer.py (tier3_parts, tier3_frames, locator, read_memo: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
 import copy
@@ -14,70 +14,20 @@ from typing import Any, Callable
 from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from ingestion.ingestor import find_dataset_file
-from transformer.anchor import read_anchor_if_key, write_anchor
-from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, read_plain, read_table, table_ids_as_read
+from transformer.anchor import read_anchor_if_key
+from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, explain_join_failure, explain_table_failure,
+                              explain_tier2_failure, id_report, ingredient_parts, join_parts, read_plain, schemas_of, store_table, table_ids_as_read,
+                              tier1_path_for, tier2_parts, tier2_path_for, tier3_path_for)
 from app.shared.engines import data_entry
 from app.modules.session_data import SessionFile, user_file_name
 from utils.example_data import example_data_file_of, read_example_data
-from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
-from utils.recipe_tiers import audit_step_places, collection_body, plot_entry
-from utils.table_keys import (CACHE_VERSION_META, DataAnalysisRecipeKeys, ENGINE_CACHE_VERSION, LoadedDataAnalysisRecipe, collection_tier2_key,
+from utils.build_failure import first_failing_step, step_failure_error, table_failure_error
+from utils.recipe_tiers import audit_step_places, plot_entry
+from utils.table_keys import (DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, collection_tier2_key,
                                     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, plot_tier3_key, tier2_engine, tier2_steps, tier3_steps)
-
-# Parquet metadata key holding the Tier 1 key of the table (ADR-089, ADR-101: a key per table).
-TIER1_KEY_META = "sparmvet_tier1_key"
-# Parquet metadata key holding the Tier 2 key of the table (ADR-089 point 6, ADR-101).
-TIER2_KEY_META = "sparmvet_tier2_key"
-# Parquet metadata key holding the Tier 3 key of the table of a plot that has tier-3 steps of its own (D-0343).
-TIER3_KEY_META = "sparmvet_tier3_key"
-
-
-# The one naming of the stored tables of every recipe in ONE folder (D-0771; the form `<recipe id>@<table>` is PROVISIONAL, ledger H-10 option a): every writer and
-# every reader of a stored Tier 1, Tier 2 or Tier 3 file asks `tier1_path_for`, `tier2_path_for` or `tier3_path_for`; no other code spells the name of a stored table.
-STORED_SEPARATOR = "@"
-
-
-def stored_stem(recipe_id: str, table: str) -> str:
-    """`<recipe id>@<table>`. Neither part may be empty or hold the separator (two different pairs could then give one name, and a file of one recipe
-    could be taken for the file of another): such an id is refused in plain words, never changed."""
-    for what, text in (("data analysis recipe", recipe_id), ("table", table)):
-        if STORED_SEPARATOR in text or not text:
-            raise ValueError(f"The {what} id '{text}' cannot be used to name a stored table: an id is not empty and does not hold '{STORED_SEPARATOR}'. Rename it.")
-    return f"{recipe_id}{STORED_SEPARATOR}{table}"
-
-
-def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:
-    """Where the Tier 1 parquet of a table of a recipe lives: `<recipe id>@<table>.parquet` in the folder of the stored tables. Two recipes that use the
-    same table id store in the same folder without sharing a file (D-0771)."""
-    return Path(folder) / f"{stored_stem(recipe_id, table)}.parquet"
-
-
-def tier2_path_for(tier1_path: Path) -> Path:
-    """Where the Tier 2 parquet of a join lives: next to its Tier 1 parquet, `<recipe id>@<table>__T2.parquet`."""
-    tier1_path = Path(tier1_path)
-    return tier1_path.with_name(f"{tier1_path.stem}__T2{tier1_path.suffix}")
-
-
-def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> Path:
-    """Where the Tier 3 parquet of a plot lives: `<recipe id>@<target>__T3_<plot id>.parquet` in the folder of the stored tables. Only a plot with tier-3
-    steps of its own has one; a plot without reads the Tier 2 of its target and stores nothing (T3 = T2, D-0343)."""
-    return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
-
 
 # The sub-folder of one import (<imports_dir>/<recipe id>/) that holds its data files.
 IMPORT_DATA_FOLDER = "data"
-
-@dataclass(frozen=True)
-class JoinParts:
-    """What `DataOrchestrator.join_parts` chose for the tier 1 of a join: the data engine, its steps (the author's, then the audit steps), the ingredient ids in the order
-    written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
-    what it checked; a reader that assembles several prefixes asks for one each time)."""
-    engine: Any
-    steps: list
-    ingredient_ids: list
-    assembler: Any
-    new_assembler: Callable[[], Any]
-
 
 class StoredFileMissing(IngestionError):
     """A table of the per-session mapping whose copy (in the session's folder, or in the view's intake folder before the session exists) is gone (deleted outside the app). Told plainly
@@ -150,16 +100,6 @@ def refuse_audit_steps_outside_an_audit(loaded: LoadedDataAnalysisRecipe, recipe
         raise DataAnalysisRecipeError(
             f"The audit copy of '{recipe_id}' is not the original plus sound audit steps, so it is not run: " + " ".join(problems),
             tip="Add the audit steps only through the audit (add_step), never by hand.")
-
-
-def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
-    """(the data engine of the tier 2 of a collection, its tier-2 steps: the author's, then the audit steps).
-
-    The one place that chooses what runs a tier 2. The engine of the tier is chosen also when it has no steps: a tier that names an engine this app has no
-    library for is refused, never skipped (D-0050). The build (`_materialize_tier2`) and the plan of every place (`app/modules/plan_composer.py`) read it here."""
-    steps = tier2_steps(raw, collection_id)
-    engine = data_entry(raw, collection_body(raw, collection_id), "tier2", where=f"The tier2 of '{collection_id}'")
-    return engine, steps
 
 
 def tier3_parts(recipe_id: str, raw: dict, plot_id: str) -> tuple[dict, str, Any, list]:
@@ -339,7 +279,7 @@ class DataOrchestrator:
                 recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
-        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
         return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, base=self.example_base)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
@@ -394,7 +334,7 @@ class DataOrchestrator:
             recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
         except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
             recipe = None
-        tables = list(self._schemas_of(recipe)) if isinstance(recipe, dict) else None
+        tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
         return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file", none_offered="nothing is imported")
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
@@ -525,17 +465,10 @@ class DataOrchestrator:
             raise NoDataFile(ds_id, self.no_file_reason(recipe_id, ds_id))
         return SourceFile(located, user_file_name(self._session_files.get(recipe_id or ""), ds_id, located))
 
-    def _locator(self, recipe_id: str | None):
-        """The `locate(table, schema)` the shared read asks for the file of another table that takes part in the completion of the ids: `_source_file` of this view."""
+    def locator(self, recipe_id: str | None):
+        """The `locate(table, schema)` of this view: `_source_file`. HOME's half of every read and build: the shared build (`app.shared.build`: `read_table`,
+        `ingredient_parts`, the failure explanations) asks it for the file of a table, and for the file of any other table that takes part in the completion of the ids."""
         return lambda ds_id, ds_schema: self._source_file(recipe_id, ds_id, ds_schema)
-
-    def _read_source(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None) -> tuple[pl.LazyFrame, dict]:
-        """The ONE read of a source table (`app.shared.build.read_table`): the file as `_read_plain` reads it and, when `recipe` is handed in and the table takes
-        part in the completion of the ids (`utils.id_completion`), the table with a line for every entity id it lacks and its marker column, before any recipe
-        step. The file of each table is the one of this view (`_source_file`). Returns the lazy table and the schema, so that `prepare_ingredient` (tier 1), the
-        plan of every place and the data check read exactly the same. Without `recipe` the table is as read from its file (the Source view of HOME)."""
-        lf = read_table(self._source_file(recipe_id, ds_id, ds_schema), ds_id, ds_schema, recipe, self._locator(recipe_id), self.read_memo)
-        return lf, ds_schema
 
     def _read_plain(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> tuple[pl.LazyFrame, dict]:
         """A source table as the ingestion reads it from its file (`app.shared.build.read_plain`): the file of this view, with the declared types, `strip`
@@ -545,7 +478,7 @@ class DataOrchestrator:
     def duplicate_ids_of(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None) -> list:
         """The entity ids that appear on more than one line of a table as it is read from the file of this view (`app.shared.build.duplicate_ids_of`); empty
         when the table declares no entity id. The metadata data check refuses a file with such an id (D-0775, D-0828). Raises what the read raises."""
-        return duplicate_ids_of(ds_id, ds_schema, self._locator(recipe_id), self.read_memo)
+        return duplicate_ids_of(ds_id, ds_schema, self.locator(recipe_id), self.read_memo)
 
     def ids_as_read(self, recipe_id: str, skip: tuple[str, ...] = ()) -> tuple[list[Participant], dict[str, TableIds]]:
         """(the tables that take part in the completion of the ids, {table: its ids as read from the file this view reads now}) of a recipe: the set of ids of the session is read
@@ -555,13 +488,13 @@ class DataOrchestrator:
         parts = participants(recipe)
         if not parts:
             return [], {}
-        read = table_ids_as_read(recipe, [p for p in parts if p.table not in skip], self._locator(recipe_id), self.read_memo)
+        read = table_ids_as_read(recipe, [p for p in parts if p.table not in skip], self.locator(recipe_id), self.read_memo)
         return parts, {t.table: t for t in read}
 
     def id_report(self, recipe_id: str | None, recipe: dict) -> IdReport | None:
         """The three checks of the ids of a recipe (D-0581, D-0590; `app.shared.build.id_report`) on the files of this view. None when no table takes part.
         Warnings only: nothing here refuses a recipe."""
-        return id_report(recipe, self._locator(recipe_id), self.read_memo)
+        return id_report(recipe, self.locator(recipe_id), self.read_memo)
 
     def prepare_ingredient(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None, audit: bool = False) -> pl.LazyFrame:
         """Read one dataset of a data analysis recipe and apply its input contract and tier-1 wrangling (its T1).
@@ -574,22 +507,11 @@ class DataOrchestrator:
         both see the dataset the same way. `recipe_id` selects the data folder of an imported recipe; `recipe` is the recipe's
         mapping, for the default `data_engine` of a table whose tier 1 names none (D-0219).
 
-        The file read is the file `locate_dataset_file` names, the same one `get_source_files` hashes, through `_read_source`.
+        The parts are `app.shared.build.ingredient_parts` (the read, the engine and the steps of the tier 1, BP-S8b); the file read is the one
+        `locate_dataset_file` names (`locator`), the same one `get_source_files` hashes.
         """
-        lf, engine, rules = self.ingredient_parts(ds_id, ds_schema, recipe_id, recipe, audit)
+        lf, engine, rules = ingredient_parts(ds_id, ds_schema, recipe, self.locator(recipe_id), self.read_memo, audit)
         return engine.wrangler().run(lf, rules)
-
-    def ingredient_parts(self, ds_id: str, ds_schema: dict, recipe_id: str | None = None, recipe: dict | None = None,
-                         audit: bool = False) -> tuple[pl.LazyFrame, Any, list]:
-        """(the source table as read, the data engine of its tier 1, the steps of its tier 1): what `prepare_ingredient` runs, before it runs it.
-
-        The one place that reads a source table and chooses what runs on it. The build (`prepare_ingredient`) runs the steps on the table; the plan of every
-        place (`app/modules/plan_composer.py`, LBFB step 0b, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot
-        differ in what they read or run. Nothing is run here."""
-        lf, ds_schema = self._read_source(ds_id, ds_schema, recipe_id, recipe)
-        engine = data_entry(recipe, ds_schema, "tier1", where=f"The tier1 of the table '{ds_id}'")
-        rules = engine.wrangler.tier_steps(ds_schema, "tier1", audit=audit)
-        return lf, engine, rules
 
     # PROVISIONAL name (the coordinator's, owner's question P-B7): read_source
     def read_source(self, data_analysis_recipe_id: str, dataset_id: str, loaded: LoadedDataAnalysisRecipe | None = None) -> pl.LazyFrame:
@@ -614,7 +536,7 @@ class DataOrchestrator:
         # the same guard as every build: a source table read through an audit copy that is not sound, or through a recipe that is not an audit copy but holds
         # `audit_steps`, is refused (the Source view shows what a build would read, so it is held to the same form)
         refuse_audit_steps_outside_an_audit(loaded, data_analysis_recipe_id)
-        schemas = self._schemas_of(loaded.raw)
+        schemas = schemas_of(loaded.raw)
         if dataset_id not in schemas:
             raise DataAnalysisRecipeError(
                 f"No source table '{dataset_id}' in data analysis recipe '{data_analysis_recipe_id}'. Known: {', '.join(sorted(schemas)) or 'none'}.")
@@ -660,71 +582,6 @@ class DataOrchestrator:
         print(f"[Orchestrator] ⚠ {change.text} while a table was being built; the table was returned but not stored")
         if callback is not None:
             callback(change)
-
-    def _explain_table_failure(self, exc: BaseException, recipe_id: str, loaded: LoadedDataAnalysisRecipe, table_id: str, schema: dict):
-        """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the
-        tier and the first step that fails, found by running the steps again a prefix at a time (`build_failure`). Without a step: the table and
-        the engine's sentence. Only runs after a failure."""
-        where = f"The tier 1 of the table '{table_id}'"
-        tip = f"Correct the step the message names, or the values of the column it reads in the data, in the table '{table_id}' of the data analysis recipe '{recipe_id}'."
-        try:
-            engine = data_entry(loaded.raw, schema, "tier1", where=where)
-            steps = engine.wrangler.tier_steps(schema, "tier1", audit=loaded.is_audit_copy)
-            source, _ = self._read_source(table_id, schema, recipe_id, loaded.raw)
-            found = first_failing_step(lambda k: engine.wrangler().run(source, copy.deepcopy(steps[:k])), len(steps))
-        except Exception:
-            found = None
-            steps = []
-        if found is None:
-            return table_failure_error(where, exc, tip)
-        return step_failure_error(where, steps, found[0], found[1], tip)
-
-    def _explain_join_failure(self, exc: BaseException, recipe_id: str, loaded: LoadedDataAnalysisRecipe, join_id: str, spec: dict, engine,
-                              steps: list, ingredient_ids: list, ingredients: dict, all_schemas: dict):
-        """The plain error for a join whose tier 1 failed when the table was computed. A source table that fails on its own is named first (its
-        table and step); else the first step of the join that fails. Only runs after a failure."""
-        for ds_id in ingredient_ids:
-            if computed_failure(ingredients[ds_id]) is not None:
-                return self._explain_table_failure(exc, recipe_id, loaded, ds_id, all_schemas[ds_id])
-        where = f"The tier 1 of the join '{join_id}'"
-        tip = f"Correct the step the message names, or the values of the column it reads in the data, in the join '{join_id}' of the data analysis recipe '{recipe_id}'."
-        try:
-            held = {ds_id: ingredients[ds_id] for ds_id in ingredient_ids}
-            found = first_failing_step(
-                lambda k: engine.assembler(held, recipe_id=recipe_id, join_id=join_id).assemble(copy.deepcopy(steps[:k])), len(steps))
-        except Exception:
-            found = None
-        if found is None:
-            return table_failure_error(where, exc, tip)
-        return step_failure_error(where, steps, found[0], found[1], tip)
-
-    @staticmethod
-    def join_parts(data_analysis_recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict[str, pl.LazyFrame],
-                   all_schemas: dict, audit: bool = False) -> "JoinParts":
-        """The engine, the steps and the assembler of the tier 1 of one join, from the tier-1 tables of its ingredients (`ingredients`: dataset id -> table).
-
-        The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
-        ingredient, raises the recipe error. The build (`_materialize_tier1`) assembles with it; the plan of every place (`app/modules/plan_composer.py`)
-        reads the columns after each prefix of the same steps. Nothing is assembled here."""
-        engine = data_entry(recipe, collection_spec, "tier1", where=f"The tier1 of the join '{collection_id}'")
-        steps = engine.wrangler.tier_steps(collection_spec, "tier1", audit=audit)
-
-        ingredient_ids = [
-            item.get("dataset_id") if isinstance(item, dict) else item
-            for item in collection_spec.get("ingredients", [])
-            if (item.get("dataset_id") if isinstance(item, dict) else item)
-        ]
-        unknown = [ds_id for ds_id in ingredient_ids if ds_id not in ingredients]
-        if unknown or not ingredient_ids:
-            what = f"names {', '.join(repr(u) for u in unknown)}, which is not a data schema of this recipe" if unknown else "has no ingredients"
-            raise DataAnalysisRecipeError(
-                f"The join '{collection_id}' of data analysis recipe '{data_analysis_recipe_id}' {what}. "
-                f"Data schemas: {', '.join(sorted(all_schemas)) or 'none'}.")
-        assembly_ingredients = {ds_id: ingredients[ds_id] for ds_id in ingredient_ids}
-
-        # A step that names an ingredient the join does not hold fails in the assembler; no step is skipped.
-        assembler = engine.assembler(assembly_ingredients, recipe_id=data_analysis_recipe_id, join_id=collection_id)
-        return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=data_analysis_recipe_id, join_id=collection_id))
 
     def materialize_tier1(self, data_analysis_recipe_id: str, collection_id: str, output_path: Path,
                           keys: DataAnalysisRecipeKeys | None = None,
@@ -811,7 +668,7 @@ class DataOrchestrator:
         # 2. Ingest and Wrangle Ingredients
         ingredients = {}
         # the schemas of the recipe (data schemas, the optional metadata schema ADR-014, additional datasets): the one reading, shared with the plan of every place
-        all_schemas = self._schemas_of(data_analysis_recipe)
+        all_schemas = schemas_of(data_analysis_recipe)
 
         # 3. Resolve target — may be an assembly OR a bare data_schema
         collection_spec = data_analysis_recipe.get("joins", {}).get(collection_id)
@@ -843,7 +700,6 @@ class DataOrchestrator:
                 tip=getattr(error, "tip", None) or "Check the file and the input_fields of this dataset in the data analysis recipe.",
             )
         built_key = built_from.tier1_key_of(collection_id)      # after the reads: a table with no file has no key, and the read above named why
-        stored_key = {TIER1_KEY_META: built_key, CACHE_VERSION_META: ENGINE_CACHE_VERSION}
 
         # Path A: bare data_schema / additional_dataset / metadata_schema
         # (e.g. a plot's target_dataset points directly to a source schema). Its T1 is stored here; its own tier-2
@@ -852,9 +708,10 @@ class DataOrchestrator:
             print(f"      └── 💾 Materializing data_schema '{collection_id}' to: {output_path}")
             lf = ingredients[collection_id]
             try:
-                stored = write_anchor(lf, str(output_path), decision_hash=built_key, metadata=stored_key, still_valid=unchanged)
+                stored = store_table(lf, output_path, TIER1_KEY_META, built_key, still_valid=unchanged)
             except pl.exceptions.PolarsError as exc:
-                raise self._explain_table_failure(exc, data_analysis_recipe_id, loaded, collection_id, all_schemas[collection_id]) from exc
+                raise explain_table_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, all_schemas[collection_id],
+                                            self.locator(data_analysis_recipe_id), self.read_memo, loaded.is_audit_copy) from exc
             print(f"[Orchestrator] ✅ materialize_tier1 DONE — '{collection_id}' (bare schema) in {time.perf_counter()-_t_start:.2f}s → {output_path}")
             return stored, built_key, built_from, (verdict[0] if verdict else None)
 
@@ -868,19 +725,17 @@ class DataOrchestrator:
 
         # Path C: assembly — ordered ingredient dict so DataAssembler starts
         # from the correct base (first declared ingredient, not first dict key)
-        parts = self.join_parts(data_analysis_recipe_id, data_analysis_recipe, collection_id, collection_spec, ingredients, all_schemas,
-                                audit=loaded.is_audit_copy)
-        engine, steps, ingredient_ids, assembler = parts.engine, parts.steps, parts.ingredient_ids, parts.assembler
-        lf = assembler.assemble(steps)
+        parts = join_parts(data_analysis_recipe_id, data_analysis_recipe, collection_id, collection_spec, ingredients, all_schemas,
+                           audit=loaded.is_audit_copy)
+        lf = parts.assembler.assemble(parts.steps)
 
         # ADR-101: the Tier 1 key of THIS table (its definition and that of what it reads, the data files it reads, the engine and
         # its version) is written into the anchor, so a change in any of them rebuilds it and a change elsewhere does not.
         try:
-            lf = write_anchor(lf, str(output_path), decision_hash=built_key, metadata=stored_key,
-                              join_checks=assembler.join_checks, still_valid=unchanged)
+            lf = store_table(lf, output_path, TIER1_KEY_META, built_key, join_checks=parts.assembler.join_checks, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            raise self._explain_join_failure(exc, data_analysis_recipe_id, loaded, collection_id, collection_spec, engine, steps,
-                                             ingredient_ids, ingredients, all_schemas) from exc
+            raise explain_join_failure(exc, data_analysis_recipe_id, data_analysis_recipe, collection_id, parts, ingredients, all_schemas,
+                                       self.locator(data_analysis_recipe_id), self.read_memo, loaded.is_audit_copy) from exc
 
         print(f"[Orchestrator] ✅ materialize_tier1 DONE — assembly '{collection_id}' in {time.perf_counter()-_t_start:.2f}s → {output_path}")
         return lf, built_key, built_from, (verdict[0] if verdict else None)
@@ -974,16 +829,9 @@ class DataOrchestrator:
         lf_t2 = engine.wrangler().run(lf_t1, copy.deepcopy(steps))
         print(f"[Orchestrator] ▶ Tier 2 '{collection_id}' recomputed from Tier 1 → {t2_path}")
         try:
-            table = write_anchor(lf_t2, str(t2_path), decision_hash=key,
-                                 metadata={TIER2_KEY_META: key, CACHE_VERSION_META: ENGINE_CACHE_VERSION}, still_valid=unchanged)
+            table = store_table(lf_t2, t2_path, TIER2_KEY_META, key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            where = f"The tier 2 of the table '{collection_id}'"
-            tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 2 of '{collection_id}' of the data analysis recipe '{data_analysis_recipe_id}'."
-            try:
-                found = first_failing_step(lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), len(steps))
-            except Exception:
-                found = None
-            raise (table_failure_error(where, exc, tip) if found is None else step_failure_error(where, steps, found[0], found[1], tip)) from exc
+            raise explain_tier2_failure(exc, data_analysis_recipe_id, collection_id, engine, steps, lf_t1) from exc
         return table, key, (verdict[0] if verdict else None)
 
     def materialize_tier3(self, data_analysis_recipe_id: str, plot_id: str, anchors_dir: Path,
@@ -1068,8 +916,7 @@ class DataOrchestrator:
 
         print(f"[Orchestrator] ▶ Tier 3 of the plot '{plot_id}' computed from its Tier 2 → {t3_path}")
         try:
-            table = write_anchor(lf, str(t3_path), decision_hash=t3_key,
-                                 metadata={TIER3_KEY_META: t3_key, CACHE_VERSION_META: ENGINE_CACHE_VERSION}, still_valid=unchanged)
+            table = store_table(lf, t3_path, TIER3_KEY_META, t3_key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
             where = f"The tier 3 of the plot '{plot_id}'"
             tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier3 of the plot '{plot_id}' of the data analysis recipe '{data_analysis_recipe_id}'."
@@ -1093,7 +940,7 @@ class DataOrchestrator:
         """`get_source_files` for a recipe dictionary given (the template being imported into a session, `recipe_copy.CopyOpener`): the same lookup (`locate_dataset_file`, the
         per-session mapping included), without asking `recipe_file`."""
         result: dict[str, Path] = {}
-        for ds_id, ds_schema in self._schemas_of(recipe).items():
+        for ds_id, ds_schema in schemas_of(recipe).items():
             located = self.locate_dataset_file(data_analysis_recipe_id, ds_id, ds_schema)
             if located is not None:
                 result[ds_id] = located
@@ -1104,17 +951,7 @@ class DataOrchestrator:
         path = self.recipe_file(data_analysis_recipe_id)
         if not path.exists():
             return {}
-        return self._schemas_of(load_data_analysis_recipe(path).raw)
-
-    @staticmethod
-    def _schemas_of(recipe: dict) -> dict[str, Any]:
-        """{dataset_id: schema} of a recipe mapping: data schemas, metadata, additional datasets."""
-        schemas: dict[str, Any] = {}
-        schemas.update(recipe.get("data_schemas", {}))
-        if "metadata_schema" in recipe:
-            schemas["metadata_schema"] = recipe["metadata_schema"]
-        schemas.update(recipe.get("additional_datasets_schemas", {}))
-        return schemas
+        return schemas_of(load_data_analysis_recipe(path).raw)
 
     def get_source_files(self, data_analysis_recipe_id: str) -> dict[str, Path]:
         """Return {dataset_id: resolved_path} for all source files in a data analysis recipe.

@@ -20,7 +20,7 @@ from unittest import mock
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, tier2_key
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.tests.test_cache_chain import FILTER_A, FILTER_B, World
 from utils.hashing import get_parquet_metadata_hash
 
@@ -91,7 +91,7 @@ def test_matching_keys_still_reuse_the_stored_table(tmp_path):
     w = World(tmp_path)
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
     w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)
-    with mock.patch("app.modules.orchestrator.write_anchor") as writer:
+    with mock.patch("app.shared.build.write_anchor") as writer:
         assert ids(w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)) == ["s1", "s2", "s3"]
     writer.assert_not_called()
 
@@ -121,15 +121,15 @@ NEW_DATA = "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\ns4\tA\n"
 
 def change_when_the_tier2_file_is_about_to_be_written(world, change):
     """A `write_anchor` that runs `change()` just before it writes the Tier 2 table: the inputs change during that build."""
-    from app.modules import orchestrator as orchestrator_module
-    real = orchestrator_module.write_anchor
+    from app.shared import build as build_module      # every store of a table goes through `store_table` there (BP-S8b)
+    real = build_module.write_anchor
 
     def spy(lf, path, **kwargs):
         if TIER2_KEY_META in (kwargs.get("metadata") or {}):
             change()
         return real(lf, path, **kwargs)
 
-    return mock.patch.object(orchestrator_module, "write_anchor", side_effect=spy)
+    return mock.patch.object(build_module, "write_anchor", side_effect=spy)
 
 
 def test_a_tier2_whose_tier1_was_built_just_now_is_not_stored_when_the_data_changes_during_the_tier2_build(tmp_path):

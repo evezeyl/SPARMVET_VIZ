@@ -122,6 +122,7 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
     from app.modules import recipe_copy as rc
     from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
     from app.modules.orchestrator import DataOrchestrator
+    from app.shared.build import schemas_of
     from app.modules.session_manager import SessionManager
     root = APP.parent
     recipes = tmp_path / "recipes"
@@ -135,7 +136,7 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
     assert path != recipes / f"{demo}.yaml" and path == view.recipe_run(demo).path                    # MUTATION M11 fails here
     assert view.run_path(demo) == str(path)
     assert view.compute_data_analysis_recipe_keys(demo).data_analysis_recipe_sha256 == view.recipe_run(demo).sha256
-    assert view.dataset_schemas(demo) == view._schemas_of(load_data_analysis_recipe(path).raw)
+    assert view.dataset_schemas(demo) == schemas_of(load_data_analysis_recipe(path).raw)
     assert view.get_source_files(demo) == view.source_files_of_raw(demo, load_data_analysis_recipe(recipes / f"{demo}.yaml").raw)
     clear_data_analysis_recipe_cache()
 

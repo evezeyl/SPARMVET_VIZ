@@ -10,7 +10,7 @@ import os
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, tier2_key
-from app.modules.orchestrator import TIER2_KEY_META, tier2_path_for
+from app.shared.build import TIER2_KEY_META, tier2_path_for
 from app.tests.test_cache_chain import FILTER_A, FILTER_B, OLD_MTIME_NS, World
 from utils.hashing import get_parquet_metadata_hash
 

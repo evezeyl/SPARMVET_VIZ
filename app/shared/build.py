@@ -1,44 +1,64 @@
-# engine: python-polars (reads a source table into a Polars LazyFrame and completes its ids with Polars)
-"""The read of a source table, shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.2; slice BP-S8a).
+# engine: python-polars (reads a source table into a Polars LazyFrame, completes its ids, chooses the engine entry that runs a tier and stores a built table)
+"""The build of tables shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.2; slices BP-S8a and BP-S8b): the read of a source table, the parts
+of tier 1 (a table, a join) and of tier 2, the store of a built table in a folder the caller names, and the plain error of a build that failed.
 
-A source table is read the one way the build reads it: the ingestion with the declared types, `strip` and `null_values` (`ingestion.ingest`), the
-read of the whole file once (ADR-034, `ingestion.validate_read`: a damaged file, a byte that is not UTF-8 (D-1190), a value that does not fit its type
-is refused here, naming the table and the file), then, when the table takes part, the completion of the ids (D-0572 to D-0599, D-0613,
+THE READ (BP-S8a). A source table is read the one way the build reads it: the ingestion with the declared types, `strip` and `null_values`
+(`ingestion.ingest`), the read of the whole file once (ADR-034, `ingestion.validate_read`: a damaged file, a byte that is not UTF-8 (D-1190), a value that
+does not fit its type is refused here, naming the table and the file), then, when the table takes part, the completion of the ids (D-0572 to D-0599, D-0613,
 `utils.id_completion`): a line for every entity id of the union that the table lacks, with its marker column, before any recipe step.
 
+THE PARTS (BP-S8b). `ingredient_parts` (a source table as read, the engine of its tier 1, its steps), `join_parts` (the engine, the steps and the assembler of
+the tier 1 of a join, with the check of its ingredients), `tier2_parts` (the engine and the steps of a tier 2): the one place that chooses what runs a tier
+(D-0219), read by HOME's build and by the plan of every place (D-0325), so the plan and the build cannot differ. Nothing is run there.
+
+THE STORE (BP-S8b). `tier1_path_for`, `tier2_path_for`, `tier3_path_for` name a stored table in a folder the CALLER names (`<recipe id>@<table>`, D-0771);
+`store_table` writes it with its key in the footer (ADR-089, ADR-101), and the key and cache are the caller's (HOME's keys of its session; BLUEPRINT's own).
+
+THE FAILURE EXPLANATIONS (BP-S8b). `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`: a build that failed when its table was computed
+says which table, which tier and which step (D-0176, D-0326), found by running a prefix of the steps at a time (`utils.build_failure`), only after a failure.
+`inputs_changed_during_build_notice`: the words for a table built while its inputs changed (STALE-KEY-STORE-1).
+
 What is HOME's stays in HOME: which file a table is read from (the session's copies, D-1034; no path is read in place of a session's file,
-D-0968) and the name of that file the user knows. The caller hands both in as a `SourceFile`, and, for the completion, a `locate(table, schema)`
-that gives the `SourceFile` of any other table that takes part (and raises its own plain error when a table has no file). HOME's
-`DataOrchestrator` resolves them from its session files; BLUEPRINT resolves them from its example-data file.
+D-0968) and the name of that file the user knows; the keys and the cache of its view; the audit copies. The caller hands the file in as a `SourceFile`,
+and a `locate(table, schema)` that gives the `SourceFile` of any table (and raises its own plain error when a table has no file). HOME's
+`DataOrchestrator` resolves them from its session files (`DataOrchestrator.locator`); BLUEPRINT resolves them from its example-data file.
 
 What is kept between reads is a `ReadMemo` the caller owns: the files read in full without an error and the ids of a table as read, both keyed by
 the content of the file and the declarations that shape the read, so the same bytes never give another answer and a changed file is read again.
 
+Not here yet: the tier 3 of a plot and the draw (slice BP-S8c).
+
 Rule (`app/tests/test_import_boundary.py`, rule 2): nothing here imports `app.modules`, `app.handlers` or `app.src`.
 
-Consumed by: `app/modules/orchestrator.py` (every read of a source table of HOME). If deleted: no source table is read.
+Consumed by: `app/modules/orchestrator.py` (every read of a source table and every build of HOME), `app/modules/plan_composer.py` (the plan of every place).
+If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/table_keys.py (canonical_hash), libs/utils/src/utils/errors.py
-# consumed_by: app/modules/orchestrator.py (_read_plain, _read_source, ids_as_read, id_report, duplicate_ids_of), app/tests/test_shared_read_table.py
-# doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968)
+# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:inputs_changed_during_build_notice
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/errors.py
+# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py
+# doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
 """
 import contextlib
+import copy
 import hashlib
 import io
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 import polars as pl
 
 from ingestion.ingestor import file_kind, ingest, validate_read
-from utils.errors import IngestionError
+from transformer.anchor import write_anchor
+from app.shared.engines import data_entry
+from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
+from utils.errors import DataAnalysisRecipeError, IngestionError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
-from utils.table_keys import canonical_hash
+from utils.recipe_tiers import collection_body
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps
 
 # How many sets of ids a `ReadMemo` keeps (the oldest goes first). PROVISIONAL.
 IDS_MEMO_LIMIT = 512
@@ -187,3 +207,195 @@ def duplicate_ids_of(table_id: str, schema: dict, locate: Locate, memo: ReadMemo
     with contextlib.redirect_stdout(io.StringIO()):   # the ingestion's line for undeclared columns was printed when the table was read for the check
         lf = read_plain(file, table_id, schema, memo)
     return duplicate_ids(lf, columns[0], file.path if file_kind(file.path) == "tsv" else None)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# The store: the stored tables of a recipe, in a folder the caller names (D-0771; ADR-089, ADR-101; slice BP-S8b)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+# The key of the table a stored file holds, in the footer of the file: the Tier 1 key (ADR-089, ADR-101: a key per table), the Tier 2 key (ADR-089 point 6), the Tier 3
+# key of a plot with tier-3 steps of its own (D-0343). A stored table is served only while its key is the key wanted now (`transformer.anchor.read_anchor_if_key`).
+TIER1_KEY_META = "sparmvet_tier1_key"
+TIER2_KEY_META = "sparmvet_tier2_key"
+TIER3_KEY_META = "sparmvet_tier3_key"
+
+# The one naming of the stored tables of every recipe in ONE folder (D-0771; the form `<recipe id>@<table>` is PROVISIONAL, ledger H-10 option a): every writer and
+# every reader of a stored Tier 1, Tier 2 or Tier 3 file asks `tier1_path_for`, `tier2_path_for` or `tier3_path_for`; no other code spells the name of a stored table.
+STORED_SEPARATOR = "@"
+
+
+def stored_stem(recipe_id: str, table: str) -> str:
+    """`<recipe id>@<table>`. Neither part may be empty or hold the separator (two different pairs could then give one name, and a file of one recipe
+    could be taken for the file of another): such an id is refused in plain words, never changed."""
+    for what, text in (("data analysis recipe", recipe_id), ("table", table)):
+        if STORED_SEPARATOR in text or not text:
+            raise ValueError(f"The {what} id '{text}' cannot be used to name a stored table: an id is not empty and does not hold '{STORED_SEPARATOR}'. Rename it.")
+    return f"{recipe_id}{STORED_SEPARATOR}{table}"
+
+
+def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:
+    """Where the Tier 1 parquet of a table of a recipe lives: `<recipe id>@<table>.parquet` in the folder of the stored tables. Two recipes that use the
+    same table id store in the same folder without sharing a file (D-0771)."""
+    return Path(folder) / f"{stored_stem(recipe_id, table)}.parquet"
+
+
+def tier2_path_for(tier1_path: Path) -> Path:
+    """Where the Tier 2 parquet of a join lives: next to its Tier 1 parquet, `<recipe id>@<table>__T2.parquet`."""
+    tier1_path = Path(tier1_path)
+    return tier1_path.with_name(f"{tier1_path.stem}__T2{tier1_path.suffix}")
+
+
+def tier3_path_for(folder: Path, recipe_id: str, target: str, plot_id: str) -> Path:
+    """Where the Tier 3 parquet of a plot lives: `<recipe id>@<target>__T3_<plot id>.parquet` in the folder of the stored tables. Only a plot with tier-3
+    steps of its own has one; a plot without reads the Tier 2 of its target and stores nothing (T3 = T2, D-0343)."""
+    return Path(folder) / f"{stored_stem(recipe_id, target)}__T3_{plot_id}.parquet"
+
+
+def store_table(lf: pl.LazyFrame, path: Path, key_meta: str, key: str, *, join_checks: Optional[list] = None,
+                still_valid: Optional[Callable[[], bool]] = None) -> pl.LazyFrame:
+    """Store a built table at `path` (a name `tier1_path_for`, `tier2_path_for` or `tier3_path_for` gives in the folder the caller names) and return a lazy scan
+    of the stored file. The file carries `key` under `key_meta` and the cache version of the engine (`utils.table_keys.ENGINE_CACHE_VERSION`) in its footer, so
+    it is served again only under the same key. `still_valid` is asked once the file is complete: False means the inputs of the key changed while the table was
+    built, and the table is returned in memory and NOT stored (STALE-KEY-STORE-1). `join_checks` lets a refused `validate` of a join be told in plain words.
+    Raises the engine's own error (a Polars error) when the table cannot be computed: the caller explains it (`explain_table_failure` and the others)."""
+    return write_anchor(lf, str(path), decision_hash=key, metadata={key_meta: key, CACHE_VERSION_META: ENGINE_CACHE_VERSION},
+                        join_checks=join_checks, still_valid=still_valid)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# The parts of a tier: what runs it, chosen in one place for the build and the plan of every place (BP-S8b)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def schemas_of(recipe: dict) -> dict:
+    """{dataset_id: schema} of a recipe mapping: data schemas, metadata, additional datasets. The one reading, shared by the build and the plan of every place."""
+    schemas: dict = {}
+    schemas.update(recipe.get("data_schemas", {}))
+    if "metadata_schema" in recipe:
+        schemas["metadata_schema"] = recipe["metadata_schema"]
+    schemas.update(recipe.get("additional_datasets_schemas", {}))
+    return schemas
+
+
+def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo,
+                     audit: bool = False) -> tuple[pl.LazyFrame, Any, list]:
+    """(the source table as read, the data engine of its tier 1, the steps of its tier 1): the tier 1 of a source table, before it runs.
+
+    The one place that reads a source table and chooses what runs on it: the table is read by `read_table` from the file `locate(table_id, schema)` gives (the
+    completion of the ids included when `recipe` is handed in), the engine is the tier's own `data_engine`, else the recipe's (D-0219), and the steps are the
+    engine's validated reading of the tier (the author's, then the audit steps of an audit copy, `audit`). The build runs the steps on the table; the plan of
+    every place (`app/modules/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
+    they read or run. Nothing is run here."""
+    lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
+    engine = data_entry(recipe, schema, "tier1", where=f"The tier1 of the table '{table_id}'")
+    rules = engine.wrangler.tier_steps(schema, "tier1", audit=audit)
+    return lf, engine, rules
+
+
+@dataclass(frozen=True)
+class JoinParts:
+    """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (the author's, then the audit steps), the ingredient ids in the order
+    written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
+    what it checked; a reader that assembles several prefixes asks for one each time)."""
+    engine: Any
+    steps: list
+    ingredient_ids: list
+    assembler: Any
+    new_assembler: Callable[[], Any]
+
+
+def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict,
+               audit: bool = False) -> JoinParts:
+    """The engine, the steps and the assembler of the tier 1 of one join, from the tier-1 tables of its ingredients (`ingredients`: dataset id -> table).
+
+    The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
+    ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/modules/plan_composer.py`) reads the columns after each
+    prefix of the same steps. Nothing is assembled here."""
+    engine = data_entry(recipe, collection_spec, "tier1", where=f"The tier1 of the join '{collection_id}'")
+    steps = engine.wrangler.tier_steps(collection_spec, "tier1", audit=audit)
+
+    ingredient_ids = [
+        item.get("dataset_id") if isinstance(item, dict) else item
+        for item in collection_spec.get("ingredients", [])
+        if (item.get("dataset_id") if isinstance(item, dict) else item)
+    ]
+    unknown = [ds_id for ds_id in ingredient_ids if ds_id not in ingredients]
+    if unknown or not ingredient_ids:
+        what = f"names {', '.join(repr(u) for u in unknown)}, which is not a data schema of this recipe" if unknown else "has no ingredients"
+        raise DataAnalysisRecipeError(
+            f"The join '{collection_id}' of data analysis recipe '{recipe_id}' {what}. "
+            f"Data schemas: {', '.join(sorted(all_schemas)) or 'none'}.")
+    assembly_ingredients = {ds_id: ingredients[ds_id] for ds_id in ingredient_ids}
+
+    # A step that names an ingredient the join does not hold fails in the assembler; no step is skipped.
+    assembler = engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id)
+    return JoinParts(engine, steps, ingredient_ids, assembler, lambda: engine.assembler(assembly_ingredients, recipe_id=recipe_id, join_id=collection_id))
+
+
+def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
+    """(the data engine of the tier 2 of a collection, its tier-2 steps: the author's, then the audit steps).
+
+    The one place that chooses what runs a tier 2. The engine of the tier is chosen also when it has no steps: a tier that names an engine this app has no
+    library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here."""
+    steps = tier2_steps(raw, collection_id)
+    engine = data_entry(raw, collection_body(raw, collection_id), "tier2", where=f"The tier2 of '{collection_id}'")
+    return engine, steps
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# The failure explanations: a build that failed says which table, which tier and which step (D-0176, D-0326; `utils.build_failure`)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]]) -> Exception:
+    """The plain error: the first step whose prefix fails (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to
+    run, or the search itself failed) the place and the engine's sentence."""
+    try:
+        found = first_failing_step(prefix, len(steps)) if prefix is not None else None
+    except Exception:
+        found = None
+    if found is None:
+        return table_failure_error(where, exc, tip)
+    return step_failure_error(where, steps, found[0], found[1], tip)
+
+
+def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo,
+                          audit: bool = False) -> Exception:
+    """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the tier and the
+    first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
+    where = f"The tier 1 of the table '{table_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the table '{table_id}' of the data analysis recipe '{recipe_id}'."
+    try:
+        source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo, audit)
+    except Exception:
+        return _explained(exc, where, tip, [], None)
+    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(source, copy.deepcopy(steps[:k])))
+
+
+def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_id: str, parts: JoinParts, ingredients: dict, all_schemas: dict,
+                         locate: Locate, memo: ReadMemo, audit: bool = False) -> Exception:
+    """The plain error for a join whose tier 1 failed when the table was computed. A source table that fails on its own is named first (its table and step);
+    else the first step of the join that fails. Only runs after a failure."""
+    for ds_id in parts.ingredient_ids:
+        if computed_failure(ingredients[ds_id]) is not None:
+            return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo, audit)
+    where = f"The tier 1 of the join '{join_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the join '{join_id}' of the data analysis recipe '{recipe_id}'."
+    steps = parts.steps
+    return _explained(exc, where, tip, steps, lambda k: parts.new_assembler().assemble(copy.deepcopy(steps[:k])))
+
+
+def explain_tier2_failure(exc: BaseException, recipe_id: str, collection_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame) -> Exception:
+    """The plain error for a tier 2 that failed when the table was computed: the table and the first step that fails, run again on its tier 1 a prefix at a
+    time. Only runs after a failure."""
+    where = f"The tier 2 of the table '{collection_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 2 of '{collection_id}' of the data analysis recipe '{recipe_id}'."
+    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])))
+
+
+def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "reload the page (F5) to read the current files") -> str:
+    """The sentence for a table that was built while its inputs changed (STALE-KEY-STORE-1): what happened, then a Suggestion.
+
+    `what_changed` is the clause the build gives (`InputsChanged.text` of HOME's orchestrator), for example "the data files changed" or "the data analysis
+    recipe can no longer be read (...)". The table was returned but not stored (`store_table`, `still_valid`): it can mix the files from before and after the
+    change. Nothing is re-read by itself and nothing is blocked. `suggestion` is for a caller that is not a page (the gallery previews are drawn by a command)."""
+    return (f"While a table was being built, {what_changed}, so what is shown may not match the files on disk. "
+            f"Suggestion: {suggestion}.")

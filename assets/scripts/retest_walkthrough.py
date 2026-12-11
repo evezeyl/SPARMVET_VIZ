@@ -32,7 +32,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from app.modules.app_root import app_folder
-from app.modules.orchestrator import tier1_path_for, tier2_path_for
+from app.shared.build import tier1_path_for, tier2_path_for
 from utils import action_names
 
 REPO = Path(__file__).resolve().parents[2]

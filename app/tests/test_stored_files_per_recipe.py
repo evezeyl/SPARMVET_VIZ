@@ -5,7 +5,7 @@ The stored tables of every recipe of a deployment live in one folder (`<app fold
 may use the same ones. She asked for the hazards to be tested first, "including functioning of recipe and recipe with audit steps ... no mixing ... include edge cases".
 
 BUILT (D-0771, task PLOT-FILES-PER-RECIPE): the stored files carry the recipe id, `<recipe id>@<table>[__T2|__T3_<plot>].parquet` (the form is PROVISIONAL), through ONE helper
-(`orchestrator.tier1_path_for`, `tier2_path_for`, `tier3_path_for`). The tests below hold the hazards of two recipes in one folder; the last section holds the naming, the old files and the audit copy.
+(`app.shared.build.tier1_path_for`, `tier2_path_for`, `tier3_path_for`). The tests below hold the hazards of two recipes in one folder; the last section holds the naming, the old files and the audit copy.
 
 What these tests showed on the code before the build (verified by running):
 - NO MIXING of results, today: two recipes with the same table id and the same plot id, built into one folder in turn and again, always give each its own rows (the stored file
@@ -117,7 +117,7 @@ def test_the_clean_up_at_the_opening_of_one_recipe_leaves_the_stored_files_of_th
 
 
 def test_the_helper_names_every_stored_file_with_the_recipe_id(tmp_path):
-    from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+    from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
     t1 = tier1_path_for(tmp_path, "r1", "A")
     assert t1.name == "r1@A.parquet" and tier2_path_for(t1).name == "r1@A__T2.parquet" and tier3_path_for(tmp_path, "r1", "A", "p").name == "r1@A__T3_p.parquet"
     assert tier1_path_for(tmp_path, "r2", "A") != t1, "the same table id of two recipes is two files"
@@ -125,7 +125,7 @@ def test_the_helper_names_every_stored_file_with_the_recipe_id(tmp_path):
 
 @pytest.mark.parametrize("recipe_id,table", [("r@1", "A"), ("r1", "A@B"), ("", "A"), ("r1", "")])
 def test_an_id_that_could_make_two_pairs_one_name_is_refused_in_plain_words(tmp_path, recipe_id, table):
-    from app.modules.orchestrator import tier1_path_for
+    from app.shared.build import tier1_path_for
     with pytest.raises(ValueError, match="cannot be used to name a stored table"):
         tier1_path_for(tmp_path, recipe_id, table)
 

@@ -24,7 +24,7 @@ from shiny import reactive
 from shiny.run import ShinyAppProc
 
 import app.handlers.filter_and_audit_handlers as h
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.modules.session_manager import make_audit_step
 from app.modules.t3_audit_engine import (dialog_rows_signature, dialog_schema_signature, stored_key,
                                           stored_table_identity)

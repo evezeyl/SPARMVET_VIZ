@@ -40,7 +40,8 @@ from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysi
 from app.modules.data_import_check import Candidate, apply_import
 from app.modules.session_data import SessionFile, put, session_intake
 from app.modules.session_data import SHORT_HASH_LENGTH
-from app.modules.orchestrator import DataOrchestrator, StoredFileMissing, tier1_path_for
+from app.modules.orchestrator import DataOrchestrator, StoredFileMissing
+from app.shared.build import tier1_path_for
 from app.modules.session_manager import SessionManager, files_now
 from app.tests.register_seed import kept_tiny_copy, data_files
 from app.tests.test_session_errors_visible import DELETE, KEY, RESTORE, Screen

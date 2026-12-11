@@ -27,7 +27,7 @@ import pytest
 import app.modules.orchestrator as orchestrator_module
 import app.shared.build as build
 from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, read_plain, read_table
-from app.tests.test_id_completion_in_the_app import quiet, world
+from app.tests.test_id_completion_in_the_app import home_read, quiet, world
 from utils.errors import IngestionError
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,7 +52,7 @@ def _called_name(node: ast.Call):
 # -- 1. identity and no copy back -------------------------------------------------------------------
 
 def test_the_orchestrator_calls_the_shared_read_itself():
-    for name in ("read_plain", "read_table", "table_ids_as_read", "id_report", "duplicate_ids_of", "ReadMemo", "SourceFile"):
+    for name in ("read_plain", "table_ids_as_read", "id_report", "duplicate_ids_of", "ReadMemo", "SourceFile"):
         assert getattr(orchestrator_module, name) is getattr(build, name), f"{name}: the orchestrator must use app.shared.build.{name}, not a copy"
     assert isinstance(orchestrator_module.DataOrchestrator(ROOT).read_memo, ReadMemo)
 
@@ -108,7 +108,7 @@ def test_the_shared_read_with_a_locate_of_its_own_gives_homes_table(tmp_path):
 
     for name in ("A", "B", "metadata_schema"):
         shared = quiet(read_table, files[name], name, _schema(recipe, name), recipe, locate, memo).collect()
-        home = quiet(orchestrator._read_source, name, _schema(recipe, name), "w", recipe)[0].collect()
+        home = quiet(home_read, orchestrator, name, _schema(recipe, name), "w", recipe).collect()
         assert shared.equals(home) and shared.columns == home.columns, name
     a = quiet(read_table, files["A"], "A", _schema(recipe, "A"), recipe, locate, memo).collect()
     assert a["sample_id"].to_list() == ["s1", "s2", "s3", "s9"], "A gets the ids of the metadata and of B it lacks"

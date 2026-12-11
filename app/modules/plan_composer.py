@@ -6,7 +6,7 @@ module is that question. It returns the plan book (`utils.plan_book.PlanBook`) t
 the tier 1, the tier 2 of a table or a join, the tier 3 of a plot) and every k, the columns (name, engine type) after k steps.
 
 HOW IT IS MADE. The build composes a table from lazy frames and then stores it; it never needed the composition apart from the storing. The pieces that choose and
-run it are functions of `app/modules/orchestrator.py` (`ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`) and the build calls
+run it are functions of `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`) and of `app/modules/orchestrator.py` (`tier3_parts`, `tier3_frames`) and the build calls
 the same ones: this module calls them and reads `collect_schema()` of the lazy frame after each step. No table is collected, no file is written, no key is made
 (only a pivot, a sample or a describe read rows while the plan is made, and a few checks of the assembler read some, as in the build). So "the plan equals the
 real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer.py`) compares it with the tables really built on every shipped
@@ -23,14 +23,15 @@ TWO CHOICES OF THE BUILDER (PROVISIONAL, not decided):
 1. a failure below a failing place keeps the engine's sentence and where it first failed (`PlanFailure.node`, `.step`), not the place it is read at;
 2. a join with no step and more than one ingredient has no plan (the build says "No step list and no ingredients"): its entry is that failure.
 
-Pure: no Shiny, no write. It reads the data files the way the build does (`DataOrchestrator._read_source`, which calls `app.shared.build.read_table`).
+Pure: no Shiny, no write. It reads the data files the way the build does (`app.shared.build.ingredient_parts`, with the file of each table this view reads:
+`DataOrchestrator.locator`).
 
 Consumed by: app/modules/audit_run.py (the gate of an audit step), libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/tests/test_plan_composer.py.
 If deleted: the walk and the gate of a key drop have no engine plan, only the names the recipe declares.
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/modules/orchestrator.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, schemas_of: the parts of the build, BP-S8b), app/modules/orchestrator.py (tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
 # consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -44,7 +45,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.build_failure import step_failure_error
 from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
-from app.modules.orchestrator import (DataOrchestrator, refuse_audit_steps_outside_an_audit, tier2_parts, tier3_frames, tier3_parts)
+from app.modules.orchestrator import DataOrchestrator, refuse_audit_steps_outside_an_audit, tier3_frames, tier3_parts
+from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts
 from utils import audit_copy, recipe_tiers
 from utils.plan_book import Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError
@@ -116,7 +118,8 @@ class _Composer:
         self.raw = loaded.raw
         self.audit = loaded.is_audit_copy
         self.graph = graph
-        self.schemas = orchestrator._schemas_of(self.raw)
+        self.schemas = schemas_of(self.raw)
+        self.locate = orchestrator.locator(recipe_id)   # the file of each table in this view (HOME's half of the read)
         self.entries: Dict[Tuple[str, int], PlanOrFailure] = {}
         self.frames: Dict[str, Any] = {}               # node id -> the lazy table at the end of the node (only when its plan is a Plan)
         self.sources: Dict[str, Any] = {}              # schema id -> (lazy source table, engine, tier-1 steps) or the error of reading it
@@ -192,7 +195,7 @@ class _Composer:
     def _read(self, schema_id: str) -> Any:
         if schema_id not in self.sources:
             try:
-                self.sources[schema_id] = self.orch.ingredient_parts(schema_id, self.schemas[schema_id], self.recipe_id, self.raw, audit=self.audit)
+                self.sources[schema_id] = ingredient_parts(schema_id, self.schemas[schema_id], self.raw, self.locate, self.orch.read_memo, audit=self.audit)
             except Exception as error:
                 self.sources[schema_id] = error
         found = self.sources[schema_id]
@@ -250,7 +253,7 @@ class _Composer:
                 self._fail_from(nid, 0, end)
                 return
             ingredients[ds_id] = self.frames[f"T1:{ds_id}"]
-        parts = self.orch.join_parts(self.recipe_id, self.raw, node.name, spec, ingredients, self.schemas, audit=self.audit)
+        parts = join_parts(self.recipe_id, self.raw, node.name, spec, ingredients, self.schemas, audit=self.audit)
         mismatch = self._steps_agree(node, parts.steps)
         if mismatch:
             self._fail_from(nid, 0, mismatch)

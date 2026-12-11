@@ -33,7 +33,8 @@ import yaml
 from app.modules.audit_places import audit_recipe_of, place_step_records, steps_by_place_yaml
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.orchestrator import TIER2_KEY_META, DataOrchestrator
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER2_KEY_META
 from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_run import World
 from app.tests.test_removed_applied_step_is_saved import KEY, Screen, _flush
