@@ -1,8 +1,8 @@
 # libs/utils/src/utils/errors.py
 # @deps
-# provides: class:SPARMVET_Error, class:IngestionError, class:TransformationError, class:VisualizationError, class:DataAnalysisRecipeError
+# provides: class:SPARMVET_Error, class:IngestionError, class:NotUtf8Error, class:TransformationError, class:VisualizationError, class:DataAnalysisRecipeError
 # consumes: libs/utils/src/utils/pipeline_error.py (PipelineError — type hint + optional carried instance, ADR-079/ADR-094)
-# consumed_by: libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/ingestion/src/ingestion/ingestor.py, app/handlers/home_theater.py (reads .pipeline_error)
+# consumed_by: libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/ingestion/src/ingestion/ingestor.py, app/modules/data_import_check.py (NotUtf8Error), app/handlers/home_theater.py (reads .pipeline_error)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-079, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
 """
@@ -39,6 +39,15 @@ class IngestionError(SPARMVET_Error):
     def __init__(self, message: str, tip: str = "Verify file path existence and read permissions.",
                  pipeline_error: Optional[PipelineError] = None):
         super().__init__(message, context="Ingestion", tip=tip, pipeline_error=pipeline_error)
+
+
+class NotUtf8Error(IngestionError):
+    """A text file that is not UTF-8 (TL3, D-1190): an IngestionError that carries what `utils.text_encoding.detect` found (`finding`), so that a caller can tell this refusal from
+    the others by its type, never by its words (the Data Import panel adds its hint to this one only)."""
+
+    def __init__(self, message: str, tip: str, finding):
+        super().__init__(message, tip=tip)
+        self.finding = finding
 
 
 class TransformationError(SPARMVET_Error):

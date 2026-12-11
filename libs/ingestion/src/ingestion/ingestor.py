@@ -1,15 +1,17 @@
 # engine: python-polars (reads data files into Polars tables with the declared types)
 # @deps
-# provides: function:ingest (W5: the caller names the file), function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
+# provides: function:check_text_encoding (TL3: the words of a refusal; the detection is utils.text_encoding), function:ingest (W5: the caller names the file), function:find_dataset_file, function:read_as_declared, function:ingest_file, function:file_kind, function:validate_read, function:check_row_widths
 # consumes: libs/ingestion/src/ingestion/declared.py
 #           libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-INGESTION-1)
+#           libs/utils/src/utils/text_encoding.py (detect: the one detector of the encoding of a text file, TL3)
 # consumed_by: app/modules/orchestrator.py (find_dataset_file, validate_read: the one full read of a source file at read time, ADR-034), app/modules/data_import_check.py (ingest_file, file_kind: the Data Import check is this read), libs/transformer/tests/debug_assembler.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-013, .claude/knowledge/architecture_decisions.md#ADR-094
 # @end_deps
 import polars as pl
 from pathlib import Path
 from typing import Dict, Any, Tuple, Optional
-from utils.errors import IngestionError
+from utils import text_encoding
+from utils.errors import IngestionError, NotUtf8Error
 from utils.pipeline_error import PipelineError
 
 
@@ -127,44 +129,30 @@ def _unreadable(shown: str, exc: BaseException, table: Optional[str] = None) -> 
                               "and that the file is saved as UTF-8 text.")
 
 
-def _utf16_guess(head: bytes) -> bool:
-    """True when the first bytes look like UTF-16 text: a byte-order mark, or a zero byte beside every other byte (the form of Excel's "Unicode text")."""
-    if head[:2] in (b"\xff\xfe", b"\xfe\xff"):
-        return True
-    sample = head[:400]
-    if len(sample) < 4:
-        return False
-    return sample[1::2].count(0) > len(sample[1::2]) * 0.4 or sample[0::2].count(0) > len(sample[0::2]) * 0.4
-
-
 def check_text_encoding(path: Path, dataset_name: str, file_name: str, full: bool = False, as_text: bool = False) -> None:
-    """Refuse a tab-separated file that is not UTF-8 text BEFORE the headers are checked (D-1177; wording PROVISIONAL). The app reads UTF-8 only and never
-    converts a file (D-0593 to D-0596, D-1164). UTF-16 (a byte-order mark or zero bytes: Excel's "Unicode text") is named as UTF-16; any other byte that is
-    not UTF-8 is named as most likely Windows-1252 or Latin-1 (Excel's "Text (tab delimited)"). `full` decodes the whole file in chunks (one pass); otherwise
-    only the first 64 KB are looked at, which is where the header is. A Parquet file is not text and is not checked (`as_text` says the caller reads it as text whatever its suffix)."""
-    import codecs
+    """Refuse a tab-separated file that is not UTF-8 text BEFORE the headers are checked (D-1177, D-1190; wording PROVISIONAL). The app reads UTF-8 only and never
+    converts a file (D-0593 to D-0596, D-1164). What the file is comes from `utils.text_encoding.detect`, the one detector of HOME and TEST_LAB; the words are ours.
+    UTF-16 and UTF-32 are named as such; any other byte that is not UTF-8 is named as most likely Windows-1252 or Latin-1 (Excel's "Text (tab delimited)"), with its
+    position, its line and how that line reads in Windows-1252. `full` decodes the whole file in chunks (one pass); otherwise only the first 64 KB are looked at, which is where
+    the header is. A Parquet file is not text and is not checked (`as_text` says the caller reads it as text whatever its suffix). Raises NotUtf8Error (an IngestionError)."""
     if not as_text and file_kind(path) != "tsv":
         return
-    way = "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files."
     try:
-        with open(path, "rb") as handle:
-            head = handle.read(65536)
-            if _utf16_guess(head):
-                raise IngestionError(f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\").", tip=way)
-            decoder = codecs.getincrementaldecoder("utf-8")()
-            chunk = head
-            while chunk:
-                try:
-                    decoder.decode(chunk, final=False)
-                except UnicodeDecodeError as exc:
-                    raise IngestionError(
-                        f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like Windows-1252 or Latin-1 "
-                        f"(a byte that is not UTF-8 is at position {exc.start}; Excel's \"Text (tab delimited)\" does this with accented letters).", tip=way) from exc
-                if not full:
-                    return
-                chunk = handle.read(1 << 20)
+        finding = text_encoding.detect(path, full=full)
     except OSError:
         return      # a file that cannot be opened is told by the read itself
+    if finding.is_utf8:
+        return
+    way = "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files."
+    of = f"The file '{file_name}' (table '{dataset_name}') is not UTF-8 text; it looks like"
+    if finding.family == text_encoding.FAMILY_UTF16:
+        raise NotUtf8Error(f"{of} UTF-16 (Excel's \"Unicode text\").", way, finding)
+    if finding.family == text_encoding.FAMILY_UTF32:
+        raise NotUtf8Error(f"{of} UTF-32.", way, finding)
+    bad = finding.bad_byte
+    raise NotUtf8Error(
+        f"{of} Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position {bad.position}, on line {bad.line}; read as Windows-1252, that line is "
+        f"\"{finding.line_reading}\"; Excel's \"Text (tab delimited)\" does this with accented letters).", way, finding)
 
 
 def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], kind: Optional[str] = None,

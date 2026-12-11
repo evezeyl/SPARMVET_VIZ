@@ -394,8 +394,8 @@
 
 ## `app/modules/data_import_check.py`
 - **Role:** `ref`
-- **provides:** `function:table_kind (W5: the format of a table`, `from source.type)`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
-- **consumes:** `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`
+- **provides:** `constant:TEST_LAB_WAY_OUT (TL3)`, `function:table_kind (W5: the format of a table`, `from source.type)`, `function:apply_import`, `function:check_candidates`, `function:keep_all`, `function:refresh_replaced`, `class:Candidate`, `class:Verdict`, `class:ImportOutcome`, `class:DataImportWriteError`
+- **consumes:** `libs/utils/src/utils/errors.py (NotUtf8Error: the refusal of a file that is not UTF-8`, `found by its type; TL3)`, `app/modules/metadata_update.py (check_id_set`, `id_set_refusal`, `not_complete_words: S7`, `the ids of a metadata update)`, `app/modules/orchestrator.py (ids_as_read`, `get_source_files: S7)`, `libs/ingestion/src/ingestion/ingestor.py (ingest_file)`, `app/modules/orchestrator.py (dataset_schemas`, `get_source_files`, `session_files`, `set_session_files)`, `app/modules/session_data.py (put`, `SessionFile)`
 - **consumed_by:** `app/handlers/data_import_handlers.py`, `app/tests/test_data_import_check.py`, `app/tests/test_session_sandbox.py`
 - **doc:** `.claude/rules/ui_implementation_contract.md#9`, `.claude/design/session_register.md#5`, `.claude/design/recipe_format_spec.md (DEC24`, `DEC25)`, `D-0034`, `D-0050`, `D-0720`, `D-0744`, `D-0746`, `D-1034`
 
@@ -1615,7 +1615,7 @@
 
 ## `libs/ingestion/src/ingestion/ingestor.py`
 - **Role:** `wrangle`
-- **provides:** `function:ingest (W5: the caller names the file)`, `function:find_dataset_file`, `function:read_as_declared`, `function:ingest_file`, `function:file_kind`, `function:validate_read`, `function:check_row_widths`
+- **provides:** `function:check_text_encoding (TL3: the words of a refusal; the detection is utils.text_encoding)`, `function:ingest (W5: the caller names the file)`, `function:find_dataset_file`, `function:read_as_declared`, `function:ingest_file`, `function:file_kind`, `function:validate_read`, `function:check_row_widths`
 - **consumes:** `libs/ingestion/src/ingestion/declared.py`
 - **consumed_by:** `app/modules/orchestrator.py (find_dataset_file`, `validate_read: the one full read of a source file at read time`, `ADR-034)`, `app/modules/data_import_check.py (ingest_file`, `file_kind: the Data Import check is this read)`, `libs/transformer/tests/debug_assembler.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-013`, `.claude/knowledge/architecture_decisions.md#ADR-094`
@@ -1855,9 +1855,9 @@
 
 ## `libs/utils/src/utils/errors.py`
 - **Role:** `ref`
-- **provides:** `class:SPARMVET_Error`, `class:IngestionError`, `class:TransformationError`, `class:VisualizationError`, `class:DataAnalysisRecipeError`
+- **provides:** `class:SPARMVET_Error`, `class:IngestionError`, `class:NotUtf8Error`, `class:TransformationError`, `class:VisualizationError`, `class:DataAnalysisRecipeError`
 - **consumes:** `libs/utils/src/utils/pipeline_error.py (PipelineError — type hint + optional carried instance`, `ADR-079/ADR-094)`
-- **consumed_by:** `libs/transformer/src/transformer/data_wrangler.py`, `libs/transformer/src/transformer/data_assembler.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/ingestion/src/ingestion/ingestor.py`, `app/handlers/home_theater.py (reads .pipeline_error)`
+- **consumed_by:** `libs/transformer/src/transformer/data_wrangler.py`, `libs/transformer/src/transformer/data_assembler.py`, `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/ingestion/src/ingestion/ingestor.py`, `app/modules/data_import_check.py (NotUtf8Error)`, `app/handlers/home_theater.py (reads .pipeline_error)`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-079`, `.claude/knowledge/architecture_decisions.md#ADR-094`
 
 ## `libs/utils/src/utils/example_data.py`
@@ -1869,10 +1869,10 @@
 
 ## `libs/utils/src/utils/field_suggest.py`
 - **Role:** `ref`
-- **provides:** `function:sanitize_name`, `function:map_dtype`, `function:infer_fields`, `function:suggest_input_fields`, `function:columns_not_imported`, `function:not_imported_sentence`, `constant:ENTITY_ID_NAMES`, `constant:SAMPLE_ROWS`, `constant:CARDINALITY_THRESHOLD`
+- **provides:** `function:sanitize_name`, `function:map_dtype`, `function:infer_fields`, `function:suggest_input_fields`, `function:read_sample`, `function:keeps_leading_zero`, `constant:LEADING_ZERO`, `function:columns_not_imported`, `function:not_imported_sentence`, `constant:ENTITY_ID_NAMES`, `constant:SAMPLE_ROWS`, `constant:CARDINALITY_THRESHOLD`
 - **consumes:** `polars (the engine)`
 - **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/tests/test_field_suggest.py`
-- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163)`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163`, `D-1188)`
 
 ## `libs/utils/src/utils/filter_values.py`
 - **Role:** `ref`
@@ -2164,6 +2164,13 @@
 - **consumes:** `libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe`, `part of the key of a table that reads a table that takes part)`, `libs/utils/src/utils/config_loader.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier)`, `libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back`, `source_tables`, `parents: which definitions and which data files a table depends on`, `ADR-101)`, `libs/utils/src/utils/audit_copy.py (audit_operation)`, `libs/utils/src/utils/recipe_tiers.py (audit_steps_of`, `tier2_parts`, `tier3_parts`, `without_audit_steps: the audit_steps lists of a copy are the audit parts of a key`, `not its definition)`
 - **consumed_by:** `app/modules/data_analysis_recipe_validator.py`, `app/handlers/blueprint_handlers.py`, `app/modules/orchestrator.py`, `app/modules/session_manager.py`, `app/src/server.py`, `app/src/bootloader.py`, `app/handlers/export_handlers.py`, `app/tests/test_cache_keys.py`, `app/tests/test_engine_keys.py`, `app/tests/test_table_keys.py`, `app/tests/test_tier3_reader.py`, `app/tests/test_audit_keys.py`, `app/modules/audit_run.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#adr-089`, `.claude/knowledge/architecture_decisions.md#adr-101`, `docs/foundations/reproducibility_hash_schema.qmd`
+
+## `libs/utils/src/utils/text_encoding.py`
+- **Role:** `ref`
+- **provides:** `function:detect`, `function:decode_failure`, `function:line_reading`, `function:preview`, `function:propose`, `class:Finding`, `class:BadByte`, `class:Preview`, `class:PreviewLine`, `class:Proposal`
+- **consumes:** `standard library only (codecs`, `re`, `pathlib`, `dataclasses)`
+- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4.2`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.3`, `.claude/design/current_limits.md`, `D-1164`, `D-1190`, `D-1199`
 
 ## `libs/utils/src/utils/timestamps.py`
 - **Role:** `ref`
