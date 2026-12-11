@@ -1,0 +1,1815 @@
+[
+ {
+  "Category": "selection",
+  "Description": "Keep the listed columns, in the order written (Polars LazyFrame.select; names only).",
+  "Name": "`polars_select`",
+  "Type": "action",
+  "YAML Example": "- action: polars_select\n  exprs: [sample_id, country]"
+ },
+ {
+  "Category": "selection",
+  "Description": "Remove the listed columns; a missing column fails (Polars LazyFrame.drop).",
+  "Name": "`polars_drop`",
+  "Type": "action",
+  "YAML Example": "- action: polars_drop\n  columns: [temp_flag]\n  strict: true"
+ },
+ {
+  "Category": "renaming",
+  "Description": "Rename columns by a mapping old name to new name (Polars LazyFrame.rename).",
+  "Name": "`polars_rename`",
+  "Type": "action",
+  "YAML Example": "- action: polars_rename\n  mapping: {Sample_ID: sample_id}"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Keep one row of each group of equal rows in `subset` (Polars LazyFrame.unique); the order rule is written in the step.",
+  "Name": "`polars_unique`",
+  "Type": "action",
+  "YAML Example": "- action: polars_unique\n  subset: [sample_id]\n  keep: first\n  maintain_order: true"
+ },
+ {
+  "Category": "ordering",
+  "Description": "Sort the table by columns (Polars LazyFrame.sort); `maintain_order` is written in the step so that ties never change.",
+  "Name": "`polars_sort`",
+  "Type": "action",
+  "YAML Example": "- action: polars_sort\n  by: [year, country]\n  maintain_order: true"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Drop the rows that have a null in `subset` (all columns when absent) (Polars LazyFrame.drop_nulls).",
+  "Name": "`polars_drop_nulls`",
+  "Type": "action",
+  "YAML Example": "- action: polars_drop_nulls\n  subset: [sample_id]"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Drop the rows that have a NaN in `subset` (a NaN is a number, not a null) (Polars LazyFrame.drop_nans).",
+  "Name": "`polars_drop_nans`",
+  "Type": "action",
+  "YAML Example": "- action: polars_drop_nans\n  subset: [identity]"
+ },
+ {
+  "Category": "reshaping",
+  "Description": "One row per element of a list column (Polars LazyFrame.explode).",
+  "Name": "`polars_explode`",
+  "Type": "action",
+  "YAML Example": "- action: polars_explode\n  columns: [genes]"
+ },
+ {
+  "Category": "reshaping",
+  "Description": "Turn the fields of a struct column into columns (Polars LazyFrame.unnest).",
+  "Name": "`polars_unnest`",
+  "Type": "action",
+  "YAML Example": "- action: polars_unnest\n  columns: [parts]"
+ },
+ {
+  "Category": "reshaping",
+  "Description": "Wide table to long table (Polars LazyFrame.unpivot). An empty `index` gives no id columns: every column is unpivoted.",
+  "Name": "`polars_unpivot`",
+  "Type": "action",
+  "YAML Example": "- action: polars_unpivot\n  'on': [AMR, QC]\n  index: [sample_id]\n  variable_name: kind\n  value_name: value"
+ },
+ {
+  "Category": "derivation",
+  "Description": "Add or replace columns; every column is named in `named_exprs` with its formula (Polars LazyFrame.with_columns). All formulas see the table as it was before the step.",
+  "Name": "`polars_with_columns`",
+  "Type": "action",
+  "YAML Example": "- action: polars_with_columns\n  named_exprs:\n    n2: \"pl.col('n') * 2\""
+ },
+ {
+  "Category": "relational",
+  "Description": "Join the table of the step with a second table named by `right_ingredient` (Polars LazyFrame.join); `how` and `maintain_order` are written in the step.",
+  "Name": "`polars_join`",
+  "Type": "action",
+  "YAML Example": "- action: polars_join\n  right_ingredient: metadata_schema\n  'on': [sample_id]\n  how: left\n  maintain_order: left_right"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Group the table and aggregate with named formulas (Polars LazyFrame.group_by(...).agg(...)); `maintain_order` is written in the step so that the groups come out in a fixed order. An empty `named_aggs` gives the distinct groups only. An empty `by` gives one row for the whole table.",
+  "Name": "`polars_group_by`",
+  "Type": "action",
+  "YAML Example": "- action: polars_group_by\n  by: [sample_id]\n  maintain_order: true\n  named_aggs:\n    gene_count: \"pl.col('gene').count()\""
+ },
+ {
+  "Category": "reshaping",
+  "Description": "Long table to wide table (Polars DataFrame.pivot; the table is collected first).",
+  "Name": "`polars_pivot`",
+  "Type": "action",
+  "YAML Example": "- action: polars_pivot\n  'on': [kind]\n  index: [sample_id]\n  values: [value]\n  aggregate_function: first"
+ },
+ {
+  "Category": "filtering",
+  "Description": "A random sample of rows (Polars DataFrame.sample); `seed` is written in the step so that the same recipe gives the same table.",
+  "Name": "`polars_sample`",
+  "Type": "action",
+  "YAML Example": "- action: polars_sample\n  fraction: 0.1\n  seed: 1"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first). An empty `percentiles` gives the statistics without percentiles.",
+  "Name": "`polars_describe`",
+  "Type": "action",
+  "YAML Example": "- action: polars_describe"
+ },
+ {
+  "Category": "typing",
+  "Description": "Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).",
+  "Name": "`polars_cast`",
+  "Type": "action",
+  "YAML Example": "- action: polars_cast\n  columns: [year]\n  dtype: Int64\n  strict: true"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.",
+  "Name": "`polars_fill_null`",
+  "Type": "action",
+  "YAML Example": "- action: polars_fill_null\n  columns: [country]\n  value: Unknown"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).",
+  "Name": "`polars_fill_nan`",
+  "Type": "action",
+  "YAML Example": "- action: polars_fill_nan\n  columns: [identity]\n  value: 0.0"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Shift the values down by `n` rows (Polars Expr.shift).",
+  "Name": "`polars_shift`",
+  "Type": "action",
+  "YAML Example": "- action: polars_shift\n  columns: [count]\n  n: 1"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Running sum (Polars Expr.cum_sum). The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first.",
+  "Name": "`polars_cum_sum`",
+  "Type": "action",
+  "YAML Example": "- action: polars_cum_sum\n  columns: [count]\n  reverse: false"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Running count of non-null values (Polars Expr.cum_count).",
+  "Name": "`polars_cum_count`",
+  "Type": "action",
+  "YAML Example": "- action: polars_cum_count\n  columns: [count]\n  reverse: false"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "Fill nulls between values by interpolation (Polars Expr.interpolate).",
+  "Name": "`polars_interpolate`",
+  "Type": "action",
+  "YAML Example": "- action: polars_interpolate\n  columns: [reading]\n  method: linear"
+ },
+ {
+  "Category": "numeric",
+  "Description": "Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step.",
+  "Name": "`polars_round`",
+  "Type": "action",
+  "YAML Example": "- action: polars_round\n  columns: [identity]\n  decimals: 1"
+ },
+ {
+  "Category": "string",
+  "Description": "Replace every match of a pattern in a text column (Polars str.replace_all).",
+  "Name": "`polars_str_replace_all`",
+  "Type": "action",
+  "YAML Example": "- action: polars_str_replace_all\n  columns: [name]\n  pattern: '_'\n  value: '-'\n  literal: true"
+ },
+ {
+  "Category": "string",
+  "Description": "Extract a group of a regular expression (Polars str.extract).",
+  "Name": "`polars_str_extract`",
+  "Type": "action",
+  "YAML Example": "- action: polars_str_extract\n  columns: [name]\n  pattern: '(\\d+)'\n  group_index: 1"
+ },
+ {
+  "Category": "reshaping",
+  "Description": "Split a text column into a list at `by` (Polars str.split).",
+  "Name": "`polars_str_split`",
+  "Type": "action",
+  "YAML Example": "- action: polars_str_split\n  columns: [genes]\n  by: ','"
+ },
+ {
+  "Category": "reshaping",
+  "Description": "Split a text column at `by` into at most `n` parts; the last part keeps the remainder (Polars str.splitn). The result is a struct column: write `target_column` to keep the source, then polars_unnest it and polars_rename the fields (field_0, field_1, ...).",
+  "Name": "`polars_str_splitn`",
+  "Type": "action",
+  "YAML Example": "- action: polars_str_splitn\n  columns: [species_type]\n  by: '/'\n  n: 2\n  target_column: parts"
+ },
+ {
+  "Category": "string",
+  "Description": "Strip characters from both ends of a text column; without `characters` Polars strips whitespace (Polars str.strip_chars).",
+  "Name": "`polars_str_strip_chars`",
+  "Type": "action",
+  "YAML Example": "- action: polars_str_strip_chars\n  columns: [name]"
+ },
+ {
+  "Category": "list",
+  "Description": "Join the elements of a list column into text (Polars list.join).",
+  "Name": "`polars_list_join`",
+  "Type": "action",
+  "YAML Example": "- action: polars_list_join\n  columns: [genes]\n  separator: ';'"
+ },
+ {
+  "Category": "list",
+  "Description": "A slice of each list (Polars list.slice).",
+  "Name": "`polars_list_slice`",
+  "Type": "action",
+  "YAML Example": "- action: polars_list_slice\n  columns: [genes]\n  offset: 0\n  length: 3"
+ },
+ {
+  "Category": "temporal",
+  "Description": "Truncate dates to a period (Polars dt.truncate).",
+  "Name": "`polars_dt_truncate`",
+  "Type": "action",
+  "YAML Example": "- action: polars_dt_truncate\n  columns: [collection_date]\n  every: 1mo"
+ },
+ {
+  "Category": "cleaning",
+  "Description": "The first non-null value across the listed columns, written to `target_column` (Polars coalesce). Write the first column as the target to overwrite it.",
+  "Name": "`polars_coalesce`",
+  "Type": "action",
+  "YAML Example": "- action: polars_coalesce\n  exprs: [preferred_id, backup_id]\n  target_column: preferred_id"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Row-wise sum of the listed columns (Polars sum_horizontal).",
+  "Name": "`polars_sum_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_sum_horizontal\n  exprs: [a, b]\n  target_column: total"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Row-wise mean of the listed columns (Polars mean_horizontal).",
+  "Name": "`polars_mean_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_mean_horizontal\n  exprs: [a, b]\n  target_column: mean"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Row-wise minimum (Polars min_horizontal).",
+  "Name": "`polars_min_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_min_horizontal\n  exprs: [a, b]\n  target_column: low"
+ },
+ {
+  "Category": "analytical",
+  "Description": "Row-wise maximum (Polars max_horizontal).",
+  "Name": "`polars_max_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_max_horizontal\n  exprs: [a, b]\n  target_column: high"
+ },
+ {
+  "Category": "analytical",
+  "Description": "True where every listed boolean column is true (Polars all_horizontal).",
+  "Name": "`polars_all_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_all_horizontal\n  exprs: [passed_qc, has_metadata]\n  target_column: complete"
+ },
+ {
+  "Category": "analytical",
+  "Description": "True where any listed boolean column is true (Polars any_horizontal).",
+  "Name": "`polars_any_horizontal`",
+  "Type": "action",
+  "YAML Example": "- action: polars_any_horizontal\n  exprs: [resistant_a, resistant_b]\n  target_column: any_resistant"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Sum of each column, one row (Polars LazyFrame.sum). A null is skipped (a column with only nulls gives 0), a NaN makes the sum NaN, a text, Date, Datetime, categorical or list column gives null, a Boolean column gives the number of its true values (an unsigned integer). A sum of an integer column larger than the 64-bit range gives a wrong value without an error: convert the column to a float type first. The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first. In plain words: a whole-number sum adds numbers that have no decimals. A 32-bit whole-number column holds numbers only up to about 2 thousand million; a larger total does not stop with an error, it wraps around to a wrong, possibly negative, number (2000000000 + 2000000000 in an Int32 column gives -294967296; in an Int64 column it gives 4000000000). A decimal (Float64) sum has limited precision: the last digits of a total can differ from the exact one (0.1 added ten times gives 0.9999999999999999), and at very large sizes a small number can be lost (9007199254740992.0 + 1.0 gives 9007199254740992.0). The last digits of a sum of decimal numbers can also differ between computers, because the order in which the numbers are added depends on how many processor threads are used (a sum of 5 million decimal values gave 2499919154.4883113 with 1 thread and 2499919154.488312 with 2 or 8 threads). For most recipes this does not matter. Suggestion: declare the column as 64-bit (Int64) or as a decimal type (Float64). The same note is in the page of the transformer actions, in the section \"A whole-number sum: what to know\".",
+  "Name": "`polars_sum`",
+  "Type": "action",
+  "YAML Example": "- action: polars_sum"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Smallest value of each column, one row (Polars LazyFrame.min). A null is skipped (only nulls gives null), a NaN is ignored (only NaN gives NaN), a text column gives its smallest value by byte order, not alphabetical order (capital letters come first: \"B\" is smaller than \"a\"), a list column gives null.",
+  "Name": "`polars_min`",
+  "Type": "action",
+  "YAML Example": "- action: polars_min"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Largest value of each column, one row (Polars LazyFrame.max). A null is skipped (only nulls gives null), a NaN is ignored (only NaN gives NaN), a text column gives its largest value by byte order, not alphabetical order (capital letters come first: \"B\" is smaller than \"a\"), a list column gives null.",
+  "Name": "`polars_max`",
+  "Type": "action",
+  "YAML Example": "- action: polars_max"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Mean of each column, one row (Polars LazyFrame.mean). A null is skipped, a NaN makes the mean NaN, a text, categorical or list column gives null. The mean of integers is a float, the mean of a Boolean column is the fraction of true values, the mean of a Date column is a Datetime (the mean of 2020-01-01 and 2020-01-02 is 2020-01-01 12:00).",
+  "Name": "`polars_mean`",
+  "Type": "action",
+  "YAML Example": "- action: polars_mean"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Median of each column, one row (Polars LazyFrame.median). A null is skipped; a NaN is not skipped, it counts as a value larger than every number (it does not make the median NaN unless it is the middle value); a text, categorical or list column gives null. The median of a Boolean column is 0, 0.5 or 1, and the median of a Date column is a Datetime.",
+  "Name": "`polars_median`",
+  "Type": "action",
+  "YAML Example": "- action: polars_median"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Standard deviation of each column, one row (Polars LazyFrame.std); `ddof` is the delta degrees of freedom, 1 in Polars (the sample standard deviation). A null is skipped, a NaN makes the result NaN, fewer than `ddof` + 1 values give null, a text, categorical or list column gives null, and a Date, Datetime or Duration column gives null; a negative `ddof` is refused.",
+  "Name": "`polars_std`",
+  "Type": "action",
+  "YAML Example": "- action: polars_std\n  ddof: 1"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Variance of each column, one row (Polars LazyFrame.var); `ddof` is the delta degrees of freedom, 1 in Polars (the sample variance). A null is skipped, a NaN makes the result NaN, fewer than `ddof` + 1 values give null, a text, categorical or list column gives null, and a Date, Datetime or Duration column gives null; a negative `ddof` is refused.",
+  "Name": "`polars_var`",
+  "Type": "action",
+  "YAML Example": "- action: polars_var\n  ddof: 1"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "The quantile (0 to 1) of each column, one row (Polars LazyFrame.quantile); `interpolation` is `nearest` in Polars, not linear: write it in the step. A null is skipped; a NaN is not skipped, it counts as a value larger than every number; a text, Boolean, categorical or list column gives null. The quantile of a Date column is a Datetime; Polars stops on a Date column of a table without rows, and the step says so.",
+  "Name": "`polars_quantile`",
+  "Type": "action",
+  "YAML Example": "- action: polars_quantile\n  quantile: 0.5\n  interpolation: linear"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Number of values that are not null in each column, one row (Polars LazyFrame.count). A null is not counted, a NaN is counted (it is a value), every type of column can be counted.",
+  "Name": "`polars_count`",
+  "Type": "action",
+  "YAML Example": "- action: polars_count"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Number of nulls in each column, one row (Polars LazyFrame.null_count). Only a null is counted, a NaN is not a null, every type of column can be counted.",
+  "Name": "`polars_null_count`",
+  "Type": "action",
+  "YAML Example": "- action: polars_null_count"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
+  "Name": "`polars_first`",
+  "Type": "action",
+  "YAML Example": "- action: polars_first"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.",
+  "Name": "`polars_last`",
+  "Type": "action",
+  "YAML Example": "- action: polars_last"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep the first `n` rows (Polars LazyFrame.head). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.",
+  "Name": "`polars_head`",
+  "Type": "action",
+  "YAML Example": "- action: polars_head\n  n: 100"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep the last `n` rows, in the table order (Polars LazyFrame.tail). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.",
+  "Name": "`polars_tail`",
+  "Type": "action",
+  "YAML Example": "- action: polars_tail\n  n: 100"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep the first `n` rows (Polars LazyFrame.limit, the same as head). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.",
+  "Name": "`polars_limit`",
+  "Type": "action",
+  "YAML Example": "- action: polars_limit\n  n: 100"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep `length` rows from row `offset` on, to the end when `length` is absent (Polars LazyFrame.slice; the first row is 0, a negative offset counts from the end). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first.",
+  "Name": "`polars_slice`",
+  "Type": "action",
+  "YAML Example": "- action: polars_slice\n  offset: 10\n  length: 5"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep every `n`-th row, starting at row `offset` (Polars LazyFrame.gather_every; the first row is 0). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first.",
+  "Name": "`polars_gather_every`",
+  "Type": "action",
+  "YAML Example": "- action: polars_gather_every\n  n: 2\n  offset: 0"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep the `k` rows with the largest values of `by`, largest first (Polars LazyFrame.top_k). The order of the result is the order of the values. It keeps at most `k` rows: exactly `k` when the table has `k` rows or more. If several rows have the same value as the `k`-th row, only some of them fit, and Polars does not promise which ones. Suggestion: to always keep the same rows, write a polars_with_row_index step first and use its column as the last column of `by`. Suggestion: to keep every row that ties with the `k` best, write polars_rank (method min), then a modif_filter on the rank; this can return more than `k` rows. A NaN (a failed calculation) comes first, and last if `reverse` is true for that column. Rows with no value come after the real values: they fill the `k` rows only when the real values run out. The steps of both suggestions are written in the example.",
+  "Name": "`polars_top_k`",
+  "Type": "action",
+  "YAML Example": "- action: polars_top_k\n  k: 10\n  by: [identity, sample_row]\n  reverse: [false, true]\n# Suggestion 1, always the same rows: write this step before, and keep sample_row last in `by` (with the `reverse` above the first tied rows of the table are kept).\n#   - action: polars_with_row_index\n#     name: sample_row\n# Suggestion 2, every row that ties with the k best (can be more than k rows): write these two steps instead.\n#   - action: polars_rank\n#     columns: [identity]\n#     method: min\n#     descending: true\n#     target_column: identity_rank\n#   - action: modif_filter\n#     column: identity_rank\n#     op: le\n#     value: 10\n#     na: remove"
+ },
+ {
+  "Category": "rows",
+  "Description": "Keep the `k` rows with the smallest values of `by`, smallest first (Polars LazyFrame.bottom_k). The order of the result is the order of the values. It keeps at most `k` rows: exactly `k` when the table has `k` rows or more. If several rows have the same value as the `k`-th row, only some of them fit, and Polars does not promise which ones. Suggestion: to always keep the same rows, write a polars_with_row_index step first and use its column as the last column of `by`. Suggestion: to keep every row that ties with the `k` best, write polars_rank (method min), then a modif_filter on the rank; this can return more than `k` rows. A NaN (a failed calculation) comes last, and first if `reverse` is true for that column. Rows with no value come after the real values: they fill the `k` rows only when the real values run out. The steps of both suggestions are written in the example.",
+  "Name": "`polars_bottom_k`",
+  "Type": "action",
+  "YAML Example": "- action: polars_bottom_k\n  k: 10\n  by: [identity, sample_row]\n  reverse: [false, false]\n# Suggestion 1, always the same rows: write this step before, and keep sample_row last in `by` (with the `reverse` above the first tied rows of the table are kept).\n#   - action: polars_with_row_index\n#     name: sample_row\n# Suggestion 2, every row that ties with the k best (can be more than k rows): write these two steps instead.\n#   - action: polars_rank\n#     columns: [identity]\n#     method: min\n#     descending: false\n#     target_column: identity_rank\n#   - action: modif_filter\n#     column: identity_rank\n#     op: le\n#     value: 10\n#     na: remove"
+ },
+ {
+  "Category": "rows",
+  "Description": "Turn the row order around: the last row becomes the first (Polars LazyFrame.reverse). The result is exactly the table of the step read from the end; it does not sort.",
+  "Name": "`polars_reverse`",
+  "Type": "action",
+  "YAML Example": "- action: polars_reverse"
+ },
+ {
+  "Category": "rows",
+  "Description": "Add a column that numbers the rows 0, 1, 2, ... as the first column (Polars LazyFrame.with_row_index; UInt32). The number is the position in the order of the table at this step. It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `name` is written in the step; a column of that name must not exist.",
+  "Name": "`polars_with_row_index`",
+  "Type": "action",
+  "YAML Example": "- action: polars_with_row_index\n  name: sample_row\n  offset: 0"
+ },
+ {
+  "Category": "rows",
+  "Description": "Drop the rows where every predicate is true, keep all others (Polars LazyFrame.remove, the opposite of filter). A row for which the predicate is null is KEPT (a filter would drop it), so `remove` of `pl.col('x') > 1` keeps the rows where x is missing. Several predicates are combined with AND. Rows keep their order. A predicate must be a true/false condition (a comparison such as `pl.col('x') > 0`); a number or text formula is refused.",
+  "Name": "`polars_remove`",
+  "Type": "action",
+  "YAML Example": "- action: polars_remove\n  predicates:\n    - \"pl.col('identity') < 90\""
+ },
+ {
+  "Category": "analytical",
+  "Description": "Rank the values of the listed columns, 1 for the smallest (Polars Expr.rank). `method` says how tied values rank and is written in the step; `ordinal` numbers ties in row order, so sort first; `random` needs a `seed` and every other method refuses one. A null stays null and is not counted; a NaN ranks above every number and NaNs tie with each other.",
+  "Name": "`polars_rank`",
+  "Type": "action",
+  "YAML Example": "- action: polars_rank\n  columns: [identity]\n  method: min\n  descending: true\n  target_column: identity_rank"
+ },
+ {
+  "Category": "relational",
+  "Description": "Join each row of the table of the step with one row of the second table `right_ingredient`: the nearest one before it (backward), after it (forward) or closest (nearest) on a sorted key (Polars LazyFrame.join_asof); `strategy` is written in the step. Both tables must be sorted ascending on the key, within each `by` group too, or the step fails (Polars checks only without `by`, and with `by` it returns a wrong result without a word). The result keeps the rows and the order of the first table; a row without a match gets nulls. A null key never matches and a null in `by` never matches; a NaN key sorts last and matches a NaN. Without `tolerance` a match can be as far away as the data goes; a negative `tolerance` and an empty `by` are refused.",
+  "Name": "`polars_join_asof`",
+  "Type": "action",
+  "YAML Example": "- action: polars_join_asof\n  right_ingredient: weather\n  'on': sample_date\n  by: [site]\n  strategy: backward\n  tolerance: 2d"
+ },
+ {
+  "Category": "relational",
+  "Description": "Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). A predicate is a formula such as \"pl.col('v') >= pl.col('lo')\"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. WHAT IT CHANGES AGAINST POLARS: only the order of the rows. Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, nothing added or dropped) in a fixed order: by the row of the first table, then by the row of the second table (DEC31, DEC32, ADR-090). A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.",
+  "Name": "`modif_join_where`",
+  "Type": "action",
+  "YAML Example": "- action: modif_join_where\n  right_ingredient: reference_ranges\n  predicates:\n    - \"pl.col('year') >= pl.col('start_year')\"\n    - \"pl.col('year') <= pl.col('end_year')\""
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Cut a sorted index column (dates, times or whole numbers) into windows of the length `every` and aggregate each window with named formulas (Polars LazyFrame.group_by_dynamic(...).agg(...)). `closed`, which edges belong to a window, is written in the step because group_by_dynamic and rolling do not share a default. The index column must be sorted ascending, within each group when `group_by` is given, and must hold no null: the step fails otherwise. `every` and `period` are above zero (`offset` may be zero or negative), and on a Date index no duration is finer than a day. The result has one row per non-empty window, in the order of the groups (ascending, nulls last), then of the windows. In a window a null is skipped by sum, mean and count, a NaN makes a sum NaN, and the sum of a window that holds only nulls is 0. An empty `group_by` gives no grouping: the windows of the whole table.",
+  "Name": "`polars_group_by_dynamic`",
+  "Type": "action",
+  "YAML Example": "- action: polars_group_by_dynamic\n  index_column: collection_date\n  every: 1mo\n  closed: left\n  group_by: [country]\n  named_aggs:\n    isolates: \"pl.len()\""
+ },
+ {
+  "Category": "aggregation",
+  "Description": "For each row, aggregate the rows of the window that ends at the index of that row and reaches back `period` (Polars LazyFrame.rolling(...).agg(...)): a moving sum, count or mean over days or over rows. `closed`, which edges belong to the window, is written in the step because rolling and group_by_dynamic do not share a default. The index column must be sorted ascending, within each group when `group_by` is given, and must hold no null: the step fails otherwise. `period` is above zero (`offset` may be zero or negative), and on a Date index no duration is finer than a day. The result has one row per row of the table, with only the index, the group columns and the aggregations; without `group_by` the rows keep their order, with it they come in the order of the groups (ascending, nulls last), then of the index. In a window a null is skipped by sum, mean and count, a NaN makes a sum NaN, and the sum of a window that holds only nulls is 0. An empty `group_by` gives no grouping: the windows of the whole table.",
+  "Name": "`polars_rolling`",
+  "Type": "action",
+  "YAML Example": "- action: polars_rolling\n  index_column: collection_date\n  period: 30d\n  closed: right\n  group_by: [country]\n  named_aggs:\n    isolates_30d: \"pl.len()\""
+ },
+ {
+  "Category": "filtering",
+  "Description": "Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column. `remove` drops those rows for every operator, `!=` and not_in included: this is what Polars does. `keep` keeps them, which adds rows that Polars would drop; the Polars equivalents are `ne_missing` and `is_in(..., nulls_equal=True)` for the equality filters, and Polars has none for gt, ge, lt, le and between. A NaN (a failed calculation) is a number, larger than every number, not a missing value: `na` does not touch it. The text `NA` is a value, not missing, unless the data schema lists it in `null_values`. The value must have the type of the column (a number for a number column, text for a text column, true or false for a true/false column): the action converts nothing and stops with a plain error otherwise.",
+  "Name": "`modif_filter`",
+  "Type": "action",
+  "YAML Example": "- action: modif_filter\n  column: identity\n  op: between\n  value: [90, 100]\n  na: remove"
+ },
+ {
+  "Category": "aggregation",
+  "Description": "Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study.",
+  "Name": "`step_top_n_other`",
+  "Type": "action",
+  "YAML Example": "- action: step_top_n_other\n  column: variant\n  n: 10\n  other_label: Other\n  new_column: variant_top10"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Box-and-whisker plot showing median, IQR, and outliers; prefer over bar+error for skewed or small-n distributions.",
+  "Name": "`geom_boxplot`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_boxplot"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Kernel-density shape mirrored around a line; shows full distribution shape unlike boxplot \u2014 use when n is large enough to estimate density.",
+  "Name": "`geom_violin`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_violin"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Scatter plot of individual data points; the default choice for two continuous variables or for overlaying raw data onto summaries.",
+  "Name": "`geom_point`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_point"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Connect points with a line in x-axis order; use for time series or trends where the order of observations is meaningful.",
+  "Name": "`geom_line`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_line"
+ },
+ {
+  "Category": "comparison",
+  "Description": "Counted bar chart \u2014 computes counts from raw data using stat_count; use when you want to display frequency of a categorical variable without pre-aggregating.",
+  "Name": "`geom_bar`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar"
+ },
+ {
+  "Category": "comparison",
+  "Description": "Bar chart from pre-computed values using stat_identity; use instead of geom_bar when your data already contains the bar heights (e.g. summarize output).",
+  "Name": "`geom_col`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_col"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Bin a continuous variable and display counts as bars; use to inspect the distribution shape of a numeric column.",
+  "Name": "`geom_histogram`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_histogram\n    params:\n      bins: 30"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Fit and draw a smoothing line with a confidence ribbon; use to highlight trends in scatter plots without committing to a parametric model.",
+  "Name": "`geom_smooth`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_smooth\n    params:\n      method: loess"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Kernel density estimate as a smooth curve; use for large n distributions where histogram bin choice is arbitrary.",
+  "Name": "`geom_density`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_density"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Vertical error bars defined by ymin/ymax; requires pre-computed interval columns in the data \u2014 use after a summarize action.",
+  "Name": "`geom_errorbar`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_errorbar\n    params:\n      width: 0.2"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Point with vertical range (ymin/ymax); combines a point estimate with its confidence interval in a single layer.",
+  "Name": "`geom_pointrange`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_pointrange"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Fill rectangular tiles defined by x/y centre coordinates; the standard layer for heatmaps.",
+  "Name": "`geom_tile`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_tile"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Faster alternative to geom_tile for evenly-spaced grids; use for large matrices where geom_tile performance is a bottleneck.",
+  "Name": "`geom_raster`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_raster"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Add text labels at x/y positions; use to annotate points or bars with a value column \u2014 prefer geom_label when readability on busy backgrounds matters.",
+  "Name": "`geom_text`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_text\n    params:\n      size: 8"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Text labels with a filled background rectangle; more readable than geom_text on dense plots at the cost of more visual clutter.",
+  "Name": "`geom_label`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_label\n    params:\n      size: 8"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Scatter points with random position noise; use to reduce overplotting in small categorical scatter plots \u2014 prefer geom_sina for publication. Differs from plotnine: the factory gives it a default seed, so the same recipe gives the same picture; a seed is a number: `random_state: 0` sets it; `null` and `random` are refused.",
+  "Name": "`geom_jitter`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_jitter\n    params:\n      width: 0.2\n      height: 0"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Connect points with a staircase line; use for survival curves, ECDF plots, or any variable that changes discretely.",
+  "Name": "`geom_step`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_step"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Draw line segments from (x, y) to (xend, yend); use for arrows, dumbbell charts, or connecting paired observations.",
+  "Name": "`geom_segment`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_segment"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Draw a reference line defined by slope and intercept; use to overlay the identity line (slope=1, intercept=0) on scatter plots or regression diagnostics.",
+  "Name": "`geom_abline`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_abline\n    params:\n      slope: 1\n      intercept: 0"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Filled area plot from y=0 to y; use for time series where you want to emphasise cumulative volume rather than just trend.",
+  "Name": "`geom_area`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_area"
+ },
+ {
+  "Category": "correlation",
+  "Description": "2D rectangular binning coloured by count; use to reveal structure in dense scatter plots where individual points overlap.",
+  "Name": "`geom_bin_2d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bin_2d\n    params:\n      bins: 30"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Invisible layer that contributes only axis expansion; use to force axis limits without drawing any geometry.",
+  "Name": "`geom_blank`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_blank"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Scatter plot with point size proportional to count of overlapping observations; use instead of geom_jitter when exact counts matter.",
+  "Name": "`geom_count`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_count"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Hollow bar from ymin to ymax with a horizontal line at y; use to display a central estimate inside a range \u2014 often combined with geom_errorbar.",
+  "Name": "`geom_crossbar`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_crossbar\n    params:\n      width: 0.2"
+ },
+ {
+  "Category": "correlation",
+  "Description": "2D kernel density contour lines; use to show the shape of a joint distribution overlaid on a scatter plot.",
+  "Name": "`geom_density_2d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_density_2d"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Stack dots along an axis with each dot representing one observation; a more data-dense alternative to histograms for small samples.",
+  "Name": "`geom_dotplot`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_dotplot\n    params:\n      binwidth: 1"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Horizontal error bars defined by xmin/xmax; use for forest plots or when the uncertainty is on the x-axis.",
+  "Name": "`geom_errorbarh`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_errorbarh\n    params:\n      height: 0.2"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Frequency polygon (binned counts as a line rather than bars); use to overlay multiple distributions without the visual weight of histograms.",
+  "Name": "`geom_freqpoly`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_freqpoly\n    params:\n      bins: 30"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Draw a horizontal reference line at a fixed y intercept; use to mark thresholds (e.g. AMR resistance breakpoints).",
+  "Name": "`geom_hline`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_hline\n    params:\n      yintercept: 90"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Vertical line segment from ymin to ymax with no centre point; use for range-only displays without a point estimate marker.",
+  "Name": "`geom_linerange`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_linerange"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Connect points in their row order rather than x-axis order; use for trajectories, connected scatter plots, or time loops.",
+  "Name": "`geom_path`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_path"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Scatter plot where point colour encodes local density; use on dense scatter plots to reveal clustering without binning.",
+  "Name": "`geom_pointdensity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_pointdensity"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Filled polygon from x/y/group columns; use for geographic polygons or custom shapes \u2014 requires a data source with polygon vertex coordinates.",
+  "Name": "`geom_polygon`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_polygon"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Quantile-quantile plot comparing observed distribution to a theoretical one; use to visually assess normality assumptions.",
+  "Name": "`geom_qq`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_qq"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Reference line for a Q-Q plot; always pair with geom_qq to make the expected distribution visible.",
+  "Name": "`geom_qq_line`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_qq\n  - name: geom_qq_line"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Fit and draw quantile regression lines; use to show how different quantiles of y change with x, especially for heteroscedastic data.",
+  "Name": "`geom_quantile`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_quantile\n    params:\n      quantiles: [0.25, 0.5, 0.75]"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Draw rectangles defined by xmin/xmax/ymin/ymax; use for Gantt-style charts, region highlights, or custom annotation boxes.",
+  "Name": "`geom_rect`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_rect"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Shaded band between ymin and ymax lines; use for confidence intervals around time series or smooth lines.",
+  "Name": "`geom_ribbon`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_ribbon\n    params:\n      alpha: 0.3"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Marginal tick marks on the axes showing raw data positions; use alongside scatter or density plots to show the actual data distribution.",
+  "Name": "`geom_rug`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_rug\n    params:\n      alpha: 0.3"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Jittered points constrained to the density shape (like violin + jitter); the publication-preferred alternative to geom_jitter for showing individual points. Differs from plotnine: the factory gives it a default seed, so the same recipe gives the same picture (write `random_state: 0` in the recipe).",
+  "Name": "`geom_sina`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_sina\n    params:\n      random_state: 0"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Line segments from (x, y) in a direction (angle) of a given radius; use for wind roses or directional data.",
+  "Name": "`geom_spoke`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_spoke"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Draw a vertical reference line at a fixed x intercept; use to mark boundaries, dates, or thresholds.",
+  "Name": "`geom_vline`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_vline\n    params:\n      xintercept: 2020"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Count the number of observations at each x value; the default stat used by geom_bar \u2014 only override if you need the count without the bar geometry.",
+  "Name": "`stat_count`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_count"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Bin continuous data and count observations per bin; the default stat for geom_histogram \u2014 specify directly when building custom binned geometries.",
+  "Name": "`stat_bin`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_bin\n    params:\n      bins: 20"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Pass data through unchanged (no statistical transformation); the default stat for most geoms \u2014 specify explicitly only when overriding another stat. Differs from plotnine: adds nothing to the plot and ignores its parameters; every geom already uses the identity stat unless another is named.",
+  "Name": "`stat_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_identity"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Compute a summary function (default: mean_se) for each x group; use to overlay group summaries on geom_point or geom_jitter layers.",
+  "Name": "`stat_summary`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_summary\n    params:\n      fun_data: mean_se"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute box-plot statistics (five-number summary + outliers); the default stat for geom_boxplot \u2014 rarely needed directly.",
+  "Name": "`stat_boxplot`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_boxplot"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute kernel density in the y direction (normalised to a common scale); the default stat for geom_violin \u2014 use to change bandwidth or density scaling.",
+  "Name": "`stat_ydensity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_ydensity\n    params:\n      scale: width"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Fit a smoothing model and compute confidence interval; the default stat for geom_smooth \u2014 specify directly to change the method without the smooth geometry.",
+  "Name": "`stat_smooth`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_smooth\n    params:\n      method: lm"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute 1D kernel density; the default stat for geom_density \u2014 use to tune bandwidth or trim range independently of the geometry.",
+  "Name": "`stat_density`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_density\n    params:\n      adjust: 1.5"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute theoretical vs sample quantiles for Q-Q plots; the default stat for geom_qq \u2014 rarely needed directly unless changing the distribution.",
+  "Name": "`stat_qq`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_qq\n    params:\n      distribution: norm"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute empirical cumulative distribution function; use with geom_step to show what fraction of data lies below each value.",
+  "Name": "`stat_ecdf`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_ecdf"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Remove duplicate rows before plotting; use to avoid overplotting without jitter when duplicate coordinates should be de-duplicated.",
+  "Name": "`stat_unique`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_unique"
+ },
+ {
+  "Category": "annotation",
+  "Description": "BLOCKED FOR NOW in recipes: a function curve written as text is refused, because it would run text from the recipe as code. Suggestion: compute the values in a step of the recipe and draw them with a line layer. Differs from plotnine: `fun` written as text is refused; the component stays registered and a real function handed in by Python code still draws.",
+  "Name": "`stat_function`",
+  "Type": "component",
+  "YAML Example": "# Blocked for now (a function written as text is refused). Instead, make a column in a recipe step and draw it:\nlayers:\n  - name: geom_line"
+ },
+ {
+  "Category": "correlation",
+  "Description": "2D rectangular binning computing count per bin; the default stat for geom_bin_2d \u2014 use to change binwidth or resolution.",
+  "Name": "`stat_bin_2d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_bin_2d\n    params:\n      bins: 20"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Bin data for dot plots; the default stat for geom_dotplot \u2014 use to control bin width in dot plot stacking.",
+  "Name": "`stat_bindot`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_bindot\n    params:\n      binwidth: 1"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Compute 2D kernel density estimate; the default stat for geom_density_2d \u2014 use to tune bandwidth or contour levels.",
+  "Name": "`stat_density_2d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_density_2d\n    params:\n      contour: true"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Fit a confidence ellipse around groups of points; use to show cluster boundaries or group confidence regions on scatter plots.",
+  "Name": "`stat_ellipse`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_ellipse\n    params:\n      level: 0.95"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Compute convex hull of points in each group; use to outline group extents on scatter plots where ellipses would be misleading.",
+  "Name": "`stat_hull`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_hull"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute the reference line for a Q-Q plot; the default stat for geom_qq_line \u2014 rarely needed directly.",
+  "Name": "`stat_qq_line`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_qq_line"
+ },
+ {
+  "Category": "evolution",
+  "Description": "Fit quantile regression; the default stat for geom_quantile \u2014 use to change which quantiles are fitted.",
+  "Name": "`stat_quantile`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_quantile\n    params:\n      quantiles: [0.1, 0.5, 0.9]"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Compute density-constrained jitter for sina plots; the default stat for geom_sina \u2014 use to change bandwidth scaling. Differs from plotnine: the factory gives it a default seed, so the same recipe gives the same picture (write `random_state: 0` in the recipe).",
+  "Name": "`stat_sina`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_sina\n    params:\n      random_state: 0"
+ },
+ {
+  "Category": "correlation",
+  "Description": "Compute the count of overlapping observations (similar to stat_count but for 2D); the default stat for geom_count.",
+  "Name": "`stat_sum`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_sum"
+ },
+ {
+  "Category": "distribution",
+  "Description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means.",
+  "Name": "`stat_summary_bin`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: stat_summary_bin\n    params:\n      fun_data: mean_se\n      bins: 20"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Set axis labels, title, subtitle, caption, and legend titles; use for every plot to replace default column names with human-readable text.",
+  "Name": "`labs`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: labs\n    params:\n      title: My Plot Title\n      x: Year\n      y: Count\n      fill: Resistance"
+ },
+ {
+  "Category": "theme",
+  "Description": "ggplot2 default theme with grey panel background and white gridlines; familiar to R users but less clean than theme_bw for publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_gray`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_gray"
+ },
+ {
+  "Category": "theme",
+  "Description": "Black-and-white theme with white background and dark gridlines; a good default for publications and reports. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_bw`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_bw"
+ },
+ {
+  "Category": "theme",
+  "Description": "Theme with white background and black lines/ticks only; the cleanest monochrome option for print output. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_linedraw`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_linedraw"
+ },
+ {
+  "Category": "theme",
+  "Description": "Light grey axes and gridlines on white background; a clean default that is lighter than theme_bw \u2014 use for dashboard or web output. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_light`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_light"
+ },
+ {
+  "Category": "theme",
+  "Description": "Minimal theme with no background annotations; maximises data-ink ratio \u2014 use for clean figures in manuscripts. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_minimal`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_minimal"
+ },
+ {
+  "Category": "theme",
+  "Description": "Classic axes-only theme (no gridlines, no panel border background); the standard for journal figures in many life-science journals. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_classic`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_classic"
+ },
+ {
+  "Category": "theme",
+  "Description": "Empty theme with no axes or background; use for network plots, map layers, or any visualisation that supplies its own spatial context. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_void`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_void"
+ },
+ {
+  "Category": "theme",
+  "Description": "Dark grey panel background; use for screen display when a dark UI background makes a dark plot less jarring. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_dark`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_dark"
+ },
+ {
+  "Category": "theme",
+  "Description": "FiveThirtyEight-style theme with soft gridlines and custom fonts; use for editorial data journalism aesthetics. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_538`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_538"
+ },
+ {
+  "Category": "theme",
+  "Description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_matplotlib`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_matplotlib"
+ },
+ {
+  "Category": "theme",
+  "Description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_seaborn`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_seaborn"
+ },
+ {
+  "Category": "theme",
+  "Description": "Edward Tufte's minimalist theme with no gridlines and axis spines removed; use for highly data-dense tables-as-charts. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_tufte`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_tufte"
+ },
+ {
+  "Category": "theme",
+  "Description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
+  "Name": "`theme_xkcd`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_xkcd"
+ },
+ {
+  "Category": "theme",
+  "Description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default, D-0258). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
+  "Name": "`theme_dashboard`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_dashboard"
+ },
+ {
+  "Category": "theme",
+  "Description": "SPARMVET custom publication theme with minimal gridlines and increased font sizes; use when preparing figures for manuscripts. Not in plotnine: theme_classic with `base_size` 11 unless given; other keys are added as `theme()` settings.",
+  "Name": "`theme_publication`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_publication"
+ },
+ {
+  "Category": "theme",
+  "Description": "Move the legend to a named position (top, bottom, left, right, none); use as a lightweight alternative to a full theme_custom call. Not in plotnine: calls theme(legend_position=position) with `position` (right when absent).",
+  "Name": "`theme_legend_position`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_legend_position\n    params:\n      position: bottom"
+ },
+ {
+  "Category": "theme",
+  "Description": "Arbitrary theme() override; use to adjust any individual theme element when none of the named themes or element_* layers provide enough control. Not in plotnine: calls theme(**params); a value written as {name: element_text, params: {...}} (also element_line, element_rect, element_blank) is turned into that element, any other value is passed on as it is.",
+  "Name": "`theme_custom`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: theme_custom\n    params:\n      axis_text_x:\n        name: element_text\n        params: {angle: 45, hjust: 1}"
+ },
+ {
+  "Category": "theme",
+  "Description": "Customise a specific text element (axis labels, title, strip text); use inside theme_custom or directly to rotate axis text or change font size. Differs from plotnine: plotnine's element_text only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
+  "Name": "`element_text`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: element_text\n    params:\n      target: axis_text_x\n      angle: 45\n      hjust: 1"
+ },
+ {
+  "Category": "theme",
+  "Description": "Customise a specific line element (gridlines, axis lines); use to change gridline colour, thickness, or linetype for a particular theme element. Differs from plotnine: plotnine's element_line only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
+  "Name": "`element_line`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: element_line\n    params:\n      target: panel_grid_major\n      colour: '#eeeeee'"
+ },
+ {
+  "Category": "theme",
+  "Description": "Customise a specific rectangle element (panel background, legend background); use to change background fills or border colours. Differs from plotnine: plotnine's element_rect only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
+  "Name": "`element_rect`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: element_rect\n    params:\n      target: panel_background\n      fill: white"
+ },
+ {
+  "Category": "theme",
+  "Description": "Remove a theme element entirely (make it invisible); use to hide axis lines, gridlines, or strip backgrounds. Differs from plotnine: plotnine's element_blank only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
+  "Name": "`element_blank`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: element_blank\n    params:\n      target: panel_grid_minor"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Set the x-axis label; a shorthand alternative to using labs with an x= parameter. Differs from plotnine: the text is read from the key `label`; without it, or with any other key, the plot fails with a message.",
+  "Name": "`xlab`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: xlab\n    params:\n      label: Year of isolation"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Set the y-axis label; a shorthand alternative to using labs with a y= parameter. Differs from plotnine: the text is read from the key `label`; without it, or with any other key, the plot fails with a message.",
+  "Name": "`ylab`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: ylab\n    params:\n      label: Number of isolates"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Set the plot title and optional subtitle; a shorthand alternative to labs(title=..., subtitle=...). Differs from plotnine: the title is read from the key `title` (plotnine's own argument name) and the optional `subtitle`; without `title`, or with any other key, the plot fails with a message.",
+  "Name": "`ggtitle`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: ggtitle\n    params:\n      title: AMR prevalence by year"
+ },
+ {
+  "Category": "annotation",
+  "Description": "Add a single annotation geometry (text, rect, segment) at specified coordinates without a data source; use for static annotations like significance brackets. Differs from plotnine: the geom is named by the key `geom` and every other key is an argument of that geom; without `geom` the plot fails with a message.",
+  "Name": "`annotate`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: annotate\n    params:\n      geom: text\n      x: 2020\n      y: 80\n      label: 'n=42'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to a 2-colour gradient; the simplest continuous colour scale \u2014 use scale_color_viridis_c for perceptual uniformity.",
+  "Name": "`scale_color_gradient`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_gradient\n    params:\n      low: '#132B43'\n      high: '#56B1F7'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous fill variable to a 2-colour gradient; use for heatmaps or geom_tile where the fill encodes a numeric value.",
+  "Name": "`scale_fill_gradient`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_gradient\n    params:\n      low: white\n      high: '#345beb'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Diverging 2-stop gradient with a midpoint; use when the variable has a meaningful centre (e.g. z-scores, log fold-change).",
+  "Name": "`scale_color_gradient2`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_gradient2\n    params:\n      low: blue\n      mid: white\n      high: red\n      midpoint: 0"
+ },
+ {
+  "Category": "scale",
+  "Description": "Diverging 2-stop fill gradient with a midpoint; use for heatmaps where the fill diverges around a central value.",
+  "Name": "`scale_fill_gradient2`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_gradient2\n    params:\n      low: blue\n      mid: white\n      high: red\n      midpoint: 0"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to an n-colour gradient; use for custom multi-stop palettes (e.g. temperature maps, clinical risk scores).",
+  "Name": "`scale_color_gradientn`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_gradientn\n    params:\n      colors: [blue, white, red]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous fill variable to an n-colour gradient; use for heatmaps requiring more than two colour stops.",
+  "Name": "`scale_fill_gradientn`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_gradientn\n    params:\n      colors: [blue, white, red]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous colour variable using an RColorBrewer palette; use for sequential or diverging continuous data when a named palette name is sufficient.",
+  "Name": "`scale_color_distiller`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_distiller\n    params:\n      palette: Blues"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous fill variable using an RColorBrewer palette; use for heatmaps when an RColorBrewer name is preferred over manual hex colours.",
+  "Name": "`scale_fill_distiller`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_distiller\n    params:\n      palette: RdYlBu\n      type: div"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous colour variable using a matplotlib colormap by name; use when the colourmap name is already known from Python/matplotlib conventions.",
+  "Name": "`scale_color_cmap`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_cmap\n    params:\n      cmap_name: viridis"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous fill variable using a matplotlib colormap; use for heatmaps when a matplotlib colormap name is preferred.",
+  "Name": "`scale_fill_cmap`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_cmap\n    params:\n      cmap_name: plasma"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete colour variable to the perceptually-uniform viridis palette; the recommended default for discrete colour scales \u2014 accessible to colour-blind viewers. Not in plotnine: calls scale_color_cmap_d and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
+  "Name": "`scale_color_viridis_d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_viridis_d\n    params:\n      option: viridis"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete fill variable to the viridis palette; use for grouped bars or heatmap categories where colour-blind accessibility matters. Not in plotnine: calls scale_fill_cmap_d and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
+  "Name": "`scale_fill_viridis_d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_viridis_d\n    params:\n      option: viridis"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous colour variable to the perceptually-uniform viridis palette; the recommended default for sequential continuous colour scales. Not in plotnine: calls scale_color_cmap and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
+  "Name": "`scale_color_viridis_c`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_viridis_c\n    params:\n      option: viridis"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous fill variable to the viridis palette; use for tile/raster heatmaps where perceptual uniformity is required. Not in plotnine: calls scale_fill_cmap and takes the colour map from `option` (viridis when absent), written as `cmap_name`; give `option` or `cmap_name`, not both (the pair is refused).",
+  "Name": "`scale_fill_viridis_c`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_viridis_c\n    params:\n      option: viridis"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete colour variable to a matplotlib colormap; use when the colormap name is from matplotlib and the variable is categorical.",
+  "Name": "`scale_color_cmap_d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_cmap_d\n    params:\n      cmap_name: tab10"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete fill variable to a matplotlib colormap; use for categorical fill when a matplotlib colormap name is preferred over manual hex values.",
+  "Name": "`scale_fill_cmap_d`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_cmap_d\n    params:\n      cmap_name: Set2"
+ },
+ {
+  "Category": "scale",
+  "Description": "Default discrete colour scale; use when you want plotnine to choose colours automatically for a categorical variable without specifying a palette.",
+  "Name": "`scale_color_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Default discrete fill scale; use when you want plotnine to choose fills automatically \u2014 override with scale_fill_manual when specific colours are required.",
+  "Name": "`scale_fill_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete colour variable to an RColorBrewer palette; a practical choice for categorical data when a named palette name is sufficient.",
+  "Name": "`scale_color_brewer`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_brewer\n    params:\n      palette: Set1\n      type: qual"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete fill variable to an RColorBrewer palette; use for grouped bar charts or box plots when a named palette is preferable to manual hex values.",
+  "Name": "`scale_fill_brewer`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_brewer\n    params:\n      palette: Set2\n      type: qual"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete colour variable to exact hex values; use when brand colours or institution-specific palettes must be applied precisely.",
+  "Name": "`scale_color_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_manual\n    params:\n      values: ['#345beb', '#10a395', '#ffc107']"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete fill variable to exact hex values; use when specific brand colours must be assigned to named categories.",
+  "Name": "`scale_fill_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_manual\n    params:\n      values: ['#345beb', '#10a395', '#ffc107']"
+ },
+ {
+  "Category": "scale",
+  "Description": "Control x-axis breaks, labels, limits, and expand for continuous numeric variables; use to customise tick spacing or suppress auto-expansion. Differs from plotnine: `breaks_integer: true` is accepted and sets the breaks to whole numbers (it is not a plotnine argument); when `breaks` is also given, `breaks` is used and `breaks_integer` is ignored.",
+  "Name": "`scale_x_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_continuous\n    params:\n      breaks: [0, 25, 50, 75, 100]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Control y-axis breaks, labels, limits, and expand for continuous numeric variables; use to set a fixed y range or custom tick marks. Differs from plotnine: `breaks_integer: true` is accepted and sets the breaks to whole numbers (it is not a plotnine argument); when `breaks` is also given, `breaks` is used and `breaks_integer` is ignored.",
+  "Name": "`scale_y_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_continuous\n    params:\n      limits: [0, 100]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Control x-axis order and labels for discrete/categorical variables; use to reorder factor levels or rename axis tick labels.",
+  "Name": "`scale_x_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_discrete\n    params:\n      limits: [cat_a, cat_b, cat_c]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Control y-axis order and labels for discrete variables; use with coord_flip bar charts to specify the vertical category order.",
+  "Name": "`scale_y_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_discrete\n    params:\n      limits: [low, medium, high]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Apply a log10 transformation to the x-axis; use for variables spanning orders of magnitude such as bacterial counts or p-values.",
+  "Name": "`scale_x_log10`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_log10"
+ },
+ {
+  "Category": "scale",
+  "Description": "Apply a log10 transformation to the y-axis; use for count data or MIC values where the distribution is heavily right-skewed.",
+  "Name": "`scale_y_log10`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_log10"
+ },
+ {
+  "Category": "scale",
+  "Description": "Reverse the direction of the x-axis; use for dendrograms, forest plots, or year axes where decreasing order is conventional.",
+  "Name": "`scale_x_reverse`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_reverse"
+ },
+ {
+  "Category": "scale",
+  "Description": "Reverse the direction of the y-axis; use when higher values should appear at the bottom (e.g. depth deployments, rank plots).",
+  "Name": "`scale_y_reverse`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_reverse"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format and control a datetime x-axis; use when the x column is a Python datetime type and you need custom date formatting.",
+  "Name": "`scale_x_datetime`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_datetime\n    params:\n      date_labels: '%Y-%m'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format and control a datetime y-axis; use for Gantt-style charts or horizontal time plots where the y axis is datetime.",
+  "Name": "`scale_y_datetime`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_datetime\n    params:\n      date_labels: '%Y-%m'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format and control a date (not datetime) x-axis; use when the x column contains Python date objects.",
+  "Name": "`scale_x_date`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_date\n    params:\n      date_labels: '%Y'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format and control a date y-axis; use when the y column contains Python date objects.",
+  "Name": "`scale_y_date`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_date\n    params:\n      date_labels: '%Y'"
+ },
+ {
+  "Category": "scale",
+  "Description": "Apply a square-root transformation to the x-axis; intermediate between linear and log \u2014 use for count data with moderate right-skew.",
+  "Name": "`scale_x_sqrt`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_sqrt"
+ },
+ {
+  "Category": "scale",
+  "Description": "Apply a square-root transformation to the y-axis; use for count histograms where log would exaggerate small values.",
+  "Name": "`scale_y_sqrt`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_sqrt"
+ },
+ {
+  "Category": "scale",
+  "Description": "Symmetric log transformation for x; handles zero and negative values unlike log10 \u2014 use when the variable includes negative values.",
+  "Name": "`scale_x_symlog`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_symlog"
+ },
+ {
+  "Category": "scale",
+  "Description": "Symmetric log transformation for y; use when y spans both positive and negative values (e.g. log fold-change with true zero).",
+  "Name": "`scale_y_symlog`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_symlog"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format a timedelta x-axis; use when x represents a duration (Python timedelta) rather than an absolute date.",
+  "Name": "`scale_x_timedelta`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_x_timedelta"
+ },
+ {
+  "Category": "scale",
+  "Description": "Format a timedelta y-axis; use when y represents elapsed time or a duration.",
+  "Name": "`scale_y_timedelta`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_y_timedelta"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to point size; use to encode a third numeric dimension in a scatter plot (bubble chart).",
+  "Name": "`scale_size_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size_continuous\n    params:\n      range: [1, 10]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to point size; avoid if possible \u2014 size is harder to discriminate categorically than colour.",
+  "Name": "`scale_size_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to point shape; use as a secondary encoding alongside colour for accessibility (works in greyscale).",
+  "Name": "`scale_shape_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_shape_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to point/fill transparency; use sparingly \u2014 alpha is hard to read accurately but can indicate density or confidence.",
+  "Name": "`scale_alpha_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_alpha_continuous\n    params:\n      range: [0.2, 1.0]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to alpha; rarely useful \u2014 prefer colour or shape for categorical distinction.",
+  "Name": "`scale_alpha_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_alpha_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to line type; use as a secondary encoding on line plots when colour alone is insufficient.",
+  "Name": "`scale_linetype_discrete`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_linetype_discrete"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to point stroke width; use to encode an extra numeric dimension when combined with a filled shape.",
+  "Name": "`scale_stroke_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_stroke_continuous\n    params:\n      range: [0.5, 2.0]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal colour values from a data column as colours; the data column must already contain valid colour strings (hex or named).",
+  "Name": "`scale_color_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal colour strings from a data column as fill values; the column must contain valid hex or named colour strings.",
+  "Name": "`scale_fill_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal numeric values from a data column directly as point sizes; bypasses the default size range mapping.",
+  "Name": "`scale_size_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal shape codes from a data column as shapes; the column must contain integer shape codes valid in plotnine.",
+  "Name": "`scale_shape_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_shape_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal numeric values from a data column as alpha (transparency); values must be in [0, 1].",
+  "Name": "`scale_alpha_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_alpha_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal linetype strings from a data column; the column must contain valid plotnine linetype names ('solid', 'dashed', etc.).",
+  "Name": "`scale_linetype_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_linetype_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Use literal numeric stroke widths from a data column; bypasses range mapping.",
+  "Name": "`scale_stroke_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_stroke_identity"
+ },
+ {
+  "Category": "scale",
+  "Description": "Shorthand continuous alpha scale; equivalent to scale_alpha_continuous \u2014 maps a numeric variable to transparency. Differs from plotnine: a list of two items given for `range` is turned into a tuple, because YAML writes lists and plotnine needs tuples.",
+  "Name": "`scale_alpha`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_alpha\n    params:\n      range: [0.3, 1.0]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to manually specified alpha values; use when each category must have a specific opacity.",
+  "Name": "`scale_alpha_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_alpha_manual\n    params:\n      values: [0.3, 0.6, 1.0]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Shorthand continuous size scale; equivalent to scale_size_continuous \u2014 maps a numeric variable to point size. Differs from plotnine: a list of two items given for `range` is turned into a tuple, because YAML writes lists and plotnine needs tuples.",
+  "Name": "`scale_size`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size\n    params:\n      range: [1, 8]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to manually specified point sizes; use when each category must have a specific size.",
+  "Name": "`scale_size_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size_manual\n    params:\n      values: [2, 4, 8]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a continuous variable to point area (not radius); use for bubble charts where area proportional to value is the perceptually correct encoding. Differs from plotnine: a list of two items given for `range` is turned into a tuple, because YAML writes lists and plotnine needs tuples.",
+  "Name": "`scale_size_area`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_size_area\n    params:\n      max_size: 10"
+ },
+ {
+  "Category": "scale",
+  "Description": "Shorthand discrete shape scale; equivalent to scale_shape_discrete.",
+  "Name": "`scale_shape`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_shape"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to manually specified point shapes; use when specific shapes must be assigned to named categories.",
+  "Name": "`scale_shape_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_shape_manual\n    params:\n      values: [o, s, '^']"
+ },
+ {
+  "Category": "scale",
+  "Description": "Shorthand discrete linetype scale; equivalent to scale_linetype_discrete.",
+  "Name": "`scale_linetype`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_linetype"
+ },
+ {
+  "Category": "scale",
+  "Description": "Map a discrete variable to manually specified line types; use when specific dash patterns must be assigned to named line groups.",
+  "Name": "`scale_linetype_manual`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_linetype_manual\n    params:\n      values: [solid, dashed, dotted]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Evenly-spaced hues from the HCL colour wheel for discrete colour; the plotnine default discrete colour scale \u2014 use scale_color_viridis_d for accessibility. Differs from plotnine: a list of two items given for `h`, `c`, `l` or `range` is turned into a tuple, because YAML writes lists and plotnine needs tuples.",
+  "Name": "`scale_color_hue`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_hue\n    params:\n      h: [0, 360]"
+ },
+ {
+  "Category": "scale",
+  "Description": "Evenly-spaced hues for discrete fill; the plotnine default \u2014 use scale_fill_viridis_d instead when accessibility matters. Differs from plotnine: a list of two items given for `h`, `c`, `l` or `range` is turned into a tuple, because YAML writes lists and plotnine needs tuples.",
+  "Name": "`scale_fill_hue`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_hue"
+ },
+ {
+  "Category": "scale",
+  "Description": "Generic continuous colour scale dispatcher; delegates to the default continuous scale \u2014 rarely needed directly unless resetting a previously set scale.",
+  "Name": "`scale_color_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_color_continuous"
+ },
+ {
+  "Category": "scale",
+  "Description": "Generic continuous fill scale dispatcher; use to reset fill to plotnine defaults after a manual or palette scale was applied upstream.",
+  "Name": "`scale_fill_continuous`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: scale_fill_continuous"
+ },
+ {
+  "Category": "facet",
+  "Description": "Wrap a 1D sequence of panels by a single variable into a 2D grid; the default faceting choice when you have one grouping variable. You write a column name, a list of names or `~ a + b`; the library hands plotnine a list of exact column names, because plotnine cut a name with a space (`~Collection year` became the column `Collection`).",
+  "Name": "`facet_wrap`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n      ncol: 3"
+ },
+ {
+  "Category": "facet",
+  "Description": "Arrange panels in a 2D grid defined by row and column variables; use when cross-tabulating two categorical variables. Differs from plotnine: `facets` may be written as a formula `rows ~ cols` (a dot means none); it is split into `rows` and `cols`.",
+  "Name": "`facet_grid`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_grid\n    params:\n      rows: Year\n      cols: Country"
+ },
+ {
+  "Category": "facet",
+  "Description": "Facet into a single column of rows by one variable; shorthand alternative to facet_grid with only a rows variable. Not in plotnine: facet_grid with only rows; the column to split by is `facets`.",
+  "Name": "`facet_rows`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_rows\n    params:\n      facets: Country"
+ },
+ {
+  "Category": "facet",
+  "Description": "Facet into a single row of columns by one variable; shorthand alternative to facet_grid with only a cols variable. Not in plotnine: facet_grid with only columns; the column to split by is `facets`.",
+  "Name": "`facet_cols`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_cols\n    params:\n      facets: Year"
+ },
+ {
+  "Category": "facet",
+  "Description": "Explicitly remove faceting; use to clear a default facet in a downstream T3 override without rebuilding the full plot spec.",
+  "Name": "`facet_null`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_null"
+ },
+ {
+  "Category": "facet",
+  "Description": "Control whether axis scales are fixed or free across facet panels; use 'free_x' or 'free_y' when panels have very different ranges. Not in plotnine: changes the `scales` setting of the facet already on the plot (plotnine sets it inside facet_wrap or facet_grid); with no facet before it the plot is refused, with the fix.",
+  "Name": "`facet_scales`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n  - name: facet_scales\n    params:\n      scales: free_y"
+ },
+ {
+  "Category": "facet",
+  "Description": "Allocate panel space proportionally to data range when scales are free; combine with facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
+  "Name": "`facet_space`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_grid\n    params:\n      rows: Country\n      cols: Year\n      scales: free_y\n  - name: facet_space\n    params:\n      space: free_y"
+ },
+ {
+  "Category": "facet",
+  "Description": "Set the labeller function for facet strip labels; use label_both to show 'variable: value' format in strips. Not in plotnine: sets the labeller of the facet already on the plot (plotnine sets it inside facet_wrap or facet_grid); with no facet before it the plot is refused, with the fix.",
+  "Name": "`facet_labeller`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n  - name: facet_labeller\n    params:\n      labeller: label_both"
+ },
+ {
+  "Category": "facet",
+  "Description": "Add marginal panels that aggregate across a facet dimension; rarely needed \u2014 use for totals/grand-total rows in grid facets. Not in plotnine: sets `margins` of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
+  "Name": "`facet_margins`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: facet_grid\n    params:\n      rows: Country\n      cols: Year\n  - name: facet_margins\n    params:\n      margins: true"
+ },
+ {
+  "Category": "coord",
+  "Description": "Set axis limits without dropping out-of-range data points; prefer over scale limits when zooming in without removing outliers.",
+  "Name": "`coord_cartesian`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_cartesian\n    params:\n      xlim: [0, 100]"
+ },
+ {
+  "Category": "coord",
+  "Description": "Swap x and y axes; use for horizontal bar charts or when x-axis labels are long and overlap vertically.",
+  "Name": "`coord_flip`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_flip"
+ },
+ {
+  "Category": "coord",
+  "Description": "Force a fixed aspect ratio between x and y units; use for scatter plots where equal-unit scaling matters (e.g. geographic or spatial data).",
+  "Name": "`coord_fixed`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_fixed\n    params:\n      ratio: 1"
+ },
+ {
+  "Category": "coord",
+  "Description": "Enforce 1:1 aspect ratio (equivalent to coord_fixed with ratio=1); use when x and y share the same unit scale.",
+  "Name": "`coord_equal`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_equal"
+ },
+ {
+  "Category": "coord",
+  "Description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing.",
+  "Name": "`coord_trans`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_trans\n    params:\n      x: log10"
+ },
+ {
+  "Category": "coord",
+  "Description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics. Not in plotnine: the same call as coord_cartesian under another name (limits that do not remove data).",
+  "Name": "`coord_lims`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: coord_lims\n    params:\n      xlim: [0, 100]"
+ },
+ {
+  "Category": "position",
+  "Description": "Do not adjust point positions (default for most geoms); use explicitly only when overriding a stacked or dodged default. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_identity`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar\n  - name: position_identity"
+ },
+ {
+  "Category": "position",
+  "Description": "Stack bars or areas on top of each other; the default for multi-group geom_bar \u2014 use to show part-to-whole composition. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_stack`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar\n  - name: position_stack"
+ },
+ {
+  "Category": "position",
+  "Description": "Stack and normalise to 100%; use for 100% stacked bar charts comparing proportions across categories. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_fill`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar\n  - name: position_fill"
+ },
+ {
+  "Category": "position",
+  "Description": "Place grouped bars side by side; the most common position for grouped bar charts. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_dodge`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar\n  - name: position_dodge"
+ },
+ {
+  "Category": "position",
+  "Description": "Like position_dodge but with padding between groups; use when bars from different groups touch and you want visual separation. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_dodge2`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_bar\n  - name: position_dodge2\n    params:\n      padding: 0.1"
+ },
+ {
+  "Category": "position",
+  "Description": "Add random noise to point positions to reduce overplotting; use with geom_point for categorical scatter \u2014 prefer geom_sina for publication. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_jitter`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_point\n  - name: position_jitter\n    params:\n      width: 0.2"
+ },
+ {
+  "Category": "position",
+  "Description": "Combine jitter and dodge for grouped scatter plots overlaid on grouped bars or boxes; use when showing individual points alongside group summaries. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_jitterdodge`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_point\n  - name: position_jitterdodge\n    params:\n      dodge_width: 0.75"
+ },
+ {
+  "Category": "position",
+  "Description": "Shift points by a fixed x/y offset; use with geom_text to prevent labels from overlapping the points they annotate. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
+  "Name": "`position_nudge`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: geom_text\n  - name: position_nudge\n    params:\n      y: 0.5"
+ },
+ {
+  "Category": "guide",
+  "Description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is passed on to plotnine as it is.",
+  "Name": "`guides`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guides\n    params:\n      color: legend\n      fill: colorbar"
+ },
+ {
+  "Category": "guide",
+  "Description": "Render a discrete guide as a key-legend; the default for categorical fill/colour \u2014 configure nrow, ncol, or key size here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
+  "Name": "`guide_legend`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_legend\n    params:\n      mapping: fill\n      nrow: 2"
+ },
+ {
+  "Category": "guide",
+  "Description": "Render a continuous guide as a gradient colour bar; use with continuous fill/colour scales to show the value range. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
+  "Name": "`guide_colorbar`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_colorbar\n    params:\n      mapping: fill"
+ },
+ {
+  "Category": "guide",
+  "Description": "British spelling alias for guide_colorbar; identical behaviour \u2014 use whichever spelling is consistent with the rest of your data analysis recipe. Differs from plotnine: the same call as guide_colorbar of this registry, written with the other spelling.",
+  "Name": "`guide_colourbar`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_colourbar\n    params:\n      mapping: fill"
+ },
+ {
+  "Category": "guide",
+  "Description": "Suppress a guide entirely; use when the legend adds no information (e.g. fill is redundant with a text label or facet strip). Not in plotnine: hides the guide of the aesthetic named by `mapping`, the same as `guides` with false; without `mapping` the plot fails with a message.",
+  "Name": "`guide_none`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_none\n    params:\n      mapping: fill"
+ },
+ {
+  "Category": "guide",
+  "Description": "Set the number of rows in a legend; use to control legend layout when many categories would produce an overly tall legend. Not in plotnine: guide_legend with only the number of rows set, written as `nrow` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Name": "`guide_nrow`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_nrow\n    params:\n      mapping: fill\n      nrow: 2"
+ },
+ {
+  "Category": "guide",
+  "Description": "Set the number of columns in a legend; use to arrange legend keys horizontally when legend width is constrained. Not in plotnine: guide_legend with only the number of columns set, written as `ncol` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Name": "`guide_ncol`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_ncol\n    params:\n      mapping: fill\n      ncol: 3"
+ },
+ {
+  "Category": "guide",
+  "Description": "Override the title of a specific guide; use when the default column name would be unclear to report readers. Not in plotnine: guide_legend with only the title set, written as `title` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Name": "`guide_title`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_title\n    params:\n      mapping: fill\n      title: Resistance class"
+ },
+ {
+  "Category": "guide",
+  "Description": "Not in plotnine: meant to set the legend labels through guide_legend, which has no `labels` argument, so it CANNOT WORK today and fails on every use with a message (the label text is set with `labels` on the scale, the look with element_text on legend_text_legend). Kept until it is decided whether to rebuild or remove it.",
+  "Name": "`guide_label`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_label\n    params:\n      mapping: fill\n      labels: [Susceptible, Resistant]"
+ },
+ {
+  "Category": "guide",
+  "Description": "Set the guide layout direction to horizontal or vertical; use horizontal for a legend placed below or above the plot. Not in plotnine: guide_legend with only the direction (horizontal when absent) set, written as `direction` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Name": "`guide_direction`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_direction\n    params:\n      mapping: fill\n      direction: horizontal"
+ },
+ {
+  "Category": "guide",
+  "Description": "Reverse the order of legend keys; use when the natural ordering of a factor places the most important category at the bottom of the legend. Not in plotnine: guide_legend with only whether the order is reversed (true when absent) set, written as `reverse` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
+  "Name": "`guide_reverse`",
+  "Type": "component",
+  "YAML Example": "layers:\n  - name: guide_reverse\n    params:\n      mapping: fill\n      reverse: true"
+ }
+]

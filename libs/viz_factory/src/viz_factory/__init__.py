@@ -6,3 +6,4 @@ from viz_factory.coords import __init__
 from viz_factory.positions import __init__
 from viz_factory.guides import __init__
 from viz_factory.viz_factory import VizFactory
+from viz_factory import summaries  # noqa: F401  (the one-line summary of every component; after all components, D-1154)
