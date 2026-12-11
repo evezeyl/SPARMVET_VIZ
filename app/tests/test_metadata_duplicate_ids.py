@@ -46,7 +46,7 @@ def make(tmp_path, meta_text, data_text="sample_id\tyear\ns1\t1\n", strip=False,
         schemas["B"] = minimal_schema(COLUMNS, entity_key="sample_id", strip=strip, label=Path(str(d / "meta.tsv")).stem)
     recipe = minimal_recipe("w", schemas=schemas)
     recipe["metadata_schema"] = minimal_schema(COLUMNS, entity_key="sample_id", strip=strip, table_id="metadata_schema", label=Path(str(d / "meta.tsv")).stem)
-    files = {"A": "A.tsv", "metadata_schema": "meta.tsv", **({"B": "meta.tsv"} if extra_table_on_meta_file else {})}
+    files = {"A": "data/A.tsv", "metadata_schema": "data/meta.tsv", **({"B": "data/meta.tsv"} if extra_table_on_meta_file else {})}
     write_recipe(tmp_path / "w.yaml", recipe, data=files)      # W5 (D-0967): the files are listed in the example-data file
     return tmp_path / "w.yaml", d / "meta.tsv"
 

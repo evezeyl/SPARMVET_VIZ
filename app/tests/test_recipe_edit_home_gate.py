@@ -21,6 +21,7 @@ import pytest
 from app.modules.home_data_check import check_data_analysis_recipe_data
 from utils.recipe_edit import Journal, change_for, delete_field, set_field_type
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.tests.listed_data import copy_listing
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "testing" / "recipes"
@@ -37,19 +38,19 @@ def _fresh_cache():
 def edited_check(tmp_path, edit):
     """Copy the demo recipe (file, example-data file, fragments) into tmp_path, commit `edit` on the copy, run HOME's data check on it."""
     shutil.copytree(SOURCE / NAME, tmp_path / NAME)
-    for suffix in ("yaml", "data.yaml"):
-        shutil.copy(SOURCE / f"{NAME}.{suffix}", tmp_path / f"{NAME}.{suffix}")
+    shutil.copy(SOURCE / f"{NAME}.yaml", tmp_path / f"{NAME}.yaml")
+    copy_listing(SOURCE / f"{NAME}.data.yaml", tmp_path / f"{NAME}.data.yaml")      # the paths are written again from the copy's folder (D-1148)
     recipe = tmp_path / f"{NAME}.yaml"
     Journal(tmp_path, tmp_path / "journal").commit(change_for(recipe, edit, change_shared=True))
     with contextlib.redirect_stdout(io.StringIO()):
-        # the paths of the example-data file are relative to the project root
+        # the paths of the example-data file are relative to the recipe's folder, and name files inside the project
         return check_data_analysis_recipe_data(recipe, with_ids=False, example_base=ROOT)
 
 
 def test_the_demo_copy_passes_before_any_edit(tmp_path):
     shutil.copytree(SOURCE / NAME, tmp_path / NAME)
-    for suffix in ("yaml", "data.yaml"):
-        shutil.copy(SOURCE / f"{NAME}.{suffix}", tmp_path / f"{NAME}.{suffix}")
+    shutil.copy(SOURCE / f"{NAME}.yaml", tmp_path / f"{NAME}.yaml")
+    copy_listing(SOURCE / f"{NAME}.data.yaml", tmp_path / f"{NAME}.data.yaml")
     with contextlib.redirect_stdout(io.StringIO()):
         assert check_data_analysis_recipe_data(tmp_path / f"{NAME}.yaml", with_ids=False, example_base=ROOT).problems == []
 

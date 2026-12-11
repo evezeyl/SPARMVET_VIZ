@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_rename (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_rename
 tables:
   polars_rename:
-    path: libs/transformer/tests/data/polars_rename_test.tsv
+    path: polars_rename_test.tsv

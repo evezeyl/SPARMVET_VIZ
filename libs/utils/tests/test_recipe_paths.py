@@ -1,7 +1,8 @@
 """The paths a recipe may name (checks PA01 and PA02; spec section 15, decision DEC30).
 
-The shape rule always applies to a development path (`source.path`, `reference_file`); containment applies when the
-caller passes the roots it allows. The checker is pure: it never reads the deployment itself.
+The shape rule always applies to a path of an example-data file; a parent folder (`..`) is a fine shape (D-1156), where the path
+leads is judged by the project rule (`project_problems`, PA01); containment (PA02) applies when the caller passes the roots it
+allows. The checker is pure: it never reads the deployment itself.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_paths.py -q
 """
@@ -9,7 +10,7 @@ import os
 
 import pytest
 
-from utils.recipe_paths import containment_problems, shape_problems
+from utils.recipe_paths import containment_problems, project_problems, shape_problems
 
 
 @pytest.mark.parametrize("path", [
@@ -18,6 +19,9 @@ from utils.recipe_paths import containment_problems, shape_problems
     "config/references/amr/test.tsv",
     "example_data.tsv",
     "a b/c.tsv",
+    "../data/a.tsv",
+    "../../data/a.tsv",
+    "assets/../data/a.tsv",
 ])
 def test_a_relative_path_inside_the_project_has_the_right_shape(path):
     assert shape_problems(path) == []
@@ -26,9 +30,6 @@ def test_a_relative_path_inside_the_project_has_the_right_shape(path):
 @pytest.mark.parametrize("path", [
     "/etc/passwd",
     "/home/someone/data.tsv",
-    "../data.tsv",
-    "assets/../../data.tsv",
-    "assets/test_data/../../../x",
     "~/data.tsv",
     "~root/data.tsv",
     "http://example.org/data.tsv",
@@ -41,7 +42,7 @@ def test_a_relative_path_inside_the_project_has_the_right_shape(path):
     "",
     "   ",
 ])
-def test_an_absolute_parent_home_url_or_empty_path_is_refused(path):
+def test_an_absolute_home_url_or_empty_path_is_refused(path):
     assert shape_problems(path), f"allowed but must be refused: {path!r}"
 
 
@@ -93,3 +94,39 @@ def test_a_root_that_is_a_prefix_of_another_folder_does_not_match(tmp_path):
     (tmp_path / "data").mkdir()
     (tmp_path / "data_other").mkdir()
     assert containment_problems("data_other/a.tsv", [tmp_path / "data"], base=tmp_path)
+
+
+# ---- PA01: a path may go up to a parent folder, never outside the project (D-1156) ---------------------------------------
+
+
+def test_a_path_that_goes_up_and_stays_inside_the_project_is_accepted(tmp_path):
+    (tmp_path / "recipes").mkdir()
+    (tmp_path / "data").mkdir()
+    assert project_problems("../data/a.tsv", base=tmp_path / "recipes", project=tmp_path) == []
+    assert project_problems("data/a.tsv", base=tmp_path, project=tmp_path) == []
+    assert project_problems("../recipes/../data/a.tsv", base=tmp_path / "recipes", project=tmp_path) == []
+
+
+def test_a_path_that_leaves_the_project_is_refused_in_plain_words(tmp_path):
+    project = tmp_path / "proj"
+    (project / "recipes").mkdir(parents=True)
+    problems = project_problems("../../outside.tsv", base=project / "recipes", project=project)
+    assert problems and "goes outside the project" in problems[0] and "Fix:" in problems[0]
+    assert project_problems("../../../etc/passwd", base=project / "recipes", project=project)
+
+
+def test_a_path_that_lands_in_a_sibling_folder_with_the_same_start_is_outside(tmp_path):
+    """The project `proj` is not the folder `proj_other` next to it (a prefix is not containment)."""
+    (tmp_path / "proj").mkdir()
+    (tmp_path / "proj_other").mkdir()
+    assert project_problems("../proj_other/a.tsv", base=tmp_path / "proj", project=tmp_path / "proj")
+
+
+def test_a_symbolic_link_inside_the_project_that_leaves_it_is_refused(tmp_path):
+    project = tmp_path / "proj"
+    project.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "a.tsv").write_text("x")
+    os.symlink(outside, project / "link")
+    assert project_problems("link/a.tsv", base=project, project=project)

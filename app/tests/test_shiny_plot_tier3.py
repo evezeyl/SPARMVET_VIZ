@@ -68,7 +68,7 @@ def _running(work: Path, with_broken: bool):
     """The app on a deployment of its own: one table of 30 rows and the plots of it (the third, `broken`, only when asked), the second without tier-3 steps."""
     work.mkdir(parents=True, exist_ok=True)
     (work / "t.tsv").write_text("sample_id\tyear\tscore\n" + "".join(f"s{i}\t{2000 + i % 3}\t{i}\n" for i in range(1, N + 1)), encoding="utf-8")
-    schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label=Path(f"./{work.relative_to(REPO)}/t.tsv").stem)
+    schema = minimal_schema({"sample_id": "String", "year": "Int64", "score": "Int64"}, entity_key="sample_id", label=Path("../t.tsv").stem)
     schema["description"] = "One row per sample."
     plots = {}
     for plot_id, label, tier3, text in (
@@ -89,7 +89,7 @@ def _running(work: Path, with_broken: bool):
     recipes.mkdir(exist_ok=True)
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
-    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": f"./{work.relative_to(REPO)}/t.tsv"}), encoding="utf-8")
+    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "../t.tsv"}), encoding="utf-8")
     problems = validate_data_analysis_recipe(recipes / "t.yaml", name_check=None)
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
     locations = {"data_analysis_recipes": str(recipes),

@@ -73,7 +73,7 @@ def copy_listed(orchestrator, recipe_id: str, entries: dict, origin: str) -> dic
     for table, entry in entries.items():
         source = Path(entry.path)
         if source.resolve() not in made:
-            made[source.resolve()], _ = session_data.put(intake, source, source.name, source.suffix or ".tsv", origin=origin, original_path=entry.text)
+            made[source.resolve()], _ = session_data.put(intake, source, source.name, source.suffix or ".tsv", origin=origin, original_path=entry.from_project or entry.text)
         imported[table] = made[source.resolve()]
     if imported:
         orchestrator.set_session_files(recipe_id, {**orchestrator.session_files(recipe_id), **imported})

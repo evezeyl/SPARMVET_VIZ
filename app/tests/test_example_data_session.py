@@ -67,17 +67,17 @@ def _fresh_cache():
 @pytest.fixture
 def world(tmp_path):
     """The demo template and its shipped example-data file in a folder of its own; every listed data file copied under `example/` with the same relative path (the paths of the
-    example-data file are relative to `base`, the project root in the app), so a test can change or remove a listed file without touching the repository."""
-    recipes = tmp_path / "recipes"
-    recipes.mkdir()
+    example-data file are relative to the recipe's folder, which sits in the project at `testing/recipes` as in the repository), so a test can change or remove a listed file without touching the repository."""
+    base = tmp_path / "example"      # the project of the test: the recipe folder and the data keep the places they have in the repository (`testing/recipes`, `testing/data`, `config`)
+    recipes = base / "testing" / "recipes"
+    recipes.mkdir(parents=True)
     shutil.copy(RECIPES / f"{DEMO}.yaml", recipes / f"{DEMO}.yaml")
     shutil.copytree(RECIPES / DEMO, recipes / DEMO)
     shutil.copy(RECIPES / f"{DEMO}.data.yaml", recipes / f"{DEMO}.data.yaml")
-    base = tmp_path / "example"
-    shipped = read_example_data(RECIPES / f"{DEMO}.data.yaml", DEMO, base=ROOT)
+    shipped = read_example_data(RECIPES / f"{DEMO}.data.yaml", DEMO)
     assert shipped.entries and all(e.usable for e in shipped.entries.values()), "the shipped example data of the demo is complete"
     for entry in shipped.entries.values():
-        target = base / entry.text
+        target = base / entry.from_project
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(entry.path, target)
     manager = SessionManager(tmp_path / "user")
@@ -87,7 +87,7 @@ def world(tmp_path):
 def _view(world) -> DataOrchestrator:
     """A view of HOME as `server.py` makes it (the opener of the session's copy, an intake folder of its own), reading the example data under `world.base`."""
     view = DataOrchestrator(world.recipes, copy_opener=rc.CopyOpener(world.manager), intake_dir=world.manager.new_intake_dir())
-    view.example_base = world.base
+    view.example_base = world.base      # the project of the test; the listed paths (`../data/...`, from the recipe folder) name the files kept under `world.base / entry.from_project`, the same place
     return view
 
 
@@ -165,7 +165,7 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
 
 def test_continue_copies_the_example_data_into_the_session_and_leaves_the_files_untouched(world):
     view = _view(world)
-    before = {t: _stamp(world.base / e.text) for t, e in world.entries.items()}
+    before = {t: _stamp(world.base / e.from_project) for t, e in world.entries.items()}
     taken = edu.take_example_data(view, DEMO)
     assert set(taken.imported) == set(world.entries) and not taken.not_imported
     assert not view.example_offer(DEMO), "after Continue the question is not asked again"
@@ -174,13 +174,13 @@ def test_continue_copies_the_example_data_into_the_session_and_leaves_the_files_
     for table, rec in register["main_data"]["files"].items():
         entry = world.entries[table]
         assert rec["source"] == sr.SOURCE_EXAMPLE, table                                                       # MUTATION N2 fails here
-        assert rec["original_path"] == entry.text and rec["original_name"] == Path(entry.text).name
-        assert rec["stored"] and (folder / rec["copy_path"]).read_bytes() == (world.base / entry.text).read_bytes()
+        assert rec["original_path"] == entry.from_project and rec["original_name"] == Path(entry.text).name
+        assert rec["stored"] and (folder / rec["copy_path"]).read_bytes() == (world.base / entry.from_project).read_bytes()
     meta = sr.current_metadata(register)
-    assert meta["source"] == sr.SOURCE_EXAMPLE and meta["original_path"] == world.entries[METADATA_ID].text and meta["stored"]
+    assert meta["source"] == sr.SOURCE_EXAMPLE and meta["original_path"] == world.entries[METADATA_ID].from_project and meta["stored"]
     assert all(held.path.is_relative_to(folder) for held in view.session_files(DEMO).values()), "the view reads only the session's copies"
     assert set(view.get_source_files(DEMO)) == set(world.entries)
-    after = {t: _stamp(world.base / e.text) for t, e in world.entries.items()}
+    after = {t: _stamp(world.base / e.from_project) for t, e in world.entries.items()}
     assert after == before, "the listed files are byte-equal and keep their modification time"                   # MUTATION N3 fails here
     distinct = {e.text for e in world.entries.values()}
     assert len([p for p in (folder / session_data.DATA_FOLDER).iterdir() if p.is_file()]) == len(distinct), "one copy per distinct file (D-1036 point 3)"
@@ -250,7 +250,7 @@ def test_an_edit_of_the_template_data_after_the_session_changes_no_row_and_resto
     edu.take_example_data(view, DEMO)
     register = _sync(view, world.manager)
     rows = _rows(view, TABLE)
-    listed = world.base / world.entries[TABLE].text
+    listed = world.base / world.entries[TABLE].from_project
     lines = listed.read_text(encoding="utf-8").splitlines(keepends=True)
     listed.write_text("".join(lines[:3]), encoding="utf-8")                  # the template's data file is edited: 2 data lines left
     clear_data_analysis_recipe_cache()
@@ -268,7 +268,7 @@ REFERENCE = "AMR_phenotype_reference"      # a look-up table: it takes no part i
 
 
 def test_a_header_only_file_gives_a_table_with_no_rows_not_an_error(world):
-    listed = world.base / world.entries[REFERENCE].text
+    listed = world.base / world.entries[REFERENCE].from_project
     listed.write_text(listed.read_text(encoding="utf-8").splitlines(keepends=True)[0], encoding="utf-8")
     view = _view(world)
     taken = edu.take_example_data(view, DEMO)
@@ -280,7 +280,7 @@ def test_a_header_only_file_gives_a_table_with_no_rows_not_an_error(world):
 
 
 def test_a_listed_file_that_is_missing_is_named_and_nothing_is_imported_for_its_table(world):
-    (world.base / world.entries[TABLE].text).unlink()
+    (world.base / world.entries[TABLE].from_project).unlink()
     view = _view(world)
     example = view.example_data_of(DEMO)
     assert not example.entries[TABLE].usable and "is not there" in example.entries[TABLE].problem
@@ -317,7 +317,7 @@ def test_a_pipeline_deployment_does_not_offer_the_example_data(world):
 
 def test_a_context_with_no_sessions_reads_the_files_the_example_data_file_lists(world):
     """A script or a test of the engine (no copy opener) reads the files the example-data file lists (W5: a recipe names no data file, D-0967)."""
-    view = DataOrchestrator(world.recipes)
+    view = DataOrchestrator(world.recipes, example_base=world.base)
     assert not view.reads_only_session(DEMO) and _rows(view, TABLE) > 0
 
 
@@ -342,7 +342,7 @@ def test_every_shipped_example_data_file_names_every_table_of_its_template_with_
     template = path.with_name(path.name.replace(".data.yaml", ".yaml"))
     raw = load_data_analysis_recipe(template).raw
     tables = list(schemas_of(raw))
-    example = read_example_data(path, template.stem, tables, base=ROOT)
+    example = read_example_data(path, template.stem, tables)
     assert example.found and not example.problems and not example.unlisted, (example.problems, example.unlisted)
     assert all(e.usable for e in example.entries.values()), {t: e.problem for t, e in example.entries.items() if not e.usable}
     for table in example.entries:

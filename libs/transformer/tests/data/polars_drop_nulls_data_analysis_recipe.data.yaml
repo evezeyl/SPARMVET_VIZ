@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_drop_nulls (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_drop_nulls
 tables:
   polars_drop_nulls:
-    path: libs/transformer/tests/data/polars_drop_nulls_test.tsv
+    path: polars_drop_nulls_test.tsv

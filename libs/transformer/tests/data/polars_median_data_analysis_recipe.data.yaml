@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_median (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_median
 tables:
   polars_median:
-    path: libs/transformer/tests/data/polars_median_test.tsv
+    path: polars_median_test.tsv

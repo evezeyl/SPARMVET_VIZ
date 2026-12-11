@@ -39,7 +39,7 @@ def data_dir(tmp_path):
 
 def _start(tmp_path, monkeypatch, data_file: Path, **extra):
     dep, root = _deployment(tmp_path, **extra)
-    write_tiny(root / "data_analysis_recipes", tiny_recipe("late"), data_path="./" + os.path.relpath(data_file, REPO))   # example-data paths are relative to the project root
+    write_tiny(root / "data_analysis_recipes", tiny_recipe("late"), data_path="./" + os.path.relpath(data_file, REPO))   # example-data paths are written from the recipe's folder (D-1148) by `write_tiny`
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     return Bootloader(), root
 
@@ -289,8 +289,9 @@ def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:
 def _start_two(tmp_path, monkeypatch, recipe, data_a: Path, data_b: Path):
     from utils.recipe_factory import write_recipe
     dep, root = _deployment(tmp_path)
-    rel = lambda p: "./" + os.path.relpath(p, REPO)      # example-data paths are relative to the project root
-    write_recipe(root / "data_analysis_recipes" / "late.yaml", recipe, data={"A": rel(data_a), "B": rel(data_b)})
+    recipes = root / "data_analysis_recipes"
+    rel = lambda p: Path(os.path.relpath(p, recipes)).as_posix()      # example-data paths are relative to the recipe's folder (D-1148)
+    write_recipe(recipes / "late.yaml", recipe, data={"A": rel(data_a), "B": rel(data_b)})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     return Bootloader()
 

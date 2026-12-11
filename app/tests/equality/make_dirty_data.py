@@ -19,6 +19,7 @@ Run:
 """
 import argparse
 import copy
+import os
 import csv
 import random
 from pathlib import Path
@@ -253,16 +254,16 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     staged["analysis_groups"] = {name: copy.deepcopy(raw["analysis_groups"][name]) for name in KEEP_GROUPS}
     # W5 (D-0967, D-1022): a recipe names no data file; the files are listed in the example-data file next to it. The staged copy lists the staged data
     from utils.example_data import example_data_file_of, example_data_text, read_example_data
-    shipped_files = {t: e.text for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None, base=repo).entries.items()}
-    listed = {}
+    shipped_files = {t: e.from_project for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None, project=repo).entries.items()}      # from the project root
+    target = out_dir / "recipes"
+    listed = {}      # D-1148: relative to the folder of the staged recipe
     for name, table in (*staged["data_schemas"].items(), ("metadata_schema", staged["metadata_schema"])):
         old = SOURCE_DIR + "/"
         assert shipped_files[name].lstrip("./").startswith(old), shipped_files[name]
-        listed[name] = rel_data + "/" + Path(shipped_files[name]).name
+        listed[name] = Path(os.path.relpath(repo / rel_data / Path(shipped_files[name]).name, target)).as_posix()
         table["null_values"] = list(null_values)
     for name in staged["additional_datasets_schemas"]:
-        listed[name] = shipped_files[name]
-    target = out_dir / "recipes"
+        listed[name] = Path(os.path.relpath(repo / shipped_files[name], target)).as_posix()
     target.mkdir(parents=True, exist_ok=True)
     example_data_file_of(target / f"{new_id}.yaml").write_text(example_data_text(new_id, listed), encoding="utf-8")
     header = (f"# STAGED COPY of the demo recipe {RECIPE_ID}.yaml (EQUALITY-CHECK-1): reads app/tests/equality/data/{data_folder}; null_values is {null_values}.\n"

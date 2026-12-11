@@ -31,6 +31,7 @@ from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from utils.recipe_check import check_recipe_set
 from utils.recipe_loader import check_recipe_file, load_recipe
+from app.tests.listed_data import copy_recipes
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES_ROOT = ROOT / "testing" / "recipes"
@@ -300,7 +301,7 @@ def test_beeswarm_sina_is_accepted_and_listed():
 
 def _copy_pipelines(tmp_path: Path) -> Path:
     work = tmp_path / "pipelines"
-    shutil.copytree(ROOT / "testing/recipes", work)
+    copy_recipes(ROOT / "testing/recipes", work)
     return work
 
 

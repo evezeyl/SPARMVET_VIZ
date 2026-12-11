@@ -12,6 +12,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_home_preview_lines
 import re
 
 import pytest
+from app.tests.listed_data import copy_listing
 from shiny import reactive
 
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -257,8 +258,7 @@ def _second_recipe(world):
     text = (world.data_analysis_recipes_dir / "tiny.yaml").read_text().replace("id: tiny\n", "id: tiny2\n", 1)
     (world.data_analysis_recipes_dir / "tiny2.yaml").write_text(text)
     # its example-data file: the same files (W5: a recipe names no data file; the files are listed next to it, paired by the id)
-    listing = (world.data_analysis_recipes_dir / "tiny.data.yaml").read_text().replace("recipe_id: tiny\n", "recipe_id: tiny2\n", 1)
-    (world.data_analysis_recipes_dir / "tiny2.data.yaml").write_text(listing)
+    copy_listing(world.data_analysis_recipes_dir / "tiny.data.yaml", world.data_analysis_recipes_dir / "tiny2.data.yaml", "tiny2")
     clear_data_analysis_recipe_cache()
 
 

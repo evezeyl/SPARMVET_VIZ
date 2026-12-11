@@ -1,12 +1,12 @@
 # Example data of the data analysis template 1_test_data_ST22_dummy_emptied (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: 1_test_data_ST22_dummy_emptied
 tables:
   ResFinder:
-    path: app/tests/equality/data/emptied/test_data_ResFinder_20260307_105756.tsv
+    path: ../data/emptied/test_data_ResFinder_20260307_105756.tsv
   PlasmidFinder:
-    path: app/tests/equality/data/emptied/test_data_PlasmidFinder_20260307_105756.tsv
+    path: ../data/emptied/test_data_PlasmidFinder_20260307_105756.tsv
   metadata_schema:
-    path: app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv
+    path: ../data/emptied/test_metadata_20260307_105756.tsv
   AMR_phenotype_reference:
-    path: ./config/references/amr_phenotypes/test_amr_categories_phenotype.tsv
+    path: ../../../../config/references/amr_phenotypes/test_amr_categories_phenotype.tsv

@@ -83,7 +83,7 @@ Runs the Tier 1 wrangling path from a data analysis recipe against a dataset. Mi
 |---|---|---|---|
 | `--data-analysis-recipe` | Yes | — | Path to YAML data analysis recipe |
 | `--data` | No | the file the example-data file lists | Read this TSV instead (the recipe names no data file, W5) |
-| `--base` | No | `.` | The folder the paths of the example-data file are relative to |
+| `--base` | No | the folder of the recipe | The folder the paths of the example-data file are relative to |
 | `--output` | No | `tmp/` | Output path for the materialized TSV |
 | `--tier` | No | `all` | Which tier to run: `tier1`, `tier2`, `all` |
 

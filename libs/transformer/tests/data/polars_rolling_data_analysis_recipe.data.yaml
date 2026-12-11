@@ -1,6 +1,6 @@
 # Example data of the data analysis template polars_rolling (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: polars_rolling
 tables:
   polars_rolling:
-    path: libs/transformer/tests/data/polars_rolling_test.tsv
+    path: polars_rolling_test.tsv

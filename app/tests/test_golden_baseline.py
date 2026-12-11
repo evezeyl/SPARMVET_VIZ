@@ -124,6 +124,6 @@ def test_a_recipe_with_no_example_data_is_said_not_covered_and_not_new():
 def test_the_shipped_recipes_still_build_the_same_tables():
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
     assert len(expected["recipes"]) >= 4, "the baseline lost recipes (4 shipped pipeline recipes since 2026-11-29: three were dropped)"
-    found = gb.build(ROOT / expected["recipes_dir"], ROOT, sorted(expected["recipes"]), with_plots=True)      # W5: the data files are those of the example-data files, relative to the project root
+    found = gb.build(ROOT / expected["recipes_dir"], ROOT, sorted(expected["recipes"]), with_plots=True)      # W5: the data files are those of the example-data files, relative to the recipe's folder (D-1148) root
     problems = gb.differences(expected, found)
     assert problems == [], "\n".join(problems)

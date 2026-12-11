@@ -38,6 +38,7 @@ from app.tests.browser_view import set_compare, set_mode
 from app.tests.conftest import browser  # noqa: F401
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _navigate_to_phenotype_plot, _wait_shiny
+from app.tests.listed_data import copy_recipes
 
 REPO = Path(__file__).resolve().parents[2]
 PID = "phenotype_genome_length_fragmentation"
@@ -52,7 +53,7 @@ def staged_deployment(deployment: str, layer_params: str, tmp_path: Path, recipe
     """A deployment file whose recipes folder is a COPY of the shipped one, with another written seed (or none) on the
     jitter layer of the phenotype plot. The repository is never edited, so a killed run leaves nothing behind."""
     recipes = tmp_path / "recipes"
-    shutil.copytree(RECIPES, recipes)
+    copy_recipes(RECIPES, recipes)
     plot_file = recipes / PLOT_FILE_IN_RECIPES
     original = plot_file.read_text()
     assert WRITTEN in original, "the plot file changed: update this test"

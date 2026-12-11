@@ -40,6 +40,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from app.tests.listed_data import copy_listing
 import yaml
 
 from app.modules.audit_places import audit_copy_for, bake_place_steps
@@ -146,7 +147,7 @@ def run(tmp_path_factory):
         folder = tmp_path_factory.mktemp("recipe")
         (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
         clear_data_analysis_recipe_cache()
-        shutil.copy(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder)      # W5: the files are listed in the example-data file, relative to the project root
+        copy_listing(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder / f"{RECIPE_ID}.data.yaml")      # W5: the files are listed in the example-data file, relative to the recipe's folder
         orchestrator = DataOrchestrator(folder, example_base=ROOT)
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
         anchor = folder / f"{collection}.parquet"
@@ -165,7 +166,7 @@ def run_plot(tmp_path_factory):
         cfg.pop("plots", None)
         (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True))
         clear_data_analysis_recipe_cache()
-        shutil.copy(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder)      # W5: the files are listed in the example-data file, relative to the project root
+        copy_listing(RECIPES_DIR / f"{RECIPE_ID}.data.yaml", folder / f"{RECIPE_ID}.data.yaml")      # W5: the files are listed in the example-data file, relative to the recipe's folder
         orchestrator = DataOrchestrator(folder, example_base=ROOT)
         keys = orchestrator.compute_data_analysis_recipe_keys(RECIPE_ID)
         return orchestrator.materialize_tier3(RECIPE_ID, plot_id, folder, keys=keys).collect()

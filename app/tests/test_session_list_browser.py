@@ -26,6 +26,7 @@ from playwright.sync_api import Page, expect
 
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
+from app.tests.listed_data import copy_recipes
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the module drives every question by hand
 ANSWERS_THE_SESSION_LIST = True
@@ -53,7 +54,7 @@ def app(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("session_list")
     user, recipes = tmp / "user", tmp / "recipes"
     user.mkdir()
-    shutil.copytree(REPO / "testing" / "recipes", recipes)
+    copy_recipes(REPO / "testing" / "recipes", recipes)
     (recipes / f"{RECIPE}.data.yaml").unlink()      # these tests are about a template WITHOUT example data (D-1057); the shipped cgMLST template has invented example data since D-1203
     dep = yaml.safe_load((REPO / "testing/deployments/202612_demo_deployment.yaml").read_text())
     dep["locations"]["user_data"] = str(user)          # never USER_DIRECTORY

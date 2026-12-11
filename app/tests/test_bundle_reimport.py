@@ -132,7 +132,7 @@ def _real_world(tmp_path, recipe_id, listing, base):
     if (ROOT / "testing" / "recipes" / recipe_id).is_dir():
         shutil.copytree(ROOT / "testing" / "recipes" / recipe_id, recipes / recipe_id)
     (recipes / f"{recipe_id}.data.yaml").write_text(
-        yaml.safe_dump({"recipe_id": recipe_id, "tables": {t: {"path": os.path.relpath(p, base)} for t, p in listing.items()}}), encoding="utf-8")
+        yaml.safe_dump({"recipe_id": recipe_id, "tables": {t: {"path": os.path.relpath(p, recipes)} for t, p in listing.items()}}), encoding="utf-8")
     return recipes
 
 
@@ -207,7 +207,7 @@ def test_the_cgmlst_demo_bundle_reimports_with_every_leg_that_can_be_checked_mat
 
 def test_the_st22_demo_bundle_reimports_with_the_recipe_leg_matching(tmp_path, monkeypatch):
     from utils.example_data import read_example_data
-    shipped = read_example_data(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.data.yaml", "1_test_data_ST22_dummy", base=ROOT)
+    shipped = read_example_data(ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.data.yaml", "1_test_data_ST22_dummy")
     listing = {t: e.path for t, e in shipped.entries.items()}
     world, zb, recipes = _real_bundle(tmp_path, monkeypatch, "1_test_data_ST22_dummy", listing)
     result = _real_import(tmp_path, "1_test_data_ST22_dummy", recipes, zb)

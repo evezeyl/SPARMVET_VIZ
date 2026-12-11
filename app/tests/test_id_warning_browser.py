@@ -38,7 +38,7 @@ def tables_missing_entities() -> dict:
     raw = g.shipped_recipe_raw()
     # W5 (D-0967): the recipe names no data file; the demo's files are listed in its example-data file, relative to the project root
     from utils.example_data import read_example_data
-    listed = read_example_data(repo / "testing" / "recipes" / f"{g.SOURCE}.data.yaml", g.SOURCE, None, base=repo).entries
+    listed = read_example_data(repo / "testing" / "recipes" / f"{g.SOURCE}.data.yaml", g.SOURCE, None).entries
 
     def ids(name, schema) -> set:
         field = next(f for f in schema["input_fields"].values() if f.get("is_entity_id"))

@@ -27,7 +27,7 @@ PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): th
 
 # @deps
 # provides: class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
-# consumes: libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/config_loader.py (project_root_of), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# consumes: libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
 # consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
 # @end_deps
@@ -50,7 +50,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import yaml
 
 from blueprint_arch.new_recipe import new_recipe_draft
-from utils.config_loader import project_root_of
 from utils.durable_io import fsync_dir, fsync_file
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.path_length import path_problem
@@ -472,7 +471,7 @@ class DraftStore:
         listing = example_data_file_of(source)
         if not listing.is_file():
             return []
-        found = read_example_data(listing, recipe_id, base=project_root_of(source))
+        found = read_example_data(listing, recipe_id)
         notes = [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}

@@ -85,12 +85,14 @@ intro = "release/third_party/intro.md"
 components = "release/third_party/components.toml"
 texts = "release/third_party/texts"
 
-# The example-data files give paths from the root of the checkout; in the release the data is in example_data/.
+# The example-data files give paths from the folder of their recipe (D-1148), `testing/recipes` in the checkout; in the release the recipes are in recipes/, the data is in
+# example_data/ and the references in config/references/, all beside recipes/.
 [[rewrite]]
 files = "recipes/*.data.yaml"
 replace = [
-    ["./testing/data/1_test_data_ST22_dummy/", "./example_data/1_test_data_ST22_dummy/"],
-    ["./libs/transformer/tests/data/", "./example_data/figshare/"],
+    ["../data/1_test_data_ST22_dummy/", "../example_data/1_test_data_ST22_dummy/"],
+    ["../../libs/transformer/tests/data/", "../example_data/figshare/"],
+    ["../../config/references/", "../config/references/"],
 ]
 
 # Files of the release that come from release/ (the file name in release/, the place in the release; `flavour` = one name or a list of names: full, source, container;

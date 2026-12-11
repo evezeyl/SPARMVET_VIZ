@@ -88,7 +88,7 @@ def test_a_recipe_with_no_table_that_takes_part_has_no_report_and_no_log(tmp_pat
     data.mkdir()
     (data / "t.tsv").write_text("x\n1\n")
     recipe = minimal_recipe("w", schemas={"T": minimal_schema({"x": "Int64"}, label=Path(str(data / "t.tsv")).stem)})
-    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "t.tsv"})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "d/t.tsv"})
     orchestrator = DataOrchestrator(tmp_path, example_base=data)
     keys = quiet(orchestrator.compute_data_analysis_recipe_keys, "w")
     run = run_id_checks(orchestrator, "w", recipe, keys, tmp_path / "user", WHEN, session_id=SID)

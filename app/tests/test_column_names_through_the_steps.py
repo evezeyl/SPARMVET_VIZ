@@ -69,8 +69,8 @@ def build(tmp_path: pathlib.Path, *, schema_t1=(), join_t1=(), join_t2=()):
         "          - name: geom_bar", "            params: {}",
     ]
     (recipes / "p.yaml").write_text("\n".join(lines) + "\n")
-    (recipes / "p.data.yaml").write_text("recipe_id: p\ntables:\n  S: {path: S.tsv}\n  M: {path: M.tsv}\n")      # W5: the files are named here (D-1022)
-    orchestrator = DataOrchestrator(recipes, example_base=data)
+    (recipes / "p.data.yaml").write_text("recipe_id: p\ntables:\n  S: {path: ../data/S.tsv}\n  M: {path: ../data/M.tsv}\n")      # W5: the files are named here (D-1022)
+    orchestrator = DataOrchestrator(recipes, example_base=recipes.parent)
     keys = orchestrator.compute_data_analysis_recipe_keys("p")
     anchor = tmp_path / "t1.parquet"
     t1 = orchestrator.materialize_tier1("p", "C", anchor, keys=keys).collect()

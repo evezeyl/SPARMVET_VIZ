@@ -64,10 +64,10 @@ class World:
                                          "input_fields": fields, "tier1": {"steps": list(body.get("tier1", []))},
                                          **({"tier2": {"steps": list(body["tier2"])}} if body.get("tier2") else {})}
         (self.recipes / f"{RID}.yaml").write_text(yaml.safe_dump(raw, sort_keys=False))
-        # W5: the recipe names no data file; its example-data file lists each table's file, relative to the data folder (D-0967, D-1022)
-        (self.recipes / f"{RID}.data.yaml").write_text(example_data_text(RID, {name: f"{name}.tsv" for name in schemas}))
+        # W5: the recipe names no data file; its example-data file lists each table's file, relative to the recipe's folder (D-0967, D-1022)
+        (self.recipes / f"{RID}.data.yaml").write_text(example_data_text(RID, {name: f"../data/{name}.tsv" for name in schemas}))
         clear_data_analysis_recipe_cache()
-        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
+        self.orch = DataOrchestrator(self.recipes, example_base=root)
         self.original = load_data_analysis_recipe(self.recipes / f"{RID}.yaml")
         self.plans: PlanBook = compose_plan_book(self.orch, RID, self.original)
 

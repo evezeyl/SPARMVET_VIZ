@@ -28,6 +28,7 @@ from app.tests.test_session_list_browser import (
     DATA, LIST, OLD, RECIPE, SMALL_NAMES, _choose, _registers, _tabs, _upload,
 )
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
+from app.tests.listed_data import copy_recipes
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # the module drives every question by hand
 ANSWERS_THE_SESSION_LIST = True
@@ -50,7 +51,7 @@ def world(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("bundle_import_session")
     user, recipes = tmp / "user", tmp / "recipes"
     user.mkdir()
-    shutil.copytree(REPO / "testing" / "recipes", recipes)
+    copy_recipes(REPO / "testing" / "recipes", recipes)
     return tmp, user, recipes
 
 

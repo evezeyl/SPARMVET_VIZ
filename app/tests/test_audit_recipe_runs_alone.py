@@ -19,6 +19,7 @@ import copy
 
 import polars as pl
 import pytest
+from app.tests.listed_data import copy_listing
 import yaml
 from pathlib import Path
 
@@ -82,8 +83,7 @@ def home_audited(world, nodes):
 
 def _list_the_demo_data(folder: Path, recipe_id: str) -> None:
     """W5 (D-0967): the audit recipe names no data file; to run it alone its files are listed next to it (here the demo's example data)."""
-    listing = (Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml").read_text(encoding="utf-8")
-    (folder / f"{recipe_id}.data.yaml").write_text(listing.replace(f"recipe_id: {RECIPE_ID}\n", f"recipe_id: {recipe_id}\n", 1), encoding="utf-8")
+    copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", folder / f"{recipe_id}.data.yaml", recipe_id)
 
 
 def test_the_audit_recipe_run_alone_gives_every_audited_table_and_plot_table(world, tmp_path):

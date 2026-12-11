@@ -43,7 +43,7 @@ def found(tmp_path_factory):
     import os
     clear_data_analysis_recipe_cache()
     here = os.getcwd()
-    os.chdir(ROOT)      # the paths of the example-data files are relative to the project root
+    os.chdir(ROOT)      # the project is the current folder: the listed paths may lead anywhere inside it (D-1156)
     try:
         return _script().build()
     finally:

@@ -21,6 +21,7 @@ from shiny.run import ShinyAppProc
 from app.tests import gate_stage
 from app.tests.browser_view import set_mode, set_view
 from app.tests.conftest import shiny_app  # noqa: F401
+from app.tests.listed_data import copy_recipes
 from app.tests.test_shiny_smoke import (
     _load_data_analysis_recipe, _navigate_to_mlst_plot, _navigate_to_phenotype_plot, _open_filters_panel, _wait_shiny,
 )
@@ -55,7 +56,7 @@ def _app_has_its_own_recipes_folder(tmp_path_factory):
     config = yaml.safe_load(source.read_text(encoding="utf-8"))
     work = tmp_path_factory.mktemp("export_download_recipes")
     recipes = work / "recipes"
-    shutil.copytree(REPO / config["locations"]["data_analysis_recipes"], recipes)
+    copy_recipes(REPO / config["locations"]["data_analysis_recipes"], recipes)
     config["locations"]["data_analysis_recipes"] = str(recipes)
     deployment = work / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")

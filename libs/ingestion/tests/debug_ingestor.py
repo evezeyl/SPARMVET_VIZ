@@ -17,11 +17,11 @@ except ImportError as e:
     sys.exit(1)
 
 
-def test_ingestion(data_analysis_recipe_path: str, base: str):
+def test_ingestion(data_analysis_recipe_path: str, base: str | None = None):
     """
     A developer utility for the Ingestion layer.
     It reads the data files the example-data file of the recipe lists (`<recipe id>.data.yaml`, next to it; W5: the recipe names no data file,
-    D-0967, D-1022), relative to `base`, and compares the columns to the declared `input_fields`.
+    D-0967, D-1022), relative to `base` (default: the recipe's own folder, D-1148), and compares the columns to the declared `input_fields`.
     It DOES NOT execute data wrangling (Transformer layer).
     """
     print(f"\n[{'*'*40}]")
@@ -39,7 +39,7 @@ def test_ingestion(data_analysis_recipe_path: str, base: str):
         print("❌ No 'data_schemas' found in the configuration.")
         sys.exit(1)
 
-    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(config.raw_config.get("id")), None, base=base)
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(config.raw_config.get("id")), None, base=base, project=Path.cwd())
     for problem in listing.problems:
         print(f"⚠️ {problem}")
 
@@ -78,8 +78,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Test Dashboard Ingestion.")
     parser.add_argument("--yaml", type=str, required=True,
                         help="Path to the master data analysis recipe YAML file.")
-    parser.add_argument("--base", type=str, default=".",
-                        help="The folder the paths of the example-data file are relative to (default: the project root, the current folder).")
+    parser.add_argument("--base", type=str, default=None,
+                        help="The folder the paths of the example-data file are relative to (default: the folder of the recipe).")
 
     args = parser.parse_args()
     test_ingestion(args.yaml, args.base)

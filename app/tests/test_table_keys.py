@@ -524,7 +524,7 @@ class Staged:
         for name in ("A", "B", "X"):
             self.write_data(name, "sample_id\tgroup\ns1\tA\ns2\tB\n")
         self.write_recipe()
-        self.orch = DataOrchestrator(self.recipes, example_base=self.data)      # W5: the files are listed in the example-data file
+        self.orch = DataOrchestrator(self.recipes, example_base=self.root)      # W5: the files are listed in the example-data file, relative to the recipe's folder (D-1148); the project is the test's root
 
     def write_data(self, name: str, text: str) -> None:
         (self.data / f"{name}.tsv").write_text(text)
@@ -533,7 +533,7 @@ class Staged:
         raw = recipe()
         for name in ("A", "B", "X"):
             raw["data_schemas"][name]["source"] = {"type": "local_tsv"}
-        (self.recipes / "staged.data.yaml").write_text("recipe_id: staged\ntables:\n" + "".join(f"  {n}: {{path: {n}.tsv}}\n" for n in ("A", "B", "X")))
+        (self.recipes / "staged.data.yaml").write_text("recipe_id: staged\ntables:\n" + "".join(f"  {n}: {{path: ../data/{n}.tsv}}\n" for n in ("A", "B", "X")))
         # the join of two tables with the same columns: keep the columns of the first by selecting them on each side is not needed,
         # the tables share `sample_id` (the key) and `group` (declared once per side): a shared non-key column is refused (J08),
         # so the second ingredient publishes only its key and one new column.

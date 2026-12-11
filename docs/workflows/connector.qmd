@@ -176,7 +176,7 @@ A pipeline (for example a Galaxy run) hands its results to the app by writing ON
 recipe_id: 1_test_data_ST22_dummy      # the data analysis template this data is for
 tables:
   Summary:
-    path: ./results/Summary.tsv        # relative to the project root (PROVISIONAL), as an example-data file
+    path: ./results/Summary.tsv        # relative to the project root (PROVISIONAL; unlike a template's example-data file, which starts at the recipe's folder)
     comment: optional, where the file came from
   metadata_schema:
     path: ./results/metadata.tsv

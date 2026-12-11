@@ -77,7 +77,8 @@ def stage_example(example_dir: Path, work_dir: Path) -> Tuple[Path, Path]:
 
     W5 (D-0967): a recipe names no data file. The data of a Gallery example is its bundle's own `example_data.tsv` (rules_gallery_standards.md section 1), so
     the example-data file of the copy lists it for every table of the example (PROVISIONAL reading, the builder's: GP06 asked the same of every table's path
-    before W5). The path is relative to the project root (the folder the app runs from) when the bundle lies inside it, else to the bundle folder."""
+    before W5). The path is relative to the recipe's own folder (`work_dir`, D-1148) and may go up to a parent folder: the returned folder is the project of this staged
+    world (D-1156), the deepest folder that holds both `work_dir` and the data file, which the orchestrator is given as its `example_base`."""
     from utils.example_data import example_data_file_of, example_data_text
     from viz_gallery.example_recipe import DATA_FILE
     example_id = Path(example_dir).name
@@ -85,11 +86,10 @@ def stage_example(example_dir: Path, work_dir: Path) -> Tuple[Path, Path]:
     recipe_path = work_dir / f"{example_id}.yaml"
     shutil.copyfile(Path(example_dir) / RECIPE_FILE, recipe_path)
     data = (Path(example_dir) / DATA_FILE).resolve()
-    here = Path(".").resolve()
-    base = here if data.is_relative_to(here) else data.parent
+    base = Path(os.path.commonpath([str(work_dir.resolve()), str(data)]))
     raw = yaml.safe_load(recipe_path.read_text(encoding="utf-8")) or {}
     tables = [*(raw.get("data_schemas") or {}), *(raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])]
-    listed = os.path.relpath(data, base)
+    listed = os.path.relpath(data, work_dir.resolve())
     example_data_file_of(recipe_path).write_text(example_data_text(example_id, {table: listed for table in tables}), encoding="utf-8")
     return recipe_path, base
 

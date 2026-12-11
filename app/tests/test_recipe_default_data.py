@@ -57,10 +57,10 @@ def test_the_shipped_recipes_were_found(capsys):
 
 
 def _listed(recipe_id: str) -> dict:
-    """{table: path as written} of the example-data file of a shipped template."""
-    read = read_example_data(example_data_file_of(RECIPES_DIR / f"{recipe_id}.yaml"), recipe_id, None, base=REPO)
+    """{table: path from the project root} of the example-data file of a shipped template (the file writes it from the recipe's folder, D-1148)."""
+    read = read_example_data(example_data_file_of(RECIPES_DIR / f"{recipe_id}.yaml"), recipe_id, None, project=REPO)
     assert read.found and not read.problems, f"{recipe_id}: its example-data file: {read.problems or 'missing'}"
-    return {table: entry.text for table, entry in read.entries.items()}
+    return {table: entry.from_project for table, entry in read.entries.items()}
 
 
 def test_the_local_deployment_has_no_lookup_of_its_own(local):
@@ -223,7 +223,7 @@ def _world(tmp_path: Path, *, listed: bool = True, declared_exists: bool = True)
                   - name: geom_bar
         """))
     if listed:
-        (recipes / "proj.data.yaml").write_text("recipe_id: proj\ntables:\n  A: {path: declared/a.tsv}\n")
+        (recipes / "proj.data.yaml").write_text("recipe_id: proj\ntables:\n  A: {path: ../declared/a.tsv}\n")
     return recipes, raw, declared
 
 

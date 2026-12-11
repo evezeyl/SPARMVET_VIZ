@@ -1,6 +1,6 @@
 # Example data of the data analysis template retest_tier2 (D-1022). Not a recipe: HOME copies each file listed here into a session when the user
-# chooses to continue on the example data. Paths are relative to the project root.
+# chooses to continue on the example data. Paths are relative to the folder of the recipe.
 recipe_id: retest_tier2
 tables:
   Samples:
-    path: ./testing/data/retest/samples.tsv
+    path: ../../data/retest/samples.tsv

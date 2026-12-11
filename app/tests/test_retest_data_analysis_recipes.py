@@ -18,6 +18,7 @@ from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.src.bootloader import Bootloader
 from utils.errors import IngestionError
+from utils.example_data import rebased_text
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_ANALYSIS_RECIPES = ROOT / "testing" / "recipes" / "retest"
@@ -56,6 +57,8 @@ def edited_copy(tmp_path, data_analysis_recipe, edit, file_name=None):
     """A copy of the retest recipes in which one recipe (or the file `file_name` of it, such as its example-data file) is edited; the shipped files are not touched."""
     copy = tmp_path / "retest"
     shutil.copytree(DATA_ANALYSIS_RECIPES, copy)
+    for listing in copy.glob("*.data.yaml"):      # the paths start at the recipe's folder (D-1148): write them again from the copy's folder
+        listing.write_text(rebased_text(listing.read_text(encoding="utf-8"), DATA_ANALYSIS_RECIPES, copy), encoding="utf-8")
     entry = copy / (file_name or f"{data_analysis_recipe}.yaml")
     entry.write_text(edit(entry.read_text(encoding="utf-8")), encoding="utf-8")
     return copy

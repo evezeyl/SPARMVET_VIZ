@@ -35,7 +35,7 @@ LOOKUP = "APEC_STEC_virulence_genes"
 
 def _listed():
     from utils.example_data import read_example_data
-    return read_example_data(ROOT / "testing" / "recipes" / f"{RECIPE}.data.yaml", RECIPE, base=ROOT).entries
+    return read_example_data(ROOT / "testing" / "recipes" / f"{RECIPE}.data.yaml", RECIPE).entries
 
 
 def test_the_assign_list_offers_every_table_of_the_recipe_headless():
@@ -52,7 +52,7 @@ def test_replace_it_upload_assign_apply_opens_the_recipe(page: Page, shiny_app: 
     listed = _listed()
     uploads = {}
     for table, entry in listed.items():
-        src = Path(entry.text) if Path(entry.text).is_absolute() else ROOT / entry.text
+        src = entry.path
         dst = tmp_path / f"up_{table}.tsv"
         shutil.copyfile(src, dst)
         uploads[table] = dst
@@ -99,7 +99,7 @@ def test_replace_it_upload_assign_apply_opens_the_recipe(page: Page, shiny_app: 
 def test_after_continue_an_upload_replaces_the_example_data_in_the_file_list(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """Continue first (the file list names the example data), then upload another ResFinder file: the new session reads the upload and the list says so, not the example data."""
     table = "ResFinder"
-    src = ROOT / _listed()[table].text
+    src = _listed()[table].path
     lines = src.read_text().splitlines(keepends=True)
     other = tmp_path / "ResFinder_one_row_less.tsv"
     other.write_text("".join(lines[:-1]))
@@ -117,7 +117,7 @@ def test_after_continue_an_upload_replaces_the_example_data_in_the_file_list(pag
     expect(files).to_contain_text("example data of the template", timeout=30_000)
 
     # two tables, as in the rehearsal: a main table of other content and a look-up table (one row less)
-    look = ROOT / _listed()[LOOKUP].text
+    look = _listed()[LOOKUP].path
     look_lines = look.read_text().splitlines(keepends=True)
     other2 = tmp_path / "APEC_one_row_less.tsv"
     other2.write_text("".join(look_lines[:-1]))
