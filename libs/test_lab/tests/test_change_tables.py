@@ -39,16 +39,37 @@ def test_both_writers_have_the_same_headers(tmp_path):
     assert restore == ["\t".join(change_tables.CHANGE_COLUMNS), "\t".join(change_tables.ID_CHANGE_COLUMNS)]
 
 
-def test_the_independent_applier_replays_the_cells_of_a_restore(tmp_path):
+def _replay(back, anon, name):
+    (back / "decisions.yaml").write_text(yaml.safe_dump({"inputs": [{"table": name, "file": name, "kind": "text", "encoding": "utf-8", "separator": "tab",
+                                                                      "copy": "replayed.tsv"}]}), encoding="utf-8")
+    return independent_applier.apply(back, {name: anon / name})["replayed.tsv"]
+
+
+def test_the_independent_applier_replays_a_restore_byte_for_byte_with_its_header(tmp_path):
     anon = _make_anon(tmp_path)
     back = tmp_path / "back"
     Anonymiser().restore_ids([anon / "anonymised_amr.tsv"], anon / "mapping_sample_id.tsv", out_dir=back)
-    (back / "decisions.yaml").write_text(yaml.safe_dump({"inputs": [{"table": "anonymised_amr.tsv", "file": "anonymised_amr.tsv", "kind": "text",
-                                                                      "encoding": "utf-8", "separator": "tab", "copy": "replayed.tsv"}]}), encoding="utf-8")
-    copies = independent_applier.apply(back, {"anonymised_amr.tsv": anon / "anonymised_amr.tsv"})
-    replayed = copies["replayed.tsv"].decode("utf-8").split("\n")
-    written = (back / "restored_amr.tsv").read_text(encoding="utf-8").split("\n")
-    # the header of the restored copy is renamed to the id column (not a row of the change table): the cells below it must be equal
-    assert replayed[1:] == written[1:] and replayed[1:] != [] and "S1" in written[1]
+    assert _replay(back, anon, "anonymised_amr.tsv") == (back / "restored_amr.tsv").read_bytes()
     ct = pl.read_csv(back / "changes.tsv", separator="\t", infer_schema_length=0)
     assert set(ct["by"].to_list()) == {"user"}
+    head = ct.filter(pl.col("line") == "1").row(0, named=True)
+    assert (head["before"], head["after"], head["column_number"], head["line_in_copy"]) == ("anon_sample_id", "sample_id", "1", "1")
+
+
+def test_a_trimmed_id_and_an_empty_row_are_rows_and_replay_byte_for_byte(tmp_path):
+    anon = _make_anon(tmp_path)
+    src = anon / "anonymised_amr.tsv"
+    lines = src.read_text(encoding="utf-8").split("\n")
+    # an end space on an id, and an empty row in the middle
+    messy = tmp_path / "messy"
+    messy.mkdir()
+    f = messy / "anonymised_amr.tsv"
+    f.write_text("\n".join([lines[0], lines[1] + " ", "", *lines[2:]]), encoding="utf-8")
+    back = tmp_path / "back"
+    Anonymiser().restore_ids([f], anon / "mapping_sample_id.tsv", out_dir=back)
+    ct = pl.read_csv(back / "changes.tsv", separator="\t", infer_schema_length=0)
+    rules = set(ct["rule"].to_list())
+    assert {"end spaces trimmed", "empty row removed"} <= rules
+    assert ct.filter(pl.col("rule") == "empty row removed")["by"].to_list() == ["automatic"]
+    assert ct.filter(pl.col("rule") == "end spaces trimmed")["by"].to_list() == ["automatic"]
+    assert _replay(back, messy, "anonymised_amr.tsv") == (back / "restored_amr.tsv").read_bytes()
