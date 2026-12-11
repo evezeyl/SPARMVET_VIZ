@@ -375,6 +375,55 @@ def test_the_affix_kind_roots_and_shared_values():
     assert variant_groups(where("R1_S001", "S001")) == []     # a prefix is not looked for (pipelines add suffixes)
 
 
+def _affix_by_definition(values):
+    """The affix groups written out from their definition, the slow way (every pair compared): a root is a key that continues no other key; a group is a root
+    and every value that continues it after a separator, or is equal to it, in dash-key terms. The fast code must give the same groups."""
+    keyed = sorted({(vv._dash_key(v), v) for v in values if vv._form_key(v)})
+    keys = sorted({k for k, _ in keyed})
+
+    def continues(longer, shorter):
+        return longer != shorter and any(longer.startswith(shorter + s) for s in "-_. ")
+
+    roots = [k for k in keys if k and not any(continues(k, o) for o in keys if o)]
+    out = []
+    for root in roots:
+        members = tuple(sorted({v for k, v in keyed if k == root or continues(k, root)}))
+        if len(members) > 1:
+            out.append(members)
+    return sorted(out)
+
+
+def test_the_fast_path_of_the_form_key_equals_the_slow_one():
+    """TL5a: an ASCII printable value skips the per-character loop (that loop made 10,000 numbers take 15 s). Every ASCII string must give the same key either way."""
+    rng = random.Random(9)
+    alphabet = [chr(c) for c in range(128)]
+    for _ in range(3000):
+        value = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 8)))
+        assert vv._form_key(value) == vv._form_key_slow(value), repr(value)
+    for c in range(128):
+        assert vv._form_key(chr(c)) == vv._form_key_slow(chr(c)), c
+        assert vv._form_key(" " + chr(c) + " ") == vv._form_key_slow(" " + chr(c) + " "), c
+
+
+def test_the_affix_groups_equal_the_definition_on_random_values():
+    rng = random.Random(5)
+    alphabet = "aAbB01-_. \u2013"
+    for _ in range(600):
+        values = {"".join(rng.choice(alphabet) for _ in range(rng.randint(1, 7))) for _ in range(rng.randint(2, 12))}
+        assert sorted(vv._affix_groups(sorted(values))) == _affix_by_definition(values), sorted(values)
+
+
+def test_a_few_thousand_ids_are_grouped_without_comparing_every_pair():
+    """TL5a found the affix kind quadratic (1,000 ids took 3.7 s, 6,000 about 130 s, 20,000 half an hour). The bound is generous (the fast code needs under 1 s)."""
+    import time
+    values = [f"S{n:05d}" for n in range(6000)] + [f"S{n:05d}_R1" for n in range(0, 6000, 500)]
+    started = time.perf_counter()
+    groups = variant_groups(where(*values))
+    assert time.perf_counter() - started < 20
+    affix = [g for g in groups if g.kind == "affix"]
+    assert len(affix) == 12 and all(len(g.members) == 2 for g in affix)
+
+
 def test_rules_version_is_a_number_and_unicode_version_is_available():
     assert isinstance(RULES_VERSION, int) and RULES_VERSION >= 1
     assert unicodedata.unidata_version

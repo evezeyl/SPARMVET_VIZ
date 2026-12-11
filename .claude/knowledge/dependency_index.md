@@ -1643,6 +1643,13 @@
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
 
+## `libs/test_lab/src/test_lab/cleaning.py`
+- **Role:** `info`
+- **provides:** `function:findings`, `function:fix_value`, `class:Findings`, `class:Table`, `class:Item`, `class:GroupItem`, `class:InsideValue`, `class:SimilarPair`, `class:Repeat`, `constant:INSIDE_KINDS`, `constant:CATEGORY_ORDER`
+- **consumes:** `test_lab.reading (the cells`, `the lines`, `the automatic tier)`, `utils.value_variants (the groups`, `the suggested forms`, `the strip set)`, `standard library (difflib)`
+- **consumed_by:** `libs/test_lab/tests/test_cleaning.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.1`, `D-1160`, `D-1161`, `D-1176`, `D-1177`, `D-1186`, `D-1187`, `D-1192`, `D-1193`
+
 ## `libs/test_lab/src/test_lab/extractor.py`
 - **Role:** `info`
 - **provides:** `XlsxExtractor class (extract) — reads multi-sheet XLSX and writes normalized TSVs`
@@ -1653,7 +1660,7 @@
 - **Role:** `info`
 - **provides:** `function:read_text`, `function:read_workbook`, `function:automatic`, `function:header_items`, `function:proposal`, `function:spell`, `function:whole_number_columns`, `function:xls_items`, `class:Read`, `class:Workbook`, `class:Automatic`, `class:Change`, `class:Counts`, `class:HeaderItem`, `class:ShownStored`, `class:Damage`, `class:XlsWholeNumbers`, `class:ReadRefused`
 - **consumes:** `utils.text_encoding (the one detector)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
-- **consumed_by:** `libs/test_lab/tests/test_reading.py`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
 
 ## `libs/test_lab/src/test_lab/reformatter.py`
@@ -1667,6 +1674,11 @@
 - **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
+
+## `libs/test_lab/tests/test_cleaning.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (5`, `13)`
 
 ## `libs/transformer/src/transformer/actions/base.py`
 - **Role:** `wrangle`
@@ -2212,7 +2224,7 @@
 ## `libs/utils/src/utils/value_variants.py`
 - **Role:** `ref`
 - **provides:** `function:variant_groups`, `function:spelled`, `function:cleaned`, `function:group_sentence`, `constant:KINDS`, `constant:HOME_KINDS`, `constant:RULES_VERSION`
-- **consumed_by:** `(none yet: slice TL2 wires it to utils.id_completion`, `slice TL5a to test_lab.cleaning)`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/utils/tests/test_value_variants.py (slice TL2 wires it to utils.id_completion)`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (6.1)`, `.claude/knowledge/decision_ledger.md (D-1161)`
 
 ## `libs/utils/tests/test_engine_boundary.py`
