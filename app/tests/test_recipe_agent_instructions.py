@@ -8,7 +8,7 @@ What each test holds, and how it can fail:
   action is in the index of at least one place; the index of each place is the checker's list;
 - place detail: at every place of every shipped recipe the detail is the full entry of what is there and nothing of the others;
 - no copy: the curated file names no action, no plot component and no list of keys, so it cannot disagree with them;
-- length: the curated file is at most 40 lines, and the whole set at any place of any shipped recipe at most `MAX_CHARACTERS` (D-1141; see the comment of the constant);
+- length: the curated file is at most 40 lines, and a whole set at any place of any shipped recipe above `WARN_ABOVE_CHARACTERS` is only warned about (D-1141, D-1204: no limit);
 - the deployment: `blueprint_agent.instructions_file` of the app features files that have the agent is the curated file, and the old chat panel (which reads that
   key until slice S21) loads it.
 What these tests do not catch: whether the advice is clear and good statistics (Eve reads it at S17), and whether a model follows it.
@@ -18,6 +18,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import warnings
 from pathlib import Path
 
 import pytest
@@ -42,10 +43,9 @@ SPEC = spec()
 ENGINES = SPEC["engines"]["data_engine"]
 TIERS = ("tier1", "tier2", "tier3")
 MAX_CURATED_LINES = 40
-# Eve's design proposes 20,000 characters (7.1). Measured on 2026-12-11 over every place of every shipped recipe: the largest set is 21,299 characters
-# (a plot of the demo recipe with six actions in its tier 3 and five layers, about 5,300 tokens), so the proposed number fails on a real recipe. 24,000 keeps
-# a margin of about 12 percent over it and still fails when a part is copied whole; it is a test constant, and is reported to Eve (open choice: cut or keep).
-MAX_CHARACTERS = 24_000
+# D-1204 (Eve, 2026-12-11): the instructions for one place have NO fixed length limit; the app never cuts or refuses them. This is only the size above which
+# the test WARNS (the run stays green, the place and its size are shown). Measured 2026-12-11: the largest real place is 21,299 characters (about 5,300 tokens).
+WARN_ABOVE_CHARACTERS = 24_000
 LOCAL = "testing/deployments/local.yaml"
 
 
@@ -199,16 +199,18 @@ def _expected_names(recipe, place):
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(p.relative_to(REPO)))
-def test_the_whole_set_at_every_place_is_short_and_has_its_parts(path):
+def test_the_whole_set_at_every_place_has_its_parts_and_warns_when_large(path):
     recipe = _loaded(path)
     longest = 0
+    longest_place = None
     for place in _places(recipe):
         if place[0] == "plot_defaults" and not recipe.get("plot_defaults"):
             continue
         if place[0] != "plot_defaults" and not isinstance(_holder_of(recipe, place), dict):
             continue
         text = assemble(CURATED, CATALOGS, recipe=recipe, place=place)
-        longest = max(longest, len(text))
+        if len(text) > longest:
+            longest, longest_place = len(text), place
         assert text.startswith(CURATED.strip()), place
         assert structure_part() in text, place
         assert (place[0] in ("plot", "plot_defaults")) == ("## Plot components" in text), place
@@ -217,7 +219,9 @@ def test_the_whole_set_at_every_place_is_short_and_has_its_parts(path):
             index = text.split("\n## Actions")[1].split("\n## ")[0]
             shown = {line.split(":")[0][2:] for line in index.splitlines() if line.startswith("- ")}
             assert shown == set(actions_at(place[2], engine, CATALOGS)), place
-    assert 0 < longest <= MAX_CHARACTERS, (path, longest)
+    assert longest > 0, path
+    if longest > WARN_ABOVE_CHARACTERS:
+        warnings.warn(f"{path.name}: the instructions at {longest_place} are {longest} characters, above {WARN_ABOVE_CHARACTERS} (D-1204: a warning, not a limit)")
 
 
 def test_a_message_that_names_actions_adds_exactly_their_detail():
