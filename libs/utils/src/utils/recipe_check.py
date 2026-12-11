@@ -19,9 +19,9 @@ Every problem has a permanent code (the catalogue of spec section 11), a severit
 recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
-# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result
+# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM
 # consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
-# consumed_by: libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
 """
@@ -63,6 +63,7 @@ _AUDIT_ID = recipe_tiers.AUDIT_ID   # one form, one place (`utils.recipe_tiers`)
 _SNAKE = re.compile(r"^[a-z][a-z0-9_]*$")
 # PROVISIONAL (an agent's reading): what a recipe id may be. Shipped ids start with a letter or a digit and hold letters, digits, underscore, hyphen (file names).
 _RECIPE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
 
 

@@ -1497,6 +1497,13 @@
 - **consumed_by:** `app/handlers/blueprint_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-045`, `.claude/knowledge/architecture_decisions.md#ADR-074`
 
+## `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **Role:** `info`
+- **provides:** `class:DraftStore`, `class:DraftSession`, `class:SessionRefused`, `class:OutsideIncludes`, `class:SessionEntry`, `class:ImportResult`, `constant:SESSION_FORMAT`
+- **consumes:** `libs/utils/src/utils/recipe_edit.py (change_for`, `include_places`, `Journal`, `SetValue`, `EditRefused)`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `RecipeReadCache)`, `libs/utils/src/utils/recipe_factory.py (recipe_text`, `Include)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_text`, `example_data_file_of)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM`, `spec)`, `libs/utils/src/utils/path_length.py (path_problem)`, `libs/utils/src/utils/config_loader.py (project_root_of)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/timestamps.py`, `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`
+- **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4`, `6.1`, `6.3`, `6.4; slice S12)`
+
 ## `libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py`
 - **Role:** `info`
 - **provides:** `func:list_groups_plots`, `func:plot_ui_label`, `func:create_group`, `func:delete_group`
@@ -1903,7 +1910,7 @@
 - **Role:** `ref`
 - **provides:** `constant:EXAMPLE_DATA_SUFFIX`, `function:example_data_file_of`, `function:is_example_data_file`, `class:ExampleEntry`, `class:ExampleData`, `function:read_example_data`, `function:example_data_text`
 - **consumes:** `libs/utils/src/utils/recipe_paths.py (shape_problems`, `containment_problems)`
-- **consumed_by:** `app/modules/orchestrator.py`, `app/modules/example_data_use.py`, `app/modules/pipeline_data.py (W6`, `the same kind of file)`, `app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes)`, `app/src/bootloader.py`, `assets/scripts/move_data_paths.py`, `assets/scripts/check_recipe_ids.py`
+- **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `app/modules/orchestrator.py`, `app/modules/example_data_use.py`, `app/modules/pipeline_data.py (W6`, `the same kind of file)`, `app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes)`, `app/src/bootloader.py`, `assets/scripts/move_data_paths.py`, `assets/scripts/check_recipe_ids.py`
 - **doc:** `.claude/design/session_workspace.md (W4)`, `.claude/design/session_register.md (section 9o)`, `.claude/knowledge/decision_ledger.md (D-1022`, `D-0967`, `D-0966)`
 
 ## `libs/utils/src/utils/field_suggest.py`
@@ -2079,16 +2086,16 @@
 
 ## `libs/utils/src/utils/recipe_check.py`
 - **Role:** `ref`
-- **provides:** `function:check_recipe`, `function:spec`, `function:plot_keys`, `function:actions_at`, `function:step_place_problems`, `function:engine_problems`, `class:Problem`, `class:Result`
+- **provides:** `function:check_recipe`, `function:spec`, `function:plot_keys`, `function:actions_at`, `function:step_place_problems`, `function:engine_problems`, `class:Problem`, `class:Result`, `constant:RECIPE_ID_FORM`
 - **consumes:** `libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07)`, `libs/utils/src/utils/recipe_spec.yaml`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/action_names.py`, `libs/utils/src/utils/ui_schema.py`, `libs/utils/src/utils/formula_check.py`, `libs/utils/src/utils/plot_text_check.py`, `libs/utils/src/utils/polars_types.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/fix_text.py (split_fix`, `with_fix)`, `libs/utils/src/utils/key_drop.py (DropGate: AU04`, `the drop of a key by place`, `audit steps only`, `D-0358)`
-- **consumed_by:** `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
+- **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM)`, `libs/utils/src/utils/recipe_loader.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/utils/src/utils/recipe_migration.py`, `libs/utils/src/utils/strict_form_migration.py`, `libs/ingestion/src/ingestion/declared.py`, `libs/viz_gallery/src/viz_gallery/gallery_manager.py`, `libs/viz_gallery/src/viz_gallery/example_recipe.py`, `libs/viz_gallery/src/viz_gallery/taxonomy.py`, `assets/scripts/convert_gallery_examples.py`, `assets/scripts/create_data_analysis_recipe.py`, `libs/utils/tests/test_recipe_check.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 3 to 11`, `14)`
 
 ## `libs/utils/src/utils/recipe_edit.py`
 - **Role:** `ref`
 - **provides:** `function:prefill_input_fields`, `function:set_field_type`, `function:delete_field`, `function:set_value`, `function:add_key`, `function:remove_key`, `function:insert_item`, `function:remove_item`, `function:move_item`, `function:read_text`, `function:same_recipe`, `function:include_places`, `function:change_for`, `class:TextEdit`, `class:EditRefused`, `class:SharedFragment`, `class:Change`, `class:FileChange`, `class:Journal`, `class:SetValue`, `class:AddKey`, `class:RemoveKey`, `class:InsertItem`, `class:RemoveItem`, `class:MoveItem`, `class:ReplaceFile`, `class:AddFile`, `class:SplitInclude`
 - **consumes:** `libs/utils/src/utils/recipe_factory.py (recipe_text`, `inline_text`, `Include)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/polars_types.py`
-- **consumed_by:** `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
+- **consumed_by:** `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/tests/test_recipe_edit.py`, `libs/utils/tests/test_recipe_edit_property.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4)`, `.claude/design/recipe_format_spec.md (6.2)`
 
 ## `libs/utils/src/utils/recipe_factory.py`
@@ -2114,9 +2121,9 @@
 
 ## `libs/utils/src/utils/recipe_loader.py`
 - **Role:** `ref`
-- **provides:** `function:load_recipe`, `function:check_recipe_file`
+- **provides:** `function:load_recipe`, `function:check_recipe_file`, `class:RecipeReadCache`
 - **consumes:** `libs/utils/src/utils/strict_yaml.py`, `libs/utils/src/utils/config_loader.py (project_root_of)`, `libs/utils/src/utils/recipe_check.py`
-- **consumed_by:** `libs/utils/tests/test_recipe_loader.py`
+- **consumed_by:** `libs/utils/tests/test_recipe_loader.py`, `libs/utils/tests/test_recipe_loader_cache.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 5.2`, `6.1; checks T01`, `T02`, `T07`, `T10`, `T11`, `F01)`
 
 ## `libs/utils/src/utils/recipe_migration.py`

@@ -24,7 +24,7 @@ not have, a path that fails its check, or a file that is not there is named and 
 # @deps
 # provides: constant:EXAMPLE_DATA_SUFFIX, function:example_data_file_of, function:is_example_data_file, class:ExampleEntry, class:ExampleData, function:read_example_data, function:example_data_text
 # consumes: libs/utils/src/utils/recipe_paths.py (shape_problems, containment_problems)
-# consumed_by: app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/pipeline_data.py (W6, the same kind of file), app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/move_data_paths.py, assets/scripts/check_recipe_ids.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/pipeline_data.py (W6, the same kind of file), app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/move_data_paths.py, assets/scripts/check_recipe_ids.py
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0967, D-0966)
 # @end_deps
 """
@@ -145,12 +145,13 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
     return ExampleData(recipe_id, file, True, entries=entries, unlisted=unlisted, problems=tuple(problems))
 
 
-def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = None) -> str:
+def example_data_text(recipe_id: str, entries: dict, comments: Optional[dict] = None, *, relative_to: str = "the project root") -> str:
     """The text of an example-data file for `recipe_id` with `entries` {table: path as written} (the writer of `assets/scripts/move_data_paths.py` and of the writers of a new
-    template, W5; a pipeline writes the same form, W6). The tables keep the order given."""
+    template, W5; a pipeline writes the same form, W6). The tables keep the order given. `relative_to` names, in the header, the folder the paths start at (a BLUEPRINT draft
+    writes "the recipe's folder", D-1148)."""
     comments = comments or {}
     lines = [f"# Example data of the data analysis template {recipe_id} (D-1022). Not a recipe: HOME copies each file listed here into a session when the user",
-             "# chooses to continue on the example data. Paths are relative to the project root.",
+             f"# chooses to continue on the example data. Paths are relative to {relative_to}.",
              yaml.safe_dump({"recipe_id": recipe_id}, sort_keys=False).rstrip(), "tables:"]
     for table, text in entries.items():
         lines.append(f"  {table}:")
