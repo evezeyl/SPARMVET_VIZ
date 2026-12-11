@@ -490,7 +490,7 @@ Tests (S16a): the assembled instructions begin with the app's part byte-identica
 - coverage: every element of `recipe_spec.yaml` appears in part 4; every registered action and component appears in part 5 at least at one place (the index is per place; the test runs over all places);
 - place detail: for each kind of place, part 6 holds the full entry of every action and component at that place, and nothing of the others;
 - no copy: the curated file (parts 1 to 3) holds no registry name and no element key list (a test looks for them);
-- length: a test fails when parts 1 to 3 pass 40 lines or a whole instruction set passes a set limit (proposed 20,000 characters), so it stays short.
+- length: a test fails when parts 1 to 3 pass 40 lines; a whole instruction set has no fixed length limit (D-1204), and a test only warns when it passes a size (24,000 characters today), so it stays short.
 What these tests do not catch: whether the advice is clear and good statistics (Eve reads parts 1 to 3 in S17); whether a model follows it.
 
 **What it may propose:** edits to the draft only, as a Proposal (the edit list of 1.4), each with one line saying why and what it changes in the data. No data file, no folder, no command, no other recipe: the CLI has no tools (`--tools ""`), the API call has no tool but the Proposal form. Each edit is checked like a person's edit (the re-read check of 1.3, then the checker), shown as a diff with the check before and after, and applied only on the person's click (7.2).
