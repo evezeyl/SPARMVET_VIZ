@@ -115,6 +115,35 @@ def test_a_draft_is_built_from_nothing_with_branches_and_every_step_reads(store)
     assert "AB" not in session.recipe()[0].get("joins", {}) and not (session.recipe_folder / "grow" / "plots").exists()
 
 
+def test_undo_keeps_an_empty_folder_that_was_there_before_the_change_and_removes_only_the_ones_it_made(session, store):
+    """A folder the user made (empty) before the branch is not the change's: undo leaves it, also after the session was reopened."""
+    (session.recipe_folder / DEMO / "assembly").mkdir(exist_ok=True)
+    (session.recipe_folder / DEMO / "assembly" / "sub").mkdir()                  # empty, made by hand, inside the folder the branch writes in
+    (session.recipe_folder / "kept_empty").mkdir()                              # empty, elsewhere
+    before = _tree(session.recipe_folder)
+    line = session.branch("new_join", "T1:FastP", new_id="FastP_Quast", others=["Quast"])
+    assert "folders" not in line                                                # nothing was made: the folder was there
+    session.undo()
+    assert _tree(session.recipe_folder) == before
+    assert (session.recipe_folder / DEMO / "assembly" / "sub").is_dir() and (session.recipe_folder / "kept_empty").is_dir()
+    session.redo()
+    reopened = DraftStore(store.root).open(session.id)
+    reopened.undo()
+    assert _tree(reopened.recipe_folder) == before
+
+
+def test_undo_removes_the_folder_the_change_made_but_not_the_one_it_found_beside_it(store):
+    session = store.new("half", "Half")
+    session.apply(AddKey(("data_schemas",), "A", minimal_schema({"id": "String"}, table_id="A")))
+    session.apply(AddKey(("data_schemas",), "B", minimal_schema({"id": "String"}, table_id="B")))
+    (session.recipe_folder / "half").mkdir()                                    # the recipe's folder is there (empty), `plots` and `assembly` are not
+    before = _tree(session.recipe_folder)
+    line = session.branch("new_join", "T1:A", new_id="AB", others=["B"])
+    assert line["folders"] == ["half/assembly"]                                 # recorded: what the change made, nothing else
+    session.undo()
+    assert _tree(session.recipe_folder) == before and (session.recipe_folder / "half").is_dir()
+
+
 def test_undo_of_a_branch_works_after_the_session_was_closed_and_opened_again(session, store):
     before = _tree(session.recipe_folder)
     session.branch("new_plot", "T2:ResFinder", new_id="res_again", group="AMR_Insight")

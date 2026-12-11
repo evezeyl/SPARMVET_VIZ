@@ -23,6 +23,11 @@ Pure: no Shiny, no disk (the text of a source file is handed in), no registry.
 PROVISIONAL (the builder's, MINE in the design): the words of every sentence, the file names (`<id>_assembly.yaml`), the label "(copy)" of a copied
 plot, that a group named for a new plot is made when it does not exist and a label is given, that an id must be letters, digits, underscore and hyphen
 because it becomes a file name, that a place with an empty tier 2 stands for its tier 1.
+PROVISIONAL, a user-experience choice (not in the design): a new plot is refused at the tier 1 end of a table that has tier-2 steps ("branch from the
+tier 2 end"); the alternative is to offer it there and read the table after its tier 2 anyway. PROVISIONAL too: a new join starts with an empty
+tier 1 and a note; the join designer writes its steps.
+Open for the check slice: the length of a new id against the path budget of D-1117 (only HOME's `app/modules/name_budget.py` computes it, and the libraries
+do not import it, D-1136).
 
 # @deps
 # provides: function:offers_at, function:end_of, function:join_candidates, function:new_join, function:new_plot, function:copy_plot, function:copy_steps, function:plot_path, function:branch_edit, constant:BRANCH_ACTIONS
@@ -34,10 +39,10 @@ because it becomes a file name, that a place with an empty tier 2 stands for its
 from __future__ import annotations
 
 import copy
-import re
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from utils import recipe_tiers
+from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, RecipePath, SetValue, read_text, same_recipe,
                                set_value)
 from utils.recipe_factory import Include, minimal_join, minimal_plot, recipe_text
@@ -48,7 +53,6 @@ NEW_PLOT = "new_plot"
 COPY_PLOT = "copy_plot"
 BRANCH_ACTIONS = (NEW_JOIN, NEW_PLOT, COPY_PLOT)
 
-_FILE_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 _TIERS = {"T1": "tier1", "T2": "tier2", "T3": "tier3"}
 
 
@@ -143,6 +147,7 @@ def offers_at(raw: Any, place: str) -> Dict[str, Optional[str]]:
     if end.kind == "T3":
         offers[NEW_PLOT] = "A plot is not read by another plot: to start from this one, copy it."
     elif end.kind == "T1" and graph.node(f"T2:{end.name}").steps:
+        # PROVISIONAL (a user-experience choice, not in the design): refused here, offered at the tier 2 end
         n = len(graph.node(f"T2:{end.name}").steps)
         offers[NEW_PLOT] = (f"A plot reads the table after its tier 2 ({n} step{'s' if n != 1 else ''}): "
                             "branch from the tier 2 end of this table.")
@@ -172,9 +177,9 @@ def _recipe_id(raw: dict) -> str:
 def _id_problem(new_id: Any, taken: Iterable[str], what: str) -> Optional[str]:
     if not isinstance(new_id, str) or not new_id.strip():
         return f"Give the new {what} an id."
-    if not _FILE_ID.match(new_id):
-        return (f"The id '{new_id}' cannot be used: it is also the name of the file of the new {what}, so it has letters, digits, underscore and "
-                "hyphen only.")
+    if not RECIPE_ID_FORM.match(new_id):
+        return (f"The id '{new_id}' cannot be used: it is also the name of the file of the new {what}, so it starts with a letter or a digit and has "
+                "letters, digits, underscore and hyphen only.")
     if new_id in set(taken):
         return f"The id '{new_id}' is already used in this recipe: choose another."
     return None
@@ -212,8 +217,9 @@ def _fragment(rid: str, folder: str, name: str) -> Tuple[str, Include]:
 
 def new_join(raw: Any, place: str, new_id: str, others: Sequence[str] = (), *, label: Optional[str] = None, description: Optional[str] = None) -> Compound:
     """A new join that reads the tier 1 of the table at `place` (its base, the first ingredient) and of `others` (tables, in the order given), with
-    its own empty tier 1 in `<recipe id>/assembly/<new_id>_assembly.yaml`. One change. The steps that join the tables are written afterwards
-    (the check says that they are missing)."""
+    its own empty tier 1 in `<recipe id>/assembly/<new_id>_assembly.yaml`. One change. The steps that join the tables are written afterwards: the
+    note of the change says so, because the recipe check does not (PROVISIONAL: a join with an empty tier 1 and a note; the join designer writes
+    the steps)."""
     graph, end = _require(raw, place, NEW_JOIN)
     taken = _schemas(raw) + _joins(raw)
     problem = _id_problem(new_id, taken, "join")
@@ -258,7 +264,7 @@ def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[s
              layers: Optional[Iterable[dict]] = None, group_label: Optional[str] = None) -> Compound:
     """A new plot that reads the table or join at `place` (the end of its tier 1 or of its tier 2), in `group` (made when it does not exist and
     `group_label` is given), as its own file `<recipe id>/plots/<new_id>.yaml`. One change. Without `layers` it is a bar chart (`geom_bar`)
-    and without `mapping` it has no aesthetic yet: the check says what is missing."""
+    and without `mapping` it has no aesthetic yet: the note of the change says that the user still writes it (the recipe check does not)."""
     graph, end = _require(raw, place, NEW_PLOT)
     problem = _id_problem(new_id, _plots(raw), "plot")
     if problem:
@@ -268,7 +274,10 @@ def new_plot(raw: Any, place: str, new_id: str, group: str, *, label: Optional[s
     entry = minimal_plot(end.name, dict(mapping or {}), layers, label=label)
     edit, made = _group_edit(raw, group, group_label, new_id, include)
     what = f"branch from the end of {end.name}: new plot {new_id} in {made}group {group}"
-    return Compound((AddFile(rel, recipe_text(entry)), edit), what, ())
+    notes: Tuple[str, ...] = ()
+    if not mapping:
+        notes = (f"The plot {new_id} has no mapping yet: write which column is x, which is y and which is the fill or colour, or the plot shows nothing useful.",)
+    return Compound((AddFile(rel, recipe_text(entry)), edit), what, notes)
 
 
 def copy_plot(raw: Any, place: str, new_id: str, *, group: Optional[str] = None, group_label: Optional[str] = None, label: Optional[str] = None,

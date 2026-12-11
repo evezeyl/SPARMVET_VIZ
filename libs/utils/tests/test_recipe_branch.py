@@ -312,7 +312,8 @@ def test_a_copy_made_without_the_file_says_that_comments_are_not_copied(demo):
 @pytest.mark.parametrize("new_id, reason", [
     ("FastP", "already used"), ("FastP_with_metadata", "already used"), ("metadata_schema", "already used"),
     ("", "Give the new join an id"), ("   ", "Give the new join an id"), ("a/b", "cannot be used"), ("..", "cannot be used"), ("a b", "cannot be used"),
-    ("_ok_but_taken_by_nothing", None),
+    ("_starts_with_underscore", "starts with a letter or a digit"), ("-starts_with_hyphen", "starts with a letter or a digit"),
+    ("9_starts_with_a_digit", None), ("ok-id_2", None),
 ])
 def test_a_join_id_in_use_or_that_is_no_file_name_is_refused_before_anything_is_written(demo, new_id, reason):
     raw, before = _raw(demo), _tree(demo.parent)
@@ -322,6 +323,29 @@ def test_a_join_id_in_use_or_that_is_no_file_name_is_refused_before_anything_is_
     with pytest.raises(EditRefused, match=reason):
         change_for(demo, rb.new_join(raw, "T1:FastP", new_id, []))
     assert _tree(demo.parent) == before
+
+
+def test_a_plot_id_follows_the_form_of_a_recipe_id(demo):
+    """The one form of the recipe check (RECIPE_ID_FORM): the id is the file name, so a leading underscore or hyphen is refused for a plot as for a join."""
+    raw = _raw(demo)
+    for bad in ("_p", "-p", "p q"):
+        with pytest.raises(EditRefused, match="cannot be used"):
+            rb.new_plot(raw, "T1:FastP", bad, "Quality Control")
+        with pytest.raises(EditRefused, match="cannot be used"):
+            rb.copy_plot(raw, "T3:miaou", bad)
+    rb.new_plot(raw, "T1:FastP", "7p-ok_1", "Quality Control")
+
+
+def test_the_notes_say_what_the_user_still_writes_and_do_not_claim_that_the_check_will_say_it(demo):
+    """The check says nothing for a plot with an empty mapping or a join with no join step (open), so the note of the change is the only word."""
+    raw = _raw(demo)
+    join_note = " ".join(rb.new_join(raw, "T1:FastP", "FastP_Quast", ["Quast"]).notes)
+    plot_note = " ".join(rb.new_plot(raw, "T1:FastP", "bare", "Quality Control").notes)
+    assert "no step yet" in join_note and "write the steps that join FastP + Quast" in join_note
+    assert "no mapping yet" in plot_note and "which column is x" in plot_note
+    for note in (join_note, plot_note):
+        assert "check" not in note.lower()
+    assert rb.new_plot(raw, "T1:FastP", "mapped", "Quality Control", mapping={"x": "a"}).notes == ()      # nothing to say when a mapping is given
 
 
 def test_a_plot_id_in_use_in_another_group_is_refused(demo):

@@ -1195,20 +1195,30 @@ class Journal:
             if path.exists():
                 path.unlink()
                 fsync_dir(path.parent)
-                self._drop_empty_folders(path)
         else:
             _write_bytes(path, data)
 
-    def _drop_empty_folders(self, path: Path) -> None:
-        """After a file is removed (undo of a change that made it): the folders the change made and that are empty now go too, up to the root,
-        so that undo leaves the tree as it was."""
-        folder = path.parent
-        while folder != self.root and self.root in folder.parents:
+    def _folders_to_make(self, rels: Iterable[str]) -> List[str]:
+        """The folders (relative to the root, outermost first) that do not exist yet and that writing the files `rels` makes: only these may go when the change is undone."""
+        made: List[str] = []
+        for rel in rels:
+            parent = Path(rel).parent
+            chain = [parent, *parent.parents]
+            for folder in reversed(chain):
+                text = folder.as_posix()
+                if text in (".", "") or text in made:
+                    continue
+                if not (self.root / folder).exists():
+                    made.append(text)
+        return made
+
+    def _drop_folders(self, folders: Iterable[str]) -> None:
+        """After an undo: the folders the change itself made go when they are empty (innermost first); a folder that was there before the change is never in the list."""
+        for text in sorted(set(folders), key=lambda f: -len(Path(f).parts)):
             try:
-                folder.rmdir()
+                (self.root / text).rmdir()
             except OSError:
-                return
-            folder = folder.parent
+                continue
 
     def _append(self, event: dict) -> None:
         self.store.mkdir(parents=True, exist_ok=True)
@@ -1226,12 +1236,15 @@ class Journal:
         for fc in change.files:
             self._keep(fc.before)
             self._keep(fc.after)
+        made = self._folders_to_make(rel for rel, fc in files.items() if fc.after is not None)
         for rel, fc in files.items():
             self._put(rel, fc.after)
         events = self._events()
         line = {"event": "change", "n": sum(1 for e in events if e["event"] == "change") + 1, "time": self.clock(),
                 "origin": origin, "what": change.what,
                 "files": {rel: [_sha(fc.before), _sha(fc.after)] for rel, fc in files.items()}}
+        if made:
+            line["folders"] = made          # the folders this change made (they did not exist): undo removes these and no other
         self._append(line)
         return line
 
@@ -1242,6 +1255,8 @@ class Journal:
                 raise EditRefused(f"The file {rel} was changed outside BLUEPRINT; {word} stopped. Nothing was changed.")
         for rel, shas in entry["files"].items():
             self._put(rel, self._text(shas[side]))
+        if side == 0:
+            self._drop_folders(entry.get("folders", ()))
         self._append({"event": word, "n": entry["n"], "time": self.clock()})
         return entry
 
