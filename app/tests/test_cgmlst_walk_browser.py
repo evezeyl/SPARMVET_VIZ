@@ -30,7 +30,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
-from app.tests.example_data_page import QUESTION
+from app.tests.example_data_page import QUESTION, answer
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
@@ -195,9 +195,10 @@ def _shoot_plots(page: Page, group: str, label: str) -> dict[str, tuple[int, int
 # -- the walk -------------------------------------------------------------------------------------------------------------------------------------------
 
 def test_1_to_3_choose_upload_small_then_a_new_session_with_the_large_files(page: Page, app):
-    # 1. choosing: the tables wait
+    # 1. choosing: the template has invented example data (D-1203), so HOME asks; the user answers "Replace it" and the tables wait
     _open_app(page, app.url)
     _choose(page, RECIPE)
+    answer(page, "replace")
     expect(page.locator("#home_recipe_waiting_data")).to_contain_text("has no data file in this session yet", timeout=60_000)
     assert page.locator(QUESTION).count() == 0 and page.locator(LIST).count() == 0 and _tabs(page) == []
     _gone(page, "imported and kept")
