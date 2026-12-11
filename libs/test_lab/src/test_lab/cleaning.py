@@ -19,8 +19,10 @@ Groups are made by `utils.value_variants.variant_groups`, never by a second grou
 and a data table); every other column is grouped inside its own column of its own file (a choice for `NO` in `country` never reaches `NO` in another column). Nothing is
 merged: a group is a list of distinct written forms with their places.
 
-Open questions of Eve, not decided here (`FOR_EVE/QUESTIONS.md`): 143 (the capitals kind folds with Python's `casefold`, so `ss` and the German sharp s, `fi` and the
-ligature, are put together; an answer changes the one function `_capitals_key` in `utils.value_variants`, nothing here) and 144 (a smaller group can sit inside a bigger
+The capitals kind groups values that differ only by capitals after Unicode NFC and `lower()` (D-1201, not `casefold`): `ss` and the German sharp s, or `fi` and
+the ligature, are not capitals of each other. The rule is the one function `_capitals_key` in `utils.value_variants`; nothing here repeats it.
+
+Open question of Eve, not decided here (`FOR_EVE/QUESTIONS.md`): 144 (a smaller group can sit inside a bigger
 one; both are listed; each group says which others share a value with it, `GroupItem.overlaps`, so that showing the bigger one only, or the smaller one only, is a
 filter on the list and not a change of the findings).
 
