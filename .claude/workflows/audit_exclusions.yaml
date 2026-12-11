@@ -140,18 +140,6 @@ parity_coverage:
       reason: "Renamed to scale_fill_discrete_viridis in newer plotnine."
       review_trigger: "Remove after confirming no data analysis recipes use the old name."
 
-# ── audit_data_analysis_recipe_coherence.py ───────────────────────────────────────────────
-
-data_analysis_recipe_coherence:
-
-  # Join keys that are legitimately used in assembly steps but are produced
-  # by wrangling steps rather than declared as top-level input_fields slugs.
-  # The static checker cannot trace column provenance through assembly steps,
-  # so these are accepted as known-good.
-  known_assembly_keys: []
-  # (the only entry, sample_id of 2_test_data_ST22_dummy.yaml, was removed on 2026-11-29 with that recipe; the coherence audit passes on
-  # 1_test_data_ST22_dummy.yaml without an exclusion)
-
 # ── audit_cross_lib.py ────────────────────────────────────────────────────────
 # (KNOWN_VIOLATIONS is maintained inside the script itself for this audit,
 # since it's a small set and changing it requires deliberate code review.

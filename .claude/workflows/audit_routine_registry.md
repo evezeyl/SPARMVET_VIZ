@@ -31,7 +31,6 @@
 | Library test coverage | On-demand | Manual trigger (or pre-release) | `[x] Active` | 2026-05-09 ❌ | LIB-TESTS-BLUEPRINT-1, LIB-TESTS-VIZ-TIMEOUT-1 | 2026-05-09 | Local (manual) |
 | Package dependency health | On-demand | Manual trigger (or monthly) | `[x] Active` | 2026-05-09 ⚠️ | plotnine PATCH upgrade pending | 2026-05-09 | Local (manual) |
 | Parity mandate coverage | On-demand | Manual trigger (or after lib update) | `[x] Active` | 2026-05-09 ✅ | Fixed 2 stale → exclusions | 2026-05-09 | Local (manual) |
-| Data analysis recipe coherence (static shape check) | Not scheduled | Used by BLUEPRINT Validate (`app/modules/validate_runner.py`) | `[~] Not scheduled` | superseded as an audit by the recipe check above (issue #81) | — | — | App (runtime) |
 | Palette registry validity | Weekly | Thursdays 21:00 | `[x] Active` | 2026-11-12 ✅ | 2026-11-19 | — | Local (systemd) |
 | **Semantic doc sync** (Agent §17) | On-demand | Manual trigger | `[x] Active` | 2026-05-21 ⚠️ — 4 STALE (generate_branch_plan sig, group_plot_manager returns, get_registered_tools return, Blueprint panel table). 3 fixed this session; DOC-BLUEPRINT-PANELS-1 deferred. | — | — | Agent (on-demand) |
 | **ADR behavioral compliance** (Agent §18) | On-demand | Manual trigger | `[x] Active` | 2026-11-06 ❌ then fixed the same day: ADR-045 render write in wrangle_studio.py (ADR-045-PLOTERR-1, guarded now by app/tests/test_render_purity.py); server.py 287 lines (ADR-045-SERVER-SIZE-1, dead code removed, 237 lines). ADR-053, ADR-011, ADR-071 PASS. | — | — | Agent (on-demand) |
@@ -426,32 +425,6 @@ Once manual test passes:
 - **Exclusions:** `.claude/workflows/audit_exclusions.yaml` (key: `parity_coverage`)
 - **Owner:** Manual (CLI)
 - **Status:** `[x] Active (first run: 2026-05-09 — FAIL exit 1: 2 unresolved stale components fixed → added theme_legend_position and theme_publication to custom_viz_components in audit_exclusions.yaml; 54 plotnine gap informational)`
-
----
-
-### 13. Data analysis recipe Coherence
-
-> **Not scheduled any more (issue #81).** The recipe check (routine 3) covers what this static audit checked (unregistered actions and components, join keys, input columns against the data file) with the rules of the app. The script `scripts/audit_data_analysis_recipe_coherence.py` stays only because BLUEPRINT's Validate runs it as a child process (`app/modules/validate_runner.py`); it is no part of `run_audits.sh`. Removing it needs a change of that BLUEPRINT path first (open, see the report of issue #81).
-
-- **Purpose:** Static validation of all data analysis recipes in `testing/recipes/` without running the assembler. Checks four things: (1) TSV source column headers match `input_fields` slugs; (2) all wrangling `action:` names are registered; (3) all `layers: name:` values in plot specs are registered; (4) join `'on':` keys are valid (catches the YAML boolean trap: bare `on:` key). Uses `audit_exclusions.yaml` for known false positives (e.g. assembly-derived join keys not in `input_fields`).
-- **Frequency:** Weekly (Wednesdays 22:00) — same slot as Routine 3 (Data analysis recipe Structure Integrity).
-- **Schedule:** Wednesdays 22:00 local time (cron: `0 22 * * 3`)
-- **Command:** `.venv/bin/python scripts/audit_data_analysis_recipe_coherence.py --output .claude/logs/audits/audit_data_analysis_recipe_coherence_$(date +%Y-%m-%d).md`
-- **Fast variants:**
-  - `--skip-tsv` — skip TSV column vs input_fields check (faster if no source data changes)
-  - `--skip-join` — skip join key validation
-  - `--data-analysis-recipe testing/recipes/foo.yaml` — single data analysis recipe only
-- **Output:** `.claude/logs/audits/audit_data_analysis_recipe_coherence_YYYY-MM-DD.md`
-- **Violations checked:**
-  - `FIELD_MISSING` — `input_fields` slug not found in source TSV header
-  - `FIELD_EXTRA` — TSV column has no corresponding `input_fields` declaration
-  - `ACTION_UNKNOWN` — `action:` name not in `@register_action` registry
-  - `COMPONENT_UNKNOWN` — `layers: name:` not in `@register_plot_component` registry
-  - `JOIN_BARE_ON` — join step uses bare `on:` (YAML boolean trap) instead of quoted `'on':`
-  - `JOIN_KEY_UNDECLARED` — join key not declared in any schema's `input_fields` (unless in exclusions)
-- **Exclusions:** `.claude/workflows/audit_exclusions.yaml` (key: `data_analysis_recipe_coherence`)
-- **Owner:** Cloud (scheduled)
-- **Status:** `[x] Active` (first run: 2026-05-09 — ✅ PASS, false positive in old report; script already correct)
 
 ---
 

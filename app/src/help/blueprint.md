@@ -37,7 +37,7 @@ The YAML panel shows the raw data analysis recipe fragment for the selected node
 A conversational helper panel in the right sidebar (when the app features enables `blueprint_agent_enabled` and a backend is configured) — ask it about the active data analysis recipe or request changes.
 
 ### Validate
-**Run validation** checks the data analysis recipe's coherence (schema/join/plot consistency) and reports PASS/FAIL per check — a static check, no data is materialized.
+**Run validation** runs the same recipe check as HOME's gate (names, keys, joins, plots, loading) and a check of the data against the recipe's declared fields, and reports PASS/FAIL per check.
 
 ### Groups & Plots
 Use the groups inventory panel to create analysis groups, add plots to a group, or move a plot between groups.

@@ -835,7 +835,7 @@ Order of work (D-0271): HOME and GALLERY settled first, so that Eve can test the
 
 ### Open, from the night of 2026-11-17 (scribe; sources in brackets)
 
-- [ ] **VALIDATE-OUTSIDE-FOLDER** `[sonnet/low]` — the structure check stops on a recipe stored outside the app folder (`scripts/audit_data_analysis_recipe_coherence.py:206`), and its suggestion then misleads. Also the exclusions file is absent in a container, silently [`tmpAI/panel/validate/review.md`, findings F1, F3].
+- [x] **VALIDATE-OUTSIDE-FOLDER** `[sonnet/low]` — DONE 2026-12-11 by removal (D-1222, branch task/validate-one): the script and its runner are deleted, BLUEPRINT's Validate calls only the shared gate; whether the gate judges a recipe stored outside the app folder is not tested here. Was: the structure check stops on a recipe stored outside the app folder (`scripts/audit_data_analysis_recipe_coherence.py:206`), and its suggestion then misleads. Also the exclusions file is absent in a container, silently [`tmpAI/panel/validate/review.md`, findings F1, F3].
 - [ ] **FORMULA-FIELD-PLAIN-ERROR** `[sonnet/low]` — `pl.field(1)`, `pl.field(pl.col('b'))` and `pl.field('a','b')` pass the check and stop with a raw Python TypeError. Also the doubled label "Fix: Suggestion:" in some refusals [`tmpAI/panel/formula_night/security_review.md`, findings 3, 4].
 - [ ] **THEME-LEGEND-ELEMENT-CHECKER** `[sonnet/medium]` — waits for Eve. The checker does not catch a wrong element inside `theme_custom` before drawing; the values of the parameters are not checked. Needs a decision on a new value check.
   - **Waits for (wave 2):** a value check for theme_custom elements, yes or no.

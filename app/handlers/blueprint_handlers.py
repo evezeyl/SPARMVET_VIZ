@@ -21,11 +21,10 @@ from __future__ import annotations
 # provides: helper:_do_refresh_blueprint (BP-GROUPS-1 — extracts data analysis recipe rebuild logic so CRUD Effects can call it after mutations)
 # provides: output:bp_meta_form_ui, effect:_handle_meta_save (BP-META-1 — data analysis recipe info: block read/edit form)
 # provides: effects:_handle_new_data_analysis_recipe_btn/_handle_new_data_analysis_recipe_submit (BP-NEW-1 — create data analysis recipe from scratch)
-# provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — three merged checks: validate_data_analysis_recipe (real engine load path, issue #53) + audit_data_analysis_recipe_coherence.py subprocess (static shape) + validate_data_analysis_recipe_data (data vs contract))
+# provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — two checks: validate_data_analysis_recipe (the shared gate: recipe check and engine load, D-1222) + validate_data_analysis_recipe_data (data vs contract))
 # provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
 # consumes: app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
 # consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/modules/home_data_check.py (validate_data_analysis_recipe_data), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
-# consumes: app/modules/validate_runner.py (run_structure_check, could_not_run_result, StructureCheckError — the child process of Validate uses sys.executable, D-0050)
 # consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
 # consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
 # consumes: function:generate_branch_plan (libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py — BP-BRANCH-NODE-1)
@@ -101,7 +100,6 @@ from blueprint_arch.agent_tools import call_tool, get_tool_definitions
 from blueprint_arch.agent_tool_parser import extract_tool_calls
 from blueprint_arch.new_recipe import new_recipe_draft
 from utils.recipe_factory import write_recipe
-from app.modules.validate_runner import StructureCheckError, could_not_run_result, run_structure_check
 from app.shared.build import inputs_changed_during_build_notice
 from utils.errors import SPARMVET_Error
 from utils.fix_text import fix_prefix
@@ -2727,16 +2725,15 @@ def define_server(input, output, session, *,
         ui.notification_show(f"Data analysis recipe '{slug}.yaml' created.", type="message")
 
     # ══════════════════════════════════════════════════════════════════════
-    # BP-VALIDATE-1 — Inline data analysis recipe coherence validation (ADR-082 Q16)
-    # Runs scripts/audit_data_analysis_recipe_coherence.py as a subprocess and surfaces
-    # the result (PASS/FAIL + per-check counts) in the Blueprint sidebar.
-    # The validator is a static check: no assembler, no data materialization.
+    # BP-VALIDATE-1 — Inline data analysis recipe validation (ADR-082 Q16)
+    # Calls the shared gate (app/shared/gate.py) and the data check and surfaces the
+    # result (PASS/FAIL + per-check counts) in the Blueprint sidebar (D-1222).
     # ══════════════════════════════════════════════════════════════════════
 
     @output
     @render.ui
     def bp_validate_ui():
-        """Data analysis recipe coherence validation panel. BP-VALIDATE-1."""
+        """Data analysis recipe validation panel. BP-VALIDATE-1."""
         path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
             return ui.div("Load a data analysis recipe first.", class_="ultra-small text-muted p-2")
@@ -2749,19 +2746,6 @@ def define_server(input, output, session, *,
 
         if result is None:
             return ui.div(btn, class_="p-2")
-
-        if result.get("could_not_run"):
-            return ui.div(
-                ui.div(
-                    ui.tags.strong("Validation could not run"),
-                    ui.tags.div(result["could_not_run"], style="font-size:0.72rem;margin-top:4px;"),
-                    style=("font-size:0.8rem;background:#fff3cd;color:#856404;border-radius:4px;"
-                           "padding:4px 8px;margin-bottom:6px;"),
-                ),
-                ui.tags.small(result.get("data_analysis_recipe_name", ""), class_="text-muted d-block mt-1 mb-2"),
-                btn,
-                class_="p-2",
-            )
 
         passed = result.get("pass", False)
         status_color = "#0b6358" if passed else "#d62828"
@@ -2822,36 +2806,22 @@ def define_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.btn_bp_validate)
     def _handle_validate():
-        """Three checks, merged into _validate_result. BP-VALIDATE-1 / VALIDATE-UI-1 / issue #53.
+        """Two checks, merged into _validate_result. BP-VALIDATE-1 / VALIDATE-UI-1 / issue #53 / D-1222.
 
-        They catch different things, and all three are needed to not pass something broken:
-        - validate_data_analysis_recipe() loads the recipe through the REAL engine
-          (ConfigManager, SystemExit caught per ADR-094) — this is the one that enforces the
-          *current* structural rules as the engine actually enforces them: id == file name
-          (ADR-092), the tiered-wrangling mandate (flat list rejection,
-          LEGACY-FLAT-WRANGLING-1), and anything else ConfigManager/DataWrangler reject at
-          load time. This check did not exist here before #53 — Validate could PASS a
-          recipe HOME's own load gate would refuse outright.
-        - the audit_data_analysis_recipe_coherence.py subprocess checks shape the engine
-          does NOT raise on, only silently mishandles: unregistered action/component names,
-          join key symmetry, the deprecated factory_id key (ADR-083) — without touching any
-          data file (--skip-tsv).
-        - validate_data_analysis_recipe_data reads the real data and checks it against the
-          declared contract (input_fields/output_fields) — the only check that would catch a
-          renamed column, which the engine otherwise skips silently
-          (rules_agent_role_bioscientist.md §3-A "Silent Skip Warning").
+        - validate_data_analysis_recipe() is the shared gate (app/shared/gate.py): the recipe check
+          (unknown keys, action and component names, join keys, factory_id, ...) and then the real
+          engine load. It is the one mechanism that judges a recipe, the same as HOME's gate.
+        - validate_data_analysis_recipe_data reads the real data and checks it against the declared
+          contract: the only check that catches a renamed column.
 
-        None of the three supersedes the others: a recipe can pass the engine load and still
-        reference an unregistered action (engine skips it silently, it never raises), or pass
-        the static checks and still fail to load (e.g. a flat wrangling list — the static
-        script never calls ConfigManager, so it cannot see that rejection).
+        PASS needs both to find nothing; advices are listed and never change PASS or FAIL.
         """
         path = safe_input(input, "stored_data_analysis_recipe_selector", None)
         if not path or not Path(path).exists():
             ui.notification_show("No data analysis recipe loaded.", type="warning")
             return
 
-        # Check 1 — the real engine load path (ADR-092, ADR-094, LEGACY-FLAT-WRANGLING-1, ...).
+        # Check 1 — the shared gate: the recipe check, then the real engine load (ADR-092, ADR-094, D-1222).
         try:
             recipe_rule_problems = validate_data_analysis_recipe(path, name_check=name_problem)
         except Exception as e:
@@ -2861,51 +2831,25 @@ def define_server(input, output, session, *,
         else:
             recipe_rule_check_failed = False
 
-        # Check 2 — static structural checks the engine does not raise on (child process, D-0050: if it cannot
-        # run, the panel says so; it is not shown as a failed recipe).
-        try:
-            stdout = run_structure_check(path)
-        except StructureCheckError as e:
-            _validate_result.set(could_not_run_result(path, e))
-            ui.notification_show(str(e), type="error", duration=15)
-            return
-
-        # Parse pass/fail and violation counts from the markdown output
-        structure_passed = "## Result: ✅ PASS" in stdout
-
-        def _count(label: str) -> tuple[str, bool, int]:
-            for line in stdout.splitlines():
-                if label in line:
-                    try:
-                        n = int(line.strip().split(":")[-1].strip())
-                        return label, n == 0, n
-                    except ValueError:
-                        pass
-            return label, True, 0
-
         checks = [
-            ("recipe rules (ADR-092/094)", not recipe_rule_problems and not recipe_rule_check_failed,
-             len(recipe_rule_problems)),
-            _count("Parse errors"),
-            _count("invalid action names"),
-            _count("invalid component names"),
-            _count("join key violations"),
-            _count("factory_id key"),
+            ("recipe rules", not recipe_rule_problems and not recipe_rule_check_failed, len(recipe_rule_problems)),
         ]
 
-        # Check 3 — data vs. the declared contract.
+        # Check 2 — data vs. the declared contract.
         try:
             data_problems = validate_data_analysis_recipe_data(
                 path, imports_dir=bootloader.get_imports_dir(),
             )
         except Exception as e:
             data_problems = []
+            data_check_failed = True
             checks.append(("data vs contract", False, 1))
             ui.notification_show(f"Data-contract check could not run: {e}", type="warning", duration=8)
         else:
+            data_check_failed = False
             checks.append(("data vs contract", len(data_problems) == 0, len(data_problems)))
 
-        passed = structure_passed and not data_problems and not recipe_rule_problems and not recipe_rule_check_failed
+        passed = not data_check_failed and not data_problems and not recipe_rule_problems and not recipe_rule_check_failed
         try:
             advice_problems = [{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)]
         except Exception as e:
@@ -2915,7 +2859,6 @@ def define_server(input, output, session, *,
             "pass": passed,
             "checks": checks,
             "data_analysis_recipe_name": Path(path).name,
-            "raw_text": stdout,
             "data_problems": [
                 {"location": p.location, "problem": p.problem, "tip": p.tip}
                 for p in (recipe_rule_problems + data_problems)
