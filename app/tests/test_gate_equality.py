@@ -127,3 +127,12 @@ def test_the_scan_for_a_forgotten_rule_can_fail():
     assert calls_without_the_name_check("validate_data_analysis_recipe(path, home_gate=True)\nengine_load_problems(path)") == [1, 2]
     assert calls_without_the_name_check("gate.validate_data_analysis_recipe(path, name_check=name_problem)") == []
     assert calls_without_the_name_check("engine_load_problems(path, name_check=None)") == []      # an explicit None is a decision, written at the call
+
+
+def test_the_rule_of_the_names_is_a_required_keyword_of_the_verdict():
+    """A caller that passes nothing is a TypeError, not a silent skip of the rule (D-1117, D-1120)."""
+    import inspect
+    from app.shared import gate
+    for fn in (gate.validate_data_analysis_recipe, gate.engine_load_problems):
+        parameter = inspect.signature(fn).parameters["name_check"]
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY and parameter.default is inspect.Parameter.empty, fn.__name__

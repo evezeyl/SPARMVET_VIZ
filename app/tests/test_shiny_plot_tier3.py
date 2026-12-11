@@ -90,7 +90,7 @@ def _running(work: Path, with_broken: bool):
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
     (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": f"./{work.relative_to(REPO)}/t.tsv"}), encoding="utf-8")
-    problems = validate_data_analysis_recipe(recipes / "t.yaml")
+    problems = validate_data_analysis_recipe(recipes / "t.yaml", name_check=None)
     assert not problems, f"the staged recipe is refused by the load gate: {problems}"
     locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(work / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
