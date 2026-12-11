@@ -203,6 +203,14 @@ _D1161_REL_TAIL = (" is done by TEST_LAB in a corrected copy of the user's file,
 RELATION_FIX_ALLOWLIST = {("D-1161", "relation", _D1161_REL_HEAD + "the cleaning of D-1161" + _D1161_REL_TAIL,
                            _D1161_REL_HEAD + "the cleaning" + _D1161_REL_TAIL)}
 
+# Fourth documented exception (Eve, 2026-12-11, D-1206): the source of D-1137 and D-1138 moved from the scratch copy of the study
+# to its permanent copy (commit cfa87402). Keyed by the exact old and new value, like the one above.
+_SRC_HEAD = "chat with the coordinator 2026-12-10 (BLUEPRINT study round 2, question Q1 of "
+for _n in ("D-1137", "D-1138"):
+    RELATION_FIX_ALLOWLIST.add((_n, "source", _SRC_HEAD + "tmpAI/panel/blueprint_testlab_study/round2/design.md)",
+                                _SRC_HEAD + ".claude/design/studies/blueprint_2026-12/round2/design.md)"))
+MAY_CHANGE_VIA_ALLOWLIST = {"D-1161", "D-1137", "D-1138"}
+
 
 def _after(a, b):
     return int(a[2:]) < int(b[2:])
@@ -605,7 +613,11 @@ def test_the_relation_fix_allowlist_is_narrow(tmp_path):
             run(bad)
     with pytest.raises(AssertionError):
         run(fixed, allowed=set())  # without the allowlist the same change fails
-    # the real allowlist names exactly one change: line D-1161, field relation
-    assert len(RELATION_FIX_ALLOWLIST) == 1
-    ((number, field, old_v, new_v),) = RELATION_FIX_ALLOWLIST
-    assert (number, field) == ("D-1161", "relation") and old_v.replace("the cleaning of D-1161", "the cleaning") == new_v
+    # the real allowlist names exactly three changes: D-1161 relation (D-1191), D-1137 and D-1138 source (D-1206)
+    assert len(RELATION_FIX_ALLOWLIST) == 3
+    assert {n for n, _, _, _ in RELATION_FIX_ALLOWLIST} == MAY_CHANGE_VIA_ALLOWLIST
+    for number, field, old_v, new_v in RELATION_FIX_ALLOWLIST:
+        if number == "D-1161":
+            assert field == "relation" and old_v.replace("the cleaning of D-1161", "the cleaning") == new_v
+        else:
+            assert field == "source" and old_v.replace("tmpAI/panel/blueprint_testlab_study", ".claude/design/studies/blueprint_2026-12") == new_v
