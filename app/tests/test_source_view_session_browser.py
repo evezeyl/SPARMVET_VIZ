@@ -32,6 +32,10 @@ def app(tmp_path_factory):
     user.mkdir()
     dep = yaml.safe_load((REPO / "testing/deployments/202612_demo_deployment.yaml").read_text())
     dep["locations"]["user_data"] = str(user)          # never USER_DIRECTORY
+    recipes = tmp / "recipes"
+    shutil.copytree(REPO / "testing" / "recipes", recipes)
+    (recipes / f"{RECIPE}.data.yaml").unlink()      # this test is about a template WITHOUT example data (D-1057); the shipped cgMLST template has invented example data since D-1203
+    dep["locations"]["data_analysis_recipes"] = str(recipes)
     path = tmp / "dep.yaml"
     path.write_text(yaml.safe_dump(dep))
     a = _App(path, tmp)

@@ -1,8 +1,6 @@
 # Questions for Eve
 
-2026-12-11: items 149 and 150 added in section 7 (GitHub issues); index lines for 137 to 142 added. 2026-12-03 (fourth round): section 7 rewritten in plain words; 20, 21, 33, 34, 35 moved to agent tasks.
-
-Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
+Owner: the coordinator.
 
 **Rules (short).**
 - A question is listed here only when the ledger (`.claude/knowledge/decision_ledger.md`) does not answer it. Search the ledger first and name the lines checked.
@@ -12,69 +10,95 @@ Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections
 
 ## 1. Blocking
 
-Items that block a branch, a slice, or work planned now. Each item says what it blocks.
+Items that block a branch, a slice, or work planned now.
 
-No open item in section 1.
+No open question.
 
 ## 2. Recipe for the demo
 
 About the recipe spec and the deployment lists.
 
-No open question in this section today.
+No open question.
 
 ## 3. HOME, not blocking
 
-About HOME: the sessions, the id log, the audit, the Filters, the lineage ("Path of the data") and the HOME screen.
+About HOME: the sessions, the id log, the audit, the Filters, the lineage and the HOME screen.
 
-Items 19, 22 to 25, 30, 40 to 59, 62 to 64, 66 to 69 are answered (2026-12-02 and 2026-12-03), except 65, which is deferred (see "Deferred after 2 - DEMO"); see the answered index. Items 60 and 61 (section 1) are answered too. Items 73 and 74 are answered too (2026-12-03: D-1043 to D-1045).
-
-No open question in this section today.
+No open question.
 
 ## 4. GALLERY, not blocking
 
-
-
-
-
-
-
-
-
 About the GALLERY user space: the Gallery texts, the info fields, the pictures.
 
-Item 39 is answered (2026-12-02); see the answered index.
-
-No open question in this section today.
+No open question.
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. Items 145 and 148 are answered (D-1200, D-1204). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+About the BLUEPRINT user space (active as a first version, D-1166). Design: `.claude/design/studies/blueprint_2026-12/round2/design.md`.
 
-Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BLUEPRINT decisions of 2026-12-10 (see the answered index). Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
+No open question.
 
 ## 6. TEST_LAB
 
-The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/design.md` (its revision 3 is task TESTLAB-DESIGN-REV3 in `tasks.md`). The questions of its section 16 (design Q1 to Q7) were items 128 to 134: answered 2026-12-10, D-1184 to D-1190 (see the answered index).
+About TEST_LAB. Design: `.claude/design/studies/testlab_2026-12/round4/design.md`.
 
-Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
+### 154. Batch stacking tool: the remaining proposals, 22 points (section 17 of the TEST_LAB round 4 design) (asked 2026-12-11)
+
+The tool stacks the result files of several batch runs of one pipeline, type by type, and lets you choose one batch for each repeated sample id (D-1211, D-1213).
+Answer each, or write "all as recommended" and list only the ones you change.
+
+1. P1 (step 3 of the order of work). After stacking, you run "Prepare and check files" on the combined files. Recommendation: yes, the stack tool does no cleaning itself (one rule for one thing). Alternative: the tool runs the cleaning itself. Your answer: @eve: seems good to reuse - who is doing the check ? so yes
+2. P2. You type the name of each batch (required, unique, 40 characters at most); the box is pre-filled with what the file names share. Recommendation: yes. Alternative: none possible (the tool cannot read the folder name). Your answer: @eve: can not the names of the batch be taken from the directory name ? as all batches will need to be in separate directories - and put rule < 40 characters 
+3. P3 (detail). Output types are found by the same file name in every batch; if that fails, a part that is the same inside one batch and differs between batches (a run prefix such as `run42_`) is taken off. You confirm every proposed type. Recommendation: this two-step rule. Alternative: exact name only. Your answer: @eve: exact name - but with a warning if problem so the user can correct and retry
+4. P4. An output type with no id column (a look-up) is stacked but takes no part in the choice; all its rows are kept. Recommendation: yes. Alternative: refuse such a type. Your answer: @eve: we should not have those types of tables - ensure that an id column can be defined, the user choose what is the common id column - and say which files it cant process automatically - add this to the known current limitations - this should eg. cover 95% of our cases if not 100%. eg the lookup tables usually do not come from pipeline results so they are treated differently - because they do not contain observations.  
+5. P6. Optional: a free note per batch (for example the pipeline version), your initials once per run, and up to three columns you tick to see at the choice. No role is guessed from a column name. Recommendation: yes. Alternative: a fixed list of column names looked up. Your answer:
+6. P7. The batches must have the same column names; a missing or extra column stops the run, and all problems are listed at once. Nothing is filled with empty values. Recommendation: yes. Alternative: fill with empty values (not recommended). Your answer:
+7. P8. The same columns in another order are stacked by name, in the order of the first batch, and the screen says so. Recommendation: yes. Alternative: stop on a different order too. Your answer:
+8. P9 (exact kinds). Kinds compared per
+9.  column: number with a point, number with a decimal comma, date, true/false, text, mixed. Whole numbers and decimals with a point count as ONE kind. A column that is mixed inside one batch also stops the run. Empty cells are no kind. Recommendation: yes to all of this. Alternative: whole numbers and decimals as two kinds (stricter). Your answer:
+10. P10 (metadata type). A metadata file per batch is checked like HOME's metadata: an id repeated inside one batch's file is refused with its lines. Recommendation: yes. Alternative: no check here. Your answer:
+11. P11. A row with no id (empty or only spaces) is kept, counted and listed, and belongs to no choice. Recommendation: yes (the app never repairs it). Alternative: refuse the run. Your answer:
+12. P12. An id is "repeated" when it is in two or more batches in any output type. An id repeated inside one batch (a long table) is not a repeat. Recommendation: yes. Alternative: also count repeats inside one batch. Your answer:
+13. P13. Ids that differ only by spelling (`S010`, `s010`, a no-break space) are listed as look-alikes and never merged. The list does not block Write. Recommendation: yes; the set check owns merging. Alternative: offer to merge here. Your answer:
+14. P15. Write is enabled only when every repeated id is decided; a counter shows "9 of 17 decided". Recommendation: yes. Alternative: allow Write with open ids (their rows from every batch would stay). Your answer:
+15. P16. At each choice you see: rows per batch and type, the batch notes (with a warning when the notes differ), the columns you ticked, and the consequence sentence. No batch is preselected. Recommendation: yes. Alternative: fewer details. Your answer:
+16. P17. A "latest batch" is shown only as a labelled suggestion (the batch you listed last), never selected and never applied without your click. Recommendation: yes. Alternative: a date typed per batch to compute "latest". Your answer:
+17. P18. A button "Keep batch 4 for every undecided id that is in it": your own click, with the ids, the rows lost and the ids that lose a whole type shown first; each id is one decision with its own Undo. Recommendation: yes. Alternative: no bulk button, every id by hand. Your answer:
+18. P20. A list "Decided ids" shows the batch kept and the rows not kept per id, each with Undo, until Write. Recommendation: yes. Alternative: no list. Your answer:
+19. P21. Before Write, one list shows per type the rows read, kept and not kept, and names the ids that lose all rows in a type, with what HOME will do about them. Recommendation: yes. Alternative: one sentence with counts. Your answer:
+20. P23. The rows not kept are written to a file per output type (a header only when empty). It is a record, not data for HOME. Recommendation: yes. Alternative: not written. Your answer:
+21. P24. The record (`batch_choices.tsv`, `batch_record.yaml`) is complete enough to rebuild the combined files byte for byte from the originals. Recommendation: yes, with a test. Alternative: a shorter record. Your answer:
+22. P25. This tool does not clean cells (no trim, no byte-order mark fix); only the compared id is trimmed. Recommendation: yes; cleaning stays in "Prepare and check files". Alternative: apply the same automatic cleaning and write a change table. Your answer:
+23. P27. The tool is a headless library module (`test_lab.batches`, no Shiny, no ingestion) and the screen only wires it. Recommendation: yes. Alternative: logic in the screen code. Your answer:
+
+Building (slices TB1 to TB-D) starts after this item is answered.
 
 ## 7. Other (records, documents, process)
 
-**What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
+Housekeeping of the project's own documents, scripts and records.
 
-**Reworked 2026-12-03.** Six of the nine earlier items (20, 21, 33, 34, 35, and the reference part of 36) are already settled by existing rules, so they should not have been asked:
-- documentation must match the code and the rules ("sync mandate", `rules_documentation_aesthetics.md` section 1);
-- the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
-- contradictions in the records are fixed by agents.
-They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
+### 155. How the app knows where the project ends (for the check of D-1156) (asked 2026-12-11)
 
-No open item in section 7 (items 149 and 150 are answered: D-1209, D-1210; see the answered index).
+An example-data path may use `..`, but its real file must stay inside the project (D-1156). Today (PROVISIONAL, as built in BP-S15a) the project end is the folder the app is started from, joined with the nearest `pyproject.toml` above the listing. The review found: started from a parent folder (or `/`), a listing such as `../../out/secret.tsv` outside the project is accepted. The shipped ways (release launcher, container) start in the project folder, so they are safe.
+Options:
+- (a) Keep as built and document "start the app in its folder". Pro: nothing to build. Con: a wrong start folder silently widens what may be read.
+- (b) The deployment file names the project root; the start folder is only the default. Pro: explicit, one place, fits deployments. Con: one more setting that can be wrong.
+- (c) The project root is the folder of the app itself (where `app/` and `config/` are), never the start folder. Pro: cannot depend on how the app is started. Con: a project kept outside the app folder needs (b).
+Recommendation: (c), with (b) as an override for a deployment that keeps its data elsewhere. Reason: the check protects files, so it must not depend on where a person typed the start command.
+Your answer:
+
+### 156. Paths in the pipeline data file (W6) (asked 2026-12-11)
+
+BP-S15a keeps them relative to the project root, because D-1148 names only the example-data files of a recipe.
+Options:
+- (a) Keep project-root paths for the pipeline file. Pro: a pipeline writes it, not a recipe author; no change; nothing breaks. Con: two path rules in the app.
+- (b) Relative to the pipeline file's own folder, like the example data. Pro: one rule. Con: a pipeline must know where its file lands; existing pipeline files and tests change.
+Recommendation: (a) now; revisit if a pipeline needs to move its file.
+Your answer:
 
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
-
-Reviewed 2026-12-10 (demo past, D-1166): only what is still deferred stays here; active items are tasks in .claude/tasks/tasks.md.
 
 - Update of a session to the current recipe: D-0958, task SESSION-UPDATE-TO-TEMPLATE; deferred, Eve said "later".
 - Release versioning and a format number for export bundles: D-0824, task RELEASE-FORMAT-NUMBER-1; before the first release (RELEASE-READINESS, D-0964).
@@ -84,12 +108,15 @@ Reviewed 2026-12-10 (demo past, D-1166): only what is still deferred stays here;
 - Galaxy and IRIDA (23-C to 23-E, PIPELINE-PATHS-GALAXY, current_limits.md line 62): D-1048, D-0976; waits for the Galaxy study.
 - Other deferred tasks (tasks.md), reason as the review of 2026-12-10 gives it: THEME-BUILDER-PROPOSAL-1 (waits for Eve's yes, D-0256); DEFERRED-SHORT-KEYS-1 (only if needed, D-0242); STAT-FUNCTION-POLARS-WAY-LATER-1 and USER-FUNCTIONS-EVALUATION-LATER-1 (reopen on need, D-0275, D-0276); STAT-FUNCTION-NONFINITE-WARN-1 (waits with the text form, D-0261); CODE-DOCS-RETROSPECTIVE (pre-deployment sprint not begun); VIZ-GEOM-MAP-1 and GALLERY-MAP (architecture choice; Solution B study); GALLERY-FLOW (needs a design pass and an ADR); EXPORT-TUBEMAP (blocked by the stability of BLUEPRINT); UX-PLOTSTYLE-1 (too much for now); RECIPE-STEPS-TRIED (waits for her recipe draft path); DATA-PATHS-FULL-IN-EXPORT-AND-SESSION (her choice a, b or c); OTHER-PYTHON-PATHS-1 and CONTAINER-RECIPE-UPDATE-1 (D-0263; container deferred); RESEARCH-LIMS-1 (LIMS project); RECIPE-SWITCH-AUDIT-RECIPE (parked, D-0690); DECISION-HASH-REMOVE-1 (gate: the audit export texts, D-0025, D-0345); WHOLE-PICTURE-SOURCES-MOVE and LINEAGE-SCOPE-STUDY-MOVE (when the build they describe is merged, D-0691); DEPS-REVIEW-1 (no upgrade until more advanced, Eve 2026-11-05).
 
-Removed from this section 2026-12-10 (answered, done, superseded, or active; they live in tasks.md or in the answered index): BLUEPRINT's sessions (D-1030 now active under D-1166); the hold on BLUEPRINT and TEST_LAB (D-0846, D-0847, D-0848; superseded by D-1166); Q-026 and Q-028 (their texts are not in the working tree: see sections 5 and 6); Q-027 (answered by D-0305); Q-017 b and l, Q-018 j, k and e (active or studied, see tasks); Q-020 and Q-021 (done, D-0830 and D-0831 in merge 707a564a); Q-024 (active, GALLERY-INDEX-FILE-TEST-1); Q-044 (superseded by D-0950); the session default study (superseded by D-0966 and D-1034); the source table read-only, the plot place, the legend, the Show buttons (answered or done); the BLUEPRINT engine study (active); the colour meaning of the map (question 124); the virulence genes (done); D-4 (active: D-0913 says right after the demo); the column drop wording (T1 and T2 answered by D-0878; chooser wording active).
-
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 151: GitHub issue #81, the old coherence audit script: option B, BLUEPRINT's Validate calls the shared gate; the script and validate_runner are removed after a test; then #81 closes: D-1222.
+- 153, batch file part: each batch in its own folder, all files of the folder selected; common file-name pattern checked; output type proposed and confirmed; Excel converted to tab-separated text first: D-1223; suggested order (convert, then stack) in the TEST_LAB docs and help: D-1224.
+
+- 153: batch stacking tool, questions B1 to B7: the tool's job D-1213, B1 D-1214, B2 D-1215, B3 D-1216, B4 D-1217, B5 D-1218, B6 D-1219, B7 D-1220; the input: D-1223, D-1224 (line above).
+- 152: anonymising several files, two files with different personal values for one id: refuse before anything is written and name the id, column, values and files (as built); later the user picks the value per id on the TEST_LAB screen: D-1212.
 - 150: the institute repository's issues #4, #5, #6 are closed as deprecated (closed as not planned, with a comment pointing to the fork; done 2026-12-11): D-1210.
 - 149: GitHub issue #81 stays open until the scheduled audits run the recipe check and its "Done when" boxes are met; then it is closed: D-1209.
 
@@ -218,46 +245,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-11 (scribe, items 149 and 150 answered as D-1209 and D-1210; open blocks removed from section 7). Open: none (0). Ledger total 1210 (EVE 1187, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-2026-12-11 (scribe, consolidation group 3, issue review): new items 149 and 150 in section 7 Other (GitHub issue #81 of the fork; institute issues #4, #5, #6). Index lines added for 137 to 142; double ledger numbers completed (items 7, 18, 19, 84, 85). Open: 149, 150 (2).
-2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
-2026-12-11 (scribe, items 144 and 148 answered as D-1205 and D-1204; removed from sections 5 and 6). Open: none (0).
-2026-12-11 (scribe, item 145 answered as D-1200; new item 148 in section 5 BLUEPRINT): open 143, 144, 146, 147, 148 (5).
-2026-12-11 (scribe): new item 147 in section 7 Other (cgMLST golden baseline has no example data). Open: 143, 144, 145, 146, 147 (5).
-2026-12-11 night (scribe): new item 146 in section 6 TEST_LAB. Open: 143, 144, 145, 146 (4).
-2026-12-11 night (scribe): new item 145 in section 5 BLUEPRINT. Open: 143, 144, 145 (3).
-2026-12-10 night (scribe, TL1 review): new items 143 and 144 in section 6 TEST_LAB. Open: 143, 144 (2).
-
-2026-12-10 (scribe, answers to items 135 and 136): answered and recorded as D-1191 and D-1192. Open: none of 135, 136 (0). Ledger total 1192 (EVE 1169, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-2026-12-10 (scribe, answers to items 128 to 134): answered and recorded as D-1184 to D-1190; new item 135 (section 7 Other, ledger history test) and item 136 (section 6 TEST_LAB, follow-up of 130). Open: 135, 136 (2). Ledger total 1190 (EVE 1167, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-2026-12-10 (scribe, TEST_LAB design round 4, revision 2): new items 128 to 134 in section 6 TEST_LAB (the seven questions of `design.md` section 16; 128 is first). Item 129's packaging part is answered by D-1182. Open: 128 to 134 (7). Ledger total 1183 (EVE 1160, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-
-2026-12-10 (scribe, Eve's answers to items 114 to 127 and Q-028, recorded as D-1167 to D-1181): open questions none (section 1 0; section 2 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 0 open, items 20, 21, 31 to 36, 47 settled earlier). Ledger total 1181.
-
-2026-12-10 (scribe, review of the deferred items, demo past, D-1166): "Deferred after 2 - DEMO" reduced to the still-deferred lines; new items 115 to 119 (section 6 TEST_LAB), 120 to 123 (section 2 Recipe, 120 first), 124 to 126 (section 3 HOME), 127 (section 4 GALLERY); Q-026 (section 5) and Q-028 (section 6) recorded as texts NOT FOUND. Open: 115 to 127 (13). Item 114 untouched. Later the same day: items 120, 123, 124, 126 and 127 written out with options and a recommendation; Q-026 recorded as answered (D-1133, D-1142, D-1105); Q-028 recorded as a requirement of the BLUEPRINT and TEST_LAB design. The open count is unchanged (13).
-
-2026-12-10 (scribe, processing of Eve's answers, items 105 to 113): answered and recorded as D-1156 to D-1165; new item 114 in section 6 TEST_LAB. Open: 114 only. Ledger total 1166 (EVE 1143, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-2026-12-10 (scribe, processing of Eve's answers): items 97 to 104 answered (D-1148 to D-1155); new items 112 and 113 in section 5 BLUEPRINT; new items 105 to 111 in section 6 TEST_LAB. Open: 105 to 113 (9); 105 first. Ledger total 1155 (EVE 1132, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
-2026-12-10 (scribe, BLUEPRINT round 2): new items 97 to 104 added in section 5 BLUEPRINT (design.md sections 6.2, 7.3, 11, 12 and review_sonnet item 6; item 97 is the first to answer). Open: 97 to 104 (section 5 only).
-2026-12-10 (scribe, D-1147): item 90 answered (bug fixes yes); items 91 to 96 withdrawn, to be proposed again after the review of TEST_LAB's purpose. Open questions: none.
-2026-12-10 (scribe): item 86 is answered (D-1132). New items 87 to 89 (section 5 BLUEPRINT, from the study round 2, design.md section 11 Q4 to Q6). Open: 87, 88, 89.
-2026-12-10 (scribe): new items 90 to 96 added in section 6 TEST_LAB (from `tmpAI/panel/testlab_study/`, review_sonnet.md section 5). Open: 87, 88, 89 (BLUEPRINT) and 90 to 96 (TEST_LAB).
-2026-12-10 (scribe): 87 to 89 answered as D-1142 to D-1145 (section 5 BLUEPRINT now holds no item). Open: 90 to 96 (TEST_LAB, section 6 untouched).
-2026-12-10: items 75 to 84 answered (D-1079 to D-1099, refined by D-1100 and D-1118; 76 confirmed by D-1121) and moved to the answered index; sections 1 and 7 cleared of them. New item 86 (BLUEPRINT-TESTLAB-STUDY-1 panel model) added in section 1. Open: 86 only.
-2026-12-07 (later): items 78 to 84 added in section 1 (release and container). Open: none. Answered: 78 to 84.
-2026-12-07: new items 75 (to do: publishing setup), 76, 77 added in section 7. Open: none; to do: 75. Answered: 76, 77.
-
-Today (2026-12-03, checked against the file): no open item in sections 1 to 7; item 65 is deferred (see "Deferred after 2 - DEMO"); items 60 to 64, 66 to 71 and 31, 32, 36, 47 are answered.
-
-2026-12-03 (fifth round): 31, 32, 36, 47 recorded (D-1037 to D-1040). No open question.
-
-2026-12-03: new items 60 to 69 added (section 1 Blocking: 60, 61; section 3 HOME: 62 to 69). Open questions 19: section 1 Blocking 2; section 2 0; section 3 HOME 8; section 4 0; section 5 0; section 6 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47).
-
-2026-12-02, fourth round: 12 items answered (44, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59), recorded as D-0998 to D-1009 (D-0998 was already recorded). Open questions 9: section 1 Blocking 0; section 2 Recipe for the demo 0; section 3 HOME 0; section 4 GALLERY 0; section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 1009 (EVE 990, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
-
-2026-12-02, after the coordinator's addition: item 43 refined by D-0997 (10 GB is the total of all the app's storage, 20 sessions, both settable); item 44 has its options; new items 49 to 59 (section 3, HOME): open questions 21 (section 1: 0; section 3: 12, items 44 and 49 to 59; section 4: 0; section 7: 9). Ledger total 997 (EVE 978, AGENT 13, NOT STATED 2, REVIEW SESSION 4).
-
-2026-12-02, third round: 17 items answered (19, 22 to 28, 30, 38 to 43, 45, 46), recorded as D-0980 to D-0996 (the state of the counts is the paragraph above).
-
-2026-12-02, after the reorganisation into the sections 1 to 7 (items 12, 13, 14 and 16 moved to the answered index; item 18 answered in its main part by D-0954, its sub-question open; new items 44 to 48): open questions 27 (items 18, 29 and 48 closed later the same day by D-0956, D-0958 and D-0957; moved to the answered index). Section 1 Blocking 4 (26, 27, 28, 38); section 2 Recipe for the demo 0; section 3 HOME 13 (19, 22, 23, 24, 25, 30, 40, 41, 42, 43, 44, 45, 46); section 4 GALLERY 1 (39); section 5 BLUEPRINT 0; section 6 TEST_LAB 0; section 7 Other 9 (20, 21, 31, 32, 33, 34, 35, 36, 47). Ledger total 958 (EVE 940, AGENT 13, NOT STATED 2, REVIEW SESSION 4), with D-0955 to D-0958 added.
-Before that, 2026-12-02, after D-0947 (second round: items 4, 7, 9, 10, 11, 15 and 17 answered and moved to the answered index; items 12, 13, 14 and 16 stay open with a line "In progress"): open questions 29 (items 12 to 14, 16, 18 to 36 and 38 to 43). Before that, 2026-12-02, after D-0939 and the new items 38 to 43: open questions 36 (items 4, 7, 9 to 36 and 38 to 43; items 1, 2, 3, 5, 6, 8 and 37 were answered on 2026-12-02 and moved to the answered index; items 4 and 7 now carry the coordinator's answer and wait for her); before that the count was 37 (items 1 to 37 above; item 37 added 2026-12-02 from the review of 60ff01ac; item 36 added 2026-12-02 from the doc review, part B; items 31 to 35 added 2026-12-02 from the documentation review D-0930; item 30 added 2026-12-02 from the filter-dialog builder report; items 22 to 29 added 2026-12-01 from the reports of sessions S9, S10 and D5; items 17 to 21 added from the S6 and data-checks reports; items 8 to 16 added after D-0930; items 10 to 12 from the session S3 builder report; items 13 to 16 are the open ones among N-2 to N-5; N-1 and N-6 and Q-050 d and f are answered, see the answered index); deferred after the demo 23 lines (BLUEPRINT and Test Lab on hold included); answered index 9 lines of 2026-12-01 and 2 older groups. Ledger total 939 (EVE 921, AGENT 12, NOT STATED 2, REVIEW SESSION 4).
+2026-12-11: open items 154, 155, 156 (3). Ledger total 1224 (EVE 1201, AGENT 16, NOT STATED 3, REVIEW SESSION 4).

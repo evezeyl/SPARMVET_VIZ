@@ -334,13 +334,12 @@ class TestBlueprintEscapeAndValidate:
     def test_validate_runs_and_shows_result(self, page: Page, shiny_app: ShinyAppProc):
         """Clicking 'Run validation' shows PASS or FAIL result within 30 s.
 
-        This is the BP-VALIDATE-1 smoke verification — the subprocess-based structure
-        validator must complete without crashing and render a result badge.
+        This is the BP-VALIDATE-1 smoke verification — the validation (the shared gate and the data check, D-1222) must complete without crashing and render a result badge.
         """
         _navigate_to_blueprint(page, shiny_app.url)
         _expand_accordion(page, "Validate")
         page.locator("#btn_bp_validate").click()
-        # Validation runs subprocess — allow up to 30 s
+        # Allow up to 30 s
         _wait_shiny(page, timeout=35_000)
         result_el = page.locator("#bp_validate_ui")
         # Wait for the badge itself: `_wait_shiny` can return before the server has started on the click (a race found

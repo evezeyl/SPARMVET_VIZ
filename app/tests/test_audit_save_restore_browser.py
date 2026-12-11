@@ -24,6 +24,9 @@ from app.tests.test_home_no_recipe_at_start_browser import _App, _deployment
 from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _open_filters_panel, _wait_shiny
 
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none by itself; `_open` starts a new session by hand (example_data_page.py)
+
+
 @pytest.fixture(scope="module")
 def dev_app(tmp_path_factory):
     tmp_path = tmp_path_factory.mktemp("save_restore_app")
@@ -43,6 +46,11 @@ def _saves(user) -> list:
 def _open(page: Page, app) -> None:
     _open_app(page, app.url)
     _choose_recipe(page, RECIPE)
+    # D-1058: with a session of the template stored, HOME lists it and opens none by itself; this module starts a new session (the example data question is answered by the harness),
+    # so a reload does not bring the saved step back; the Restore of the card does (below)
+    page.wait_for_function("() => document.querySelector('#home_session_list') || document.querySelector('#home_groups_nav .nav-link')", timeout=180_000)
+    if page.locator("#home_session_list").count():
+        page.locator("#session_list_new").click()
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=180_000)
     _wait_shiny(page, 120_000)
     _open_filters_panel(page)
