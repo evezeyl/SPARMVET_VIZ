@@ -48,16 +48,16 @@ No open question in this section today.
 
 ## 5. BLUEPRINT
 
-About the BLUEPRINT user space. Open numbered question: item 145 (pre-filling the fields). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
+About the BLUEPRINT user space. Item 145 is answered (D-1200). Open numbered question: item 148 (length limit of the Claude helper's instructions). BLUEPRINT is active as a first version (D-1166, 2026-12-10). The design is in `tmpAI/panel/blueprint_testlab_study/round2/design.md`.
 
 Q-026 (Blueprint lists only the recipes of the app folder) is answered by the BLUEPRINT decisions of 2026-12-10 (see the answered index). Items 97 to 104, 112 and 113 are answered (2026-12-10, D-1148 to D-1157; see the answered index).
 
-**145. Pre-filling the fields of a table that already has fields (BLUEPRINT).** When a table gets a data file, BLUEPRINT proposes its input fields from the file (one field per column, a type, the original name). Built now, PROVISIONAL: if the table already has fields, the proposal is refused with "delete them first", so nothing the recipe maker wrote is replaced silently. Design 2.5 does not say. The ledger lines checked are D-1153 (the fields are pre-filled from the data and the user can correct or delete them; it does not say what happens to fields already there), D-1163 and D-1188.
-- (a) Keep the refusal.
-- (b) Propose only the columns that are not declared yet, and leave the others.
-- (c) Replace all fields, after a preview of what changes.
-- Recommendation: b. It adds what is missing and never touches what the maker wrote, and the user still sees the change before it is applied.
-- Note: it is not blocking; the screen is built later (BP-S18).
+**148. Length limit of the instructions sent to the Claude helper for one place of a recipe (BLUEPRINT).** The design proposes at most 20,000 characters. The largest real case is 21,299 characters (about 5,300 tokens): a plot of the demo with 6 tier-3 steps and 5 layers. The build sets the test limit at 24,000 for now (PROVISIONAL).
+- (a) Keep a limit of 24,000. Pro: nothing about the place is left out. Con: a little more text per request.
+- (b) Keep 20,000, and decide what a long place leaves out (for example the parameter help of the layers). Pro: shorter. Con: the helper may miss what it needs.
+- (c) No fixed limit; a test only warns above a size.
+- Recommendation: a. The cost is small and the helper sees the whole place.
+- Blocks: task BP-S16a (merged when reviewed; only the number of the limit waits).
 
 ## 6. TEST_LAB
 
@@ -65,22 +65,25 @@ The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
-**143. Capitals: ß and ss, ﬁ and fi.** The new look-alike check, `utils.value_variants` (merged 2026-12-10), groups values that differ only in capitals and says "Only capitals differ". It uses Python's casefold, which also puts "ß" with "ss" and the ligature "ﬁ" with "fi". For those cases the sentence is not true. The Nordic letters Ø, Æ and Å are not affected. No decision covers this (ledger lines D-1177, D-1178, D-1186 and D-1199 checked).
-- (a) Keep casefold and change the sentence for these cases.
-- (b) Use lower() after Unicode NFC, so ß/ss and ﬁ/fi are not grouped as capitals, and add a test that pins it.
-- Recommendation: b. It is simpler and the sentence stays true. ﬁ/fi would still be caught as invisible or compatibility look-alikes only if a rule covers it; today none does.
+**144. HOME's warning about ids that look the same: one line or two when the same ids are caught twice.**
 
-**144. Overlapping groups in HOME's look-alike warning.** A group such as "S1" plus "S1" with a zero-width space can sit inside a larger group "S1", "S1" with a zero-width space, "s1". HOME's warning (TL2, not built) would then print two lines for the same values. Design section 6.2 says "one line per group" and does not cover overlaps.
-- (a) Show both lines.
-- (b) Show only the larger group, which holds all the values, and leave out the smaller one inside it.
-- Recommendation: b, one line per set of values.
-- TL2, HOME's warning, waits for this answer.
+What it is about: only HOME's warning (TL2, not built). HOME never cleans: it only says which values look the same. Cleaning, with the user's decisions, is TEST_LAB's job, and TEST_LAB has its own screen. This question does not change TEST_LAB.
 
-**146. Anonymising several files: a personal column found only in a later file.** When several files are anonymised together, the app takes the personal columns (the ones kept aside in the mapping file) from the first file only. A personal column that only a later file has is removed from that file and is not kept in the mapping, so it is lost. This was already so before the rebuild. No decision covers it (ledger lines D-1175, D-1187, D-1194 and D-0632 checked; D-0632 is about the metadata, not the anonymiser).
-- (a) Merge per id: the mapping keeps every personal column of every file, joined on the id.
-- (b) Refuse: say which file has a personal column the first file lacks, and write nothing.
-- (c) One mapping file per input file.
-- Recommendation: a. Nothing is lost, and the user still gets one mapping. b is the safe minimum if you prefer simple.
+The use case. A metadata file has a column sample_id. Row 3 holds "S1". Row 7 holds "S1" followed by an invisible zero-width space, copied from Excel. Row 9 holds "s1" in lower case. To a person all three are the same sample, so the joins will not match them.
+
+The app has two separate checks:
+- (1) "differs only by an invisible character" finds rows 3 and 7;
+- (2) "differs only by capitals" finds rows 3, 7 and 9, because it ignores the invisible character too.
+
+A "group" is one such set of values that one check says look the same. Here group 2 holds all of group 1.
+
+What HOME would show:
+- (a) two lines: "These ids differ only by an invisible character: S1, S1[invisible]." and "These ids differ only by capitals: S1, S1[invisible], s1.";
+- (b) one line, the larger group, naming why each value differs: "These ids look the same: S1, S1 (has an invisible character), s1 (lower case).".
+
+Recommendation: b. One line for one set of values, and each reason is still shown.
+
+Waits for it: TL2.
 
 ## 7. Other (records, documents, process)
 
@@ -91,12 +94,6 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
 - the UML model is kept in step with the app (`workspace_standard.md`, "UML & ADR Sync Law");
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
-
-**147. The golden regression baseline cannot cover the cgMLST recipe, because the recipe has no example data in the repository.** `testing/recipes/cgmlst_hamming.yaml` has no example-data file `cgmlst_hamming.data.yaml` next to it. The cgMLST data lives only in `USER_DIRECTORY`, which may be colleagues' data and is not public. Recording the baseline now would record only errors ("no example-data file"), and two golden tests (`test_audit_run`, `test_opening_build`) would then fail. Today `golden_baseline.py --check` reports `cgmlst_hamming` as "new in this run". Task GOLDEN-BASELINE-CGMLST (`tasks.md` line 52) waits for this.
-- (a) Invented (synthetic) small cgMLST example data in `testing/data`, plus `cgmlst_hamming.data.yaml`, made by a script with a fixed seed; then the baseline is recorded with real tables. Pro: the recipe is covered by the regression tests. Con: work; the invented data must exercise the pair table realistically.
-- (b) Put the real data (or a part of it) in git. Pro: real coverage. Con: needs your yes; the data may not be public.
-- (c) The check skips a recipe with no example-data file and says so ("no example data: not covered"). Pro: small and honest. Con: no regression coverage for cgMLST.
-- Recommendation: (a), with (c) as the wording for any other recipe without example data.
 
 ## Deferred after 2 - DEMO
 
@@ -118,6 +115,10 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 147: invented example data for the cgMLST recipe, made by a fixed-seed script from the structure of the real data; any recipe without example data is reported as not covered: D-1203.
+- 146: anonymising several files: the mapping keeps the personal columns of every file, joined on the id; the user chooses which columns in which file; originals untouched, anonymised files saved separately: D-1202.
+- 143: capitals are grouped with lower() after NFC, not casefold; ß/ss and ﬁ/fi are not grouped: D-1201.
+- 145: proposal only when the table has no fields; with fields, no button and no message; nothing replaced: D-1200.
 - 135: D-1191 (the ledger gets a third documented exception: an allowlist pinned to commit 79d8620f, D-1161, relation field only; option A).
 - 136: D-1192 (TEST_LAB: the fix for unusual spaces and invisible characters is offered already ticked, one click for all kinds, each kind can be unticked, all recorded in the change table; option a; refines D-1186).
 - 128 to 134: D-1184 to D-1190 (TEST_LAB: the corrected-copy step after BLUEPRINT's S8b, TEST_LAB's first version at step 7; one switch for all TEST_LAB tools; unusual spaces and invisible characters decided per kind, nothing removed automatically; every id function kept, grouped; text type for leading zeros, changeable; .xls converted; Claude helper off by default and only in BLUEPRINT; HOME refuses a file that is not UTF-8, with a known limit).
@@ -231,6 +232,8 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
+2026-12-11 (scribe, item 145 answered as D-1200; new item 148 in section 5 BLUEPRINT): open 143, 144, 146, 147, 148 (5).
 2026-12-11 (scribe): new item 147 in section 7 Other (cgMLST golden baseline has no example data). Open: 143, 144, 145, 146, 147 (5).
 2026-12-11 night (scribe): new item 146 in section 6 TEST_LAB. Open: 143, 144, 145, 146 (4).
 2026-12-11 night (scribe): new item 145 in section 5 BLUEPRINT. Open: 143, 144, 145 (3).
