@@ -1,7 +1,7 @@
 # @deps
 # provides: function:notice, function:what_failed, function:issue_entry
 # consumes: utils.fix_text (with_fix, SUGGESTION)
-# consumed_by: app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/test_lab_handlers.py, app/modules/session_manager.py, app/modules/bundle_importer.py, app/modules/audit_session_save.py, app/modules/recipe_copy.py, app/modules/session_data.py, app/modules/validate_runner.py
+# consumed_by: app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/test_lab_handlers.py, app/modules/session_manager.py, app/modules/bundle_importer.py, app/modules/audit_session_save.py, app/modules/recipe_copy.py, app/modules/session_data.py
 # doc: .claude/knowledge/decision_ledger.md (D-0050 no silent error, D-0099 advice text form)
 # @end_deps
 """utils.error_notice (moved from app/modules/error_notice.py, BP-S7, D-1137: HOME and BLUEPRINT both need it; it reads only utils)

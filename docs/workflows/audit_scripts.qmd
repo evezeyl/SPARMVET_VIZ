@@ -123,7 +123,7 @@ PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py \
 
 **The report** lists each recipe with its checks, errors and advices. A recipe that exists to be refused (a planned fault of the retest, declared in the `EXPECTED_REFUSALS.yml` of its folder) is listed as `EXPECTED REFUSAL` and is no failure; one that stops being refused, or is refused for another reason, fails like any other.
 
-**Not scheduled any more:** `audit_data_analysis_recipe_coherence.py` (a static shape check) is no longer part of the scheduled audits, because the recipe check covers it with the rules of the app. The file stays only because BLUEPRINT's Validate runs it; whether to remove it is waiting for the owner's decision.
+**Removed (D-1222, issue #81):** the static coherence script `audit_data_analysis_recipe_coherence.py`. The recipe check covers every check it made, and BLUEPRINT's Validate calls the shared gate.
 
 ---
 
