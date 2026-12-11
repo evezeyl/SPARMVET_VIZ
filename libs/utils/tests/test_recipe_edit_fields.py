@@ -71,8 +71,10 @@ def test_the_prefill_through_an_include_writes_the_fragment(tmp_path):
 
 def test_the_prefill_never_replaces_fields_the_maker_wrote(tmp_path):
     recipe, data = make(tmp_path, "id: r\ndata_schemas:\n  T:\n    input_fields:\n      a: {type: String}\n")
-    with pytest.raises(EditRefused, match="has input fields already"):
+    with pytest.raises(EditRefused, match="has input fields already") as refused:
         prefill_input_fields(recipe, TABLE, data)
+    assert "delete" not in str(refused.value).lower()
+    assert "only for a table with no input fields" in str(refused.value)
 
 
 @pytest.mark.parametrize("path, words", [(("data_schemas", "Nope"), "is not in the recipe"), (("id",), "is not a table")])
