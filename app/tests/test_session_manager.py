@@ -330,6 +330,31 @@ def test_delete_session_removes_the_audit_log_of_that_session_only(sm, tmp_path,
     assert log_path(folder, other).is_file(), "the log of another session was deleted"
 
 
+def test_delete_removes_the_id_log_of_that_session_only_and_the_zip_carries_a_copy(sm, tmp_path, tmp_location):
+    """D-0982, D-0983: deleting a session deletes its id log (also Delete All); the zip holds a copy. MUTATION: drop the unlink in delete_session and this fails."""
+    import io, zipfile
+    from utils.id_log import log_path
+    from app.modules.app_root import app_folder
+    sid = seed_session(sm, tmp_path / "d1")
+    other = seed_session(sm, tmp_path / "d2", files=data_files(tmp_path / "d2", main="sample_id\tgene\nS2\tmecA\n"))
+    folder = app_folder(tmp_location, "id_logs")
+    folder.mkdir(parents=True, exist_ok=True)
+    for s in (sid, other):
+        log_path(folder, s).write_text("checks: []\n")
+    names = zipfile.ZipFile(io.BytesIO(sm.export_session_zip(sid))).namelist()
+    assert f"{sid}/{sid}.id_log.yaml" in names
+    sm.delete_session(sid)
+    assert not log_path(folder, sid).exists()
+    assert log_path(folder, other).is_file()
+    sm.delete_all_sessions()
+    assert not log_path(folder, other).exists()
+
+
+def test_delete_confirmation_names_the_id_log():
+    from app.modules.audit_log import delete_notice
+    assert "log of the ids" in delete_notice("s")
+
+
 def test_a_restore_writes_the_session_restored_record(tmp_location):
     """`record_restored` writes one `session_restored` record with the session and the steps in force. MUTATION: make it return before `append` and this fails."""
     from app.modules import audit_log_use
@@ -449,3 +474,16 @@ def test_stored_t3_ghost_key_names(sm, tmp_path):
             "schema_version", "audit_pipeline", "t3_plot_overrides"} <= set(raw)
     assert "tier_toggle" not in raw   # PROVISIONAL (D-0312 work): the view is not stored in a session file
     assert path.parent.name == sm.read_register(sid)["current_audit"] and path.parent.parent.name == "audits"
+
+
+def test_a_zip_with_the_id_log_copy_imports(sm, tmp_path, tmp_location):
+    """D-0983: the extra id log copy in the zip does not break the import."""
+    from utils.id_log import log_path
+    from app.modules.app_root import app_folder
+    sid = seed_session(sm, tmp_path / "d1")
+    folder = app_folder(tmp_location, "id_logs")
+    folder.mkdir(parents=True, exist_ok=True)
+    log_path(folder, sid).write_text("checks: []\n")
+    data = sm.export_session_zip(sid)
+    sm.delete_session(sid)
+    assert sm.import_session_zip(data) == sid

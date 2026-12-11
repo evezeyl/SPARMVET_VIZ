@@ -82,7 +82,7 @@ def delete_for_session(folder: Path, session_id: str) -> bool:
 
 def delete_notice(session_id: str) -> str:
     """The sentence a session's deletion adds to its confirmation (D-0683; PROVISIONAL words)."""
-    return "The audit log of this session is deleted with it. Exports already made keep their own copy of the log."
+    return "The audit log of this session is deleted with it. The log of the ids is deleted with it too. Exports already made keep their own copy of both logs."
 
 
 def _canonical(record: Mapping[str, Any]) -> str:

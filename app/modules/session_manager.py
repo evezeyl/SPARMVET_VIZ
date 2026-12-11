@@ -32,6 +32,7 @@ import hashlib
 import json
 import re
 import shutil
+from utils.id_log import log_path as id_log_path
 import uuid
 import zipfile
 from dataclasses import dataclass, field
@@ -880,6 +881,9 @@ class SessionManager:
             for f in d.rglob("*"):
                 if f.is_file():
                     zf.write(f, arcname=f.relative_to(self.root))
+            idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)
+            if idl.is_file():      # D-0983: the zip carries a copy of the id log; the app folder stays its place
+                zf.write(idl, arcname=f"{session_id}/{idl.name}")
         return buf.getvalue()
 
     # ------------------------------------------------------------------
@@ -1070,6 +1074,8 @@ class SessionManager:
             shutil.rmtree(d)
         from app.modules.audit_log import delete_for_session      # D-0683: the audit log goes with its session
         delete_for_session(app_folder(self.location_4, "audit_logs"), session_id)
+        idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)      # D-0982: the id log goes with its session; exports made before keep their copy
+        idl.unlink(missing_ok=True)
         return DeletedSession(session_id, contents)
 
     def _folder_to_delete(self, session_id: str) -> Path:

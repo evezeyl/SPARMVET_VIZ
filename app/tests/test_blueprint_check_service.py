@@ -52,7 +52,7 @@ def cases():
 
 @pytest.fixture(scope="module")
 def service():
-    """`project=ROOT`: HOME reads with the project folder (where the app runs) as the folder example data may lie inside; a Gallery example is staged outside it and lists its bundle's data."""
+    """The check service of HOME (name check handed in); a Gallery example is staged outside the project and lists its bundle's data."""
     return CheckService(name_check=name_problem)
 
 
