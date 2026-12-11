@@ -428,7 +428,7 @@ class Anonymiser:
 
     @staticmethod
     def _read_table(filepath: Path, id_column: str, *, restoring: bool = False) -> "_Table":
-        """Read a prepared copy strictly (UTF-8) through `test_lab.reading` (trim, empty rows) with the line of every row; refuse a missing id with its file and line."""
+        """Read a prepared copy strictly (UTF-8) through `test_lab.reading` with the line of every row; refuse a missing id with its file and line."""
         sep = "\t" if filepath.suffix.lower() in (".tsv", ".txt") else ","
         read = reading.read_text(filepath, "utf-8", sep)
         if id_column not in read.headers:
@@ -438,16 +438,26 @@ class Anonymiser:
         if read.width_problems:
             line, width = read.width_problems[0]
             raise ValueError(f"{filepath.name}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written.")
-        # the ONE reader (TL4): every cell trimmed, an empty row removed, each with its change (the restore writes them to changes.tsv)
-        auto = reading.automatic(read)
-        rows, lines = [list(r) for r in auto.rows], list(auto.lines)
-        cols = {h: [row[i] for row in rows] for i, h in enumerate(read.headers)}
-        df = pl.DataFrame(cols, schema={h: pl.String for h in read.headers})
-        ids = df[id_column].to_list()
+        if restoring:
+            # the restore writes a change table: the ONE reader (TL4) trims every cell and removes empty rows, each with its change
+            auto = reading.automatic(read)
+            rows, lines, changes = [list(r) for r in auto.rows], list(auto.lines), auto.changes
+            cols = {h: [row[i] for row in rows] for i, h in enumerate(read.headers)}
+            df = pl.DataFrame(cols, schema={h: pl.String for h in read.headers})
+            ids = df[id_column].to_list()
+        else:
+            # anonymise writes no change table (design 9: its input is a prepared copy): only the id is trimmed, the other cells stay as they are
+            kept = [(row, line) for row, line in zip(read.rows, read.lines) if any(cell.strip() != "" for cell in row)]
+            rows, lines, changes = [r for r, _ in kept], [n for _, n in kept], ()
+            cols = {h: [row[i] for row in rows] for i, h in enumerate(read.headers)}
+            df = pl.DataFrame(cols, schema={h: pl.String for h in read.headers})
+            trimmed = df[id_column].str.strip_chars()
+            ids = trimmed.to_list()
+            df = df.with_columns(trimmed.alias(id_column))
         for value, line in zip(ids, lines):
             if value == "":
                 raise MissingId(filepath.name, line, id_column)
-        return _Table(df, ids, lines, auto.changes, read)
+        return _Table(df, ids, lines, changes, read)
 
     def _extend_mapping(self, ids: list[str], mapping: dict[str, str], pattern: str, prefix: str) -> dict[str, str]:
         """Add the ids not yet in the mapping, in the SORTED order of the distinct new ids, then check that no two ids share a code."""

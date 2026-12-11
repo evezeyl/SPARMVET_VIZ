@@ -482,6 +482,13 @@ class TestCustomFormat:
             Anonymiser().anonymise(f, id_column="sample_id", pattern="{name}")
 
 
+def test_anonymise_trims_only_the_id_not_other_cells(tmp_path):
+    f = tmp_path / "t.tsv"
+    f.write_text("sample_id\tnote\nS1 \t padded \n", encoding="utf-8")
+    r = Anonymiser().anonymise(f, id_column="sample_id", out_dir=tmp_path / "o")
+    assert (tmp_path / "o" / "anonymised_t.tsv").read_text(encoding="utf-8").split("\n")[1].endswith("\t padded ")
+
+
 class TestPutTheRealIdsBack:
     def _make(self, tmp_path):
         a = _write(tmp_path / "meta.tsv", ["sample_id", "species"], [["S2", "b"], ["S1", "a"]])
