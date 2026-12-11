@@ -157,7 +157,7 @@ def run_check(check: str, path: Path):
     if check == "recipe_check":
         return [str(p) for p in checker_problems(path, "run")]
     if check == "validate":
-        return [str(p) for p in validate_data_analysis_recipe(path)]
+        return [str(p) for p in validate_data_analysis_recipe(path, name_check=None)]
     if check == "data_check":
         return [str(p) for p in validate_data_analysis_recipe_data(path)]
     raise ValueError(check)

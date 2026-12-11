@@ -74,13 +74,13 @@ def _recipe_with_steps():
 
 
 def test_a_recipe_whose_steps_are_read_gives_no_problem(tmp_path):
-    assert engine_load_problems(_write(tmp_path, _recipe_with_steps())) == []
+    assert engine_load_problems(_write(tmp_path, _recipe_with_steps()), name_check=None) == []
 
 
 def test_a_reader_that_finds_no_step_in_a_recipe_that_has_steps_is_a_problem_not_a_pass(tmp_path, monkeypatch):
     """The failure of the changeover: the reader looked in the wrong place and returned nothing."""
     monkeypatch.setattr(DataWrangler, "tier_steps", staticmethod(lambda body, tier, audit=False: []))
-    problems = engine_load_problems(_write(tmp_path, _recipe_with_steps()))
+    problems = engine_load_problems(_write(tmp_path, _recipe_with_steps()), name_check=None)
     assert [p.location for p in problems] == ["recipe"]
     assert "read 0 of the 1 steps" in problems[0].problem
     assert "fault of the app" in problems[0].tip
@@ -88,14 +88,14 @@ def test_a_reader_that_finds_no_step_in_a_recipe_that_has_steps_is_a_problem_not
 
 def test_a_recipe_with_no_steps_is_not_blamed_when_the_reader_finds_none(tmp_path, monkeypatch):
     monkeypatch.setattr(DataWrangler, "tier_steps", staticmethod(lambda body, tier, audit=False: []))
-    assert engine_load_problems(_write(tmp_path, minimal_recipe("no_steps"))) == []
+    assert engine_load_problems(_write(tmp_path, minimal_recipe("no_steps")), name_check=None) == []
 
 
 def test_a_tier_in_an_old_shape_is_one_problem_at_its_place_and_no_second_one(tmp_path):
     recipe = _recipe_with_steps()
     schema = next(iter(recipe["data_schemas"].values()))
     schema["tier1"] = [dict(STEP)]  # written as a list: the old shape
-    problems = engine_load_problems(_write(tmp_path, recipe))
+    problems = engine_load_problems(_write(tmp_path, recipe), name_check=None)
     assert len(problems) == 1 and problems[0].location.endswith(".tier1")
     assert "list" in problems[0].problem
 

@@ -38,13 +38,13 @@ def gate(tmp_path, raw):
 
 def test_a_plot_with_tier3_steps_passes_the_validator_and_the_gate(tmp_path):
     path, gate_problems = gate(tmp_path, recipe([KEEP, {"action": "polars_drop", "columns": ["sample_id"]}]))
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     assert not [p for p in gate_problems if "steps written" in str(p)], gate_problems
 
 
 def test_a_plot_with_no_tier3_steps_still_passes(tmp_path):
     path, _ = gate(tmp_path, recipe(None))
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
 
 
 def test_a_tier3_step_with_an_unknown_action_is_refused_by_the_gate_with_the_checkers_message(tmp_path):
@@ -60,7 +60,7 @@ def test_a_step_list_in_a_place_the_engine_does_not_read_is_still_refused_by_the
     # a step list under a plot key the engine does not read: written, never read
     raw["analysis_groups"]["main"]["plots"]["p"]["extra"] = {"steps": [copy.deepcopy(KEEP)]}
     path = write_recipe(tmp_path / "r.yaml", raw)
-    problems = engine_load_problems(path)
+    problems = engine_load_problems(path, name_check=None)
     assert any("steps written" in p.problem for p in problems), problems
 
 
@@ -68,4 +68,4 @@ def test_a_tier3_step_list_of_the_wrong_kind_is_not_counted_as_read(tmp_path):
     raw = recipe([KEEP])
     raw["analysis_groups"]["main"]["plots"]["p"]["tier3"] = [copy.deepcopy(KEEP)]  # a bare list: not the mapping form
     path = write_recipe(tmp_path / "r.yaml", raw)
-    assert validate_data_analysis_recipe(path), "a tier3 written as a bare list was accepted"
+    assert validate_data_analysis_recipe(path, name_check=None), "a tier3 written as a bare list was accepted"

@@ -98,7 +98,7 @@ def rows(frame):
 def test_a_recipe_of_the_factory_passes_the_checker_loads_and_runs(project, catalogs):
     path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     assert validate_data_analysis_recipe_data(path) == []
     orchestrator = DataOrchestrator(project / "recipes")
     table = orchestrator.materialize_tier1("tiny", "C", project / "anchors" / "C.parquet")
@@ -108,7 +108,7 @@ def test_a_recipe_of_the_factory_passes_the_checker_loads_and_runs(project, cata
 def test_the_default_recipe_of_the_factory_passes_the_checker_with_the_real_registries(project, catalogs):
     path = write_recipe(project / "recipes" / "minimal.yaml", minimal_recipe())
     assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
 
 
 # -- 2. the baked recipe of an export (the audit steps are the plot's own tier-3 steps)
@@ -137,7 +137,7 @@ def export_baked(project: Path, nodes: list) -> Path:
 def test_the_baked_recipe_of_an_export_passes_the_checker_and_loads(project, catalogs):
     path = export_baked(project, T3_OF_THE_PLOT)
     assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     text = path.read_text(encoding="utf-8")
     assert text.startswith("id: tiny\nspec_version: 1\n")
     assert not [word for word in OLD_WORDS if word in text]
@@ -183,7 +183,7 @@ def test_the_new_recipe_of_blueprint_is_a_valid_draft(project, catalogs):
 @pytest.mark.xfail(strict=True, reason="ConfigManager refuses a recipe without a plot (it exits), so a draft that is "
                    "valid in profile build cannot be loaded by the app; needs a decision (reported with work order W8)")
 def test_the_new_recipe_of_blueprint_loads_through_the_loader_of_the_app(project):
-    assert validate_data_analysis_recipe(new_draft(project)) == []
+    assert validate_data_analysis_recipe(new_draft(project), name_check=None) == []
 
 
 # -- 4. Blueprint's branch
@@ -205,7 +205,7 @@ def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(proje
     path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
     apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
     assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     assert validate_data_analysis_recipe_data(path) == []
     assert "output_fields" not in path.read_text(encoding="utf-8")
 
@@ -241,7 +241,7 @@ def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_
     assert code == 0
     path = project / "recipes" / "scaffold.yaml"
     assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     assert validate_data_analysis_recipe_data(path) == []
     raw, problems = load_recipe(path)
     assert problems == []

@@ -445,7 +445,7 @@ def test_a_recipe_file_with_an_audit_steps_list_is_refused_by_the_load_gate_and_
     from utils.errors import DataAnalysisRecipeError
     before = world.original_files()
     world.write_recipe(**{"data_schemas/A/tier1/audit_steps": [{**KEEP_S1, "id": ID1, AUDIT_COMMENT: "x"}]})
-    problems = validate_data_analysis_recipe(world.recipes / "staged.yaml")
+    problems = validate_data_analysis_recipe(world.recipes / "staged.yaml", name_check=None)
     assert problems and any("only an audit recipe has audit steps" in str(p) for p in problems)
     with pytest.raises(DataAnalysisRecipeError, match="only an audit recipe has audit steps"):
         world.orch.materialize_tier1("staged", "A", world.anchor("A"))

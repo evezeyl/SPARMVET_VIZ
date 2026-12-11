@@ -264,8 +264,8 @@ def test_s11_unused_metadata_is_refused_by_home_gate_only(tmp_path, monkeypatch,
     b = Bootloader()
     assert "unused_meta" in b.rejected_data_analysis_recipes and "unused_meta" not in b.available_data_analysis_recipes
     assert any("S11" in text for text in b.rejected_data_analysis_recipes["unused_meta"]["problems"])
-    assert not any("S11" in str(p) for p in validate_data_analysis_recipe(path))
-    assert any("S11" in str(p) for p in validate_data_analysis_recipe(path, home_gate=True))
+    assert not any("S11" in str(p) for p in validate_data_analysis_recipe(path, name_check=None))
+    assert any("S11" in str(p) for p in validate_data_analysis_recipe(path, home_gate=True, name_check=None))
 
 
 def _two_table_recipe(data_a: Path, data_b: Path, joined: bool) -> dict:

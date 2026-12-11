@@ -25,7 +25,7 @@ def test_data_analysis_recipes_are_found():
 
 @pytest.mark.parametrize("path", DATA_ANALYSIS_RECIPES, ids=lambda p: p.name)
 def test_data_analysis_recipe_has_no_step_problems(path):
-    problems = validate_data_analysis_recipe(path)
+    problems = validate_data_analysis_recipe(path, name_check=None)
     assert problems == [], "\n".join(str(p) for p in problems)
 
 
@@ -41,11 +41,11 @@ SORT = {"action": "polars_sort", "by": ["a"], "maintain_order": True}
 def _problems(tmp_path, change, name=None):
     recipe = tiny_recipe()
     change(recipe)
-    return validate_data_analysis_recipe(write_tiny(tmp_path, recipe, name))
+    return validate_data_analysis_recipe(write_tiny(tmp_path, recipe, name), name_check=None)
 
 
 def test_tiny_recipe_is_valid(tmp_path):
-    assert validate_data_analysis_recipe(write_tiny(tmp_path)) == []
+    assert validate_data_analysis_recipe(write_tiny(tmp_path), name_check=None) == []
 
 
 def test_tiered_steps_are_valid(tmp_path):
@@ -122,19 +122,19 @@ def test_an_empty_tier1_is_valid(tmp_path):
 def test_missing_include_is_a_problem_not_a_crash(tmp_path):
     path = write_tiny(tmp_path)
     path.write_text(path.read_text().replace("tier1:\n      steps: []", "tier1: !include 'does_not_exist/w.yaml'"))
-    problems = validate_data_analysis_recipe(path)
+    problems = validate_data_analysis_recipe(path, name_check=None)
     assert problems and any("does_not_exist/w.yaml" in p.problem and "not found" in p.problem for p in problems)
 
 
 def test_a_file_that_is_not_yaml_is_a_problem_not_a_crash(tmp_path):
     path = tmp_path / "m.yaml"
     path.write_text("id: m\n  bad: [\n")
-    problems = validate_data_analysis_recipe(path)
+    problems = validate_data_analysis_recipe(path, name_check=None)
     assert len(problems) == 1 and "not valid YAML" in problems[0].problem
 
 
 def test_missing_file_is_a_problem_not_a_crash(tmp_path):
-    problems = validate_data_analysis_recipe(tmp_path / "nope.yaml")
+    problems = validate_data_analysis_recipe(tmp_path / "nope.yaml", name_check=None)
     assert len(problems) == 1 and "not found" in problems[0].problem
 
 
@@ -147,7 +147,7 @@ def test_the_checker_must_have_looked_at_the_actions_and_the_plot_components(tmp
     """A recipe is never accepted on a partial check: without the registries the validation fails and says so."""
     from app.shared import gate as module
     monkeypatch.setattr(module, "checker_catalogs", lambda: {})
-    problems = validate_data_analysis_recipe(write_tiny(tmp_path))
+    problems = validate_data_analysis_recipe(write_tiny(tmp_path), name_check=None)
     assert len(problems) == 1 and "did not cover" in problems[0].problem and "actions" in problems[0].problem
 
 
@@ -162,13 +162,13 @@ def test_find_data_analysis_recipes_ignores_subfolders(tmp_path):
 # --- the id: key says the same as the file name ---
 
 def test_id_that_differs_from_the_file_name_is_a_problem(tmp_path):
-    problems = validate_data_analysis_recipe(write_tiny(tmp_path, tiny_recipe("other_name"), "my_file.yaml"))
+    problems = validate_data_analysis_recipe(write_tiny(tmp_path, tiny_recipe("other_name"), "my_file.yaml"), name_check=None)
     assert [x.location for x in problems] == ["id"]
     assert "my_file" in problems[0].tip
 
 
 def test_id_equal_to_the_file_name_is_fine(tmp_path):
-    assert validate_data_analysis_recipe(write_tiny(tmp_path, tiny_recipe("my_file"))) == []
+    assert validate_data_analysis_recipe(write_tiny(tmp_path, tiny_recipe("my_file")), name_check=None) == []
 
 
 def test_every_shipped_data_analysis_recipe_has_its_file_name_as_id():
@@ -176,7 +176,7 @@ def test_every_shipped_data_analysis_recipe_has_its_file_name_as_id():
     files = [f for d in (root, *[p for p in root.iterdir() if p.is_dir()]) for f in d.glob("*.yaml") if not f.name.endswith(".data.yaml")]
     assert files
     wrong = [str(p.relative_to(root)) for p in files
-             if any(x.location == "id" for x in validate_data_analysis_recipe(p))]
+             if any(x.location == "id" for x in validate_data_analysis_recipe(p, name_check=None))]
     assert wrong == []
 
 
@@ -210,7 +210,7 @@ def test_the_gate_and_the_gallery_use_the_same_catalogues():
 
 def test_home_gate_accepts_every_shipped_recipe_as_before():
     """The full catalogues add no error to any shipped recipe (reviewed 2026-11-14: 16 recipes)."""
-    bad = {p.name: [str(x) for x in validate_data_analysis_recipe(p)] for p in DATA_ANALYSIS_RECIPES}
+    bad = {p.name: [str(x) for x in validate_data_analysis_recipe(p, name_check=None)] for p in DATA_ANALYSIS_RECIPES}
     assert {k: v for k, v in bad.items() if v} == {}
 
 
