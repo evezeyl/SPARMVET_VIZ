@@ -388,5 +388,5 @@ def test_the_growth_warning_counts_the_session_folders(world):
     assert two - one >= x.stat().st_size, "the second session's copy of the same bytes is counted (D-1036 point 7)"
     both = world.manager.session_contents([s["session_id"] for s in world.manager.list_all_sessions()])
     assert both.files == sum(len(_copies(world.manager.read_register(s["session_id"]))) for s in world.manager.list_all_sessions()) and both.size >= 2 * x.stat().st_size      # MUTATION M10 fails here
-    limits = session_growth.GrowthLimits(folder_notice=two - 1, folder_strong=10 * two)
-    assert world.manager.__class__(world.tmp / "user", growth_limits=limits).growth()["level"] == "notice"
+    limits = session_growth.GrowthLimits(folder_limit=two - 1)
+    assert world.manager.__class__(world.tmp / "user", growth_limits=limits).growth()["level"] == "warning"
