@@ -14,7 +14,7 @@ No Shiny import. If deleted: `gallery_index.json` cannot be rebuilt and the gall
 
 # @deps
 # provides: class:GalleryManager (check_examples, build_index, write_index, rebuild_index, sync_index, submit_example (no screen or script calls it; only libs/viz_gallery/tests/test_gallery_bundle.py does, and example_recipe.py shares its form with convert_gallery_examples.py), list_submissions), class:Examples, constant:RECIPE_FILE
-# consumes: libs/utils/src/utils/recipe_loader.py (check_recipe_file, load_recipe), libs/utils/src/utils/recipe_check.py (check_recipe, check_recipe_set), libs/utils/src/utils/legacy_keys.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, libs/viz_gallery/src/viz_gallery/example_recipe.py
+# consumes: libs/utils/src/utils/recipe_loader.py (check_recipe_file, load_recipe), libs/utils/src/utils/recipe_check.py (check_recipe), libs/utils/src/utils/legacy_keys.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, libs/viz_gallery/src/viz_gallery/example_recipe.py
 # consumed_by: app/modules/gallery_examples.py, assets/scripts/gallery_previews.py, libs/viz_gallery/tests/test_gallery_bundle.py
 # doc: .claude/design/recipe_format_spec.md (section 9)
 # @end_deps
@@ -31,7 +31,7 @@ from typing import Dict, FrozenSet, List, Optional, Tuple
 import polars as pl
 
 from utils.legacy_keys import LEGACY_GALLERY_FILES
-from utils.recipe_check import check_recipe, check_recipe_set
+from utils.recipe_check import check_recipe
 from utils.recipe_loader import check_recipe_file, load_recipe
 from viz_gallery.example_recipe import DATA_FILE, data_contract, data_summary, dump_example, example_recipe, plot_summary
 from viz_gallery.taxonomy import display_axes, example_name, example_taxonomy, tag_strip, with_tag_strip
@@ -105,13 +105,14 @@ class GalleryManager:
 
     @staticmethod
     def _repeats(name: str, recipe: dict, accepted: Dict[str, dict]) -> List[str]:
-        """Why an example cannot join the ones already accepted: its name or its plot id is already taken (PROVISIONAL wording).
+        """Why an example cannot join the ones already accepted: its name is already taken (PROVISIONAL wording).
 
-        The plot id goes through the set check of the format (`check_recipe_set`, X5: the app registers plots by id);
-        the name shown in the dropdown is compared here, as written. PROVISIONAL rule (not decided by the owner): when two
-        examples repeat a name or a plot id, the first in folder-name order is kept and the later one is left out.
+        The name shown in the dropdown is compared here, as written. PROVISIONAL rule (not decided by the owner): when two
+        examples repeat a name, the first in folder-name order is kept and the later one is left out. A plot id is not
+        compared: it is unique within its recipe only, and two examples may use the same one (D-0771, D-1168); each example
+        is read from its own folder.
         """
-        reasons = [f"{problem.text()}" for problem in check_recipe_set({**accepted, name: recipe}) if problem.path.startswith(f"{name}:")]
+        reasons = []
         taken = {example_name(other): other_id for other_id, other in accepted.items()}
         label = example_name(recipe)
         if label in taken:

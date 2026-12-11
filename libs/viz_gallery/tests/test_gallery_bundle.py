@@ -435,7 +435,7 @@ def test_build_index_is_pure_and_the_write_is_separate(tmp_path):
     assert (tmp_path / "gallery_index.json").read_bytes() == before
 
 
-# ---- a name or a plot id repeated across examples (the set check) -------------------------------------------------------
+# ---- a name repeated across examples; a plot id may repeat (D-0771) ----------------------------------------------------------
 
 def test_a_later_example_with_the_same_name_is_left_out_with_its_reason(tmp_path):
     _write_example(tmp_path, "a_first")
@@ -445,12 +445,16 @@ def test_a_later_example_with_the_same_name_is_left_out_with_its_reason(tmp_path
     assert any("My Plot" in text and "a_first" in text for text in examples.rejected["b_second"])
 
 
-def test_a_later_example_with_the_same_plot_id_is_left_out_with_its_reason(tmp_path):
+def test_two_examples_with_the_same_plot_id_are_both_kept_and_indexed_by_their_own_folder(tmp_path):
+    """A plot id is unique within its recipe only: two examples may use the same one (D-0771, D-1168). Each stays its own entry of the index."""
     _write_example(tmp_path, "a_first", plot_id="shared_id", label="First")
     _write_example(tmp_path, "b_second", plot_id="shared_id", label="Second")
-    examples = GalleryManager(str(tmp_path)).check_examples(CATALOGS)
-    assert set(examples.accepted) == {"a_first"}
-    assert any("X5" in text and "shared_id" in text for text in examples.rejected["b_second"])
+    manager = GalleryManager(str(tmp_path))
+    examples = manager.check_examples(CATALOGS)
+    assert set(examples.accepted) == {"a_first", "b_second"} and examples.rejected == {}
+    index = manager.build_index(examples)
+    assert set(index["registry"]) == {"a_first", "b_second"}
+    assert all(index["registry"][n]["path"].endswith(f"{n}/{RECIPE}") for n in ("a_first", "b_second")), "each example points at its own recipe"
 
 
 def test_examples_with_their_own_name_and_plot_id_are_all_kept_and_the_reason_reaches_the_index(tmp_path):
