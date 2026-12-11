@@ -423,7 +423,7 @@ Suppose you have a working data analysis recipe and want to add a bar chart of r
 
 1. In BLUEPRINT, open your data analysis recipe
 2. In the **Groups & Plots** panel, click **+ Plot** under the relevant analysis group
-3. Enter a unique plot ID (e.g. `resistance_by_country`) and a label
+3. Enter a plot ID that is unique in this recipe (e.g. `resistance_by_country`) and a label
 4. Select the new plot node in the TubeMap
 5. In the form, set:
    - `target_dataset` → your joined table ID

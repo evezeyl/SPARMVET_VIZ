@@ -52,7 +52,7 @@ analysis_groups_structure:
       <group_id>:                         # snake_case, no spaces, no emoji
         ui_label: "Short name of the tab"
         plots:
-          <plot_id>:                      # snake_case; GLOBALLY UNIQUE across all data analysis recipes
+          <plot_id>:                      # snake_case; unique within this recipe (another recipe may use the same id)
             ui_label: "Short name of the plot"
             description: "What the plot shows"
             target_dataset: <join_id>     # the plot content is written in the entry, no spec: key
