@@ -1,0 +1,3 @@
+Replaced on 2026-12-11 by D-0771 and D-1168 as built (task PLOT-ID-RULE-CONFLICT: the set check X5 is removed from the spec walk) in `.claude/rules/rules_verification_testing.md` section 1. Archive, not a rule.
+
+  - *Every recipe follows the spec (2026-11-25):* `app/tests/test_every_recipe_follows_the_spec.py` = every recipe file of every recipe folder (the folders of `config/data_analysis_recipes/` and those the deployments name, found at run time) and every Gallery example passes the recipe check, the full validate and the data check, each folder a deployment names and the Gallery pass the set check (X5), and an empty or unreadable YAML file in a recipe folder fails; the known exceptions are one table in the file and an exception that starts to pass fails the test.

@@ -197,7 +197,7 @@ analysis_groups:
 ```
 
 - `group_id` and `plot_id`: snake_case only, no spaces, no emoji.
-- `plot_id` must be **unique within its recipe** (D-0771, D-1168); the recipe-set check X5 still refuses a repeat across recipes (task PLOT-ID-RULE-CONFLICT).
+- `plot_id` must be **unique within its recipe** (D-0771, D-1168); two recipes may use the same plot ids (there is no check across recipes since 2026-12-11).
 
 ### 3-E. The published columns: the last `polars_select`
 
@@ -323,7 +323,7 @@ Before declaring a data analysis recipe complete:
 - [ ] All component names in `layers:` verified against `libs/viz_factory/src/viz_factory/`.
 - [ ] `position` and `labels` appear in `layers:`, NOT as flat keys.
 - [ ] The last `polars_select` names only columns that exist after all steps.
-- [ ] All `plot_id`s are snake_case and unique within their recipe (D-0771, D-1168; X5 still refuses across recipes, task PLOT-ID-RULE-CONFLICT).
+- [ ] All `plot_id`s are snake_case and unique within their recipe (D-0771, D-1168; another recipe may use the same ids).
 - [ ] Directory structure follows basename mirroring mandate (`rules_data_analysis_recipe_structure.md §1`).
 - [ ] `assembly/` subdirectory used for assembly steps files.
 - [ ] Debug scripts run successfully with dated output (see §7).

@@ -372,7 +372,7 @@ Columns: R required, o optional, a advice (never blocks).
 | `version` | o | text; the author's own version |
 | `comment` | o | the author's note (6.2) |
 | any other key | o | free-form, displayed in the Info panel, never executed. This is the only free-form block of the format |
-| `audit_of` | (audit only) | BUILT 2026-11-26 (PROVISIONAL form): the id of the original recipe, written by the APP in the audit recipe of an export (`audit_places.audit_recipe_of`), never by hand. The check cannot tell an audit recipe from another except by this key, so it checks the value (I04: text, the form of a recipe id, not the recipe's own id); the Gallery profile refuses the key (GP07: a Gallery example is never an audit recipe). The set check does NOT exempt a named copy today: D-0534 stands unchanged. `check_recipe_set(..., named_copies_are_copies=True)` groups a copy with its original, for the later switch of the recipe HOME reads (D-0690, parked); it is off by default and no caller turns it on, because nothing yet verifies a copy (a fingerprint of the original, the copy's plot ids a subset of the original's, the original in the set, no chains). DECIDED, not built: that verification, the fingerprint (`original_content`, D-0328, D-0339), the refusal of the key in every other profile (D-0354) |
+| `audit_of` | (audit only) | BUILT 2026-11-26 (PROVISIONAL form): the id of the original recipe, written by the APP in the audit recipe of an export (`audit_places.audit_recipe_of`), never by hand. The check cannot tell an audit recipe from another except by this key, so it checks the value (I04: text, the form of a recipe id, not the recipe's own id); the Gallery profile refuses the key (GP07: a Gallery example is never an audit recipe). The audit recipe keeps the plot ids of its original, which is no clash: a plot id is unique per recipe (D-0771, D-1168; the set check X5 and its exemption of a named copy are removed, 2026-12-11). DECIDED, not built: that verification, the fingerprint (`original_content`, D-0328, D-0339), the refusal of the key in every other profile (D-0354) |
 
 ### 7.2 `entity` (optional)
 
@@ -492,7 +492,7 @@ Why: stay aligned with Polars so that a recipe reads like the Polars code and a 
 
 The fallback "label, else description, else id" goes (removed 2026-11-23, D-0409): a group is named by its `ui_label` and nothing else. The order of the groups is the tab order `[DECIDED]`.
 
-`plots.<plot id>` (snake_case, unique per recipe: D-0771, D-1168; the same id may be used in two recipes, and plots may be reused between recipes, each read from the correct recipe and table; built state: see X5 below); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `ui_title`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
+`plots.<plot id>` (snake_case, unique per recipe: D-0771, D-1168; the same id may be used in two recipes, and plots may be reused between recipes, each read from the correct recipe and table; built 2026-12-11: no check across recipes, see X5 below); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `ui_title`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
 
 | Key | | Meaning |
 |---|---|---|
@@ -637,7 +637,7 @@ analysis_groups:
 | X2 | `target_dataset` of a plot exists; every `dataset_id` of an ingredient exists; every `right_ingredient` is an ingredient of its join |
 | X3 | `entity.population` exists and carries an entity key |
 | X4 | a schema's `tier2` is applied only if the schema is a plot's target; otherwise an error |
-| X5 | `id` equals the file name; plot ids are unique **across the recipes of a folder** (a project-level check, `check_recipe_set`; this is the OLD rule: a plot id is unique per recipe, D-0771 and D-1168, so X5's plot-id part is to be adapted; DECIDED, not built: the code still refuses a plot id used in two recipes of a folder, task PLOT-ID-RULE-CONFLICT in `tasks.md`); `info.audit_of` changes nothing in it today (the exemption of a named copy exists as an argument, off, for the later switch, D-0690) |
+| X5 | REMOVED 2026-12-11 (D-0771, D-1168; task PLOT-ID-RULE-CONFLICT): the set check `check_recipe_set` refused a plot id used in two recipes of a folder. A plot id is unique per recipe (P07); two recipes may use the same one, each plot read from its own recipe and table. The code X5 is not reused. That `id` equals the file name is T05 |
 | X6 | the key family: the entity-key columns of the schemas are linked by the join keys; the first version has one family (`home_audit_steps.md` 5a-13). Not a failure if absent |
 | X7 | a step or a `labels` entry that names a column the node does not have is an error (a dry run on column names). Needs the recipe graph (HOME's `utils.recipe_graph`; R10) |
 
@@ -732,7 +732,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | P04 | E | `tier3` of a plot entry written wrongly (the same rules as S06); the old container `steps` of a plot entry (removed 2026-11-17) | `tier3: {steps: [...]}`; the rewrite tool |
 | P05 | E | `tier3.steps` is non-empty while the engine does not read it (one constant, switched with the reader; 7.7). **Retired** (built: the engine reads `tier3`, `recipe_check.py:1064`) | |
 | P06 | E | `filters` in a plot entry, once the engine reads `tier3` (R1) | `tier3` |
-| P07 | E | the same plot id written in two groups of one recipe (one line per later entry, naming the id and both groups; built 2026-11-22, `recipe_check.py` `groups`; the wording is PROVISIONAL). Across recipes: X5 | one id per plot |
+| P07 | E | the same plot id written in two groups of one recipe (one line per later entry, naming the id and both groups; built 2026-11-22, `recipe_check.py` `groups`; the wording is PROVISIONAL). Across recipes nothing is checked: two recipes may use the same id (D-0771, D-1168) | one id per plot |
 | PS01 | - | retired 2026-11-17: an unknown key of the plot entry is P01 | |
 | PS02 | E | `target_dataset` missing or unknown | |
 | PS03 | E | `mapping` or `layers` missing; no geom/stat layer | |
