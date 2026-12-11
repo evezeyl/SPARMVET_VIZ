@@ -37,7 +37,7 @@ If deleted: TEST_LAB cannot read a user's file, and every later slice of the set
 # @deps
 # provides: function:read_text, function:read_workbook, function:automatic, function:header_items, function:proposal, function:spell, function:whole_number_columns, function:xls_items, class:Read, class:Workbook, class:Automatic, class:Change, class:Counts, class:HeaderItem, class:ShownStored, class:Damage, class:XlsWholeNumbers, class:ReadRefused
 # consumes: utils.text_encoding (the one detector), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
-# consumed_by: libs/test_lab/tests/test_reading.py
+# consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/test_lab/tests/test_reading.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4, .claude/design/studies/testlab_2026-12/round4/design.md#5.7, D-1164, D-1176, D-1189, D-1195, D-1199
 # @end_deps
 from __future__ import annotations
