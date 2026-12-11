@@ -63,7 +63,7 @@ blueprint_agent:
   model: "claude-opus-4-7"
   api_key_env: "ANTHROPIC_API_KEY"
   endpoint: null
-  instructions_file: "config/ui/agents/blueprint_default.md"
+  instructions_file: "config/ui/agents/recipe_agent.md"
   gallery_awareness: false
 
 workspaces:
