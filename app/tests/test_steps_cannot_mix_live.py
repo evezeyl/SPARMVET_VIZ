@@ -266,3 +266,29 @@ def test_a_failed_registration_followed_by_a_success_on_other_data_still_sets_th
     home.sync()
     assert _state(home)["audit_pipeline"] == []
     assert any("not applied to the data now loaded" in m for t, m in home.notes if t == "warning"), home.notes
+
+
+def _put_pin(home, plot_tab, seed):
+    with reactive.isolate():
+        home.home_state.set({**home.home_state.get(), "t3_plot_overrides": {plot_tab: {"random_state": seed}}})
+
+
+def test_the_seed_pin_does_not_follow_the_view_to_other_data_and_comes_back(tmp_path, monkeypatch):
+    """A pin is keyed by plot id and two recipes may share one (D-0771, D-1168): it belongs to its session like the steps. MUTATION P1 (`steps_aside.swap` ignores the pins) fails here."""
+    home = Home(tmp_path, monkeypatch)
+    home.sync()
+    first = _state(home)["session_id"]
+    original = home.orchestrator.session_files("tiny")
+    _put_pin(home, "subtab_p", 7)
+    _change_data(home)
+    home.sync()
+    state = _state(home)
+    assert state["session_id"] != first
+    assert state["t3_plot_overrides"] == {}, "the pin of the earlier session is not used in the new one"
+    assert save_audit_session({**state, "audit_pipeline": [_step("x")]}, home.manager) is None
+    for path in _saves(home, state["session_id"]):
+        assert json.loads(path.read_text())["t3_plot_overrides"] == {}, "and is not written under the new session"
+    home.orchestrator.set_session_files("tiny", original)
+    home.sync()
+    state = _state(home)
+    assert state["session_id"] == first and state["t3_plot_overrides"] == {"subtab_p": {"random_state": 7}}
