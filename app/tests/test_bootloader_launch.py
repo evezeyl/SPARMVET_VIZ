@@ -22,6 +22,11 @@ def clean_launch_env(monkeypatch, tmp_path):
     for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE", "SPARMVET_CONNECTOR",
                 "SPARMVET_DATA_ANALYSIS_RECIPE"):
         monkeypatch.delenv(var, raising=False)
+    # The Bootloader keeps deployment settings in class-level caches keyed by the file's path. pytest cuts a test folder name to 30
+    # characters and, since it deletes the folders of passed tests (D-1249), two tests whose names share those 30 characters now get the
+    # SAME folder and so the same path: the second would read the first one's settings. Each test starts with empty caches.
+    Bootloader._deployment_cache.clear()
+    Bootloader._resolved_locations_cache.clear()
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()
     monkeypatch.chdir(REPO)
