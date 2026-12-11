@@ -118,6 +118,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "themes/core.py", _G, ENGINE_LIBRARY, "the theme components and the title and label setters, wrapping plotnine"),
     (_V + "viz_factory.py", _GP, ENGINE_LIBRARY, "draws with plotnine; takes a Polars table and hands plotnine a pandas copy"),
     # -- mixed: engine knowledge inside code that should be neutral or that belongs to the app --------------------------------------
+    (_U + "field_suggest.py", _P, MIXED, "suggests the input fields of a table from a sample of its file: Polars dtype names and a Polars read"),
     (_U + "filter_values.py", _P, MIXED, "builds Polars conditions for filters; the HOME table, the plot and the recipe action share it"),
     (_U + "formula_check.py", _P, MIXED, "checks recipe formulas against the Polars expression grammar"),
     (_U + "missing_values.py", _P, MIXED, "the Polars rules for missing and not-a-number values in filters"),
