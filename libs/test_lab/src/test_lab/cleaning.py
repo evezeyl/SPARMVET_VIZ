@@ -32,9 +32,9 @@ order of the items (`CATEGORY_ORDER`); the shape of a decimal-comma or text-deco
 Consumed by: `test_lab.cleaning` decisions and writing (TL5b), `app/testlab` (TL9). If deleted: the set check has nothing to show and the cleaning assistant has no items.
 """
 # @deps
-# provides: function:findings, function:fix_value, class:Findings, class:Table, class:Item, class:GroupItem, class:InsideValue, class:SimilarPair, class:Repeat, constant:INSIDE_KINDS, constant:CATEGORY_ORDER
+# provides: function:findings, function:fix_value, function:inside_keys, class:Findings, class:Table, class:Item, class:GroupItem, class:InsideValue, class:SimilarPair, class:Repeat, constant:INSIDE_KINDS, constant:CATEGORY_ORDER
 # consumes: test_lab.reading (the cells, the lines, the automatic tier), utils.value_variants (the groups, the suggested forms, the strip set), standard library (difflib)
-# consumed_by: libs/test_lab/tests/test_cleaning.py
+# consumed_by: libs/test_lab/src/test_lab/assistant.py, libs/test_lab/tests/test_cleaning.py, libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#6.1, D-1160, D-1161, D-1176, D-1177, D-1186, D-1187, D-1192, D-1193
 # @end_deps
 from __future__ import annotations
@@ -144,6 +144,15 @@ def _scanner() -> re.Pattern:
 
 def _kind_of_key(key: str) -> str:
     return key.split(":", 1)[0]
+
+
+def inside_keys(value: str) -> tuple[str, ...]:
+    """The keys of the kinds of 5.8 that `value` holds (the keys of `Findings.inside_values`), in the order of `INSIDE_KINDS` then of the code point; () for none."""
+    if not _scanner().search(value):
+        return ()
+    found = {k for k in map(_key_of, value) if k is not None}
+    order = list(INSIDE_KINDS)
+    return tuple(sorted(found, key=lambda k: (order.index(_kind_of_key(k)), k)))
 
 
 def fix_value(value: str, ticked: Collection[str]) -> str:
