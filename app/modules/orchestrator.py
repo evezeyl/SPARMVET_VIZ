@@ -1,9 +1,9 @@
 # engine: python-polars (runs the tiers through the shared parts and the engine entry, types tables as LazyFrame and catches Polars errors)
 # @deps
-# provides: method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:id_report (the three checks of the ids, D-0581, D-0590), method:_source_file + method:locator (HOME's half of every read and build: the file of a table in this view and its shown name, handed to app/shared/build.py, BP-S8a, BP-S8b), attribute:read_memo, function:tier3_parts, function:tier3_frames, pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (HOME's keys, cache and audit copies around the shared parts and store of app/shared/build.py; stores the table of a plot with tier-3 steps by its key, D-0343), function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
+# provides: method:ids_as_read (S7: the ids of every table that takes part, as this view reads them), method:id_report (the three checks of the ids, D-0581, D-0590), method:_source_file + method:locator (HOME's half of every read and build: the file of a table in this view and its shown name, handed to app/shared/build.py, BP-S8a, BP-S8b), attribute:read_memo, pipeline:materialize_tier1, pipeline:materialize_tier2, pipeline:materialize_tier3 (HOME's keys, cache and audit copies around the shared parts and store of app/shared/build.py; stores the table of a plot with tier-3 steps by its key, D-0343), function:plot_read_error_text, method:prepare_ingredient, method:read_source, method:locate_dataset_file (with the per-session mapping, S5), method:session_files, method:set_session_files, method:forget_copies_in (W4a: the copies of a deleted session folder), method:copy_paths_read (W4a: what the intake folder must keep), exception:StoredFileMissing, method:reads_only_session + method:example_offer + method:example_data_of + method:decline_example + exception:NoSessionFile (W4b: the example data of a template, read only from the session), exception:NoDataFile + method:no_file_reason (W5: a table with no file where there are no sessions; the recipe names no data file, D-0967, D-0968), method:get_source_files, function:compute_data_analysis_recipe_keys, method:_plot_key_now (the key of the table of a plot now, reading only the data files that table reads: the last check of a Tier 3 store)
 # mirrors: libs/transformer/tests/debug_assembler.py
-# consumes: app/shared/build.py (read_plain, table_ids_as_read, id_report, duplicate_ids_of, SourceFile, ReadMemo: the read of a source table, BP-S8a; ingredient_parts, join_parts, tier2_parts, schemas_of: the parts of tier 1 and tier 2; store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META: the store; explain_table_failure, explain_join_failure, explain_tier2_failure: the plain error of a failed build, BP-S8b), app/modules/session_data.py (SessionFile: a table of the per-session mapping; user_file_name), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants), libs/utils/src/utils/build_failure.py (the plain error of a failed tier 3: plot, step; tiers 1 and 2 through app/shared/build.py), libs/ingestion/src/ingestion/ingestor.py (find_dataset_file: the file of a table of an import), libs/utils/src/utils/recipe_tiers.py (audit_step_places), app/shared/engines.py (data_entry: the engine that runs a tier 3, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, libs/utils/src/utils/table_keys.py (collection_tier2_key: the one place that makes the tier-2 key; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
-# consumed_by: app/modules/plan_composer.py (tier3_parts, tier3_frames, locator, read_memo: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
+# consumes: app/shared/build.py (read_plain, table_ids_as_read, id_report, duplicate_ids_of, SourceFile, ReadMemo: the read of a source table, BP-S8a; ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of tier 1, tier 2 and tier 3; store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META: the store; explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure: the plain error of a failed build, BP-S8b, BP-S8c), app/modules/session_data.py (SessionFile: a table of the per-session mapping; user_file_name), libs/utils/src/utils/example_data.py (the example-data file of a template, W4b), libs/utils/src/utils/id_completion.py (participants), libs/ingestion/src/ingestion/ingestor.py (find_dataset_file: the file of a table of an import), libs/utils/src/utils/recipe_tiers.py (audit_step_places), app/shared/engines.py (data_entry: the engine that runs a tier 3, D-0219), libs/utils/src/utils/recipe_tiers.py (plot_entry, tier3_steps), libs/transformer/src/transformer/anchor.py, libs/utils/src/utils/table_keys.py (collection_tier2_key: the one place that makes the tier-2 key; DataAnalysisRecipeKeys.tier1_key_of: the key of each stored table, ADR-101; dataset_file_hashes)
+# consumed_by: app/modules/plan_composer.py (locator, read_memo: the plan of every place composed from the build's own functions, LBFB step 0b), app/modules/opening_build.py (materialize_tier1/2/3: the opening of a recipe), app/tests/test_read_source.py (read_source: one source table as the ingestion reads it, for the Source view of HOME, D-0310), app/src/server.py, app/handlers/home_theater.py (materialize_tier3: the plot and T3 table base; plot_read_error_text: the plot name on a read failure), app/handlers/export_handlers.py (materialize_tier3), app/modules/gallery_examples.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, app/handlers/blueprint_handlers.py, app/modules/bundle_importer.py, app/modules/data_analysis_recipe_validator.py, app/tests/test_tier3_store.py, app/tests/test_build_failure_names.py, app/modules/audit_run.py (materialize_tier1/2/3 with a handed recipe: the audit copy)
 # doc: .claude/knowledge/dependency_index.md
 # @end_deps
 import copy
@@ -11,17 +11,15 @@ import polars as pl
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
-from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError, SPARMVET_Error, TransformationError
+from utils.errors import DataAnalysisRecipeError, IngestionError, RecipeLoadError
 from utils.id_completion import IdReport, Participant, TableIds, participants
 from ingestion.ingestor import find_dataset_file
 from transformer.anchor import read_anchor_if_key
 from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, duplicate_ids_of, explain_join_failure, explain_table_failure,
-                              explain_tier2_failure, id_report, ingredient_parts, join_parts, read_plain, schemas_of, store_table, table_ids_as_read,
-                              tier1_path_for, tier2_parts, tier2_path_for, tier3_path_for)
-from app.shared.engines import data_entry
+                              explain_tier2_failure, explain_tier3_failure, id_report, ingredient_parts, join_parts, read_plain, schemas_of, store_table,
+                              table_ids_as_read, tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.modules.session_data import SessionFile, user_file_name
 from utils.example_data import example_data_file_of, read_example_data
-from utils.build_failure import first_failing_step, step_failure_error, table_failure_error
 from utils.recipe_tiers import audit_step_places, plot_entry
 from utils.table_keys import (DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, collection_tier2_key,
                                     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, plot_tier3_key, tier2_engine, tier2_steps, tier3_steps)
@@ -100,41 +98,6 @@ def refuse_audit_steps_outside_an_audit(loaded: LoadedDataAnalysisRecipe, recipe
         raise DataAnalysisRecipeError(
             f"The audit copy of '{recipe_id}' is not the original plus sound audit steps, so it is not run: " + " ".join(problems),
             tip="Add the audit steps only through the audit (add_step), never by hand.")
-
-
-def tier3_parts(recipe_id: str, raw: dict, plot_id: str) -> tuple[dict, str, Any, list]:
-    """(the plot entry, its target, the data engine of its tier 3, its tier-3 steps), or the recipe error when the plot or its target is not named.
-
-    The one place that chooses what runs a tier 3 (the build `materialize_tier3` and `app/modules/plan_composer.py` read it here)."""
-    entry = plot_entry(raw, plot_id)
-    if entry is None:
-        raise DataAnalysisRecipeError(f"The data analysis recipe '{recipe_id}' has no plot '{plot_id}'.")
-    target = entry.get("target_dataset")
-    if not target:
-        raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{recipe_id}' names no target_dataset, so it has no table.")
-    # The engine of the tier is chosen before anything is built, also when it has no steps: an engine this app has no library for
-    # is refused, never skipped (D-0050), as for the other tiers.
-    engine = data_entry(raw, entry, "tier3", where=f"The tier3 of the plot '{plot_id}'")
-    return entry, target, engine, tier3_steps(raw, plot_id)
-
-
-def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, plot_id: str):
-    """The table after step 1, after step 2, ... of the tier 3 of a plot: (number, lazy table), one step at a time through the same runner.
-
-    A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
-    shows here and not at the first read of the table; a step that cannot be applied raises the plain error that names the plot and the step. The build
-    takes the last table; the plan of every place reads the schema of each (`app/modules/plan_composer.py`): one code, so they cannot differ."""
-    for number, step in enumerate(steps, start=1):
-        action = step.get("action") if isinstance(step, dict) else None
-        try:
-            lf = runner.run(lf, [copy.deepcopy(step)])
-            lf.collect_schema()
-        except Exception as exc:
-            why = (f"{exc}" + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
-            raise TransformationError(
-                f"The tier 3 of the plot '{plot_id}' cannot be applied: step {number} ('{action}') failed: {why}",
-                tip=f"Correct or remove step {number} of the tier3 of the plot '{plot_id}' in the data analysis recipe '{recipe_id}'.") from exc
-        yield number, lf
 
 
 class DataOrchestrator:
@@ -918,20 +881,7 @@ class DataOrchestrator:
         try:
             table = store_table(lf, t3_path, TIER3_KEY_META, t3_key, still_valid=unchanged)
         except pl.exceptions.PolarsError as exc:
-            where = f"The tier 3 of the plot '{plot_id}'"
-            tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier3 of the plot '{plot_id}' of the data analysis recipe '{data_analysis_recipe_id}'."
-
-            def prefix(k: int) -> pl.LazyFrame:
-                frame = t2_frame
-                for step in steps[:k]:
-                    frame = runner.run(frame, [copy.deepcopy(step)])
-                return frame
-
-            try:
-                found = first_failing_step(prefix, len(steps))
-            except Exception:
-                found = None
-            raise (table_failure_error(where, exc, tip) if found is None else step_failure_error(where, steps, found[0], found[1], tip)) from exc
+            raise explain_tier3_failure(exc, data_analysis_recipe_id, plot_id, runner, steps, t2_frame) from exc
         if verdict:
             self.tell_inputs_changed(verdict[0], on_inputs_changed)
         return table

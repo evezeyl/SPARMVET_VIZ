@@ -38,7 +38,8 @@ from utils import build_failure as utils_build_failure
 from app.shared.failure_kind import MACHINE, RECIPE, RECIPE_FAULT_TYPES, UNKNOWN, failure_kind
 from utils.table_keys import clear_data_analysis_recipe_cache
 from app.shared.engines import PlotEngines
-from app.modules.opening_build import draw_plot_proof, opening_signature, run_opening
+from app.modules.opening_build import opening_signature, run_opening
+from app.shared.build import draw_plot_proof
 from app.tests.test_opening_handler import FakeProgress, Opening, real_opening, gate  # noqa: F401  (the fixture too)
 from app.tests.test_tier3_reader import KEEP_FROM_2, Tier3World
 from utils.errors import IngestionError, TransformationError, VisualizationError

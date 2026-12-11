@@ -44,7 +44,7 @@ the caller's (BLUEPRINT's check service).
 # @deps
 # provides: function:prefill_input_fields, function:set_field_type, function:delete_field, function:set_value, function:add_key, function:remove_key, function:insert_item, function:remove_item, function:move_item, function:read_text, function:same_recipe, function:include_places, function:change_for, class:TextEdit, class:EditRefused, class:SharedFragment, class:Change, class:FileChange, class:Journal, class:SetValue, class:AddKey, class:RemoveKey, class:InsertItem, class:RemoveItem, class:MoveItem, class:ReplaceFile, class:AddFile, class:SplitInclude
 # consumes: libs/utils/src/utils/recipe_factory.py (recipe_text, inline_text, Include), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/polars_types.py
-# consumed_by: libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
+# consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/tests/test_recipe_edit.py, libs/utils/tests/test_recipe_edit_property.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4), .claude/design/recipe_format_spec.md (6.2)
 # @end_deps
 """
@@ -245,12 +245,17 @@ class _Doc:
 _DOCS: "OrderedDict[str, _Doc]" = OrderedDict()
 
 
+# Every file of a recipe is parsed once and kept by its text: a change of a draft session (BP-S12) then parses only the file it
+# changed (the demo recipe has 67 files; 16 was too few and every change parsed every file again, about 1 s per change).
+_DOCS_KEPT = 256
+
+
 def _doc(text: str) -> _Doc:
     doc = _DOCS.get(text)
     if doc is None:
         doc = _Doc(text)
         _DOCS[text] = doc
-        if len(_DOCS) > 16:
+        if len(_DOCS) > _DOCS_KEPT:
             _DOCS.popitem(last=False)
     else:
         _DOCS.move_to_end(text)
@@ -815,23 +820,27 @@ def _resolve(recipe_file: Path, texts: Mapping[Path, str]) -> Any:
 
 
 def _resolve_file(recipe_file: Path, file: Path, texts: Mapping[Path, str], stack: Tuple[Path, ...]) -> Any:
+    # the parsed text of each file is kept (`_doc`); the include values are put in by a copy of the tree, so the kept value
+    # is never changed and only a file whose text changed is parsed again
     text = _read_file(file, texts)
-
-    class Loader(yaml.SafeLoader):
-        pass
-
-    def include(loader: yaml.SafeLoader, node: yaml.Node) -> Any:
-        name = loader.construct_scalar(node)
-        target = _include_target(recipe_file, name)
-        if target in stack or _read_file(target, texts) is None:
-            return Include(name)
-        return _resolve_file(recipe_file, target, texts, stack + (target,))
-
-    Loader.add_constructor("!include", include)
     try:
-        return yaml.load(text or "", Loader=Loader)
-    except yaml.YAMLError as error:
-        raise EditRefused(f"{file.name} does not read as YAML ({_one_line(error)})")
+        value = _doc(text or "").value
+    except EditRefused as refusal:
+        raise EditRefused(f"{file.name} does not read as YAML ({refusal.reason})")
+
+    def put_in(node: Any) -> Any:
+        if isinstance(node, Include):
+            target = _include_target(recipe_file, node.path)
+            if target in stack or _read_file(target, texts) is None:
+                return Include(node.path)
+            return _resolve_file(recipe_file, target, texts, stack + (target,))
+        if isinstance(node, dict):
+            return {k: put_in(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [put_in(v) for v in node]
+        return node
+
+    return put_in(value)
 
 
 def _locate(recipe_file: Path, path: RecipePath, texts: Mapping[Path, str], follow_last: bool) -> Tuple[Path, RecipePath]:

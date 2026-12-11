@@ -90,7 +90,7 @@ What BLUEPRINT needs from HOME's build: reading a source table as HOME reads it 
   recipe/<id>.yaml      the recipe file
   recipe/<id>/...       its included fragments, at the same relative paths as the original
   recipe/<id>.data.yaml the example-data file of the draft (D-1022), paths relative to the session folder
-  data/                 copies of the data files (uploads, or the files of an imported example-data file)
+  recipe/data/          copies of the data files (uploads, or the files of an imported example-data file); paths start at the recipe's folder and the export carries `data/` (D-1148)
   journal/              the edit journal (one line per change) and the earlier texts of the changed files (by SHA-256)
   preview/              the tables the preview stored (trial-folder pattern, section 4); emptied when the session opens
 ```
@@ -384,6 +384,18 @@ Only what is on screen is computed (the place shown and its plot). Errors: only 
 | **total** | **about 330 ms** | |
 
 Reading (MINE): a third of a second per change is light for a change made when a field is committed (Enter, leaving the field, Add, Delete, Apply) and too heavy for every keystroke, so a change is written on commit, never per keystroke. Most of the time is YAML parsing: loading again only the file that changed (the others kept by SHA-256) would remove most of the 192 ms (reasoned, to measure in S12). Not measured: the preview of a join and of a plot (S13 measures them on the demo recipe; proposed budget 1 s, beyond which the preview runs after the change and says "Preview updating"). Not measured: a slow network disk.
+- **Measured in S12 (2026-12-11, the built draft session; `libs/blueprint_arch/tests/debug_cost_per_change.py`; demo recipe imported into a session, 67 files, main file 419 lines; ten edits per series; this laptop while another test suite ran, load about 7, so the numbers are high rather than low):**
+
+| Work of one change | Edit in the main file, median (largest) | Edit in a fragment, median (largest) |
+|---|---|---|
+| compute and check the edit (`change_for`: text edit, re-read, the whole recipe resolved and compared) | 93 ms (126) | 47 ms (49) |
+| write the file and the journal line, forced to disk | 16 ms (17) | 16 ms (18) |
+| read the recipe again with the session's cache (the main file and the changed file parsed) | 97 ms (101) | 100 ms (107) |
+| (for comparison: read the whole recipe again, no cache) | 298 ms (387) | 322 ms (444) |
+| check (build profile) | 7 ms (28) | 7 ms (8) |
+| **total** | **about 210 ms** | **about 170 ms** |
+
+  Found while measuring: the edit check of `utils.recipe_edit` kept only 16 parsed files, so on a recipe of 67 files every change parsed every file again (about 1.2 s per change, measured under a load of about 19). S12 keeps 256 parsed files and puts the includes in by a copy of the kept parse (`_resolve_file`); the full gate of the text edits passes (230 tests). The reading again with the cache parses only the changed file and the main file (`utils.recipe_loader.RecipeReadCache`); the main file (about 100 ms here) is parsed after every change because its value holds the included values. Reading: a change costs about a fifth of a second, written on commit as planned. Not measured: the preview (S13), a slow network disk.
 - **Paths:** the session folder plus the recipe id and fragment paths must fit the path budget (`utils.path_length`, D-1115, D-1117); a new id or an import that does not fit is told before anything is written.
 
 ### 6.2 Export of a recipe for HOME (DECIDED D-1134, D-1142; the user moves it by hand)
@@ -400,7 +412,7 @@ Reading (MINE): a third of a second per change is light for a change made when a
 
 ### 6.3 Import of a recipe (DECIDED D-1105)
 
-The user names a recipe file. BLUEPRINT makes a new session and copies the file and every file it includes (the include walk of `load_recipe`), at the same relative paths, and the example-data file and its data if present (section 4). An include that leaves the recipe's folder (for example a fragment in `assets/ref_data/`) cannot be copied at the same relative path; the user is told which, and chooses "copy it into the draft and change the include line (shown as a change)" or "cancel" (MINE). The check runs at once; a recipe in an old shape gets the check's message with the rewrite tool named (no migration inside BLUEPRINT, no shim).
+The user names a recipe file. BLUEPRINT makes a new session and copies the file and every file it includes (the include walk of `load_recipe`), at the same relative paths, and the example-data file and its data if present (section 4). An include that leaves the recipe's folder (for example a fragment in `assets/ref_data/`) cannot be copied at the same relative path; the user is told which, and chooses "copy it into the draft and change the include line" or "cancel" (MINE). The copy goes to `imported/` and the include line is rewritten in the draft's first state, told in the import notes, and is not a change of the journal: undo would otherwise restore an include the draft cannot read (a path outside its folder, possibly absolute). An outside include whose file is not found is refused at import with one plain sentence (PROVISIONAL), because the line would keep the absolute path of the machine in the draft and in an exported zip (6.4). The check runs at once; a recipe in an old shape gets the check's message with the rewrite tool named (no migration inside BLUEPRINT, no shim).
 
 ### 6.4 Export and import of a session (DECIDED D-1105; form MINE)
 
