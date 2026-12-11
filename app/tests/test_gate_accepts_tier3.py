@@ -14,7 +14,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_gate_accepts_tier3
 """
 import copy
 
-from app.modules.data_analysis_recipe_validator import engine_load_problems, validate_data_analysis_recipe
+from app.shared.gate import engine_load_problems, validate_data_analysis_recipe
 from app.src.bootloader import Bootloader
 from utils.recipe_factory import minimal_plot, minimal_recipe, write_recipe
 

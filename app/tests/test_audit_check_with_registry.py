@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.data_analysis_recipe_validator import _graph_of
+from app.shared.gate import graph_of as _graph_of
 from app.shared.catalogues import checker_catalogs
 from app.modules.session_manager import extract_primary_keys
 from utils import join_keys, key_drop

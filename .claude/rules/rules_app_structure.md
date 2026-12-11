@@ -53,7 +53,8 @@ app/
 │   ├── sidebar_validator.py    # SidebarValidator — startup check of the slot registry.
 │   ├── app_features_validator.py # AppFeaturesValidator — startup check of the flags.
 │   ├── data_analysis_recipe_info.py # info_lines() — renders a data analysis recipe's info: block.
-│   ├── data_analysis_recipe_validator.py # validate_data_analysis_recipe[_data]() — headless checks.
+│   ├── data_analysis_recipe_validator.py # What HOME says around the gate and what an upload needs: the sentences for a recipe whose data is not usable (DataStatus), the contact, the read of an uploaded file (no Shiny).
+│   ├── home_data_check.py      # HOME's reader of the tables for the check of the data (HomeTableReader over DataOrchestrator): check_data_analysis_recipe_data, validate_data_analysis_recipe_data, data_paths_of (BP-S9, no Shiny).
 │   ├── data_import_check.py    # Data Import: a file is accepted iff the ingestion reads it; all files or none; writes where the orchestrator reads (no Shiny).
 │   ├── t3_audit_engine.py      # Pure helpers for T3 (filter/drop application). No Shiny.
 │   ├── audit_add.py            # The audit entry, one place at a time: "Confirm and add", the pending places, the coverage of a decision (no Shiny).
@@ -71,6 +72,7 @@ app/
 │   ├── build.py                # The read of a source table (BP-S8a): read_table (the ingestion, the full read check, the completion of the ids), read_plain, id_report,
 │   │                           # duplicate_ids_of; the caller hands in the file and its shown name (SourceFile) and a locate for the other tables; ReadMemo.
 │   ├── engines.py              # The choice of the engine: REGISTRY, data_entry, plot_entry, PlotEngines (D-0219, D-0247).
+│   ├── gate.py                 # HOME's gate, shared with BLUEPRINT (BP-S9, D-1137): the verdict on a recipe (validate_data_analysis_recipe, checker_problems, checker_advices, engine_load_problems) and the check of its data (check_data through a TableReader). HOME's rule of the stored names (name_check) and HOME's reader of the tables are handed in: app/shared imports nothing of app.modules.
 │   ├── failure_kind.py         # failure_kind(), RECIPE_FAULT_TYPES: a fault of the recipe or its data, or of the machine.
 │   └── notices.py              # make_notifier() and the result lines of the panels (result_id, Scope, scope_change, combine).
 │
@@ -193,6 +195,7 @@ def define_server(input, output, session, *,
 | Tier 1/Tier 2 assembly / Parquet materialization / cache keys | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
 | The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels, the read of a source table (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
 | Which file a table is read from in HOME (the session copies, the name the user knows) | `app/modules/orchestrator.py` (`locate_dataset_file`, `_source_file`); the read itself is `app/shared/build.py` |
+| The verdict on a recipe (HOME's gate) and the check of its data, shared by HOME and BLUEPRINT | `app/shared/gate.py`; HOME's reader of the tables: `app/modules/home_data_check.py`; HOME's sentences about it and the contact: `app/modules/data_analysis_recipe_validator.py` |
 | Visual plot composition / predicate pushdown ops | `libs/viz_factory/` |
 | Data wrangling actions | `libs/transformer/` |
 

@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes, validate_data_analysis_recipe
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
+from app.shared.gate import validate_data_analysis_recipe
 from app.src.bootloader import Bootloader
 from app.tests.tiny_recipe import tiny_recipe, write_tiny
 
@@ -144,7 +145,7 @@ def test_data_analysis_recipe_without_analysis_groups_is_a_problem_not_a_crash(t
 
 def test_the_checker_must_have_looked_at_the_actions_and_the_plot_components(tmp_path, monkeypatch):
     """A recipe is never accepted on a partial check: without the registries the validation fails and says so."""
-    from app.modules import data_analysis_recipe_validator as module
+    from app.shared import gate as module
     monkeypatch.setattr(module, "checker_catalogs", lambda: {})
     problems = validate_data_analysis_recipe(write_tiny(tmp_path))
     assert len(problems) == 1 and "did not cover" in problems[0].problem and "actions" in problems[0].problem
@@ -230,7 +231,7 @@ def test_a_plot_id_in_two_groups_gives_the_plain_p07_line_and_no_internal_fault(
 
 
 def test_the_blueprint_validate_report_shows_the_p07_line(tmp_path):
-    from app.modules.data_analysis_recipe_validator import checker_problems
+    from app.shared.gate import checker_problems
     recipe = tiny_recipe()
     _plot_twice(recipe)
     path = write_tiny(tmp_path, recipe)

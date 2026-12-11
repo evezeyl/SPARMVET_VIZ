@@ -23,7 +23,7 @@ import yaml
 
 from app.handlers import blueprint_handlers
 from app.modules.blueprint_plot_view import MAPPING_NODE, plot_view
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.test_blueprint_failed_load import Harness, Val, _closure
 from utils.recipe_factory import Include, minimal_plot, minimal_recipe, minimal_schema, write_fragment, write_recipe
 

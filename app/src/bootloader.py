@@ -1,6 +1,6 @@
 # @deps
 # provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
-# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.modules.data_analysis_recipe_validator (validate_data_analysis_recipe, check_data_analysis_recipe_data, data_paths_of, checker_advices, read_data_analysis_recipe_header, resolve_contact — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
+# consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
 # @end_deps
@@ -27,17 +27,10 @@ from pathlib import Path
 from typing import Dict, Any
 
 from app.modules.deployment_error import DeploymentError, exit_if_errors
-from app.modules.data_analysis_recipe_validator import (
-    read_data_analysis_recipe_header,
-    resolve_contact,
-    checker_advices,
-    validate_data_analysis_recipe,
-    check_data_analysis_recipe_data,
-    data_paths_of,
-    DataStatus,
-    find_data_analysis_recipes,
-    data_status_of,
-)
+from app.modules.data_analysis_recipe_validator import read_data_analysis_recipe_header, resolve_contact, DataStatus, find_data_analysis_recipes, data_status_of
+from app.shared.gate import checker_advices, validate_data_analysis_recipe
+from app.modules.name_budget import name_problem
+from app.modules.home_data_check import check_data_analysis_recipe_data, data_paths_of
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE, files_signature
 from utils.path_expansion import expand_deployment_paths
 from utils import location_overrides
@@ -583,7 +576,7 @@ class Bootloader:
 
         Only this check decides whether a recipe is listed (D1, D-0698); it is the same function BLUEPRINT's Validate action runs (VALIDATE-UI-1).
         The data is checked apart, when the user chooses the recipe (`data_status`): a recipe whose data is not there is still listed. Advices never reject a recipe."""
-        problems = validate_data_analysis_recipe(path, home_gate=True)   # S11 (D-0773) is HOME's rule only
+        problems = validate_data_analysis_recipe(path, home_gate=True, name_check=name_problem)   # S11 (D-0773) is HOME's rule only
         if problems:
             return problems, [], self._contact_of(path)
         try:

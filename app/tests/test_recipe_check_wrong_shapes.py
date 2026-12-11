@@ -15,7 +15,7 @@ import random
 
 import pytest
 
-from app.modules.data_analysis_recipe_validator import _graph_of
+from app.shared.gate import graph_of as _graph_of
 from app.shared.catalogues import checker_catalogs
 from utils.recipe_check import check_recipe
 from utils.recipe_loader import load_recipe

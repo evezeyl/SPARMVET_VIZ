@@ -17,8 +17,9 @@ import copy
 
 import pytest
 
-from app.modules import data_analysis_recipe_validator as validator
-from app.modules.data_analysis_recipe_validator import REQUIRED_COVERAGE, checker_problems, uploaded_recipe_report
+from app.shared import gate as validator      # the gate: the graph of the checker moved to app/shared/gate.py (BP-S9)
+from app.modules.data_analysis_recipe_validator import uploaded_recipe_report
+from app.shared.gate import REQUIRED_COVERAGE, checker_problems
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 
 JOIN_STEP = {"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}
@@ -60,7 +61,7 @@ def test_the_upload_check_runs_the_column_checks_too():
 def test_a_recipe_checked_without_the_columns_is_not_accepted(monkeypatch, tmp_path):
     assert "columns" in REQUIRED_COVERAGE
     path = write_recipe(tmp_path / "r.yaml", two_tables(shared_column=False))
-    monkeypatch.setattr(validator, "_graph_of", lambda raw: None)
+    monkeypatch.setattr(validator, "graph_of", lambda raw: None)
     missing = [p for p in checker_problems(path) if "did not cover" in p.problem]
     assert missing and "columns" in missing[0].problem
 
@@ -74,10 +75,10 @@ def test_a_recipe_checked_without_the_columns_is_not_accepted(monkeypatch, tmp_p
 def test_a_recipe_the_graph_refuses_still_carries_an_error_of_the_checker_and_the_check_does_not_crash(tmp_path, name, change, code):
     raw = two_tables(shared_column=False)
     change(raw)
-    assert validator._graph_of(copy.deepcopy(raw)) is None, f"{name}: the graph was expected to refuse it"
+    assert validator.graph_of(copy.deepcopy(raw)) is None, f"{name}: the graph was expected to refuse it"
     problems = checker_problems(write_recipe(tmp_path / "r.yaml", raw))
     assert code in codes(problems), f"{name}: the checker says nothing, so the recipe would pass without the graph"
 
 
 def test_a_file_that_is_not_a_recipe_gives_no_graph():
-    assert validator._graph_of(None) is None and validator._graph_of(["a"]) is None
+    assert validator.graph_of(None) is None and validator.graph_of(["a"]) is None

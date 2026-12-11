@@ -25,7 +25,7 @@ from playwright.sync_api import Page, expect
 from shiny import reactive
 
 from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.modules.session_manager import make_audit_step
 from app.modules.t3_audit_engine import dialog_rows_signature, stored_table_identity, value_choices
 from app.tests.audit_nodes import audited_lf

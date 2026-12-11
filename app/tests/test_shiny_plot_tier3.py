@@ -47,7 +47,7 @@ import yaml
 from PIL import Image
 from playwright.sync_api import Page, expect
 
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.browser_view import in_audit_mode, set_compare, set_mode, set_view, show_plot, wait_preview_rows
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _wait_shiny

@@ -76593,7 +76593,7 @@
 											"top": 706.5,
 											"width": 671.34423828125,
 											"height": 13,
-											"text": "{status=\"implemented\", code=\"app/modules/data_analysis_recipe_validator.py:validate_data_analysis_recipe_data\"}",
+											"text": "{status=\"implemented\", code=\"app/modules/home_data_check.py:validate_data_analysis_recipe_data\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -83232,7 +83232,7 @@
 							"_id": "AAAAAAGhuk/hhdLdfPM=",
 							"name": "code",
 							"kind": "string",
-							"value": "app/modules/data_analysis_recipe_validator.py:validate_data_analysis_recipe_data"
+							"value": "app/modules/home_data_check.py:validate_data_analysis_recipe_data"
 						}
 					]
 				},

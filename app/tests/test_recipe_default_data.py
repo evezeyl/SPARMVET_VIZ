@@ -15,7 +15,8 @@ import polars as pl
 from polars.testing import assert_frame_equal
 import pytest
 
-from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes, validate_data_analysis_recipe_data
+from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes
+from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from utils.table_keys import load_data_analysis_recipe
 from ingestion.ingestor import ingest_file

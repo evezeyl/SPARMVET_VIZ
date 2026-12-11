@@ -25,7 +25,7 @@ import polars as pl
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
-from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
+from app.modules.home_data_check import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from utils.errors import DataAnalysisRecipeError
 from utils.id_completion import report_lines

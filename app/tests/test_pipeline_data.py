@@ -39,7 +39,8 @@ from app.modules import pipeline_data as pd
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.data_analysis_recipe_validator import check_data_analysis_recipe_data, data_status_of
+from app.modules.data_analysis_recipe_validator import data_status_of
+from app.modules.home_data_check import check_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.session_data import DATA_FOLDER, session_intake
 from app.modules.session_manager import SessionManager, data_source_of, files_now
