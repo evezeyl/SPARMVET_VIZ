@@ -17,7 +17,7 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths
 # consumed_by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
-# consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py)
+# consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps
 
@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.modules.app_root import app_folder
-from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
 from utils import path_length
 from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
 

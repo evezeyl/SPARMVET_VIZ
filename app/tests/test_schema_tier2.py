@@ -21,7 +21,8 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache, tier1_material, tier2_key, tier2_steps
 from app.shared.gate import validate_data_analysis_recipe
 from app.tests.listed_data import list_data
-from app.modules.orchestrator import TIER2_KEY_META, DataOrchestrator, tier2_path_for
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER2_KEY_META, tier2_path_for
 from app.modules.view_badge import has_tier2_steps
 from utils.config_loader import ConfigManager
 from utils.hashing import get_parquet_metadata_hash

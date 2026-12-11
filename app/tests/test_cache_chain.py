@@ -17,7 +17,8 @@ from pathlib import Path
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.orchestrator import TIER1_KEY_META, DataOrchestrator
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER1_KEY_META
 from utils.hashing import get_parquet_metadata_hash
 
 OLD_MTIME_NS = 1_000_000_000 * 10**9  # an old, fixed time (year 2001)

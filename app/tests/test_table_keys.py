@@ -39,7 +39,8 @@ from utils.table_keys import (
     data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe, table_definition_for_key, table_key_parts, tier1_key,
     tier2_key,
 )
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from app.modules.session_manager import SessionManager
 from utils.config_loader import ConfigManager
 from utils.errors import IngestionError
@@ -575,7 +576,7 @@ def stores_during(staged: Staged, action):
         stored.append(Path(str(path)).name)
         return real(lf, path, *args, **kwargs)
 
-    with mock.patch("app.modules.orchestrator.write_anchor", side_effect=counting):
+    with mock.patch("app.shared.build.write_anchor", side_effect=counting):
         action()
     return sorted(stored)
 

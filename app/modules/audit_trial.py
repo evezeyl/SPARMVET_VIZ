@@ -46,7 +46,7 @@ Consumed by: app/tests/test_audit_trial.py (the next slice wires it into app/han
 
 # @deps
 # provides: class:PlaceTrial, class:TrialResult, class:PlaceEffect, class:ReachItem, class:TrialRefused, function:clean_trials, function:new_token, function:with_applied_at, constant:TRIAL_FOLDER, constant:TRIAL_REASON, constant:TABLE_CHANGED, constant:NO_ROW_CHANGED
-# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/modules/orchestrator.py (TIER1_KEY_META, TIER2_KEY_META, tier2_path_for), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
+# consumes: app/modules/app_root.py (FOLDERS), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS), app/modules/audit_run.py (AuditRun, row_count, same_table), app/modules/audit_places.py (audit_copy_for, nodes_signature, place_words), app/shared/build.py (TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for), app/modules/orchestrator.py (DataOrchestrator), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, loaded_from_resolved), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/tests/test_audit_trial.py
 # doc: .claude/knowledge/decision_ledger.md (D-0302, D-0630, D-0656, D-0662, D-0669, D-0671), .claude/design/home_audit_what_is_true_now.md, .claude/rules/rules_data_engine.md
 # @end_deps
@@ -65,7 +65,8 @@ from app.modules.audit_run import AuditRun, compare_shapes, removed_ids, same_ta
 from app.modules.audit_view import AUDIT_ERRORS, PlaceAudit
 from utils.table_keys import load_data_analysis_recipe, loaded_from_resolved
 from utils.timestamps import now_iso
-from app.modules.orchestrator import TIER1_KEY_META, TIER2_KEY_META, DataOrchestrator, tier1_path_for, tier2_path_for
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from utils.plan_book import PlanBook

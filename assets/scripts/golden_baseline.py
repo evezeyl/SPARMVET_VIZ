@@ -75,7 +75,8 @@ def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots:
     """The record of one recipe: T1 and T2 per collection, and the table of every plot. The data files are those the example-data file of the recipe lists
     (W5: a recipe names no data file, D-0967, D-1022), relative to `data_base` (the project root for the shipped recipes)."""
     from utils.table_keys import clear_data_analysis_recipe_cache
-    from app.modules.orchestrator import DataOrchestrator, tier1_path_for
+    from app.modules.orchestrator import DataOrchestrator
+    from app.shared.build import tier1_path_for
     from utils.config_loader import ConfigManager
     from app.shared.engines import PlotEngines
 

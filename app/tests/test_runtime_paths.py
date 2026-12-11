@@ -20,7 +20,7 @@ import yaml
 
 from app.modules import recipe_copy, session_data, session_register
 from app.modules.app_root import APP_ROOT_NAME, FOLDERS, app_folder
-from app.modules.orchestrator import tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
 from app.modules.session_manager import INTAKE_TOKEN_HEX
 from utils import path_length
 from utils.recipe_loader import load_recipe

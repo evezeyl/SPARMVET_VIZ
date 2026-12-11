@@ -134,7 +134,7 @@ def stores_during(action) -> list:
         written.append(Path(str(path)).name)
         return real(lf, path, *args, **kwargs)
 
-    with mock.patch("app.modules.orchestrator.write_anchor", side_effect=counting):
+    with mock.patch("app.shared.build.write_anchor", side_effect=counting):
         action()
     return sorted(written)
 

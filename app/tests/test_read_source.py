@@ -1,6 +1,6 @@
 """The Source reader: one source table of a recipe as the ingestion reads it, before any tier-1 step (D-0310, HOME design: Source).
 
-`DataOrchestrator.read_source` is lazy, writes nothing, touches no key, and is the SAME read the tier-1 build uses (`_read_source`).
+`DataOrchestrator.read_source` is lazy, writes nothing, touches no key, and is the SAME read the tier-1 build uses (`app.shared.build.read_plain`, under `read_table` and `ingredient_parts`).
 `utils.recipe_graph.source_tables_of_plot` lists the source tables that feed a plot, from the recipe graph.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_read_source.py -q

@@ -1,7 +1,7 @@
 """The plan of every place of a recipe is composed by the build's own code, equals the real run, and reaches every gate of a key drop (LBFB step 0b, D-0325).
 
 D-0325: the places where a column exists are found by asking the engine for the plan of every place (names and types). `app/modules/plan_composer.py` does it with the
-functions the build calls (`orchestrator.ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`), reading `collect_schema()` after each step and
+functions the build calls (`app.shared.build.ingredient_parts`, `join_parts`, `tier2_parts`; `orchestrator.tier3_parts`, `tier3_frames`), reading `collect_schema()` after each step and
 building nothing. D-0351: each reading is checked against the engine's plan, the plan stays the authority. D-0358: a key drop is refused by place. D-0195: no silent failure.
 
 What is proved:
@@ -38,7 +38,8 @@ from app.modules import plan_composer
 from app.modules.audit_run import AuditRunError, run_audit
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe, loaded_from_resolved
 from app.modules.opening_build import plan_places
-from app.modules.orchestrator import DataOrchestrator, tier2_parts
+from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts
 from app.modules.plan_composer import compose_candidate_plan_book, compose_plan_book
 from app.tests.test_audit_run import World
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, Tier3World
@@ -94,18 +95,18 @@ def failures_of(book, graph):
 def real_schema_after(orch, recipe_id, loaded, graph, nid, k, tmp_path):
     """The columns of the table after k steps of the node, from a REAL run: the real data, the prefix of the steps run and collected."""
     raw, node = loaded.raw, graph.node(nid)
-    schemas = orch._schemas_of(raw)
+    schemas = schemas_of(raw)
     if node.kind == "DS":
-        lf, _, _ = orch.ingredient_parts(node.name, schemas[node.name], recipe_id, raw)
+        lf, _, _ = ingredient_parts(node.name, schemas[node.name], raw, orch.locator(recipe_id), orch.read_memo)
         return pairs(lf.collect().schema)
     if node.kind == "T1" and node.collection_kind == "schema":
-        lf, engine, rules = orch.ingredient_parts(node.name, schemas[node.name], recipe_id, raw)
+        lf, engine, rules = ingredient_parts(node.name, schemas[node.name], raw, orch.locator(recipe_id), orch.read_memo)
         return pairs(engine.wrangler().run(lf, copy.deepcopy(rules[:k])).collect().schema)
     if node.kind == "T1":
         spec = raw["joins"][node.name]
         ids = [i.get("dataset_id") if isinstance(i, dict) else i for i in spec["ingredients"]]
         frames = {ds: orch.prepare_ingredient(ds, schemas[ds], recipe_id, raw) for ds in ids}
-        parts = orch.join_parts(recipe_id, raw, node.name, spec, frames, schemas)
+        parts = join_parts(recipe_id, raw, node.name, spec, frames, schemas)
         if k == 0:
             return pairs(frames[ids[0]].collect().schema)
         return pairs(parts.new_assembler().assemble(copy.deepcopy(parts.steps[:k])).collect().schema)
@@ -260,12 +261,11 @@ def test_the_composer_never_raises_for_a_recipe_that_cannot_be_planned_and_an_un
 def test_the_composer_stores_nothing_and_reads_each_source_once(tmp_path):
     w = World(tmp_path)
     loaded = load_data_analysis_recipe(w.recipes / "staged.yaml")
-    real = DataOrchestrator.ingredient_parts
-    with mock.patch("app.modules.orchestrator.write_anchor", side_effect=AssertionError("the plan stores nothing")), \
+    with mock.patch("app.shared.build.write_anchor", side_effect=AssertionError("the plan stores nothing")), \
             mock.patch("app.modules.orchestrator.read_anchor_if_key", side_effect=AssertionError("the plan reads no stored table")), \
-            mock.patch.object(DataOrchestrator, "ingredient_parts", autospec=True, side_effect=real) as read:
+            mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
         compose_plan_book(w.orch, "staged", loaded)
-    assert sorted(call.args[1] for call in read.call_args_list) == ["A", "B", "X"], "each source once"
+    assert sorted(call.args[0] for call in read.call_args_list) == ["A", "B", "X"], "each source once"
     assert list(w.anchors.iterdir()) == []
 
 
@@ -551,12 +551,11 @@ def test_the_reuse_reads_only_the_source_the_place_needs(tmp_path):
     original = load_data_analysis_recipe(w.recipes / "staged.yaml")
     base = plan_composer.compose(w.orch, "staged", original)
     audit = start_audit(original.raw, "1a2b3c4d")
-    real = DataOrchestrator.ingredient_parts
 
     def reads(place, column, **kwargs):
-        with mock.patch.object(DataOrchestrator, "ingredient_parts", autospec=True, side_effect=real) as read:
+        with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
             compose_candidate_plan_book(w.orch, "staged", original, audit, place, drop_step(column), base.book, **kwargs)
-        return sorted(call.args[1] for call in read.call_args_list)
+        return sorted(call.args[0] for call in read.call_args_list)
     assert reads("T2:J", "group_b", base=base) == [], "a tier 2: no source is read again"
     assert reads("T1:A", "group", base=base) == ["A"], "a tier 1 of a source: that source only"
     assert reads("T1:A", "group") == ["A", "B", "X"], "without the base everything is read again"
@@ -597,10 +596,9 @@ def test_a_base_whose_place_has_the_same_steps_but_another_definition_is_not_tak
     other_base = plan_composer.compose(w.orch, "staged", SimpleNamespace(raw=other, is_audit_copy=False))
     own = plan_composer.compose(w.orch, "staged", original)
     audit = start_audit(original.raw, "1a2b3c4d")
-    real = DataOrchestrator.ingredient_parts
-    with mock.patch.object(DataOrchestrator, "ingredient_parts", autospec=True, side_effect=real) as read:
+    with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
         compose_candidate_plan_book(w.orch, "staged", original, audit, "T1:B", drop_step("group_b"), own.book, base=other_base)
-    assert sorted(call.args[1] for call in read.call_args_list) == ["A", "B"], "B because the step is written there, A because the base holds another A"
+    assert sorted(call.args[0] for call in read.call_args_list) == ["A", "B"], "B because the step is written there, A because the base holds another A"
 
 
 def test_a_base_composed_for_another_recipe_id_is_not_reused(tmp_path):
@@ -609,10 +607,9 @@ def test_a_base_composed_for_another_recipe_id_is_not_reused(tmp_path):
     elsewhere = plan_composer.compose(w.orch, "another_id", original)
     audit = start_audit(original.raw, "1a2b3c4d")
     own = plan_composer.compose(w.orch, "staged", original)
-    real = DataOrchestrator.ingredient_parts
-    with mock.patch.object(DataOrchestrator, "ingredient_parts", autospec=True, side_effect=real) as read:
+    with mock.patch.object(plan_composer, "ingredient_parts", side_effect=ingredient_parts) as read:
         compose_candidate_plan_book(w.orch, "staged", original, audit, "T2:J", drop_step("group_b"), own.book, base=elsewhere)
-    assert sorted(call.args[1] for call in read.call_args_list) == ["A", "B", "X"], "the data of a recipe is located by its id: nothing is taken from another id"
+    assert sorted(call.args[0] for call in read.call_args_list) == ["A", "B", "X"], "the data of a recipe is located by its id: nothing is taken from another id"
 
 
 def test_a_join_with_several_ingredients_and_no_step_has_no_plan_and_says_what_the_build_says(tmp_path):

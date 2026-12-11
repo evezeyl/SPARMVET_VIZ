@@ -10,7 +10,7 @@ returns the ids as warnings, never as a problem.
 PROVISIONAL (D-0613): the form of the block, the marker as a yes/no column, the Source view without the added lines.
 
 # @deps
-# consumes: app/modules/orchestrator.py (id_report, _read_source, read_source), app/shared/build.py (read_table: the read the orchestrator calls), app/modules/data_analysis_recipe_validator.py (check_data_analysis_recipe_data), libs/utils/src/utils/id_completion.py, libs/utils/src/utils/table_keys.py
+# consumes: app/modules/orchestrator.py (id_report, locator, read_source), app/shared/build.py (read_table: the read the build calls), app/modules/data_analysis_recipe_validator.py (check_data_analysis_recipe_data), libs/utils/src/utils/id_completion.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
 
@@ -27,6 +27,7 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.home_data_check import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
+from app.shared.build import read_table
 from utils.errors import DataAnalysisRecipeError
 from utils.id_completion import report_lines
 from utils.recipe_factory import minimal_recipe, minimal_schema, write_recipe
@@ -48,6 +49,13 @@ def _fresh_cache():
 def quiet(function, *args, **kwargs):
     with contextlib.redirect_stdout(io.StringIO()):
         return function(*args, **kwargs)
+
+
+def home_read(orchestrator, name, schema, recipe_id, recipe):
+    """A source table as HOME's build reads it (`app.shared.build.read_table`, with the files of this view: `DataOrchestrator.locator`), the ids completed when
+    `recipe` is handed in: the read under `ingredient_parts` and `prepare_ingredient`."""
+    locate = orchestrator.locator(recipe_id)
+    return read_table(locate(name, schema), name, schema, recipe, locate, orchestrator.read_memo)
 
 
 def demo():
@@ -86,7 +94,7 @@ def test_the_table_the_build_reads_has_4_more_lines_marked_and_empty_except_the_
     orchestrator, raw = demo()
     schema = raw["data_schemas"]["ResFinder"]
     plain = quiet(orchestrator._read_plain, "ResFinder", schema, DEMO)[0].collect()
-    done = quiet(orchestrator._read_source, "ResFinder", schema, DEMO, raw)[0].collect()
+    done = quiet(home_read, orchestrator, "ResFinder", schema, DEMO, raw).collect()
     assert done.height == plain.height + 4 and done.columns == plain.columns + [MARKER]
     assert done.head(plain.height).drop(MARKER).equals(plain), "the own lines are unchanged and keep their order"
     added = done.filter(pl.col(MARKER))
@@ -99,13 +107,13 @@ def test_a_table_that_is_complete_gets_the_marker_column_all_false_and_no_line()
     orchestrator, raw = demo()
     schema = raw["data_schemas"]["Quast"]
     plain = quiet(orchestrator._read_plain, "Quast", schema, DEMO)[0].collect()
-    done = quiet(orchestrator._read_source, "Quast", schema, DEMO, raw)[0].collect()
+    done = quiet(home_read, orchestrator, "Quast", schema, DEMO, raw).collect()
     assert done.height == plain.height and done["Quast_not_in_original_data"].to_list() == [False] * plain.height
 
 
 def test_the_metadata_table_is_completed_with_its_own_marker_and_here_nothing_is_added():
     orchestrator, raw = demo()
-    done = quiet(orchestrator._read_source, "metadata_schema", raw["metadata_schema"], DEMO, raw)[0].collect()
+    done = quiet(home_read, orchestrator, "metadata_schema", raw["metadata_schema"], DEMO, raw).collect()
     assert "metadata_schema_not_in_original_data" in done.columns and done["metadata_schema_not_in_original_data"].sum() == 0
 
 
@@ -113,7 +121,7 @@ def test_a_look_up_table_is_read_as_it_is():
     orchestrator, raw = demo()
     schema = raw["additional_datasets_schemas"]["APEC_STEC_virulence_genes"]
     plain = quiet(orchestrator._read_plain, "APEC_STEC_virulence_genes", schema, DEMO)[0].collect()
-    done = quiet(orchestrator._read_source, "APEC_STEC_virulence_genes", schema, DEMO, raw)[0].collect()
+    done = quiet(home_read, orchestrator, "APEC_STEC_virulence_genes", schema, DEMO, raw).collect()
     assert done.equals(plain)
 
 
@@ -287,7 +295,7 @@ def world(tmp_path, tables, metadata=None, additional=None, blocks=True):
 
 def table_of(orchestrator, recipe, name):
     schema = recipe["metadata_schema"] if name == "metadata_schema" else recipe["data_schemas"][name]
-    return quiet(orchestrator._read_source, name, schema, "w", recipe)[0].collect()
+    return quiet(home_read, orchestrator, name, schema, "w", recipe).collect()
 
 
 def test_both_ways_the_metadata_gets_the_ids_of_the_data_and_the_data_get_the_ids_of_the_metadata(tmp_path):
@@ -318,7 +326,7 @@ def test_a_line_with_no_usable_id_stays_is_listed_and_is_given_to_no_other_table
 
 def test_a_look_up_table_with_ids_is_not_completed_and_does_not_widen_the_union(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, metadata=["s1"], additional=["zz1", "zz2"])
-    done = quiet(orchestrator._read_source, "L", recipe["additional_datasets_schemas"]["L"], "w", recipe)[0].collect()
+    done = quiet(home_read, orchestrator, "L", recipe["additional_datasets_schemas"]["L"], "w", recipe).collect()
     assert done["sample_id"].to_list() == ["zz1", "zz2"] and not [c for c in done.columns if c.endswith("not_in_original_data")]
     assert quiet(orchestrator.id_report, "w", recipe).union_count == 1
 
@@ -337,13 +345,13 @@ def test_a_recipe_with_no_entity_id_is_read_as_before_and_has_no_report(tmp_path
     write_recipe(tmp_path / "w.yaml", recipe, data={"T": "t.tsv"})
     orchestrator = DataOrchestrator(tmp_path, example_base=data)
     assert quiet(orchestrator.id_report, "w", recipe) is None
-    assert quiet(orchestrator._read_source, "T", recipe["data_schemas"]["T"], "w", recipe)[0].collect().columns == ["x"]
+    assert quiet(home_read, orchestrator, "T", recipe["data_schemas"]["T"], "w", recipe).collect().columns == ["x"]
 
 
 def test_a_table_with_an_entity_id_and_no_block_is_not_read_by_the_engine(tmp_path):
     orchestrator, recipe = world(tmp_path, {"A": ["s1"]}, blocks=False)
     with pytest.raises(DataAnalysisRecipeError) as error:
-        quiet(orchestrator._read_source, "A", recipe["data_schemas"]["A"], "w", recipe)
+        quiet(home_read, orchestrator, "A", recipe["data_schemas"]["A"], "w", recipe)
     assert "completion" in str(error.value) and "'A'" in str(error.value)
 
 
@@ -351,7 +359,7 @@ def test_a_table_that_cannot_be_read_stops_the_completion_of_the_others_and_name
     orchestrator, recipe = world(tmp_path, {"A": ["s1"], "B": ["s2"]})
     (tmp_path / "data" / "B.tsv").unlink()
     with pytest.raises(Exception, match=r"The ids of the table 'B' could not be read, so the ids of the tables cannot be made equal") as error:
-        quiet(orchestrator._read_source, "A", recipe["data_schemas"]["A"], "w", recipe)
+        quiet(home_read, orchestrator, "A", recipe["data_schemas"]["A"], "w", recipe)
     assert "'B'" in str(error.value) and "ids" in str(error.value)
 
 
