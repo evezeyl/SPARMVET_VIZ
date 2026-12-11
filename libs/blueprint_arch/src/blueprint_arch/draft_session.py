@@ -1,0 +1,606 @@
+"""BLUEPRINT's draft sessions (slice S12, D-1144, D-1142): the folder of a session, its store, its journal, undo and redo, and
+the verbs on sessions (new recipe, import recipe, rename, restore, delete, export and import of a session). Headless (no Shiny);
+BLUEPRINT only: HOME does not read these folders and its sessions are HOME's own.
+
+What a user of BLUEPRINT needs: a recipe is built in a session; every change is written into the session at once (D-1144), so a
+crash loses nothing and the session can be closed and opened again where it was left, undo included. The file a recipe was
+imported from is never written (D-0495, D-0847): the session holds its own copy.
+
+The folder of a session (design of BLUEPRINT round 2, 1.3; the root is handed in by the caller, `<app folder>/blueprint`, D-1144):
+
+    sessions/<session id>/
+      session.yaml               the card: id, name, created, recipe id, where the recipe was imported from, the formats
+      recipe/<id>.yaml           the recipe file
+      recipe/<included files>    its fragments, at the same paths relative to the recipe as in the original
+      recipe/<id>.data.yaml      the example-data file of the draft (D-1022), its paths start at the recipe's folder (D-1148)
+      recipe/data/               the copies of the data files it lists
+      journal/                   the edit journal of `utils.recipe_edit.Journal` (one line per change, the texts before and after)
+      preview/                   the tables the preview stores (slice S13); emptied when the session opens
+
+The one store is the text of the recipe files (D-1139): the recipe as a dictionary and the problems of reading it are derived
+from the text after each change (`DraftSession.recipe`). Only the files whose bytes changed are parsed again: the session keeps a
+`utils.recipe_loader.RecipeReadCache` (the main file is parsed every time; an included file only when it or a file it includes
+changed). Edits, their check and the journal are `utils.recipe_edit` (BP-S10): this module adds no second journal.
+
+PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): the session id form, the card's keys, the folder
+`recipe/data/` for the data copies, the folder `imported/` for an include that left the recipe's folder, every sentence.
+
+# @deps
+# provides: class:DraftStore, class:DraftSession, class:SessionRefused, class:OutsideIncludes, class:SessionEntry, class:ImportResult, constant:SESSION_FORMAT
+# consumes: libs/utils/src/utils/recipe_edit.py (change_for, include_places, Journal, SetValue, EditRefused), libs/utils/src/utils/recipe_loader.py (load_recipe, RecipeReadCache), libs/utils/src/utils/recipe_factory.py (recipe_text, Include), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM, spec), libs/utils/src/utils/path_length.py (path_problem), libs/utils/src/utils/config_loader.py (project_root_of), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/timestamps.py, libs/blueprint_arch/src/blueprint_arch/new_recipe.py
+# consumed_by: libs/blueprint_arch/tests/test_draft_session.py, libs/blueprint_arch/tests/debug_cost_per_change.py
+# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3, 1.4, 6.1, 6.3, 6.4; slice S12)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import stat
+import zipfile
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
+import yaml
+
+from blueprint_arch.new_recipe import new_recipe_draft
+from utils.config_loader import project_root_of
+from utils.durable_io import fsync_dir, fsync_file
+from utils.example_data import example_data_file_of, example_data_text, read_example_data
+from utils.path_length import path_problem
+from utils.recipe_check import RECIPE_ID_FORM, spec
+from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
+from utils.recipe_factory import Include, recipe_text
+from utils.recipe_loader import RecipeReadCache, load_recipe
+from utils.timestamps import now_iso
+
+SESSION_FORMAT = 1
+CARD = "session.yaml"
+RECIPE_DIR = "recipe"
+JOURNAL_DIR = "journal"
+PREVIEW_DIR = "preview"
+DATA_DIR = "data"                 # inside recipe/: the example-data file names `data/<file>` (D-1148)
+OUTSIDE_DIR = "imported"          # inside recipe/: a file the original included from outside its folder
+_SESSION_ID = re.compile(r"^s_\d{8}T\d{6}_[0-9a-f]{6}$")
+_TOP = (CARD, RECIPE_DIR, JOURNAL_DIR)    # what a session file (zip) may hold
+
+
+class SessionRefused(Exception):
+    """The verb was not done; `reason` says why in plain words, and nothing was written."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class OutsideIncludes(SessionRefused):
+    """The recipe includes files outside its own folder, which cannot be copied at the same relative place. `files` lists them
+    (the include as written and where the recipe reads it). Import again with `copy_outside=True`, or cancel."""
+
+    def __init__(self, files: Tuple[Tuple[str, str], ...]) -> None:
+        self.files = files
+        listed = "; ".join(f"{name} (read at {where})" for name, where in files)
+        super().__init__(f"The recipe includes {len(files)} file(s) outside its own folder: {listed}. They cannot be copied at the same place. "
+                         "Import again and choose to copy them into the draft (each include line then reads the copy), or cancel. Nothing was written.")
+
+
+@dataclass(frozen=True)
+class SessionEntry:
+    """One session as listed: its id, name, recipe id, when it was made and last changed; `problem` when it cannot be opened."""
+    id: str
+    name: str
+    recipe_id: str
+    created: str
+    last_change: str
+    problem: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    """A session made by an import, and what the user must be told (each in plain words)."""
+    session: "DraftSession"
+    notes: Tuple[str, ...] = ()
+
+
+# -- small helpers
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Write a file whole: a temporary file in the same folder, flushed, then renamed over the old one."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp-{os.getpid()}")
+    tmp.write_bytes(data)
+    fsync_file(tmp)
+    os.replace(tmp, path)
+    fsync_dir(path.parent)
+
+
+def _card_text(card: dict) -> bytes:
+    head = "# The card of a BLUEPRINT draft session (written by the app). The recipe is in recipe/, the edit journal in journal/.\n"
+    return (head + yaml.safe_dump(card, sort_keys=False, allow_unicode=True)).encode("utf-8")
+
+
+def _words(path: Tuple[Any, ...]) -> str:
+    return ".".join(str(p) for p in path) or "the top of the recipe"
+
+
+def _free_name(folder: Path, name: str, data: bytes) -> str:
+    """`name`, or `<sha8>_<name>` when another file of that name is in `folder` already (two different files with one name)."""
+    if not (folder / name).exists() or (folder / name).read_bytes() == data:
+        return name
+    return f"{_sha(data)[:8]}_{name}"
+
+
+def _check_paths(folder: Path, rels: List[str], windows: Optional[bool]) -> None:
+    """Every file of a session must fit the path budget of the system (D-1115, D-1117): told before anything is written."""
+    for rel in rels:
+        problem = path_problem(folder / rel, f"the session file {rel}", windows=windows)
+        if problem:
+            raise SessionRefused(problem + " Nothing was written.")
+
+
+def _files_of(folder: Path) -> List[str]:
+    """Every regular file below `folder`, as a path relative to it with '/' (sorted; temporary files of a write left out)."""
+    out = []
+    for path in sorted(folder.rglob("*")):
+        if path.is_file() and not path.is_symlink() and ".tmp-" not in path.name:
+            out.append(path.relative_to(folder).as_posix())
+    return out
+
+
+# -- one session
+
+class DraftSession:
+    """One open draft session. `apply` writes a change at once (D-1144) and records it in the journal; `undo` and `redo` put the
+    texts back byte for byte, also after the session was closed and opened again; a file changed outside BLUEPRINT is never
+    overwritten by undo or redo (`utils.recipe_edit.Journal`)."""
+
+    def __init__(self, folder: Union[str, Path], *, clock: Callable[[], str] = now_iso) -> None:
+        self.folder = Path(os.path.normpath(Path(folder).absolute()))
+        self.card = _read_card(self.folder)
+        self.recipe_folder = self.folder / RECIPE_DIR
+        self.recipe_file = self.recipe_folder / f"{self.recipe_id}.yaml"
+        if not self.recipe_file.is_file():
+            raise SessionRefused(f"The recipe file {RECIPE_DIR}/{self.recipe_file.name} of the session '{self.name}' is missing; the session cannot be opened.")
+        self.journal = Journal(self.recipe_folder, self.folder / JOURNAL_DIR, clock=clock)
+        self._cache = RecipeReadCache()
+        self._read: Optional[Tuple[Optional[dict], list]] = None
+
+    @property
+    def id(self) -> str:
+        return str(self.card["id"])
+
+    @property
+    def name(self) -> str:
+        return str(self.card["name"])
+
+    @property
+    def recipe_id(self) -> str:
+        return str(self.card["recipe_id"])
+
+    @property
+    def example_data_file(self) -> Path:
+        return example_data_file_of(self.recipe_file)
+
+    @property
+    def read_cache(self) -> RecipeReadCache:
+        """The cache of the included files read (its counters say how many were parsed and how many reused)."""
+        return self._cache
+
+    def recipe(self) -> Tuple[Optional[dict], list]:
+        """The recipe as it reads now (a dictionary, or None when the main file does not read) and the problems of reading it.
+        Derived from the text; an include may not leave the recipe's folder (T11 names it)."""
+        if self._read is None:
+            self._read = load_recipe(self.recipe_file, include_root=self.recipe_folder, cache=self._cache)
+        return self._read
+
+    def change(self, edit: Edit, *, change_shared: bool = False) -> Change:
+        """The change one edit makes, computed and checked, NOT written (to be shown before it is applied)."""
+        try:
+            return change_for(self.recipe_file, edit, change_shared=change_shared)
+        except EditRefused:
+            raise
+        except OSError as error:
+            raise EditRefused(f"a file of the session cannot be read ({error.strerror})")
+
+    def apply(self, edit: Edit, *, origin: str = "form", change_shared: bool = False) -> dict:
+        """Compute, check and write one edit (one change, one undo); returns its journal line. Refused (`EditRefused`, nothing
+        written) when it cannot be placed so that the recipe reads as intended, or when it changes a shared fragment and
+        `change_shared` is False (`SharedFragment` names the places)."""
+        return self.commit(self.change(edit, change_shared=change_shared), origin=origin)
+
+    def commit(self, change: Change, *, origin: str = "form") -> dict:
+        """Write a change computed by `change` (refused when a file changed since); returns its journal line."""
+        try:
+            return self.journal.commit(change, origin=origin)
+        finally:
+            self._read = None
+
+    def undo(self) -> dict:
+        try:
+            return self.journal.undo()
+        finally:
+            self._read = None
+
+    def redo(self) -> dict:
+        try:
+            return self.journal.redo()
+        finally:
+            self._read = None
+
+    def can_undo(self) -> bool:
+        return self.journal.can_undo()
+
+    def can_redo(self) -> bool:
+        return self.journal.can_redo()
+
+    def changes(self) -> List[dict]:
+        return self.journal.changes()
+
+
+def _read_card(folder: Path) -> dict:
+    try:
+        card = yaml.safe_load((folder / CARD).read_text(encoding="utf-8"))
+    except OSError:
+        raise SessionRefused(f"The folder {folder.name} is not a BLUEPRINT session: it has no {CARD}.")
+    except (UnicodeDecodeError, yaml.YAMLError) as error:
+        raise SessionRefused(f"The card of the session {folder.name} cannot be read ({type(error).__name__}).")
+    if not isinstance(card, dict):
+        raise SessionRefused(f"The card of the session {folder.name} cannot be read (it is not a mapping).")
+    if card.get("session_format") != SESSION_FORMAT:
+        raise SessionRefused(f"The session {folder.name} was made by another version of BLUEPRINT (session format {card.get('session_format')!r}; "
+                             f"this version reads format {SESSION_FORMAT}). It is not opened and not converted.")
+    if card.get("id") != folder.name:
+        raise SessionRefused(f"The card of the session {folder.name} names another session ({card.get('id')!r}).")
+    if not isinstance(card.get("recipe_id"), str) or not RECIPE_ID_FORM.match(card["recipe_id"]):
+        raise SessionRefused(f"The card of the session {folder.name} has no valid recipe id.")
+    card.setdefault("name", card["recipe_id"])
+    return card
+
+
+# -- the store of the sessions
+
+class DraftStore:
+    """The sessions of BLUEPRINT, in `<root>/sessions/` (D-1144). `root` is BLUEPRINT's own folder, handed in by the caller.
+
+    `windows`: judge the path lengths as on Windows (None: the system the app runs on; the tests pass True)."""
+
+    def __init__(self, root: Union[str, Path], *, clock: Callable[[], str] = now_iso, windows: Optional[bool] = None) -> None:
+        self.root = Path(os.path.normpath(Path(root).absolute()))
+        self.sessions = self.root / "sessions"
+        self.clock = clock
+        self.windows = windows
+
+    # ids and folders
+    def _new_id(self) -> str:
+        while True:
+            sid = f"s_{datetime.now().strftime('%Y%m%dT%H%M%S')}_{secrets.token_hex(3)}"
+            if not (self.sessions / sid).exists():
+                return sid
+
+    def _folder(self, session_id: str) -> Path:
+        if not isinstance(session_id, str) or not _SESSION_ID.match(session_id):
+            raise SessionRefused(f"{session_id!r} is not the id of a BLUEPRINT session.")
+        folder = self.sessions / session_id
+        if not folder.is_dir():
+            raise SessionRefused(f"There is no BLUEPRINT session {session_id}.")
+        return folder
+
+    def _build(self, session_id: str) -> Path:
+        """A temporary folder in which a new session is made; it becomes the session only when complete (a rename). Its name has
+        the length of the session id, so that a path that fits in the session fits in it too (D-1115), and is never listed."""
+        tmp = self.sessions / f"~{session_id[1:]}"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        return tmp
+
+    def _finish(self, tmp: Path, card: dict) -> DraftSession:
+        sid = card["id"]
+        _check_paths(self.sessions / sid, _files_of(tmp) + [CARD], self.windows)
+        (tmp / PREVIEW_DIR).mkdir(exist_ok=True)
+        _write_atomic(tmp / CARD, _card_text(card))
+        os.replace(tmp, self.sessions / sid)
+        fsync_dir(self.sessions)
+        return DraftSession(self.sessions / sid, clock=self.clock)
+
+    def _card(self, sid: str, name: str, recipe_id: str) -> dict:
+        return {"session_format": SESSION_FORMAT, "id": sid, "name": name, "created": self.clock(), "recipe_id": recipe_id,
+                "spec_format_version": spec()["format_version"]}
+
+    # the verbs
+    def list(self) -> List[SessionEntry]:
+        """The sessions, the last changed first; a folder that cannot be opened is listed with its problem."""
+        entries = []
+        if not self.sessions.is_dir():
+            return entries
+        for folder in self.sessions.iterdir():
+            if not folder.is_dir() or not _SESSION_ID.match(folder.name):
+                continue
+            try:
+                card = _read_card(folder)
+            except SessionRefused as error:
+                entries.append(SessionEntry(folder.name, folder.name, "", "", "", error.reason))
+                continue
+            last = str(card.get("created", ""))
+            log = folder / JOURNAL_DIR / "journal.jsonl"
+            if log.is_file():
+                lines = [line for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
+                if lines:
+                    last = str(json.loads(lines[-1]).get("time", last))
+            entries.append(SessionEntry(folder.name, str(card["name"]), str(card["recipe_id"]), str(card.get("created", "")), last))
+        return sorted(entries, key=lambda e: (e.last_change, e.id), reverse=True)
+
+    def open(self, session_id: str) -> DraftSession:
+        """Restore a session where it was left (its files and its journal as they are on disk); the preview's tables are removed."""
+        folder = self._folder(session_id)
+        session = DraftSession(folder, clock=self.clock)
+        preview = folder / PREVIEW_DIR
+        shutil.rmtree(preview, ignore_errors=True)
+        preview.mkdir()
+        return session
+
+    def new(self, recipe_id: str, label: str, *, name: Optional[str] = None, description: str = "", author: str = "") -> DraftSession:
+        """A new session with a new recipe that has no table, no join and no plot yet (`new_recipe_draft`)."""
+        if not isinstance(recipe_id, str) or not RECIPE_ID_FORM.match(recipe_id):
+            raise SessionRefused(f"{recipe_id!r} is not the form of a recipe id (letters, digits, underscore, hyphen; it is also the file name). Nothing was written.")
+        try:
+            recipe = new_recipe_draft(recipe_id, label, description=description, author=author, created=self.clock()[:10])
+        except ValueError as error:
+            raise SessionRefused(f"{error}. Nothing was written.")
+        sid = self._new_id()
+        tmp = self._build(sid)
+        try:
+            _write_atomic(tmp / RECIPE_DIR / f"{recipe_id}.yaml", recipe_text(recipe).encode("utf-8"))
+            return self._finish(tmp, self._card(sid, (name or label).strip() or recipe_id, recipe_id))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def rename(self, session_id: str, name: str) -> None:
+        """Give a session another name (the name the user knows it by; the recipe id does not change)."""
+        if not isinstance(name, str) or not name.strip():
+            raise SessionRefused("A session needs a name. Nothing was changed.")
+        folder = self._folder(session_id)
+        card = _read_card(folder)
+        card["name"] = name.strip()
+        _write_atomic(folder / CARD, _card_text(card))
+
+    def delete(self, session_id: str) -> None:
+        """Delete a session and everything in its folder (its recipe copy, its data copies, its journal). The file a recipe was
+        imported from is not touched. The question to the user (with the session's name) is the screen's."""
+        shutil.rmtree(self._folder(session_id))
+
+    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False) -> ImportResult:
+        """A new session with a copy of the recipe file `source` and of every file it includes, at the same relative paths, and
+        of its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
+
+        An include that leaves the recipe's folder is refused (`OutsideIncludes`, nothing written) unless `copy_outside`: the file
+        is then copied into `imported/` of the draft and the include line reads the copy (each such line is told in the notes;
+        it is the draft's first state, not a change of the journal, so that the old include, possibly an absolute path of this
+        computer, is kept nowhere in the session)."""
+        source = Path(os.path.normpath(Path(source).absolute()))
+        if not source.is_file() or source.suffix != ".yaml" or source.name.endswith(".data.yaml"):
+            raise SessionRefused(f"{source.name} is not a recipe file (a .yaml file that is not an example-data file). Nothing was written.")
+        recipe_id = source.stem
+        if not RECIPE_ID_FORM.match(recipe_id):
+            raise SessionRefused(f"The file name {source.name} is not the form of a recipe id (letters, digits, underscore, hyphen). Nothing was written.")
+        folder = source.parent
+        try:
+            places = include_places(source)
+        except EditRefused as error:
+            raise SessionRefused(f"The recipe {source.name} cannot be read: {error.reason}. Nothing was written.")
+        inside: Dict[str, Path] = {}
+        outside: Dict[Path, List[Tuple[Any, ...]]] = {}
+        notes: List[str] = []
+        for target, where in places.items():
+            try:
+                rel = os.path.relpath(target, folder)
+            except ValueError:          # another drive (Windows)
+                rel = None
+            if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+                outside[target] = where
+            elif target.is_file():
+                inside[Path(rel).as_posix()] = target
+            else:
+                notes.append(f"The included file {Path(rel).as_posix()} is not there (read at {_words(where[0])}); the check will name it.")
+        missing_outside = [t for t in outside if not t.is_file()]
+        if outside and not copy_outside:
+            raise OutsideIncludes(tuple((self._include_words(source, t), _words(w[0])) for t, w in outside.items()))
+        sid = self._new_id()
+        tmp = self._build(sid)
+        try:
+            recipe_folder = tmp / RECIPE_DIR
+            main = recipe_folder / source.name
+            _write_atomic(main, source.read_bytes())
+            for rel, target in inside.items():
+                _write_atomic(recipe_folder / rel, target.read_bytes())
+            notes += self._copy_outside(main, outside, missing_outside)
+            notes += self._copy_example_data(source, recipe_id, recipe_folder)
+            card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
+            card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
+            return ImportResult(self._finish(tmp, card), tuple(notes))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @staticmethod
+    def _include_words(source: Path, target: Path) -> str:
+        try:
+            return os.path.relpath(target, source.parent).replace(os.sep, "/")
+        except ValueError:
+            return str(target)
+
+    def _copy_outside(self, main: Path, outside: Dict[Path, List[Tuple[Any, ...]]], missing: List[Path]) -> List[str]:
+        """Copy each file the original includes from outside its folder into `imported/`, and make every include line that read it
+        read the copy (computed and checked by `utils.recipe_edit.change_for`, the one text edit)."""
+        notes = []
+        recipe_folder = main.parent
+        copies: Dict[Path, str] = {}
+        for target in outside:
+            if target in missing:
+                notes.append(f"The included file {target.name} (outside the recipe's folder) is not there; its include line is kept and the check will name it.")
+                continue
+            data = target.read_bytes()
+            name = _free_name(recipe_folder / OUTSIDE_DIR, target.name, data)
+            _write_atomic(recipe_folder / OUTSIDE_DIR / name, data)
+            copies[target] = f"{OUTSIDE_DIR}/{name}"
+        # the outer includes first: a place inside an outside fragment is reached through its copy
+        todo = sorted(((len(p), p, target) for target, ps in outside.items() if target in copies for p in ps), key=lambda x: (x[0], repr(x[1])))
+        for _, place, target in todo:
+            try:
+                change = change_for(main, SetValue(tuple(place), Include(copies[target])), change_shared=True)
+            except EditRefused as error:
+                raise SessionRefused(f"The include at {_words(place)} could not be made to read the copy {copies[target]}: {error.reason}. Nothing was written.")
+            for fc in change.files:
+                if fc.after is not None and fc.after != fc.before:
+                    _write_atomic(fc.file, fc.after)
+            notes.append(f"The include at {_words(place)} read {target.name} outside the recipe's folder; it now reads the copy {copies[target]}.")
+        return notes
+
+    def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path) -> List[str]:
+        """Copy the example-data file of the original and the data files it lists into the draft (`data/`, paths from the recipe's
+        folder, D-1148). A listed file that cannot be used is told; nothing is copied for it."""
+        listing = example_data_file_of(source)
+        if not listing.is_file():
+            return []
+        found = read_example_data(listing, recipe_id, base=project_root_of(source))
+        notes = [f"Example data: {p}" for p in found.problems]
+        entries: Dict[str, str] = {}
+        comments: Dict[str, str] = {}
+        for table, entry in found.entries.items():
+            if not entry.usable:
+                notes.append(f"Example data of the table {table}: {entry.problem}; it was not copied.")
+                continue
+            data = entry.path.read_bytes()
+            name = _free_name(recipe_folder / DATA_DIR, entry.path.name, data)
+            _write_atomic(recipe_folder / DATA_DIR / name, data)
+            entries[table] = f"{DATA_DIR}/{name}"
+            if entry.comment:
+                comments[table] = entry.comment
+        if entries:
+            text = example_data_text(recipe_id, entries, comments, relative_to="the recipe's folder")
+            _write_atomic(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), text.encode("utf-8"))
+        return notes
+
+    # export and import of a session (design 6.4)
+    def export_session(self, session_id: str, target: Union[str, Path], *, include_data: bool = False) -> Path:
+        """Write the session as one zip file `target`: the card, the recipe files, the example-data file and the journal; the data
+        copies only with `include_data`. The zip holds no absolute path of this computer (the card keeps only the NAME of the file
+        a recipe was imported from) and no key. A target that exists is refused (nothing written)."""
+        folder = self._folder(session_id)
+        card = _read_card(folder)
+        target = Path(target)
+        if target.exists():
+            raise SessionRefused(f"A file named {target.name} is already there. Nothing was written. Choose another name or folder.")
+        members = []
+        for rel in _files_of(folder):
+            top = rel.split("/", 1)[0]
+            if top not in (RECIPE_DIR, JOURNAL_DIR):
+                continue
+            if not include_data and rel.startswith(f"{RECIPE_DIR}/{DATA_DIR}/"):
+                continue
+            members.append(rel)
+        shipped = dict(card)
+        if isinstance(shipped.get("imported_from"), dict):
+            shipped["imported_from"] = {k: v for k, v in shipped["imported_from"].items() if k != "path"}
+        shipped["exported"] = self.clock()
+        shipped["data_included"] = bool(include_data)
+        shipped["files"] = {rel: _sha((folder / rel).read_bytes()) for rel in members}
+        tmp = target.with_name(f".{target.name}.tmp-{os.getpid()}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                archive.writestr(CARD, _card_text(shipped))
+                for rel in members:
+                    archive.write(folder / rel, rel)
+            fsync_file(tmp)
+            os.replace(tmp, target)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        return target
+
+    def import_session(self, archive: Union[str, Path]) -> ImportResult:
+        """Unpack a session file (zip) into a NEW session (a new id; never merged into a session that exists). The SHA-256 of
+        every file the card lists is compared, and each difference is told (the files are imported as they are)."""
+        archive = Path(archive)
+        try:
+            handle = zipfile.ZipFile(archive)
+        except (OSError, zipfile.BadZipFile) as error:
+            raise SessionRefused(f"{archive.name} cannot be read as a session file ({type(error).__name__}). Nothing was written.")
+        with handle:
+            infos = [i for i in handle.infolist() if not i.is_dir()]
+            for info in infos:
+                problem = _member_problem(info)
+                if problem:
+                    raise SessionRefused(f"{archive.name} is refused: {problem}. Nothing was written.")
+            names = {i.filename for i in infos}
+            if CARD not in names:
+                raise SessionRefused(f"{archive.name} is not a BLUEPRINT session file (it has no {CARD}). Nothing was written.")
+            try:
+                card = yaml.safe_load(handle.read(CARD).decode("utf-8"))
+            except (UnicodeDecodeError, yaml.YAMLError) as error:
+                raise SessionRefused(f"The card in {archive.name} cannot be read ({type(error).__name__}). Nothing was written.")
+            if not isinstance(card, dict):
+                raise SessionRefused(f"The card in {archive.name} cannot be read. Nothing was written.")
+            if card.get("session_format") != SESSION_FORMAT:
+                raise SessionRefused(f"{archive.name} was made by another version of BLUEPRINT (session format {card.get('session_format')!r}; "
+                                     f"this version reads format {SESSION_FORMAT}). Nothing was written.")
+            recipe_id = card.get("recipe_id")
+            if not isinstance(recipe_id, str) or not RECIPE_ID_FORM.match(recipe_id):
+                raise SessionRefused(f"The card in {archive.name} has no valid recipe id. Nothing was written.")
+            if f"{RECIPE_DIR}/{recipe_id}.yaml" not in names:
+                raise SessionRefused(f"{archive.name} holds no recipe file {RECIPE_DIR}/{recipe_id}.yaml. Nothing was written.")
+            listed = card.get("files") if isinstance(card.get("files"), dict) else {}
+            notes = []
+            sid = self._new_id()
+            tmp = self._build(sid)
+            try:
+                for info in infos:
+                    if info.filename == CARD:
+                        continue
+                    data = handle.read(info)
+                    _write_atomic(tmp / info.filename, data)
+                    if info.filename not in listed:
+                        notes.append(f"The file {info.filename} is in the session file but not in its list of files.")
+                    elif listed[info.filename] != _sha(data):
+                        notes.append(f"The file {info.filename} differs from what the session recorded.")
+                for rel in listed:
+                    if rel not in names:
+                        notes.append(f"The file {rel} is listed by the session but is not in the session file.")
+                recipe_folder = tmp / RECIPE_DIR
+                found = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder)
+                missing = [t for t, e in found.entries.items() if not e.usable]
+                if missing:
+                    notes.append(f"The example data of {', '.join(missing)} is not in the session file (it was exported without the data); give the data files again.")
+                old = {"id": card.get("id"), "name": card.get("name")}
+                new_card = self._card(sid, str(card.get("name") or recipe_id), recipe_id)
+                if isinstance(card.get("imported_from"), dict):
+                    new_card["imported_from"] = {k: v for k, v in card["imported_from"].items() if k in ("name", "sha256")}
+                new_card["imported_session"] = old
+                return ImportResult(self._finish(tmp, new_card), tuple(notes))
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _member_problem(info: zipfile.ZipInfo) -> Optional[str]:
+    """Why one member of a session file is refused, or None: an absolute path, a parent folder, a link, or a file outside the
+    parts of a session."""
+    name = info.filename
+    path = PurePosixPath(name)
+    if name.startswith(("/", "\\")) or "\\" in name or re.match(r"^[A-Za-z]:", name) or path.is_absolute():
+        return f"the member {name} is an absolute path"
+    if ".." in path.parts or "" in name.split("/"):
+        return f"the member {name} leaves the session folder"
+    if stat.S_ISLNK(info.external_attr >> 16):
+        return f"the member {name} is a link"
+    if path.parts[0] not in _TOP or (path.parts[0] == CARD and len(path.parts) > 1):
+        return f"the member {name} is not part of a session"
+    return None

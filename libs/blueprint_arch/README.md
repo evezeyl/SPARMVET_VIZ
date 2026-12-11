@@ -13,6 +13,29 @@ Provides the structural intelligence for the Blueprint Architect user space: par
 - **DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)**: Pure data analysis recipe introspection engine. Builds sibling maps, schema registries, lineage chains, and resolves `input_fields` contracts (there is no `output_fields` in data analysis recipe format 1). A tier file is a sibling with the role `wrangling` or `join` and the key `tier` (`tier1` or `tier2`); a plot entry is a node whose value is the whole entry. The sole source of structural truth for data analysis recipe topology.
 - **BlueprintMapper (blueprint_mapper.py)**: Generates Cytoscape.js graph elements (nodes + edges) for the TubeMap visualisation. Maps data analysis recipe roles to colour-coded visual tiers (trunk, branch, ref, plot, etc.).
 
+- **DraftStore, DraftSession (draft_session.py)** (slice S12, D-1144, D-1142): BLUEPRINT's draft sessions, headless. A session is a folder `<blueprint folder>/sessions/<session id>/` with its card (`session.yaml`), its recipe files (`recipe/`), the copies of its example data (`recipe/data/`, paths from the recipe's folder, D-1148), its edit journal (`journal/`) and the preview's tables (`preview/`, emptied when the session opens). Every change is written at once; undo and redo are byte-exact and work after the session is opened again; a file changed by hand is never overwritten by undo. The edits, their check and the journal are `utils.recipe_edit` (BP-S10); the recipe is read again with a `utils.recipe_loader.RecipeReadCache`, so only the changed file (and the main file) is parsed again.
+
+## Draft sessions
+
+```python
+from blueprint_arch.draft_session import DraftStore, SessionRefused, OutsideIncludes
+from utils.recipe_edit import SetValue, EditRefused
+
+store = DraftStore(blueprint_folder)                      # handed in by the app (BlueprintSettings, slice S18)
+session = store.new("my_recipe", "My recipe")             # or: store.import_recipe(path).session
+session.apply(SetValue(("info", "ui_label"), "New name")) # computed, checked, written, journaled: one undo
+session.undo(); session.redo()
+raw, problems = session.recipe()                          # the recipe as it reads now, and the problems of reading it
+store.rename(session.id, "Run of Monday"); store.list(); store.open(session.id)
+store.export_session(session.id, "s.zip", include_data=False)   # no key, no absolute path in the zip
+store.import_session("s.zip")                             # always a NEW session; a file that differs is told
+store.delete(session.id)
+```
+
+Refusals are `SessionRefused` (plain sentence, nothing written); an include outside the recipe's folder at import is
+`OutsideIncludes` (import again with `copy_outside=True`: the file is copied into `imported/` and the include reads the copy).
+The cost of one change on the demo recipe: `tests/debug_cost_per_change.py` (design of BLUEPRINT round 2, 6.1).
+
 ## Public API
 
 ```python
@@ -38,7 +61,7 @@ cy_elements = mapper.generate_cy_elements()
 
 - **Zero Shiny imports** — Two-Category Law (ADR-045). Any file in this lib is safe to import from headless contexts.
 - **No `sys.path` hacks** — must be installed editable (`pip install -e libs/blueprint_arch`).
-- **Read-only** — this lib reads data analysis recipes, it never writes them. Writing belongs in `app/handlers/blueprint_handlers.py`.
+- **Writes only in BLUEPRINT's own folder** — the navigator and the mapper only read. `DraftSession (draft_session.py)` writes the files of a draft session in the BLUEPRINT folder it is handed (D-1144) and never the file a recipe was imported from (D-0495, D-0847). The old screen (`app/handlers/blueprint_handlers.py`) still writes its own drafts until it is retired (slice S21).
 
 ## Installation
 
