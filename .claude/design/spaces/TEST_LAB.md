@@ -1,7 +1,7 @@
 # TEST_LAB — Data Utility & Testing Suite
 
 **Type:** User space  
-**Status:** Code exists (checked 2026-11-07), built before recipe format 1 and not yet adapted to it; development deferred (D-0896, 2026-12-01; the release uses HOME and GALLERY only, D-1098); study of the refactor planned after the deployment work (D-1104, D-1105, 2026-12-07). The six tools are implemented and wired: Reformatter,
+**Status:** Code exists (checked 2026-11-07), built before recipe format 1 and not yet adapted to it; a first version of TEST_LAB (with BLUEPRINT) goes into the app now (D-1166, 2026-12-10; it replaces in part the deferral of D-0896, D-1098, D-1104). TEST_LAB is for scientists and developers in the release (the set check and the reformatter for scientists) and stays gated in the deployment (D-1158); one switch `test_lab_enabled` covers all its tools: on in the release, off in web-demo and in the pipeline deployments (D-1185). Detailed design, which wins over the older text of this page where they differ: `.claude/design/studies/testlab_2026-12/round4/design.md` (decisions D-1147 to D-1196, D-1201, D-1202). Whether each piece is built is not checked here; the build tasks are in `tasks.md`. Of the older text below: the scaffold has moved to BLUEPRINT (D-1163), and every function is kept (D-1187). The six tools are implemented and wired: Reformatter,
 ID Reconciliation (`libs/id_reconciliation/`), Anonymiser, AquaSynthesizer, Data analysis recipe
 Scaffolding, and the Excel/XLSX Extractor (`libs/test_lab/src/test_lab/*.py`,
 `app/handlers/test_lab_handlers.py`, 990 lines; 94 passing tests in `libs/test_lab/tests/`).  
@@ -31,6 +31,8 @@ Primary audiences:
 | **Bulk reformat** | Process a folder of files in one operation |
 
 ### Data analysis recipe Scaffolding
+
+> **The scaffold moves to BLUEPRINT: one scaffolder (D-1163, 2026-12-10).** The table and sections below that describe the scaffold in TEST_LAB are the older design; the scaffold's new home is BLUEPRINT (`.claude/design/spaces/BLUEPRINT.md`). Whether the move is built is not checked. Old wording kept in place as the record of what the scaffolder does.
 
 | Functionality | What the user can do |
 |---|---|
@@ -534,6 +536,8 @@ steps:
 - When anonymising multiple related files, same original_id always maps to same anon_id
 - Ensures joins remain valid post-anonymisation
 - Use ID Reconciliation Engine to validate join keys before & after anonymisation
+
+**Several files at once (D-1202, 2026-12-11):** when several files are anonymised together, the mapping keeps the personal columns of every file, joined on the id; the user chooses which columns are anonymised, in which file. Anonymising one file at a time stays the usual case. The original files are never changed; the anonymised files are saved as new, separate files. Whether this is built is not checked. The hash mode is a keyed hash, labelled pseudonymisation (D-1194).
 
 ### Recommended Workflow (visual)
 

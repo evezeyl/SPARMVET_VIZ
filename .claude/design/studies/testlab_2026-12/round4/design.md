@@ -362,6 +362,7 @@ The key of the strongest kind is: the one-letter Unicode form (NFC), format char
 - Within one table it also catches what the repeat check misses: `S1` and `S1<U+200B>` in the metadata are two ids, no repeat.
 - The pointer to TEST_LAB is added by HOME's app layer (`app/modules/id_warning.py`), only when the deployment offers TEST_LAB: "Test Lab's set check lists these and writes corrected copies." Without TEST_LAB: "Correct them at the source." (utils does not know the flags.)
 - HOME's tables are unchanged by the warning: nothing is added to the frames or to their keys (a test compares the frame hashes with and without).
+- **One line per kind of detection (DECIDED, D-1205, Eve 2026-12-11, option a):** HOME's warning shows one line per kind of detection (invisible character, capitals), even when one group holds the other, because one kind may mean the values are the same while the other does not. Built status: not checked.
 - **Measured on the shipped recipes** (`home_lookalike_shipped.out`): the 4 recipes with example data have 0 groups of the two strong kinds. The warning shows only on data with look-alikes (fixtures).
 
 ### 6.3 HOME and a file that is not UTF-8 (DECIDED D-1190)

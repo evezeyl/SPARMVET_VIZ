@@ -47,12 +47,10 @@ These are the rules the coordinator follows to decide how many tasks run at once
 
 ## 5. Open points for Eve
 
-- Confirm rules 1 to 6 of section 4.
-- Confirm the thresholds: load 6, and 2 GiB of swap or 8 GiB of RAM free.
-- Decide whether to tighten the "load below 10" of `rules_verification_testing.md` section 8 to the same value (6). This file does not change that rule.
+- Confirmed by Eve (D-0935): rules 1 to 6 of section 4, with load below 6 and 2 GiB of swap or 8 GiB of RAM free. The headless threshold "load below 10" of `rules_verification_testing.md` section 8 stays (tightening it to 6 was not chosen).
 
-## 6. Browser tests before a merge and at night (Eve, 2026-11-29, ledger `D-0798`)
+## 6. Browser tests before a merge and the full browser run (Eve, 2026-11-29, ledger `D-0798`)
 
-- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) runs on `dev` once a night and before the demo; a failure found at night stops new merges until it is fixed. The aim is to find errors sooner without lowering the final quality.
-- **[ADDED by an agent, not Eve's words]** Weights (section 4, rule 1): the nightly run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The check of section 4, rule 3 (load below 6) applies to each. The coverage recording adds CPU time to a browser run (measured on one file: `tmpAI/reports/test-selection_builder.md`); the nightly is the only run that pays it, a pre-merge selected run does not record.
-- **[ADDED by an agent, not Eve's words]** A browser file that fails at night and passes alone is noted with the load at the time (section 4, rule 4) before it is called a flake; the first night's run is also the first map, and its failures are real findings until shown otherwise.
+- Before each merge: the full headless suite (about 12 min) and the browser files that `select_browser_tests.py` selects for the change plus the fixed smoke set. The full browser list (about 2 h) may run on `dev` at any time of day, with no day or night difference (D-1011); at the end of a build the full suite runs once on `dev`: all headless tests and the whole browser list (D-1011). A failure found in that run stops new merges until it is fixed. The aim is to find errors sooner without lowering the final quality.
+- **[ADDED by an agent, not Eve's words]** Weights (section 4, rule 1): the full browser run (`build_browser_map.py`) is ONE heavy task for the whole machine, as is the full headless suite; a selected browser run before a merge is heavy too (one process, never beside another browser run). The check of section 4, rule 3 (load below 6) applies to each. The coverage recording adds CPU time to a browser run (measured on one file: `tmpAI/reports/test-selection_builder.md`); the full browser run is the only run that pays it, a pre-merge selected run does not record.
+- **[ADDED by an agent, not Eve's words]** A browser file that fails in the full run and passes alone is noted with the load at the time (section 4, rule 4) before it is called a flake; the first full run is also the first map, and its failures are real findings until shown otherwise.

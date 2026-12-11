@@ -1,6 +1,6 @@
 # Questions for Eve
 
-2026-12-03 (fourth round): section 7 rewritten in plain words; 20, 21, 33, 34, 35 moved to agent tasks.
+2026-12-11: items 149 and 150 added in section 7 (GitHub issues); index lines for 137 to 142 added. 2026-12-03 (fourth round): section 7 rewritten in plain words; 20, 21, 33, 34, 35 moved to agent tasks.
 
 Owner: the coordinator. Scribe refresh 2026-12-02: reorganised into the sections Eve asked for (1. Blocking, 2. Recipe for the demo, 3. HOME, not blocking, 4. GALLERY, not blocking, 5. BLUEPRINT, 6. TEST_LAB, 7. Other). Earlier refreshes are in git.
 
@@ -68,6 +68,31 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
+### 149. GitHub issue #81 on your fork: close it or keep it? (open, from the issue review of 2026-12-11)
+
+What it is: the issue "Scheduled audits pass while recipes break" on the fork. A comment on it says it could be closed as superseded by the test `app/tests/test_every_recipe_follows_the_spec.py`, which checks every recipe and every Gallery example in the headless test run. But the scheduled audit scripts still do not run the recipe check, so two of the issue's "Done when" boxes are not met.
+
+Options:
+- (a) Close it as superseded. The recipe check then runs only in the test run, not in the scheduled audits; the two unmet boxes are lost from view.
+- (b) Keep it open until the audit scripts run the recipe check.
+
+Recommendation: (b), keep. Closing would hide that two promised checks do not exist; the issue then tells the truth.
+
+What it blocks: nothing. Without your answer the issue stays open and no comment is posted.
+
+### 150. The three open issues #4, #5, #6 on the institute repository: close, keep or move? (open, from the issue review of 2026-12-11)
+
+What they are: "Verify - Transforming", "App utility - Configuration layer" and "Verify If bug or not". They are old to-do notes from the first project phase. None is a copy of an issue on your fork, and they predate the current design.
+
+Options:
+- (a) Close them with a comment that the work is tracked on the fork.
+- (b) Keep them as they are.
+- (c) Move them to the fork (each needs reading first to see what still applies).
+
+Recommendation: (a). They are old notes, not tracking real work; a closing comment points readers to the fork. Nothing in them is lost: they stay readable after closing.
+
+What it blocks: nothing. Without your answer the three issues stay open and nothing is posted.
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -88,6 +113,12 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 142: TEST_LAB does not support Mac Roman text files (old Mac files); it is a known limit in current_limits.md; the other formats stay supported: D-1199.
+- 141: an agent adds the fastexcel line to libs/test_lab/pyproject.toml, this once (an exception to the rule that packaging files are written by hand, like D-1182): D-1196.
+- 140: .xls conversion: the id columns and the columns the user marks are items to answer before the copy is written (the two losses: leading zeros Excel only showed, 18-digit precision): D-1195.
+- 139: the anonymiser's hash mode becomes a keyed hash, labelled pseudonymisation; the secret is in the mapping file: D-1194.
+- 138: TEST_LAB always lists fuzzy close matches of ids as items to answer; a later move to "only on request" is possible: D-1193.
+- 137: the full check of the recipe editor becomes a fixed sample in every run, the full corpus at night and whenever the recipe-editor code or recipe files change: D-1197.
 - 148: no fixed length limit for the Claude helper's instructions for one place; a test only warns above a size (the helper is mostly used step by step): D-1204.
 - 144: HOME's warning about look-alike ids shows one line per kind of detection (invisible character, capitals), even when one group holds the other: D-1205.
 - 147: invented example data for the cgMLST recipe, made by a fixed-seed script from the structure of the real data; any recipe without example data is reported as not covered: D-1203.
@@ -117,9 +148,9 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 81: (a), the environment variable wins over the settings file; start options win over it; a deployment may lock folders: D-1096, refined by D-1118.
 - 82: later, settled by 84; the documentation link relative and the online docs: D-1097.
 - 83: (b), writable recipes folder: D-1098.
-- 84: the sub-address of Galaxy: D-1099.
-- 84: answered 2026-12-06 (clarification relayed by session sparmvet-viz-55): D-1060.
-- 85: answered 2026-12-06 (option a): D-1062.
+- 84 (the 2026-12-07 numbering): the sub-address of Galaxy: D-1099.
+- 84 (the 2026-12-06 numbering, a different question, the changed template; the number was used twice): answered 2026-12-06 (clarification relayed by session sparmvet-viz-55, then option a): D-1060 and D-1061.
+- 85 (2026-12-06): answered, option a: D-1062 and D-1063.
 
 - 2026-12-04, items 76, 77, 79, 80, 81, 82, 83 (2026-12-06 processing: the ledger lines D-1048, D-1049, D-1051 to D-1055 and the tasks of the 2026-12-04 block of tasks.md): recorded. Items 73 and 74 were recorded earlier (D-1043 to D-1045) and removed on 2026-12-06. Items 75 and 78 were recorded (D-1047, D-1056) and removed on 2026-12-06; the verification of branch 2 is task PLOT-ID-BRANCH-VERIFY.
 
@@ -158,7 +189,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-12-02, fourth round, item 51 (source.type stays in the recipe; to be reviewed later): Recorded (2026-12-02): D-1000.
 - 2026-12-02, fourth round, item 49 (one session per recipe and the exact same set of data files): Recorded (2026-12-02): D-0999.
 - 2026-12-02, fourth round, item 44 (the joined-table tag marks only the joins the app does not follow): Recorded (2026-12-02): D-0998.
-- 2026-12-02, third round, item 19 (a missing recipe copy at Restore: refused; the export carries the recipes): D-0980 (confirms D-0960).
+- 2026-12-02, third round, item 19 (a missing recipe copy at Restore: refused; the export carries the recipes): D-0960 and D-0980 (D-0980 confirms D-0960).
 - 2026-12-02, third round, item 22 (what the session export carries: recipe and TSV data, no tick, size warning above a limit): D-0981.
 - 2026-12-02, third round, item 23 (deleting a session deletes its id log): D-0982.
 - 2026-12-02, third round, item 24 (the id log of a session is carried in its zip): D-0983.
@@ -177,7 +208,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-12-02, third round, item 46 (trimming of ids stays the recipe's strip; confirms D-0952): D-0996.
 - 2026-12-02, item 48 (before the demo: the coordinator merges task/session-d5 and writes the design page for D-0954, no code): D-0957.
 - 2026-12-02, item 29 (is "update to the current recipe" part of S7: for now no update, reconsider later): D-0958 (deferred, see "Deferred after 2 - DEMO").
-- 2026-12-02, item 18 (session format number and the copy of the recipe: a session works on its own copy; an imported session of another app or engine version is refused for now): D-0954, D-0955, D-0956.
+- 2026-12-02, item 18 (session format number and the copy of the recipe: a session works on its own copy; an imported session of another app or engine version is refused for now): D-0953 (the order to study), D-0954, D-0955, D-0956.
 - 2026-12-02, item 16 (ids that differ only by capitals or spaces: the app warns, never changes an id; the checks also warn about capitals): D-0951 (after D-0946).
 - 2026-12-02, item 13 (HOME does not reopen the last session by itself after a reload; the user presses Restore): b; D-0950 (replaces D-0849 on this point).
 - 2026-12-02, item 12 (the lookup of a session keeps reading the session registers): a; D-0949.
@@ -188,7 +219,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 - 2026-12-02, second round, item 11 (Restore and Delete per session; maintenance panel is SESSION-REGISTER-S11): a, as built; D-0944.
 - 2026-12-02, second round, item 10 (growth notices: keep the limits of D-0932 and the words): a; D-0943.
 - 2026-12-02, second round, item 9 (which deployments load Blueprint): b, no change to the deployment files now; D-0942.
-- 2026-12-02, second round, item 7 (data-import test: wrap the engine's read errors, then narrow the test): D-0941.
+- 2026-12-02, item 7 (the four tests' expected-error types, yes to the recommendations) and second round (data-import test: wrap the engine's read errors, then narrow the test): D-0936 and D-0941.
 - 2026-12-02, second round, item 4 (times written by the app: local time with offset kept): D-0940.
 - 2026-12-02, item 1 (deleting a session's stored files): A, consistent with D-0722; D-0931.
 - 2026-12-02, item 2 (growth notices, limits set in the deployment file; reading "10 G" as 10 sessions PROVISIONAL): D-0932.
@@ -207,6 +238,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe, consolidation group 3, issue review): new items 149 and 150 in section 7 Other (GitHub issue #81 of the fork; institute issues #4, #5, #6). Index lines added for 137 to 142; double ledger numbers completed (items 7, 18, 19, 84, 85). Open: 149, 150 (2).
 2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
 2026-12-11 (scribe, items 144 and 148 answered as D-1205 and D-1204; removed from sections 5 and 6). Open: none (0).
 2026-12-11 (scribe, item 145 answered as D-1200; new item 148 in section 5 BLUEPRINT): open 143, 144, 146, 147, 148 (5).

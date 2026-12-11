@@ -26,6 +26,15 @@ The zips start the app with `launch.py`: it moves into its own folder, finds a f
 
 The release holds HOME and GALLERY, the configuration of the demo (the app features file `release/app_features_release.yaml`, which the build installs as `config/app_features/release.yaml`) and the recipes `1_test_data_ST22_dummy` and `figshare_integration` with their example data, the recipe `cgmlst_hamming` without data (upload your own files), and the `examples/` folder. It leaves out BLUEPRINT and Test Lab (their flags are off and their sidebars are not shipped; the code of BLUEPRINT is still inside because the audit uses one of its modules), the developer and qa app features, the tests, the process files, and every non-public data file (the cgMLST demo data is not shipped).
 
+What was decided about the release (7 December 2026, ledger D-1064 to D-1070):
+
+- The release installs on a tester's own Windows PC (Linux too) without administrator rights, in at most three steps, with nothing to install by hand: Python and every library come with the install (D-1064).
+- No internal server for now: the app works on each person's own machine (D-1065). No frozen executable (.exe) (D-1066).
+- Two ways to install: a zip that holds everything (unzip, then a start script), and an install with uv (D-1067).
+- The release held HOME and GALLERY, the configuration used in the demo, and the recipes (D-1068). Since 10 December 2026 this changed in part: a first version of BLUEPRINT and TEST_LAB goes into the app (D-1166), and TEST_LAB is for scientists and developers in the release, gated by the deployment (D-1158). The paragraph above says what is built today; whether BLUEPRINT and TEST_LAB are in the release yet is not checked.
+- Storage defaults to the folder where the app is, kept as simple as possible, with a simple way to choose other folders (D-1069).
+- Building and testing on GitHub Actions of the public fork is acceptable (D-1070); the work was done on the branch `task/portable-release`, which is already part of `dev`.
+
 # 2. Build it on your own computer
 
 You need `uv` and Quarto on the PATH (to render the documentation), and the internet (for Python, the wheels and the Quarto that goes into the release).

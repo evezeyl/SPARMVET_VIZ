@@ -492,7 +492,7 @@ Why: stay aligned with Polars so that a recipe reads like the Polars code and a 
 
 The fallback "label, else description, else id" goes (removed 2026-11-23, D-0409): a group is named by its `ui_label` and nothing else. The order of the groups is the tab order `[DECIDED]`.
 
-`plots.<plot id>` (snake_case, unique over all recipes); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `ui_title`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
+`plots.<plot id>` (snake_case, unique per recipe: D-0771, D-1168; the same id may be used in two recipes, and plots may be reused between recipes, each read from the correct recipe and table; built state: see X5 below); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `ui_title`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
 
 | Key | | Meaning |
 |---|---|---|
@@ -637,7 +637,7 @@ analysis_groups:
 | X2 | `target_dataset` of a plot exists; every `dataset_id` of an ingredient exists; every `right_ingredient` is an ingredient of its join |
 | X3 | `entity.population` exists and carries an entity key |
 | X4 | a schema's `tier2` is applied only if the schema is a plot's target; otherwise an error |
-| X5 | `id` equals the file name; plot ids are unique **across the recipes of a folder** (a project-level check, `check_recipe_set`); `info.audit_of` changes nothing in it today (the exemption of a named copy exists as an argument, off, for the later switch, D-0690) |
+| X5 | `id` equals the file name; plot ids are unique **across the recipes of a folder** (a project-level check, `check_recipe_set`; this is the OLD rule: a plot id is unique per recipe, D-0771 and D-1168, so X5's plot-id part is to be adapted; DECIDED, not built: the code still refuses a plot id used in two recipes of a folder, task PLOT-ID-RULE-CONFLICT in `tasks.md`); `info.audit_of` changes nothing in it today (the exemption of a named copy exists as an argument, off, for the later switch, D-0690) |
 | X6 | the key family: the entity-key columns of the schemas are linked by the join keys; the first version has one family (`home_audit_steps.md` 5a-13). Not a failure if absent |
 | X7 | a step or a `labels` entry that names a column the node does not have is an error (a dry run on column names). Needs the recipe graph (HOME's `utils.recipe_graph`; R10) |
 
@@ -741,7 +741,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | PS06 | E | a text of a layer that plotnine would evaluate as Python: the `formula` of a smoother (`geom_smooth`, `stat_smooth`, the quantile layers) outside the allowed grammar (`x`, `y`, numbers, the operators of a model formula, `I`, `C`, `bs`, `cr`, `cc`, `te`, `center`, `standardize`, `scale`, the math names of `MATH_FUNCTIONS`); a facet variable (`facets`, `rows`, `cols`, `mapping.facet_by`) that is not a plain column name; the function string of `stat_function` outside its grammar (PLOT-TEXT-RUNS-CODE-1, section 15). The plot factory applies the same check to every layer, with the columns of the data (a facet variable must then be a column) | the allowed form, named with the part that is refused |
 | PD01 | E | unknown `plot_defaults` key | |
 | PD02 | E | one of the four removed `plot_defaults` keys (`default_font_family`, `facet_panel_spacing`, `legend_position`, `optimisation`): a tombstone text with the decision, the date and why, "Fix: remove the key", the rewrite tool and when the tombstone expires (D-0220, D-0242; `rules_legacy_management.md` 2c) | remove the key; set the font, the legend and the spacing through a theme layer |
-| PA01 | E | a path in the example-data file of a template (or in `reference_file`) that is absolute, contains `..` or `~`, or is a URL (D-1022: the path checks moved to the example-data file, `utils.example_data`) | a path relative to the project root |
+| PA01 | E | a path in the example-data file of a template (or in `reference_file`) that is absolute, contains `~`, is a URL, or goes outside the project (D-1022: the path checks moved to the example-data file, `utils.example_data`). DECIDED (D-1148, D-1156, 2026-12-10), built state not checked: a path starts at the recipe's own folder and may go up to a parent folder inside the project, for example `../data/fastp.tsv`, never outside it; PA01 and PA02 change accordingly. | a path relative to the recipe's own folder, inside the project |
 | PA02 | E | when the caller passes allowed roots: a path of the example-data file that resolves outside them | |
 | X1-X7 | E | the rules of section 10 | |
 | CM01 | E | `comment` is not text | |
