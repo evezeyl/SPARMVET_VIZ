@@ -72,7 +72,7 @@ from utils.recipe_factory import Include, inline_text, recipe_text
 
 PathPart = Any
 RecipePath = Tuple[PathPart, ...]
-_BLANK = " \t﻿"
+_BLANK = " \t\ufeff"
 
 
 class EditRefused(Exception):
@@ -192,7 +192,7 @@ class _Doc:
     def col(self, index: int) -> int:
         """The column of a position, the byte-order mark of the first line not counted."""
         start = _line_start(self.text, index)
-        return index - start - (1 if start == 0 and self.text[:1] == "﻿" else 0)
+        return index - start - (1 if start == 0 and self.text[:1] == "\ufeff" else 0)
 
     def content_end(self, node: yaml.Node) -> int:
         """The index just after the last character of a node's own content (trailing line breaks of a block scalar and the
@@ -233,7 +233,7 @@ class _Doc:
         i = self.text.find("#", start)
         while 0 <= i < end:
             inside = any(a <= i < b for a, b in self._scalar_spans)
-            if not inside and (i == 0 or self.text[i - 1] in " \t\n\r﻿"):
+            if not inside and (i == 0 or self.text[i - 1] in " \t\n\r\ufeff"):
                 stop = _eol(self.text, i)
                 found.append(self.text[i:stop])
                 i = self.text.find("#", stop)
