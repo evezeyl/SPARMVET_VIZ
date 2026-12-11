@@ -1659,6 +1659,13 @@
 - **consumes:** `polars`, `numpy`, `random`, `re`, `pathlib`, `datetime`, `argparse`, `yaml`, `typing (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_synthesizer.py`
 
+## `libs/test_lab/src/test_lab/assistant.py`
+- **Role:** `info`
+- **provides:** `class:Run`, `class:Source`, `class:LogEntry`, `class:OpenCount`, `class:Written`, `class:ReusePlan`, `class:AssistantError`, `class:WriteRefused`, `function:read_record`, `function:record_yaml`, `function:typed_problem`, `function:tsv_line`, `constant:CHOICES`, `constant:CHANGE_COLUMNS`, `constant:ID_CHANGE_COLUMNS`, `constant:RECORD_FIRST_LINE`
+- **consumes:** `test_lab.cleaning (findings`, `fix_value`, `inside_keys`, `Table)`, `test_lab.reading (Automatic`, `Read`, `header_items`, `rules)`, `utils.value_variants (cleaned`, `spelled`, `STRIP_SET`, `RULES_VERSION)`, `utils.timestamps (now_iso)`, `pyyaml (safe_load of a record)`, `standard library`
+- **consumed_by:** `libs/test_lab/tests/test_assistant.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#13`, `D-1175`, `D-1179`, `D-1180`, `D-1186`, `D-1187`, `D-1189`, `D-1192`, `D-1193`
+
 ## `libs/test_lab/src/test_lab/bootstrapper.py`
 - **Role:** `info`
 - **provides:** `DataAnalysisRecipeBootstrapper class (bootstrap`, `id_cleaning_steps) — infers TSV schemas`
@@ -1667,9 +1674,9 @@
 
 ## `libs/test_lab/src/test_lab/cleaning.py`
 - **Role:** `info`
-- **provides:** `function:findings`, `function:fix_value`, `class:Findings`, `class:Table`, `class:Item`, `class:GroupItem`, `class:InsideValue`, `class:SimilarPair`, `class:Repeat`, `constant:INSIDE_KINDS`, `constant:CATEGORY_ORDER`
+- **provides:** `function:findings`, `function:fix_value`, `function:inside_keys`, `class:Findings`, `class:Table`, `class:Item`, `class:GroupItem`, `class:InsideValue`, `class:SimilarPair`, `class:Repeat`, `constant:INSIDE_KINDS`, `constant:CATEGORY_ORDER`
 - **consumes:** `test_lab.reading (the cells`, `the lines`, `the automatic tier)`, `utils.value_variants (the groups`, `the suggested forms`, `the strip set)`, `standard library (difflib)`
-- **consumed_by:** `libs/test_lab/tests/test_cleaning.py`
+- **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/tests/test_cleaning.py`, `libs/test_lab/tests/test_assistant.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.1`, `D-1160`, `D-1161`, `D-1176`, `D-1177`, `D-1186`, `D-1187`, `D-1192`, `D-1193`
 
 ## `libs/test_lab/src/test_lab/extractor.py`
@@ -1696,6 +1703,11 @@
 - **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
+
+## `libs/test_lab/tests/test_assistant.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/ingestion/src/ingestion/ingestor.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (5`, `13)`
 
 ## `libs/test_lab/tests/test_cleaning.py`
 - **Role:** `info`
