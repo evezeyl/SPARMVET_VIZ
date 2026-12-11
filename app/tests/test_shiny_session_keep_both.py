@@ -21,9 +21,10 @@ from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
-from app.tests.test_shiny_session_restore import (_RECORD_NOTICES, _free, _notices, _seed, _show_card)
-from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_shiny
+from app.tests.test_shiny_session_restore import (_RECORD_NOTICES, _free, _load_data_analysis_recipe, _notices, _seed, _show_card)
+from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _wait_shiny
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none by itself; the helper of test_shiny_session_restore starts a new session by hand
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 
 

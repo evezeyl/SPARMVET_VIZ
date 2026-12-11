@@ -10,8 +10,8 @@ What the design expects (stated before the run, D-0561; ui_implementation_contra
   nothing: the red warning of the ids and the one line of the Export panel (their log belongs to the deleted session), the recipe line and the cards of the Pipeline Audit panel (no
   recipe and no collection are open: no "None" and no "Untitled_Collection"); and the app logs no error for it (a table whose data file is not there waits for it, D-0764: it is
   not a fault);
-- the zip of that session is imported: it is a session on exactly the example files of the open template, so the view reads it at once and the question goes (section 12d: the
-  question is not asked when a session on exactly these example files exists); Restore then brings the step back with no reload and no "Data Assembly Failed";
+- the zip of that session is imported: it is a session of the open template, so HOME LISTS it and reads nothing by itself (D-1058: it never opens a session by itself; the question of the
+  example data waits behind the list); Restore then brings the step back with no reload and no "Data Assembly Failed";
 - the same, when the user answered "Replace it" to the question first (the files then change at the Restore itself: the Restore must publish it to the readers of the recipe).
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_delete_open_session_browser.py -q
@@ -141,9 +141,11 @@ def test_delete_the_open_session_then_import_its_zip_and_restore_without_a_reloa
         page.set_input_files("#session_import_upload", str(zip_path))
         _notices(page, "import", "Session imported", 1)
         _free(page, "import")
-        # the imported session is on exactly the example files of the open template: the view reads it at once and the question goes
-        expect(page.locator(QUESTION)).to_have_count(0, timeout=30_000)
-        expect(page.locator("#lineage_root")).to_be_attached(timeout=OPENING_MS)      # the view is in Audit mode: "Path of the data", no tabs
+        # D-1058: the imported session is listed with the sessions of the open template and the view does not read it by itself: the list waits for "Continue this session" and the question
+        # of the example data waits behind it; nothing is built until the user acts
+        expect(page.locator("#home_session_list")).to_be_visible(timeout=30_000)
+        expect(page.locator(QUESTION)).to_have_count(0)
+        expect(page.locator("#lineage_root")).to_have_count(0)
         _restore(page, sid, 1, card=True)
     finally:
         _clean(sm)

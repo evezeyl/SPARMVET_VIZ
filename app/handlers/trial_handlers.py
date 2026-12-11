@@ -465,7 +465,7 @@ def define_trial_server(input, output, session, *,
             _last_clicks[(record.serial, index)] = clicks
         if clicked is None:
             return
-        with reactive.isolate():
+        with reactive.isolate(), _notify.action():              # one click, ONE result line: "Written at 1 of 2 places" and "the trial ... was recomputed" are shown together (ui_implementation_contract.md section 14, result lines)
             _add_at(record, clicked)
 
     def _add_at(record, place: str) -> None:

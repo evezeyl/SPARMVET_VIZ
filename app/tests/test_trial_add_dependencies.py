@@ -178,7 +178,9 @@ def test_confirm_and_add_writes_only_that_place_marks_it_and_recomputes_the_tria
     applied_in_recompute, tried_in_recompute = w.fake.tries[-1]
     assert [x["place"] for x in applied_in_recompute] == ["T2:ResFinder"] and [x["place"] for x in tried_in_recompute] == ["T1:ResFinder", "T3:amr_heatmap"], \
         "MUTATION B5: the trial of the pending places is computed on the new state (the first place is audited now)"
-    assert w.notes[0] == "Step added to the audit pipeline at name of T2:ResFinder. Written at 1 of 3 places." and "recomputed on the new state" in w.notes[1] and len(w.notes) == 2
+    # one click, ONE result line (section 14 of the contract, result lines): the counter and the recomputed trial are the two lines of one notice, never two notices that replace each other
+    assert len(w.notes) == 1 and "Step added to the audit pipeline at name of T2:ResFinder. Written at 1 of 3 places." in w.notes[0] and "recomputed on the new state" in w.notes[0]
+    assert w.notes[0].index("Written at 1 of 3 places.") < w.notes[0].index("recomputed on the new state")
     assert _peek(w.pending) == [dict(ROW)], "the staged condition stays until the last place is written"
     html = _out(w, "trial_entry_ui")
     assert "written at 1 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T3:amr_heatmap" in html and "name of T2:ResFinder" in html
@@ -446,7 +448,7 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
     assert added["place"] == "T2:ResFinder" and added["who"] == "AB" and added["marked"] == "user verified - marked" and added["reason"] == "poor sequencing quality"
     assert added["removed_ids"] == {"column": "sample_id", "ids": ["S1", "S7"], "distinct": 2, "why": ""} and w.fake.asked == [("T2:ResFinder", ["sample_id"])]
     assert (added["rows_before"], added["rows_after"]) == (10, 4) and added["place_number"] == [1, 3] and added["decision_places"] == list(PLACES)
-    assert w.notes[0].startswith("Step added to the audit pipeline at"), "the log's own notice appears only when it could not be written"
+    assert "Step added to the audit pipeline at" in w.notes[0], "the log's own notice appears only when it could not be written"
     assert not any("audit log could not" in n for n in w.notes)
     _click(w, 1, 0)
     assert [r["place_number"] for r in log.read() if r["event"] == L.EVENT_ADDED] == [[1, 3], [2, 3]], "one record for each place, in the order written"
