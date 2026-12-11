@@ -9,9 +9,10 @@ info:
     Demo recipe, built by agents from Eve's first thoughts and corrected by what the real data showed;
     Eve reviews it. One table of hamming distances between pairs of isolates (cgMLST), plus one line of
     supplementary information (species, scheme, scheme origin) that is not real metadata. The same recipe
-    is meant to run on the small and the large set: only the data file differs. The data is not shipped with
-    the app and this recipe has no example data: upload your own two files in the Data Import panel (the columns
-    are listed under input_fields of each table).
+    is meant to run on the small and the large set: only the data file differs. The example data of this recipe
+    is invented (made by assets/scripts/cgmlst_synthetic_data.py) and is not real samples: replace it with your
+    own two files with "Replace it" or in the Data Import panel (the columns are listed under input_fields of
+    each table).
   version: '0.1'
 
 data_schemas:

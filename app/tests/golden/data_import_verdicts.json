@@ -2191,6 +2191,34 @@
   "shared": [],
   "warnings": []
  },
+ "shipped:cgmlst_hamming.yaml:additional_information:invented_cgmlst_additional_information.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:cgmlst_hamming.yaml:additional_information:invented_cgmlst_additional_information.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:cgmlst_hamming.yaml:hamming:invented_cgmlst_hamming_distance.tsv#0|test_lab=False": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
+ "shipped:cgmlst_hamming.yaml:hamming:invented_cgmlst_hamming_distance.tsv#0|test_lab=True": {
+  "error": "",
+  "kind": "tsv",
+  "ok": true,
+  "shared": [],
+  "warnings": []
+ },
  "shipped:figshare_integration.yaml:fg_genotypes:fg_genotypes.tsv#0|test_lab=False": {
   "error": "",
   "kind": "tsv",

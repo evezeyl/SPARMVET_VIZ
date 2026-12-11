@@ -779,6 +779,111 @@
     }
    }
   },
+  "cgmlst_hamming": {
+   "plots": {
+    "hamming_scatter": {
+     "columns": [
+      "missing_alleles_pair:Int64",
+      "hamming:Int64",
+      "n_pairs:UInt32",
+      "point_colour:String"
+     ],
+     "rows": 66,
+     "sha256": "b8ba5e593399c36804cd89e3770d41c0905c452ad29ba3edbfc3c08eb8ffacbc"
+    },
+    "missing_alleles_categories": {
+     "columns": [
+      "category:String",
+      "n_isolates:UInt32",
+      "bar_colour:String"
+     ],
+     "rows": 4,
+     "sha256": "bf35ff03aef76eeaec9230561b4a88351a6cbc186e64cdc2ae79c5552e4520ff"
+    },
+    "pct_typed": {
+     "columns": [
+      "isolate:String",
+      "typed_alleles_isolate:Int64",
+      "missing_alleles_isolate:Int64",
+      "species:String",
+      "schema:String",
+      "schema_origin:String",
+      "scheme_size:Int64",
+      "pct_typed:Float64",
+      "bar_colour:String"
+     ],
+     "rows": 12,
+     "sha256": "4995f77011faa830992830b5b6898e94b700f94e2d3ce71ca656c41215f7dd45"
+    }
+   },
+   "t1": {
+    "pairs": {
+     "columns": [
+      "isolate1:String",
+      "isolate2:String",
+      "hamming:Int64",
+      "compared_alleles_pair:Int64",
+      "typed_alleles_pair:Int64",
+      "missing_alleles_pair:Int64",
+      "typed_alleles_isolate1:Int64",
+      "typed_alleles_isolate2:Int64",
+      "missing_alleles_isolate1:Int64",
+      "missing_alleles_isolate2:Int64",
+      "species:String",
+      "schema:String",
+      "schema_origin:String"
+     ],
+     "rows": 66,
+     "sha256": "0f63ebd418f227f89a526ec48c1f147b937d4bda19913fb8478f214ce013e8ee"
+    },
+    "typing_qc": {
+     "columns": [
+      "isolate1:String",
+      "isolate2:String",
+      "hamming:Int64",
+      "compared_alleles_pair:Int64",
+      "typed_alleles_pair:Int64",
+      "missing_alleles_pair:Int64",
+      "typed_alleles_isolate1:Int64",
+      "typed_alleles_isolate2:Int64",
+      "missing_alleles_isolate1:Int64",
+      "missing_alleles_isolate2:Int64",
+      "species:String",
+      "schema:String",
+      "schema_origin:String"
+     ],
+     "rows": 66,
+     "sha256": "0f63ebd418f227f89a526ec48c1f147b937d4bda19913fb8478f214ce013e8ee"
+    }
+   },
+   "t2": {
+    "pairs": {
+     "columns": [
+      "pair_id:String",
+      "hamming:Int64",
+      "missing_alleles_pair:Int64",
+      "species:String",
+      "schema:String",
+      "schema_origin:String"
+     ],
+     "rows": 66,
+     "sha256": "ce17b88992c0c3d02e729954313a1877f39963dad4af49c72ed02ca5a27a1a3c"
+    },
+    "typing_qc": {
+     "columns": [
+      "isolate:String",
+      "typed_alleles_isolate:Int64",
+      "missing_alleles_isolate:Int64",
+      "species:String",
+      "schema:String",
+      "schema_origin:String",
+      "scheme_size:Int64"
+     ],
+     "rows": 12,
+     "sha256": "bbe03513b45774a1a4e021ea529055cf90d7c7846e1f8e2bcfe26930d6cde79c"
+    }
+   }
+  },
   "figshare_integration": {
    "plots": {
     "plot_a_phenotype_bar": {

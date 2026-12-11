@@ -9,8 +9,9 @@ from typing import Union
 
 from utils.example_data import example_data_file_of
 
-# cgMLST starts without example data on purpose: the demo uploads its two files from the start (Eve, 2026-12-06).
-TEMPLATES_WITHOUT_EXAMPLE_DATA = frozenset({"cgmlst_hamming"})
+# No shipped template is without example data now: cgMLST got invented example data (D-1203, assets/scripts/cgmlst_synthetic_data.py). The set stays so that a
+# template that must start without data can be pinned again.
+TEMPLATES_WITHOUT_EXAMPLE_DATA = frozenset()
 
 
 def has_example_data(template: Union[str, Path]) -> bool:

@@ -1,7 +1,7 @@
-"""cgMLST starts WITHOUT example data and the user uploads two files at once (Eve, 2026-12-06; D-1022, D-0967, D-0968, D-0764, D-0720).
+"""cgMLST starts by REPLACING its invented example data and the user uploads two files at once (Eve, 2026-12-06; D-1022, D-0967, D-0968, D-0764, D-0720).
 
-What the design expects (stated before the run, D-0561): the template `cgmlst_hamming` has no example-data file, so
-(1) choosing it asks no example-data question and builds nothing; HOME names both tables (hamming, additional_information) as having no data file in this session yet;
+What the design expects (stated before the run, D-0561): the template `cgmlst_hamming` has invented example data (D-1203), so
+(1) choosing it asks the example-data question; the user answers "Replace it" and nothing is built; HOME names both tables (hamming, additional_information) as having no data file in this session yet;
 (2) in the Data Import panel ONE upload of two files, each assigned to its table, then Apply: the notice names both files, the recipe opens, the plots draw
     (no error in their place), and the session folder holds the two copies (W4a);
 (3) the user's own files are never written.
@@ -21,10 +21,11 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 
-from app.tests.example_data_page import QUESTION
+from app.tests.example_data_page import answer
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
 
+ANSWERS_THE_EXAMPLE_DATA_QUESTION = True      # this module answers the question by hand ("Replace it")
 RECIPE = "cgmlst_hamming"
 GROUP = ".nav-link:has-text('Typing QC')"
 HAMMING = "2026-11-27_Streptococcus_uberis_hamming_distance.tsv"
@@ -67,11 +68,12 @@ def test_cgmlst_starts_without_data_and_two_files_are_uploaded_at_once(page: Pag
     _open_app(page, app.url)
     page.locator("#data_analysis_recipe_id").select_option(RECIPE)
     _wait_shiny(page, OPENING_WAIT_MS)
+    answer(page, "replace")      # the template has invented example data; this test brings the user's own files instead
+    _wait_shiny(page, OPENING_WAIT_MS)
     waiting = page.locator("#home_recipe_waiting_data")
     expect(waiting).to_contain_text("has no data file in this session yet", timeout=60_000)
     expect(waiting).to_contain_text("hamming")
     expect(waiting).to_contain_text("additional_information")
-    assert page.locator(QUESTION).count() == 0, "no example-data question: the template has no example data"
     assert page.locator(GROUP).count() == 0, "nothing is built"
 
     panel = page.locator("#nav_accordion").get_by_text("Data Import").first

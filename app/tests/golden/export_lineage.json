@@ -2824,6 +2824,11 @@
    ]
   }
  },
+ "testing/recipes/cgmlst_hamming.data.yaml": {
+  "left_out": [],
+  "nodes": [],
+  "plots": {}
+ },
  "testing/recipes/cgmlst_hamming.yaml": {
   "left_out": [],
   "nodes": [

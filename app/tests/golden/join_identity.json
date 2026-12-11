@@ -2608,6 +2608,326 @@
     "MLST"
    ]
   },
+  "testing/recipes/cgmlst_hamming": {
+   "joins": {
+    "pairs": {
+     "ingredients": [
+      {
+       "dataset_id": "hamming"
+      },
+      {
+       "dataset_id": "additional_information"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "k"
+       ],
+       "right_ingredient": "additional_information"
+      }
+     ]
+    },
+    "typing_qc": {
+     "ingredients": [
+      {
+       "dataset_id": "hamming"
+      },
+      {
+       "dataset_id": "additional_information"
+      }
+     ],
+     "steps": [
+      {
+       "action": "polars_join",
+       "how": "left",
+       "on": [
+        "k"
+       ],
+       "right_ingredient": "additional_information"
+      }
+     ]
+    }
+   },
+   "keys": {
+    "plots": {
+     "hamming_scatter": {
+      "E": [
+       "E-e8f9421ed090eef749625839771e0ec0"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-46594b594fe40403104ea3d63d2bedd0"
+      ],
+      "s2": [
+       "s2-a208b8ab36db5772db7f9c520929f549"
+      ],
+      "s3": [
+       "s3-8aaaa07ea6316fc7c6ba299453e94b32"
+      ]
+     },
+     "missing_alleles_categories": {
+      "E": [
+       "E-34bcc86bf77fa007856bd995567d54cf"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-5698dd13d5d61ed1c0dc30c480eb6982"
+      ],
+      "s2": [
+       "s2-460ca7b22d305c50e7c38558022ec75b"
+      ],
+      "s3": [
+       "s3-551fa4f1dd9e07f1860971616bc2c0c0"
+      ]
+     },
+     "pct_typed": {
+      "E": [
+       "E-34bcc86bf77fa007856bd995567d54cf"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-5698dd13d5d61ed1c0dc30c480eb6982"
+      ],
+      "s2": [
+       "s2-460ca7b22d305c50e7c38558022ec75b"
+      ],
+      "s3": [
+       "s3-d3409f2d875b63d40da3ca59f4529439"
+      ]
+     }
+    },
+    "raw": [
+     "E-1b7c819ab3f4ff48338c8f520ae9954c.rC-dd36e8d21d18e8ab026b8bf3d7252b21.dC-5ae260092eac57cae5a449318db9ccb5",
+     "E-1b7c819ab3f4ff48338c8f520ae9954c.rC-dd36e8d21d18e8ab026b8bf3d7252b21.dC-5ae260092eac57cae5a449318db9ccb5",
+     "E-34bcc86bf77fa007856bd995567d54cf.rC-5698dd13d5d61ed1c0dc30c480eb6982.dC-3abe9bf64e3251c8b1cec694eed464b6",
+     "E-34bcc86bf77fa007856bd995567d54cf.rC-5698dd13d5d61ed1c0dc30c480eb6982.dC-3abe9bf64e3251c8b1cec694eed464b6.s2-460ca7b22d305c50e7c38558022ec75b",
+     "E-34bcc86bf77fa007856bd995567d54cf.rC-5698dd13d5d61ed1c0dc30c480eb6982.dC-3abe9bf64e3251c8b1cec694eed464b6.s2-460ca7b22d305c50e7c38558022ec75b.s3-551fa4f1dd9e07f1860971616bc2c0c0",
+     "E-34bcc86bf77fa007856bd995567d54cf.rC-5698dd13d5d61ed1c0dc30c480eb6982.dC-3abe9bf64e3251c8b1cec694eed464b6.s2-460ca7b22d305c50e7c38558022ec75b.s3-d3409f2d875b63d40da3ca59f4529439",
+     "E-628ccc978f30d34ee014d729f5db4fd9.rC-5d20b78aedea904e97368ff744d1cb75.dC-131b20efc8cb852893de47868179d503",
+     "E-628ccc978f30d34ee014d729f5db4fd9.rC-5d20b78aedea904e97368ff744d1cb75.dC-131b20efc8cb852893de47868179d503",
+     "E-e8f9421ed090eef749625839771e0ec0.rC-46594b594fe40403104ea3d63d2bedd0.dC-3abe9bf64e3251c8b1cec694eed464b6",
+     "E-e8f9421ed090eef749625839771e0ec0.rC-46594b594fe40403104ea3d63d2bedd0.dC-3abe9bf64e3251c8b1cec694eed464b6.s2-a208b8ab36db5772db7f9c520929f549",
+     "E-e8f9421ed090eef749625839771e0ec0.rC-46594b594fe40403104ea3d63d2bedd0.dC-3abe9bf64e3251c8b1cec694eed464b6.s2-a208b8ab36db5772db7f9c520929f549.s3-8aaaa07ea6316fc7c6ba299453e94b32"
+    ],
+    "tier1": {
+     "additional_information": {
+      "E": [
+       "E-1b7c819ab3f4ff48338c8f520ae9954c"
+      ],
+      "dC": [
+       "dC-5ae260092eac57cae5a449318db9ccb5"
+      ],
+      "rC": [
+       "rC-dd36e8d21d18e8ab026b8bf3d7252b21"
+      ]
+     },
+     "hamming": {
+      "E": [
+       "E-628ccc978f30d34ee014d729f5db4fd9"
+      ],
+      "dC": [
+       "dC-131b20efc8cb852893de47868179d503"
+      ],
+      "rC": [
+       "rC-5d20b78aedea904e97368ff744d1cb75"
+      ]
+     },
+     "pairs": {
+      "E": [
+       "E-e8f9421ed090eef749625839771e0ec0"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-46594b594fe40403104ea3d63d2bedd0"
+      ]
+     },
+     "typing_qc": {
+      "E": [
+       "E-34bcc86bf77fa007856bd995567d54cf"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-5698dd13d5d61ed1c0dc30c480eb6982"
+      ]
+     }
+    },
+    "tier2": {
+     "additional_information": {
+      "E": [
+       "E-1b7c819ab3f4ff48338c8f520ae9954c"
+      ],
+      "dC": [
+       "dC-5ae260092eac57cae5a449318db9ccb5"
+      ],
+      "rC": [
+       "rC-dd36e8d21d18e8ab026b8bf3d7252b21"
+      ]
+     },
+     "hamming": {
+      "E": [
+       "E-628ccc978f30d34ee014d729f5db4fd9"
+      ],
+      "dC": [
+       "dC-131b20efc8cb852893de47868179d503"
+      ],
+      "rC": [
+       "rC-5d20b78aedea904e97368ff744d1cb75"
+      ]
+     },
+     "pairs": {
+      "E": [
+       "E-e8f9421ed090eef749625839771e0ec0"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-46594b594fe40403104ea3d63d2bedd0"
+      ],
+      "s2": [
+       "s2-a208b8ab36db5772db7f9c520929f549"
+      ]
+     },
+     "typing_qc": {
+      "E": [
+       "E-34bcc86bf77fa007856bd995567d54cf"
+      ],
+      "dC": [
+       "dC-3abe9bf64e3251c8b1cec694eed464b6"
+      ],
+      "rC": [
+       "rC-5698dd13d5d61ed1c0dc30c480eb6982"
+      ],
+      "s2": [
+       "s2-460ca7b22d305c50e7c38558022ec75b"
+      ]
+     }
+    }
+   },
+   "rows": {
+    "plots": {
+     "hamming_scatter": {
+      "columns": [
+       "missing_alleles_pair:Int64",
+       "hamming:Int64",
+       "n_pairs:UInt32",
+       "point_colour:String"
+      ],
+      "rows": 66,
+      "sha256": "b8ba5e593399c36804cd89e3770d41c0905c452ad29ba3edbfc3c08eb8ffacbc"
+     },
+     "missing_alleles_categories": {
+      "columns": [
+       "category:String",
+       "n_isolates:UInt32",
+       "bar_colour:String"
+      ],
+      "rows": 4,
+      "sha256": "bf35ff03aef76eeaec9230561b4a88351a6cbc186e64cdc2ae79c5552e4520ff"
+     },
+     "pct_typed": {
+      "columns": [
+       "isolate:String",
+       "typed_alleles_isolate:Int64",
+       "missing_alleles_isolate:Int64",
+       "species:String",
+       "schema:String",
+       "schema_origin:String",
+       "scheme_size:Int64",
+       "pct_typed:Float64",
+       "bar_colour:String"
+      ],
+      "rows": 12,
+      "sha256": "4995f77011faa830992830b5b6898e94b700f94e2d3ce71ca656c41215f7dd45"
+     }
+    },
+    "t1": {
+     "pairs": {
+      "columns": [
+       "isolate1:String",
+       "isolate2:String",
+       "hamming:Int64",
+       "compared_alleles_pair:Int64",
+       "typed_alleles_pair:Int64",
+       "missing_alleles_pair:Int64",
+       "typed_alleles_isolate1:Int64",
+       "typed_alleles_isolate2:Int64",
+       "missing_alleles_isolate1:Int64",
+       "missing_alleles_isolate2:Int64",
+       "species:String",
+       "schema:String",
+       "schema_origin:String"
+      ],
+      "rows": 66,
+      "sha256": "0f63ebd418f227f89a526ec48c1f147b937d4bda19913fb8478f214ce013e8ee"
+     },
+     "typing_qc": {
+      "columns": [
+       "isolate1:String",
+       "isolate2:String",
+       "hamming:Int64",
+       "compared_alleles_pair:Int64",
+       "typed_alleles_pair:Int64",
+       "missing_alleles_pair:Int64",
+       "typed_alleles_isolate1:Int64",
+       "typed_alleles_isolate2:Int64",
+       "missing_alleles_isolate1:Int64",
+       "missing_alleles_isolate2:Int64",
+       "species:String",
+       "schema:String",
+       "schema_origin:String"
+      ],
+      "rows": 66,
+      "sha256": "0f63ebd418f227f89a526ec48c1f147b937d4bda19913fb8478f214ce013e8ee"
+     }
+    },
+    "t2": {
+     "pairs": {
+      "columns": [
+       "pair_id:String",
+       "hamming:Int64",
+       "missing_alleles_pair:Int64",
+       "species:String",
+       "schema:String",
+       "schema_origin:String"
+      ],
+      "rows": 66,
+      "sha256": "ce17b88992c0c3d02e729954313a1877f39963dad4af49c72ed02ca5a27a1a3c"
+     },
+     "typing_qc": {
+      "columns": [
+       "isolate:String",
+       "typed_alleles_isolate:Int64",
+       "missing_alleles_isolate:Int64",
+       "species:String",
+       "schema:String",
+       "schema_origin:String",
+       "scheme_size:Int64"
+      ],
+      "rows": 12,
+      "sha256": "bbe03513b45774a1a4e021ea529055cf90d7c7846e1f8e2bcfe26930d6cde79c"
+     }
+    }
+   },
+   "same_file": [],
+   "tables_with_a_file": [
+    "additional_information",
+    "hamming"
+   ]
+  },
   "testing/recipes/figshare_integration": {
    "joins": {
     "figshare_triple_join": {

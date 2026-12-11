@@ -102,7 +102,7 @@ def test_the_examples_and_the_three_recipes_ship_and_cgmlst_has_no_data(staged):
     assert not (staged / "recipes" / "cgmlst_hamming.data.yaml").exists()
     assert not [p for p in staged.rglob("*") if p.is_file() and "cgmlst" in p.as_posix().lower() and p.name != "cgmlst_hamming.yaml"]
     text = (staged / "recipes" / "cgmlst_hamming.yaml").read_text(encoding="utf-8")
-    assert "USER_DIRECTORY" not in text and "upload your own two files" in text
+    assert "USER_DIRECTORY" not in text and "own two files" in text
     readme = (staged / "examples" / "README.txt").read_text(encoding="utf-8")
     for column in ["isolate1", "hamming", "missing_alleles_isolate2", "Schema origin", "Species"]:
         assert column in readme, column

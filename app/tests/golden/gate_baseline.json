@@ -2280,143 +2280,74 @@
    "validate_home": []
   },
   "testing/recipes/cgmlst_hamming.yaml": {
-   "checker_advices": [],
-   "checker_problems_build": [],
    "checker_problems_run": [],
    "checker_problems_run_home": [],
-   "data_no_ids": {
+   "checker_problems_build": [],
+   "checker_advices": [],
+   "engine_load": [],
+   "validate": [],
+   "validate_home": [],
+   "data_with_ids": {
+    "problems": [],
+    "warnings": [],
     "ids": "null",
     "ids_error": null,
-    "problems": [
-     {
-      "file": null,
-      "in_session": false,
-      "kind": "missing_file",
-      "location": "data_schemas.hamming",
-      "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-      "recipe": "cgmlst_hamming.yaml",
-      "table": "hamming",
-      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
-     },
-     {
-      "file": null,
-      "in_session": false,
-      "kind": "missing_file",
-      "location": "additional_datasets_schemas.additional_information",
-      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-      "recipe": "cgmlst_hamming.yaml",
-      "table": "additional_information",
-      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
-     }
-    ],
     "status": {
-     "missing": [
-      "The file its place (the recipe does not say where) is needed for the table 'hamming' and is not there.",
-      "The file its place (the recipe does not say where) is needed for the table 'additional_information' and is not there."
-     ],
+     "missing": [],
+     "wrong": [],
      "other": [],
-     "warnings": [],
-     "wrong": []
-    },
-    "warnings": []
+     "warnings": []
+    }
+   },
+   "data_no_ids": {
+    "problems": [],
+    "warnings": [],
+    "ids": "null",
+    "ids_error": null,
+    "status": {
+     "missing": [],
+     "wrong": [],
+     "other": [],
+     "warnings": []
+    }
    },
    "data_session_only": {
-    "ids": "null",
-    "ids_error": null,
     "problems": [
      {
-      "file": null,
-      "in_session": true,
-      "kind": "missing_file",
+      "recipe": "cgmlst_hamming.yaml",
       "location": "data_schemas.hamming",
       "problem": "dataset cannot be loaded: The table 'hamming' has no data file in this session yet.",
-      "recipe": "cgmlst_hamming.yaml",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.",
+      "kind": "missing_file",
       "table": "hamming",
-      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+      "file": null,
+      "in_session": true
      },
      {
-      "file": null,
-      "in_session": true,
-      "kind": "missing_file",
+      "recipe": "cgmlst_hamming.yaml",
       "location": "additional_datasets_schemas.additional_information",
       "problem": "dataset cannot be loaded: The table 'additional_information' has no data file in this session yet.",
-      "recipe": "cgmlst_hamming.yaml",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.",
+      "kind": "missing_file",
       "table": "additional_information",
-      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+      "file": null,
+      "in_session": true
      }
     ],
+    "warnings": [],
+    "ids": "null",
+    "ids_error": null,
     "status": {
      "missing": [
       "The table 'hamming' has no data file in this session yet.",
       "The table 'additional_information' has no data file in this session yet."
      ],
+     "wrong": [],
      "other": [],
-     "warnings": [],
-     "wrong": []
-    },
-    "warnings": []
-   },
-   "data_with_ids": {
-    "ids": "null",
-    "ids_error": null,
-    "problems": [
-     {
-      "file": null,
-      "in_session": false,
-      "kind": "missing_file",
-      "location": "data_schemas.hamming",
-      "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-      "recipe": "cgmlst_hamming.yaml",
-      "table": "hamming",
-      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
-     },
-     {
-      "file": null,
-      "in_session": false,
-      "kind": "missing_file",
-      "location": "additional_datasets_schemas.additional_information",
-      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-      "recipe": "cgmlst_hamming.yaml",
-      "table": "additional_information",
-      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
-     }
-    ],
-    "status": {
-     "missing": [
-      "The file its place (the recipe does not say where) is needed for the table 'hamming' and is not there.",
-      "The file its place (the recipe does not say where) is needed for the table 'additional_information' and is not there."
-     ],
-     "other": [],
-     "warnings": [],
-     "wrong": []
-    },
-    "warnings": []
-   },
-   "engine_load": [],
-   "validate": [],
-   "validate_data": [
-    {
-     "file": null,
-     "in_session": false,
-     "kind": "missing_file",
-     "location": "data_schemas.hamming",
-     "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-     "recipe": "cgmlst_hamming.yaml",
-     "table": "hamming",
-     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
-    },
-    {
-     "file": null,
-     "in_session": false,
-     "kind": "missing_file",
-     "location": "additional_datasets_schemas.additional_information",
-     "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
-     "recipe": "cgmlst_hamming.yaml",
-     "table": "additional_information",
-     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     "warnings": []
     }
-   ],
-   "validate_home": []
+   },
+   "validate_data": []
   },
   "testing/recipes/figshare_integration.yaml": {
    "checker_advices": [],
