@@ -498,8 +498,8 @@
 
 ## `app/modules/help_registry.py`
 - **Role:** `ref`
-- **provides:** `module:help_registry_ui`, `module:help_registry_server`
-- **consumes:** `libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)`, `app/shared/catalogues.py (action_schemas`, `component_schemas: the form schemas of the registries`, `D-1137)`
+- **provides:** `module:help_registry_ui`, `module:help_registry_server`, `function:registry_rows`
+- **consumes:** `libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)`, `libs/transformer/src/transformer/actions/texts.py (engine_help_of_action)`, `libs/viz_factory/src/viz_factory/summaries.py (engine_help_of_component)`, `app/shared/catalogues.py (action_schemas`, `component_schemas: the form schemas of the registries`, `D-1137)`
 - **consumed_by:** `nothing (not wired into the running app`, `F-20)`
 - **doc:** `.claude/rules/rules_data_engine.md`
 
@@ -1627,9 +1627,10 @@
 
 ## `libs/test_lab/src/test_lab/anonymiser.py`
 - **Role:** `info`
-- **provides:** `Anonymiser class (anonymise`, `anonymise_batch`, `build_deanon_steps)`
-- **consumes:** `polars`, `hashlib`, `yaml`, `datetime`, `pathlib (stdlib/third-party)`
+- **provides:** `Anonymiser class (anonymise`, `anonymise_batch`, `restore_ids`, `mapping_file_text)`, `read_mapping_file`, `MissingId`, `CodeCollision`, `FormatRefused`, `MappingRefused`, `PSEUDONYMISATION_WORDS`, `MAPPING_FILE_WORDS`
+- **consumes:** `test_lab.reading (the strict read with the line of every row)`, `polars`, `hmac`, `hashlib`, `secrets`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_anonymiser.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#9`, `D-1175`, `D-1187`, `D-1194`, `D-1147`
 
 ## `libs/test_lab/src/test_lab/aqua_synthesizer.py`
 - **Role:** `info`
@@ -1643,11 +1644,25 @@
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
 
+## `libs/test_lab/src/test_lab/cleaning.py`
+- **Role:** `info`
+- **provides:** `function:findings`, `function:fix_value`, `class:Findings`, `class:Table`, `class:Item`, `class:GroupItem`, `class:InsideValue`, `class:SimilarPair`, `class:Repeat`, `constant:INSIDE_KINDS`, `constant:CATEGORY_ORDER`
+- **consumes:** `test_lab.reading (the cells`, `the lines`, `the automatic tier)`, `utils.value_variants (the groups`, `the suggested forms`, `the strip set)`, `standard library (difflib)`
+- **consumed_by:** `libs/test_lab/tests/test_cleaning.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.1`, `D-1160`, `D-1161`, `D-1176`, `D-1177`, `D-1186`, `D-1187`, `D-1192`, `D-1193`
+
 ## `libs/test_lab/src/test_lab/extractor.py`
 - **Role:** `info`
 - **provides:** `XlsxExtractor class (extract) — reads multi-sheet XLSX and writes normalized TSVs`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_extractor.py`
+
+## `libs/test_lab/src/test_lab/reading.py`
+- **Role:** `info`
+- **provides:** `function:read_text`, `function:read_workbook`, `function:automatic`, `function:header_items`, `function:proposal`, `function:spell`, `function:whole_number_columns`, `function:xls_items`, `class:Read`, `class:Workbook`, `class:Automatic`, `class:Change`, `class:Counts`, `class:HeaderItem`, `class:ShownStored`, `class:Damage`, `class:XlsWholeNumbers`, `class:ReadRefused`
+- **consumes:** `utils.text_encoding (the one detector)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
 
 ## `libs/test_lab/src/test_lab/reformatter.py`
 - **Role:** `info`
@@ -1660,6 +1675,11 @@
 - **provides:** `DataAnalysisRecipeScaffolder class (scaffold`, `dataset_id`, `column_slug`, `field_slugs) — generates a data`
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re`, `io`, `zipfile (stdlib/third-party)`, `libs/utils/src/utils/field_suggest.py`
 - **consumed_by:** `libs/test_lab/tests/test_scaffolder.py`, `app/modules/test_lab_studio.py`
+
+## `libs/test_lab/tests/test_cleaning.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (5`, `13)`
 
 ## `libs/transformer/src/transformer/actions/base.py`
 - **Role:** `wrangle`
@@ -1709,6 +1729,13 @@
 - **consumes:** `libs/transformer/src/transformer/actions/polars_calls.py (the generator of the polars_ actions)`
 - **consumed_by:** `libs/transformer/tests/test_polars_time_joins_equal_polars.py`
 - **doc:** `.claude/design/recipe_format_spec.md#7.5.1`, `.claude/design/home_evidence/actions_and_polars_2026-11-13.md#19`
+
+## `libs/transformer/src/transformer/actions/texts.py`
+- **Role:** `wrangle`
+- **provides:** `registry-field:summary`, `registry-field:params.help`, `function:engine_help_of_action`
+- **consumes:** `libs/transformer/src/transformer/actions/base.py (ACTION_SCHEMAS)`, `libs/utils/src/utils/engine_help.py (wrapped_doc)`
+- **consumed_by:** `libs/transformer/src/transformer/actions/__init__.py`, `app/modules/help_registry.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1154`, `D-1198)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (8.3)`
 
 ## `libs/transformer/src/transformer/anchor.py`
 - **Role:** `wrangle`
@@ -1836,6 +1863,13 @@
 - **provides:** `constant:PLACES`, `constant:LIBRARY_ENGINE`, `constant:KINDS`, `class:EnginePlace`
 - **consumed_by:** `libs/utils/tests/test_engine_boundary.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0455`, `D-0458)`
+
+## `libs/utils/src/utils/engine_help.py`
+- **Role:** `ref`
+- **provides:** `function:wrapped_doc`
+- **consumes:** `-`
+- **consumed_by:** `libs/transformer/src/transformer/actions/texts.py`, `libs/viz_factory/src/viz_factory/summaries.py`, `libs/utils/tests/test_engine_help.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1154)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (8.3)`
 
 ## `libs/utils/src/utils/engine_keys_migration.py`
 - **Role:** `ref`
@@ -2174,7 +2208,7 @@
 - **Role:** `ref`
 - **provides:** `function:detect`, `function:decode_failure`, `function:line_reading`, `function:preview`, `function:propose`, `class:Finding`, `class:BadByte`, `class:Preview`, `class:PreviewLine`, `class:Proposal`
 - **consumes:** `standard library only (codecs`, `re`, `pathlib`, `dataclasses)`
-- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
+- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4.2`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.3`, `.claude/design/current_limits.md`, `D-1164`, `D-1190`, `D-1199`
 
 ## `libs/utils/src/utils/timestamps.py`
@@ -2191,7 +2225,7 @@
 ## `libs/utils/src/utils/value_variants.py`
 - **Role:** `ref`
 - **provides:** `function:variant_groups`, `function:spelled`, `function:cleaned`, `function:group_sentence`, `constant:KINDS`, `constant:HOME_KINDS`, `constant:RULES_VERSION`
-- **consumed_by:** `(none yet: slice TL2 wires it to utils.id_completion`, `slice TL5a to test_lab.cleaning)`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/utils/tests/test_value_variants.py (slice TL2 wires it to utils.id_completion)`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (6.1)`, `.claude/knowledge/decision_ledger.md (D-1161)`
 
 ## `libs/utils/tests/test_engine_boundary.py`
@@ -2330,6 +2364,13 @@
 - **provides:** `component:scale_color_gradient`, `component:scale_fill_gradient`, `component:scale_color_gradient2`, `component:scale_fill_gradient2`, `component:scale_color_gradientn`, `component:scale_fill_gradientn`, `component:scale_color_distiller`, `component:scale_fill_distiller`, `component:scale_color_cmap`, `component:scale_fill_cmap`, `component:scale_color_viridis_d`, `component:scale_fill_viridis_d`, `component:scale_color_viridis_c`, `component:scale_fill_viridis_c`, `component:scale_color_cmap_d`, `component:scale_fill_cmap_d`, `component:scale_color_discrete`, `component:scale_fill_discrete`, `component:scale_color_brewer`, `component:scale_fill_brewer`, `component:scale_color_manual`, `component:scale_fill_manual`, `component:scale_x_continuous`, `component:scale_y_continuous`, `component:scale_x_discrete`, `component:scale_y_discrete`, `component:scale_x_log10`, `component:scale_y_log10`, `component:scale_x_reverse`, `component:scale_y_reverse`, `component:scale_x_datetime`, `component:scale_y_datetime`, `component:scale_x_date`, `component:scale_y_date`, `component:scale_x_sqrt`, `component:scale_y_sqrt`, `component:scale_x_symlog`, `component:scale_y_symlog`, `component:scale_x_timedelta`, `component:scale_y_timedelta`, `component:scale_size_continuous`, `component:scale_size_discrete`, `component:scale_shape_discrete`, `component:scale_alpha_continuous`, `component:scale_alpha_discrete`, `component:scale_linetype_discrete`, `component:scale_stroke_continuous`, `component:scale_color_identity`, `component:scale_fill_identity`, `component:scale_size_identity`, `component:scale_shape_identity`, `component:scale_alpha_identity`, `component:scale_linetype_identity`, `component:scale_stroke_identity`, `component:scale_alpha`, `component:scale_alpha_manual`, `component:scale_size`, `component:scale_size_manual`, `component:scale_size_area`, `component:scale_shape`, `component:scale_shape_manual`, `component:scale_linetype`, `component:scale_linetype_manual`, `component:scale_color_hue`, `component:scale_fill_hue`, `component:scale_color_continuous`, `component:scale_fill_continuous`
 - **consumed_by:** `any YAML plot spec using these component names`, `libs/viz_factory/src/viz_factory/viz_factory.py (via registry)`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `issue #36 (_integer_breaks narrow-range fallback)`
+
+## `libs/viz_factory/src/viz_factory/summaries.py`
+- **Role:** `plot`
+- **provides:** `registry-field:summary`, `function:engine_help_of_component`
+- **consumes:** `libs/viz_factory/src/viz_factory/registry.py (COMPONENT_SCHEMAS)`, `libs/utils/src/utils/engine_help.py (wrapped_doc)`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/__init__.py`, `app/modules/help_registry.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1154`, `D-1198)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (8.3)`
 
 ## `libs/viz_factory/src/viz_factory/themes/core.py`
 - **Role:** `plot`

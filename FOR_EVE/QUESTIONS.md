@@ -76,6 +76,12 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
 - Recommendation: b, one line per set of values.
 - TL2, HOME's warning, waits for this answer.
 
+**146. Anonymising several files: a personal column found only in a later file.** When several files are anonymised together, the app takes the personal columns (the ones kept aside in the mapping file) from the first file only. A personal column that only a later file has is removed from that file and is not kept in the mapping, so it is lost. This was already so before the rebuild. No decision covers it (ledger lines D-1175, D-1187, D-1194 and D-0632 checked; D-0632 is about the metadata, not the anonymiser).
+- (a) Merge per id: the mapping keeps every personal column of every file, joined on the id.
+- (b) Refuse: say which file has a personal column the first file lacks, and write nothing.
+- (c) One mapping file per input file.
+- Recommendation: a. Nothing is lost, and the user still gets one mapping. b is the safe minimum if you prefer simple.
+
 ## 7. Other (records, documents, process)
 
 **What this section is.** These items are NOT about sessions or the app's behaviour. They are housekeeping of the project's own documents, scripts and records, found by a documentation review on 2026-12-02. Your session redesign does not touch them.
@@ -219,6 +225,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 night (scribe): new item 146 in section 6 TEST_LAB. Open: 143, 144, 145, 146 (4).
 2026-12-11 night (scribe): new item 145 in section 5 BLUEPRINT. Open: 143, 144, 145 (3).
 2026-12-10 night (scribe, TL1 review): new items 143 and 144 in section 6 TEST_LAB. Open: 143, 144 (2).
 
