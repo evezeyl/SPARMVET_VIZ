@@ -58,7 +58,7 @@ def test_the_shipped_recipes_were_found(capsys):
 
 def _listed(recipe_id: str) -> dict:
     """{table: path from the project root} of the example-data file of a shipped template (the file writes it from the recipe's folder, D-1148)."""
-    read = read_example_data(example_data_file_of(RECIPES_DIR / f"{recipe_id}.yaml"), recipe_id, None, project=REPO)
+    read = read_example_data(example_data_file_of(RECIPES_DIR / f"{recipe_id}.yaml"), recipe_id, None)
     assert read.found and not read.problems, f"{recipe_id}: its example-data file: {read.problems or 'missing'}"
     return {table: entry.from_project for table, entry in read.entries.items()}
 
@@ -275,7 +275,7 @@ def test_a_listed_file_that_is_missing_is_never_replaced_by_a_file_of_the_same_t
 def test_the_data_check_names_the_table_and_the_listed_file_that_is_missing(tmp_path):
     recipes, raw, declared = _world(tmp_path, declared_exists=False)
     (raw / "A.tsv").write_text("sample_id\tcountry\nx1\tDK\n")
-    problems = validate_data_analysis_recipe_data(recipes / "proj.yaml", example_base=tmp_path)
+    problems = validate_data_analysis_recipe_data(recipes / "proj.yaml")
     assert problems, "a recipe whose listed data file is missing passed the data check"
     text = " ".join(str(p) for p in problems)
     assert "A" in text and declared.name in text and problems[0].kind == "missing_file", text

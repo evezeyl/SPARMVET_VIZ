@@ -175,7 +175,7 @@ CONTENT_CHANGED_BY_THE_COMPLETION = {
 
 def test_every_table_has_the_content_it_had_before():
     """Rows, column names and the content hash of T1, T2 and every plotted table; the type text is not compared. The tables the completion of the ids changed are listed, no more."""
-    found = gb.build(PIPELINES, ROOT, sorted(CONTENT_BEFORE), True)["recipes"]      # W5: the files are listed in the example-data files, relative to the project root
+    found = gb.build(PIPELINES, sorted(CONTENT_BEFORE), True)["recipes"]      # W5: the files are listed in the example-data files, relative to the project root
     problems = []
     for recipe_id, kinds in CONTENT_BEFORE.items():
         for kind, tables in kinds.items():

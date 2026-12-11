@@ -14,7 +14,7 @@ The copy is the example data's own (`example_data_use.copy_listed`), and so is t
 new page on the same pipeline run reads that session's copies; a new run with other data is another session (M727).
 
 PROVISIONAL (the builder's, the owner has not seen them): the names `pipeline_data` and `SPARMVET_PIPELINE_DATA`; the paths of the file are relative to the project root
-(as the example data's; a pipeline outside the project would need absolute paths or paths relative to the file: open); all or none; every sentence below.
+(as the example data's; absolute paths are allowed too, D-1225); all or none; every sentence below.
 
 Pure: no Shiny. Consumed by: app/handlers/pipeline_data_handlers.py (the handoff when HOME opens a recipe), app/handlers/recipe_gate_handlers.py (the refusal in the theater),
 app/src/bootloader.py (the setting), app/tests/test_pipeline_data.py.

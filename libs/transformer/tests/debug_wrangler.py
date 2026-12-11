@@ -68,7 +68,7 @@ def main(argv=None) -> int:
     if not blocks:
         print(f"No data schema found in {path}", file=sys.stderr)
         return 1
-    listing = read_example_data(example_data_file_of(path), str(recipe.get("id") or path.stem), None, base=args.base, project=Path.cwd())
+    listing = read_example_data(example_data_file_of(path), str(recipe.get("id") or path.stem), None, base=args.base)
     out = Path(args.output)
     for dataset_id, schema in blocks.items():
         entry = listing.entries.get(dataset_id)

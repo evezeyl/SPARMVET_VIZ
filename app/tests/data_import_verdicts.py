@@ -73,7 +73,7 @@ def _shipped(out: Dict[str, dict], work: Path) -> None:
         if not listing.is_file():
             continue
         clear_data_analysis_recipe_cache()
-        orchestrator = DataOrchestrator(recipe.parent, example_base=ROOT)
+        orchestrator = DataOrchestrator(recipe.parent)
         entries = yaml.safe_load(listing.read_text(encoding="utf-8")).get("tables") or {}
         for table, entry in sorted(entries.items()):
             source = (recipe.parent / str((entry or {}).get("path", ""))).resolve()
@@ -84,8 +84,8 @@ def _shipped(out: Dict[str, dict], work: Path) -> None:
             _run(out, f"shipped:{recipe.relative_to(RECIPES)}:{table}:{source.name}", orchestrator, recipe.stem, [Candidate(source.name, copy, table)], str(work))
     for example in sorted(p for p in GALLERY.iterdir() if (p / "data_analysis_recipe.yaml").is_file()):
         clear_data_analysis_recipe_cache()
-        recipe_path, base = stage_example(example, work / "gallery" / example.name)
-        orchestrator = DataOrchestrator(recipe_path.parent, example_base=base)
+        recipe_path = stage_example(example, work / "gallery" / example.name)
+        orchestrator = DataOrchestrator(recipe_path.parent)
         raw = yaml.safe_load(recipe_path.read_text(encoding="utf-8")) or {}
         tables = [*(raw.get("data_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])]
         for table in tables:

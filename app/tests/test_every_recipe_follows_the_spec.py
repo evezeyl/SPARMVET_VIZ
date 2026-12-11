@@ -245,7 +245,7 @@ def _as_the_app_runs_it(path: Path, work: Path) -> Path:
     """A Gallery recipe as the app opens it: a copy named <example id>.yaml (the id of an example is its folder name, GP04) with its example-data file listing the
     bundle's example_data.tsv (W5: the recipe names no data file), by the very function `gallery_examples._build` uses."""
     from app.modules.gallery_examples import stage_example
-    return stage_example(path.parent, work)[0]
+    return stage_example(path.parent, work)
 
 
 def gallery_errors(path: Path, check: str, work: Path):

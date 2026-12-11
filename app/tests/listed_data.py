@@ -1,10 +1,10 @@
 """Test helper (slice W5): a recipe a test wrote with data paths in its sources is turned into what the app reads now.
 
 A recipe names no data file (D-0967): its files are listed in the example-data file next to it (`<file stem>.data.yaml`, D-1022), with paths relative
-to the recipe's own folder (D-1148; an example-data path is never absolute, PA01). Many tests build a small world in a temporary folder and wrote the file of each
+to the recipe's own folder (D-1148). Many tests build a small world in a temporary folder and wrote the file of each
 table into the recipe; `list_data(recipe_file)` takes those paths out of the recipe text (the same text edit as `assets/scripts/move_data_paths.py`), lists
 them in the example-data file relative to the recipe's folder, and returns the folder that holds all the files: the orchestrator of the test reads the files with
-`DataOrchestrator(..., example_base=<it>)`, the project the listed paths may lie inside (D-1156).
+a project folder (a pipeline's data file would be relative to it).
 """
 import importlib.util
 import os
@@ -105,7 +105,7 @@ def relist(recipe_file, base, replace: dict) -> Path:
     recipe_file, base = Path(recipe_file), Path(base)
     listing = example_data_file_of(recipe_file)
     rid = str((yaml.safe_load(listing.read_text(encoding="utf-8")) or {}).get("recipe_id"))
-    read = read_example_data(listing, rid, None, project=ROOT)
+    read = read_example_data(listing, rid, None)
     listed = {}
     for table, entry in read.entries.items():
         rel = Path(entry.from_project)

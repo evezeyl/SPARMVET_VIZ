@@ -37,14 +37,11 @@ class NoTableFile(IngestionError):
 
 
 class DraftTableReader:
-    """The tables of the draft recipe `recipe_file` as the build reads them, from the files its example-data file lists. Implements `app.shared.gate.TableReader`.
+    """The tables of the draft recipe `recipe_file` as the build reads them, from the files its example-data file lists. Implements `app.shared.gate.TableReader`."""
 
-    `project` is a folder every listed path may lie inside besides the project of the recipe itself (`utils.example_data.read_example_data`, D-1156)."""
-
-    def __init__(self, recipe_file: Union[str, Path], *, project: Optional[Union[str, Path]] = None) -> None:
+    def __init__(self, recipe_file: Union[str, Path]) -> None:
         self.recipe_file = Path(recipe_file)
         self.recipe_id = self.recipe_file.stem
-        self.project = project
         self.memo = ReadMemo()
 
     # -- where a table's file is -------------------------------------------------------------------------------------------------------------------------------
@@ -53,13 +50,13 @@ class DraftTableReader:
 
     def entries(self) -> dict[str, ExampleEntry]:
         """{table: entry} of the example-data file, read now (every listed table); empty when there is no usable file. Read at each call: a draft changes at each edit."""
-        return read_example_data(self.listing_file(), self.recipe_id, None, project=self.project).entries
+        return read_example_data(self.listing_file(), self.recipe_id, None).entries
 
     def _why_no_file(self, table: str) -> str:
         listing = self.listing_file()
         if not listing.is_file():
             return f"there is no example-data file {listing.name} next to the recipe, and the recipe names no data file"
-        read = read_example_data(listing, self.recipe_id, None, project=self.project)
+        read = read_example_data(listing, self.recipe_id, None)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(table)

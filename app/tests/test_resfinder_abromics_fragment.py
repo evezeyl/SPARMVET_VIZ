@@ -89,7 +89,7 @@ analysis_groups:
 """
     path = folder / "recipe.yaml"
     path.write_text(text, encoding="utf-8")
-    # a recipe names no data file (D-0967): the files go to its example-data file. An example-data path stays inside its base folder (PA02):
+    # a recipe names no data file (D-0967): the files go to its example-data file. Its paths start at the recipe folder (D-1148):
     # the project root, or the test folder when the test wrote its own data there (the reference table is copied next to it).
     if Path(resfinder).is_absolute():
         (folder / "reference.tsv").write_bytes((ROOT / REFERENCE).read_bytes())

@@ -12,7 +12,7 @@ files, the registries or the disk. What it cannot know it is given:
   per node (J08, X7); without it they are not run;
 - `bundle_dir`: the folder of a gallery example, for its companion files (GP05).
 A recipe names no data file (W5, D-0967): a `source.path` is refused (S05); the data files of a template are named in its example-data file
-(`utils.example_data`, D-1022), where the path checks PA01 and PA02 apply.
+(`utils.example_data`, D-1022), where the path check PA01 applies.
 The caller reads `result.coverage` and asserts it when it must have every check (HOME's load gate does).
 
 Every problem has a permanent code (the catalogue of spec section 11), a severity (E error, A advice), a path in the
