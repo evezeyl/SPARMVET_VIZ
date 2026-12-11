@@ -77,25 +77,6 @@ Building (slices TB1 to TB-D) starts after this item is answered.
 
 Housekeeping of the project's own documents, scripts and records.
 
-### 155. How the app knows where the project ends (for the check of D-1156) (asked 2026-12-11)
-
-An example-data path may use `..`, but its real file must stay inside the project (D-1156). Today (PROVISIONAL, as built in BP-S15a) the project end is the folder the app is started from, joined with the nearest `pyproject.toml` above the listing. The review found: started from a parent folder (or `/`), a listing such as `../../out/secret.tsv` outside the project is accepted. The shipped ways (release launcher, container) start in the project folder, so they are safe.
-Options:
-- (a) Keep as built and document "start the app in its folder". Pro: nothing to build. Con: a wrong start folder silently widens what may be read.
-- (b) The deployment file names the project root; the start folder is only the default. Pro: explicit, one place, fits deployments. Con: one more setting that can be wrong.
-- (c) The project root is the folder of the app itself (where `app/` and `config/` are), never the start folder. Pro: cannot depend on how the app is started. Con: a project kept outside the app folder needs (b).
-Recommendation: (c), with (b) as an override for a deployment that keeps its data elsewhere. Reason: the check protects files, so it must not depend on where a person typed the start command.
-Your answer:
-
-### 156. Paths in the pipeline data file (W6) (asked 2026-12-11)
-
-BP-S15a keeps them relative to the project root, because D-1148 names only the example-data files of a recipe.
-Options:
-- (a) Keep project-root paths for the pipeline file. Pro: a pipeline writes it, not a recipe author; no change; nothing breaks. Con: two path rules in the app.
-- (b) Relative to the pipeline file's own folder, like the example data. Pro: one rule. Con: a pipeline must know where its file lands; existing pipeline files and tests change.
-Recommendation: (a) now; revisit if a pipeline needs to move its file.
-Your answer:
-
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -112,6 +93,8 @@ One line each: what, the ledger number, the task or the place.
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 155: no project boundary for example-data paths; relative or absolute paths allowed; nothing moved: D-1225.
+- 156: the pipeline data file needs no change now; the pipeline hands its data or the user copies it into the user folder: D-1225.
 - 151: GitHub issue #81, the old coherence audit script: option B, BLUEPRINT's Validate calls the shared gate; the script and validate_runner are removed after a test; then #81 closes: D-1222.
 - 153, batch file part: each batch in its own folder, all files of the folder selected; common file-name pattern checked; output type proposed and confirmed; Excel converted to tab-separated text first: D-1223; suggested order (convert, then stack) in the TEST_LAB docs and help: D-1224.
 
@@ -245,4 +228,4 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
-2026-12-11: open items 154, 155, 156 (3). Ledger total 1224 (EVE 1201, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
+2026-12-11: open items 154 (1). Ledger total 1225 (EVE 1202, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
