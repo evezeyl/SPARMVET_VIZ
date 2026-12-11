@@ -1374,6 +1374,13 @@
 - **consumed_by:** `assets/dep_graph.html`, `.claude/knowledge/dependency_index.md`
 - **doc:** `.claude/rules/workspace_standard.md#5`
 
+## `assets/scripts/build_recipe_agent_instructions.py`
+- **Role:** `info`
+- **provides:** `script:build_recipe_agent_instructions`
+- **consumes:** `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (generated_text`, `GENERATED_FILE)`, `app/shared/catalogues.py (checker_catalogs)`
+- **consumed_by:** `app/tests/test_recipe_agent_instructions.py`, `config/ui/agents/recipe_agent.generated.md`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 7.1)`, `.claude/knowledge/decision_ledger.md (D-1138`, `D-1141`, `D-1154)`
+
 ## `assets/scripts/check_gallery_links.py`
 - **Role:** `info`
 - **provides:** `script:check_gallery_links`
@@ -1538,6 +1545,13 @@
 - **consumes:** `libs/utils/src/utils/recipe_factory.py (minimal_recipe)`
 - **consumed_by:** `app/handlers/blueprint_handlers.py (_handle_new_data_analysis_recipe_submit)`, `libs/blueprint_arch/tests/test_new_recipe.py`
 - **doc:** `.claude/design/recipe_format_spec.md (sections 3`, `4`, `7.1)`, `.claude/design/recipe_format_work_order.md (W8)`
+
+## `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py`
+- **Role:** `info`
+- **provides:** `function:generated_text`, `function:structure_part`, `function:action_index`, `function:component_index`, `function:place_detail`, `function:assemble`, `function:plain_text`, `constant:ADDITIONS_HEADING`, `constant:CURATED_FILE`, `constant:GENERATED_FILE`
+- **consumes:** `libs/utils/src/utils/recipe_check.py (spec`, `actions_at)`, `libs/utils/src/utils/recipe_forms.py (place_engine)`, `libs/utils/src/utils/recipe_tiers.py (schema_bodies`, `plot_entries`, `author_steps)`
+- **consumed_by:** `libs/blueprint_arch/tests/test_recipe_agent.py`, `app/tests/test_recipe_agent_instructions.py`, `assets/scripts/build_recipe_agent_instructions.py`
+- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 7.1)`, `.claude/knowledge/decision_ledger.md (D-1138`, `D-1141`, `D-1150`, `D-1154)`
 
 ## `libs/blueprint_arch/src/blueprint_arch/schema_registry.py`
 - **Role:** `info`

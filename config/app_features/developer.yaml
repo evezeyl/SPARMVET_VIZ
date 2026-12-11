@@ -53,7 +53,7 @@ blueprint_agent:
   model: "claude-opus-4-7"          # claude_api only — ignored by other backends
   api_key_env: "ANTHROPIC_API_KEY"  # claude_api only
   endpoint: null                    # local only — full URL incl. port (e.g. http://localhost:11434)
-  instructions_file: "config/ui/agents/blueprint_default.md"
+  instructions_file: "config/ui/agents/recipe_agent.md"
   gallery_awareness: false          # reserved (Phase 1 = false; see ADR-076 §9)
 
 workspaces:

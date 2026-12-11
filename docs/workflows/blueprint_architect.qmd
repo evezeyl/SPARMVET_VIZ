@@ -351,8 +351,11 @@ What MVP-1 actually ships:
   comment markers (`<!-- AGENT_TOOL_CALL -->` … `<!-- /AGENT_TOOL_CALL -->`); the parser extracts
   and validates them. The handler runs a bounded tool-call loop (**max 3 rounds**) per turn to
   prevent runaway.
-- **System prompt:** `config/ui/agents/blueprint_default.md`, resolved via
-  `bootloader.get_agent_config()` (no hardcoded path).
+- **System prompt:** `config/ui/agents/recipe_agent.md` (the curated rules: what to return, good
+  practice, data science and statistics), resolved via `bootloader.get_agent_config()` (no hardcoded
+  path). The structure of the recipe and the index of the actions and plot components are generated
+  from the specification and the registries into `config/ui/agents/recipe_agent.generated.md` by
+  `assets/scripts/build_recipe_agent_instructions.py` and checked by a test (BP-S16a).
 - **Chat UI:** conversation log, submit input, cold-start greeting, adapter-status banner, and a
   single-flight gate (one in-flight turn at a time). No decision accordion, no diff preview, no
   data-visibility toggle in MVP-1.
