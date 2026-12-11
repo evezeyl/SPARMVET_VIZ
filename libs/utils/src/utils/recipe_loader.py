@@ -10,16 +10,24 @@ F01 is the one rule for every include that stands for the content of the key it 
 (`<plot_id>: !include plots/<plot_id>.yaml`, the file holds the entry's own content, D-0237 and D-0252). A file whose root is
 the key it is included under is a wrapper, and is reported with where the line to remove is.
 
+`RecipeReadCache` (BP-S12, design of BLUEPRINT round 2, 6.1): a caller that reads the same recipe again after every change (a
+BLUEPRINT draft session) hands one cache to `load_recipe`; an included file whose bytes, and the bytes of every file it
+includes, are unchanged is then not parsed again (its content and the problems of reading it are taken from the cache).
+Without a cache (every other caller) nothing changes. The recipe and the problems are the same with and without it (a test
+compares them on every shipped recipe).
+
 # @deps
-# provides: function:load_recipe, function:check_recipe_file
+# provides: function:load_recipe, function:check_recipe_file, class:RecipeReadCache
 # consumes: libs/utils/src/utils/strict_yaml.py, libs/utils/src/utils/config_loader.py (project_root_of), libs/utils/src/utils/recipe_check.py
-# consumed_by: libs/utils/tests/test_recipe_loader.py
+# consumed_by: libs/utils/tests/test_recipe_loader.py, libs/utils/tests/test_recipe_loader_cache.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # doc: .claude/design/recipe_format_spec.md (sections 5.2, 6.1; checks T01, T02, T07, T10, T11, F01)
 # @end_deps
 """
+import hashlib
 import os
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import yaml
 
@@ -57,12 +65,54 @@ def _walk(node: Any, path: str, problems: List[Problem]) -> Any:
     return node
 
 
-def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Path]] = None) -> Tuple[Optional[dict], List[Problem]]:
-    """Read a recipe file and its fragments; returns (the recipe or None, the problems of reading it)."""
+@dataclass
+class _Read:
+    """One included file as it was read: the bytes it depended on (SHA-256 of itself and of every file it includes, None for a
+    file that was not there), what the include gave, and the problems its reading added, in order."""
+    deps: Dict[str, Optional[str]]
+    content: Any
+    problems: List[Problem]
+
+
+class RecipeReadCache:
+    """What `load_recipe` read of the included files of a recipe, to be handed to the next `load_recipe` of the same recipe.
+
+    An entry is used only when the bytes of the file and of every file it includes (at any depth) are the same as when it was
+    read; otherwise the file is read again. `parsed` and `reused` count the included files parsed and taken from the cache
+    (for the measure of the cost of a change). Not shared between threads."""
+
+    def __init__(self) -> None:
+        self._entries: Dict[Tuple[str, str, str], _Read] = {}
+        self.parsed = 0
+        self.reused = 0
+
+    def clear(self) -> None:
+        self._entries.clear()
+
+
+def _sha_of(path: str) -> Optional[str]:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Path]] = None,
+                cache: Optional[RecipeReadCache] = None) -> Tuple[Optional[dict], List[Problem]]:
+    """Read a recipe file and its fragments; returns (the recipe or None, the problems of reading it).
+
+    `cache`: see `RecipeReadCache`; the result is the same with or without it."""
     path = Path(path)
     problems: List[Problem] = []
     root = os.path.realpath(str(include_root)) if include_root else project_root_of(path)
     base = path.parent
+    shas: Dict[str, Optional[str]] = {}          # the SHA-256 of each file, read once in this load
+    reading: List[Dict[str, Optional[str]]] = []  # the files each include being read depends on (a stack: an include inside an include)
+
+    def sha(resolved: str) -> Optional[str]:
+        if resolved not in shas:
+            shas[resolved] = _sha_of(resolved)
+        return shas[resolved]
 
     class Loader(_StrictLoader):
         pass
@@ -76,6 +126,31 @@ def load_recipe(path: Union[str, Path], *, include_root: Optional[Union[str, Pat
             problems.append(_problem("T11", f"!include {name}", f"the include target is {what}",
                                      f"put the fragment inside the project ({root}) and write its path relative to the recipe"))
             return {}
+        if cache is None:
+            return read(name, target, resolved)
+        key = (resolved, str(base), root)
+        entry = cache._entries.get(key)
+        if entry is not None and all(sha(p) == s for p, s in entry.deps.items()):
+            cache.reused += 1
+            for collected in reading:
+                collected.update(entry.deps)
+            problems.extend(entry.problems)
+            return entry.content
+        cache.parsed += 1
+        start = len(problems)
+        own = sha(resolved)      # taken BEFORE the file is read: a change in between makes the next load read it again, never the reverse
+        reading.append({})
+        try:
+            content = read(name, target, resolved)
+        finally:
+            deps = reading.pop()
+        deps[resolved] = own
+        for collected in reading:
+            collected.update(deps)
+        cache._entries[key] = _Read(deps, content, list(problems[start:]))
+        return content
+
+    def read(name: str, target: str, resolved: str) -> Any:
         try:
             text = Path(resolved).read_text(encoding="utf-8")
         except OSError:
