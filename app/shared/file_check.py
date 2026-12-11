@@ -1,0 +1,180 @@
+"""The check of one file as the data of one or more tables, shared by HOME's Data Import and TEST_LAB (D-1137, D-1162; slice TL6; design round 4, 2.2 and 7).
+
+What the user needs: "this file can be the data of this table" has ONE definition, HOME's. It was written in HOME's Data Import and is moved here without a change of
+a word or of the order of its steps, so that TEST_LAB can say "HOME reads this file for this table: yes" with HOME's own code and cannot disagree with HOME. A file is
+accepted for a table when BOTH hold: (1) its name has the format the table is read from (`.tsv` for a tab-separated table, `.parquet` for a Parquet one; the format is
+the `source.type` of the schema, D-1000; a rule by name, so a tab-separated file named `.txt` or `.csv` is refused though its content could be read), and (2) the
+ingestion reads ALL of it for that table (`ingestion.ingestor.ingest_file`: the encoding, the exact `original_name` headers, the declared types, `strip`, `null_values`,
+every row, the width of every row). The metadata file may not repeat an entity id (D-0775, D-0828). When the file is the file of several tables, every one of them must
+read it.
+
+What stays HOME's, because it depends on a session: the identical-metadata refusal (D-1020), the metadata-update rule of the ids (S7, D-0985), the refusal of two files
+for tables that read one file, the count of files of an Apply, the copy of an accepted file. HOME hands these in as the two hooks of `check_file` (`before_read`,
+`after_read`), which run at the place of the order where they always ran; TEST_LAB hands in none. Nothing here knows a flag, a session or a folder of the app: whether
+TEST_LAB is offered comes in as an argument and only adds TEST_LAB to the way out of a file that is not UTF-8 (TL3, D-1190).
+
+Rule (`app/tests/test_import_boundary.py`, rule 2): nothing here imports `app.modules`, `app.handlers` or `app.src`. Pure logic, no Shiny, no write: the file is only read.
+
+Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one` calls `check_file`; `reason`, `say` and `SEPARATOR` also word its own refusals).
+If deleted: Data Import cannot say whether a file can be the data of a table.
+
+# @deps
+# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, function:say, function:table_kind, function:reason, class:FileCheck, function:check_file
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
+# consumed_by: app/modules/data_import_check.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
+# doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/rules/ui_implementation_contract.md#9
+# @end_deps
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Mapping, Optional
+
+from ingestion.ingestor import ingest_file
+from utils.errors import NotUtf8Error, SPARMVET_Error
+from utils.id_completion import METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal
+
+# The reason and the way out are joined by " — "; the Data Import panel shows them on two lines (`import_error_block`).
+SEPARATOR = " — "
+
+# PROVISIONAL wording: the refusal of a file whose headers are not the ones the recipe reads. The reason is the ingestion's own first sentence;
+# the way out is written for the person who uploads (the ingestion's own text is written for the author of the recipe).
+HEADERS_WAY_OUT = ("Correct the column headers of the file so that they are spelled exactly as the expected file headers above "
+                   "(upper and lower case count), then upload it again.")
+
+# PROVISIONAL wording (TL3, D-1190; Eve reads it in TL-W): where the deployment offers TEST_LAB, the way out of a file that is not UTF-8 says that TEST_LAB converts it.
+TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again."
+
+_COMMA = {".csv": "a comma-separated file"}
+_EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
+_KINDS = {"local_tsv": "tsv", "local_parquet": "parquet"}
+
+
+def say(message: str, way_out: str) -> str:
+    """The reason and the way out in the one form the panel shows on two lines."""
+    return f"{message}{SEPARATOR}{way_out}"
+
+
+def table_kind(schema: Any) -> str:
+    """The format a table is read from: "tsv" or "parquet", the `source.type` of its schema (D-1000: the format stays in the recipe when the path leaves it, D-0967);
+    "" when the schema names no such type."""
+    source = schema.get("source") if isinstance(schema, dict) else None
+    return _KINDS.get(source.get("type"), "") if isinstance(source, dict) else ""
+
+
+def _format_refusal(name: str, kind: str) -> Optional[str]:
+    """The refusal of a file whose format is not the format the table is read from (`table_kind`), or None when it is.
+    Converting a file for the user is not decided, so none is done: the user converts it and uploads it again."""
+    suffix = Path(name).suffix.lower()
+    if suffix == ".tsv" and kind == "tsv":
+        return None
+    if suffix == ".parquet" and kind == "parquet":
+        return None
+    if kind == "parquet":
+        return say(f"This dataset is read from a Parquet file; '{name}' is not, and Data Import does not convert files.",
+                   "Upload a Parquet file for this dataset.")
+    kinds = {**_COMMA, **_EXCEL}
+    if suffix in kinds:
+        return say(f"'{name}' is {kinds[suffix]}. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+                   "Convert it to a tab-separated file (.tsv) first, then upload it again.")
+    if suffix == ".parquet":
+        return say(f"'{name}' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
+                   "Convert it to a tab-separated file (.tsv) first, then upload it again.")
+    return say(f"'{name}' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv).",
+               "Upload a tab-separated file (.tsv).")
+
+
+def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
+    """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
+    For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
+    A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
+    if test_lab_offered and isinstance(exc, NotUtf8Error):
+        return str(exc) + SEPARATOR + TEST_LAB_WAY_OUT
+    evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
+    if isinstance(evidence, dict) and "missing" in evidence:
+        return str(exc) + SEPARATOR + HEADERS_WAY_OUT
+    tip = getattr(exc, "tip", "") if isinstance(exc, SPARMVET_Error) else ""
+    return str(exc) + (SEPARATOR + tip if tip else "")
+
+
+def _split(text: str) -> tuple[str, str]:
+    message, _, way_out = text.partition(SEPARATOR)
+    return message, way_out
+
+
+def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any, path: Optional[Path] = None) -> Optional[str]:
+    """The refusal of a metadata file in which an entity id appears more than once, or None (D-0775, D-0828): the ids as the ingestion reads them, each repeated id
+    with its lines, and whether its rows are identical or in which columns they differ. Only the metadata table is judged; the file is not changed."""
+    columns = declared_id_columns(schema)
+    if ds_id != METADATA_ID or not columns:
+        return None
+    found = duplicate_ids(read, columns[0], path)
+    if not found:
+        return None
+    problem, way_out = duplicate_ids_refusal(columns[0], found)
+    way_out = way_out.removeprefix("Suggestion: ")
+    return say(problem, way_out[:1].upper() + way_out[1:])
+
+
+@dataclass(frozen=True)
+class FileCheck:
+    """The check of one file: `kind`, the format the first table is read from ("tsv" or "parquet"; "" when its schema does not say), and `error` ("" when the file can
+    be the data of every table asked)."""
+    kind: str
+    error: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return not self.error
+
+
+def check_file(path: Path, shown_name: str, tables: Mapping[str, dict], *, test_lab_offered: bool = False,
+               before_read: Optional[Callable[[str], Optional[str]]] = None,
+               after_read: Optional[Callable[[Any], Optional[str]]] = None) -> FileCheck:
+    """Whether the file at `path` (shown to the user as `shown_name`) can be the data of every table of `tables` (`{table id: its schema}`; the FIRST is the table
+    the file is for, the others are the tables that read the same file). Nothing is written; the first reason found is returned, in this order:
+
+    1. the first table's schema says no format (`source.type`);
+    2. the file name does not have that format (`.tsv` or `.parquet`);
+    3. `before_read(kind)`, a rule of the caller that comes before the read (HOME: two files of one Apply for tables that read one file); a text is a refusal;
+    4. the ingestion's read of the whole file for the first table (the encoding, the exact headers, the declared types, every row and its width);
+    5. a repeated entity id when the first table is the metadata;
+    6. `after_read(the table as read)`, a rule of the caller that needs the table read (HOME: the metadata update keeps the ids of the session); a text is a refusal;
+    7. the same read, and the same metadata rule, for every other table of `tables`, named in the refusal.
+
+    The order is HOME's: a file that fails twice shows the same words as before the move. `test_lab_offered` only adds TEST_LAB to the way out of a file that is not UTF-8."""
+    if not tables:
+        raise ValueError("check_file needs at least one table")
+    ordered = list(tables.items())
+    ds_id, schema = ordered[0]
+    kind = table_kind(schema)
+    if not kind:
+        return FileCheck("", say(f"The data analysis recipe does not say the format of the dataset '{ds_id}' (its source.type).",
+                                 "Write source: {type: local_tsv} (or local_parquet) for this dataset in the data analysis recipe."))
+    wrong_format = _format_refusal(shown_name, kind)
+    if wrong_format:
+        return FileCheck(kind, wrong_format)
+    early = before_read(kind) if before_read else None
+    if early:
+        return FileCheck(kind, early)
+    try:
+        read = ingest_file(path, ds_id, schema, kind=kind, file_name=shown_name)
+    except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
+        return FileCheck(kind, reason(exc, test_lab_offered))
+    repeated = _repeated_metadata_ids(ds_id, schema, read, path)
+    if repeated:
+        return FileCheck(kind, repeated)
+    late = after_read(read) if after_read else None
+    if late:
+        return FileCheck(kind, late)
+    for other, other_schema in ordered[1:]:
+        try:
+            other_read = ingest_file(path, other, other_schema, kind=kind, file_name=shown_name)
+        except Exception as exc:  # noqa: BLE001
+            message, way_out = _split(reason(exc))
+            return FileCheck(kind, say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out))
+        repeated = _repeated_metadata_ids(other, other_schema, other_read, path)
+        if repeated:
+            return FileCheck(kind, repeated)
+    return FileCheck(kind)

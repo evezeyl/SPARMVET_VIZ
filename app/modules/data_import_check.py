@@ -9,6 +9,11 @@ dataset (`ingestion.ingestor.ingest_file`: one full read with the engine's own c
 own read on the candidate, BEFORE anything is kept. When the dataset's file is also the file of other tables of the recipe, every one of
 those tables must read it too, and all of them read the upload. All files of one Apply are checked first and none is kept unless every one passes.
 
+TL6 (D-1137, D-1162): the part of this check that depends on no session (the format by name, the ingestion's read of the whole file, the repeated id of the metadata,
+the same for every table that reads the file) is `app/shared/file_check.py` (`check_file`), the one definition of "this file can be the data of this table" that TEST_LAB
+shares. What stays here depends on the session: the identical-metadata refusal (D-1020), the refusal of two files for tables that read one file, the rule of the ids of a
+metadata update (S7), the count of files of an Apply, and the copy of an accepted file. They are handed to `check_file` as its two hooks, so the order of the checks is as it was.
+
 Where an accepted file goes (S5, W4a; D-0720, D-0744, D-0746, D-1034): it is COPIED into the view's intake folder (`app/modules/session_data.py`),
 its hash taken once at that moment, and this view reads it from there (the orchestrator's per-session mapping); HOME's sync then copies it into
 the session's own folder and the view reads the session's copy. The recipe's own data file,
@@ -25,8 +30,8 @@ Consumed by: app/handlers/data_import_handlers.py. If deleted: the panel has no 
 from __future__ import annotations
 
 # @deps
-# provides: constant:TEST_LAB_WAY_OUT (TL3), function:table_kind (W5: the format of a table, from source.type), function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
-# consumes: libs/utils/src/utils/errors.py (NotUtf8Error: the refusal of a file that is not UTF-8, found by its type; TL3), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), libs/ingestion/src/ingestion/ingestor.py (ingest_file), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
+# provides: function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
+# consumes: app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
 # doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
@@ -40,28 +45,12 @@ from typing import Any, Callable, Iterable
 
 from app.modules import session_data
 from app.shared.build import tier1_path_for
-from ingestion.ingestor import ingest_file
-from utils.errors import NotUtf8Error, SPARMVET_Error
-from utils.id_completion import DATA, METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal, read_ids
+from app.shared.file_check import check_file, reason, say
+from utils.errors import SPARMVET_Error
+from utils.id_completion import DATA, METADATA_ID, read_ids
 from app.modules import metadata_update
 from app.modules import session_register
 from utils.table_keys import dataset_file_hashes
-
-# The reason and the way out are joined by " — "; the panel shows them on two lines (`import_error_block`).
-SEPARATOR = " — "
-
-# PROVISIONAL wording: the refusal of a file whose headers are not the ones the recipe reads. The reason is the ingestion's own first sentence;
-# the way out is written for the person who uploads (the ingestion's own text is written for the author of the recipe).
-HEADERS_WAY_OUT = ("Correct the column headers of the file so that they are spelled exactly as the expected file headers above "
-                   "(upper and lower case count), then upload it again.")
-
-# PROVISIONAL wording (TL3, D-1190; Eve reads it in TL-W): where the deployment offers TEST_LAB, the way out of a file that is not UTF-8 says that TEST_LAB converts it. The panel
-# is told by its caller whether TEST_LAB is offered (the flag `test_lab_enabled`): this module and the libraries it calls do not know the flags.
-TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again."
-
-_COMMA = {".csv": "a comma-separated file"}
-_EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
-
 
 @dataclass(frozen=True)
 class Candidate:
@@ -117,79 +106,11 @@ class DataImportWriteError(OSError):
     """A copy could not be made in the intake folder; nothing was kept (the copies made before it in the same Apply are removed again)."""
 
 
-def _say(message: str, way_out: str) -> str:
-    return f"{message}{SEPARATOR}{way_out}"
-
-
-_KINDS = {"local_tsv": "tsv", "local_parquet": "parquet"}
-
-
-def table_kind(schema: Any) -> str:
-    """The format a table is read from: "tsv" or "parquet", the `source.type` of its schema (D-1000: the format stays in the recipe when the path leaves it, D-0967);
-    "" when the schema names no such type."""
-    source = schema.get("source") if isinstance(schema, dict) else None
-    return _KINDS.get(source.get("type"), "") if isinstance(source, dict) else ""
-
-
-def _format_refusal(name: str, kind: str) -> str | None:
-    """The refusal of a file whose format is not the format the table is read from (`table_kind`), or None when it is.
-    Converting a file for the user is not decided, so none is done: the user converts it and uploads it again."""
-    suffix = Path(name).suffix.lower()
-    if suffix == ".tsv" and kind == "tsv":
-        return None
-    if suffix == ".parquet" and kind == "parquet":
-        return None
-    if kind == "parquet":
-        return _say(f"This dataset is read from a Parquet file; '{name}' is not, and Data Import does not convert files.",
-                    "Upload a Parquet file for this dataset.")
-    kinds = {**_COMMA, **_EXCEL}
-    if suffix in kinds:
-        return _say(f"'{name}' is {kinds[suffix]}. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
-                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
-    if suffix == ".parquet":
-        return _say(f"'{name}' is a Parquet file. This dataset is read from a tab-separated file (.tsv), and Data Import does not convert files.",
-                    "Convert it to a tab-separated file (.tsv) first, then upload it again.")
-    return _say(f"'{name}' is not a file type this dataset can be read from. It is read from a tab-separated file (.tsv).",
-                "Upload a tab-separated file (.tsv).")
-
-
-def _reason(exc: BaseException, test_lab_offered: bool = False) -> str:
-    """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
-    For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
-    A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
-    if test_lab_offered and isinstance(exc, NotUtf8Error):
-        return str(exc) + SEPARATOR + TEST_LAB_WAY_OUT
-    evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
-    if isinstance(evidence, dict) and "missing" in evidence:
-        return str(exc) + SEPARATOR + HEADERS_WAY_OUT
-    tip = getattr(exc, "tip", "") if isinstance(exc, SPARMVET_Error) else ""
-    return str(exc) + (SEPARATOR + tip if tip else "")
-
-
-def _split(reason: str) -> tuple[str, str]:
-    message, _, way_out = reason.partition(SEPARATOR)
-    return message, way_out
-
-
 def same_file_tables(orchestrator: Any, recipe_id: str) -> dict[str, tuple[str, ...]]:
     """{table: the OTHER tables of the recipe whose file, as this view reads it now, has the same content} (D-0969: identity by the content of the files the
     session reads, never a path). A table with no file now shares nothing. Raises what reading the files raises."""
     hashes = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
     return {table: tuple(sorted(other for other, h in hashes.items() if other != table and h == sha)) for table, sha in hashes.items()}
-
-
-def _repeated_metadata_ids(ds_id: str, schema: dict, read: Any, path: Path | None = None) -> str | None:
-    """The refusal of a metadata file in which an entity id appears more than once, or None (D-0775, D-0828): the ids as the ingestion reads them, each repeated id
-    with its lines, and whether its rows are identical or in which columns they differ. Only the metadata table is judged; the file is not changed."""
-    columns = declared_id_columns(schema)
-    if ds_id != METADATA_ID or not columns:
-        return None
-    found = duplicate_ids(read, columns[0], path)
-    if not found:
-        return None
-    problem, way_out = duplicate_ids_refusal(columns[0], found)
-    way_out = way_out.removeprefix("Suggestion: ")
-    return _say(problem, way_out[:1].upper() + way_out[1:])
 
 
 def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Candidate], test_lab_offered: bool = False) -> list[Verdict]:
@@ -206,12 +127,12 @@ def check_candidates(orchestrator: Any, recipe_id: str, candidates: Iterable[Can
         schemas = orchestrator.dataset_schemas(recipe_id)
     except SPARMVET_Error as exc:
         # the recipe itself cannot be read: no file can be checked against it, and none is written
-        return [Verdict(c.name, c.ds_id, c.tmp_path, None, _reason(exc)) for c in candidates]
+        return [Verdict(c.name, c.ds_id, c.tmp_path, None, reason(exc)) for c in candidates]
     assigned = Counter(c.ds_id for c in candidates if c.ds_id)
     try:
         sharing = same_file_tables(orchestrator, recipe_id)
     except SPARMVET_Error as exc:
-        return [Verdict(c.name, c.ds_id, c.tmp_path, "", _reason(exc)) for c in candidates]
+        return [Verdict(c.name, c.ds_id, c.tmp_path, "", reason(exc)) for c in candidates]
     update = _metadata_update_context(orchestrator, recipe_id, candidates, schemas, sharing)
     return [_check_one(orchestrator, recipe_id, c, schemas, assigned, sharing, update, test_lab_offered) for c in candidates]
 
@@ -242,7 +163,7 @@ def identical_metadata_refusal(orchestrator: Any, recipe_id: str, c: Candidate) 
     if c.ds_id != METADATA_ID and c.ds_id not in session_register.metadata_tables({t: {"sha256": h} for t, h in now.items()}):
         return ""
     if now.get(METADATA_ID) and now[METADATA_ID] == _sha_of_file(c.tmp_path):
-        return _say(f"This identical metadata is already uploaded and in use: '{c.name}' has exactly the same content as the metadata the session reads now.",
+        return say(f"This identical metadata is already uploaded and in use: '{c.name}' has exactly the same content as the metadata the session reads now.",
                     "Nothing was changed. Upload a metadata file whose content differs to update it.")
     return ""
 
@@ -275,7 +196,7 @@ def _metadata_update_context(orchestrator: Any, recipe_id: str, candidates: list
             # D-1019: the first metadata of a session that had none is checked by the same rule (the earlier metadata ids are then none)
             parts, read = orchestrator.ids_as_read(recipe_id, skip=(METADATA_ID,) if METADATA_ID not in now else ())
     except Exception as exc:  # noqa: BLE001 - the plain reason of the read, whatever its type
-        return _UpdateContext(problem=_say(f"The ids of the data this session reads now cannot be read, so the metadata update cannot be checked against them: {exc}",
+        return _UpdateContext(problem=say(f"The ids of the data this session reads now cannot be read, so the metadata update cannot be checked against them: {exc}",
                                            "Check the data files of the session, then upload the metadata again."))
     meta = next((p for p in parts if p.table == METADATA_ID), None)
     if meta is None:
@@ -290,57 +211,49 @@ def _check_one(orchestrator: Any, recipe_id: str, c: Candidate, schemas: dict, a
         return Verdict(c.name, c.ds_id, c.tmp_path, kind, error)
 
     if not c.ds_id:
-        return refused(_say("No dataset selected.", "Choose the dataset this file replaces."))
+        return refused(say("No dataset selected.", "Choose the dataset this file replaces."))
     if c.ds_id not in schemas:
-        return refused(_say(f"The data analysis recipe '{recipe_id}' has no dataset '{c.ds_id}'.", "Choose one of the datasets of the recipe."))
+        return refused(say(f"The data analysis recipe '{recipe_id}' has no dataset '{c.ds_id}'.", "Choose one of the datasets of the recipe."))
     if assigned[c.ds_id] > 1:
-        return refused(_say(f"More than one of the files is assigned to the dataset '{c.ds_id}'.", "Assign each dataset one file."))
+        return refused(say(f"More than one of the files is assigned to the dataset '{c.ds_id}'.", "Assign each dataset one file."))
     schema = schemas[c.ds_id]
     identical = identical_metadata_refusal(orchestrator, recipe_id, c)
     if identical:
         return refused(identical)
-    kind = table_kind(schema)
-    if not kind:
-        return refused(_say(f"The data analysis recipe does not say the format of the dataset '{c.ds_id}' (its source.type).",
-                            "Write source: {type: local_tsv} (or local_parquet) for this dataset in the data analysis recipe."))
-    wrong_format = _format_refusal(c.name, kind)
-    if wrong_format:
-        return refused(wrong_format, kind)
     together = sorted({c.ds_id, *sharing.get(c.ds_id, ())})
-    if len(together) > 1 and sum(assigned[d] for d in together) > 1:
-        return refused(_say(f"The datasets {', '.join(repr(d) for d in together)} read the same data file now (files of the same content), "
-                            "and more than one of the files of this Apply is assigned to them.",
-                            "Upload one file for them: they share one data file."), kind)
-    try:
-        read = ingest_file(c.tmp_path, c.ds_id, schema, kind=kind, file_name=c.name)
-    except Exception as exc:  # noqa: BLE001 - the ingestion's own reason, whatever its type, goes to the user
-        return refused(_reason(exc, test_lab_offered), kind)
-    repeated = _repeated_metadata_ids(c.ds_id, schema, read, c.tmp_path)
-    if repeated:
-        return refused(repeated, kind)
-    warnings: tuple[str, ...] = ()
-    if c.ds_id == METADATA_ID and update is not None:
+    warnings: list[str] = []
+
+    def before_read(kind: str) -> str | None:
+        if len(together) > 1 and sum(assigned[d] for d in together) > 1:
+            return say(f"The datasets {', '.join(repr(d) for d in together)} read the same data file now (files of the same content), "
+                       "and more than one of the files of this Apply is assigned to them.",
+                       "Upload one file for them: they share one data file.")
+        return None
+
+    def after_read(read: Any) -> str | None:
+        if c.ds_id != METADATA_ID or update is None:
+            return None
         # S7: a metadata update keeps the set of ids of the session (D-0985, D-0986): a file that would change it is refused as a FILE, the ids named (D-0763); one that leaves
         # ids of the data undescribed is accepted and told that it is not complete (D-0714)
         if update.problem:
-            return refused(update.problem, kind)
+            return update.problem
         check = metadata_update.check_id_set(update.main_ids, update.previous_ids, read_ids(read, update.participant).ids)
         refusal = metadata_update.id_set_refusal(c.name, update.participant.id_column, check)
         if refusal:
-            return refused(refusal, kind)
+            return refusal
         incomplete = metadata_update.not_complete_words(c.name, check)
-        warnings = (incomplete,) if incomplete else ()
+        if incomplete:
+            warnings.append(incomplete)
+        return None
+
     shared = tuple(other for other in sharing.get(c.ds_id, ()) if other in schemas)
-    for other in shared:
-        try:
-            read = ingest_file(c.tmp_path, other, schemas[other], kind=kind, file_name=c.name)
-        except Exception as exc:  # noqa: BLE001
-            message, way_out = _split(_reason(exc))
-            return refused(_say(f"This file is also the data file of the table '{other}', and '{other}' cannot read it: {message}", way_out), kind)
-        repeated = _repeated_metadata_ids(other, schemas[other], read, c.tmp_path)
-        if repeated:
-            return refused(repeated, kind)
-    return Verdict(c.name, c.ds_id, c.tmp_path, kind, "", shared, warnings)
+    # the check of the file as the data of the table and of every table that reads the same file is the one HOME and TEST_LAB share (`app/shared/file_check.py`); the rules
+    # that depend on this session are handed in at the places of the order where they always ran
+    result = check_file(c.tmp_path, c.name, {c.ds_id: schema, **{other: schemas[other] for other in shared}}, test_lab_offered=test_lab_offered,
+                        before_read=before_read, after_read=after_read)
+    if not result.ok:
+        return refused(result.error, result.kind)
+    return Verdict(c.name, c.ds_id, c.tmp_path, result.kind, "", shared, tuple(warnings))
 
 
 def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:
@@ -349,7 +262,7 @@ def keep_all(verdicts: Iterable[Verdict], intake_dir: Path) -> list:
 
     All or none: when a copy cannot be made (disk, permission), the copies made before it in this Apply are removed again (a copy that was already there before, the same
     bytes uploaded earlier in this view, is left as it was) and `DataImportWriteError` says that nothing was imported. Nothing is ever written at the
-    dataset's usual place. The format of a copy is the format the table is read from (`.tsv` or `.parquet`, `table_kind`): the check made sure the upload has it."""
+    dataset's usual place. The format of a copy is the format the table is read from (`.tsv` or `.parquet`, `file_check.table_kind`): the check made sure the upload has it."""
     verdicts = list(verdicts)
     if not verdicts:
         return []

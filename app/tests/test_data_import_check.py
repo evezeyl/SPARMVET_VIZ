@@ -368,7 +368,7 @@ def test_the_format_of_a_table_is_its_source_type_whatever_file_is_read_now(tmp_
     w = World(tmp_path, w_parquet=True)
     refused = run(w, w.upload("W.tsv", "id\nw\n", "W"))
     assert not refused.ok and "Parquet" in refused.verdicts[0].error and w.stored() == []
-    from app.modules.data_import_check import table_kind
+    from app.shared.file_check import table_kind
     assert table_kind({"source": {"type": "local_tsv"}}) == "tsv" and table_kind({"source": {"type": "local_parquet"}}) == "parquet"
     assert table_kind({"source": {}}) == "" and table_kind({}) == ""
 

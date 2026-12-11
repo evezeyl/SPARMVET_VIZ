@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.data_import_check import SEPARATOR, TEST_LAB_WAY_OUT, apply_import, check_candidates
+from app.modules.data_import_check import apply_import, check_candidates
+from app.shared.file_check import SEPARATOR, TEST_LAB_WAY_OUT
 from app.tests.test_data_import_check import T_OWN, World
 
 ROOT = Path(__file__).resolve().parents[2]
