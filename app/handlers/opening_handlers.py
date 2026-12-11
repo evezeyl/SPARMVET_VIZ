@@ -1,7 +1,7 @@
 """
 @deps
 provides: function:opening_problems_view, function:loaded_text, output:opening_problems_ui, function:define_server (HOME's opening of a recipe: build, store, draw once, progress; writes the shared shown_recipe), function:opening_waits, function:opening_cover_text, function:cover_ui, constant:COVER_ID (the cover of the screen while a recipe opens, HOME-WALK A), function:ProvenDrawings
-consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, draw_plot_proof, opening_signature, progress_text), app/src/bootloader.py (data_status, available_data_analysis_recipes, data_analysis_recipe_gate_version), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/shared/build.py (inputs_changed_during_build_notice); notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
+consumes: app/modules/id_check_run.py (run_id_checks: the checks of the ids and their log, at the opening; id_log_folder), app/modules/opening_build.py (build_plan, run_opening, opening_signature, progress_text), app/src/bootloader.py (data_status, available_data_analysis_recipes, data_analysis_recipe_gate_version), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/shared/build.py (inputs_changed_during_build_notice, draw_plot_proof: the proof that a plot draws, BP-S8c); notify (the Alerts notifier) and shown_recipe (a reactive.Value of server.py, read by recipe_gate_handlers) are handed in
 consumed_by: app/handlers/home_theater.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/ui_implementation_contract.md#14, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -28,9 +28,9 @@ from shiny import reactive, render, ui
 
 from app.modules.recipe_start import recipe_choice
 from utils.table_keys import load_data_analysis_recipe
-from app.shared.build import inputs_changed_during_build_notice
+from app.shared.build import draw_plot_proof, inputs_changed_during_build_notice
 from app.modules.id_check_run import id_log_folder, run_id_checks, write_id_log
-from app.modules.opening_build import build_plan, draw_plot_proof, opening_signature, progress_text, run_opening
+from app.modules.opening_build import build_plan, opening_signature, progress_text, run_opening
 
 
 NOTICE_ID = "home_opening_problems"

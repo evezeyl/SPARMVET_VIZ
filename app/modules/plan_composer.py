@@ -6,7 +6,7 @@ module is that question. It returns the plan book (`utils.plan_book.PlanBook`) t
 the tier 1, the tier 2 of a table or a join, the tier 3 of a plot) and every k, the columns (name, engine type) after k steps.
 
 HOW IT IS MADE. The build composes a table from lazy frames and then stores it; it never needed the composition apart from the storing. The pieces that choose and
-run it are functions of `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`) and of `app/modules/orchestrator.py` (`tier3_parts`, `tier3_frames`) and the build calls
+run it are functions of `app/shared/build.py` (`ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`) and the build calls
 the same ones: this module calls them and reads `collect_schema()` of the lazy frame after each step. No table is collected, no file is written, no key is made
 (only a pivot, a sample or a describe read rows while the plan is made, and a few checks of the assembler read some, as in the build). So "the plan equals the
 real run" is true because there is one code, and a standing test (`app/tests/test_plan_composer.py`) compares it with the tables really built on every shipped
@@ -31,7 +31,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, schemas_of: the parts of the build, BP-S8b), app/modules/orchestrator.py (tier3_parts, tier3_frames, refuse_audit_steps_outside_an_audit, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_audit_steps_outside_an_audit, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
 # consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -45,8 +45,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.build_failure import step_failure_error
 from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
-from app.modules.orchestrator import DataOrchestrator, refuse_audit_steps_outside_an_audit, tier3_frames, tier3_parts
-from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts
+from app.modules.orchestrator import DataOrchestrator, refuse_audit_steps_outside_an_audit
+from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
 from utils.plan_book import Plan, PlanBook, PlanFailure
 from utils.errors import RecipeLoadError

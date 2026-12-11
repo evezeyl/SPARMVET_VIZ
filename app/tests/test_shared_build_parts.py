@@ -1,5 +1,6 @@
-"""The parts of tier 1 and tier 2, the store of a built table and the plain error of a failed build live in ONE place, `app/shared/build.py` (D-1137; design
-round 2, section 1.2; slice BP-S8b). HOME's orchestrator keeps its session half (which file, the keys and the cache, the audit copies) and calls them.
+"""The parts of tier 1, tier 2 and tier 3, the store of a built table, the plain error of a failed build and the draw of a plot live in ONE place,
+`app/shared/build.py` (D-1137; design round 2, section 1.2; slices BP-S8b and BP-S8c). HOME's orchestrator keeps its session half (which file, the keys and the
+cache, the audit copies) and calls them.
 
 What this tests, and what the design expects:
 1. Identity: the orchestrator and the plan of every place call the shared functions themselves (`orchestrator.join_parts is app.shared.build.join_parts`, and
@@ -10,6 +11,9 @@ What this tests, and what the design expects:
 3. The failure explanations with no orchestrator give HOME's words: the table, the tier and the step (D-0176, D-0326), the source table named before the join
    that read it.
 4. The store: a table whose inputs changed while it was built (`still_valid` False) is returned and not stored; a name that holds the separator is refused.
+5. The tier 3 of a plot and the draw (BP-S8c): `tier3_parts`, `tier3_frames`, `explain_tier3_failure`, `draw_plot`, `draw_plot_proof` are the shared ones, no
+   HOME module defines them again; the shared tier 3 with no orchestrator gives HOME's table, stores it under its key in a folder of its own, and says HOME's
+   words when a step fails; the draw returns the checked figure of the plot and says the plot engine's error when a plot cannot be drawn.
 The design expects all of them to hold; none depends on the structure being replaced (the removed methods of the orchestrator are not read).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_shared_build_parts.py -q
@@ -30,10 +34,16 @@ import pytest
 
 import app.modules.orchestrator as orchestrator_module
 import app.modules.plan_composer as plan_composer_module
+import app.modules.opening_build as opening_build_module
+import app.handlers.opening_handlers as opening_handlers_module
 import app.shared.build as build
-from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, ReadMemo, SourceFile, explain_join_failure, explain_table_failure, explain_tier2_failure,
-                              ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts, tier2_path_for)
+from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, ReadMemo, SourceFile, draw_plot, draw_plot_proof, explain_join_failure,
+                              explain_table_failure, explain_tier2_failure, explain_tier3_failure, ingredient_parts, join_parts, schemas_of, store_table,
+                              tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
+from app.shared.engines import PlotEngines
 from app.tests.test_build_failure_names import CAST_SCORE, DATA, DROP_NOPE, KEEP_ALL, World
+from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_3, Tier3World
+from utils.errors import DataAnalysisRecipeError, TransformationError
 from transformer.anchor import read_anchor_if_key
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
@@ -43,10 +53,12 @@ HOME_DIRS = ("app/modules", "app/handlers", "app/src")
 # the names that live in app/shared/build.py only (BP-S8b), with the names the orchestrator had for them
 MOVED_DEFS = ("ingredient_parts", "join_parts", "tier2_parts", "schemas_of", "_schemas_of", "store_table", "stored_stem", "tier1_path_for", "tier2_path_for",
               "tier3_path_for", "explain_table_failure", "explain_join_failure", "explain_tier2_failure", "_explain_table_failure", "_explain_join_failure",
-              "inputs_changed_during_build_notice", "JoinParts", "_read_source")
+              "inputs_changed_during_build_notice", "JoinParts", "_read_source",
+              "tier3_parts", "tier3_frames", "explain_tier3_failure", "draw_plot", "draw_plot_proof")
 MOVED_CONSTANTS = ("TIER1_KEY_META", "TIER2_KEY_META", "TIER3_KEY_META", "STORED_SEPARATOR")
 # the calls that are the store and the build of a join and its explanation: only app/shared/build.py makes them
-ONLY_IN_SHARED = ("write_anchor", "computed_failure", "assembler")
+# (BP-S8c: the checked draw and the search for the step of a failed tier are the shared build's too; the plan of every place keeps `step_failure_error` for its own sentence)
+ONLY_IN_SHARED = ("write_anchor", "computed_failure", "assembler", "draw_checked", "first_failing_step", "table_failure_error")
 
 
 def quiet(function, *args, **kwargs):
@@ -67,8 +79,12 @@ def test_the_orchestrator_and_the_plan_of_every_place_call_the_shared_parts_them
     for name in ("ingredient_parts", "join_parts", "tier2_parts", "schemas_of", "store_table", "explain_table_failure", "explain_join_failure",
                  "explain_tier2_failure", "tier1_path_for", "tier2_path_for", "tier3_path_for"):
         assert getattr(orchestrator_module, name) is getattr(build, name), f"{name}: the orchestrator must use app.shared.build.{name}, not a copy"
-    for name in ("ingredient_parts", "join_parts", "tier2_parts", "schemas_of"):
+    for name in ("tier3_parts", "tier3_frames", "explain_tier3_failure"):
+        assert getattr(orchestrator_module, name) is getattr(build, name), f"{name}: the orchestrator must use app.shared.build.{name}, not a copy"
+    for name in ("ingredient_parts", "join_parts", "tier2_parts", "schemas_of", "tier3_parts", "tier3_frames"):
         assert getattr(plan_composer_module, name) is getattr(build, name), f"{name}: the plan of every place must use app.shared.build.{name}"
+    assert opening_handlers_module.draw_plot_proof is build.draw_plot_proof, "HOME's opening proves its drawings with the shared draw"
+    assert not hasattr(opening_build_module, "draw_plot_proof"), "the opening no longer holds a draw of its own"
     for name in ("ingredient_parts", "join_parts", "_explain_table_failure", "_explain_join_failure", "_schemas_of", "_read_source"):
         assert not hasattr(orchestrator_module.DataOrchestrator, name), f"DataOrchestrator.{name}: the part lives in app/shared/build.py only"
 
@@ -99,10 +115,11 @@ def test_no_home_module_defines_the_parts_again_or_stores_or_assembles_by_itself
 def test_the_no_copy_back_check_can_fail():
     """The check above must see a copy: a planted HOME file that defines `join_parts`, sets a key name, stores and assembles is reported, each one."""
     planted = ("TIER1_KEY_META = 'k'\n\ndef join_parts(e, i):\n    return e.assembler(i)\n\n"
-               "def keep(lf, p):\n    return write_anchor(lf, p)\n")
+               "def keep(lf, p):\n    return write_anchor(lf, p)\n\ndef tier3_frames(r, lf):\n    return draw_checked(lf)\n")
     found = _copies_in(ast.parse(planted), "planted.py")
     assert any("defines join_parts" in f for f in found) and any("sets" in f for f in found)
     assert any("calls write_anchor" in f for f in found) and any("calls assembler" in f for f in found)
+    assert any("defines tier3_frames" in f for f in found) and any("calls draw_checked" in f for f in found), "BP-S8c: the tier 3 and the draw are checked too"
 
 
 # -- 2. the shared build with no orchestrator ---------------------------------------------------------
@@ -222,3 +239,169 @@ def test_a_join_with_an_ingredient_that_is_not_a_table_of_the_recipe_is_refused_
     spec["ingredients"] = [{"dataset_id": "T"}, {"dataset_id": "nope"}]
     with pytest.raises(Exception, match="names 'nope', which is not a data schema of this recipe"):
         join_parts("tiny", raw, "C", spec, {"T": pl.LazyFrame({"a": [1]})}, schemas_of(raw))
+
+
+# -- 5. the tier 3 of a plot and the draw (BP-S8c) ------------------------------------------------------
+
+def _shared_plot_table(world, own_folder, plot_id="p_steps"):
+    """The table of a plot built by the shared parts alone, as BLUEPRINT builds it: the source table, the join, no tier 2, the plot's own tier 3, stored in a
+    folder of its own under the key handed in. Nothing of HOME's session or keys is used."""
+    raw = world.raw()
+    files = {"T": SourceFile(world.data_file, "T.tsv")}
+    locate, memo = (lambda table, schema: files[table]), ReadMemo()
+    table_t = _shared_tier1(raw, locate, memo, "T")
+    parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": table_t}, schemas_of(raw))
+    lf_c = parts.assembler.assemble(parts.steps)
+    entry, target, engine, steps = tier3_parts("tiny", raw, plot_id)
+    assert target == "C" and entry["target_dataset"] == "C"
+    lf = lf_c
+    for number, lf in tier3_frames(engine.wrangler(), lf_c, steps, "tiny", plot_id):
+        pass
+    path = tier3_path_for(own_folder, "tiny", target, plot_id)
+    return store_table(lf, path, TIER3_KEY_META, "the-t3-key"), path, engine, steps, lf_c
+
+
+def test_the_shared_tier3_gives_homes_table_and_stores_it_in_a_folder_of_its_own(tmp_path):
+    world = Tier3World(tmp_path / "w")
+    stored, path, engine, steps, _ = _shared_plot_table(world, tmp_path / "blueprint_store")
+    home = quiet(world.orch.materialize_tier3, "tiny", "p_steps", world.anchors, keys=world.keys()).collect()
+    assert stored.collect().equals(home) and steps == [KEEP_FROM_3, DROP_GROUP] and home.columns == ["sample_id", "score", "T_not_in_original_data"]
+    assert path.name == "tiny@C__T3_p_steps.parquet" and path.parent == tmp_path / "blueprint_store"
+    assert read_anchor_if_key(path, TIER3_KEY_META, "the-t3-key") is not None
+    assert read_anchor_if_key(path, TIER3_KEY_META, "another-key") is None, "a stored table is served only under its key"
+
+
+def test_the_shared_tier3_touches_no_folder_of_homes(tmp_path):
+    world = Tier3World(tmp_path / "w")
+    before = sorted(p.name for p in world.anchors.iterdir())
+    _shared_plot_table(world, tmp_path / "blueprint_store")
+    assert sorted(p.name for p in world.anchors.iterdir()) == before == []
+
+
+def test_tier3_frames_gives_the_table_after_each_step_and_a_plot_without_steps_gives_none(tmp_path):
+    world = Tier3World(tmp_path / "w")
+    raw = world.raw()
+    _, _, engine, steps = tier3_parts("tiny", raw, "p_steps")
+    lf = pl.LazyFrame({"sample_id": ["a", "b", "c"], "group": ["A", "B", "B"], "score": [1, 3, 5]})
+    seen = [(number, frame.collect().columns, frame.collect().height) for number, frame in tier3_frames(engine.wrangler(), lf, steps, "tiny", "p_steps")]
+    assert seen == [(1, ["sample_id", "group", "score"], 2), (2, ["sample_id", "score"], 2)], "one table after each step, in the order written"
+    assert steps == [KEEP_FROM_3, DROP_GROUP] and lf.collect().height == 3, "the input is not changed"
+    _, _, _, none = tier3_parts("tiny", raw, "p_plain")
+    assert none == [] and list(tier3_frames(engine.wrangler(), lf, none, "tiny", "p_plain")) == []
+    assert raw["analysis_groups"]["g"]["plots"]["p_steps"]["tier3"]["steps"] == [KEEP_FROM_3, DROP_GROUP], "the recipe in memory is not changed by a run"
+
+
+def test_a_plot_or_target_the_recipe_does_not_name_and_an_engine_this_app_does_not_have_are_refused_by_the_shared_parts(tmp_path):
+    world = Tier3World(tmp_path / "w")
+    raw = world.raw()
+    with pytest.raises(DataAnalysisRecipeError, match="has no plot 'nope'"):
+        tier3_parts("tiny", raw, "nope")
+    broken = copy.deepcopy(raw)
+    del broken["analysis_groups"]["g"]["plots"]["p_plain"]["target_dataset"]
+    with pytest.raises(DataAnalysisRecipeError, match="names no target_dataset"):
+        tier3_parts("tiny", broken, "p_plain")
+    other = Tier3World(tmp_path / "w2", tier3=[KEEP_FROM_3], tier3_engine="no-such-engine")
+    with pytest.raises(Exception, match="no library for this engine in this app"):
+        tier3_parts("tiny", other.raw(), "p_steps")
+    empty = Tier3World(tmp_path / "w3", tier3=[], tier3_engine="no-such-engine")
+    with pytest.raises(Exception, match="no library for this engine in this app"):
+        tier3_parts("tiny", empty.raw(), "p_steps")     # refused also when there are no steps (D-0050)
+
+
+def test_a_tier3_step_that_cannot_be_applied_is_named_by_the_shared_frames_as_home_names_it(tmp_path):
+    world = World(tmp_path / "w", p3=[KEEP_ALL, DROP_NOPE])
+    raw, locate, memo = _blueprint_style(world)
+    lf = _shared_tier1(raw, locate, memo, "T")
+    parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": lf}, schemas_of(raw))
+    lf_c = parts.assembler.assemble(parts.steps)
+    _, _, engine, steps = tier3_parts("tiny", raw, "P")
+    with pytest.raises(TransformationError) as shared:
+        list(tier3_frames(engine.wrangler(), lf_c, steps, "tiny", "P"))
+    home = _home_error(world.tier3)
+    assert shared.value.tip == home.tip
+    # the engine's own words carry the plan of the query it was given (a stored file for HOME, a plain frame here): the sentence up to the column is the same
+    sentence = "The tier 3 of the plot 'P' cannot be applied: step 2 ('polars_drop') failed: "
+    assert str(shared.value).startswith(sentence) and str(home).startswith(sentence)
+    assert "no_such_column" in str(shared.value) and "no_such_column" in str(home)
+
+
+def test_a_tier3_failure_that_depends_on_a_value_is_explained_by_the_shared_code_as_home_explains_it(tmp_path):
+    world = World(tmp_path / "w", p3=[KEEP_ALL, CAST_SCORE])
+    raw, locate, memo = _blueprint_style(world)
+    lf = _shared_tier1(raw, locate, memo, "T")
+    parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": lf}, schemas_of(raw))
+    lf_c = parts.assembler.assemble(parts.steps)
+    _, _, engine, steps = tier3_parts("tiny", raw, "P")
+    runner = engine.wrangler()
+    for _, last in tier3_frames(runner, lf_c, steps, "tiny", "P"):
+        pass                                               # every step is valid on the columns: the failure shows when the table is computed
+    with pytest.raises(pl.exceptions.PolarsError) as raw_error:
+        last.collect()
+    shared = explain_tier3_failure(raw_error.value, "tiny", "P", runner, steps, lf_c)
+    home = _home_error(world.tier3)
+    assert str(shared) == str(home) and shared.tip == home.tip
+    assert "The tier 3 of the plot 'P'" in str(shared) and "step 2 ('polars_cast')" in str(shared) and "abc" in str(shared)
+    # a failure no prefix of the steps explains: the plot and the engine's sentence, never a step that does not fail
+    without_step = explain_tier3_failure(raw_error.value, "tiny", "P", runner, [KEEP_ALL], lf_c)
+    assert "The tier 3 of the plot 'P'" in str(without_step) and "step 2" not in str(without_step)
+
+
+def test_the_shared_draw_returns_the_checked_figure_and_says_the_plot_engines_error_when_a_plot_cannot_be_drawn(tmp_path):
+    import matplotlib.figure
+    world = Tier3World(tmp_path / "w")
+    raw, engines = world.raw(), PlotEngines()
+    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    figure = quiet(draw_plot, engines, raw, "p_plain", table)
+    try:
+        assert isinstance(figure, matplotlib.figure.Figure) and figure.axes, "the caller gets the figure and owns it"
+    finally:
+        import matplotlib.pyplot as plt
+        plt.close(figure)
+    assert quiet(draw_plot_proof, engines, raw, "p_plain", table) is None, "the proof draws once and keeps nothing"
+    broken = copy.deepcopy(raw)
+    broken["analysis_groups"]["g"]["plots"]["p_plain"]["mapping"] = {"x": "no_such_column"}
+    for call in (draw_plot, draw_plot_proof):
+        with pytest.raises(Exception) as error:
+            quiet(call, engines, broken, "p_plain", table)
+        assert "p_plain" in str(error.value) and "no_such_column" in str(error.value), f"{call.__name__}: the plot and the column are named"
+
+
+def test_the_proof_closes_its_figure_once_more_than_the_draw_does(tmp_path, monkeypatch):
+    """The proof gives the figure back to matplotlib at once (D-0335). The plot engine closes its own figure when it has drawn it; the proof closes the figure it was
+    given as well, so that the picture is gone before the next plot (kept as HOME's opening had it). `plt.close` is watched: the proof closes once more than
+    `draw_plot` does, and the last close is of the figure `draw_plot` returns."""
+    import matplotlib.pyplot as plt
+    world = Tier3World(tmp_path / "w")
+    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    closed = []
+    real_close = plt.close
+    monkeypatch.setattr(plt, "close", lambda figure=None: (closed.append(figure), real_close(figure))[1])
+    figure = quiet(draw_plot, PlotEngines(), world.raw(), "p_plain", table)
+    by_the_draw = len(closed)
+    closed.clear()
+    quiet(draw_plot_proof, PlotEngines(), world.raw(), "p_plain", table)
+    assert len(closed) == by_the_draw + 1, "the proof closes the figure itself, after the draw"
+    assert hasattr(closed[-1], "axes") and closed[-1] is not None
+    real_close(figure)
+
+
+def test_the_shared_draw_hands_the_plot_engine_the_recipe_with_the_plot_defaults_and_the_plot_engine(tmp_path):
+    """The draw is HOME's: the plot engine is given `utils.plot_render_recipe` (the plot entry, the `plot_defaults` of the recipe, the plot engine), the plot id and
+    the table; it is not given the whole recipe or the bare entry."""
+    from utils.plot_render_recipe import plot_render_recipe
+    world = Tier3World(tmp_path / "w")
+    raw = copy.deepcopy(world.raw())
+    raw["plot_defaults"] = {"theme": "theme_bw"}
+    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    seen = []
+
+    class Spy(PlotEngines):
+        def render(self, df, recipe, plot_id, **kwargs):
+            seen.append((recipe, plot_id, df))
+            return super().render(df, recipe, plot_id, **kwargs)
+
+    quiet(draw_plot_proof, Spy(), raw, "p_plain", table)
+    (recipe, plot_id, given), = seen
+    assert plot_id == "p_plain" and given is table
+    assert recipe == plot_render_recipe(raw, "p_plain", raw["analysis_groups"]["g"]["plots"]["p_plain"])
+    assert recipe["plot_defaults"] == {"theme": "theme_bw"} and recipe["plot_engine"] == "python-plotnine" and list(recipe["plots"]) == ["p_plain"]

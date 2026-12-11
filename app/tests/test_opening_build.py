@@ -38,10 +38,10 @@ import pytest
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.shared.engines import PlotEngines
 from app.modules.opening_build import (
-    LARGE_PLOT_ROWS, PLOT, TIER1, TIER2, TIER3, build_plan, collections_of, draw_plot_proof, large_plot_warning, opening_signature,
+    LARGE_PLOT_ROWS, PLOT, TIER1, TIER2, TIER3, build_plan, collections_of, large_plot_warning, opening_signature,
     progress_text, run_opening)
 from app.modules.orchestrator import DataOrchestrator
-from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import draw_plot_proof, tier1_path_for, tier2_path_for, tier3_path_for
 from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_2, KEEP_FROM_3, KEEP_UP_TO_4, Tier3World
 
 ROOT = Path(__file__).resolve().parents[2]

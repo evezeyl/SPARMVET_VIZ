@@ -1,8 +1,8 @@
-# engine: python-plotnine+python-polars (builds the tables as LazyFrames and closes the matplotlib figure of each drawing proof)
+# engine: python-polars (builds the tables as LazyFrames)
 """
 @deps
-provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:draw_plot_proof, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
-consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR: the naming of the store, BP-S8b), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), libs/utils/src/utils/table_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)
+provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
+consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR: the naming of the store, BP-S8b; the draw of a plot is draw_plot_proof of the same module, called by app/handlers/opening_handlers.py, BP-S8c), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), libs/utils/src/utils/table_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps)
 consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/tests/test_opening_build.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -26,19 +26,17 @@ This module builds. It does not know Shiny, the gate or the screen: the progress
 """
 from __future__ import annotations
 
-import gc
 import tempfile
 from glob import escape as glob_escape
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 import polars as pl
 
 from app.shared.build import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
-from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import plot_entries, tier2_steps, tier3_steps
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
@@ -137,21 +135,6 @@ class OpeningResult:
     @property
     def ok(self) -> bool:
         return not self.problems and self.stopped is None
-
-
-def draw_plot_proof(viz_factory, raw: dict, plot_id: str, lf: pl.LazyFrame) -> None:
-    """Draw the plot once from its table and discard the picture (D-0335): raises the plot engine's own error when it cannot be drawn.
-
-    The same build as HOME's plot (`plot_render_recipe`, `viz_factory.render`) and the one checked draw (`draw_checked`: every failure is the one error form that
-    names the plot and the layer). The figure is closed at once: nothing is stored and memory is given back before the next plot."""
-    from viz_factory.checked_plot import draw_checked
-    figure = draw_checked(viz_factory.render(lf, plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]), plot_id), plot_id)
-    try:
-        import matplotlib.pyplot as plt
-        plt.close(figure)
-    finally:
-        del figure
-        gc.collect()
 
 
 def check_store(anchors_dir: Path) -> None:
