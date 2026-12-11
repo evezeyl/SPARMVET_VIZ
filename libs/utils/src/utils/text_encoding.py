@@ -23,13 +23,13 @@ which TEST_LAB uses to say that a NAMED encoding cannot read a file, does see it
 Lines are physical lines, ended by CRLF, LF or a lone CR (a quoted line break is a line break here; the header is line 1). The lines of an encoding that is not
 ASCII-compatible (UTF-16, UTF-32) are not told: `line` is None for them.
 
-Consumed by: libs/ingestion/src/ingestion/ingestor.py (`check_text_encoding`), later test_lab (TL4).
+Consumed by: libs/ingestion/src/ingestion/ingestor.py (`check_text_encoding`), libs/test_lab/src/test_lab/reading.py (the proposal, the strict decode failure, the preview, the byte-order mark).
 If deleted: HOME no longer refuses a file that is not UTF-8 before the column check.
 """
 # @deps
 # provides: function:detect, function:decode_failure, function:line_reading, function:preview, function:propose, class:Finding, class:BadByte, class:Preview, class:PreviewLine, class:Proposal
 # consumes: standard library only (codecs, re, pathlib, dataclasses)
-# consumed_by: libs/ingestion/src/ingestion/ingestor.py, libs/utils/tests/test_text_encoding.py, libs/ingestion/tests/test_ingest_encoding_line.py
+# consumed_by: libs/ingestion/src/ingestion/ingestor.py, libs/test_lab/src/test_lab/reading.py, libs/utils/tests/test_text_encoding.py, libs/ingestion/tests/test_ingest_encoding_line.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4.2, .claude/design/studies/testlab_2026-12/round4/design.md#6.3, .claude/design/current_limits.md, D-1164, D-1190, D-1199
 # @end_deps
 from __future__ import annotations
