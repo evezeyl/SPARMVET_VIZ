@@ -23,3 +23,10 @@ def test_the_engine_help_of_every_wrapped_component_resolves(name):
     if COMPONENT_SCHEMAS[name].get("wraps"):
         assert help_of["engine_help"].strip(), f"{name} wraps a plotnine object but its help is empty"
     assert help_of["summary"] and help_of["description"]
+
+
+def test_the_engine_help_of_all_191_components_resolves():
+    """One test over the whole registry: every component's help is a non-empty text of the plotnine object it wraps."""
+    assert len(PLOT_COMPONENTS) == 191
+    empty = [name for name in PLOT_COMPONENTS if not engine_help_of_component(name)["engine_help"].strip()]
+    assert empty == [], f"no engine help for: {empty}"

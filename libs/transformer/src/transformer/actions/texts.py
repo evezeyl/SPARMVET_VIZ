@@ -105,7 +105,7 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
         "columns": "The columns whose values change type.",
         "dtype": "The type the values get, for example text, whole number, decimal number, true/false or date.",
         "strict": "On: a value that cannot be converted stops the step with an error. Off: it becomes a missing value, silently.",
-        "wrap_numerical": "On: a number too large for the new type wraps around instead of stopping the step; the number then changes, so use with care.",
+        "wrap_numerical": "On: a number outside the range of the new type, too large or negative, wraps round: for example 300 as a type that holds 0 to 255 becomes 44, and -1 becomes 255. Off: such a number is invalid, which is an error when strict is on and a missing value when strict is off. Turning it on changes values, so use with care.",
         "target_column": _TARGET,
     },
     "polars_drop": {
@@ -185,7 +185,7 @@ PARAMETER_HELP: Dict[str, Dict[str, str]] = {
         "index": "The columns that stay as columns and are repeated for each new row, usually the sample id.",
         "variable_name": "The name of the new column that holds the old column names.",
         "value_name": "The name of the new column that holds the values.",
-        "streamable": "Lets the step run in the streaming engine. This changes the speed and the memory use only, not the result.",
+        "streamable": "No effect: Polars has deprecated this setting and ignores it. Leave it out.",
     },
     "polars_with_columns": {
         "named_exprs": "One line for each column to add or replace: its name, and the formula that computes it. The formulas all see the table as it was before the step.",
