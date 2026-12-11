@@ -69,7 +69,7 @@ class Tier3World:
         self.data_file = self.data_dir / "T.tsv"
         self.write_data(DATA)
         self.write(tier2=tier2, tier3=tier3, tier3_engine=tier3_engine, plot_engine_on_entry=plot_engine_on_entry)
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)      # W5: the file is named in the example-data file
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=root)      # W5: the file is named in the example-data file, relative to the recipe's folder (D-1148)
 
     def write_data(self, text: str) -> None:
         self.data_file.write_text(text)
@@ -80,7 +80,7 @@ class Tier3World:
         engine_line = f"          data_engine: {tier3_engine}\n" if tier3_engine else ""
         plot_engine_line = f"        plot_engine: {plot_engine_on_entry}\n" if plot_engine_on_entry else ""
         tier3_text = f"        tier3:\n{engine_line}          steps: {json.dumps(list(tier3))}\n" if tier3 is not None else ""
-        (self.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: {self.data_file.name}}}\n")
+        (self.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: ../data/{self.data_file.name}}}\n")
         (self.data_analysis_recipes_dir / "tiny.yaml").write_text(f"""id: tiny
 info: {{ui_label: Tiny}}
 data_engine: python-polars

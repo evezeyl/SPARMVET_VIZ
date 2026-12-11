@@ -38,7 +38,7 @@ def _sessions():
 
 def _listed():
     from utils.example_data import read_example_data
-    return read_example_data(ROOT / "testing" / "recipes" / f"{RECIPE}.data.yaml", RECIPE, base=ROOT).entries
+    return read_example_data(ROOT / "testing" / "recipes" / f"{RECIPE}.data.yaml", RECIPE).entries
 
 
 def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppProc):
@@ -46,7 +46,7 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
     _choose_recipe(page, RECIPE)
     question = page.locator(QUESTION)
     expect(question).to_contain_text("This session uses example data from the template. It is not your own data. Replace it or continue.", timeout=OPENING_WAIT_MS)
-    expect(question).to_contain_text("ResFinder: ./testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv")
+    expect(question).to_contain_text("ResFinder: ../data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv")
     assert page.locator(GROUP).count() == 0, "nothing is built or shown before the answer"
     assert _sessions() == [], "no session is made before the answer"
     assert page.locator(".shiny-notification").filter(has_text="plots are ready").count() == 0, "walk 2026-12-05, finding 4: no 'plots are ready' toast before the answer"
@@ -75,7 +75,7 @@ def test_the_question_replace_it_and_continue(page: Page, shiny_app: ShinyAppPro
     files = {**register["main_data"]["files"], "metadata_schema": meta, **{t: meta for t in meta.get("tables") or []}}
     assert set(files) == set(listed)
     for table, rec in files.items():
-        assert rec["source"] == "example" and rec["original_path"] == listed[table].text and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)
+        assert rec["source"] == "example" and rec["original_path"] == listed[table].from_project and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)
 
 
 def test_a_new_page_lists_the_session_on_these_example_files_and_opens_it_only_on_continue(browser, shiny_app: ShinyAppProc):

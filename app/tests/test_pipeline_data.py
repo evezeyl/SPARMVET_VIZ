@@ -84,7 +84,7 @@ def world(tmp_path):
     assert shipped.entries and all(e.usable for e in shipped.entries.values()) and not shipped.problems, "the shipped pipeline data of pipeline_test is complete"
     base = tmp_path / "pipeline"
     for entry in shipped.entries.values():
-        target = base / entry.text
+        target = base / entry.from_project
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(entry.path, target)
     handoff = tmp_path / "handoff" / "pipeline_data.yaml"
@@ -262,10 +262,10 @@ def test_the_origin_kind_is_pipeline_in_the_register_and_the_export(world):
     folder = world.manager.folder_of(register["session_id"])
     for table, rec in register["main_data"]["files"].items():
         assert rec["source"] == sr.SOURCE_PIPELINE, table                                                        # MUTATION P2 fails here
-        assert rec["original_path"] == world.entries[table].text and rec["stored"]
+        assert rec["original_path"] == world.entries[table].from_project and rec["stored"]
         assert (folder / rec["copy_path"]).read_bytes() == (world.base / world.entries[table].text).read_bytes()
     meta = sr.current_metadata(register)
-    assert meta["source"] == sr.SOURCE_PIPELINE and meta["original_path"] == world.entries[METADATA_ID].text
+    assert meta["source"] == sr.SOURCE_PIPELINE and meta["original_path"] == world.entries[METADATA_ID].from_project
     assert {t: _stamp(world.base / e.text) for t, e in world.entries.items()} == before, "the listed files are byte-equal and keep their modification time"
     distinct = {(world.base / e.text).read_bytes() for e in world.entries.values()}
     assert len([p for p in (folder / DATA_FOLDER).iterdir() if p.is_file()]) == len(distinct), "one copy per distinct file (D-1036 point 3)"
@@ -273,7 +273,7 @@ def test_the_origin_kind_is_pipeline_in_the_register_and_the_export(world):
     from app.handlers.export_handlers import data_file_lines, data_file_records
     records = data_file_records(view, DEMO, view.get_source_files(DEMO))
     assert all(r["read_from"] == "app_copy_of_pipeline_data" for r in records.values()), records                  # MUTATION P5 fails here
-    assert records[TABLE]["original_path"] == world.entries[TABLE].text
+    assert records[TABLE]["original_path"] == world.entries[TABLE].from_project
     lines = data_file_lines(records)
     assert all("delivered by the pipeline" in line and "not a file you uploaded" in line for line in lines), lines
 

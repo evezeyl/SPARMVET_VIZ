@@ -129,7 +129,9 @@ def test_the_example_data_files_the_recipes_list_are_in_the_release(staged):
         tables = yaml.safe_load(data_file.read_text(encoding="utf-8"))["tables"]
         for table, entry in tables.items():
             listed += 1
-            assert (staged / entry["path"]).is_file(), f"{data_file.name}: table {table} lists {entry['path']}, which is not in the release"
+            target = (data_file.parent / entry["path"]).resolve()      # paths start at the folder of the recipe (D-1148)
+            assert target.is_file(), f"{data_file.name}: table {table} lists {entry['path']}, which is not in the release"
+            assert staged.resolve() in target.parents, f"{data_file.name}: table {table} lists {entry['path']}, which leaves the release"
     assert listed >= 18
 
 

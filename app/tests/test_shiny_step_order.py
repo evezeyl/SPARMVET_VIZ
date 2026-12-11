@@ -79,7 +79,7 @@ def staged_app():
     recipes.mkdir(exist_ok=True)
     (recipes / "t.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
     # W5 (D-0967, D-1022): the recipe names no data file; its example-data file does (the page fixture answers "Continue")
-    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "./tmpAI/browser_step_order/t.tsv"}), encoding="utf-8")
+    (recipes / "t.data.yaml").write_text(example_data_text("t", {"t": "../t.tsv"}), encoding="utf-8")
     locations = {"data_analysis_recipes": str(recipes),
                  "user_data": str(WORK / "user"), "gallery": str(REPO / "assets" / "gallery_data")}
     for key in ("user_data",):

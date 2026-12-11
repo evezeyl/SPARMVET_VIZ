@@ -109,7 +109,7 @@ def test_the_two_qa_tables_made_from_the_metadata_are_data_schemas_on_its_file()
     raw = raw_of(PIPELINES / f"{DEMO}.yaml")
     # W5 (D-0967): the files are named in the example-data file of the template; the two QA tables list the metadata's file
     from utils.example_data import example_data_file_of, read_example_data
-    listed = {t: e.text for t, e in read_example_data(example_data_file_of(PIPELINES / f"{DEMO}.yaml"), DEMO, None, base=ROOT).entries.items()}
+    listed = {t: e.from_project for t, e in read_example_data(example_data_file_of(PIPELINES / f"{DEMO}.yaml"), DEMO, None, project=ROOT).entries.items()}
     meta_path = listed[METADATA]
     for name in ("QA_year_types", "QA_aggregated_no_key"):
         assert name not in raw["joins"]

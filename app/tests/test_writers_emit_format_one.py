@@ -12,6 +12,7 @@ The Test Lab writers have their own tests in `libs/test_lab/tests` (they run the
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_writers_emit_format_one.py -q
 """
+import os
 import ast
 import importlib.util
 from pathlib import Path
@@ -85,8 +86,8 @@ def tiny_recipe() -> dict:
     return minimal_recipe("tiny", schemas=schemas, joins=joins, plots=plots)
 
 
-# W5 (D-0967): the recipe names no data file; its file is listed in its example-data file `tiny.data.yaml`, relative to the project folder
-TINY_DATA = {"samples": "data/samples.tsv"}
+# W5 (D-0967): the recipe names no data file; its file is listed in its example-data file `tiny.data.yaml`, relative to the recipe's folder (D-1148)
+TINY_DATA = {"samples": "../data/samples.tsv"}
 
 
 def rows(frame):
@@ -130,7 +131,8 @@ def export_baked(project: Path, nodes: list) -> Path:
     path = bundle / "tiny.yaml"
     path.write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
     # the bundle carries no data file and the recipe names none (W5): the test lists the project's file next to it, to run it
-    example_data_file_of(path).write_text(example_data_text("tiny", TINY_DATA), encoding="utf-8")
+    listed = {t: Path(os.path.relpath((project / "recipes" / p).resolve(), path.parent.resolve())).as_posix() for t, p in TINY_DATA.items()}      # from the bundle's folder (D-1148)
+    example_data_file_of(path).write_text(example_data_text("tiny", listed), encoding="utf-8")
     return path
 
 
@@ -252,7 +254,7 @@ def test_the_script_writes_a_recipe_that_passes_the_checker_loads_and_reads_its_
     samples = raw["data_schemas"]["samples"]
     assert samples["source"] == {"type": "local_tsv"}, "W5: the recipe names no data file (D-0967)"
     listed = read_example_data(example_data_file_of(path), "scaffold", None, base=project)
-    assert {t: e.text for t, e in listed.entries.items()} == {"samples": "data/samples.tsv", "metadata_schema": "data/meta.tsv"}, "the files are listed in its example-data file (D-1022)"
+    assert {t: e.text for t, e in listed.entries.items()} == {"samples": "../data/samples.tsv", "metadata_schema": "../data/meta.tsv"}, "the files are listed in its example-data file (D-1022)"
     assert samples["null_values"] == [] and samples["strip"] is False
     assert {name: field["type"] for name, field in samples["input_fields"].items()} == {
         "sample_id": "String", "country": "String", "reads": "Int64"}

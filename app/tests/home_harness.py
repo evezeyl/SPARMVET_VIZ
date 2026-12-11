@@ -37,7 +37,7 @@ class ViewWorld(Tier3World):
         super().__init__(root)
         (self.data_dir / "M.tsv").write_text(DATA_M)
         self.write_view_recipe()
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)      # W5: the files are listed in the example-data file
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.root)      # W5: the files are listed in the example-data file
 
     def write_view_recipe(self, extra_source: str = ""):
         from utils.table_keys import clear_data_analysis_recipe_cache

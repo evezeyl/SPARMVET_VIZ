@@ -28,6 +28,7 @@ import asyncio
 
 import polars as pl
 import pytest
+from app.tests.listed_data import copy_listing
 import yaml
 
 from app.modules.audit_places import audit_recipe_of, place_step_records, steps_by_place_yaml
@@ -152,8 +153,7 @@ def run_recipe_alone(world, recipe, tmp_path):
     folder.mkdir()
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     # W5 (D-0967): the audit recipe names no data file; to run it alone, the original's files are listed next to it
-    listing = (world.recipes / "staged.data.yaml").read_text(encoding="utf-8")
-    (folder / f"{recipe['id']}.data.yaml").write_text(listing.replace("recipe_id: staged\n", f"recipe_id: {recipe['id']}\n", 1), encoding="utf-8")
+    copy_listing(world.recipes / "staged.data.yaml", folder / f"{recipe['id']}.data.yaml", recipe["id"])
     clear_data_analysis_recipe_cache()
     orch = DataOrchestrator(folder, example_base=world.orch.example_base)
     found = {}

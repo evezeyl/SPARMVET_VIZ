@@ -254,7 +254,7 @@ def test_a_pinned_recipe_can_hold_a_table_the_file_on_disk_does_not_have(tmp_pat
         raw["data_schemas"]["X"] = dict(raw["data_schemas"]["T"])
     # the example-data file names the file of X (W5: the recipe names none, D-0967)
     world.orch.example_base = world.data_dir.parent
-    (world.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: data/T.tsv}}\n  X: {{path: {extra.relative_to(world.data_dir.parent).as_posix()}}}\n")
+    (world.data_analysis_recipes_dir / "tiny.data.yaml").write_text(f"recipe_id: tiny\ntables:\n  T: {{path: ../data/T.tsv}}\n  X: {{path: ../{extra.relative_to(world.data_dir.parent).as_posix()}}}\n")
     pinned = _pinned(world, add)
     assert world.orch.read_source("tiny", "X", loaded=pinned).collect().rows() == [("q1", "A")]
     with pytest.raises(DataAnalysisRecipeError, match="No source table 'X'"):
@@ -281,7 +281,7 @@ def test_a_table_not_in_the_import_folder_fails_and_raw_data_is_never_read(tmp_p
     world = World(tmp_path)
     imports = tmp_path / "imports"
     (imports / "tiny" / "data").mkdir(parents=True)
-    orch = DataOrchestrator(world.data_analysis_recipes_dir, example_base=world.data_dir, imports_dir=imports)
+    orch = DataOrchestrator(world.data_analysis_recipes_dir, example_base=tmp_path, imports_dir=imports)
     assert world.data_file.exists()   # the example-data file names a file for T that exists
     with pytest.raises(IngestionError, match="has no file in the data folder of the import of 'tiny'") as caught:
         orch.read_source("tiny", "T")

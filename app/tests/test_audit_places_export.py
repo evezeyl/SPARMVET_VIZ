@@ -17,6 +17,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from app.tests.listed_data import copy_listing
 import yaml
 
 from utils.audit_copy import AuditCopyError
@@ -118,7 +119,7 @@ def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_aud
     folder = tmp_path / "pipelines"
     folder.mkdir()
     (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    (folder / f"{RECIPE_ID}.data.yaml").write_bytes((PIPELINES / f"{RECIPE_ID}.data.yaml").read_bytes())      # W5: the recipe names no data file; its listing does
+    copy_listing(PIPELINES / f"{RECIPE_ID}.data.yaml", folder / f"{RECIPE_ID}.data.yaml")      # W5: the recipe names no data file; its listing does
     clear_data_analysis_recipe_cache()
     rebuilt = DataOrchestrator(folder, example_base=ROOT).materialize_tier3(RECIPE_ID, "amr_heatmap", tmp_path / "rebuilt").collect()
     assert audited.height < 74 and rebuilt.equals(audited), "the recipe alone builds the audited table"

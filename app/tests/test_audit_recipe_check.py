@@ -10,6 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_recipe_check
 import importlib.util
 import shutil
 from pathlib import Path
+from app.tests.listed_data import copy_recipes
 
 ROOT = Path(__file__).resolve().parents[2]
 RETEST = ROOT / "testing" / "recipes" / "retest"
@@ -24,7 +25,7 @@ def _audit():
 
 def _scratch_copy(tmp_path: Path) -> Path:
     work = tmp_path / "recipes"
-    shutil.copytree(ROOT / "testing" / "recipes", work)
+    copy_recipes(ROOT / "testing" / "recipes", work)
     return work / "3_test_no_joins.yaml"
 
 

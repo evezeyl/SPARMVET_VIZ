@@ -1,0 +1,518 @@
+{
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty.data.yaml": {
+  "recipe_id": "1_test_data_ST22_dummy_dirty",
+  "tables": {
+   "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
+   "PlasmidFinder": "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv",
+   "ResFinder": "app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv",
+   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv"
+  }
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty_no_null_text.data.yaml": {
+  "recipe_id": "1_test_data_ST22_dummy_dirty_no_null_text",
+  "tables": {
+   "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
+   "PlasmidFinder": "app/tests/equality/data/dirty/test_data_PlasmidFinder_20260307_105756.tsv",
+   "ResFinder": "app/tests/equality/data/dirty/test_data_ResFinder_20260307_105756.tsv",
+   "metadata_schema": "app/tests/equality/data/dirty/test_metadata_20260307_105756.tsv"
+  }
+ },
+ "app/tests/equality/recipes/1_test_data_ST22_dummy_emptied.data.yaml": {
+  "recipe_id": "1_test_data_ST22_dummy_emptied",
+  "tables": {
+   "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
+   "PlasmidFinder": "app/tests/equality/data/emptied/test_data_PlasmidFinder_20260307_105756.tsv",
+   "ResFinder": "app/tests/equality/data/emptied/test_data_ResFinder_20260307_105756.tsv",
+   "metadata_schema": "app/tests/equality/data/emptied/test_metadata_20260307_105756.tsv"
+  }
+ },
+ "app/tests/fixtures/simple_recipe.data.yaml": {
+  "recipe_id": "simple_recipe",
+  "tables": {
+   "metadata_schema": "testing/data/tiny/A.tsv",
+   "primary_data": "testing/data/tiny/A.tsv"
+  }
+ },
+ "libs/transformer/tests/data/modif_filter_data_analysis_recipe.data.yaml": {
+  "recipe_id": "modif_filter",
+  "tables": {
+   "modif_filter": "libs/transformer/tests/data/modif_filter_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/modif_join_where_data_analysis_recipe.data.yaml": {
+  "recipe_id": "modif_join_where",
+  "tables": {
+   "modif_join_where": "libs/transformer/tests/data/modif_join_where_test.tsv",
+   "modif_join_where_right": "libs/transformer/tests/data/modif_join_where_test_right.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_all_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_all_horizontal",
+  "tables": {
+   "polars_all_horizontal": "libs/transformer/tests/data/polars_all_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_any_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_any_horizontal",
+  "tables": {
+   "polars_any_horizontal": "libs/transformer/tests/data/polars_any_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_bottom_k_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_bottom_k",
+  "tables": {
+   "polars_bottom_k": "libs/transformer/tests/data/polars_bottom_k_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_cast_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_cast",
+  "tables": {
+   "polars_cast": "libs/transformer/tests/data/polars_cast_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_coalesce_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_coalesce",
+  "tables": {
+   "polars_coalesce": "libs/transformer/tests/data/polars_coalesce_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_count_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_count",
+  "tables": {
+   "polars_count": "libs/transformer/tests/data/polars_count_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_cum_count_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_cum_count",
+  "tables": {
+   "polars_cum_count": "libs/transformer/tests/data/polars_cum_count_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_cum_sum_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_cum_sum",
+  "tables": {
+   "polars_cum_sum": "libs/transformer/tests/data/polars_cum_sum_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_describe_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_describe",
+  "tables": {
+   "polars_describe": "libs/transformer/tests/data/polars_describe_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_drop",
+  "tables": {
+   "polars_drop": "libs/transformer/tests/data/polars_drop_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_nans_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_drop_nans",
+  "tables": {
+   "polars_drop_nans": "libs/transformer/tests/data/polars_drop_nans_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_drop_nulls_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_drop_nulls",
+  "tables": {
+   "polars_drop_nulls": "libs/transformer/tests/data/polars_drop_nulls_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_dt_truncate_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_dt_truncate",
+  "tables": {
+   "polars_dt_truncate": "libs/transformer/tests/data/polars_dt_truncate_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_explode_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_explode",
+  "tables": {
+   "polars_explode": "libs/transformer/tests/data/polars_explode_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_fill_nan_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_fill_nan",
+  "tables": {
+   "polars_fill_nan": "libs/transformer/tests/data/polars_fill_nan_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_fill_null_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_fill_null",
+  "tables": {
+   "polars_fill_null": "libs/transformer/tests/data/polars_fill_null_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_first_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_first",
+  "tables": {
+   "polars_first": "libs/transformer/tests/data/polars_first_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_gather_every_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_gather_every",
+  "tables": {
+   "polars_gather_every": "libs/transformer/tests/data/polars_gather_every_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_group_by_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_group_by",
+  "tables": {
+   "polars_group_by": "libs/transformer/tests/data/polars_group_by_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_group_by_dynamic_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_group_by_dynamic",
+  "tables": {
+   "polars_group_by_dynamic": "libs/transformer/tests/data/polars_group_by_dynamic_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_head_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_head",
+  "tables": {
+   "polars_head": "libs/transformer/tests/data/polars_head_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_interpolate_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_interpolate",
+  "tables": {
+   "polars_interpolate": "libs/transformer/tests/data/polars_interpolate_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_asof_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_join_asof",
+  "tables": {
+   "polars_join_asof": "libs/transformer/tests/data/polars_join_asof_test.tsv",
+   "polars_join_asof_right": "libs/transformer/tests/data/polars_join_asof_test_right.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_join_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_join",
+  "tables": {
+   "polars_join": "libs/transformer/tests/data/polars_join_test.tsv",
+   "polars_join_right": "libs/transformer/tests/data/polars_join_test_right.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_last_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_last",
+  "tables": {
+   "polars_last": "libs/transformer/tests/data/polars_last_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_limit_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_limit",
+  "tables": {
+   "polars_limit": "libs/transformer/tests/data/polars_limit_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_list_join_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_list_join",
+  "tables": {
+   "polars_list_join": "libs/transformer/tests/data/polars_list_join_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_list_slice_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_list_slice",
+  "tables": {
+   "polars_list_slice": "libs/transformer/tests/data/polars_list_slice_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_max_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_max",
+  "tables": {
+   "polars_max": "libs/transformer/tests/data/polars_max_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_max_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_max_horizontal",
+  "tables": {
+   "polars_max_horizontal": "libs/transformer/tests/data/polars_max_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_mean_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_mean",
+  "tables": {
+   "polars_mean": "libs/transformer/tests/data/polars_mean_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_mean_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_mean_horizontal",
+  "tables": {
+   "polars_mean_horizontal": "libs/transformer/tests/data/polars_mean_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_median_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_median",
+  "tables": {
+   "polars_median": "libs/transformer/tests/data/polars_median_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_min_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_min",
+  "tables": {
+   "polars_min": "libs/transformer/tests/data/polars_min_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_min_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_min_horizontal",
+  "tables": {
+   "polars_min_horizontal": "libs/transformer/tests/data/polars_min_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_null_count_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_null_count",
+  "tables": {
+   "polars_null_count": "libs/transformer/tests/data/polars_null_count_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_pivot_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_pivot",
+  "tables": {
+   "polars_pivot": "libs/transformer/tests/data/polars_pivot_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_quantile_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_quantile",
+  "tables": {
+   "polars_quantile": "libs/transformer/tests/data/polars_quantile_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_rank_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_rank",
+  "tables": {
+   "polars_rank": "libs/transformer/tests/data/polars_rank_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_remove_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_remove",
+  "tables": {
+   "polars_remove": "libs/transformer/tests/data/polars_remove_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_rename_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_rename",
+  "tables": {
+   "polars_rename": "libs/transformer/tests/data/polars_rename_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_reverse_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_reverse",
+  "tables": {
+   "polars_reverse": "libs/transformer/tests/data/polars_reverse_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_rolling_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_rolling",
+  "tables": {
+   "polars_rolling": "libs/transformer/tests/data/polars_rolling_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_round_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_round",
+  "tables": {
+   "polars_round": "libs/transformer/tests/data/polars_round_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_sample_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_sample",
+  "tables": {
+   "polars_sample": "libs/transformer/tests/data/polars_sample_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_select_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_select",
+  "tables": {
+   "polars_select": "libs/transformer/tests/data/polars_select_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_shift_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_shift",
+  "tables": {
+   "polars_shift": "libs/transformer/tests/data/polars_shift_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_slice_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_slice",
+  "tables": {
+   "polars_slice": "libs/transformer/tests/data/polars_slice_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_sort_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_sort",
+  "tables": {
+   "polars_sort": "libs/transformer/tests/data/polars_sort_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_std_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_std",
+  "tables": {
+   "polars_std": "libs/transformer/tests/data/polars_std_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_extract_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_str_extract",
+  "tables": {
+   "polars_str_extract": "libs/transformer/tests/data/polars_str_extract_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_replace_all_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_str_replace_all",
+  "tables": {
+   "polars_str_replace_all": "libs/transformer/tests/data/polars_str_replace_all_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_split_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_str_split",
+  "tables": {
+   "polars_str_split": "libs/transformer/tests/data/polars_str_split_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_splitn_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_str_splitn",
+  "tables": {
+   "polars_str_splitn": "libs/transformer/tests/data/polars_str_splitn_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_str_strip_chars_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_str_strip_chars",
+  "tables": {
+   "polars_str_strip_chars": "libs/transformer/tests/data/polars_str_strip_chars_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_sum_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_sum",
+  "tables": {
+   "polars_sum": "libs/transformer/tests/data/polars_sum_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_sum_horizontal_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_sum_horizontal",
+  "tables": {
+   "polars_sum_horizontal": "libs/transformer/tests/data/polars_sum_horizontal_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_tail_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_tail",
+  "tables": {
+   "polars_tail": "libs/transformer/tests/data/polars_tail_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_top_k_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_top_k",
+  "tables": {
+   "polars_top_k": "libs/transformer/tests/data/polars_top_k_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_unique_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_unique",
+  "tables": {
+   "polars_unique": "libs/transformer/tests/data/polars_unique_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_unnest_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_unnest",
+  "tables": {
+   "polars_unnest": "libs/transformer/tests/data/polars_unnest_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_unpivot_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_unpivot",
+  "tables": {
+   "polars_unpivot": "libs/transformer/tests/data/polars_unpivot_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_var_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_var",
+  "tables": {
+   "polars_var": "libs/transformer/tests/data/polars_var_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_with_columns_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_with_columns",
+  "tables": {
+   "polars_with_columns": "libs/transformer/tests/data/polars_with_columns_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/polars_with_row_index_data_analysis_recipe.data.yaml": {
+  "recipe_id": "polars_with_row_index",
+  "tables": {
+   "polars_with_row_index": "libs/transformer/tests/data/polars_with_row_index_test.tsv"
+  }
+ },
+ "libs/transformer/tests/data/step_top_n_other_data_analysis_recipe.data.yaml": {
+  "recipe_id": "step_top_n_other",
+  "tables": {
+   "step_top_n_other": "libs/transformer/tests/data/step_top_n_other_test.tsv"
+  }
+ },
+ "testing/recipes/1_test_data_ST22_dummy.data.yaml": {
+  "recipe_id": "1_test_data_ST22_dummy",
+  "tables": {
+   "AMR_phenotype_reference": "config/references/amr_phenotypes/test_amr_categories_phenotype.tsv",
+   "APEC_STEC_virulence_genes": "testing/data/1_test_data_ST22_dummy/Virulence_genes_APEC/Virulence_genes_APEC.tsv",
+   "Bracken": "testing/data/1_test_data_ST22_dummy/test_data_Bracken_20260307_105756.tsv",
+   "FastP": "testing/data/1_test_data_ST22_dummy/test_data_FastP_20260307_105756.tsv",
+   "MLST": "testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv",
+   "PlasmidFinder": "testing/data/1_test_data_ST22_dummy/test_data_PlasmidFinder_20260307_105756.tsv",
+   "QA_aggregated_no_key": "testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "QA_year_types": "testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv",
+   "Quality_metrics": "testing/data/1_test_data_ST22_dummy/test_data_Quality_metrics_20260307_105756.tsv",
+   "Quast": "testing/data/1_test_data_ST22_dummy/test_data_Quast_20260307_105756.tsv",
+   "ResFinder": "testing/data/1_test_data_ST22_dummy/test_data_ResFinder_20260307_105756.tsv",
+   "Summary": "testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv",
+   "Summary_quality": "testing/data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv",
+   "VirulenceFinder": "testing/data/1_test_data_ST22_dummy/test_data_VIGAS_VirulenceFinder_20260307_105756.tsv",
+   "metadata_schema": "testing/data/1_test_data_ST22_dummy/test_metadata_20260307_105756.tsv"
+  }
+ },
+ "testing/recipes/3_test_no_joins.data.yaml": {
+  "recipe_id": "3_test_no_joins",
+  "tables": {
+   "MLST": "testing/data/1_test_data_ST22_dummy/test_data_MLST_results_20260307_105756.tsv"
+  }
+ },
+ "testing/recipes/cgmlst_hamming.data.yaml": {
+  "recipe_id": "cgmlst_hamming",
+  "tables": {
+   "additional_information": "testing/data/cgmlst_hamming/invented_cgmlst_additional_information.tsv",
+   "hamming": "testing/data/cgmlst_hamming/invented_cgmlst_hamming_distance.tsv"
+  }
+ },
+ "testing/recipes/figshare_integration.data.yaml": {
+  "recipe_id": "figshare_integration",
+  "tables": {
+   "fg_genotypes": "libs/transformer/tests/data/fg_genotypes.tsv",
+   "fg_phenotypes": "libs/transformer/tests/data/fg_phenotypes.tsv",
+   "metadata_schema": "libs/transformer/tests/data/fg_metadata.tsv"
+  }
+ },
+ "testing/recipes/retest/retest_bad_select_column.data.yaml": {
+  "recipe_id": "retest_bad_select_column",
+  "tables": {
+   "Genes": "testing/data/retest/genes.tsv"
+  }
+ },
+ "testing/recipes/retest/retest_broken_header.data.yaml": {
+  "recipe_id": "retest_broken_header",
+  "tables": {
+   "Genes": "testing/data/retest/genes_renamed_header.tsv"
+  }
+ },
+ "testing/recipes/retest/retest_tier2.data.yaml": {
+  "recipe_id": "retest_tier2",
+  "tables": {
+   "Samples": "testing/data/retest/samples.tsv"
+  }
+ },
+ "testing/recipes/retest/retest_top_n_other.data.yaml": {
+  "recipe_id": "retest_top_n_other",
+  "tables": {
+   "Variants": "testing/data/retest/variants.tsv"
+  }
+ },
+ "testing/recipes/stress_test_master.data.yaml": {
+  "recipe_id": "stress_test_master",
+  "tables": {
+   "Stress_Source": "testing/data/STRESS/STRESS_data.tsv"
+  }
+ }
+}

@@ -24,6 +24,7 @@ import zipfile
 
 import polars as pl
 import pytest
+from app.tests.listed_data import copy_listing
 
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
@@ -165,10 +166,9 @@ def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alon
     for node, words in zip(nodes, ("keep group A", "s1 failed", "s2 failed")):
         assert any(node["id"] in str(s.get("comment", "")) and words in str(s.get("comment", "")) for s in _all_steps(recipe)), f"the step {node['id']} is visible with its reason"
     # W5 (D-0967): the audit recipe names no data file; its data is listed next to it (here the world's own files) to run it alone
-    listing = (world.data_analysis_recipes_dir / "tiny.data.yaml").read_text().replace("recipe_id: tiny\n", "recipe_id: tiny_audit\n", 1)
-    (folder / "tiny_audit.data.yaml").write_text(listing)
+    copy_listing(world.data_analysis_recipes_dir / "tiny.data.yaml", folder / "tiny_audit.data.yaml", "tiny_audit")
     clear_data_analysis_recipe_cache()
-    fresh = DataOrchestrator(folder, example_base=world.data_dir)
+    fresh = DataOrchestrator(folder, example_base=world.root)
     anchors = tmp_path / "alone"
     t1_c = fresh.materialize_tier1("tiny_audit", "C", anchors / "C.parquet").collect()
     t2_c = fresh.materialize_tier2("tiny_audit", "C", anchors / "C.parquet").collect()

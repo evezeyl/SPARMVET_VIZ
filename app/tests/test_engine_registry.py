@@ -211,9 +211,9 @@ class World:
             raw.pop(key, None)
         if edit:
             edit(raw)
-        write_recipe(self.recipes / "w.yaml", raw, data={"A": "A.tsv", "B": "B.tsv"})      # W5: the files are listed, the recipe names none
+        write_recipe(self.recipes / "w.yaml", raw, data={"A": "../data/A.tsv", "B": "../data/B.tsv"})      # W5: the files are listed relative to the recipe's folder (D-1148)
         clear_data_analysis_recipe_cache()
-        self.orchestrator = DataOrchestrator(self.recipes, example_base=self.data)
+        self.orchestrator = DataOrchestrator(self.recipes, example_base=self.data.parent)
         self.anchors = root / "anchors"
         self.anchors.mkdir()
 

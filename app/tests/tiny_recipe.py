@@ -6,6 +6,7 @@ example-data file next to it (`<name>.data.yaml`, D-1022), naming by default the
 rows), so the recipe also passes the data check when the tests run from the project root. The recipe passes `check_recipe` in profile `run`
 (`test_tiny_recipe_is_valid` in `test_data_analysis_recipe_validator.py` keeps it so).
 """
+import os
 from pathlib import Path
 
 import yaml
@@ -14,6 +15,7 @@ from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
 
+ROOT = Path(__file__).resolve().parents[2]
 TINY_DATA = "./testing/data/tiny/A.tsv"
 
 
@@ -32,12 +34,12 @@ def tiny_recipe(recipe_id: str = "m") -> dict:
 
 def write_tiny(folder: Path, recipe: dict | None = None, name: str | None = None, data_path: str | None = TINY_DATA) -> Path:
     """Write the recipe (the tiny one by default) as `<id>.yaml` in the folder, keys in the order they were written, and its example-data file naming
-    `data_path` for the table `A` (relative to the project root, as the app reads it; None: no example-data file)."""
+    `data_path` for the table `A` (a path from the project root; it is written relative to the recipe's folder, D-1148; None: no example-data file)."""
     recipe = recipe if recipe is not None else tiny_recipe()
     path = Path(folder) / (name or f"{recipe['id']}.yaml")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     if data_path is not None:
-        example_data_file_of(path).write_text(example_data_text(str(recipe.get("id")), {"A": data_path}), encoding="utf-8")
+        example_data_file_of(path).write_text(example_data_text(str(recipe.get("id")), {"A": Path(os.path.relpath(ROOT / data_path, path.parent.resolve())).as_posix()}), encoding="utf-8")
     return path
 

@@ -9,6 +9,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import debug_assembler
+from utils.example_data import rebased_text
 
 ROOT = Path(__file__).resolve().parents[3]
 JOIN_PAIR = "libs/transformer/tests/data/polars_join_data_analysis_recipe.yaml"
@@ -29,7 +30,8 @@ def test_a_step_that_names_a_missing_ingredient_fails_and_is_not_skipped(tmp_pat
     monkeypatch.chdir(ROOT)
     bad = tmp_path / "bad_data_analysis_recipe.yaml"
     bad.write_text((ROOT / JOIN_PAIR).read_text().replace("right_ingredient: polars_join_right", "right_ingredient: nothing_like_it"))
-    (tmp_path / "bad_data_analysis_recipe.data.yaml").write_text((ROOT / JOIN_PAIR.replace(".yaml", ".data.yaml")).read_text())
+    listing = ROOT / JOIN_PAIR.replace(".yaml", ".data.yaml")
+    (tmp_path / "bad_data_analysis_recipe.data.yaml").write_text(rebased_text(listing.read_text(), listing.parent, tmp_path))      # the paths start at the recipe's folder (D-1148)
     with pytest.raises(Exception, match="nothing_like_it"):
         debug_assembler.run_assembler_debug(str(bad), None, str(tmp_path / "o"))
 

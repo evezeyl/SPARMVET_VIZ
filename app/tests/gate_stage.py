@@ -77,8 +77,9 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
     text = text.replace(f"{SOURCE}/", f"{STAGE}/")
     text = text.replace(f"id: {SOURCE}", f"id: {STAGE}", 1).replace(f"ui_label: {LABEL_OF_SOURCE}", f"ui_label: {LABEL}", 1)
     (recipes / f"{STAGE}.yaml").write_text(text)
-    # W5 (D-0967): the recipe names no data file; its example-data file lists the staged data, relative to the project root
-    listing = (PIPELINES / f"{SOURCE}.data.yaml").read_text().replace(f"./testing/data/{SOURCE}/", f"{rel_data}/{STAGE}/")
+    # W5 (D-0967): the recipe names no data file; its example-data file lists the staged data, relative to the recipe's folder (D-1148)
+    listing = (PIPELINES / f"{SOURCE}.data.yaml").read_text().replace(f"../data/{SOURCE}/", f"{Path(os.path.relpath(data, recipes)).as_posix()}/{STAGE}/")
+    listing = listing.replace("../../config/", Path(os.path.relpath(REPO / "config", recipes)).as_posix() + "/")      # the references stay where they are in the project
     (recipes / f"{STAGE}.data.yaml").write_text(listing.replace(f"recipe_id: {SOURCE}\n", f"recipe_id: {STAGE}\n", 1))
     if not blueprint:
         # a second, healthy recipe: when the open one is dropped by the gate, HOME shows another (the shipped folder has many)

@@ -40,7 +40,7 @@ class World:
         self.write_data("sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\n")
         self.write_data_analysis_recipe()
         # W5: the recipe names no data file; its example-data file lists it, relative to the data folder (D-0967, D-1022)
-        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=self.data_dir)
+        self.orch = DataOrchestrator(self.data_analysis_recipes_dir, example_base=root)
 
     # -- things a test can change ------------------------------------------------------------
     def write_data(self, text: str) -> None:
@@ -91,7 +91,7 @@ analysis_groups:
             params: {{}}
 """)
         listing = self.data_analysis_recipes_dir / "tiny.data.yaml"
-        listing.write_text(f"recipe_id: tiny\ntables:\n  T: {{path: {self.data_file.name}}}\n")
+        listing.write_text(f"recipe_id: tiny\ntables:\n  T: {{path: ../data/{self.data_file.name}}}\n")
         for f in (entry, listing, frag / "T_tier1.yaml", frag / "C_tier1.yaml", frag / "C_tier2.yaml"):
             bump(f)
 

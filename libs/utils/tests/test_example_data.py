@@ -45,8 +45,45 @@ def test_a_path_that_leaves_the_project_or_is_absolute_is_refused_for_its_table_
     path = _write(tmp_path, "recipe_id: tpl\ntables:\n  a:\n    path: ../secret.tsv\n  b:\n    path: /etc/passwd\n  c:\n    path: https://x.org/a.tsv\n  d:\n    path: ok.tsv\n")
     example = read_example_data(path, "tpl", ["a", "b", "c", "d"], base=tmp_path)
     assert [t for t, e in example.entries.items() if not e.usable] == ["a", "b", "c"]
-    assert "parent folder" in example.entries["a"].problem and "absolute" in example.entries["b"].problem and "URL" in example.entries["c"].problem
+    assert "outside the project" in example.entries["a"].problem and "absolute" in example.entries["b"].problem and "URL" in example.entries["c"].problem
     assert example.entries["d"].usable
+
+
+def test_paths_start_at_the_folder_of_the_file_and_may_go_up_inside_the_project(tmp_path):
+    """D-1148, D-1156: the base is the folder of the example-data file; `../data/a.tsv` reaches a sibling folder as long as it stays inside the project (here: the folder
+    that holds pyproject.toml); `from_project` is the same file from the project root."""
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    (tmp_path / "recipes").mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
+    path = _write(tmp_path / "recipes", "recipe_id: tpl\ntables:\n  a:\n    path: ../data/a.tsv\n  b:\n    path: ../../outside.tsv\n")
+    example = read_example_data(path, "tpl", ["a", "b"])
+    assert example.entries["a"].usable and example.entries["a"].path.resolve() == (tmp_path / "data" / "a.tsv").resolve()
+    assert example.entries["a"].from_project == "data/a.tsv" and example.entries["a"].text == "../data/a.tsv"
+    assert not example.entries["b"].usable and "outside the project" in example.entries["b"].problem and example.entries["b"].from_project == ""
+
+
+def test_with_no_pyproject_the_project_is_the_folder_of_the_file_and_a_parent_is_refused(tmp_path):
+    (tmp_path / "recipes").mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
+    path = _write(tmp_path / "recipes", "recipe_id: tpl\ntables:\n  a:\n    path: ../data/a.tsv\n")
+    example = read_example_data(path, "tpl", ["a"])
+    assert not example.entries["a"].usable and "outside the project" in example.entries["a"].problem
+    # a caller that names the project (a staged world, a test) widens it
+    assert read_example_data(path, "tpl", ["a"], project=tmp_path).entries["a"].usable
+
+
+def test_a_link_inside_the_project_that_leaves_it_is_refused(tmp_path):
+    import os
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "a.tsv").write_text("id\n", encoding="utf-8")
+    project = tmp_path / "proj"
+    project.mkdir()
+    os.symlink(outside, project / "link")
+    path = _write(project, "recipe_id: tpl\ntables:\n  a:\n    path: link/a.tsv\n")
+    assert "outside the project" in read_example_data(path, "tpl", ["a"], project=project).entries["a"].problem
 
 
 def test_a_containment_root_is_checked_when_given(tmp_path):

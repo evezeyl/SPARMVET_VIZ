@@ -13,6 +13,7 @@ import pytest
 import transformer.actions  # noqa: F401  (loads the registry)
 from app.shared.catalogues import checker_catalogs
 from utils.recipe_loader import check_recipe_file
+from app.tests.listed_data import copy_recipes
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPES = sorted(p for folder in ("", "retest") for p in (ROOT / "testing/recipes" / folder).glob("*.yaml") if not p.name.endswith(".data.yaml"))      # an example-data file (`<id>.data.yaml`, D-1022) is not a recipe
@@ -37,7 +38,7 @@ def test_the_checker_can_fail_on_a_shipped_recipe(tmp_path):
     import shutil
     source = ROOT / "testing/recipes/3_test_no_joins.yaml"
     work = tmp_path / "pipelines"
-    shutil.copytree(source.parent, work)
+    copy_recipes(source.parent, work)
     target = work / source.name
     text = target.read_text()
     assert "\n    ui_label:" in text
@@ -75,7 +76,7 @@ def test_the_description_check_can_fail(tmp_path):
     import shutil
     source = ROOT / "testing/recipes/3_test_no_joins.yaml"
     work = tmp_path / "pipelines"
-    shutil.copytree(source.parent, work)
+    copy_recipes(source.parent, work)
     target = work / source.name
     lines = target.read_text().split("\n")
     first = next(i for i, line in enumerate(lines) if line.startswith("        description:"))

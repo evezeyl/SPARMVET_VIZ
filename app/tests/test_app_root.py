@@ -133,9 +133,9 @@ def test_every_writer_writes_under_the_app_root(tmp_path):
         "joins": {"C": {"ingredients": ["T"], "null_values": [], "strip": True, "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "target_dataset": "C", "mapping": {"x": "v"},
                                                                    "layers": [{"name": "geom_bar", "params": {}}]}}}}}))
-    (recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T: {path: T.tsv}\n")      # W5: the file is listed, never named by the recipe
+    (recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T: {path: ../raw/T.tsv}\n")      # W5: the file is listed, relative to the recipe's folder (D-1148)
     clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(recipes, example_base=data)
+    orch = DataOrchestrator(recipes, example_base=recipes.parent)
     orch.materialize_tier1("tiny", "C", app_folder(user, "tables") / "C.parquet")
     SessionManager(user)                              # makes and probes its folder
     assert [p.name for p in user.iterdir()] == [APP_ROOT_NAME]

@@ -11,6 +11,7 @@ Run: source tmpAI/env.sh; $PY -m pytest app/tests/test_pipeline_data_browser.py 
 """
 from __future__ import annotations
 
+import os
 import json
 import shutil
 import socket
@@ -89,7 +90,7 @@ def test_pipeline_test_opens_on_the_pipelines_data_with_no_question(page: Page, 
     for table, rec in files.items():
         # a table that reads the metadata's bytes is recorded with the metadata version (D-1018), so its path is the metadata's (the pipeline lists a file of equal bytes)
         expected = listed["metadata_schema" if rec is meta else table]["path"]
-        assert rec["source"] == "pipeline" and rec["original_path"] == expected and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)
+        assert rec["source"] == "pipeline" and rec["original_path"] == os.path.normpath(expected) and rec["stored"] and rec["copy_path"].startswith("data/"), (table, rec)
 
 
 def test_the_variable_names_another_pipeline_file_and_a_missing_listed_file_imports_nothing(page: Page, tmp_path):

@@ -258,7 +258,7 @@ def test_an_empty_a_dash_and_two_quote_marks_in_the_id_column_are_three_lines_wi
     meta["input_fields"]["sample_id"]["null_values"] = ["", "-"]
     recipe = minimal_recipe("w", schemas={"A": minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label=Path(str(data / "A.tsv")).stem)})
     recipe["metadata_schema"] = meta
-    write_recipe(tmp_path / "w.yaml", recipe, data={"A": "A.tsv", "metadata_schema": "meta.tsv"})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"A": "data/A.tsv", "metadata_schema": "data/meta.tsv"})
     orchestrator = DataOrchestrator(tmp_path, example_base=data)
     report = quiet(orchestrator.id_report, "w", recipe)
     by = {t.table: t for t in report.tables}
@@ -281,14 +281,14 @@ def world(tmp_path, tables, metadata=None, additional=None, blocks=True):
         return out
 
     schemas = {name: table(name, ids) for name, ids in tables.items()}
-    files = {name: f"{name}.tsv" for name in tables}
+    files = {name: f"data/{name}.tsv" for name in tables}
     recipe = minimal_recipe("w", schemas=schemas)
     if metadata is not None:
         recipe["metadata_schema"] = table("meta", metadata, meta=True)
-        files["metadata_schema"] = "meta.tsv"
+        files["metadata_schema"] = "data/meta.tsv"
     if additional is not None:
         recipe["additional_datasets_schemas"] = {"L": table("L", additional, entity=False)}
-        files["L"] = "L.tsv"
+        files["L"] = "data/L.tsv"
     write_recipe(tmp_path / "w.yaml", recipe, data=files)      # W5 (D-0967): the files are listed in the example-data file, the recipe names none
     return DataOrchestrator(tmp_path, example_base=data), recipe
 
@@ -342,7 +342,7 @@ def test_a_recipe_with_no_entity_id_is_read_as_before_and_has_no_report(tmp_path
     data.mkdir()
     (data / "t.tsv").write_text("x\n1\n")
     recipe = minimal_recipe("w", schemas={"T": minimal_schema({"x": "Int64"}, label=Path(str(data / "t.tsv")).stem)}, plots={})
-    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "t.tsv"})
+    write_recipe(tmp_path / "w.yaml", recipe, data={"T": "d/t.tsv"})
     orchestrator = DataOrchestrator(tmp_path, example_base=data)
     assert quiet(orchestrator.id_report, "w", recipe) is None
     assert quiet(home_read, orchestrator, "T", recipe["data_schemas"]["T"], "w", recipe).collect().columns == ["x"]

@@ -14,6 +14,7 @@ Mutation index (each made once by hand, the named test failed, then restored):
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_dataset_lookup_one.py -q
 """
+import os
 from pathlib import Path
 
 import pytest
@@ -38,9 +39,9 @@ def _tsv(path: Path, marker: str) -> Path:
 
 
 def _listing(recipes_dir: Path, recipe_id: str, files: dict) -> Path:
-    """The example-data file of a recipe: {table: path, relative to the base the orchestrator is given}."""
+    """The example-data file of a recipe: {table: path, relative to the project, the folder above the recipes folder}; it is written relative to the recipe's folder (D-1148)."""
     listing = recipes_dir / f"{recipe_id}.data.yaml"
-    listing.write_text(f"recipe_id: {recipe_id}\ntables:\n" + "".join(f"  {t}: {{path: {p}}}\n" for t, p in files.items()))
+    listing.write_text(f"recipe_id: {recipe_id}\ntables:\n" + "".join(f"  {t}: {{path: {os.path.relpath(recipes_dir.parent / p, recipes_dir)}}}\n" for t, p in files.items()))
     return listing
 
 

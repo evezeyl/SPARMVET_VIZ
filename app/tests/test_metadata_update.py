@@ -62,9 +62,9 @@ class World:
                                                    table_id="metadata_schema", label=Path(str(self.meta)).stem)
         self.recipes = root / "recipes"
         self.recipes.mkdir()
-        write_recipe(self.recipes / f"{RECIPE}.yaml", recipe, data={"A": "A.tsv", "metadata_schema": "meta.tsv"})      # W5: the files are listed
+        write_recipe(self.recipes / f"{RECIPE}.yaml", recipe, data={"A": "../data/A.tsv", "metadata_schema": "../data/meta.tsv"})      # W5: the files are listed, relative to the recipe's folder (D-1148)
         (root / "raw").mkdir()
-        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
+        self.orch = DataOrchestrator(self.recipes, example_base=root)
         self.store = root / "user" / "SPARMVET-VIZ_APP" / "session_intake" / "view"      # W4a: the intake folder of the view
         self.uploads = root / "uploads"
         self.uploads.mkdir()
@@ -298,7 +298,7 @@ def test_a_table_that_reads_the_metadata_file_is_refused_when_its_upload_is_the_
     w = World(tmp_path)
     raw = yaml.safe_load((w.recipes / f"{RECIPE}.yaml").read_text())
     raw["data_schemas"]["B"] = minimal_schema({"sample_id": "String", "country": "String", "year": "String"}, entity_key="sample_id", table_id="B", label=Path(str(w.meta)).stem)
-    write_recipe(w.recipes / f"{RECIPE}.yaml", raw, data={"A": "A.tsv", "metadata_schema": "meta.tsv", "B": "meta.tsv"})
+    write_recipe(w.recipes / f"{RECIPE}.yaml", raw, data={"A": "../data/A.tsv", "metadata_schema": "../data/meta.tsv", "B": "../data/meta.tsv"})
     clear_data_analysis_recipe_cache()
     (same,) = w.check(w.upload(META, ds_id="B"))
     assert not same.ok and "already uploaded and in use" in same.error

@@ -89,8 +89,8 @@ analysis_groups:
     ui_label: G
     plots:
 {body}""")
-        # W5: the recipe names no data file; its example-data file lists it, relative to the project folder (D-0967, D-1022)
-        (self.recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T:\n    path: data/T.tsv\n")
+        # W5: the recipe names no data file; its example-data file lists it, relative to the recipe's folder (D-0967, D-1022)
+        (self.recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T:\n    path: ../data/T.tsv\n")
 
     def args(self, mode: str, folder: Path, *more) -> list:
         return [mode, str(folder), "--recipe-dir", str(self.recipes), "--data-base", str(self.root),

@@ -21,6 +21,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_recipe_data_one_se
 import contextlib
 import csv
 import io
+import os
 import shutil
 import sys
 from collections import Counter
@@ -79,14 +80,15 @@ def id_column_of(table):
 
 
 def listed_paths(recipe_file):
-    """{table: path as written} of the example-data file of a recipe (W5: the recipe names no data file, D-0967; its files are listed in `<id>.data.yaml`, D-1022)."""
+    """{table: path from the project root} of the example-data file of a recipe (W5: the recipe names no data file, D-0967; its files are listed in `<id>.data.yaml`, D-1022,
+    with paths from the recipe's folder, D-1148)."""
     from utils.example_data import example_data_file_of
     import yaml
     listing = example_data_file_of(Path(recipe_file))
     if not listing.is_file():
         return {}
     tables = (yaml.safe_load(listing.read_text(encoding="utf-8")) or {}).get("tables") or {}
-    return {t: str(e["path"]) for t, e in tables.items() if isinstance(e, dict) and e.get("path")}
+    return {t: os.path.relpath((listing.parent / str(e["path"])).resolve(), ROOT) for t, e in tables.items() if isinstance(e, dict) and e.get("path")}
 
 
 def tables_of(raw, listed, root=ROOT, redirect=None):

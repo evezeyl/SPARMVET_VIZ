@@ -76,7 +76,7 @@ def _shipped(out: Dict[str, dict], work: Path) -> None:
         orchestrator = DataOrchestrator(recipe.parent, example_base=ROOT)
         entries = yaml.safe_load(listing.read_text(encoding="utf-8")).get("tables") or {}
         for table, entry in sorted(entries.items()):
-            source = ROOT / str((entry or {}).get("path", ""))
+            source = (recipe.parent / str((entry or {}).get("path", ""))).resolve()
             if not source.is_file():
                 continue
             copy = drop / f"{len(list(drop.iterdir()))}_{source.name}"
@@ -153,7 +153,7 @@ def _metadata(out: Dict[str, dict], work: Path) -> None:
                 dup.make(folder, "sample_id\tyear\ns1\t1\n", strip=strip, extra_table_on_meta_file=twin)
                 path = folder / f"up_{name}.tsv"
                 path.write_text(meta)
-                orchestrator = DataOrchestrator(folder, example_base=folder / "data")
+                orchestrator = DataOrchestrator(folder, example_base=folder)
                 for table in ("metadata_schema", "A") + (("B",) if twin else ()):
                     _run(out, f"metadata:{name}:strip={strip}:twin={twin}:{table}", orchestrator, "w", [Candidate("meta.tsv", path, table)], tmp)
     update = UpdateWorld(work / "update")

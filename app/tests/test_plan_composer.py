@@ -54,7 +54,7 @@ from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = json.loads((ROOT / "app" / "tests" / "golden" / "baseline.json").read_text(encoding="utf-8"))
-RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the project root
+RECIPES = ROOT / BASELINE["recipes_dir"]      # W5: the data files are in the example-data files, relative to the recipe's folder (D-1148)
 DEMO = "1_test_data_ST22_dummy"
 # the five places the names-only gate allowed (review 3, finding F2): a source whose own tier 1 holds a step the walk does not read
 FIVE = [(DEMO, "T1:Summary", "sample_id"), (DEMO, "T1:MLST", "sample_id"), (DEMO, "T1:VirulenceFinder", "sample_id"), (DEMO, "T1:VirulenceFinder", "VF_gene"),
