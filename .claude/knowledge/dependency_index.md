@@ -1644,6 +1644,13 @@
 - **consumes:** `polars`, `pathlib`, `typing`, `yaml (stdlib/third-party)`
 - **consumed_by:** `libs/test_lab/tests/test_extractor.py`
 
+## `libs/test_lab/src/test_lab/reading.py`
+- **Role:** `info`
+- **provides:** `function:read_text`, `function:read_workbook`, `function:automatic`, `function:header_items`, `function:proposal`, `function:spell`, `function:whole_number_columns`, `function:xls_items`, `class:Read`, `class:Workbook`, `class:Automatic`, `class:Change`, `class:Counts`, `class:HeaderItem`, `class:ShownStored`, `class:Damage`, `class:XlsWholeNumbers`, `class:ReadRefused`
+- **consumes:** `utils.text_encoding (the one detector)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
+- **consumed_by:** `libs/test_lab/tests/test_reading.py`
+- **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
+
 ## `libs/test_lab/src/test_lab/reformatter.py`
 - **Role:** `info`
 - **provides:** `DataReformatter class (convert_xlsx`, `convert_csv`, `convert_folder)`
@@ -2169,7 +2176,7 @@
 - **Role:** `ref`
 - **provides:** `function:detect`, `function:decode_failure`, `function:line_reading`, `function:preview`, `function:propose`, `class:Finding`, `class:BadByte`, `class:Preview`, `class:PreviewLine`, `class:Proposal`
 - **consumes:** `standard library only (codecs`, `re`, `pathlib`, `dataclasses)`
-- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
+- **consumed_by:** `libs/ingestion/src/ingestion/ingestor.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/utils/tests/test_text_encoding.py`, `libs/ingestion/tests/test_ingest_encoding_line.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4.2`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.3`, `.claude/design/current_limits.md`, `D-1164`, `D-1190`, `D-1199`
 
 ## `libs/utils/src/utils/timestamps.py`
