@@ -22,9 +22,8 @@ merged: a group is a list of distinct written forms with their places.
 The capitals kind groups values that differ only by capitals after Unicode NFC and `lower()` (D-1201, not `casefold`): `ss` and the German sharp s, or `fi` and
 the ligature, are not capitals of each other. The rule is the one function `_capitals_key` in `utils.value_variants`; nothing here repeats it.
 
-Open question of Eve, not decided here (`FOR_EVE/QUESTIONS.md`): 144 (a smaller group can sit inside a bigger
-one; both are listed; each group says which others share a value with it, `GroupItem.overlaps`, so that showing the bigger one only, or the smaller one only, is a
-filter on the list and not a change of the findings).
+Question 144 (a smaller group inside a bigger one) is answered for HOME's warning only: D-1205 shows one line per kind of detection, even when one group holds the other
+(`FOR_EVE/QUESTIONS.md`). The overlapping groups of this module stay as they are: both are listed, each group says which others share a value with it (`GroupItem.overlaps`).
 
 PROVISIONAL (an agent's choices, listed in the report of the slice; the owner has not read them): the field kinds (`FIELD_KINDS`: the strong and medium kinds only, the
 weak ones are patterns of ids); the safe default of U+200C and U+200D (not ticked when the cell holds a letter of a script other than Latin, Greek or Cyrillic, or a
@@ -256,7 +255,7 @@ class Suggestion:
 class GroupItem:
     """Two or more distinct written forms of one thing, from `utils.value_variants`. `scope` is "ids" (the id columns of all files, one set) or "field" (one column of one
     table: `table` and `column` are set). `tables` are the tables the members occur in. `overlaps` are the ids of the other groups of the same scope that share a member
-    (open question 144). Nothing is merged, nothing is preselected."""
+    (question 144, see the module header). Nothing is merged, nothing is preselected."""
     id: str
     scope: str
     table: Optional[str]
