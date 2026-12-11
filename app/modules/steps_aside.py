@@ -1,3 +1,9 @@
+# @deps
+# provides: constant:SESSION_FIELDS, function:swap
+# consumes: none
+# consumed_by: app/handlers/home_theater.py, app/tests/test_steps_aside.py
+# doc: .claude/rules/ui_implementation_contract.md#12d
+# @end_deps
 """Setting aside the audit state of a session the view leaves, and giving it back on return.
 
 What belongs to one session and is written by name (a table or plot id): the applied audit steps (`audit_pipeline`) and the Reshuffle seed pins (`t3_plot_overrides`, keyed by the
