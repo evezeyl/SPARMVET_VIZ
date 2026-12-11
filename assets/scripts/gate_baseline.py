@@ -134,7 +134,7 @@ class Recorder:
             if (bundle / "data_analysis_recipe.yaml").is_file():
                 staged = self.work / "gallery" / bundle.name
                 staged.mkdir(parents=True)
-                found[f"gallery/{bundle.name}"] = stage_example(bundle, staged)[0]
+                found[f"gallery/{bundle.name}"] = stage_example(bundle, staged)
         for name, p in self.variants().items():
             found[f"variant/{name[:40]}"] = p
         return found

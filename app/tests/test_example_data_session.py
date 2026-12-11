@@ -163,7 +163,8 @@ def test_nothing_runs_on_the_example_data_before_the_answer(world):
 
 # -- Continue -----------------------------------------------------------------------------------------------------------------
 
-def test_continue_copies_the_example_data_into_the_session_and_leaves_the_files_untouched(world):
+def test_continue_copies_the_example_data_into_the_session_and_leaves_the_files_untouched(world, monkeypatch):
+    monkeypatch.chdir(world.base)      # the folder the app runs from: the origin of a copy is recorded from it
     view = _view(world)
     before = {t: _stamp(world.base / e.from_project) for t, e in world.entries.items()}
     taken = edu.take_example_data(view, DEMO)

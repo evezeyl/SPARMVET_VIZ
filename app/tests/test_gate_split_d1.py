@@ -30,7 +30,7 @@ def clean_launch_env(monkeypatch, tmp_path):
 
 @pytest.fixture
 def data_dir(tmp_path):
-    """A folder for the data files INSIDE the project (a recipe path may not go to a parent folder, PA01); tmpAI is git-ignored scratch."""
+    """A folder for the data files INSIDE the project; tmpAI is git-ignored scratch."""
     folder = REPO / "tmpAI" / "d1_gate_tests" / tmp_path.name
     folder.mkdir(parents=True)
     yield folder

@@ -61,14 +61,14 @@ class HomeTableReader:
         return "missing_file", (str(entry.path) if entry is not None and entry.path is not None else None)
 
 
-def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = None, example_base: Union[str, Path, None] = None) -> list[Path]:
+def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = None) -> list[Path]:
     """The files the data of a recipe is read from where there are no sessions (the files its example-data file lists, `DataOrchestrator.locate_dataset_file`; the
     folder of an import), and the example-data file itself, for the bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768:
     no periodic check). The recipe names no data file (D-0967). Empty when the recipe cannot be read."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
     try:
-        orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir, example_base=example_base)
+        orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir)
         found = [Path(p) for p in orchestrator.get_source_files(path.stem).values()]
         # the files the example-data file lists that are not there yet: their appearance must be seen too (D-0764: a missing file waits)
         found += [e.path for e in orchestrator._example_entries(path.stem).values() if e.path is not None and e.path not in found]
@@ -78,26 +78,23 @@ def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = 
         return []
 
 
-def validate_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None,
-                                       example_base: Union[str, Path, None] = None) -> list:
+def validate_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None) -> list:
     """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe, read as HOME reads (HOME's gate checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`; BLUEPRINT's Validate does not call this: it checks the data of a draft through `app/blueprint/check_service.py`, D-1136). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
-    return check_data_analysis_recipe_data(path, imports_dir, with_ids=False, example_base=example_base).problems
+    return check_data_analysis_recipe_data(path, imports_dir, with_ids=False).problems
 
 
 def check_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None, with_ids: bool = True,
-                                    session_files: Optional[dict] = None, session_only: bool = False,
-                                    example_base: Union[str, Path, None] = None) -> DataCheck:
+                                    session_files: Optional[dict] = None, session_only: bool = False) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
     `session_files` (S5): the per-session mapping of a view (`{table: session_data.SessionFile}`): the tables of an upload are checked in the copy the app kept,
     exactly as that view reads them; without it (and without `session_only`) every table is read from the file the example-data file of the recipe lists (W5: the
     recipe names no data file, D-0967). `session_only` (W4b): the view reads this recipe ONLY from the session (`DataOrchestrator.reads_only_session`): a table not
-    in `session_files` has no file and is named as such (D-0968, D-0970). `example_base`: the folder the paths of the example-data file are relative to (default:
-    the project root, the folder the app runs from)."""
+    in `session_files` has no file and is named as such (D-0968, D-0970)."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
-    orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir, example_base=example_base)
+    orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir)
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:

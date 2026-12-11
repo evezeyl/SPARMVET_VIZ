@@ -81,13 +81,13 @@ def table_id_of(path: Path) -> str:
 
 
 def project_path(path: Path, recipe_folder: Path) -> str:
-    """The path of a data file relative to the recipe's own folder `recipe_folder` (D-1148), as the example-data file of the recipe names it. The file must lie inside the project
-    (the folder the script is run from): HOME refuses a path that leaves it (D-1156)."""
+    """The path of a data file relative to the recipe's own folder `recipe_folder` (D-1148), as the example-data file of the recipe names it. It may go up with `..` and the file
+    may lie anywhere: nothing checks where it is (D-1225); the full path when there is no relative path (another drive on Windows)."""
     resolved = path.resolve()
-    if not resolved.is_relative_to(Path.cwd().resolve()):
-        raise Refused(f"{path} is not inside the project ({Path.cwd()}). The example-data file of a recipe names its data by a path that stays inside the project: "
-                      "copy the file inside the project and run the script from the project root.")
-    return Path(os.path.relpath(resolved, recipe_folder.resolve())).as_posix()
+    try:
+        return Path(os.path.relpath(resolved, recipe_folder.resolve())).as_posix()
+    except ValueError:
+        return str(resolved)
 
 
 def listed_files_of(data_files: Sequence[Path], metadata_file: Optional[Path], recipe_folder: Path) -> Dict[str, str]:

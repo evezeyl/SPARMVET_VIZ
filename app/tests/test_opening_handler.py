@@ -245,8 +245,8 @@ def gate(tmp_path, monkeypatch):
     (tmp_path / "dep.yaml").write_text(yaml.safe_dump({"deployment_type": "filesystem", "default_app_features": "qa",
                                                        "locations": locations, "branding": {"contact": "lab@example.org"}}))
     from app.tests.tiny_recipe import tiny_recipe, write_tiny
-    # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the project
-    # root and may not leave it, PA01); tmpAI is git-ignored scratch, removed after the test
+    # W5: the recipe names no data file; its example-data file names this one, inside the project (an example-data path is relative to the recipe
+    # folder, D-1148); tmpAI is git-ignored scratch, removed after the test
     scratch = REPO / "tmpAI" / "opening_handler_tests" / tmp_path.name
     scratch.mkdir(parents=True, exist_ok=True)
     data = scratch / "A.tsv"

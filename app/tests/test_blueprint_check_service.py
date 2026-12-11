@@ -53,7 +53,7 @@ def cases():
 @pytest.fixture(scope="module")
 def service():
     """`project=ROOT`: HOME reads with the project folder (where the app runs) as the folder example data may lie inside; a Gallery example is staged outside it and lists its bundle's data."""
-    return CheckService(name_check=name_problem, project=ROOT)
+    return CheckService(name_check=name_problem)
 
 
 def gate_advices(path: Path) -> tuple:
