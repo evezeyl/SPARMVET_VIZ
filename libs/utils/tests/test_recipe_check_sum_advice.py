@@ -65,5 +65,5 @@ def test_it_never_blocks():
 
 
 def test_it_is_shown_to_the_author():
-    from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES
+    from app.shared.gate import SHOWN_ADVICES
     assert "ST15" in SHOWN_ADVICES

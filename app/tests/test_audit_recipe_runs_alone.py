@@ -24,7 +24,8 @@ from pathlib import Path
 
 from app.modules.audit_places import audit_recipe_of
 from utils.table_keys import clear_data_analysis_recipe_cache, tier2_steps
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
+from app.shared.gate import validate_data_analysis_recipe
+from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.modules.orchestrator import DataOrchestrator
 from app.tests.test_audit_view import RECIPE_ID, ROOT, World
 

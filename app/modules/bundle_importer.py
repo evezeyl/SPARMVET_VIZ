@@ -2,7 +2,7 @@
 
 # @deps
 # provides: function:import_bundle, function:read_effective_run, class:ImportResult, class:LegResult, class:BundleImportError
-# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), libs/utils/src/utils/table_keys.py (engine_fingerprint), app/modules/data_analysis_recipe_validator.py (engine_load_problems — safe ConfigManager probe, ADR-077), app/modules/session_manager.py (SessionManager), app/modules/recipe_copy.py (import_template: the session's flat copy of the bundle's recipe), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_BUNDLE_IMPORTED: the source and the event of an imported bundle)
+# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), libs/utils/src/utils/table_keys.py (engine_fingerprint), app/shared/gate.py (engine_load_problems — safe ConfigManager probe, ADR-077; with name_check of app/modules/name_budget.py), app/modules/session_manager.py (SessionManager), app/modules/recipe_copy.py (import_template: the session's flat copy of the bundle's recipe), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_BUNDLE_IMPORTED: the source and the event of an imported bundle)
 # consumed_by: app/handlers/export_handlers.py (define_export_server — Import control in the Export panel), app/tests/test_bundle_importer.py
 # note: the import makes a SESSION of the bundle's template on the bundle's data (SessionManager.ensure_register, D-1053); no recipe file is written
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md
@@ -48,7 +48,8 @@ from typing import Any
 import yaml
 
 from utils.table_keys import dataset_file_hashes, engine_fingerprint
-from app.modules.data_analysis_recipe_validator import engine_load_problems
+from app.shared.gate import engine_load_problems
+from app.modules.name_budget import name_problem
 from utils.error_notice import notice
 from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager, check_zip_limits
 from app.modules.session_register import EVENT_BUNDLE_IMPORTED, SOURCE_BUNDLE
@@ -342,7 +343,7 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
         recipe_file = scratch / f"{original_recipe_id}.yaml"
         recipe_file.write_text(yaml.safe_dump(frozen_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
         # ConfigManager exits the process on a contradictory recipe (ADR-077): the safe probe turns that into problems (the way HOME's gate does)
-        problems = engine_load_problems(recipe_file)
+        problems = engine_load_problems(recipe_file, name_check=name_problem)
         if problems:
             raise BundleImportError(
                 "The reproducibility recipe inside this bundle could not be loaded: "

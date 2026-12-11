@@ -131,7 +131,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_U + "build_failure.py", _P, MIXED, "catches Polars errors of a computed table and cuts the query plan from their text"),
     ("app/shared/failure_kind.py", _P, MIXED, "names the Polars error types that say a fault of the recipe or its data"),
     ("app/shared/build.py", _P, MIXED, "reads a source table into a Polars LazyFrame and completes its ids with Polars; HOME and BLUEPRINT share it"),
-    ("app/modules/data_analysis_recipe_validator.py", _P, MIXED, "runs a plan on one row and catches Polars errors"),
+    ("app/shared/gate.py", _P, MIXED, "the gate: runs a plan on one row and catches Polars errors; HOME and BLUEPRINT share it"),
     ("app/modules/opening_build.py", _GP, MIXED, "builds the tables as LazyFrames and closes the matplotlib figure of each drawing proof"),
     ("app/modules/gallery_examples.py", _GP, MIXED, "builds a gallery example as a LazyFrame and sets the matplotlib backend to draw it"),
     ("app/handlers/home_theater.py", _P, MIXED, "the HOME handlers; holds Polars tables; its error pictures are made by the plot factory"),

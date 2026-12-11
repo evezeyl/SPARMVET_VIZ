@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app.modules import name_budget
-from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe
+from app.shared.gate import validate_data_analysis_recipe
 from app.tests.test_every_recipe_follows_the_spec import recipe_folders
 from app.modules.audit_places import AUDIT_RECIPE_SUFFIX, audit_recipe_id
 from utils import path_length
@@ -43,7 +43,7 @@ def _long_copy(tmp_path: Path, stem: str) -> Path:
 def test_a_recipe_with_a_very_long_id_is_refused_naming_the_stored_name_and_the_excess(on_windows, tmp_path):
     stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
     recipe = _long_copy(tmp_path, stem)
-    problems = [p for p in validate_data_analysis_recipe(recipe, home_gate=True) if p.location == "names"]
+    problems = [p for p in validate_data_analysis_recipe(recipe, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
     assert len(problems) == 1
     text = problems[0].text()
     raw, _ = load_recipe(recipe)
@@ -55,9 +55,9 @@ def test_a_recipe_with_a_very_long_id_is_refused_naming_the_stored_name_and_the_
 def test_a_long_id_is_refused_on_every_system_not_only_on_windows(tmp_path, monkeypatch):
     long_stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
     short = _long_copy(tmp_path, "short_one")
-    assert [p for p in validate_data_analysis_recipe(short, home_gate=True) if p.location == "names"] == []
+    assert [p for p in validate_data_analysis_recipe(short, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"] == []
     monkeypatch.setattr(path_length, "on_windows", lambda windows=None: False)      # D-1120: Linux and Mac refuse it too, with the same sentence
-    assert len([p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True) if p.location == "names"]) == 1
+    assert len([p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]) == 1
 
 
 def test_the_limit_is_exact_a_path_at_the_budget_with_the_audit_suffix_passes_and_one_character_more_is_refused(on_windows):
@@ -89,7 +89,7 @@ def test_an_original_at_114_is_accepted_and_at_115_refused_and_its_audit_copy_op
     recipe = _long_copy(tmp_path / "real", stem)
     raw, _ = load_recipe(recipe)
     assert len(name_budget.longest_paths(raw, stem)[0][1]) == longest
-    names = lambda path: [p for p in validate_data_analysis_recipe(path, home_gate=True) if p.location == "names"]
+    names = lambda path: [p for p in validate_data_analysis_recipe(path, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
     assert bool(names(recipe)) is refused
     assert bool(names(_audit_copy(recipe, stem))) is refused, "the audit copy is judged as it is: it fits exactly when the original fits"
 

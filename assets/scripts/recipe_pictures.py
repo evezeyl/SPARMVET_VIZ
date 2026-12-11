@@ -53,7 +53,7 @@ Examples (the prefix is the same for every mode):
 
 # @deps
 # provides: script:recipe_pictures
-# consumes: app/modules/orchestrator.py, libs/utils/src/utils/table_keys.py, app/modules/data_analysis_recipe_validator.py, libs/utils/src/utils/config_loader.py, app/shared/engines.py
+# consumes: app/modules/orchestrator.py, libs/utils/src/utils/table_keys.py, app/shared/gate.py, app/modules/home_data_check.py, app/modules/name_budget.py, libs/utils/src/utils/config_loader.py, app/shared/engines.py
 # consumed_by: app/tests/test_recipe_pictures.py
 # doc: .claude/rules/rules_asset_scripts.md
 # @end_deps
@@ -186,8 +186,10 @@ def discover(recipe_dirs: List[Path]) -> tuple[list, list]:
 
 def gate_problems(path: Path, data_base: Path) -> List[str]:
     """The two checks of HOME's load gate: structure, then the data against the declared contract."""
-    from app.modules.data_analysis_recipe_validator import validate_data_analysis_recipe, validate_data_analysis_recipe_data
-    problems = validate_data_analysis_recipe(path)
+    from app.shared.gate import validate_data_analysis_recipe
+    from app.modules.name_budget import name_problem
+    from app.modules.home_data_check import validate_data_analysis_recipe_data
+    problems = validate_data_analysis_recipe(path, name_check=name_problem)
     if not problems:
         try:
             problems = validate_data_analysis_recipe_data(path, example_base=data_base)

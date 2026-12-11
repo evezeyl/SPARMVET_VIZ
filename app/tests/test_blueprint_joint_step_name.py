@@ -14,7 +14,7 @@ from app.handlers import blueprint_handlers
 from app.tests.test_blueprint_failed_load import Val, _closure
 from utils.action_names import JOIN
 from utils.recipe_factory import minimal_join, minimal_recipe, minimal_schema, write_recipe
-from app.modules.data_analysis_recipe_validator import checker_problems
+from app.shared.gate import checker_problems
 
 SOURCE = Path(blueprint_handlers.__file__)
 

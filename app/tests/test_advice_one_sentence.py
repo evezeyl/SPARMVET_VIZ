@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 import app.src.bootloader as bootloader_module
-from app.modules.data_analysis_recipe_validator import SHOWN_ADVICES, checker_advices, validate_advice_entries
+from app.shared.gate import SHOWN_ADVICES, checker_advices, validate_advice_entries
 from app.shared.catalogues import checker_catalogs
 from app.src.bootloader import Bootloader
 from app.tests.test_data_analysis_recipe_load_gate import _deployment, clean_launch_env  # noqa: F401
@@ -91,7 +91,7 @@ class _Gate:
 
 @pytest.mark.parametrize("code", sorted(RECIPES))
 def test_homes_gate_note_has_one_period_before_suggestion(tmp_path, monkeypatch, code):
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False: [])
+    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
     problems, advices, contact = Bootloader._gate_one(_Gate(), str(written(tmp_path, code)))
     assert problems == [] and contact is None
     mine = [text for text in advices if text.startswith(f"[{code}]")]
@@ -111,7 +111,7 @@ def test_blueprints_validate_entry_has_one_period_before_suggestion(tmp_path, co
 
 @pytest.mark.parametrize("code", sorted(RECIPES))
 def test_home_and_blueprint_show_the_same_string(tmp_path, monkeypatch, code):
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False: [])
+    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
     path = written(tmp_path, code)
     home = Bootloader._gate_one(_Gate(), str(path))[1]
     blueprint = [text for _, text in validate_advice_entries([{"location": a.location, "problem": a.problem, "tip": a.tip} for a in checker_advices(path)])]
@@ -120,7 +120,7 @@ def test_home_and_blueprint_show_the_same_string(tmp_path, monkeypatch, code):
 
 def test_the_anti_case_word_for_word_on_the_three_readers(tmp_path, monkeypatch):
     """The anti-join of a table with itself, as each reader shows it."""
-    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False: [])
+    monkeypatch.setattr(bootloader_module, "validate_data_analysis_recipe", lambda path, home_gate=False, name_check=None: [])
     path = written(tmp_path, "J12")
     what = ("[J12] The join of 'A' with itself on the same key ['a'] with how 'anti' keeps only the rows whose key is missing, "
             "because a missing key never matches. If no row has a missing key, the result is empty. ")
@@ -138,7 +138,7 @@ def test_no_reader_builds_the_sentence_itself():
     """The readers call `with_fix` (or a method that does); none joins a problem and a tip with an f-string."""
     boot = (ROOT / "app" / "src" / "bootloader.py").read_text()
     assert "a.tip" not in boot and "a.text()" in boot
-    validator = (ROOT / "app" / "modules" / "data_analysis_recipe_validator.py").read_text()
+    validator = (ROOT / "app" / "modules" / "data_analysis_recipe_validator.py").read_text() + (ROOT / "app" / "shared" / "gate.py").read_text()      # the readers of the advice moved to the gate (BP-S9)
     assert "fix_label" not in validator and validator.count("with_fix(") >= 6
     assert 'ui.tags.div(tip' not in (ROOT / "app" / "handlers" / "blueprint_handlers.py").read_text().split("advice_rows = [")[1].split("]")[0]
 

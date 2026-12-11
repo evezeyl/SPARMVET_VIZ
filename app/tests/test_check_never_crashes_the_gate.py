@@ -16,8 +16,8 @@ import copy
 
 import pytest
 
-from app.modules import data_analysis_recipe_validator as validator
-from app.modules.data_analysis_recipe_validator import checker_advices, checker_problems, validate_data_analysis_recipe
+from app.shared import gate as validator      # the gate: the verdict moved to app/shared/gate.py (BP-S9)
+from app.shared.gate import checker_advices, checker_problems, validate_data_analysis_recipe
 from app.tests.test_validator_runs_column_checks import JOIN_STEP, two_tables
 from utils.recipe_factory import write_recipe
 
@@ -69,7 +69,7 @@ def test_a_check_that_raises_rejects_the_recipe_with_a_visible_reason(tmp_path, 
 
 def test_an_engine_load_that_raises_also_rejects(tmp_path, monkeypatch):
     path = write_recipe(tmp_path / "r.yaml", two_tables(shared_column=False))
-    monkeypatch.setattr(validator, "engine_load_problems", lambda p: (_ for _ in ()).throw(ValueError("odd")))
+    monkeypatch.setattr(validator, "engine_load_problems", lambda p, name_check=None: (_ for _ in ()).throw(ValueError("odd")))
     problems = validate_data_analysis_recipe(path)
     assert len(problems) == 1 and "[CHECK]" in problems[0].problem and "ValueError: odd" in problems[0].problem
 

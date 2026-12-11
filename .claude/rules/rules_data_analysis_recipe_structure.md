@@ -267,7 +267,7 @@ who may not be able to fix it; BLUEPRINT is where errors are the expected, norma
 building one.
 
 - **The structure, once at start.** `Bootloader` (module-level singleton, created once per app
-  process) runs `validate_data_analysis_recipe()` (the recipe checker, then the engine's own load)
+  process) runs `validate_data_analysis_recipe()` (`app/shared/gate.py`, shared with BLUEPRINT since BP-S9: the recipe checker, then the engine's own load, then HOME's rule of the length of the stored names, which HOME hands in as `name_check`)
   on every recipe file found at start (`Bootloader._apply_gate`). A recipe with a bug (its
   structure check fails, an included file is missing, a YAML error) is not in
   `bootloader.available_data_analysis_recipes`: it can never be selected and never opens by
@@ -275,7 +275,7 @@ building one.
   resolved contact, and HOME shows it beneath the selector (D-0766). The set of recipe files is
   the one found at start: a new recipe file needs a restart.
 - **The data, when the user chooses the recipe, never by itself.** `Bootloader.data_status(name)`
-  runs the data check (`check_data_analysis_recipe_data`) when the recipe is chosen; there is no
+  runs the data check (`check_data_analysis_recipe_data` of `app/modules/home_data_check.py`, which makes HOME's reader of the tables and runs `check_data` of `app/shared/gate.py` with it) when the recipe is chosen; there is no
   check of the data at start and no periodic check (D-0768). The result is kept while the recipe
   files and the data files keep their size and modification time. A recipe is never removed from
   the list because of its data (D-0760).
@@ -344,8 +344,8 @@ building one.
 - Command-line scripts and audits catch load problems directly, print the block and exit
   non-zero themselves — unchanged.
 - To check a data analysis recipe without loading it into the app, use
-  `validate_data_analysis_recipe()` (`app/modules/data_analysis_recipe_validator.py`).
-- `validate_data_analysis_recipe_data(path, raw_data_dir)` (same module) also reads the data
+  `validate_data_analysis_recipe()` (`app/shared/gate.py`; pass `name_check=name_problem` of `app/modules/name_budget.py` to judge the length of the stored names as HOME does: `app/tests/test_gate_equality.py` finds a caller in `app/` or `assets/` that forgets it).
+- `validate_data_analysis_recipe_data(path, imports_dir)` (`app/modules/home_data_check.py`; the check itself is `check_data` of `app/shared/gate.py`) also reads the data
   files and reports a dataset that cannot be loaded (missing file, missing input column, a value
   that does not fit its type) and a wrangling step that cannot run on the declared types (issue #18).
   `output_fields` no longer exists (D-0034; section 5). HOME runs this check (as

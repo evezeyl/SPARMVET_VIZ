@@ -1,0 +1,4516 @@
+{
+ "polars": "1.40.1",
+ "recipes": {
+  "gallery/area_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "area_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/bar_grouped": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "bar_grouped.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/bar_horizontal": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "bar_horizontal.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/bar_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "bar_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/beeswarm_sina": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "beeswarm_sina.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/boxplot_faceted": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "boxplot_faceted.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/boxplot_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "boxplot_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/bubble": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "bubble.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/connected_scatter": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "connected_scatter.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/density_2d_bin": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "density_2d_bin.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/density_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "density_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/dumbbell": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "dumbbell.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/ecdf": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "ecdf.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/error_bar": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "error_bar.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/freqpoly": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "freqpoly.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/heatmap_correlation": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "heatmap_correlation.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/histogram_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "histogram_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/jitter_strip": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "jitter_strip.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/line_grouped": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "line_grouped.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/line_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "line_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/lollipop_advanced": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "lollipop_advanced.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/point_faceted": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "point_faceted.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/point_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "point_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/proportion_bar": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "proportion_bar.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/qq_plot": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "qq_plot.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/ridgeline_advanced": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "ridgeline_advanced.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/scatter_smooth": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "scatter_smooth.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/stacked_area": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "stacked_area.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/stacked_bar": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "stacked_bar.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/step_chart": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "step_chart.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/tile_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "tile_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/violin_boxplot": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "violin_boxplot.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/violin_faceted": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "violin_faceted.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "gallery/violin_simple": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.example",
+      "problem": "dataset cannot be loaded: The table 'example' has no data file in this session yet.",
+      "recipe": "violin_simple.yaml",
+      "table": "example",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'example' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/1_test_data_ST22_dummy.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Summary",
+      "problem": "dataset cannot be loaded: The table 'Summary' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "Summary",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Summary_quality",
+      "problem": "dataset cannot be loaded: The table 'Summary_quality' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "Summary_quality",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Quality_metrics",
+      "problem": "dataset cannot be loaded: The table 'Quality_metrics' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "Quality_metrics",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.FastP",
+      "problem": "dataset cannot be loaded: The table 'FastP' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "FastP",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Quast",
+      "problem": "dataset cannot be loaded: The table 'Quast' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "Quast",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Bracken",
+      "problem": "dataset cannot be loaded: The table 'Bracken' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "Bracken",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.ResFinder",
+      "problem": "dataset cannot be loaded: The table 'ResFinder' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "ResFinder",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.PlasmidFinder",
+      "problem": "dataset cannot be loaded: The table 'PlasmidFinder' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "PlasmidFinder",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.VirulenceFinder",
+      "problem": "dataset cannot be loaded: The table 'VirulenceFinder' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "VirulenceFinder",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.QA_year_types",
+      "problem": "dataset cannot be loaded: The table 'QA_year_types' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "QA_year_types",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.QA_aggregated_no_key",
+      "problem": "dataset cannot be loaded: The table 'QA_aggregated_no_key' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "QA_aggregated_no_key",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.APEC_STEC_virulence_genes",
+      "problem": "dataset cannot be loaded: The table 'APEC_STEC_virulence_genes' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "APEC_STEC_virulence_genes",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.AMR_phenotype_reference",
+      "problem": "dataset cannot be loaded: The table 'AMR_phenotype_reference' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "AMR_phenotype_reference",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "metadata_schema",
+      "problem": "dataset cannot be loaded: The table 'metadata_schema' has no data file in this session yet.",
+      "recipe": "1_test_data_ST22_dummy.yaml",
+      "table": "metadata_schema",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Summary' has no data file in this session yet.",
+      "The table 'Summary_quality' has no data file in this session yet.",
+      "The table 'Quality_metrics' has no data file in this session yet.",
+      "The table 'FastP' has no data file in this session yet.",
+      "The table 'Quast' has no data file in this session yet.",
+      "The table 'Bracken' has no data file in this session yet.",
+      "The table 'ResFinder' has no data file in this session yet.",
+      "The table 'PlasmidFinder' has no data file in this session yet.",
+      "The table 'MLST' has no data file in this session yet.",
+      "The table 'VirulenceFinder' has no data file in this session yet.",
+      "The table 'QA_year_types' has no data file in this session yet.",
+      "The table 'QA_aggregated_no_key' has no data file in this session yet.",
+      "The table 'APEC_STEC_virulence_genes' has no data file in this session yet.",
+      "The table 'AMR_phenotype_reference' has no data file in this session yet.",
+      "The table 'metadata_schema' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": true, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_quality_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary_quality\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quality_metrics_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quality_metrics\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"FastP_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"FastP\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quast_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quast\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Bracken_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Bracken\"}, {\"added\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"after_difference\": [], \"distinct_ids\": 38, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"ResFinder_not_in_original_data\", \"meaning\": \"The tool ran and found no resistance gene for this entity: no hit, counted as 0.\", \"missing_from_table\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 70, \"table\": \"ResFinder\"}, {\"added\": [\"52676003\"], \"after_difference\": [], \"distinct_ids\": 41, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"PlasmidFinder_not_in_original_data\", \"meaning\": \"no plasmid hit\", \"missing_from_table\": [\"52676003\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 163, \"table\": \"PlasmidFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"MLST\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"VirulenceFinder_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 984, \"table\": \"VirulenceFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_year_types_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_year_types\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_aggregated_no_key_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_aggregated_no_key\"}], \"union_count\": 42}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/3_test_no_joins.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "3_test_no_joins.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"MLST\"}], \"union_count\": 42}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/cgmlst_hamming.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.hamming",
+      "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "hamming",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     },
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.additional_information",
+      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "additional_information",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'hamming' and is not there.",
+      "The file its place (the recipe does not say where) is needed for the table 'additional_information' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.hamming",
+      "problem": "dataset cannot be loaded: The table 'hamming' has no data file in this session yet.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "hamming",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.additional_information",
+      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file in this session yet.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "additional_information",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'hamming' has no data file in this session yet.",
+      "The table 'additional_information' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.hamming",
+      "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "hamming",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     },
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.additional_information",
+      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "additional_information",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'hamming' and is not there.",
+      "The file its place (the recipe does not say where) is needed for the table 'additional_information' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.hamming",
+     "problem": "dataset cannot be loaded: The table 'hamming' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+     "recipe": "cgmlst_hamming.yaml",
+     "table": "hamming",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "additional_datasets_schemas.additional_information",
+     "problem": "dataset cannot be loaded: The table 'additional_information' has no data file: there is no example-data file cgmlst_hamming.data.yaml next to the recipe, and the recipe names no data file.",
+     "recipe": "cgmlst_hamming.yaml",
+     "table": "additional_information",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": []
+  },
+  "testing/recipes/figshare_integration.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.fg_phenotypes",
+      "problem": "dataset cannot be loaded: The table 'fg_phenotypes' has no data file in this session yet.",
+      "recipe": "figshare_integration.yaml",
+      "table": "fg_phenotypes",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.fg_genotypes",
+      "problem": "dataset cannot be loaded: The table 'fg_genotypes' has no data file in this session yet.",
+      "recipe": "figshare_integration.yaml",
+      "table": "fg_genotypes",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "metadata_schema",
+      "problem": "dataset cannot be loaded: The table 'metadata_schema' has no data file in this session yet.",
+      "recipe": "figshare_integration.yaml",
+      "table": "metadata_schema",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'fg_phenotypes' has no data file in this session yet.",
+      "The table 'fg_genotypes' has no data file in this session yet.",
+      "The table 'metadata_schema' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": true, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 980, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_phenotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 18437, \"table\": \"fg_phenotypes\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_genotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 10839, \"table\": \"fg_genotypes\"}], \"union_count\": 980}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/retest/retest_bad_select_column.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": "testing/data/retest/genes.tsv",
+      "in_session": false,
+      "kind": "wrong_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [col(\"sample_id\").str.strip_chars([null]), col(\"gene\").str.strip_chars([null]), col(\"predicted_phenotype\").str.strip_chars([null])] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+      "recipe": "retest_bad_select_column.yaml",
+      "table": "Genes",
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": [
+      "The file 'genes.tsv' (table 'Genes') is refused: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [col(\"sample_id\").str.strip_chars([null]), col(\"gene\").str.strip_chars([null]), col(\"predicted_phenotype\").str.strip_chars([null])] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+     ]
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: The table 'Genes' has no data file in this session yet.",
+      "recipe": "retest_bad_select_column.yaml",
+      "table": "Genes",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Genes' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 3, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Genes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 3, \"table\": \"Genes\"}], \"union_count\": 3}",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": "testing/data/retest/genes.tsv",
+      "in_session": false,
+      "kind": "wrong_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [col(\"sample_id\").str.strip_chars([null]), col(\"gene\").str.strip_chars([null]), col(\"predicted_phenotype\").str.strip_chars([null])] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+      "recipe": "retest_bad_select_column.yaml",
+      "table": "Genes",
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": [
+      "The file 'genes.tsv' (table 'Genes') is refused: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [col(\"sample_id\").str.strip_chars([null]), col(\"gene\").str.strip_chars([null]), col(\"predicted_phenotype\").str.strip_chars([null])] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+     ]
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": "testing/data/retest/genes.tsv",
+     "in_session": false,
+     "kind": "wrong_file",
+     "location": "data_schemas.Genes",
+     "problem": "dataset cannot be loaded: unable to find column \"phenotype\"; valid columns: [\"sample_id\", \"gene\", \"predicted_phenotype\", \"Genes_not_in_original_data\"]\n\nResolved plan until failure:\n\n\t---> FAILED HERE RESOLVING 'select' <---\n WITH_COLUMNS:\n [false.alias(\"Genes_not_in_original_data\")] \n   WITH_COLUMNS:\n   [col(\"sample_id\").str.strip_chars([null]), col(\"gene\").str.strip_chars([null]), col(\"predicted_phenotype\").str.strip_chars([null])] \n    SELECT [col(\"sample_id\"), col(\"gene\"), col(\"predicted_phenotype\")]\n      Csv SCAN [testing/data/retest/genes.tsv]\n      PROJECT */3 COLUMNS\n      ESTIMATED ROWS: 4\n\nThis error occurred with the following context stack:\n\t[1] 'select'\n",
+     "recipe": "retest_bad_select_column.yaml",
+     "table": "Genes",
+     "tip": null
+    }
+   ],
+   "validate_home": []
+  },
+  "testing/recipes/retest/retest_broken_header.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": "testing/data/retest/genes_renamed_header.tsv",
+      "in_session": false,
+      "kind": "wrong_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv)",
+      "recipe": "retest_broken_header.yaml",
+      "table": "Genes",
+      "tip": "The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration."
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": [
+      "The file 'genes_renamed_header.tsv' (table 'Genes') is refused: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv) The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration. Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+     ]
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: The table 'Genes' has no data file in this session yet.",
+      "recipe": "retest_broken_header.yaml",
+      "table": "Genes",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Genes' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'Genes' could not be read, so the ids of the tables cannot be made equal: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv)",
+    "problems": [
+     {
+      "file": "testing/data/retest/genes_renamed_header.tsv",
+      "in_session": false,
+      "kind": "wrong_file",
+      "location": "data_schemas.Genes",
+      "problem": "dataset cannot be loaded: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv)",
+      "recipe": "retest_broken_header.yaml",
+      "table": "Genes",
+      "tip": "The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration."
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": [
+      "The file 'genes_renamed_header.tsv' (table 'Genes') is refused: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv) The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration. Check it against the columns and types the recipe declares for this table; a file made by hand often has a misspelt header or a stray value. If the file is right, the recipe may need a change: ask the contact below."
+     ]
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": "testing/data/retest/genes_renamed_header.tsv",
+     "in_session": false,
+     "kind": "wrong_file",
+     "location": "data_schemas.Genes",
+     "problem": "dataset cannot be loaded: Column(s) ['predicted_phenotype'] declared in input_fields for 'Genes' not found in the source file (expected file headers: ['predicted_phenotype']). (file: genes_renamed_header.tsv)",
+     "recipe": "retest_broken_header.yaml",
+     "table": "Genes",
+     "tip": "The file header must match original_name exactly (spelling and case); the slug is used when no original_name is given. Correct original_name, or remove the declaration."
+    }
+   ],
+   "validate_home": []
+  },
+  "testing/recipes/retest/retest_tier2.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Samples",
+      "problem": "dataset cannot be loaded: The table 'Samples' has no data file in this session yet.",
+      "recipe": "retest_tier2.yaml",
+      "table": "Samples",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Samples' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 12, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Samples_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 12, \"table\": \"Samples\"}], \"union_count\": 12}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/retest/retest_top_n_other.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Variants",
+      "problem": "dataset cannot be loaded: The table 'Variants' has no data file in this session yet.",
+      "recipe": "retest_top_n_other.yaml",
+      "table": "Variants",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Variants' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 18, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Variants_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 21, \"table\": \"Variants\"}], \"union_count\": 18}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "testing/recipes/stress_test_master.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.Stress_Source",
+      "problem": "dataset cannot be loaded: The table 'Stress_Source' has no data file in this session yet.",
+      "recipe": "stress_test_master.yaml",
+      "table": "Stress_Source",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'Stress_Source' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 10000, \"id_column\": \"id\", \"kind\": \"data\", \"marker\": \"Stress_Source_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 10000, \"table\": \"Stress_Source\"}], \"union_count\": 10000}",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
+  },
+  "variant/v_data_empty_file": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_empty_file.data.yaml is for the template '3_test_no_joins', not 'v_data_empty_file' (its recipe_id); no example data is offered..",
+      "recipe": "v_data_empty_file.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_data_empty_file.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_data_empty_file.data.yaml is for the template '3_test_no_joins', not 'v_data_empty_file' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_empty_file.data.yaml is for the template '3_test_no_joins', not 'v_data_empty_file' (its recipe_id); no example data is offered..",
+      "recipe": "v_data_empty_file.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_empty_file.data.yaml is for the template '3_test_no_joins', not 'v_data_empty_file' (its recipe_id); no example data is offered..",
+     "recipe": "v_data_empty_file.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": []
+  },
+  "variant/v_data_missing_file": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_missing_file.data.yaml is for the template '3_test_no_joins', not 'v_data_missing_file' (its recipe_id); no example data is offered..",
+      "recipe": "v_data_missing_file.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_data_missing_file.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_data_missing_file.data.yaml is for the template '3_test_no_joins', not 'v_data_missing_file' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_missing_file.data.yaml is for the template '3_test_no_joins', not 'v_data_missing_file' (its recipe_id); no example data is offered..",
+      "recipe": "v_data_missing_file.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_data_missing_file.data.yaml is for the template '3_test_no_joins', not 'v_data_missing_file' (its recipe_id); no example data is offered..",
+     "recipe": "v_data_missing_file.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": []
+  },
+  "variant/v_empty": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "check",
+     "problem": "the recipe check did not cover: actions, columns, components, engines",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it."
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "check",
+     "problem": "the recipe check did not cover: actions, columns, components, engines",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it."
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "check",
+     "problem": "the recipe check did not cover: actions, columns, components, engines",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it."
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "recipe": "v_empty.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "recipe": "v_empty.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+      "recipe": "v_empty.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_empty.yaml: load: cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "check",
+     "problem": "the recipe check did not cover: actions, columns, components, engines",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it."
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe (YAML or include error): argument of type 'NoneType' is not a container or iterable",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "check",
+     "problem": "the recipe check did not cover: actions, columns, components, engines",
+     "recipe": "v_empty.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it."
+    }
+   ]
+  },
+  "variant/v_id_differs": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "[T05] id is 'another_name' but the file is 'v_id_differs'",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "write id: v_id_differs"
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "[T05] id is 'another_name' but the file is 'v_id_differs'",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "write id: v_id_differs"
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "[T05] id is 'another_name' but the file is 'v_id_differs'",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "write id: v_id_differs"
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_id_differs.data.yaml is for the template '3_test_no_joins', not 'v_id_differs' (its recipe_id); no example data is offered..",
+      "recipe": "v_id_differs.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_id_differs.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_id_differs.data.yaml is for the template '3_test_no_joins', not 'v_id_differs' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_id_differs.data.yaml is for the template '3_test_no_joins', not 'v_id_differs' (its recipe_id); no example data is offered..",
+      "recipe": "v_id_differs.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "id 'another_name' differs from the file name 'v_id_differs'.",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "Set 'id: v_id_differs', or rename the file to 'another_name.yaml'; the file name without .yaml is the data analysis recipe id."
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "[T05] id is 'another_name' but the file is 'v_id_differs'",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "write id: v_id_differs"
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_id_differs.data.yaml is for the template '3_test_no_joins', not 'v_id_differs' (its recipe_id); no example data is offered..",
+     "recipe": "v_id_differs.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "id",
+     "problem": "[T05] id is 'another_name' but the file is 'v_id_differs'",
+     "recipe": "v_id_differs.yaml",
+     "table": null,
+     "tip": "write id: v_id_differs"
+    }
+   ]
+  },
+  "variant/v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxx": {
+   "checker_advices": [],
+   "checker_problems_build": [],
+   "checker_problems_run": [],
+   "checker_problems_run_home": [],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.data.yaml is for the template '3_test_no_joins', not 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (its recipe_id); no example data is offered..",
+      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.data.yaml is for the template '3_test_no_joins', not 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.data.yaml is for the template '3_test_no_joins', not 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (its recipe_id); no example data is offered..",
+      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "names",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+     "table": null,
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "names",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+     "table": null,
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.data.yaml is for the template '3_test_no_joins', not 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' (its recipe_id); no example data is offered..",
+     "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "names",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
+     "table": null,
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+    }
+   ]
+  },
+  "variant/v_missing_include": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "!include no_such_folder/plots/FastP_reads_horizontal_barplot.yaml",
+     "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[P01] ui_label is required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add ui_label"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
+     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "name one"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[PS03] mapping and layers are required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add mapping and layers"
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "!include no_such_folder/plots/FastP_reads_horizontal_barplot.yaml",
+     "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[P01] ui_label is required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add ui_label"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
+     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "name one"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[PS03] mapping and layers are required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add mapping and layers"
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "!include no_such_folder/plots/FastP_reads_horizontal_barplot.yaml",
+     "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[P01] ui_label is required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add ui_label"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
+     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "name one"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[PS03] mapping and layers are required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add mapping and layers"
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'",
+      "recipe": "v_missing_include.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_missing_include.yaml: load: cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'",
+      "recipe": "v_missing_include.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_missing_include.yaml: load: cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'",
+      "recipe": "v_missing_include.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_missing_include.yaml: load: cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "!include no_such_folder/plots/FastP_reads_horizontal_barplot.yaml",
+     "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[P01] ui_label is required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add ui_label"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
+     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "name one"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[PS03] mapping and layers are required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add mapping and layers"
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: !include target not found: 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml'",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "!include no_such_folder/plots/FastP_reads_horizontal_barplot.yaml",
+     "problem": "[T02] the include target 'no_such_folder/plots/FastP_reads_horizontal_barplot.yaml' was not found",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "create <TMP>/variants/base/no_such_folder/plots/FastP_reads_horizontal_barplot.yaml or correct the path"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[P01] ui_label is required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add ui_label"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot.target_dataset",
+     "problem": "[PS02] target_dataset None is not a schema or a join of this recipe",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "name one"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups.Quality Control.plots.qc_reads_horizontal_barplot",
+     "problem": "[PS03] mapping and layers are required",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "add mapping and layers"
+    }
+   ]
+  },
+  "variant/v_no_groups": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "xanalysis_groups",
+     "problem": "[T03] xanalysis_groups is not a key of this element",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "write analysis_groups"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups",
+     "problem": "[T04] analysis_groups is required",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "add analysis_groups"
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "xanalysis_groups",
+     "problem": "[T03] xanalysis_groups is not a key of this element",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "write analysis_groups"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups",
+     "problem": "[T04] analysis_groups is required",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "add analysis_groups"
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "xanalysis_groups",
+     "problem": "[T03] xanalysis_groups is not a key of this element",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "write analysis_groups"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups",
+     "problem": "[T04] analysis_groups is required",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "add analysis_groups"
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block.",
+      "recipe": "v_no_groups.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_no_groups.yaml: load: cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block."
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block.",
+      "recipe": "v_no_groups.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_no_groups.yaml: load: cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block."
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block.",
+      "recipe": "v_no_groups.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_no_groups.yaml: load: cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block."
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block.",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "xanalysis_groups",
+     "problem": "[T03] xanalysis_groups is not a key of this element",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "write analysis_groups"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups",
+     "problem": "[T04] analysis_groups is required",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "add analysis_groups"
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: Data analysis recipe is missing the required 'analysis_groups:' block.",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "xanalysis_groups",
+     "problem": "[T03] xanalysis_groups is not a key of this element",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "write analysis_groups"
+    },
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "analysis_groups",
+     "problem": "[T04] analysis_groups is required",
+     "recipe": "v_no_groups.yaml",
+     "table": null,
+     "tip": "add analysis_groups"
+    }
+   ]
+  },
+  "variant/v_not_yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "v_not_yaml.yaml",
+     "problem": "[T01] the recipe is not valid YAML (while parsing a flow sequence in \"<unicode string>\", line 1, column 4: a: [unclosed ^ expected ',' or ']', but got '<stream end>' in \"<unicode string>\", line 2, column 6: - b ^)",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": "correct the YAML at that line"
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "v_not_yaml.yaml",
+     "problem": "[T01] the recipe is not valid YAML (while parsing a flow sequence in \"<unicode string>\", line 1, column 4: a: [unclosed ^ expected ',' or ']', but got '<stream end>' in \"<unicode string>\", line 2, column 6: - b ^)",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": "correct the YAML at that line"
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "v_not_yaml.yaml",
+     "problem": "[T01] the recipe is not valid YAML (while parsing a flow sequence in \"<unicode string>\", line 1, column 4: a: [unclosed ^ expected ',' or ']', but got '<stream end>' in \"<unicode string>\", line 2, column 6: - b ^)",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": "correct the YAML at that line"
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence",
+      "recipe": "v_not_yaml.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_not_yaml.yaml: load: cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence",
+      "recipe": "v_not_yaml.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_not_yaml.yaml: load: cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": null,
+      "location": "load",
+      "problem": "cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence",
+      "recipe": "v_not_yaml.yaml",
+      "table": null,
+      "tip": null
+     }
+    ],
+    "status": {
+     "missing": [],
+     "other": [
+      "v_not_yaml.yaml: load: cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence"
+     ],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "v_not_yaml.yaml",
+     "problem": "[T01] the recipe is not valid YAML (while parsing a flow sequence in \"<unicode string>\", line 1, column 4: a: [unclosed ^ expected ',' or ']', but got '<stream end>' in \"<unicode string>\", line 2, column 6: - b ^)",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": "correct the YAML at that line"
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "load",
+     "problem": "cannot load data analysis recipe: Malformed YAML in data analysis recipe: while parsing a flow sequence",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": null
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "v_not_yaml.yaml",
+     "problem": "[T01] the recipe is not valid YAML (while parsing a flow sequence in \"<unicode string>\", line 1, column 4: a: [unclosed ^ expected ',' or ']', but got '<stream end>' in \"<unicode string>\", line 2, column 6: - b ^)",
+     "recipe": "v_not_yaml.yaml",
+     "table": null,
+     "tip": "correct the YAML at that line"
+    }
+   ]
+  },
+  "variant/v_unknown_action": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1].action",
+     "problem": "[ST02] 'polars_nope' is not a registered action",
+     "recipe": "v_unknown_action.yaml",
+     "table": null,
+     "tip": "Suggestion: write polars_drop."
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1].action",
+     "problem": "[ST02] 'polars_nope' is not a registered action",
+     "recipe": "v_unknown_action.yaml",
+     "table": null,
+     "tip": "Suggestion: write polars_drop."
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1].action",
+     "problem": "[ST02] 'polars_nope' is not a registered action",
+     "recipe": "v_unknown_action.yaml",
+     "table": null,
+     "tip": "Suggestion: write polars_drop."
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unknown_action.data.yaml is for the template '3_test_no_joins', not 'v_unknown_action' (its recipe_id); no example data is offered..",
+      "recipe": "v_unknown_action.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_unknown_action.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_unknown_action.data.yaml is for the template '3_test_no_joins', not 'v_unknown_action' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unknown_action.data.yaml is for the template '3_test_no_joins', not 'v_unknown_action' (its recipe_id); no example data is offered..",
+      "recipe": "v_unknown_action.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1].action",
+     "problem": "[ST02] 'polars_nope' is not a registered action",
+     "recipe": "v_unknown_action.yaml",
+     "table": null,
+     "tip": "Suggestion: write polars_drop."
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unknown_action.data.yaml is for the template '3_test_no_joins', not 'v_unknown_action' (its recipe_id); no example data is offered..",
+     "recipe": "v_unknown_action.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.MLST.tier1.steps[1].action",
+     "problem": "[ST02] 'polars_nope' is not a registered action",
+     "recipe": "v_unknown_action.yaml",
+     "table": null,
+     "tip": "Suggestion: write polars_drop."
+    }
+   ]
+  },
+  "variant/v_unread_step": {
+   "checker_advices": [],
+   "checker_problems_build": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "stray_key",
+     "problem": "[T03] stray_key is not a key of this element",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "remove it, or write one of additional_datasets_schemas, analysis_groups, data_engine, data_schemas, entity, id, info, joins, metadata_schema, plot_defaults, plot_engine, spec_version"
+    }
+   ],
+   "checker_problems_run": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "stray_key",
+     "problem": "[T03] stray_key is not a key of this element",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "remove it, or write one of additional_datasets_schemas, analysis_groups, data_engine, data_schemas, entity, id, info, joins, metadata_schema, plot_defaults, plot_engine, spec_version"
+    }
+   ],
+   "checker_problems_run_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "stray_key",
+     "problem": "[T03] stray_key is not a key of this element",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "remove it, or write one of additional_datasets_schemas, analysis_groups, data_engine, data_schemas, entity, id, info, joins, metadata_schema, plot_defaults, plot_engine, spec_version"
+    }
+   ],
+   "data_no_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unread_step.data.yaml is for the template '3_test_no_joins', not 'v_unread_step' (its recipe_id); no example data is offered..",
+      "recipe": "v_unread_step.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_session_only": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file in this session yet.",
+      "recipe": "v_unread_step.yaml",
+      "table": "MLST",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The table 'MLST' has no data file in this session yet."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": "the checks of the ids could not be made: The ids of the table 'MLST' could not be read, so the ids of the tables cannot be made equal: The table 'MLST' has no data file: The example-data file v_unread_step.data.yaml is for the template '3_test_no_joins', not 'v_unread_step' (its recipe_id); no example data is offered..",
+    "problems": [
+     {
+      "file": null,
+      "in_session": false,
+      "kind": "missing_file",
+      "location": "data_schemas.MLST",
+      "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unread_step.data.yaml is for the template '3_test_no_joins', not 'v_unread_step' (its recipe_id); no example data is offered..",
+      "recipe": "v_unread_step.yaml",
+      "table": "MLST",
+      "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+     }
+    ],
+    "status": {
+     "missing": [
+      "The file its place (the recipe does not say where) is needed for the table 'MLST' and is not there."
+     ],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "recipe",
+     "problem": "the check read 3 of the 4 steps written here, so 1 step(s) were not checked",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "This is a fault of the app, not of the data analysis recipe: report it. A recipe is never accepted on a partial check."
+    }
+   ],
+   "validate": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "stray_key",
+     "problem": "[T03] stray_key is not a key of this element",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "remove it, or write one of additional_datasets_schemas, analysis_groups, data_engine, data_schemas, entity, id, info, joins, metadata_schema, plot_defaults, plot_engine, spec_version"
+    }
+   ],
+   "validate_data": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": "missing_file",
+     "location": "data_schemas.MLST",
+     "problem": "dataset cannot be loaded: The table 'MLST' has no data file: The example-data file v_unread_step.data.yaml is for the template '3_test_no_joins', not 'v_unread_step' (its recipe_id); no example data is offered..",
+     "recipe": "v_unread_step.yaml",
+     "table": "MLST",
+     "tip": "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
+    }
+   ],
+   "validate_home": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "stray_key",
+     "problem": "[T03] stray_key is not a key of this element",
+     "recipe": "v_unread_step.yaml",
+     "table": null,
+     "tip": "remove it, or write one of additional_datasets_schemas, analysis_groups, data_engine, data_schemas, entity, id, info, joins, metadata_schema, plot_defaults, plot_engine, spec_version"
+    }
+   ]
+  }
+ }
+}
