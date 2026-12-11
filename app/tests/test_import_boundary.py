@@ -7,6 +7,8 @@ a function), none by text search:
 2. `app/shared/` imports nothing of `app.modules`, `app.handlers` or `app.src`;
 3. HOME's files import nothing of BLUEPRINT, except the entries of ALLOWED_HOME_IMPORTS, each with the slice that removes it; an entry
    that matches no import is stale and fails; the list is empty after S21. The old BLUEPRINT files are excluded by name until S21;
+5. (BP-S14, D-1136, D-1222) the old BLUEPRINT files, still excluded from rule 3 until S21, do not import the HOME modules in OLD_BLUEPRINT_FORBIDDEN: what their Validate
+   needs comes from `app/shared` and `app/blueprint` (a ratchet: an entry is added when a piece is moved, never removed before S21);
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
 TEST_LAB (design round 4, section 2.3; slice TL0) adds four rules, named T1 to T4 so that they are not mixed with the four above:
@@ -43,6 +45,8 @@ NEW_BLUEPRINT_DIRS = ("app/blueprint",)
 SHARED_DIRS = ("app/shared",)
 # the old BLUEPRINT files, excluded from rule 3 by name until S21 deletes them
 OLD_BLUEPRINT_FILES = ("app/handlers/blueprint_handlers.py", "app/modules/wrangle_studio.py")
+# the HOME modules the old BLUEPRINT files no longer import (rule 5): HOME's reader of the tables for the data check was moved to `app/blueprint/draft_reader.py` (BP-S14)
+OLD_BLUEPRINT_FORBIDDEN = {f: ("app.modules.home_data_check",) for f in OLD_BLUEPRINT_FILES}
 # the composition root wires every user space, so it may import the new BLUEPRINT package
 COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",)}
 # libraries a library may import besides utils: the named exception of test_lab
@@ -214,6 +218,19 @@ def _home_side_problems(root: Path, allowed: Sequence[Tuple[str, str, str]], for
     return problems
 
 
+def old_blueprint_problems(root: Path, forbidden: Dict[str, Sequence[str]] = OLD_BLUEPRINT_FORBIDDEN) -> List[str]:
+    """Rule 5: an old BLUEPRINT file does not import the HOME modules listed for it."""
+    problems: List[str] = []
+    for relative, modules in sorted(forbidden.items()):
+        path = root / relative
+        if not path.is_file():
+            continue
+        used = _read(root, path, problems)
+        for module, line in one_per_line(used, modules):
+            problems.append(f"{relative}:{line}: imports {module} (rule 5). BLUEPRINT's checks use app/shared and app/blueprint, not HOME's reader of the tables (D-1136).")
+    return problems
+
+
 def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]] = None) -> List[str]:
     """Rule 4: utils imports no other library; a domain library imports only utils (and its named exception)."""
     problems: List[str] = []
@@ -239,7 +256,7 @@ def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]
 
 def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_HOME_IMPORTS) -> List[str]:
     return (new_code_problems(root, NEW_BLUEPRINT_DIRS, "1") + new_code_problems(root, SHARED_DIRS, "2")
-            + home_problems(root, allowed) + library_problems(root))
+            + home_problems(root, allowed) + old_blueprint_problems(root) + library_problems(root))
 
 
 def all_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_TESTLAB_IMPORTS) -> List[str]:
@@ -306,6 +323,15 @@ def test_rule1_new_blueprint_code_importing_home_fails(tmp_path):
     assert any("c.py:1" in p for p in problems)
     assert any("d.py:1" in p for p in problems)
     assert not any("ok.py" in p for p in problems)
+
+
+def test_rule5_old_blueprint_file_importing_the_home_data_reader_fails(tmp_path):
+    root = _tree(tmp_path, {"app/handlers/blueprint_handlers.py": "def f():\n    from app.modules.home_data_check import validate_data_analysis_recipe_data\n",
+                            "app/modules/wrangle_studio.py": "import app.modules.home_data_check\n"})
+    problems = old_blueprint_problems(root)
+    assert len(problems) == 2 and any("blueprint_handlers.py:2" in p for p in problems) and any("wrangle_studio.py:1" in p for p in problems)
+    clean = _tree(tmp_path / "clean", {"app/handlers/blueprint_handlers.py": "from app.shared.gate import check_data\n"})
+    assert old_blueprint_problems(clean) == []
 
 
 def test_rule2_shared_code_importing_home_fails(tmp_path):

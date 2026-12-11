@@ -21,10 +21,10 @@ from __future__ import annotations
 # provides: helper:_do_refresh_blueprint (BP-GROUPS-1 — extracts data analysis recipe rebuild logic so CRUD Effects can call it after mutations)
 # provides: output:bp_meta_form_ui, effect:_handle_meta_save (BP-META-1 — data analysis recipe info: block read/edit form)
 # provides: effects:_handle_new_data_analysis_recipe_btn/_handle_new_data_analysis_recipe_submit (BP-NEW-1 — create data analysis recipe from scratch)
-# provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — two checks: validate_data_analysis_recipe (the shared gate: recipe check and engine load, D-1222) + validate_data_analysis_recipe_data (data vs contract))
+# provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — two checks: validate_data_analysis_recipe (the shared gate: recipe check and engine load, D-1222) + CheckService.data_check (data vs contract))
 # provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
 # consumes: app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
-# consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/modules/home_data_check.py (validate_data_analysis_recipe_data), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
+# consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/blueprint/check_service.py (CheckService.data_check: the shared data check on the recipe's own example data, D-1136, D-1222), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
 # consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
 # consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
 # consumes: function:generate_branch_plan (libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py — BP-BRANCH-NODE-1)
@@ -84,7 +84,7 @@ from app.modules.plot_defaults_form import form_values, merged_plot_defaults, th
 from app.modules.data_analysis_recipe_validator import find_data_analysis_recipes, uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems, fragment_tiers
 from app.shared.gate import validate_data_analysis_recipe, checker_advices, validate_advice_entries
 from app.modules.name_budget import name_problem
-from app.modules.home_data_check import validate_data_analysis_recipe_data
+from app.blueprint.check_service import CheckService
 from utils.table_keys import load_error_text
 from blueprint_arch.join_designer import (
     check_join_keys, compute_key_match, build_join_step, parse_join_step, JOIN_HOW_OPTIONS,
@@ -2811,7 +2811,7 @@ def define_server(input, output, session, *,
         - validate_data_analysis_recipe() is the shared gate (app/shared/gate.py): the recipe check
           (unknown keys, action and component names, join keys, factory_id, ...) and then the real
           engine load. It is the one mechanism that judges a recipe, the same as HOME's gate.
-        - validate_data_analysis_recipe_data reads the real data and checks it against the declared
+        - CheckService.data_check (app/blueprint) reads the real data and checks it against the declared
           contract: the only check that catches a renamed column.
 
         PASS needs both to find nothing; advices are listed and never change PASS or FAIL.
@@ -2837,9 +2837,7 @@ def define_server(input, output, session, *,
 
         # Check 2 — data vs. the declared contract.
         try:
-            data_problems = validate_data_analysis_recipe_data(
-                path, imports_dir=bootloader.get_imports_dir(),
-            )
+            data_problems = CheckService(name_check=name_problem).data_check(path).problems
         except Exception as e:
             data_problems = []
             data_check_failed = True

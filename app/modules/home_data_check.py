@@ -5,13 +5,13 @@ file of the recipe, the folder of an import, D-0968, D-0970) and how a table tha
 `HomeTableReader` is that reader; `check_data_analysis_recipe_data` and `validate_data_analysis_recipe_data` make it for a recipe path and run the shared check
 with it, and `data_paths_of` lists the files the bootloader watches for a change.
 
-Consumed by: `app/src/bootloader.py` (`data_status`, `data_paths_of`: HOME's data check when a recipe is chosen), `app/handlers/blueprint_handlers.py` (Validate), `assets/scripts/recipe_pictures.py`,
+Consumed by: `app/src/bootloader.py` (`data_status`, `data_paths_of`: HOME's data check when a recipe is chosen), `assets/scripts/recipe_pictures.py`,
 the tests of the data check. If deleted: HOME cannot tell whether the data of a chosen recipe is usable.
 
 # @deps
 # provides: class:HomeTableReader, function:check_data_analysis_recipe_data, function:validate_data_analysis_recipe_data, function:data_paths_of
 # consumes: app/shared/gate.py (check_data, DataCheck, DataAnalysisRecipeProblem), app/modules/orchestrator.py (DataOrchestrator, StoredFileMissing: imported inside the functions, as the validator did), app/modules/session_data.py (user_file_name)
-# consumed_by: app/src/bootloader.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py, app/tests/test_data_analysis_recipe_data_check.py
+# consumed_by: app/src/bootloader.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py, app/tests/test_data_analysis_recipe_data_check.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/decision_ledger.md (D-1137, D-0763, D-0764, D-0968, D-0970)
 # @end_deps
 """
@@ -80,7 +80,7 @@ def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = 
 
 def validate_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None,
                                        example_base: Union[str, Path, None] = None) -> list:
-    """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe (BLUEPRINT's Validate calls this; HOME's gate does not: it checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`). The checks of the ids are
+    """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe, read as HOME reads (HOME's gate checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`; BLUEPRINT's Validate does not call this: it checks the data of a draft through `app/blueprint/check_service.py`, D-1136). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
     return check_data_analysis_recipe_data(path, imports_dir, with_ids=False, example_base=example_base).problems
 

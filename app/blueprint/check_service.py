@@ -1,0 +1,159 @@
+"""BLUEPRINT's check service: information, never a block (design round 2, section 5; slice BP-S14; D-0009, D-0079, D-1133, D-1136, D-1222).
+
+What runs on a draft recipe (the file of the draft, its fragments resolved):
+- `build_check`: after each change. The reading problems of the files and the checker in the `build` profile (the placeholders of a recipe being built are
+  accepted), as "N errors, M warnings" and a list; each problem carries the form node that fixes it (`app.blueprint.problem_form`).
+- `home_would_say`: on request and in the export dialog. HOME's own gate on the same files (`app.shared.gate`: the `run` profile with `home_gate=True`, the engine load,
+  the data check on the draft's example data through `DraftTableReader`), said in HOME's words. A check that cannot run counts as a refusal, as in HOME.
+- `gallery_check`: on request. The `gallery` profile.
+The `audit` profile is never used here: an audit copy is HOME's.
+
+One mechanism judges a recipe: the shared gate. Nothing of HOME's `app.modules` is imported; the rule of the length of the stored names is HOME's and is handed
+in (`name_check`, a required argument as in the gate, D-1117, D-1120), like the settings of the deployment.
+
+# @deps
+# provides: class:CheckService, class:BuildReport, class:HomeVerdict, class:Finding, function:render_line
+# consumes: app/shared/gate.py (validate_data_analysis_recipe, checker_advices, check_data, graph_of, checker_advices), app/shared/catalogues.py (checker_catalogs), app/blueprint/draft_reader.py, app/blueprint/problem_form.py, libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_check.py (check_recipe)
+# consumed_by: app/handlers/blueprint_handlers.py (Validate), app/tests/test_blueprint_check_service.py
+# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 5), .claude/knowledge/decision_ledger.md (D-1136, D-1137, D-1222, D-0773)
+# @end_deps
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional, Union
+
+from app.blueprint.draft_reader import DraftTableReader
+from app.blueprint.problem_form import FormNode, form_node
+from app.shared.catalogues import checker_catalogs
+from app.shared.gate import (DataAnalysisRecipeProblem, NameCheck, check_data, checker_advices, graph_of, validate_data_analysis_recipe)
+from utils.fix_text import with_fix
+from utils.recipe_check import check_recipe
+from utils.recipe_loader import load_recipe
+
+
+@dataclass(frozen=True)
+class Finding:
+    """One problem or advice of the check: where, what, how to fix, and the form node it opens (None when the recipe could not be read at all)."""
+    severity: str          # "error" or "warning"
+    code: str
+    path: str
+    message: str
+    fix: str = ""
+    node: Optional[FormNode] = None
+
+    def text(self) -> str:
+        return with_fix(f"[{self.code}] {self.message}", self.fix)
+
+
+@dataclass(frozen=True)
+class BuildReport:
+    """The answer of `build_check` / `gallery_check`: errors and warnings, each with its form node."""
+    findings: tuple
+    profile: str = "build"
+
+    @property
+    def errors(self) -> tuple:
+        return tuple(f for f in self.findings if f.severity == "error")
+
+    @property
+    def warnings(self) -> tuple:
+        return tuple(f for f in self.findings if f.severity == "warning")
+
+    @property
+    def line(self) -> str:
+        return render_line(len(self.errors), len(self.warnings))
+
+
+def render_line(errors: int, warnings: int) -> str:
+    """The one line at the top of the screen: '2 errors, 3 warnings' (the two kinds look different, D-0059; PROVISIONAL words)."""
+    def n(count: int, one: str, many: str) -> str:
+        return f"{count} {one if count == 1 else many}"
+    return f"{n(errors, 'error', 'errors')}, {n(warnings, 'warning', 'warnings')}"
+
+
+@dataclass(frozen=True)
+class HomeVerdict:
+    """What HOME would say about the draft. `refused`: HOME's gate refuses the recipe (a problem of its structure or its load). `problems`: the gate's problems.
+    `data_problems`: what HOME's data check says about the example data (HOME opens the recipe and refuses the FILE, D-0760, D-0763). `warnings`: the advices HOME
+    shows and the plain warnings of the data check (a table with no rows), listed in HOME's report."""
+    refused: bool
+    problems: tuple = ()
+    data_problems: tuple = ()
+    warnings: tuple = ()
+    check_failed: Optional[str] = None
+
+    @property
+    def text(self) -> str:
+        """HOME's own words (design section 5): 'HOME would refuse this recipe: ...' or 'HOME would open this recipe (3 warnings, listed in its report)'."""
+        if self.refused:
+            first = self.problems[0].text() if self.problems else (self.check_failed or "the check could not run")
+            more = f" ({len(self.problems) - 1} more)" if len(self.problems) > 1 else ""
+            return f"HOME would refuse this recipe: {first}{more}"
+        n = len(self.warnings)
+        base = "HOME would open this recipe" + (f" ({n} warning{'s' if n != 1 else ''}, listed in its report)" if n else "")
+        if self.data_problems:
+            return f"{base}. HOME would not read the data of {len(self.data_problems)} table(s): {self.data_problems[0].text()}"
+        return base
+
+
+class CheckService:
+    """The checks of one draft recipe. `name_check` is HOME's rule of the length of the stored names (`app.modules.name_budget.name_problem`), handed in by the
+    caller; `None` means no judgement of the names, written at the call. `project` is a folder the example-data paths may also lie inside (D-1156)."""
+
+    def __init__(self, *, name_check: Optional[NameCheck], project: Optional[Union[str, Path]] = None) -> None:
+        self.name_check = name_check
+        self.project = project
+
+    # -- after each change --------------------------------------------------------------------------------------------------------------------------------
+    def build_check(self, recipe_file: Union[str, Path]) -> BuildReport:
+        return self._profile_check(Path(recipe_file), "build")
+
+    def gallery_check(self, recipe_file: Union[str, Path]) -> BuildReport:
+        """'Check as a Gallery example': the `gallery` profile on request (the info keys of `gallery.required_info`, one group and one plot, the taxonomy)."""
+        return self._profile_check(Path(recipe_file), "gallery")
+
+    def _profile_check(self, path: Path, profile: str) -> BuildReport:
+        raw, read_problems = load_recipe(path)
+        findings = [self._finding(p, raw) for p in read_problems]
+        if raw is not None:
+            kwargs = {"bundle_dir": path.parent} if profile == "gallery" else {}
+            result = check_recipe(raw, profile, file_stem=path.stem, catalogs=checker_catalogs(), graph=graph_of(raw), home_gate=False, **kwargs)
+            findings += [self._finding(p, raw) for p in result.problems]
+        return BuildReport(tuple(findings), profile)
+
+    @staticmethod
+    def _finding(problem, raw) -> Finding:
+        node = form_node(raw, problem.path) if raw is not None else None
+        return Finding("error" if problem.severity == "E" else "warning", problem.code, problem.path, problem.message, problem.fix, node)
+
+    # -- on request: what HOME would say ------------------------------------------------------------------------------------------------------------------------
+    def home_would_say(self, recipe_file: Union[str, Path]) -> HomeVerdict:
+        """HOME's gate on the files of the draft: the same functions HOME uses (`app.shared.gate`), with the draft's example data as the data. A check that cannot
+        run counts as a refusal (the one guard of the gate, `validate_data_analysis_recipe`)."""
+        path = Path(recipe_file)
+        problems = validate_data_analysis_recipe(path, "run", True, name_check=self.name_check)
+        if problems:
+            return HomeVerdict(True, tuple(problems), advice_warnings(path))
+        warnings = list(advice_warnings(path))
+        try:
+            data = self.data_check(path)
+        except (Exception, SystemExit) as exc:
+            # a data check that cannot run is a refusal here, as a gate that cannot run is in HOME
+            failed = f"the data check could not run ({type(exc).__name__}: {exc})"
+            return HomeVerdict(True, (DataAnalysisRecipeProblem(path.name, "data", f"[CHECK] {failed}; the recipe is not accepted",
+                                                                 "This is a fault of the app, not of the recipe: report it."),), tuple(warnings), failed)
+        warnings += list(data.warnings)
+        return HomeVerdict(False, (), tuple(data.problems), tuple(warnings))
+
+    def data_check(self, recipe_file: Union[str, Path]):
+        """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
+        raises: the caller says that the check could not run."""
+        path = Path(recipe_file)
+        return check_data(path, DraftTableReader(path, project=self.project), with_ids=False)
+
+
+def advice_warnings(path: Path) -> tuple:
+    """The advices HOME shows (`checker_advices` keeps `SHOWN_ADVICES` only) as plain sentences."""
+    return tuple(a.text() for a in checker_advices(path))
