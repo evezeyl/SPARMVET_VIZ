@@ -68,7 +68,7 @@ def test_every_app_caller_of_the_data_check_passes_imports_dir():
                     found += 1
                     assert any(k.arg == "imports_dir" for k in node.keywords) or name == "data_paths_of" and len(node.args) >= 4, (
                         f"{source.name}:{node.lineno} calls {name} without imports_dir")
-    assert found >= 2  # Blueprint's Validate and HOME's gate
+    assert found >= 2  # HOME's gate (BLUEPRINT's Validate no longer calls the data check of HOME: BP-S14, D-1136)
 
 
 def test_the_new_recipe_dialog_asks_for_the_ui_label_and_reads_the_same_input():
