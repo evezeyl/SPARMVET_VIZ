@@ -412,6 +412,11 @@ class DraftStore:
             else:
                 notes.append(f"The included file {Path(rel).as_posix()} is not there (read at {_words(where[0])}); the check will name it.")
         missing_outside = [t for t in outside if not t.is_file()]
+        if missing_outside:
+            # an include line that stays would keep the absolute path of this computer in the draft and in an exported session zip
+            gone = ", ".join(f"{self._include_words(source, t)} (read at {_words(outside[t][0])})" for t in missing_outside)
+            raise SessionRefused(f"The recipe includes {len(missing_outside)} file(s) outside its own folder that are not found: {gone}. "
+                                 "Put the file there or correct the include line, then import again. Nothing was written.")
         if outside and not copy_outside:
             raise OutsideIncludes(tuple((self._include_words(source, t), _words(w[0])) for t, w in outside.items()))
         sid = self._new_id()
@@ -422,7 +427,7 @@ class DraftStore:
             _write_atomic(main, source.read_bytes())
             for rel, target in inside.items():
                 _write_atomic(recipe_folder / rel, target.read_bytes())
-            notes += self._copy_outside(main, outside, missing_outside)
+            notes += self._copy_outside(main, outside)
             notes += self._copy_example_data(source, recipe_id, recipe_folder)
             card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
             card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
@@ -437,16 +442,13 @@ class DraftStore:
         except ValueError:
             return str(target)
 
-    def _copy_outside(self, main: Path, outside: Dict[Path, List[Tuple[Any, ...]]], missing: List[Path]) -> List[str]:
+    def _copy_outside(self, main: Path, outside: Dict[Path, List[Tuple[Any, ...]]]) -> List[str]:
         """Copy each file the original includes from outside its folder into `imported/`, and make every include line that read it
         read the copy (computed and checked by `utils.recipe_edit.change_for`, the one text edit)."""
         notes = []
         recipe_folder = main.parent
         copies: Dict[Path, str] = {}
         for target in outside:
-            if target in missing:
-                notes.append(f"The included file {target.name} (outside the recipe's folder) is not there; its include line is kept and the check will name it.")
-                continue
             data = target.read_bytes()
             name = _free_name(recipe_folder / OUTSIDE_DIR, target.name, data)
             _write_atomic(recipe_folder / OUTSIDE_DIR / name, data)

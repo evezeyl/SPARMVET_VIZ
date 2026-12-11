@@ -90,7 +90,7 @@ What BLUEPRINT needs from HOME's build: reading a source table as HOME reads it 
   recipe/<id>.yaml      the recipe file
   recipe/<id>/...       its included fragments, at the same relative paths as the original
   recipe/<id>.data.yaml the example-data file of the draft (D-1022), paths relative to the session folder
-  data/                 copies of the data files (uploads, or the files of an imported example-data file)
+  recipe/data/          copies of the data files (uploads, or the files of an imported example-data file); paths start at the recipe's folder and the export carries `data/` (D-1148)
   journal/              the edit journal (one line per change) and the earlier texts of the changed files (by SHA-256)
   preview/              the tables the preview stored (trial-folder pattern, section 4); emptied when the session opens
 ```
@@ -412,7 +412,7 @@ Reading (MINE): a third of a second per change is light for a change made when a
 
 ### 6.3 Import of a recipe (DECIDED D-1105)
 
-The user names a recipe file. BLUEPRINT makes a new session and copies the file and every file it includes (the include walk of `load_recipe`), at the same relative paths, and the example-data file and its data if present (section 4). An include that leaves the recipe's folder (for example a fragment in `assets/ref_data/`) cannot be copied at the same relative path; the user is told which, and chooses "copy it into the draft and change the include line (shown as a change)" or "cancel" (MINE). The check runs at once; a recipe in an old shape gets the check's message with the rewrite tool named (no migration inside BLUEPRINT, no shim).
+The user names a recipe file. BLUEPRINT makes a new session and copies the file and every file it includes (the include walk of `load_recipe`), at the same relative paths, and the example-data file and its data if present (section 4). An include that leaves the recipe's folder (for example a fragment in `assets/ref_data/`) cannot be copied at the same relative path; the user is told which, and chooses "copy it into the draft and change the include line" or "cancel" (MINE). The copy goes to `imported/` and the include line is rewritten in the draft's first state, told in the import notes, and is not a change of the journal: undo would otherwise restore an include the draft cannot read (a path outside its folder, possibly absolute). An outside include whose file is not found is refused at import with one plain sentence (PROVISIONAL), because the line would keep the absolute path of the machine in the draft and in an exported zip (6.4). The check runs at once; a recipe in an old shape gets the check's message with the rewrite tool named (no migration inside BLUEPRINT, no shim).
 
 ### 6.4 Export and import of a session (DECIDED D-1105; form MINE)
 

@@ -188,6 +188,20 @@ def test_an_import_with_an_include_outside_the_recipe_folder_is_told(tmp_path, s
     assert _tree(proj) == before
 
 
+@pytest.mark.parametrize("copy_outside", [False, True])
+def test_an_import_with_a_missing_include_outside_the_recipe_folder_is_refused(tmp_path, store, copy_outside):
+    """Finding A: a kept include line would put the absolute path of this computer in the draft and in the session zip."""
+    proj = tmp_path / "p"
+    (proj / "recipes").mkdir(parents=True)
+    recipe = proj / "recipes" / "r.yaml"
+    gone = proj / "gone" / "fields.yaml"
+    recipe.write_text(f"id: r\ninfo: {{ui_label: R}}\ndata_schemas:\n  A:\n    input_fields: !include {gone}\n")
+    with pytest.raises(SessionRefused, match="not found") as told:
+        store.import_recipe(recipe, copy_outside=copy_outside)
+    assert "Nothing was written" in told.value.reason and "data_schemas.A.input_fields" in told.value.reason
+    assert not store.sessions.exists() or list(store.sessions.iterdir()) == []
+
+
 def test_an_import_of_a_file_that_is_not_a_recipe_is_refused(tmp_path, store):
     (tmp_path / "r.data.yaml").write_text("recipe_id: r\n")
     (tmp_path / "bad name.yaml").write_text("id: x\n")
