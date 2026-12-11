@@ -46,10 +46,11 @@ import polars as pl
 import yaml
 
 from test_lab import reading
+from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes
 
 # @deps
 # provides: Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
-# consumes: test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
+# consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
 # consumed_by: libs/test_lab/tests/test_anonymiser.py
 #              app/handlers/test_lab_handlers.py (old screen; app/testlab in TL9)
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#9, D-1175, D-1187, D-1194, D-1147
@@ -138,11 +139,11 @@ class RestoreItem:
 @dataclass(frozen=True)
 class Restored:
     """The result of `restore_ids`: `frames` (the copies by output file name), `items` (codes not in the mapping), `changes` (one row for each changed cell) and
-    `id_changes` (one row for each changed code and file), both as lists of dicts in the form of the tables of design 5.5."""
+    `id_changes` (one row for each changed code and file), both as lists of rows in the columns of `test_lab.change_tables` (design 5.5)."""
     frames: dict[str, pl.DataFrame]
     items: tuple[RestoreItem, ...]
-    changes: tuple[dict, ...]
-    id_changes: tuple[dict, ...]
+    changes: tuple[list[str], ...]
+    id_changes: tuple[list[str], ...]
     id_column: str = ""
 
 
@@ -339,12 +340,15 @@ class Anonymiser:
 
         frames: dict[str, pl.DataFrame] = {}
         items: dict[tuple[str, str], list[int]] = {}
-        changes: list[dict] = []
+        changes: list[list[str]] = []
+        heads: dict[str, str] = {}
         id_changes: dict[tuple[str, str], list[int]] = {}
         decided: dict[tuple[str, str], str] = {}
         for fp in [Path(p) for p in filepaths]:
             table = self._read_table(fp, anon_col, restoring=True)
             codes = table.ids
+            heads[fp.name] = anon_col
+            col_number = str(list(table.df.columns).index(anon_col) + 1)
             real: list[str] = []
             for code, line in zip(codes, table.lines):
                 if code in back:
@@ -359,7 +363,8 @@ class Anonymiser:
                 real.append(new)
                 if new != code:
                     rule = RULE_RESTORED if code in back else RULE_TYPED
-                    changes.append({"file": fp.name, "line": line, "column": id_column, "before": code, "after": new, "rule": rule})
+                    # the user asked for the restore, so `by` is "user" (an act of the user, as in the assistant); a restore has no decision number
+                    changes.append(change_row(fp.name, line, str(line), col_number, anon_col, code, new, rule, "user", ""))
                     id_changes.setdefault((fp.name, code), []).append(line)
             df = table.df.with_columns(pl.Series(anon_col, real, dtype=pl.String)).rename({anon_col: id_column})
             name = fp.stem[len("anonymised_"):] if fp.stem.startswith("anonymised_") else fp.stem
@@ -368,7 +373,7 @@ class Anonymiser:
         id_rows = []
         for (file, code), lines in id_changes.items():
             after = back.get(code, typed.get(code, code))
-            id_rows.append({"file": file, "column": id_column, "id_before": code, "id_after": after, "lines": ",".join(str(n) for n in lines)})
+            id_rows.append(id_change_row(file, heads[file], code, after, lines))
         item_list = tuple(RestoreItem(code, file, tuple(lines), decided.get((file, code))) for (file, code), lines in items.items())
         result = Restored(frames, item_list, tuple(changes), tuple(id_rows), id_column)
 
@@ -377,10 +382,8 @@ class Anonymiser:
             out.mkdir(parents=True, exist_ok=True)
             for name, df in frames.items():
                 df.write_csv(str(out / name), separator="\t")
-            cols = ["file", "line", "column", "before", "after", "rule"]
-            pl.DataFrame({c: [r[c] for r in changes] for c in cols}, schema={c: pl.String if c != "line" else pl.Int64 for c in cols}).write_csv(str(out / "changes.tsv"), separator="\t")
-            icols = ["file", "column", "id_before", "id_after", "lines"]
-            pl.DataFrame({c: [r[c] for r in id_rows] for c in icols}, schema={c: pl.String for c in icols}).write_csv(str(out / "id_changes.tsv"), separator="\t")
+            (out / "changes.tsv").write_bytes(tsv_bytes(CHANGE_COLUMNS, changes))
+            (out / "id_changes.tsv").write_bytes(tsv_bytes(ID_CHANGE_COLUMNS, id_rows))
         return result
 
     # ------------------------------------------------------------------
