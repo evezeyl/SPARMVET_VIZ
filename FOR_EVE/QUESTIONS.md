@@ -92,6 +92,12 @@ Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered in
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
+**147. The golden regression baseline cannot cover the cgMLST recipe, because the recipe has no example data in the repository.** `testing/recipes/cgmlst_hamming.yaml` has no example-data file `cgmlst_hamming.data.yaml` next to it. The cgMLST data lives only in `USER_DIRECTORY`, which may be colleagues' data and is not public. Recording the baseline now would record only errors ("no example-data file"), and two golden tests (`test_audit_run`, `test_opening_build`) would then fail. Today `golden_baseline.py --check` reports `cgmlst_hamming` as "new in this run". Task GOLDEN-BASELINE-CGMLST (`tasks.md` line 52) waits for this.
+- (a) Invented (synthetic) small cgMLST example data in `testing/data`, plus `cgmlst_hamming.data.yaml`, made by a script with a fixed seed; then the baseline is recorded with real tables. Pro: the recipe is covered by the regression tests. Con: work; the invented data must exercise the pair table realistically.
+- (b) Put the real data (or a part of it) in git. Pro: real coverage. Con: needs your yes; the data may not be public.
+- (c) The check skips a recipe with no example-data file and says so ("no example data: not covered"). Pro: small and honest. Con: no regression coverage for cgMLST.
+- Recommendation: (a), with (c) as the wording for any other recipe without example data.
+
 ## Deferred after 2 - DEMO
 
 One line each: what, the ledger number, the task or the place.
@@ -225,6 +231,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe): new item 147 in section 7 Other (cgMLST golden baseline has no example data). Open: 143, 144, 145, 146, 147 (5).
 2026-12-11 night (scribe): new item 146 in section 6 TEST_LAB. Open: 143, 144, 145, 146 (4).
 2026-12-11 night (scribe): new item 145 in section 5 BLUEPRINT. Open: 143, 144, 145 (3).
 2026-12-10 night (scribe, TL1 review): new items 143 and 144 in section 6 TEST_LAB. Open: 143, 144 (2).
