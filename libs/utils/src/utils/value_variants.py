@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
-RULES_VERSION = 2
+RULES_VERSION = 3
 
 # strongest first
 INVISIBLE_OR_FORM = "invisible_or_form"
@@ -108,7 +108,7 @@ def _form_key_slow(value: str) -> str:
 
 
 def _capitals_key(value: str) -> str:
-    return unicodedata.normalize("NFC", _form_key(value).casefold())
+    return unicodedata.normalize("NFC", _form_key(value).lower())
 
 
 def _dash_key(value: str) -> str:
