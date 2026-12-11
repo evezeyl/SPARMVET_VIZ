@@ -42,6 +42,7 @@ Examples (from the project root):
 # @end_deps
 """
 import argparse
+import os
 import re
 import sys
 from datetime import datetime
@@ -79,21 +80,22 @@ def table_id_of(path: Path) -> str:
     return re.sub(r'_\d{8}_\d{6}$', '', name)
 
 
-def project_path(path: Path) -> str:
-    """The path of a data file relative to the project root (the folder the script is run from), as the example-data file of the recipe names it."""
-    try:
-        return path.resolve().relative_to(Path.cwd().resolve()).as_posix()
-    except ValueError:
-        raise Refused(f"{path} is not inside the project ({Path.cwd()}). The example-data file of a recipe names its data by a path relative to "
-                      "the project root: copy the file inside the project and run the script from the project root.")
+def project_path(path: Path, recipe_folder: Path) -> str:
+    """The path of a data file relative to the recipe's own folder `recipe_folder` (D-1148), as the example-data file of the recipe names it. The file must lie inside the project
+    (the folder the script is run from): HOME refuses a path that leaves it (D-1156)."""
+    resolved = path.resolve()
+    if not resolved.is_relative_to(Path.cwd().resolve()):
+        raise Refused(f"{path} is not inside the project ({Path.cwd()}). The example-data file of a recipe names its data by a path that stays inside the project: "
+                      "copy the file inside the project and run the script from the project root.")
+    return Path(os.path.relpath(resolved, recipe_folder.resolve())).as_posix()
 
 
-def listed_files_of(data_files: Sequence[Path], metadata_file: Optional[Path]) -> Dict[str, str]:
-    """{table id: path relative to the project root} of the files the recipe was made from: its example-data file (`<id>.data.yaml`, D-1022; W5: the
+def listed_files_of(data_files: Sequence[Path], metadata_file: Optional[Path], recipe_folder: Path) -> Dict[str, str]:
+    """{table id: path relative to the recipe's folder} of the files the recipe was made from: its example-data file (`<id>.data.yaml`, D-1022; W5: the
     recipe names no data file, D-0967)."""
-    listed = {table_id_of(path): project_path(path) for path in data_files}
+    listed = {table_id_of(path): project_path(path, recipe_folder) for path in data_files}
     if metadata_file is not None:
-        listed[METADATA_ID] = project_path(metadata_file)
+        listed[METADATA_ID] = project_path(metadata_file, recipe_folder)
     return listed
 
 
@@ -229,7 +231,7 @@ def create(out_file: Path, data_files: Sequence[Path], key_columns: Sequence[str
     if existing:
         raise Refused("These files already exist and are not replaced: " + ", ".join(str(p) for p in existing)
                       + ". Choose another --out_file, or remove them first.")
-    data = listed_files_of(data_files, metadata_file)
+    data = listed_files_of(data_files, metadata_file, out_file.parent)
     for path, content in fragments.items():
         write_fragment(path, content, comment=WRANGLING_COMMENT if path.name.endswith("_wrangling.yaml") else None)
     return write_recipe(out_file, recipe, data=data)

@@ -2,8 +2,9 @@
 
 For every recipe file under the folders given: the `path` of each `source` block (`source: {type: local_tsv, path: ...}`) is taken out of the recipe,
 and the file it named is listed in the example-data file next to the recipe (`<file stem>.data.yaml`, holding `recipe_id` = the recipe's `id` and,
-per table, the path as the recipe wrote it). An example-data file that already exists (slice W4b wrote one per shipped template) is reused when it
-lists exactly the same files; when it lists other files the script stops and names them (nothing is written).
+per table, the path to that file relative to the recipe's own folder, D-1148; the recipe wrote it relative to the project root). An example-data file that
+already exists (slice W4b wrote one per shipped template) is reused when it lists exactly the same files; when it lists other files the script stops and
+names them (nothing is written).
 
 A Gallery example (`assets/gallery_data/<name>/data_analysis_recipe.yaml`) gets no example-data file: its data is the bundle's own `example_data.tsv`
 (rules_gallery_standards.md section 1), which the Gallery reads by that rule; the script only checks that the path it removes named that file.
@@ -19,6 +20,7 @@ Usage:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/move_data_paths.py --apply    # write
 """
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -130,9 +132,10 @@ def plan(roots) -> tuple:
                 continue
             listing = example_data_file_of(path)
             if listing.is_file():
-                read = read_example_data(listing, str(raw["id"]), None, base=".")
+                read = read_example_data(listing, str(raw["id"]), None)
                 listed = {t: e.text for t, e in read.entries.items()}
-                if read.problems or {t: _plain(p) for t, p in listed.items()} != {t: _plain(p) for t, p in found.items()}:
+                same_files = {t: e.path.resolve() for t, e in read.entries.items() if e.path is not None} == {t: Path(_plain(p)).resolve() for t, p in found.items()}
+                if read.problems or not same_files:
                     problems.append(f"{path}: its example-data file {listing.name} lists other files than the recipe: {listed} against {found}")
                     continue
                 actions.append((path, listing, found, "reused"))
@@ -170,7 +173,8 @@ def main(argv=None) -> int:
     for path, listing, found, what, new in edits:
         if what == "written":
             raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
-            listing.write_text(example_data_text(str(raw["id"]), found), encoding="utf-8")
+            from_recipe = {t: os.path.relpath(Path(_plain(p)).resolve(), listing.parent.resolve()) for t, p in found.items()}
+            listing.write_text(example_data_text(str(raw["id"]), from_recipe), encoding="utf-8")
         path.write_text(new, encoding="utf-8")
     print(f"{len(actions)} recipe file(s) changed")
     return 0

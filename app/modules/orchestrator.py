@@ -140,7 +140,9 @@ class DataOrchestrator:
         self.session_only: set[str] = set()
         self._example_declined: set[str] = set()
         self._new_session_chosen: set[str] = set()      # D-1058: the templates for which the user chose "Start a new session with data I choose" (see `choose_new_session`)
-        # the folder the paths of an example-data file are relative to: the project root (the app runs from it); a test or a script on data elsewhere names its own
+        # D-1148, D-1156: the paths of a template's example-data file start at the recipe's own folder and may go up to a parent folder inside the project. `example_base` is the
+        # PROJECT ROOT of this view (default: the folder the app runs from): a listed path may lie inside it or inside the project of the recipe itself (the folder that holds
+        # pyproject.toml above it, else its own folder), never outside. A pipeline's data file (W6; D-1148 does not name it) keeps its paths relative to the project root.
         self.example_base = Path(example_base) if example_base is not None else Path(".")
         # W5 (D-0967, D-1022): where there are no sessions, the files a recipe is read from are those its example-data file lists, read again when the file changes
         # ({recipe id: (the stat of the file, {table: ExampleEntry})}). In memory only.
@@ -236,14 +238,14 @@ class DataOrchestrator:
 
     def example_data_of(self, data_analysis_recipe_id: str, recipe: dict | None = None):
         """What the example-data file of the template says (`utils.example_data.ExampleData`), read now; the tables of `recipe` (the template as imported, else the run of this view)
-        name the tables the file lists no file for and the ones the template does not have. Paths are relative to the project root, as a recipe's `source.path` is."""
+        name the tables the file lists no file for and the ones the template does not have. Paths are relative to the recipe's own folder (D-1148)."""
         if recipe is None:
             try:
                 recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
             except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; its reading tells its own problems
                 recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, base=self.example_base)
+        return read_example_data(self.example_data_file(data_analysis_recipe_id), data_analysis_recipe_id, tables, project=self.example_base)
 
     def reads_only_session(self, data_analysis_recipe_id: str | None) -> bool:
         """True when this view reads the data of the recipe ONLY from the session (W4b, W5; D-0966, D-0968): every recipe in a view with sessions (HOME: it has a copy opener),
@@ -291,14 +293,15 @@ class DataOrchestrator:
 
     def pipeline_data_of(self, data_analysis_recipe_id: str):
         """What the pipeline's data file says for `data_analysis_recipe_id` (`utils.example_data.ExampleData`), read now, with the tables of the recipe this view runs (the session's
-        copy of the template). The same reader as the example data (D-0976: the same kind of file); paths relative to the project root (PROVISIONAL). Only in a pipeline
-        deployment (`pipeline_data` set)."""
+        copy of the template). The same reader as the example data (D-0976: the same kind of file); paths relative to the project root (PROVISIONAL: D-1148 names only a template's
+        example-data file). Only in a pipeline deployment (`pipeline_data` set)."""
         try:
             recipe = load_data_analysis_recipe(self.recipe_file(data_analysis_recipe_id)).raw
         except Exception:      # noqa: BLE001 - without the template's tables every listed table is taken; HOME tells the template's own problem
             recipe = None
         tables = list(schemas_of(recipe)) if isinstance(recipe, dict) else None
-        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, what="pipeline data file", none_offered="nothing is imported")
+        return read_example_data(self.pipeline_data, data_analysis_recipe_id, tables, base=self.example_base, project=self.example_base, what="pipeline data file",
+                                 none_offered="nothing is imported")
 
     def pipeline_refusal(self, data_analysis_recipe_id: str | None) -> tuple:
         """Why the pipeline's handoff of this recipe was refused in this view (plain sentences), or () when it was not (or not tried)."""
@@ -355,13 +358,13 @@ class DataOrchestrator:
         file = self.example_data_file(data_analysis_recipe_id)
         try:
             stat = file.stat()
-            signature = (stat.st_size, stat.st_mtime_ns, str(Path(self.example_base).resolve()))
+            signature = (stat.st_size, stat.st_mtime_ns, str(self.example_base.resolve()))
         except OSError:
             return {}
         held = self._example_memo.get(data_analysis_recipe_id)
         if held is not None and held[0] == signature:
             return held[1]
-        entries = read_example_data(file, data_analysis_recipe_id, None, base=self.example_base).entries
+        entries = read_example_data(file, data_analysis_recipe_id, None, project=self.example_base).entries
         self._example_memo[data_analysis_recipe_id] = (signature, entries)
         return entries
 
@@ -370,7 +373,7 @@ class DataOrchestrator:
         file = self.example_data_file(data_analysis_recipe_id) if data_analysis_recipe_id else None
         if file is None or not file.is_file():
             return f"there is no example-data file {file.name if file else '(no recipe id)'} next to the recipe, and the recipe names no data file"
-        read = read_example_data(file, data_analysis_recipe_id, None, base=self.example_base)
+        read = read_example_data(file, data_analysis_recipe_id, None, project=self.example_base)
         if read.problems and not read.entries:
             return read.problems[0]
         entry = read.entries.get(ds_id)

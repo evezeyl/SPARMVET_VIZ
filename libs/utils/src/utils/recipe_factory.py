@@ -234,7 +234,7 @@ def write_recipe(path: Union[str, Path], recipe: Mapping[str, Any], comment: Opt
                  data: Optional[Mapping[str, Union[str, Path]]] = None) -> Path:
     """Write a recipe file. The id of a recipe is its file name (spec section 4): another id is refused, nothing is written.
 
-    `data` ({table: data file, as the example-data file writes it: relative to the folder the reader resolves it against, the project root by default}): also
+    `data` ({table: data file, as the example-data file writes it: relative to the recipe's own folder, D-1148}): also
     write the example-data file of the recipe, `<id>.data.yaml` next to it (W5: the recipe names no data file, D-0967, D-1022)."""
     path = Path(path)
     if not isinstance(recipe, Mapping) or recipe.get("id") != path.stem:

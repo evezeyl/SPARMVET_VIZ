@@ -11,7 +11,7 @@
 The recipe is a standalone data schema (keys `source`, `null_values`, `strip`, `input_fields`, `tier1` at the top
 level, like the test pairs in libs/transformer/tests/data/) or a pipeline recipe whose `data_schemas` hold them.
 The recipe names no data file (W5, D-0967): the files are those its example-data file lists (`<file stem>.data.yaml`
-next to it, D-1022), relative to --base, unless --data names one.
+next to it, D-1022), relative to --base (default: the recipe's own folder, D-1148), unless --data names one.
 The data is read exactly as the app reads it (declared types, `null_values`, `strip`); nothing is cast or selected
 afterwards, because the recipe states what it wants as steps.
 
@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     parser.add_argument("--data-analysis-recipe", required=True, help="Path to the YAML data analysis recipe.")
     parser.add_argument("--data", help="Read this TSV instead of the one the recipe names.")
     parser.add_argument("--output", required=True, help="TSV file to write (one dataset), or a folder (one file per dataset).")
-    parser.add_argument("--base", default=".", help="The folder the paths of the example-data file are relative to (default: the project root, the current folder).")
+    parser.add_argument("--base", default=None, help="The folder the paths of the example-data file are relative to (default: the folder of the recipe).")
     parser.add_argument("--tier", choices=["tier1", "tier2", "all"], default="all", help="Wrangling tier to run (default: all).")
     args = parser.parse_args(argv)
 
@@ -68,7 +68,7 @@ def main(argv=None) -> int:
     if not blocks:
         print(f"No data schema found in {path}", file=sys.stderr)
         return 1
-    listing = read_example_data(example_data_file_of(path), str(recipe.get("id") or path.stem), None, base=args.base)
+    listing = read_example_data(example_data_file_of(path), str(recipe.get("id") or path.stem), None, base=args.base, project=Path.cwd())
     out = Path(args.output)
     for dataset_id, schema in blocks.items():
         entry = listing.entries.get(dataset_id)

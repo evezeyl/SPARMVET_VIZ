@@ -21,6 +21,7 @@ import contextlib
 import dataclasses
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -33,6 +34,7 @@ from app.modules.data_analysis_recipe_validator import data_status_of, find_data
 from app.modules.gallery_examples import stage_example
 from app.modules.home_data_check import check_data_analysis_recipe_data, validate_data_analysis_recipe_data
 from app.modules.name_budget import name_problem
+from utils.example_data import rebased_text
 from app.shared import gate as G
 
 
@@ -89,6 +91,9 @@ class Recorder:
         """Faulty recipes made from a copy of the shipped ones: each has ONE fault."""
         base = self.work / "variants" / "base"
         shutil.copytree(self.root / "testing/recipes", base)
+        for listing in base.rglob("*.data.yaml"):      # the paths of an example-data file start at the recipe's folder (D-1148): write them again from the copy's folder
+            original = self.root / "testing/recipes" / listing.relative_to(base)
+            listing.write_text(rebased_text(listing.read_text(encoding="utf-8"), original.parent, listing.parent), encoding="utf-8")
         made: dict[str, Path] = {}
 
         def put(name: str, edit: Callable[[str], str], src: str = "3_test_no_joins") -> None:
@@ -96,7 +101,7 @@ class Recorder:
             text = re.sub(r"^id: .*$", f"id: {name}", (base / f"{src}.yaml").read_text(encoding="utf-8"), count=1, flags=re.M)      # the id is the file name (T05), so one fault is one fault
             target.write_text(edit(text), encoding="utf-8")
             if (base / f"{src}.data.yaml").exists():
-                shutil.copy(base / f"{src}.data.yaml", base / f"{name}.data.yaml")
+                (base / f"{name}.data.yaml").write_text((base / f"{src}.data.yaml").read_text(encoding="utf-8"), encoding="utf-8")      # the same folder: the paths stay valid
             made[name] = target
 
         put("v_id_differs", lambda t: re.sub(r"^id: .*$", "id: another_name", t, count=1, flags=re.M))
@@ -112,7 +117,7 @@ class Recorder:
         listing = (base / "3_test_no_joins.data.yaml").read_text(encoding="utf-8")
         empty = self.work / "empty.tsv"
         empty.write_text("", encoding="utf-8")
-        for name, path_text in (("v_data_missing_file", "testing/data/does_not_exist.tsv"), ("v_data_empty_file", str(empty))):
+        for name, path_text in (("v_data_missing_file", "does_not_exist.tsv"), ("v_data_empty_file", Path(os.path.relpath(empty, base)).as_posix())):
             (base / f"{name}.data.yaml").write_text(re.sub(r"path: .*", f"path: {path_text}", listing), encoding="utf-8")
             (base / f"{name}.yaml").write_text((base / "3_test_no_joins.yaml").read_text(encoding="utf-8").replace("id: 3_test_no_joins", f"id: {name}"), encoding="utf-8")
             made[name] = base / f"{name}.yaml"

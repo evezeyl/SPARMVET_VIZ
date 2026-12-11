@@ -6,6 +6,7 @@
 # consumed_by: libs/test_lab/tests/test_bootstrapper.py
 # @end_deps
 import polars as pl
+import os
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import yaml
@@ -63,12 +64,13 @@ class DataAnalysisRecipeBootstrapper:
             yaml.safe_dump({"steps": tier1_steps}, f, sort_keys=False)
 
     @staticmethod
-    def source_path(path) -> str:
-        """The path the example-data file names a data file by (W5: never the recipe, D-0967, D-1022): relative to the project (the working folder) when
-        the file is inside it, else absolute (the example-data file refuses an absolute path, PA01, so the author must move the file into the project)."""
+    def source_path(path, recipe_folder) -> str:
+        """The path the example-data file names a data file by (W5: never the recipe, D-0967, D-1022): relative to the recipe's own folder `recipe_folder` (D-1148; it may
+        go up to a parent folder, D-1156, and HOME refuses a path that leaves the project), else absolute when there is no relative path (another drive; the example-data file
+        refuses an absolute path, PA01, so the author must move the file into the project)."""
         resolved = Path(path).resolve()
         try:
-            return str(resolved.relative_to(Path.cwd().resolve()))
+            return os.path.relpath(resolved, Path(recipe_folder).resolve())
         except ValueError:
             return str(resolved)
 
@@ -152,7 +154,7 @@ class DataAnalysisRecipeBootstrapper:
             # Add to master config
             datasets_config[dataset_id] = self.table_block(
                 data_analysis_recipe_id, dataset_id, dataset_id.replace('_', ' ').capitalize(), entity_id=self.declares_entity_id(tsv_p))
-            listed[dataset_id] = self.source_path(tsv_p)
+            listed[dataset_id] = self.source_path(tsv_p, data_analysis_recipe_dir)
 
         # Write Master Data Analysis Recipe
         master_data_analysis_recipe: Dict[str, Any] = {
@@ -174,7 +176,7 @@ class DataAnalysisRecipeBootstrapper:
             self.write_table_files(fragments_dir, meta_id, metadata_path, [])
             master_data_analysis_recipe["metadata_schema"] = self.table_block(
                 data_analysis_recipe_id, meta_id, "Metadata", entity_id=self.declares_entity_id(metadata_path), metadata=True)
-            listed["metadata_schema"] = self.source_path(metadata_path)
+            listed["metadata_schema"] = self.source_path(metadata_path, data_analysis_recipe_dir)
 
         master_data_analysis_recipe["joins"] = {}
         master_data_analysis_recipe["analysis_groups"] = {}

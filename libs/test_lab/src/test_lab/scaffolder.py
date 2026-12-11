@@ -148,9 +148,11 @@ class DataAnalysisRecipeScaffolder:
         master_yaml = yaml.safe_dump(master, sort_keys=False, allow_unicode=True)
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}.yaml", master_yaml)
         # W5 (D-0967, D-1022): the files the recipe was scaffolded from are its example data, named in `<id>.data.yaml` next to it (the recipe names none)
-        listed = {ds: self._bs.source_path(p) for p, ds in zip(tsv_paths, dataset_ids)}
+        # the zip does not say where it will be unpacked: the paths are written for the recipe folder `<id>` inside the folder the scaffolder runs from (the project root)
+        recipe_folder = Path.cwd() / data_analysis_recipe_id
+        listed = {ds: self._bs.source_path(p, recipe_folder) for p, ds in zip(tsv_paths, dataset_ids)}
         if metadata_path is not None:
-            listed["metadata_schema"] = self._bs.source_path(metadata_path)
+            listed["metadata_schema"] = self._bs.source_path(metadata_path, recipe_folder)
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}{EXAMPLE_DATA_SUFFIX}", example_data_text(data_analysis_recipe_id, listed))
 
     def _write_fragment(self, zf, arcname: str, content: dict):

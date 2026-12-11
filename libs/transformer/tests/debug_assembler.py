@@ -64,10 +64,10 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
         print("  └── ❌ Error: No 'joins' found in data analysis recipe.")
         return
 
-    # 2. The data files: those the example-data file of the recipe lists (W5: the recipe names no data file, D-0967, D-1022), relative to the base
-    base = base_override or str(project_root)
-    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(data_analysis_recipe.get("id") or Path(data_analysis_recipe_path).stem), None, base=base)
-    print(f"  └── 📥 Data files: {listing.file.name} (paths relative to {base})")
+    # 2. The data files: those the example-data file of the recipe lists (W5: the recipe names no data file, D-0967, D-1022), relative to the base (default: the recipe's own folder, D-1148)
+    base = base_override
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(data_analysis_recipe.get("id") or Path(data_analysis_recipe_path).stem), None, base=base, project=Path.cwd())
+    print(f"  └── 📥 Data files: {listing.file.name} (paths relative to {base or 'the folder of the recipe'})")
 
     # 3. Identify all available schemas in data analysis recipe
     all_schemas = {}
@@ -200,7 +200,7 @@ if __name__ == "__main__":
     parser.add_argument("--data-analysis-recipe", required=True,
                         help="Path to pipeline data analysis recipe YAML.")
     parser.add_argument(
-        "--base", help="The folder the paths of the example-data file are relative to (default: the project root).")
+        "--base", help="The folder the paths of the example-data file are relative to (default: the folder of the recipe).")
     parser.add_argument(
         "--tmp", default=None,
         help="Output directory for parquet/TSV files (default: <project_root>/tmp/).")
