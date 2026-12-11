@@ -1,10 +1,22 @@
-"""Gate tests for TL-ANON-1 — Anonymiser single-file and batch flow."""
+"""Tests of the Anonymiser (TL-ANON-1, extended in TL8: design round4 section 9 and 13; D-1147, D-1187, D-1194)."""
+import hashlib
+import hmac
+
 import yaml
 import polars as pl
 import pytest
 from pathlib import Path
 
-from test_lab.anonymiser import Anonymiser
+from test_lab import anonymiser as anonymiser_mod
+from test_lab.anonymiser import (
+    PSEUDONYMISATION_WORDS,
+    Anonymiser,
+    CodeCollision,
+    FormatRefused,
+    MappingRefused,
+    MissingId,
+    read_mapping_file,
+)
 
 
 @pytest.fixture
@@ -240,12 +252,286 @@ class TestOutputFiles:
         assert (tmp_path / "out" / "mapping_sample_id.tsv").exists()
         assert (tmp_path / "out" / "anonymisation_config.yaml").exists()
 
-    def test_deanon_steps_is_valid_yaml(self, metadata_tsv):
-        steps_yaml = Anonymiser().build_deanon_steps(
-            "sample_id", "mapping_sample_id.tsv"
-        )
-        parsed = yaml.safe_load(steps_yaml)
-        assert isinstance(parsed, list)
-        step = parsed[0]
-        assert step["action"] == "join"
-        assert "anon_sample_id" in (step.get("left_on", "") + step.get("right_on", ""))
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# TL8: sorted codes, the missing id, one mapping, the words, the keyed hash, the format refusal, "Put the real ids back"
+# ---------------------------------------------------------------------------------------------------------------------------------
+
+def _write(path, header, rows):
+    path.write_text("\n".join(["\t".join(header)] + ["\t".join(r) for r in rows]) + "\n", encoding="utf-8")
+    return path
+
+
+class TestSortedCodes:
+    def test_order_of_rows_does_not_change_codes(self, tmp_path):
+        a = _write(tmp_path / "a.tsv", ["sample_id", "x"], [["S3", "1"], ["S1", "2"], ["S2", "3"]])
+        b = _write(tmp_path / "b.tsv", ["sample_id", "x"], [["S2", "3"], ["S3", "1"], ["S1", "2"]])
+        _, ma = Anonymiser().anonymise(a, id_column="sample_id")
+        _, mb = Anonymiser().anonymise(b, id_column="sample_id")
+        code = lambda m: dict(zip(m["original_sample_id"], m["anon_sample_id"]))
+        assert code(ma) == code(mb) == {"S1": "ANON_0001", "S2": "ANON_0002", "S3": "ANON_0003"}
+
+    def test_batch_codes_follow_sorted_union_not_file_order(self, tmp_path):
+        a = _write(tmp_path / "a.tsv", ["sample_id"], [["S9"], ["S2"]])
+        b = _write(tmp_path / "b.tsv", ["sample_id"], [["S5"]])
+        r1 = Anonymiser().anonymise_batch([a, b], id_column="sample_id")
+        r2 = Anonymiser().anonymise_batch([b, a], id_column="sample_id")
+        assert dict(zip(r1["mapping"]["original_sample_id"], r1["mapping"]["anon_sample_id"])) == \
+            dict(zip(r2["mapping"]["original_sample_id"], r2["mapping"]["anon_sample_id"]))
+        assert r1["a.tsv"]["anon_sample_id"].to_list() == ["ANON_0003", "ANON_0001"]
+
+    def test_existing_mapping_keeps_codes_and_new_ids_come_after_in_sorted_order(self, tmp_path):
+        f = _write(tmp_path / "f.tsv", ["sample_id"], [["S1"], ["Z"], ["A"]])
+        existing = {"S1": "ANON_0001"}
+        Anonymiser().anonymise(f, id_column="sample_id", existing_mapping=existing)
+        assert existing == {"S1": "ANON_0001", "A": "ANON_0002", "Z": "ANON_0003"}
+
+
+class TestMissingId:
+    def test_empty_id_is_refused_with_file_and_line(self, tmp_path):
+        f = _write(tmp_path / "meta.tsv", ["sample_id", "x"], [["S1", "a"], ["", "b"], ["S3", "c"]])
+        with pytest.raises(MissingId) as e:
+            Anonymiser().anonymise(f, id_column="sample_id")
+        assert (e.value.file, e.value.line) == ("meta.tsv", 3)
+        assert "meta.tsv, line 3" in str(e.value)
+
+    def test_line_is_the_file_line_after_a_quoted_line_break(self, tmp_path):
+        f = tmp_path / "meta.tsv"
+        f.write_text('sample_id\tnote\nS1\t"a\nb"\n\tz\n', encoding="utf-8")
+        with pytest.raises(MissingId) as e:
+            Anonymiser().anonymise(f, id_column="sample_id")
+        assert e.value.line == 4
+
+    def test_only_spaces_is_missing(self, tmp_path):
+        f = _write(tmp_path / "meta.tsv", ["sample_id", "x"], [["S1", "1"], ["   ", "2"]])
+        with pytest.raises(MissingId):
+            Anonymiser().anonymise(f, id_column="sample_id")
+
+    def test_batch_refuses_before_writing_anything(self, tmp_path):
+        ok = _write(tmp_path / "ok.tsv", ["sample_id", "x"], [["S1", "1"]])
+        bad = _write(tmp_path / "bad.tsv", ["sample_id", "x"], [["S2", "1"], ["", "2"]])
+        out = tmp_path / "out"
+        with pytest.raises(MissingId) as e:
+            Anonymiser().anonymise_batch([ok, bad], id_column="sample_id", out_dir=out)
+        assert e.value.file == "bad.tsv"
+        assert not out.exists()
+
+
+    def test_a_fully_empty_line_is_an_empty_row_not_a_missing_id(self, tmp_path):
+        f = tmp_path / "meta.tsv"
+        f.write_text("sample_id\tx\nS1\t1\n\t\n\nS2\t2\n", encoding="utf-8")
+        anon, _ = Anonymiser().anonymise(f, id_column="sample_id")
+        assert anon.height == 2
+
+
+class TestOneMapping:
+    def test_trimmed_ids_get_one_code(self, tmp_path):
+        a = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        b = _write(tmp_path / "b.tsv", ["sample_id"], [["S1 "], [" S2"]])
+        r = Anonymiser().anonymise_batch([a, b], id_column="sample_id")
+        assert r["mapping"].height == 2
+        assert r["a.tsv"]["anon_sample_id"][0] == r["b.tsv"]["anon_sample_id"][0]
+
+    def test_one_mapping_file_serves_every_file_and_joins_survive(self, tmp_path):
+        a = _write(tmp_path / "a.tsv", ["sample_id", "u"], [["S2", "1"], ["S1", "2"]])
+        b = _write(tmp_path / "b.tsv", ["sample_id", "v"], [["S1", "x"], ["S2", "y"]])
+        r = Anonymiser().anonymise_batch([a, b], id_column="sample_id", out_dir=tmp_path / "out")
+        joined = r["a.tsv"].join(r["b.tsv"], on="anon_sample_id")
+        assert sorted(zip(joined["u"], joined["v"])) == [("1", "y"), ("2", "x")]
+        assert len(list((tmp_path / "out").glob("mapping_*.tsv"))) == 1
+
+
+class TestWords:
+    def test_config_carries_the_pseudonymisation_note_and_never_says_anonymous(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        Anonymiser().anonymise(f, id_column="sample_id", out_dir=tmp_path / "o")
+        cfg = (tmp_path / "o" / "anonymisation_config.yaml").read_text()
+        assert PSEUDONYMISATION_WORDS in yaml.safe_load(cfg)["anonymisation_config"]["note"]
+        assert "whoever has the mapping file" in PSEUDONYMISATION_WORDS
+        assert "dates, places or rare values" in PSEUDONYMISATION_WORDS
+
+    def test_mapping_file_starts_with_its_words(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        Anonymiser().anonymise(f, id_column="sample_id", out_dir=tmp_path / "o")
+        first = (tmp_path / "o" / "mapping_sample_id.tsv").read_text().splitlines()[0]
+        assert first == "# This file links the codes back to the real ids. Keep it apart from the data you share."
+
+
+class TestKeyedHash:
+    IDS = [["S1"], ["S2"], ["S3"]]
+
+    def _run(self, tmp_path, name, **kw):
+        f = _write(tmp_path / f"{name}.tsv", ["sample_id"], self.IDS)
+        a = Anonymiser()
+        anon, m = a.anonymise(f, id_column="sample_id", pattern="hash", out_dir=tmp_path / name, **kw)
+        return a, anon, m, tmp_path / name / "mapping_sample_id.tsv"
+
+    def test_code_has_twelve_hex_characters(self, tmp_path):
+        _, anon, _, _ = self._run(tmp_path, "r1")
+        for c in anon["anon_sample_id"]:
+            prefix, digest = c.split("_")
+            assert prefix == "ANON" and len(digest) == 12 and int(digest, 16) >= 0
+
+    def test_two_runs_give_different_codes(self, tmp_path):
+        _, a1, _, _ = self._run(tmp_path, "r1")
+        _, a2, _, _ = self._run(tmp_path, "r2")
+        assert a1["anon_sample_id"].to_list() != a2["anon_sample_id"].to_list()
+
+    def test_candidate_list_cannot_recompute_codes_without_the_secret(self, tmp_path):
+        _, anon, _, _ = self._run(tmp_path, "r1")
+        plain = [hashlib.sha256(i[0].encode()).hexdigest()[:12].upper() for i in self.IDS]
+        assert not set(plain) & {c.split("_")[1] for c in anon["anon_sample_id"]}
+
+    def test_codes_are_a_hmac_of_the_id_with_the_secret_of_the_mapping_file(self, tmp_path):
+        _, anon, _, mp = self._run(tmp_path, "r1")
+        _, secret = read_mapping_file(mp)
+        want = ["ANON_" + hmac.new(bytes.fromhex(secret), i[0].encode(), hashlib.sha256).hexdigest()[:12].upper() for i in self.IDS]
+        assert anon["anon_sample_id"].to_list() == want
+
+    def test_same_codes_only_when_the_mapping_file_is_given_back(self, tmp_path):
+        _, a1, _, mp = self._run(tmp_path, "r1")
+        _, a2, _, _ = self._run(tmp_path, "r2", mapping_file=mp)
+        assert a1["anon_sample_id"].to_list() == a2["anon_sample_id"].to_list()
+
+    def test_new_id_gets_a_code_under_the_same_secret_when_the_file_is_given_back(self, tmp_path):
+        _, _, _, mp = self._run(tmp_path, "r1")
+        f = _write(tmp_path / "more.tsv", ["sample_id"], self.IDS + [["S4"]])
+        a = Anonymiser()
+        a.anonymise(f, id_column="sample_id", pattern="hash", mapping_file=mp, out_dir=tmp_path / "r3")
+        _, s1 = read_mapping_file(mp)
+        _, s3 = read_mapping_file(tmp_path / "r3" / "mapping_sample_id.tsv")
+        assert s1 == s3
+
+    def test_secret_is_only_in_the_mapping_file(self, tmp_path):
+        _, _, _, mp = self._run(tmp_path, "r1")
+        _, secret = read_mapping_file(mp)
+        assert secret and len(secret) == 64
+        found = [p.name for p in (tmp_path / "r1").iterdir() if secret in p.read_text()]
+        assert found == ["mapping_sample_id.tsv"]
+
+    def test_batch_result_config_holds_no_secret(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], self.IDS)
+        r = Anonymiser().anonymise_batch([f], id_column="sample_id", pattern="hash")
+        _, secret = read_mapping_file_text(r["mapping_text"], tmp_path)
+        assert secret not in repr(r["config"]) and secret not in repr(r["a.tsv"].rows())
+
+    def test_mapping_file_without_secret_cannot_be_reused_for_hash(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], self.IDS)
+        Anonymiser().anonymise(f, id_column="sample_id", out_dir=tmp_path / "seq")
+        with pytest.raises(MappingRefused):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="hash", mapping_file=tmp_path / "seq" / "mapping_sample_id.tsv")
+
+    def test_sequential_mapping_has_no_secret(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], self.IDS)
+        Anonymiser().anonymise(f, id_column="sample_id", out_dir=tmp_path / "seq")
+        assert read_mapping_file(tmp_path / "seq" / "mapping_sample_id.tsv")[1] is None
+
+    def test_colliding_codes_stop_the_run_naming_both_ids(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(anonymiser_mod, "_HASH_LEN", 0)
+        f = _write(tmp_path / "a.tsv", ["sample_id"], self.IDS)
+        with pytest.raises(CodeCollision) as e:
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="hash")
+        assert {e.value.first, e.value.second} <= {"S1", "S2", "S3"} and e.value.first != e.value.second
+        assert "S1" in str(e.value)
+
+    def test_custom_format_without_counter_collides(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], self.IDS)
+        with pytest.raises(CodeCollision):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="FIXED")
+
+
+class TestCustomFormat:
+    @pytest.mark.parametrize("fmt", ["ANON_{original}", "{original}_x", "{original!s}", "X{original:>5}"])
+    def test_original_in_the_format_is_refused(self, tmp_path, fmt):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        with pytest.raises(FormatRefused, match="This format writes the real id into the code"):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern=fmt)
+
+    def test_refused_before_anything_is_written(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        with pytest.raises(FormatRefused):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="{original}", out_dir=tmp_path / "o")
+        assert not (tmp_path / "o").exists()
+
+    def test_counter_forms_stay(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"], ["S2"]])
+        a, _ = Anonymiser().anonymise(f, id_column="sample_id", pattern="P{i}")
+        b, _ = Anonymiser().anonymise(f, id_column="sample_id", pattern="P{i:03d}")
+        c, _ = Anonymiser().anonymise(f, id_column="sample_id", pattern="P{:03d}")
+        assert a["anon_sample_id"].to_list() == ["P1", "P2"]
+        assert b["anon_sample_id"].to_list() == c["anon_sample_id"].to_list() == ["P001", "P002"]
+
+    def test_unknown_field_is_refused_in_plain_words(self, tmp_path):
+        f = _write(tmp_path / "a.tsv", ["sample_id"], [["S1"]])
+        with pytest.raises(FormatRefused, match="cannot be used"):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="{name}")
+
+
+class TestPutTheRealIdsBack:
+    def _make(self, tmp_path):
+        a = _write(tmp_path / "meta.tsv", ["sample_id", "species"], [["S2", "b"], ["S1", "a"]])
+        b = _write(tmp_path / "amr.tsv", ["sample_id", "gene"], [["S1", "g1"], ["S2", "g2"], ["S1", "g3"]])
+        out = tmp_path / "anon"
+        Anonymiser().anonymise_batch([a, b], id_column="sample_id", out_dir=out, pattern="hash")
+        return out
+
+    def test_roundtrip_gives_back_the_original_files(self, tmp_path):
+        out = self._make(tmp_path)
+        r = Anonymiser().restore_ids([out / "anonymised_meta.tsv", out / "anonymised_amr.tsv"], out / "mapping_sample_id.tsv", out_dir=tmp_path / "back")
+        assert r.items == ()
+        assert r.frames["restored_amr.tsv"].columns == ["sample_id", "gene"]
+        assert r.frames["restored_amr.tsv"]["sample_id"].to_list() == ["S1", "S2", "S1"]
+        assert r.frames["restored_meta.tsv"].rows() == [("S2", "b"), ("S1", "a")] or r.frames["restored_meta.tsv"].select(["sample_id", "species"]).rows() == [("S2", "b"), ("S1", "a")]
+        assert (tmp_path / "back" / "restored_amr.tsv").read_text() == "sample_id\tgene\nS1\tg1\nS2\tg2\nS1\tg3\n"
+
+    def test_change_tables(self, tmp_path):
+        out = self._make(tmp_path)
+        r = Anonymiser().restore_ids([out / "anonymised_amr.tsv"], out / "mapping_sample_id.tsv", out_dir=tmp_path / "back")
+        assert len(r.changes) == 3 and r.changes[0]["line"] == 2 and r.changes[0]["file"] == "anonymised_amr.tsv"
+        ids = {(x["id_after"], x["lines"]) for x in r.id_changes}
+        assert ids == {("S1", "2,4"), ("S2", "3")}
+        ct = pl.read_csv(tmp_path / "back" / "changes.tsv", separator="\t")
+        assert ct.columns == ["file", "line", "column", "before", "after", "rule"]
+        assert (tmp_path / "back" / "id_changes.tsv").exists()
+
+    def test_code_not_in_the_mapping_is_an_item_and_stays(self, tmp_path):
+        out = self._make(tmp_path)
+        extra = _write(tmp_path / "anonymised_other.tsv", ["anon_sample_id", "v"], [["ANON_ZZZ", "1"]])
+        r = Anonymiser().restore_ids([extra], out / "mapping_sample_id.tsv")
+        assert [(i.code, i.lines, i.decision) for i in r.items] == [("ANON_ZZZ", (2,), None)]
+        assert r.items[0].message == "This code is not in the mapping: leave it or type the id."
+        assert r.frames["restored_other.tsv"]["sample_id"].to_list() == ["ANON_ZZZ"]
+        assert r.changes == ()
+
+    def test_typed_id_replaces_an_unmapped_code_and_is_recorded(self, tmp_path):
+        out = self._make(tmp_path)
+        extra = _write(tmp_path / "anonymised_other.tsv", ["anon_sample_id", "v"], [["ANON_ZZZ", "1"]])
+        r = Anonymiser().restore_ids([extra], out / "mapping_sample_id.tsv", typed={"ANON_ZZZ": "S9"})
+        assert r.frames["restored_other.tsv"]["sample_id"].to_list() == ["S9"]
+        assert r.changes[0]["rule"] == "id typed by the user"
+        assert r.items[0].decision == "S9"
+
+    def test_file_not_made_with_this_mapping_is_refused(self, tmp_path):
+        out = self._make(tmp_path)
+        wrong = _write(tmp_path / "plain.tsv", ["sample_id"], [["S1"]])
+        with pytest.raises(MappingRefused, match="anon_sample_id"):
+            Anonymiser().restore_ids([wrong], out / "mapping_sample_id.tsv")
+
+    def test_no_recipe_step_is_written_and_the_old_function_is_gone(self, tmp_path):
+        assert not hasattr(Anonymiser, "build_deanon_steps")
+        out = self._make(tmp_path)
+        Anonymiser().restore_ids([out / "anonymised_amr.tsv"], out / "mapping_sample_id.tsv", out_dir=tmp_path / "back")
+        assert sorted(p.name for p in (tmp_path / "back").iterdir()) == ["changes.tsv", "id_changes.tsv", "restored_amr.tsv"]
+
+    def test_garbage_mapping_file_is_refused(self, tmp_path):
+        out = self._make(tmp_path)
+        bad = tmp_path / "bad.tsv"
+        bad.write_text("# nothing\n", encoding="utf-8")
+        with pytest.raises(MappingRefused):
+            Anonymiser().restore_ids([out / "anonymised_amr.tsv"], bad)
+
+
+def read_mapping_file_text(text, tmp_path):
+    p = tmp_path / "_m.tsv"
+    p.write_text(text, encoding="utf-8")
+    return read_mapping_file(p)

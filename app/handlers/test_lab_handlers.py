@@ -781,7 +781,7 @@ def define_server(
         return ui.input_text(
             "tl_anon_custom_fmt", "Custom format string",
             value="SUBJ_{:05d}",
-            placeholder="e.g. SUBJ_{:05d} or ANON_{original}",
+            placeholder="e.g. SUBJ_{:05d} or P{i:03d}",
         )
 
     @reactive.Calc
