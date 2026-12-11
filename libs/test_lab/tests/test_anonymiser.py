@@ -287,6 +287,20 @@ class TestSortedCodes:
         assert existing == {"S1": "ANON_0001", "A": "ANON_0002", "Z": "ANON_0003"}
 
 
+class TestHashExistingMappingNeedsKey:
+    def test_hash_with_existing_mapping_and_no_mapping_file_is_refused_before_writing(self, tmp_path):
+        f = _write(tmp_path / "f.tsv", ["sample_id"], [["S1"], ["S2"]])
+        existing = {"S1": "abcdef123456"}
+        with pytest.raises(MappingRefused, match="mapping file"):
+            Anonymiser().anonymise(f, id_column="sample_id", pattern="hash", existing_mapping=existing, out_dir=tmp_path / "out")
+        assert existing == {"S1": "abcdef123456"}
+        assert not (tmp_path / "out").exists() or not list((tmp_path / "out").iterdir())
+
+    def test_sequential_with_existing_mapping_still_works(self, tmp_path):
+        f = _write(tmp_path / "f.tsv", ["sample_id"], [["S1"], ["S2"]])
+        Anonymiser().anonymise(f, id_column="sample_id", existing_mapping={"S1": "ANON_0001"})
+
+
 class TestMissingId:
     def test_empty_id_is_refused_with_file_and_line(self, tmp_path):
         f = _write(tmp_path / "meta.tsv", ["sample_id", "x"], [["S1", "a"], ["", "b"], ["S3", "c"]])
