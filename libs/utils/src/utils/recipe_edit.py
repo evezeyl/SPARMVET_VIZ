@@ -1210,7 +1210,7 @@ def prefill_input_fields(recipe_file: Union[str, Path], table_path: Sequence[Pat
     """The edit that gives a table the `input_fields` suggested from its data file: one field per column (type, label, exact file
     header). `table_path` is the path of the table in the resolved recipe (for example `("data_schemas", "Summary")`). Only a
     table with no fields is pre-filled: a table that has fields is refused, because the proposal would replace what the recipe
-    maker wrote or corrected (to start again, delete the fields first). Nothing is read from the recipe's files but the text;
+    maker wrote or corrected. Nothing is read from the recipe's files but the text;
     nothing is written."""
     recipe_file = Path(os.path.normpath(Path(recipe_file).absolute()))
     table_path = tuple(table_path)
@@ -1222,7 +1222,7 @@ def prefill_input_fields(recipe_file: Union[str, Path], table_path: Sequence[Pat
     if not isinstance(table, dict):
         raise EditRefused(f"{_path_words(table_path)} is not a table")
     if table.get("input_fields"):
-        raise EditRefused(f"{_path_words(table_path)} has input fields already: the suggestion would replace them; delete them first")
+        raise EditRefused(f"{_path_words(table_path)} has input fields already: a proposal is made only for a table with no input fields")
     try:
         fields, _ = suggest_input_fields(data_file)
     except Exception as error:  # the file cannot be read as a table: the reason is the reader's
