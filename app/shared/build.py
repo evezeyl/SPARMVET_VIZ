@@ -1,6 +1,7 @@
-# engine: python-polars (reads a source table into a Polars LazyFrame, completes its ids, chooses the engine entry that runs a tier and stores a built table)
-"""The build of tables shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.2; slices BP-S8a and BP-S8b): the read of a source table, the parts
-of tier 1 (a table, a join) and of tier 2, the store of a built table in a folder the caller names, and the plain error of a build that failed.
+# engine: python-plotnine+python-polars (reads a source table into a Polars LazyFrame, completes its ids, chooses the engine entry that runs a tier and stores a built table; closes the matplotlib figure of a drawing proof)
+"""The build of tables and plots shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.2; slices BP-S8a, BP-S8b and BP-S8c): the read of a source
+table, the parts of tier 1 (a table, a join), of tier 2 and of tier 3, the store of a built table in a folder the caller names, the plain error of a build that
+failed, and the draw of a plot.
 
 THE READ (BP-S8a). A source table is read the one way the build reads it: the ingestion with the declared types, `strip` and `null_values`
 (`ingestion.ingest`), the read of the whole file once (ADR-034, `ingestion.validate_read`: a damaged file, a byte that is not UTF-8 (D-1190), a value that
@@ -8,15 +9,20 @@ does not fit its type is refused here, naming the table and the file), then, whe
 `utils.id_completion`): a line for every entity id of the union that the table lacks, with its marker column, before any recipe step.
 
 THE PARTS (BP-S8b). `ingredient_parts` (a source table as read, the engine of its tier 1, its steps), `join_parts` (the engine, the steps and the assembler of
-the tier 1 of a join, with the check of its ingredients), `tier2_parts` (the engine and the steps of a tier 2): the one place that chooses what runs a tier
-(D-0219), read by HOME's build and by the plan of every place (D-0325), so the plan and the build cannot differ. Nothing is run there.
+the tier 1 of a join, with the check of its ingredients), `tier2_parts` (the engine and the steps of a tier 2), `tier3_parts` (the plot, its target, the engine and the steps of its tier 3):
+the one place that chooses what runs a tier (D-0219), read by HOME's build and by the plan of every place (D-0325), so the plan and the build cannot
+differ. Nothing is run there. `tier3_frames` runs the steps of a tier 3 one at a time and checks each (BP-S8c): the table after step 1, after step 2, and so on.
 
 THE STORE (BP-S8b). `tier1_path_for`, `tier2_path_for`, `tier3_path_for` name a stored table in a folder the CALLER names (`<recipe id>@<table>`, D-0771);
 `store_table` writes it with its key in the footer (ADR-089, ADR-101), and the key and cache are the caller's (HOME's keys of its session; BLUEPRINT's own).
 
-THE FAILURE EXPLANATIONS (BP-S8b). `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`: a build that failed when its table was computed
+THE FAILURE EXPLANATIONS (BP-S8b, BP-S8c). `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure`: a build that failed when its table was computed
 says which table, which tier and which step (D-0176, D-0326), found by running a prefix of the steps at a time (`utils.build_failure`), only after a failure.
 `inputs_changed_during_build_notice`: the words for a table built while its inputs changed (STALE-KEY-STORE-1).
+
+THE DRAW (BP-S8c). `draw_plot` draws a plot from its table by the one path: the recipe the plot engine draws from (`utils.plot_render_recipe`, with the
+`plot_defaults` of the recipe) and the checked draw (`viz_factory.checked_plot.draw_checked`: every failure of a plot is the one error form that names the
+plot and the layer), and returns the figure; `draw_plot_proof` draws once and closes the figure (the proof that a plot draws, D-0335: HOME's opening).
 
 What is HOME's stays in HOME: which file a table is read from (the session's copies, D-1034; no path is read in place of a session's file,
 D-0968) and the name of that file the user knows; the keys and the cache of its view; the audit copies. The caller hands the file in as a `SourceFile`,
@@ -26,22 +32,21 @@ and a `locate(table, schema)` that gives the `SourceFile` of any table (and rais
 What is kept between reads is a `ReadMemo` the caller owns: the files read in full without an error and the ids of a table as read, both keyed by
 the content of the file and the declarations that shape the read, so the same bytes never give another answer and a changed file is read again.
 
-Not here yet: the tier 3 of a plot and the draw (slice BP-S8c).
-
 Rule (`app/tests/test_import_boundary.py`, rule 2): nothing here imports `app.modules`, `app.handlers` or `app.src`.
 
 Consumed by: `app/modules/orchestrator.py` (every read of a source table and every build of HOME), `app/modules/plan_composer.py` (the plan of every place).
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:inputs_changed_during_build_notice
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/errors.py
+# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
+# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
 """
 import contextlib
 import copy
+import gc
 import hashlib
 import io
 from dataclasses import dataclass, field
@@ -54,11 +59,12 @@ from ingestion.ingestor import file_kind, ingest, validate_read
 from transformer.anchor import write_anchor
 from app.shared.engines import data_entry
 from utils.build_failure import computed_failure, first_failing_step, step_failure_error, table_failure_error
-from utils.errors import DataAnalysisRecipeError, IngestionError
+from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
-from utils.recipe_tiers import collection_body
-from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps
+from utils.plot_render_recipe import plot_render_recipe
+from utils.recipe_tiers import collection_body, plot_entries, plot_entry
+from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps, tier3_steps
 
 # How many sets of ids a `ReadMemo` keeps (the oldest goes first). PROVISIONAL.
 IDS_MEMO_LIMIT = 512
@@ -341,6 +347,41 @@ def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
     return engine, steps
 
 
+def tier3_parts(recipe_id: str, raw: dict, plot_id: str) -> tuple[dict, str, Any, list]:
+    """(the plot entry, its target, the data engine of its tier 3, its tier-3 steps), or the recipe error when the plot or its target is not named.
+
+    The one place that chooses what runs a tier 3 (the build `materialize_tier3` and `app/modules/plan_composer.py` read it here)."""
+    entry = plot_entry(raw, plot_id)
+    if entry is None:
+        raise DataAnalysisRecipeError(f"The data analysis recipe '{recipe_id}' has no plot '{plot_id}'.")
+    target = entry.get("target_dataset")
+    if not target:
+        raise DataAnalysisRecipeError(f"The plot '{plot_id}' of '{recipe_id}' names no target_dataset, so it has no table.")
+    # The engine of the tier is chosen before anything is built, also when it has no steps: an engine this app has no library for
+    # is refused, never skipped (D-0050), as for the other tiers.
+    engine = data_entry(raw, entry, "tier3", where=f"The tier3 of the plot '{plot_id}'")
+    return entry, target, engine, tier3_steps(raw, plot_id)
+
+
+def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, plot_id: str):
+    """The table after step 1, after step 2, ... of the tier 3 of a plot: (number, lazy table), one step at a time through the same runner.
+
+    A copy of each step is run (the dicts belong to the recipe kept in memory). The schema is read after each step so that a missing column or a wrong type
+    shows here and not at the first read of the table; a step that cannot be applied raises the plain error that names the plot and the step. The build
+    takes the last table; the plan of every place reads the schema of each (`app/modules/plan_composer.py`): one code, so they cannot differ."""
+    for number, step in enumerate(steps, start=1):
+        action = step.get("action") if isinstance(step, dict) else None
+        try:
+            lf = runner.run(lf, [copy.deepcopy(step)])
+            lf.collect_schema()
+        except Exception as exc:
+            why = (f"{exc}" + (f" ({exc.tip})" if isinstance(exc, SPARMVET_Error) and getattr(exc, 'tip', None) else "")).strip()
+            raise TransformationError(
+                f"The tier 3 of the plot '{plot_id}' cannot be applied: step {number} ('{action}') failed: {why}",
+                tip=f"Correct or remove step {number} of the tier3 of the plot '{plot_id}' in the data analysis recipe '{recipe_id}'.") from exc
+        yield number, lf
+
+
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 # The failure explanations: a build that failed says which table, which tier and which step (D-0176, D-0326; `utils.build_failure`)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -391,6 +432,22 @@ def explain_tier2_failure(exc: BaseException, recipe_id: str, collection_id: str
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])))
 
 
+def explain_tier3_failure(exc: BaseException, recipe_id: str, plot_id: str, runner: Any, steps: list, lf_t2: pl.LazyFrame) -> Exception:
+    """The plain error for a tier 3 that failed when the table was computed (a failure that depends on the values, a cast of a value that does not fit: a step
+    that cannot be applied to the columns is told by `tier3_frames`): the plot and the first step that fails, run again on the table the plot reads before its
+    own steps (`lf_t2`) a prefix at a time through the same `runner`. Only runs after a failure."""
+    where = f"The tier 3 of the plot '{plot_id}'"
+    tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier3 of the plot '{plot_id}' of the data analysis recipe '{recipe_id}'."
+
+    def prefix(k: int) -> pl.LazyFrame:
+        frame = lf_t2
+        for step in steps[:k]:
+            frame = runner.run(frame, [copy.deepcopy(step)])
+        return frame
+
+    return _explained(exc, where, tip, steps, prefix)
+
+
 def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "reload the page (F5) to read the current files") -> str:
     """The sentence for a table that was built while its inputs changed (STALE-KEY-STORE-1): what happened, then a Suggestion.
 
@@ -399,3 +456,30 @@ def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "rel
     change. Nothing is re-read by itself and nothing is blocked. `suggestion` is for a caller that is not a page (the gallery previews are drawn by a command)."""
     return (f"While a table was being built, {what_changed}, so what is shown may not match the files on disk. "
             f"Suggestion: {suggestion}.")
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# The draw of a plot (BP-S8c)
+# ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def draw_plot(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame):
+    """Draw the plot `plot_id` of the recipe `raw` from its table `lf` and return the figure; the plot engine's own error when it cannot be drawn.
+
+    The one path of a draw: the recipe the plot engine draws from is `utils.plot_render_recipe` (the plot entry with the `plot_defaults` of the recipe), the
+    plot is made by `viz_factory.render` (the plot engine the recipe names, `app.shared.engines.PlotEngines`), and the checked draw (`draw_checked`) turns every
+    failure of a plot into the one error form that names the plot and the layer. The caller owns the figure and closes it."""
+    from viz_factory.checked_plot import draw_checked
+    return draw_checked(viz_factory.render(lf, plot_render_recipe(raw, plot_id, plot_entries(raw)[plot_id]), plot_id), plot_id)
+
+
+def draw_plot_proof(viz_factory: Any, raw: dict, plot_id: str, lf: pl.LazyFrame) -> None:
+    """Draw the plot once from its table and discard the picture (D-0335): raises the plot engine's own error when it cannot be drawn.
+
+    The same draw as HOME's plot (`draw_plot`). The figure is closed at once: nothing is stored and memory is given back before the next plot."""
+    figure = draw_plot(viz_factory, raw, plot_id, lf)
+    try:
+        import matplotlib.pyplot as plt
+        plt.close(figure)
+    finally:
+        del figure
+        gc.collect()

@@ -149,11 +149,9 @@ def test_a_tier3_cast_of_a_value_that_does_not_fit_is_named_by_the_plot_and_the_
 
 
 def test_a_recipe_that_works_is_not_explained_or_run_twice(tmp_path, monkeypatch):
-    import app.modules.orchestrator as orchestrator
     import app.shared.build as build
     calls = []
-    for module in (orchestrator, build):    # tiers 1 and 2 are explained in app/shared/build.py (BP-S8b), tier 3 in the orchestrator until BP-S8c
-        monkeypatch.setattr(module, "first_failing_step", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr(build, "first_failing_step", lambda *a, **k: calls.append(1))    # every tier is explained in app/shared/build.py (BP-S8b, BP-S8c)
     world = World(tmp_path, data=DATA.replace("abc", "5"), t1=[CAST_SCORE], c2=[KEEP_ALL], p3=[KEEP_ALL])
     assert world.tier3().collect().height == 5
     assert calls == [], "the steps are tried again only after a failure"

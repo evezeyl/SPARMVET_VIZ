@@ -1,7 +1,7 @@
 """The plan of every place of a recipe is composed by the build's own code, equals the real run, and reaches every gate of a key drop (LBFB step 0b, D-0325).
 
 D-0325: the places where a column exists are found by asking the engine for the plan of every place (names and types). `app/modules/plan_composer.py` does it with the
-functions the build calls (`app.shared.build.ingredient_parts`, `join_parts`, `tier2_parts`; `orchestrator.tier3_parts`, `tier3_frames`), reading `collect_schema()` after each step and
+functions the build calls (`app.shared.build.ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`), reading `collect_schema()` after each step and
 building nothing. D-0351: each reading is checked against the engine's plan, the plan stays the authority. D-0358: a key drop is refused by place. D-0195: no silent failure.
 
 What is proved:
