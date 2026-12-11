@@ -56,18 +56,26 @@ def service():
     return CheckService(name_check=name_problem, project=ROOT)
 
 
+def gate_advices(path: Path) -> tuple:
+    return tuple(a.text() for a in gate.checker_advices(path))
+
+
 def _no_file_words(text: str) -> str:
-    """HOME reads where there are no sessions and says "has no data file:"; a draft is a session of its own and says "has no data file in this session:" (design section 4)."""
+    """HOME reads where there are no sessions and says "has no data file:"; a draft is a session of its own and says "has no data file in this session:" (design section 4).
+    Only these words are replaced; the rest of the message stays and is compared."""
     return text.replace(" has no data file in this session:", " has no data file:")
 
 
 HOME_NO_FILE_TIP = "Name its file in the example-data file of the recipe (<recipe id>.data.yaml, next to the recipe), or provide it in a session."
 
 
+BLUEPRINT_NO_FILE_TIP = "Upload a file for it, or name it in the example data of the recipe (<recipe id>.data.yaml, next to the recipe)."      # the agreed words, written out
+
+
 def _data_key(p) -> tuple:
     """What must be equal between HOME's data check and the draft's: where, what, kind, table, file. Only the words of a table with no file differ, by design (section 4)."""
-    tip = None if p.tip in (HOME_NO_FILE_TIP, NoTableFile("t", "w").tip) else p.tip
-    return (p.data_analysis_recipe, p.location, _no_file_words(p.problem).replace("..", "."), tip, p.kind, p.table, p.file)
+    tip = HOME_NO_FILE_TIP if p.tip == BLUEPRINT_NO_FILE_TIP else p.tip      # the agreed words of the tip; everything else of the tip is compared
+    return (p.data_analysis_recipe, p.location, _no_file_words(p.problem), tip, p.kind, p.table, p.file)
 
 
 # --- the verdict equals HOME's gate on the same files ---------------------------------------------------------------------------------------------------------
@@ -91,7 +99,7 @@ def test_what_home_would_say_is_the_gate_of_home_on_every_recipe(cases, service)
         opened += 1
         theirs = check_data_analysis_recipe_data(path, with_ids=False)
         assert [_data_key(p) for p in verdict.data_problems] == [_data_key(p) for p in theirs.problems], name
-        assert list(verdict.warnings)[len(verdict.warnings) - len(theirs.warnings):] == list(theirs.warnings), name
+        assert list(verdict.warnings) == list(gate_advices(path)) + list(theirs.warnings), name      # the whole list: an extra or a missing advice fails
     assert refused >= 5 and opened >= 30, (refused, opened)      # the record has refused recipes (faulty variants) and many that open
 
 

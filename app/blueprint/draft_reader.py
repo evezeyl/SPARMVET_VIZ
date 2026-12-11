@@ -32,7 +32,7 @@ class NoTableFile(IngestionError):
 
     def __init__(self, table: str, why: str):
         self.table = table
-        super().__init__(f"The table '{table}' has no data file in this session: {why.rstrip('.')}.",
+        super().__init__(f"The table '{table}' has no data file in this session: {why}.",
                          tip="Upload a file for it, or name it in the example data of the recipe (<recipe id>.data.yaml, next to the recipe).")
 
 
