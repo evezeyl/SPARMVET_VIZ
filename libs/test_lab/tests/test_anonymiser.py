@@ -8,6 +8,7 @@ import pytest
 from pathlib import Path
 
 from test_lab import anonymiser as anonymiser_mod
+from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS
 from test_lab.anonymiser import (
     PSEUDONYMISATION_WORDS,
     Anonymiser,
@@ -501,12 +502,17 @@ class TestPutTheRealIdsBack:
     def test_change_tables(self, tmp_path):
         out = self._make(tmp_path)
         r = Anonymiser().restore_ids([out / "anonymised_amr.tsv"], out / "mapping_sample_id.tsv", out_dir=tmp_path / "back")
-        assert len(r.changes) == 3 and r.changes[0]["line"] == 2 and r.changes[0]["file"] == "anonymised_amr.tsv"
-        ids = {(x["id_after"], x["lines"]) for x in r.id_changes}
+        ch = [dict(zip(CHANGE_COLUMNS, row)) for row in r.changes]
+        assert len(ch) == 3 and ch[0]["line"] == "2" and ch[0]["file"] == "anonymised_amr.tsv"
+        assert ch[0]["column_number"] == "1" and ch[0]["column"] == "anon_sample_id" and ch[0]["line_in_copy"] == "2"
+        assert ch[0]["by"] == "user" and ch[0]["decision"] == "" and ch[0]["rule"] == "code replaced by the real id"
+        ids = {(x[3], x[6]) for x in r.id_changes}
         assert ids == {("S1", "2,4"), ("S2", "3")}
-        ct = pl.read_csv(tmp_path / "back" / "changes.tsv", separator="\t")
-        assert ct.columns == ["file", "line", "column", "before", "after", "rule"]
-        assert (tmp_path / "back" / "id_changes.tsv").exists()
+        ct = pl.read_csv(tmp_path / "back" / "changes.tsv", separator="\t", infer_schema_length=0)
+        assert tuple(ct.columns) == CHANGE_COLUMNS
+        it = pl.read_csv(tmp_path / "back" / "id_changes.tsv", separator="\t", infer_schema_length=0)
+        assert tuple(it.columns) == ID_CHANGE_COLUMNS
+        assert it.filter(pl.col("id_after") == "S1")["lines"].to_list() == ["2,4"]
 
     def test_code_not_in_the_mapping_is_an_item_and_stays(self, tmp_path):
         out = self._make(tmp_path)
@@ -522,7 +528,7 @@ class TestPutTheRealIdsBack:
         extra = _write(tmp_path / "anonymised_other.tsv", ["anon_sample_id", "v"], [["ANON_ZZZ", "1"]])
         r = Anonymiser().restore_ids([extra], out / "mapping_sample_id.tsv", typed={"ANON_ZZZ": "S9"})
         assert r.frames["restored_other.tsv"]["sample_id"].to_list() == ["S9"]
-        assert r.changes[0]["rule"] == "id typed by the user"
+        assert r.changes[0][CHANGE_COLUMNS.index("rule")] == "id typed by the user"
         assert r.items[0].decision == "S9"
 
     def test_file_not_made_with_this_mapping_is_refused(self, tmp_path):

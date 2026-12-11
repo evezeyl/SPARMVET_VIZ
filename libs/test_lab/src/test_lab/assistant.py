@@ -43,8 +43,8 @@ changes the values of the other, which then is a new item or is gone) and 146 (t
 Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected copy.
 """
 # @deps
-# provides: class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, function:tsv_line, constant:CHOICES, constant:CHANGE_COLUMNS, constant:ID_CHANGE_COLUMNS, constant:RECORD_FIRST_LINE
-# consumes: test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
+# provides: class:Run, class:Source, class:LogEntry, class:OpenCount, class:Written, class:ReusePlan, class:AssistantError, class:WriteRefused, function:read_record, function:record_yaml, function:typed_problem, constant:CHOICES, constant:RECORD_FIRST_LINE
+# consumes: test_lab.change_tables (the change tables), test_lab.cleaning (findings, fix_value, inside_keys, Table), test_lab.reading (Automatic, Read, header_items, rules), utils.value_variants (cleaned, spelled, STRIP_SET, RULES_VERSION), utils.timestamps (now_iso), pyyaml (safe_load of a record), standard library
 # consumed_by: libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#13, D-1175, D-1179, D-1180, D-1186, D-1187, D-1189, D-1192, D-1193
 # @end_deps
@@ -61,6 +61,7 @@ from typing import Callable, Iterable, Mapping, Optional, Sequence
 import yaml
 
 from test_lab import cleaning, reading
+from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 from test_lab.cleaning import ColumnItem, GroupItem, Repeat, SimilarPair, SingleItem
 from test_lab.reading import Damage, HeaderItem, ShownStored, XlsWholeNumbers
 from utils import timestamps
@@ -68,8 +69,6 @@ from utils import value_variants as vv
 
 RECORD_FIRST_LINE = "# NOT a data analysis recipe. Decisions of the TEST_LAB set check; read by TEST_LAB only."
 RECORD_FORMAT = 1
-CHANGE_COLUMNS = ("file", "line", "line_in_copy", "column_number", "column", "before", "after", "before_spelled", "after_spelled", "rule", "by", "decision")
-ID_CHANGE_COLUMNS = ("file", "column", "id_before", "id_after", "id_before_spelled", "id_after_spelled", "lines")
 RECORD_FILES = ("changes.tsv", "id_changes.tsv", "decisions.yaml", "report.txt")
 
 # the choices (the words on a screen are TL-W's)
@@ -316,15 +315,6 @@ def _fix_rule(keys: Iterable[str]) -> str:
 def _n(count: int, word: str, plural: Optional[str] = None) -> str:
     """`1 cell`, `2 cells`: the count with its word in the right number."""
     return f"{count} {word if count == 1 else (plural or word + 's')}"
-
-
-def tsv_line(cells: Sequence[str]) -> str:
-    """One line of a written TSV (without its line end): a quote only around a cell holding a tab, a quote or a line break; a quote inside is doubled."""
-    return "\t".join('"' + c.replace('"', '""') + '"' if any(ch in c for ch in ('\t', '"', "\n", "\r")) else c for c in cells)
-
-
-def _tsv(header: Sequence[str], rows: Iterable[Sequence[str]]) -> bytes:
-    return "".join(tsv_line(r) + "\n" for r in [header, *rows]).encode("utf-8")
 
 
 # ---- the record: a small YAML writer that escapes every invisible character -----------------------------------------------------------
@@ -1045,7 +1035,7 @@ class Run:
             for line, cells in zip(src_lines, text_rows):
                 line_in_copy[(tab.label, line)] = at
                 at += 1 + len(_BREAK.findall(tsv_line(cells)))
-            contents[tab.read.name + ".tsv"] = _tsv(tab.headers, [tab.rows[ri] for ri in range(len(tab.rows)) if tab.alive[ri]])
+            contents[tab.read.name + ".tsv"] = tsv_bytes(tab.headers, [tab.rows[ri] for ri in range(len(tab.rows)) if tab.alive[ri]])
         order = {tab.label: i for i, tab in enumerate(st.tabs)}
         heads = {tab.label: tab.read.headers for tab in st.tabs}
         rows = []
@@ -1054,9 +1044,8 @@ class Run:
             in_copy = "" if removed or (ch.table, ch.line) not in line_in_copy else str(line_in_copy[(ch.table, ch.line)])
             orig_heads = heads[ch.table]
             column = "" if removed else (orig_heads[ch.col] if ch.col < len(orig_heads) else f"(column {ch.col + 1})")
-            rows.append([ch.table, str(ch.line), in_copy, "" if removed else str(ch.col + 1), column, ch.before, ch.after,
-                         vv.spelled(ch.before), vv.spelled(ch.after), ch.rule, ch.by, ch.decision])
-        contents["changes.tsv"] = _tsv(CHANGE_COLUMNS, rows)
+            rows.append(change_row(ch.table, ch.line, in_copy, "" if removed else str(ch.col + 1), column, ch.before, ch.after, ch.rule, ch.by, ch.decision))
+        contents["changes.tsv"] = tsv_bytes(CHANGE_COLUMNS, rows)
         # the id change table: derived from the change table (the id cells), from the text as read to the text written
         first: dict = {}
         last: dict = {}
@@ -1077,8 +1066,8 @@ class Run:
                 agg.setdefault((table, before, after), []).append(int(line))
         id_rows = []
         for (table, before, after), lines in sorted(agg.items(), key=lambda kv: (order[kv[0][0]], kv[0][1], kv[0][2])):
-            id_rows.append([table, heads[table][idcol[table]], before, after, vv.spelled(before), vv.spelled(after), ",".join(str(n) for n in sorted(lines))])
-        contents["id_changes.tsv"] = _tsv(ID_CHANGE_COLUMNS, id_rows)
+            id_rows.append(id_change_row(table, heads[table][idcol[table]], before, after, lines))
+        contents["id_changes.tsv"] = tsv_bytes(ID_CHANGE_COLUMNS, id_rows)
         contents["report.txt"] = self._report(st, rows, id_rows).encode("utf-8")
         return contents, rows, id_rows
 

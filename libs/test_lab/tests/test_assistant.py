@@ -26,6 +26,7 @@ from openpyxl import Workbook
 import independent_applier
 from ingestion.ingestor import ingest_file
 from test_lab import assistant, cleaning
+from test_lab.change_tables import tsv_line
 from test_lab.assistant import AssistantError, Run, Source, WriteRefused, read_record
 from test_lab.cleaning import Table
 from test_lab.reading import automatic, read_text, read_workbook
@@ -160,7 +161,7 @@ def test_the_applier_fails_when_a_change_is_not_logged_or_logged_wrong(tmp_path)
 
     def rewrite(new_body):
         with open(out / "changes.tsv", "w", encoding="utf-8", newline="") as h:
-            h.write("".join(assistant.tsv_line(r) + "\n" for r in [header] + new_body))
+            h.write("".join(tsv_line(r) + "\n" for r in [header] + new_body))
 
     for broken in (body[1:], [r[:1] + [str(int(r[1]) + 1)] + r[2:] if i == 0 else r for i, r in enumerate(body)],
                    [r[:2] + ["9"] + r[3:] if r[2] not in ("", "9") else r for r in body]):
