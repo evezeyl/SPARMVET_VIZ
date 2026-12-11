@@ -51,7 +51,7 @@ def test_a_user_directory_beside_the_recipe_folder_starts(tmp_path, monkeypatch)
     dep, root = _deployment(tmp_path, **{"default_app_features": "qa"})
     monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
     b = Bootloader()
-    assert app_folder(root / "user_data", "blueprint_drafts").is_dir()
+    assert app_folder(root / "user_data", "blueprint_sessions").is_dir()
     assert b.deployment_path == dep
 
 

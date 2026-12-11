@@ -32,6 +32,8 @@ FOLDERS: Dict[str, str] = {
     "audit_logs": "logs/audit_logs",   # the audit log of each session (`app/modules/audit_log.py`, D-0679, D-0748)
     "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
+    "blueprint": "blueprint",          # must come before "blueprint_sessions"; BLUEPRINT's own place (D-1144)
+    "blueprint_sessions": "blueprint/sessions",   # the sessions of BLUEPRINT: SPARMVET-VIZ_APP/blueprint/sessions/<session id>/ (D-1144)
     "recipes": "recipes",
     "exports": "exports",              # every export (the results bundle, the session zip) is also written here when it is made (`app/modules/export_copy.py`, D-1095, D-1100)
     "session_intake": "session_intake",  # W4a: the copies of a view that has no session yet (an upload, a fresh template copy); `app/modules/session_data.py`; scratch, removed at start
@@ -84,7 +86,7 @@ def app_folder(user_data, key: str) -> Path:
     return app_root(user_data) / FOLDERS[key]
 
 
-BLUEPRINT_FOLDER_KEY = "blueprint_drafts"   # the BLUEPRINT folder inside the app folder (not a deployment setting; BP-S12c, D-1144)
+BLUEPRINT_FOLDER_KEY = "blueprint_sessions"   # the BLUEPRINT sessions folder inside the app folder (not a deployment setting; BP-S12c, D-1144)
 
 
 def blueprint_folder_inside_home(user_data, recipes_folder) -> str:
