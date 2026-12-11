@@ -5,9 +5,11 @@
 - Merged today into dev and pushed to the fork (D-1208: the coordinator pushes dev after a reviewed merge): variants-nfc 037e5536, dev-reds 1377653f (ledger header counts, D-1206 allowlist, ruff B023), cgmlst-example 975b3046 (D-1203), bp-s16a 9f277564.
 - Records: b64ccaf6 (D-1204, D-1205), 730f6519, 7c068afc and 280c8a44 (tasks archive and triage), cfa87402 (decisions consolidated into rule and design files), 960cad4e (D-1207 to D-1210).
 - GitHub: comments on fork #93 and #20; institute #4-#6 closed.
-- Running: full browser run + coverage map on dev (report tmpAI/reports/dev_full_run_2026-12-11.md); branch task/issue81 (worktree .claude/worktrees/issue81; audits run the recipe check, D-1209) in review (tmpAI/reports/issue81_review.md). #81 box 5 waits for Eve: option A keep the coherence script for BLUEPRINT's Validate, or B move Validate in-process and delete the script.
-- Next: the BLUEPRINT and TEST_LAB build block of tasks.md (BP-FIELDS-PROPOSE-ONLY-EMPTY, ANON-PERSONAL-COLUMNS, BP-S12a, BP-S14, BP-S15a, BP-S13, BP-S16b); new tasks of today: SESSION-DELETE-ID-LOG, HOME-TYPED-VALUE-KEPT-CHECK, SESSION-GROWTH-LIMITS-CONFIG, TEST-RECIPES-STAY-CHECK, RELEASE-CGMLST-EXAMPLE-DATA (next release), BP-AGENT-SESSION-MEMORY-STUDY; from the bp-s16a review: BP-HELPER-OLD-PANEL-PROMPT, BP-AMR-KNOWLEDGE-FILE, BP-INSTRUCTIONS-FILE-KEY.
-- Questions for Eve: none in QUESTIONS.md; the #81 box-5 choice in chat.
+- Merged today: 447c085c, 58a60712 (ledger D-1213 to D-1224), b17d9fa1 (TL-BATCH design), 9dd5d9a8 (BLUEPRINT's Validate uses one mechanism, #81 closed), 3044039f (browser reds), 2bb9e800 (BP-S15a).
+- Running: a full browser run on dev 2bb9e800 (report tmpAI/reports/dev_full_run_2026-12-11b.md).
+- Open for Eve: FOR_EVE/QUESTIONS.md items 154, 155, 156.
+- Next, after the run: BP-S12a, BP-S14 (also moves Validate's data check out of HOME's code), BP-S13, BP-S16b, SESSION-DELETE-ID-LOG, HOME-TYPED-VALUE-KEPT-CHECK, SESSION-GROWTH-LIMITS-CONFIG, TEST-RECIPES-STAY-CHECK; TL-BATCH-CONCAT-BUILD after Eve's item 154. Other open tasks of today: BP-FIELDS-PROPOSE-ONLY-EMPTY, ANON-PERSONAL-COLUMNS, BP-AGENT-SESSION-MEMORY-STUDY, BP-HELPER-OLD-PANEL-PROMPT, BP-AMR-KNOWLEDGE-FILE, BP-INSTRUCTIONS-FILE-KEY.
+- Questions for Eve: FOR_EVE/QUESTIONS.md items 154, 155, 156 (the #81 box-5 choice is closed by D-1222).
 
 ## OPEN STATE 2026-12-11 morning, RESTART (superseded by the block above)
 
