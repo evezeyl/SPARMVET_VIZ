@@ -49,7 +49,7 @@ from test_lab import reading
 from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 
 # @deps
-# provides: Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
+# provides: Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, PersonalValueConflict, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
 # consumes: test_lab.change_tables (the change tables), test_lab.reading (the strict read with the line of every row), polars, hmac, hashlib, secrets, yaml (stdlib/third-party)
 # consumed_by: libs/test_lab/tests/test_anonymiser.py
 #              app/handlers/test_lab_handlers.py (old screen; app/testlab in TL9)
@@ -88,6 +88,16 @@ class CodeCollision(ValueError):
     def __init__(self, first: str, second: str, code: str):
         self.first, self.second, self.code = first, second, code
         super().__init__(f"The ids '{first}' and '{second}' would both get the code '{code}'. Nothing was written. Use another prefix or pattern.")
+
+
+class PersonalValueConflict(ValueError):
+    """Two files give different values of one personal column for one id (several-file run). `id`, `column`, `values` (value -> files) say where.
+    Nothing is written; which value the mapping keeps is the user's decision (not decided yet)."""
+
+    def __init__(self, original_id: str, column: str, values: dict[str, list[str]]):
+        self.id, self.column, self.values = original_id, column, values
+        seen = "; ".join(f"'{v}' in {', '.join(files)}" for v, files in values.items())
+        super().__init__(f"The id '{original_id}' has different values in the personal column '{column}': {seen}. Nothing was written. Correct the files so they agree, or anonymise the files in separate runs.")
 
 
 class FormatRefused(ValueError):
@@ -242,7 +252,7 @@ class Anonymiser:
         self,
         filepaths: list[str | Path],
         id_column: str,
-        personal_columns: list[str] | None = None,
+        personal_columns: list[str] | dict[str, list[str]] | None = None,
         pattern: str = "sequential",
         prefix: str = "ANON",
         out_dir: str | Path | None = None,
@@ -251,7 +261,12 @@ class Anonymiser:
         """Pseudonymise multiple related files with ONE shared ID mapping.
 
         Same original_id always maps to the same anon_id across all files, preserving join validity. Every file is read and checked (a missing id is refused with its
-        file and line) before anything is written.
+        file and line) before anything is written. The original files are never changed; the anonymised files are new files.
+
+        `personal_columns` (D-1202): a list is stripped in every file that has the column; a dict `{file name: [columns]}` says which columns are anonymised in which file
+        (a file not in the dict keeps all its columns; a name that is not a given file, or a column the file lacks, is refused). The mapping keeps the personal columns
+        of EVERY file, merged per id across the files: an id found in one file only has empty cells for the columns of the others; an empty cell counts as no value; the same
+        column in two files with the same value is one column. Different values for one id raise `PersonalValueConflict` before anything is written.
 
         Returns a dict with keys:
           "mapping"        -> pl.DataFrame (combined mapping)
@@ -260,7 +275,9 @@ class Anonymiser:
           "config"         -> dict (audit config; holds no secret)
         """
         filepaths = [Path(p) for p in filepaths]
-        personal_columns = list(personal_columns or [])
+        personal_columns_in = personal_columns
+        per_file = self._personal_per_file(filepaths, personal_columns)
+        personal_columns = list(dict.fromkeys(c for fp in filepaths for c in per_file[fp.name]))
         mapping = self._start(pattern, None, mapping_file)
 
         tables: dict[str, _Table] = {}
@@ -270,17 +287,21 @@ class Anonymiser:
             tables[fp.stem] = table
             all_ids.extend(table.ids)
 
+        if isinstance(personal_columns_in, dict):
+            for fp in filepaths:
+                missing = [c for c in per_file[fp.name] if c not in tables[fp.stem].df.columns]
+                if missing:
+                    raise ValueError(f"{fp.name} has no column {', '.join(repr(c) for c in missing)} that was chosen as personal. Nothing was written.")
+
         self._extend_mapping(all_ids, mapping, pattern, prefix)
 
         results: dict[str, Any] = {}
         anon_col = f"anon_{id_column}"
         for fp in filepaths:
-            anon_df = self._apply_mapping(tables[fp.stem].df, id_column, anon_col, mapping, personal_columns)
+            anon_df = self._apply_mapping(tables[fp.stem].df, id_column, anon_col, mapping, per_file[fp.name])
             results[f"{fp.stem}.tsv"] = anon_df
 
-        # the personal columns of the first file go into the mapping (known limit, see the report of TL8)
-        first = tables[filepaths[0].stem].df
-        mapping_df = self._build_mapping_df(mapping, id_column, first, personal_columns)
+        mapping_df = self._build_merged_mapping_df(mapping, id_column, [(fp.name, tables[fp.stem].df) for fp in filepaths], per_file)
         results["mapping"] = mapping_df
         results["mapping_text"] = self.mapping_file_text(mapping_df)
         results["config"] = {
@@ -478,6 +499,53 @@ class Anonymiser:
         if pattern == "hash":
             return _make_hash_id(original, prefix, self._secret)
         return _make_custom_id(i, pattern)
+
+    @staticmethod
+    def _personal_per_file(filepaths: list[Path], personal_columns: list[str] | dict[str, list[str]] | None) -> dict[str, list[str]]:
+        """The personal columns of each file (by file name): a list applies to every file; a dict is the user's choice per file and is checked."""
+        names = [fp.name for fp in filepaths]
+        if isinstance(personal_columns, dict):
+            unknown = [k for k in personal_columns if k not in names]
+            if unknown:
+                raise ValueError(f"personal_columns names files that were not given: {', '.join(unknown)}. Nothing was written.")
+            return {n: list(dict.fromkeys(personal_columns.get(n, []))) for n in names}
+        return {n: list(dict.fromkeys(personal_columns or [])) for n in names}
+
+    def _build_merged_mapping_df(
+        self,
+        mapping: dict[str, str],
+        id_column: str,
+        tables: list[tuple[str, pl.DataFrame]],
+        per_file: dict[str, list[str]],
+    ) -> pl.DataFrame:
+        """The mapping with the personal columns of every file, merged per id (D-1202). Empty means no value. Two different values for one id and column raise
+        `PersonalValueConflict`. Inside one file the first row of an id counts (as in a single-file run)."""
+        anon_col, orig_col = f"anon_{id_column}", f"original_{id_column}"
+        values: dict[str, dict[str, dict[str, list[str]]]] = {}    # column -> id -> value -> files
+        order: list[str] = []
+        for name, df in tables:
+            for col in per_file[name]:
+                if col not in df.columns:
+                    continue
+                if col not in order:
+                    order.append(col)
+                seen: set[str] = set()
+                for oid, val in zip(df[id_column].to_list(), df[col].to_list()):
+                    if oid in seen:
+                        continue
+                    seen.add(oid)
+                    if val is None or str(val).strip() == "":
+                        continue
+                    values.setdefault(col, {}).setdefault(oid, {}).setdefault(val, []).append(name)
+        for col in order:
+            for oid, by_value in values.get(col, {}).items():
+                if len(by_value) > 1:
+                    raise PersonalValueConflict(oid, col, by_value)
+        orig_ids = list(mapping.keys())
+        data: dict[str, list[Optional[str]]] = {orig_col: orig_ids, anon_col: [mapping[k] for k in orig_ids]}
+        for col in order:
+            data[col] = [next(iter(values.get(col, {}).get(oid, {})), None) for oid in orig_ids]
+        return pl.DataFrame(data, schema={c: pl.String for c in data})
 
     @staticmethod
     def _apply_mapping(
