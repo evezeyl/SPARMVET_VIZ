@@ -109,7 +109,7 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
     path = tmp_path / f"{recipe['id']}.yaml"
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     assert recipe["id"] == f"{RECIPE_ID}_audit" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
-    assert validate_data_analysis_recipe(path) == []
+    assert validate_data_analysis_recipe(path, name_check=None) == []
     _list_the_demo_data(tmp_path, recipe["id"])
     assert validate_data_analysis_recipe_data(path) == []
     clear_data_analysis_recipe_cache()

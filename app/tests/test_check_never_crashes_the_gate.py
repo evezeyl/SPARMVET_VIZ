@@ -33,7 +33,7 @@ def with_on(value):
 @pytest.mark.parametrize("bad", [[{"x": 1}], 7, [["sample_id"]], {"a": 1}, [1, 2]])
 def test_a_join_key_that_is_not_text_is_reported_and_nothing_raises(tmp_path, bad):
     path = write_recipe(tmp_path / "r.yaml", with_on(bad))
-    for problems in (checker_problems(path), validate_data_analysis_recipe(path)):
+    for problems in (checker_problems(path), validate_data_analysis_recipe(path, name_check=None)):
         found = [p for p in problems if p.problem.startswith("[J05]")]
         assert found, f"{bad!r}: the recipe was accepted or reported with no join key problem"
         assert "on" in found[0].problem and "column name" in found[0].problem
@@ -61,7 +61,7 @@ def broken_check(monkeypatch):
 
 def test_a_check_that_raises_rejects_the_recipe_with_a_visible_reason(tmp_path, broken_check):
     path = write_recipe(tmp_path / "r.yaml", two_tables(shared_column=False))
-    for problems in (checker_problems(path), validate_data_analysis_recipe(path), checker_advices(path)):
+    for problems in (checker_problems(path), validate_data_analysis_recipe(path, name_check=None), checker_advices(path)):
         assert len(problems) == 1
         text = str(problems[0])
         assert "r.yaml" in text and "[CHECK]" in text and "RuntimeError: boom on this shape" in text and "not accepted" in text
@@ -70,7 +70,7 @@ def test_a_check_that_raises_rejects_the_recipe_with_a_visible_reason(tmp_path, 
 def test_an_engine_load_that_raises_also_rejects(tmp_path, monkeypatch):
     path = write_recipe(tmp_path / "r.yaml", two_tables(shared_column=False))
     monkeypatch.setattr(validator, "engine_load_problems", lambda p, name_check=None: (_ for _ in ()).throw(ValueError("odd")))
-    problems = validate_data_analysis_recipe(path)
+    problems = validate_data_analysis_recipe(path, name_check=None)
     assert len(problems) == 1 and "[CHECK]" in problems[0].problem and "ValueError: odd" in problems[0].problem
 
 
@@ -112,7 +112,7 @@ def test_a_shape_exception_says_the_check_failed_on_the_shape_of_the_recipe(tmp_
 def test_any_other_exception_says_the_check_could_not_run_and_never_blames_the_recipe(tmp_path, monkeypatch, exc):
     monkeypatch.setattr(validator, "_check_file", lambda path, profile, home_gate=False: (_ for _ in ()).throw(exc))
     path = write_recipe(tmp_path / "r.yaml", two_tables(shared_column=False))
-    for problems in (checker_problems(path), validate_data_analysis_recipe(path), checker_advices(path)):
+    for problems in (checker_problems(path), validate_data_analysis_recipe(path, name_check=None), checker_advices(path)):
         assert len(problems) == 1, "the recipe must still be refused"
         text = problems[0].problem
         assert "the check could not run" in text and type(exc).__name__ in text and str(exc) in text and "not accepted" in text
@@ -127,7 +127,7 @@ def test_the_demo_recipe_with_a_cast_of_a_non_text_column_name_is_rejected_at_th
     raw = load_recipe("testing/recipes/1_test_data_ST22_dummy.yaml")[0]
     raw["data_schemas"]["ResFinder"]["tier1"]["steps"].insert(0, {"action": "polars_cast", "columns": columns, "dtype": "Int32"})
     path = write_recipe(tmp_path / "1_test_data_ST22_dummy.yaml", raw)
-    for problems in (checker_problems(path), validate_data_analysis_recipe(path)):
+    for problems in (checker_problems(path), validate_data_analysis_recipe(path, name_check=None)):
         found = [p for p in problems if p.problem.startswith("[ST10]") and "column name" in (p.tip or "")]
         assert found, [p.problem for p in problems]
         assert not any("[CHECK]" in p.problem for p in problems)

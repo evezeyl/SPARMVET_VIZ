@@ -63,7 +63,7 @@ def test_the_load_gate_and_blueprint_read_one_label(tmp_path):
     recipe["analysis_groups"]["g"]["plots"]["p"]["layers"] = [
         {"name": "geom_point"}, {"name": "geom_smooth", "params": {"formula": "y ~ " + CODE}}]
     path = write_tiny(tmp_path, recipe)
-    problems = [p for p in validate_data_analysis_recipe(path) if "[PS06]" in p.problem]
+    problems = [p for p in validate_data_analysis_recipe(path, name_check=None) if "[PS06]" in p.problem]
     assert problems
     for problem in problems:
         assert "Fix: Suggestion" not in str(problem) and "Tip: Suggestion" not in str(problem)

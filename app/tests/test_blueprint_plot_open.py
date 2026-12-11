@@ -260,11 +260,11 @@ def save(blueprint, recipe_path, plot_id, edit):
 
 
 def test_saving_a_plot_without_a_change_keeps_every_value_and_the_checker_accepts_the_recipe(blueprint, scratch_demo):
-    assert validate_data_analysis_recipe(scratch_demo) == []
+    assert validate_data_analysis_recipe(scratch_demo, name_check=None) == []
     file, before, after = save(blueprint, scratch_demo, "mlst_bar", lambda stack: stack)
 
     assert yaml.safe_load(after) == yaml.safe_load(before)
-    assert validate_data_analysis_recipe(scratch_demo) == []
+    assert validate_data_analysis_recipe(scratch_demo, name_check=None) == []
 
 
 def test_a_changed_layer_value_is_the_only_change_of_the_plot_file(blueprint, scratch_demo):
@@ -281,7 +281,7 @@ def test_a_changed_layer_value_is_the_only_change_of_the_plot_file(blueprint, sc
     assert changed == original                                  # nothing else moved, nothing was lost
     # the save writes the keys in the order of the specification (mapping before layers), not the order of the old file: the values are equal
     assert "spec" not in yaml.safe_load(after)                  # the whole entry, not a spec
-    assert validate_data_analysis_recipe(scratch_demo) == []
+    assert validate_data_analysis_recipe(scratch_demo, name_check=None) == []
 
 
 def test_a_changed_mapping_value_is_saved_through_the_form_and_is_the_only_change(blueprint, scratch_demo):
@@ -300,4 +300,4 @@ def test_a_changed_mapping_value_is_saved_through_the_form_and_is_the_only_chang
     assert after["mapping"] == {"x": "year", "fill": "country"} and before["mapping"]["x"] == "sequence_type"
     after["mapping"] = before["mapping"]
     assert after == before
-    assert validate_data_analysis_recipe(scratch_demo) == []
+    assert validate_data_analysis_recipe(scratch_demo, name_check=None) == []

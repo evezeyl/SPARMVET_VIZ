@@ -221,12 +221,12 @@ def _gate_recipe(tmp_path: Path, *, plot_schema: bool) -> Path:
 
 
 def test_home_refuses_a_tier2_on_a_schema_that_is_only_an_ingredient(tmp_path):
-    problems = validate_data_analysis_recipe(_gate_recipe(tmp_path, plot_schema=False))
+    problems = validate_data_analysis_recipe(_gate_recipe(tmp_path, plot_schema=False), name_check=None)
     assert any("[S07]" in str(p) for p in problems), [str(p) for p in problems]
 
 
 def test_home_accepts_a_tier2_on_a_schema_that_a_plot_reads(tmp_path):
-    problems = validate_data_analysis_recipe(_gate_recipe(tmp_path, plot_schema=True))
+    problems = validate_data_analysis_recipe(_gate_recipe(tmp_path, plot_schema=True), name_check=None)
     assert not any("[S07]" in str(p) for p in problems), [str(p) for p in problems]
 
 
@@ -238,5 +238,5 @@ def test_home_refuses_a_join_tier2_that_no_plot_reads(tmp_path):
     join["tier2"] = {"steps": [KEEP_A]}
     recipe = minimal_recipe("gate_join", schemas={"T": schema}, joins={"C": join},
                             plots={"p_t": minimal_plot("T", {"x": "group"})})
-    problems = validate_data_analysis_recipe(write_recipe(tmp_path / "gate_join.yaml", recipe))
+    problems = validate_data_analysis_recipe(write_recipe(tmp_path / "gate_join.yaml", recipe), name_check=None)
     assert any("[J14]" in str(p) for p in problems), [str(p) for p in problems]
