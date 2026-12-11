@@ -627,7 +627,7 @@ What this design cannot show: whether the screen is easy to use (TL-W and after 
 
 ## 17. Stack batches: combine the results of several batch runs (DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1226 to D-1248; rewritten 2026-12-11 after item 154)
 
-**The rule (D-1227): the tool stays simple.** It concatenates the files of the batches, adds a column that names the batch, and checks the repeated ids so that the user can choose. Nothing more. Everything below carries its D-number; a point marked **TO CONFIRM** is a coordinator's proposal that Eve has not yet confirmed. What the decisions dropped (free notes, initials, ticked columns, stacking by name, metadata check, "latest batch" suggestion, the list of decisions with undo, dropping a run prefix from file names, look-up tables) is not in the tool and is not described here.
+**The rule (D-1227): the tool stays simple.** It concatenates the files of the batches, adds a column that names the batch, and checks the repeated ids so that the user can choose. Nothing more. Everything below carries its D-number; a point marked **TO CONFIRM** is a coordinator's proposal that Eve has not yet confirmed.
 
 ### 17.1 What the tool does, in six sentences
 
@@ -637,10 +637,10 @@ The user gives the files of several batch runs of the same pipeline, one folder 
 
 ### 17.2 Inputs
 
-- **How the files are given (D-1223).** One folder per batch; the user selects all its files in the browser's file dialog (one box per batch, `ui.input_file(multiple=True)`). No folder input and no zip (Shiny has none; a zip would need unpacking on the server). Excel files are refused: "Excel files are not read here. Convert them to tab-separated text first. Nothing was changed." (D-1223). Reading and encoding: section 4.
-- **The batch name (D-1229).** It comes from the name of the batch's folder, at most 40 characters, unique, no tab or line break. The browser upload does not give the folder name; where the app cannot read it, the name box is pre-filled from what the file names of the batch share and the user corrects it (coordinator's note of D-1229, **TO CONFIRM with Eve** as written in the ledger line).
-- **Output types (D-1230, D-1223).** A type is the exact same file name in every batch. The tool proposes the type of each file and the user confirms it in a grid (row per batch, column per type; the file name is shown in each cell). When the names do not match across batches the tool warns, so that the files can be corrected and the run tried again; no part of a name (such as a run prefix) is dropped. A file that matches no type is "not used".
-- **A batch without a file for a type (D-1218).** Allowed with the user's tick and a warning; an empty cell without the tick stops the run.
+- **How the files are given (D-1223).** One folder per batch; the user selects all its files in the browser's file dialog (PROPOSAL, no decision covers the form: one `ui.input_file(multiple=True)` box per batch; no folder input and no zip, Shiny has none). Excel files are refused: "Excel files are not read here. Convert them to tab-separated text first. Nothing was changed." (D-1223). Reading and encoding: section 4.
+- **The batch name (D-1229).** It comes from the name of the batch's folder, at most 40 characters (D-1229); PROPOSAL (no decision covers it): unique, no tab or line break. The browser upload does not give the folder name; where the app cannot read it, the name box is pre-filled from what the file names of the batch share and the user corrects it (coordinator's note of D-1229, **TO CONFIRM with Eve** as written in the ledger line).
+- **Output types (D-1230, D-1223).** A type is the exact same file name in every batch. The tool proposes the type of each file and the user confirms it (D-1223) in a grid (PROPOSAL: row per batch, column per type, file name in each cell). When the names do not match across batches the tool warns, so that the files can be corrected and the run tried again; no part of a name (such as a run prefix) is dropped. A file that matches no type is "not used".
+- **A batch without a file for a type (D-1218).** Allowed with the user's tick and a warning (D-1218); PROPOSAL: an empty cell without the tick stops the run.
 - **The id column (D-1231).** The user chooses the common id column (the same name in every batch). No look-up tables in this tool: files without an id column are named as "not processed automatically" and are not stacked. Look-up tables do not come from pipeline results and hold no observations. This goes into `current_limits.md`.
 - **Metadata (D-1219, D-1236).** A metadata file per batch may be stacked, as an option, with the same choices; the tool does not check it as HOME does. The user's own metadata is checked on its own: a guideline in the documentation, not a function of the tool.
 
@@ -655,7 +655,7 @@ For each output type, nothing is written when any of these fails; every problem 
 5. **The batch column (D-1216).** Added, on by default, named `batch`; if a file already has a column of that name the tool stops.
 6. **The output format (D-1235).** A tab-separated text file with no column types; it keeps the format of the input files (nothing is reformatted).
 
-A header name twice, a row of another width and an empty file are refused with file and line (the ordinary read problems of section 4).
+A header name twice, a row of another width or an empty file is refused with file and line (section 4).
 
 ### 17.4 Repeated ids
 
@@ -667,24 +667,24 @@ A header name twice, a row of another width and an empty file are refused with f
 ### 17.5 The choice
 
 - For each repeated id the user sees its rows in each batch with the batch information, so that the user can find out which batch to keep (D-1241). **Nothing is preselected and there is no "latest batch" suggestion (D-1241).**
-- **One button "keep batch X for every repeated id" (D-1242)**, clicked by the user; it is kept although its use may be rare. It applies to the ids that are in batch X; the others stay open.
+- **One button "keep batch X for every repeated id" (D-1242)**, clicked by the user; it is kept although its use may be rare. PROPOSAL: it fills only the ids that are in batch X; the others stay open.
 - There is no list of decisions with undo: the user changes a choice before writing (D-1243).
 - **The combined files can be written only when every repeated id has a choice (D-1240).**
 - **Summary before writing (D-1244):** per file, the rows dropped and the ids left with no rows. The same summary is written in the log of the run.
 
 ### 17.6 What is written (PROVISIONAL form; content decided as marked)
 
-One folder, downloaded as one zip.
+One folder (PROPOSAL: downloaded as one zip).
 
 | File | Content | Decision |
 |---|---|---|
 | `<type>.tsv` per output type | the combined file in the format of the inputs, batches in the order given, rows in the order of their file, without the rows not kept; the `batch` column | D-1235, D-1216 |
 | `<type>_rows_not_kept.tsv` per output type | the rows not kept, with the batch column; the log names it | D-1245 |
-| `batch_log.txt` | the record of the choices (id, batch kept), the summary of 17.5 per file, the ids left with no rows, the warnings (empty rows, missing files with their tick), the names of the rows-not-kept files | D-1244, D-1246 |
+| `batch_log.txt` (PROPOSAL: the single file and its name) | the record of the choices (id, batch kept), the summary of 17.5 per file, the ids left with no rows, the warnings (empty rows, missing files with their tick), the names of the rows-not-kept files | D-1244, D-1246 |
 
 **TO CONFIRM (D-1246):** one log file per run holds the choices, the summaries and the ids left with no rows; the rows not kept stay the separate data file of D-1245. This is the coordinator's proposal, not yet Eve's answer.
 
-The record of the choices can be given back at a later run, so that one recipe can be used on many more records (D-1220); an earlier choice is offered only for an id whose batches and files are unchanged and applies only after the user's click.
+The record of the choices can be given back at a later run, so that one recipe can be used on many more records (D-1220). PROPOSAL: an earlier choice is offered only for an id whose batches and files are unchanged, and applies only after the user's click.
 
 ### 17.7 The headless functions (D-1248)
 
@@ -701,7 +701,7 @@ The functions also work without the screen, for scripts and tests: a module `tes
 | missing file | an empty cell without the tick stops; with the tick, a warning (D-1218) | the type shrinks silently |
 | empty rows | empty rows are removed with a warning; at the end of a file without one (D-1237) | an empty row stays or is removed silently |
 | repeated ids | an id in two or more batches is repeated; an id repeated inside one batch (a long table) is not (D-1238); look-alikes are listed and never merged (D-1239) | a long table is taken for a repeat, or ids are folded |
-| the choice | nothing preselected, no keep-all; "keep batch X for every repeated id" fills only ids that are in batch X (D-1215, D-1241, D-1242); no write while an id is open (D-1240); one choice for all types (D-1214) | a default batch is chosen, or a sample is made of two batches |
+| the choice | nothing preselected, no keep-all; "keep batch X for every repeated id" fills only ids that are in batch X (D-1215, D-1241, D-1242; the fill rule PROPOSAL); no write while an id is open (D-1240); one choice for all types (D-1214) | a default batch is chosen, or a sample is made of two batches |
 | batch column | a collision with an existing `batch` column stops (D-1216) | a column is overwritten |
 | summary and files | the summary per file (rows dropped, ids with no rows) is shown and in the log; the rows not kept are in their own file (D-1244, D-1245) | a dropped row is not recoverable |
 | record | the log holds every choice (D-1246) and gives the same files when applied to the originals; reuse only for unchanged ids (D-1220) | the record is not enough to recompute |
@@ -725,4 +725,4 @@ The entry "Stack batches" of the top bar comes **after the cleaning tool ("Prepa
 
 ### 17.11 What this section cannot show
 
-How many repeated ids a real run has (so whether the one button of D-1242 covers the usual case), whether the screen is easy to use (TB-W, after TB3), and what the pipeline's real output types look like (one file per type, same names in every batch, is assumed from D-1230, not from a real run).
+How many repeated ids a real run has, whether the screen is easy to use (TB-W, after TB3), and the real output types of the pipeline (same names in every batch is assumed from D-1230).
