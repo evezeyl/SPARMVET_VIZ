@@ -212,7 +212,7 @@ def validate_advice_entries(advice_problems: list[dict]) -> list[tuple[str, str]
 
 
 def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", home_gate: bool = False, *,
-                                  name_check: Optional[NameCheck] = None) -> list[DataAnalysisRecipeProblem]:
+                                  name_check: Optional[NameCheck]) -> list[DataAnalysisRecipeProblem]:
     """Return all problems of the data analysis recipe at path (empty list when it is valid).
 
     First the strict checker of recipe format 1 (`check_recipe`: form, keys, steps against the action registry, plot
@@ -220,7 +220,8 @@ def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", 
     load (`engine_load_problems`), which finds what only loading shows.
 
     `home_gate=True` adds the rules of HOME's gate only (S11, D-0773); `Bootloader._gate_one` is the one caller that sets it.
-    `name_check` is HOME's rule of the length of the stored names (`engine_load_problems`)."""
+    `name_check` is HOME's rule of the length of the stored names (`engine_load_problems`). It is required: a caller that wants no judgement of
+    the names passes `name_check=None`, written at the call (D-1117, D-1120)."""
     path = Path(path)
     if not path.is_file():
         return [DataAnalysisRecipeProblem(path.name, "file", f"data analysis recipe file not found: {path}")]
@@ -230,14 +231,14 @@ def validate_data_analysis_recipe(path: Union[str, Path], profile: str = "run", 
         return [_check_failed_problem(path, exc)]
 
 
-def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameCheck] = None) -> list[DataAnalysisRecipeProblem]:
+def engine_load_problems(path: Union[str, Path], *, name_check: Optional[NameCheck]) -> list[DataAnalysisRecipeProblem]:
     """What only the engine's own load shows: a missing include, a step list the engine cannot resolve, an id that
     differs from the file name, and, when `name_check` is given, a name too long for the path budget. The second half of
     `validate_data_analysis_recipe`; it never ends the program.
 
     `name_check` is HOME's rule of the stored names (`app.modules.name_budget.name_problem`, D-1117): it needs the file names HOME stores its
-    tables under, which `app/shared` may not import (`test_import_boundary.py`, rule 2), so HOME's callers hand it in. Without it the verdict
-    does not judge the length of the names: HOME's gate, the bundle import and BLUEPRINT's Validate pass it (`app/tests/test_gate_equality.py`)."""
+    tables under, which `app/shared` may not import (`test_import_boundary.py`, rule 2), so HOME's callers hand it in. It is a required keyword, so no caller
+    skips the rule by forgetting it; `name_check=None` is a decision, written at the call (`app/tests/test_gate_equality.py`)."""
     path = Path(path)
     name = path.name
     if not path.is_file():

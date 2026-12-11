@@ -24,7 +24,7 @@ def problems(tmp_path, layers=None, mapping=None):
         spec_of(recipe)["layers"] = layers
     if mapping is not None:
         spec_of(recipe)["mapping"] = mapping
-    return validate_data_analysis_recipe(write_tiny(tmp_path, recipe))
+    return validate_data_analysis_recipe(write_tiny(tmp_path, recipe), name_check=None)
 
 
 @pytest.mark.parametrize("layer", [

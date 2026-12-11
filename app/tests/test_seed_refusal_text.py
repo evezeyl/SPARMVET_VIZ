@@ -84,7 +84,7 @@ def test_a_recipe_that_writes_it_is_rejected_by_the_gate_with_the_problem_and_th
     recipe = tiny_recipe()
     recipe["analysis_groups"]["g"]["plots"]["p"]["layers"] = [
         {"name": "geom_bar", "params": {}}, {"name": "geom_point", "params": {"position": "jitter", "random_state": None}}]
-    problems = [str(p) for p in validate_data_analysis_recipe(write_tiny(tmp_path, recipe))]
+    problems = [str(p) for p in validate_data_analysis_recipe(write_tiny(tmp_path, recipe), name_check=None)]
     seed_problems = [p for p in problems if "a seed is a number" in p]
     assert len(seed_problems) == 1 and "write random_state: 0" in seed_problems[0], problems
     home_says = rejected_recipe_text("m", {"problems": problems, "contact": "the maker"})

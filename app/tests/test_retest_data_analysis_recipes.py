@@ -72,7 +72,7 @@ def test_the_retest_recipes_are_the_ones_the_procedure_names():
 
 @pytest.mark.parametrize("data_analysis_recipe", RETEST_RECIPES)
 def test_every_retest_data_analysis_recipe_is_a_valid_data_analysis_recipe(data_analysis_recipe):
-    assert validate_data_analysis_recipe(DATA_ANALYSIS_RECIPES / f"{data_analysis_recipe}.yaml") == []
+    assert validate_data_analysis_recipe(DATA_ANALYSIS_RECIPES / f"{data_analysis_recipe}.yaml", name_check=None) == []
 
 
 # -- retest_tier2 ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ def test_rt04_edit_changes_the_tier2_step_only(tmp_path):
 
 def test_rt05_edit_moves_the_step_to_tier1(tmp_path):
     copy = edited_copy(tmp_path, "retest_tier2", walkthrough.with_step_moved_to_tier1)
-    assert validate_data_analysis_recipe(copy / "retest_tier2.yaml") == []
+    assert validate_data_analysis_recipe(copy / "retest_tier2.yaml", name_check=None) == []
     first, second, stored = _result(copy, tmp_path)
     assert first.height == 8, "the step runs in tier 1 now"
     assert second.height == 8
