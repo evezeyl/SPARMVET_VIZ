@@ -58,19 +58,7 @@ The TEST_LAB design now lives at `.claude/design/studies/testlab_2026-12/round4/
 
 Items 105 to 113 are answered (2026-12-10, D-1156 to D-1165; see the answered index). Items 91 to 96 are asked again after the review of TEST_LAB's purpose (D-1147).
 
-### 152. Anonymising several files: two files give different personal values for the same id (asked 2026-12-11)
-
-**What it is about.** D-1202 (merged 05e7d1be): the personal columns are merged per id across files. When two files give different values for the same id (for example a name written differently), what should the app do? Values are compared as written ("Ann" and "Ann " differ; the app does not clean).
-
-| Option | Pro | Con |
-|---|---|---|
-| (a) Refuse before anything is written, naming the id, the column, the values and their files (as built now) | Nothing silent; nothing half written | The user must fix the files first |
-| (b) The first file wins, with a notice | Always finishes | The app chooses for the user |
-| (c) The user picks the value per id on the TEST_LAB screen | The user decides, with the values in front of them | The screen is not built yet |
-| (d) Keep both values as two columns | No value lost | Changes the shape of the output; later steps must handle two columns |
-
-**Recommendation: (a) now, (c) when the TEST_LAB screen for this is built** (the app never chooses for the user).
-**Waits for:** your choice; task ANON-PERSONAL-COLUMNS (conflict rule). Report: `tmpAI/reports/anon_columns_builder.md`.
+Item 152 is answered (D-1212; see the answered index).
 
 ## 7. Other (records, documents, process)
 
@@ -95,6 +83,7 @@ Items 149 and 150 are answered (D-1209, D-1210; see the answered index).
 
 **Recommendation: B** (one mechanism; BLUEPRINT is active again, D-1166).
 **Waits for:** your choice; box 5 of #81 and task ISSUE-81-AUDITS-RECIPE-CHECK. Report: `tmpAI/reports/issue81_review.md`.
+Eve (2026-12-11): leans to B, one mechanism; BLUEPRINT may use app/shared and libs/utils (D-1136, D-1137); a scout compares the coherence script with the shared checker (tmpAI/reports/coherence_vs_checker_scout.md) before the options are final.
 
 ## Deferred after 2 - DEMO
 
@@ -116,6 +105,7 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 
 One line per answer, newest first. Her words are in git and in the ledger.
 
+- 152: anonymising several files, two files with different personal values for one id: refuse before anything is written and name the id, column, values and files (as built); later the user picks the value per id on the TEST_LAB screen: D-1212.
 - 150: the institute repository's issues #4, #5, #6 are closed as deprecated (closed as not planned, with a comment pointing to the fork; done 2026-12-11): D-1210.
 - 149: GitHub issue #81 stays open until the scheduled audits run the recipe check and its "Done when" boxes are met; then it is closed: D-1209.
 
@@ -246,6 +236,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 2026-12-11 (scribe): new item 151 (section 7 Other, issue #81 last box) and item 152 (section 6 TEST_LAB, anonymise: conflicting personal values). Open: 151, 152 (2).
 2026-12-11 (scribe, items 149 and 150 answered as D-1209 and D-1210; open blocks removed from section 7). Open: none (0). Ledger total 1210 (EVE 1187, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
+2026-12-11 (scribe, item 152 answered as D-1212; item 151 gets Eve's lean to B, still open). Open: 151 (1). Ledger total 1212 (EVE 1189, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-11 (scribe, consolidation group 3, issue review): new items 149 and 150 in section 7 Other (GitHub issue #81 of the fork; institute issues #4, #5, #6). Index lines added for 137 to 142; double ledger numbers completed (items 7, 18, 19, 84, 85). Open: 149, 150 (2).
 2026-12-11 (scribe, answers to items 143, 146, 147 recorded as D-1201 to D-1203; item 144 rewritten): open 144, 148 (2).
 2026-12-11 (scribe, items 144 and 148 answered as D-1205 and D-1204; removed from sections 5 and 6). Open: none (0).
