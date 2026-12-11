@@ -26,6 +26,12 @@ def _pick_a_value(page: Page) -> str:
     return value
 
 
+def _notices_gone(page: Page) -> None:
+    """Wait until no notification is on the screen. D-1058: the harness continues the session of the template that an earlier test left, and its notice ("The data of this session is
+    loaded: ...", several lines) lies over the "Table to view" radios for a few seconds: a forced click on a radio then lands on the notice and changes nothing."""
+    page.wait_for_function("() => document.querySelectorAll('.shiny-notification').length === 0", timeout=30_000)
+
+
 def _form_state(page: Page) -> dict:
     return page.evaluate("""() => ({col: document.getElementById('fb_col').value,
         first: document.querySelector('#fb_col option').value,
@@ -60,6 +66,7 @@ def test_the_form_is_kept_when_there_were_no_filters_to_clear(page: Page, shiny_
     """Nothing to remove: a change of the view that leaves the columns as they are keeps what the user is choosing (the rule of
     test_filter_form_survives_rerender.py is not changed by HOME-WALK C)."""
     _fresh(page, shiny_app.url)
+    _notices_gone(page)
     _open_filters_panel(page)
     _choose_column_firmly(page, "sample_id")
     _choose_operator(page, "in")
@@ -71,6 +78,7 @@ def test_the_form_is_kept_when_there_were_no_filters_to_clear(page: Page, shiny_
 
 def test_the_form_is_cleared_when_the_viewed_table_changes(page: Page, shiny_app: ShinyAppProc):
     _fresh(page, shiny_app.url)
+    _notices_gone(page)
     _open_filters_panel(page)
     _choose_column_firmly(page, "sample_id")
     _choose_operator(page, "in")

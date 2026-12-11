@@ -345,6 +345,7 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
 def test_the_notice_recorder_sees_a_whole_notification_and_a_replaced_text(page: Page):
     """Control of `_RECORD_NOTICES`: a recorder that sees nothing would make every "no notice" assertion pass. Both ways Shiny shows a notice are recorded, once each."""
     page.set_content("<body></body>")
+    page.evaluate("() => { delete window.__seenNotices; }")      # the page is shared by the tests of the module: an earlier test left a recorder on the document that set_content replaced
     page.evaluate(_RECORD_NOTICES)
     step = lambda js: (page.evaluate(js), page.wait_for_timeout(150))      # noqa: E731 - Shiny does each of these in a task of its own
     step("""() => { const w = document.createElement('div'); w.id = 'whole'; w.className = 'shiny-notification';
