@@ -46,7 +46,7 @@ import polars as pl
 import yaml
 
 from test_lab import reading
-from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes
+from test_lab.change_tables import CHANGE_COLUMNS, ID_CHANGE_COLUMNS, change_row, id_change_row, tsv_bytes, tsv_line
 
 # @deps
 # provides: Anonymiser class (anonymise, anonymise_batch, restore_ids, mapping_file_text), read_mapping_file, MissingId, CodeCollision, FormatRefused, MappingRefused, PSEUDONYMISATION_WORDS, MAPPING_FILE_WORDS
@@ -70,6 +70,7 @@ _SECRET_KEY = "pseudonymisation_secret"
 _HASH_LEN = 12
 RULE_RESTORED = "code replaced by the real id"
 RULE_TYPED = "id typed by the user"
+RULE_HEADER = "code column name written as the id column name"
 NOT_IN_MAPPING = "This code is not in the mapping: leave it or type the id."
 
 
@@ -349,6 +350,18 @@ class Anonymiser:
             codes = table.ids
             heads[fp.name] = anon_col
             col_number = str(list(table.df.columns).index(anon_col) + 1)
+            copy_line, at = {table.read.header_line: 1}, 2
+            for line, row in zip(table.lines, table.df.rows()):
+                copy_line[line] = at
+                at += 1 + sum(tsv_line([c]).count("\n") + tsv_line([c]).count("\r") for c in row)
+            file_changes: list[tuple[int, list[str]]] = []
+            for c in table.changes:
+                if c.column is None:
+                    file_changes.append((c.line, change_row(fp.name, c.line, "", "", "", c.before, "", c.rule, "automatic", "")))
+                else:
+                    number = _column_number(table.read, c)
+                    file_changes.append((c.line, change_row(fp.name, c.line, str(copy_line.get(c.line, "")), str(number), c.column, c.before, c.after, c.rule, "automatic", "")))
+            file_changes.append((table.read.header_line, change_row(fp.name, table.read.header_line, "1", col_number, anon_col, anon_col, id_column, RULE_HEADER, "user", "")))
             real: list[str] = []
             for code, line in zip(codes, table.lines):
                 if code in back:
@@ -364,8 +377,10 @@ class Anonymiser:
                 if new != code:
                     rule = RULE_RESTORED if code in back else RULE_TYPED
                     # the user asked for the restore, so `by` is "user" (an act of the user, as in the assistant); a restore has no decision number
-                    changes.append(change_row(fp.name, line, str(line), col_number, anon_col, code, new, rule, "user", ""))
+                    file_changes.append((line, change_row(fp.name, line, str(copy_line[line]), col_number, anon_col, code, new, rule, "user", "")))
                     id_changes.setdefault((fp.name, code), []).append(line)
+            # one file's rows in the order of its lines (the order the independent applier reads them); a stable sort keeps the order inside a line
+            changes.extend(row for _, row in sorted(file_changes, key=lambda x: x[0]))
             df = table.df.with_columns(pl.Series(anon_col, real, dtype=pl.String)).rename({anon_col: id_column})
             name = fp.stem[len("anonymised_"):] if fp.stem.startswith("anonymised_") else fp.stem
             frames[f"restored_{name}.tsv"] = df
@@ -413,7 +428,7 @@ class Anonymiser:
 
     @staticmethod
     def _read_table(filepath: Path, id_column: str, *, restoring: bool = False) -> "_Table":
-        """Read a prepared copy strictly (UTF-8) with the line of every row; trim the ids; refuse a missing id with its file and line."""
+        """Read a prepared copy strictly (UTF-8) through `test_lab.reading` (trim, empty rows) with the line of every row; refuse a missing id with its file and line."""
         sep = "\t" if filepath.suffix.lower() in (".tsv", ".txt") else ","
         read = reading.read_text(filepath, "utf-8", sep)
         if id_column not in read.headers:
@@ -423,17 +438,16 @@ class Anonymiser:
         if read.width_problems:
             line, width = read.width_problems[0]
             raise ValueError(f"{filepath.name}, line {line}: the line has {width} cells, the header has {len(read.headers)}. Nothing was written.")
-        # a line whose every cell is empty is an empty row (TEST_LAB's automatic tier removes it); it is not an id that is missing
-        kept = [(row, line) for row, line in zip(read.rows, read.lines) if any(cell.strip() != "" for cell in row)]
-        rows, lines = [r for r, _ in kept], [n for _, n in kept]
+        # the ONE reader (TL4): every cell trimmed, an empty row removed, each with its change (the restore writes them to changes.tsv)
+        auto = reading.automatic(read)
+        rows, lines = [list(r) for r in auto.rows], list(auto.lines)
         cols = {h: [row[i] for row in rows] for i, h in enumerate(read.headers)}
         df = pl.DataFrame(cols, schema={h: pl.String for h in read.headers})
-        trimmed = df[id_column].str.strip_chars()
-        for value, line in zip(trimmed.to_list(), lines):
+        ids = df[id_column].to_list()
+        for value, line in zip(ids, lines):
             if value == "":
                 raise MissingId(filepath.name, line, id_column)
-        df = df.with_columns(trimmed.alias(id_column))
-        return _Table(df, trimmed.to_list(), lines)
+        return _Table(df, ids, lines, auto.changes, read)
 
     def _extend_mapping(self, ids: list[str], mapping: dict[str, str], pattern: str, prefix: str) -> dict[str, str]:
         """Add the ids not yet in the mapping, in the SORTED order of the distinct new ids, then check that no two ids share a code."""
@@ -524,11 +538,22 @@ class Anonymiser:
         )
 
 
+def _column_number(read: Any, change: Any) -> int:
+    """The 1-based column of a reader change: the header's index, or (a repeated header) the first column whose original cell equals `before`."""
+    row = read.rows[read.lines.index(change.line)]
+    for i, h in enumerate(read.headers):
+        if h == change.column and i < len(row) and row[i] == change.before:
+            return i + 1
+    return list(read.headers).index(change.column) + 1
+
+
 @dataclass(frozen=True)
 class _Table:
     df: pl.DataFrame
     ids: list[str]
     lines: list[int] = field(default_factory=list)
+    changes: tuple = ()
+    read: Any = None
 
 
 def read_mapping_file(path: str | Path) -> tuple[pl.DataFrame, Optional[str]]:

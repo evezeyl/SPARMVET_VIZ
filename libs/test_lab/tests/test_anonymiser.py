@@ -502,7 +502,9 @@ class TestPutTheRealIdsBack:
     def test_change_tables(self, tmp_path):
         out = self._make(tmp_path)
         r = Anonymiser().restore_ids([out / "anonymised_amr.tsv"], out / "mapping_sample_id.tsv", out_dir=tmp_path / "back")
-        ch = [dict(zip(CHANGE_COLUMNS, row)) for row in r.changes]
+        all_ch = [dict(zip(CHANGE_COLUMNS, row)) for row in r.changes]
+        assert all_ch[0]["line"] == "1" and all_ch[0]["rule"] == "code column name written as the id column name" and all_ch[0]["by"] == "user"
+        ch = all_ch[1:]
         assert len(ch) == 3 and ch[0]["line"] == "2" and ch[0]["file"] == "anonymised_amr.tsv"
         assert ch[0]["column_number"] == "1" and ch[0]["column"] == "anon_sample_id" and ch[0]["line_in_copy"] == "2"
         assert ch[0]["by"] == "user" and ch[0]["decision"] == "" and ch[0]["rule"] == "code replaced by the real id"
@@ -521,14 +523,14 @@ class TestPutTheRealIdsBack:
         assert [(i.code, i.lines, i.decision) for i in r.items] == [("ANON_ZZZ", (2,), None)]
         assert r.items[0].message == "This code is not in the mapping: leave it or type the id."
         assert r.frames["restored_other.tsv"]["sample_id"].to_list() == ["ANON_ZZZ"]
-        assert r.changes == ()
+        assert [row[CHANGE_COLUMNS.index("rule")] for row in r.changes] == ["code column name written as the id column name"]   # only the header rename: the code stays
 
     def test_typed_id_replaces_an_unmapped_code_and_is_recorded(self, tmp_path):
         out = self._make(tmp_path)
         extra = _write(tmp_path / "anonymised_other.tsv", ["anon_sample_id", "v"], [["ANON_ZZZ", "1"]])
         r = Anonymiser().restore_ids([extra], out / "mapping_sample_id.tsv", typed={"ANON_ZZZ": "S9"})
         assert r.frames["restored_other.tsv"]["sample_id"].to_list() == ["S9"]
-        assert r.changes[0][CHANGE_COLUMNS.index("rule")] == "id typed by the user"
+        assert r.changes[-1][CHANGE_COLUMNS.index("rule")] == "id typed by the user"
         assert r.items[0].decision == "S9"
 
     def test_file_not_made_with_this_mapping_is_refused(self, tmp_path):
