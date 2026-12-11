@@ -812,7 +812,7 @@ def session_cases(b: Builder, root: Path) -> None:
             continue
         found: Set[str] = set()
 
-        def walk(x):
+        def walk(x, found=found):
             if isinstance(x, dict):
                 for k, v in x.items():
                     if k in SESSION_NAME_KEYS:
