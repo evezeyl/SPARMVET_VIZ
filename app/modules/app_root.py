@@ -1,5 +1,5 @@
 # @deps
-# provides: constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
+# provides: function:blueprint_folder_inside_home, constant:APP_ROOT_NAME, constant:FOLDERS, function:app_root, function:app_folder, function:build_app_root, class:AppRootError, class:AppRootReport
 # consumes: app/modules/session_data.py (SESSIONS_README_TEXT: the README of `sessions`)
 # consumed_by: app/src/bootloader.py, app/modules/session_manager.py, app/modules/id_check_run.py, app/modules/audit_trial.py, app/tests/test_app_root.py
 # doc: .claude/design/session_register.md#5b, .claude/knowledge/decision_ledger.md (D-0720, D-0731, D-0739, D-1034)
@@ -82,6 +82,22 @@ def app_folder(user_data, key: str) -> Path:
     if key not in FOLDERS:
         raise KeyError(f"'{key}' is not a folder of the app folder; the known ones are {sorted(FOLDERS)}.")
     return app_root(user_data) / FOLDERS[key]
+
+
+BLUEPRINT_FOLDER_KEY = "blueprint_drafts"   # the BLUEPRINT folder inside the app folder (not a deployment setting; BP-S12c, D-1144)
+
+
+def blueprint_folder_inside_home(user_data, recipes_folder) -> str:
+    """The plain sentence when the BLUEPRINT folder is inside (or is) the folder HOME reads recipes from, else "" (D-1144; words PROVISIONAL).
+
+    Paths are resolved first, so a link or a `..` cannot hide it. A path only: nothing is made.
+    """
+    blueprint = app_folder(user_data, BLUEPRINT_FOLDER_KEY).resolve()
+    home = Path(recipes_folder).resolve()
+    if blueprint == home or home in blueprint.parents:
+        return (f"The BLUEPRINT folder {blueprint} is inside HOME's recipe folder {home}. "
+                "Move one of them (locations.user_data or locations.data_analysis_recipes in the deployment file); nothing was started.")
+    return ""
 
 
 def _ensure_folder(path: Path, label: str, report: AppRootReport) -> None:
