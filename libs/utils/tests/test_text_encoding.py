@@ -230,7 +230,7 @@ def _source_files():
     for folder in ("libs", "app", "assets", "scripts"):
         for path in (root / folder).rglob("*.py"):
             parts = path.relative_to(root).parts
-            if "tests" in parts or path.name.startswith("test_") or ".venv" in parts or "node_modules" in parts:
+            if "tests" in parts or path.name.startswith("test_") or ".venv" in parts or "node_modules" in parts or "build" in parts:      # build/: the copy that packaging tests make
                 continue
             yield path
 
