@@ -1,8 +1,9 @@
 # engine: python-plotnine (builds a pandas table for the help grid of the interface; no plot is drawn and plotnine is not used here, so pandas has no plot engine to belong to in this file; not decided)
 # Clean package imports via editable install (ADR-016). sys.path hacks are PROHIBITED.
 # @deps
-# provides: module:help_registry_ui, module:help_registry_server
+# provides: module:help_registry_ui, module:help_registry_server, function:registry_rows
 # consumes: libs/transformer/src/transformer/actions/base.py (AVAILABLE_WRANGLING_ACTIONS)
+# consumes: libs/transformer/src/transformer/actions/texts.py (engine_help_of_action), libs/viz_factory/src/viz_factory/summaries.py (engine_help_of_component)
 # consumes: app/shared/catalogues.py (action_schemas, component_schemas: the form schemas of the registries, D-1137)
 # consumed_by: nothing (not wired into the running app, F-20)
 # doc: .claude/rules/rules_data_engine.md
@@ -42,65 +43,50 @@ def help_registry_ui():
     )
 
 
+def _one_line(text: str, limit: int = 0) -> str:
+    """The text on one line (the words of the help grid), cut to `limit` characters when it is given."""
+    line = " ".join(part.strip() for part in text.split("\n") if part.strip())
+    return line[:limit] if limit else line
+
+
+def registry_rows() -> list:
+    """One row for every registered action and plot component: the help grid, built from the registries and the help of each library.
+
+    The summary and the engine help come from the libraries (`transformer.actions.texts.engine_help_of_action`,
+    `viz_factory.summaries.engine_help_of_component`, D-1154); the grid adds nothing of its own. A description that is missing
+    falls back to the help of the engine function the entry wraps.
+    """
+    from transformer.actions.texts import engine_help_of_action
+    from viz_factory.summaries import engine_help_of_component
+
+    rows = []
+    for action_name in AVAILABLE_WRANGLING_ACTIONS:
+        help_of = engine_help_of_action(action_name) if action_name in action_schemas() else {}
+        ui_schema = action_schemas().get(action_name, {})
+        rows.append({
+            "Type": "action",
+            "Name": f"`{action_name}`",
+            "Category": ui_schema.get("category", ""),
+            "Summary": help_of.get("summary", ""),
+            "Description": help_of.get("description", "") or _one_line(help_of.get("engine_help", "")),
+            "YAML Example": ui_schema.get("yaml_example", ""),
+        })
+    for comp_name, ui_schema in component_schemas().items():
+        help_of = engine_help_of_component(comp_name)
+        rows.append({
+            "Type": "component",
+            "Name": f"`{comp_name}`",
+            "Category": ui_schema.get("category", "viz"),
+            "Summary": help_of["summary"],
+            "Description": help_of["description"] or _one_line(help_of["engine_help"], 200),
+            "YAML Example": ui_schema.get("yaml_example", ""),
+        })
+    return rows
+
+
 @module.server
 def help_registry_server(input, output, session):
     @render.data_frame
     def registry_table():
-        rows = []
-
-        # --- Transformer actions ---
-        action_catalog = action_schemas()
-
-        for action_name, func in AVAILABLE_WRANGLING_ACTIONS.items():
-            ui_schema = action_catalog.get(action_name, {})
-
-            description = ui_schema.get("description", "")
-            if not description:
-                # Fall back to function __doc__
-                doc = func.__doc__ or "No description provided."
-                description = " ".join([line.strip() for line in doc.split("\n") if line.strip()])
-
-            yaml_example = ui_schema.get("yaml_example", "")
-            category = ui_schema.get("category", "")
-
-            rows.append({
-                "Type": "action",
-                "Name": f"`{action_name}`",
-                "Category": category,
-                "Description": description,
-                "YAML Example": yaml_example,
-            })
-
-        # --- VizFactory plot components ---
-        for comp_name, ui_schema in component_schemas().items():
-            description = ui_schema.get("description", "")
-            if not description:
-                # Resolve from wraps __doc__ if available
-                wraps = ui_schema.get("wraps", [])
-                if wraps:
-                    try:
-                        import importlib
-                        entry = wraps[0]
-                        obj = importlib.import_module(entry["lib"])
-                        for attr in entry.get("attr_path", []):
-                            obj = getattr(obj, attr)
-                        raw = getattr(obj, "__doc__", "") or ""
-                        description = " ".join([line.strip() for line in raw.split("\n") if line.strip()])[:200]
-                    except Exception:
-                        description = "No description provided."
-                else:
-                    description = "No description provided."
-
-            yaml_example = ui_schema.get("yaml_example", "")
-            category = ui_schema.get("category", "viz")
-
-            rows.append({
-                "Type": "component",
-                "Name": f"`{comp_name}`",
-                "Category": category,
-                "Description": description,
-                "YAML Example": yaml_example,
-            })
-
-        df = pd.DataFrame(rows, columns=["Type", "Name", "Category", "Description", "YAML Example"])
+        df = pd.DataFrame(registry_rows(), columns=["Type", "Name", "Category", "Summary", "Description", "YAML Example"])
         return render.DataGrid(df, filters=True, selection_mode="none")
