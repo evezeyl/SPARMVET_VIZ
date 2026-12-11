@@ -391,6 +391,8 @@ class Anonymiser:
         """The mapping a run starts from, and the secret of the run (made now, or read from the mapping file given back)."""
         if pattern not in ("sequential", "hash"):
             check_custom_format(pattern)
+        if pattern == "hash" and existing and mapping_file is None:
+            raise MappingRefused("The codes of the existing mapping were made with a key that is in its mapping file, so give that file too, or start a new mapping. Nothing was written.")
         mapping = existing if existing is not None else {}
         self._secret = None
         if mapping_file is not None:
