@@ -70,9 +70,9 @@ Item 152 is answered (D-1212; see the answered index).
 - contradictions in the records are fixed by agents.
 They are now tasks for agents, after the demo (task DOC-HOUSEKEEPING-2026-12 in `tasks.md`). Only the items below need you, because they touch your own file, your own rule, your own documents, or your licence.
 
-Items 149 and 150 are answered (D-1209, D-1210; see the answered index).
+Items 149 and 150 are answered (D-1209, D-1210; see the answered index). Item 151 is answered (D-1222), and the batch-file part of item 153 is answered (D-1223, D-1224).
 
-### 151. GitHub issue #81, last "Done when" box: what happens to the old coherence audit script (asked 2026-12-11)
+### 151. GitHub issue #81, last "Done when" box: what happens to the old coherence audit script (asked 2026-12-11, answered 2026-12-11)
 
 **What it is about.** The scheduled audits now run the recipe check (merged a5500f16). The old assembler audit is removed. The old coherence audit script is no longer scheduled, but it stays because BLUEPRINT's Validate button runs it (`app/modules/validate_runner.py`). The last box of issue #81 asks whether that script goes.
 
@@ -82,7 +82,7 @@ Items 149 and 150 are answered (D-1209, D-1210; see the answered index).
 | B. A separate task makes BLUEPRINT's Validate call the shared check (`app/shared/gate.py`) directly and deletes the script; then #81 closes | One mechanism; the same verdict in HOME, BLUEPRINT and the audits | One more task; #81 closes later |
 
 **Recommendation: B** (one mechanism; BLUEPRINT is active again, D-1166).
-**Waits for:** your choice; box 5 of #81 and task ISSUE-81-AUDITS-RECIPE-CHECK. Report: `tmpAI/reports/issue81_review.md`.
+**Answered:** option B, by D-1222 (2026-12-11); see the answered index. Report: `tmpAI/reports/issue81_review.md`.
 Eve (2026-12-11): leans to B, one mechanism; BLUEPRINT may use app/shared and libs/utils (D-1136, D-1137); a scout compares the coherence script with the shared checker (tmpAI/reports/coherence_vs_checker_scout.md) before the options are final.
 
 ### 153. Batch stacking tool: questions B1-B7 (section 17 of the TEST_LAB round 4 design) (answered 2026-12-11)
@@ -97,7 +97,7 @@ Eve (2026-12-11): leans to B, one mechanism; BLUEPRINT may use app/shared and li
 - B6, a metadata file per batch may be stacked as an option; the user's own metadata is checked on its own (a guideline): D-1219.
 - B7, the record of the choices of an earlier stacking can be reused in the first version: D-1220.
 
-How the user gives the files of each batch: OPEN, study running (D-1221).
+How the user gives the files of each batch: answered by D-1223 and D-1224.
 
 ## Deferred after 2 - DEMO
 
@@ -118,6 +118,9 @@ Removed from this section 2026-12-10 (answered, done, superseded, or active; the
 ## Answered index
 
 One line per answer, newest first. Her words are in git and in the ledger.
+
+- 151: GitHub issue #81, the old coherence audit script: option B, BLUEPRINT's Validate calls the shared gate; the script and validate_runner are removed after a test; then #81 closes: D-1222.
+- 153, batch file part: each batch in its own folder, all files of the folder selected; common file-name pattern checked; output type proposed and confirmed; Excel converted to tab-separated text first: D-1223; suggested order (convert, then stack) in the TEST_LAB docs and help: D-1224.
 
 - 153: batch stacking tool, questions B1 to B7: B1 D-1214, B2 D-1215, B3 D-1216, B4 D-1217, B5 D-1218, B6 D-1219, B7 D-1220; how the files of each batch are given is open, study running: D-1221.
 - 152: anonymising several files, two files with different personal values for one id: refuse before anything is written and name the id, column, values and files (as built); later the user picks the value per id on the TEST_LAB screen: D-1212.
@@ -249,6 +252,7 @@ One line per answer, newest first. Her words are in git and in the ledger.
 
 ## Counts
 
+2026-12-11 (scribe, item 151 answered as D-1222; the batch-file part of item 153 answered as D-1223 and D-1224). Open: none (0). Ledger total 1224 (EVE 1201, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
 2026-12-11 (scribe, items B1 to B7 recorded as item 153 and D-1213 to D-1221; ledger total 1221, EVE 1198). Open: 151 (1); the batch files question is open in D-1221, not numbered here.
 2026-12-11 (scribe): new item 151 (section 7 Other, issue #81 last box) and item 152 (section 6 TEST_LAB, anonymise: conflicting personal values). Open: 151, 152 (2).
 2026-12-11 (scribe, items 149 and 150 answered as D-1209 and D-1210; open blocks removed from section 7). Open: none (0). Ledger total 1210 (EVE 1187, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
