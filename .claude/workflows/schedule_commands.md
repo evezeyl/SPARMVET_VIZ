@@ -52,7 +52,7 @@ The wrapper `scripts/run_audits.sh` groups scripts by their scheduled day slot:
 cd /home/evezeyl/Documents/Insync/gdrive/OBSWORK/20_GITS/SPARMVET_VIZ
 
 ./scripts/run_audits.sh sunday      # @deps + cross-lib
-./scripts/run_audits.sh wednesday   # data analysis recipe integrity + data analysis recipe coherence
+./scripts/run_audits.sh wednesday   # recipe check over every recipe (check_recipe, validate, data check, set check)
 ./scripts/run_audits.sh thursday    # phase order + changelog sync + template flags
 ./scripts/run_audits.sh friday      # task drift
 ./scripts/run_audits.sh all         # every scheduled audit in one go
@@ -74,12 +74,11 @@ DATE=$(date +%Y-%m-%d)
 # Pick the script you need:
 .venv/bin/python scripts/audit_cross_lib.py           --output .claude/logs/audits/audit_cross_lib_${DATE}.md
 .venv/bin/python scripts/audit_deps_verify.py         --output .claude/logs/audits/audit_deps_${DATE}.md
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py  --output .claude/logs/audits/audit_data_analysis_recipe_${DATE}.md
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py  --output .claude/logs/audits/audit_recipe_check_${DATE}.md
 .venv/bin/python scripts/audit_task_drift.py          --output .claude/logs/audits/audit_task_drift_${DATE}.md
 .venv/bin/python scripts/audit_app_features_flags.py      --output .claude/logs/audits/audit_templates_${DATE}.md
 .venv/bin/python scripts/audit_phase_order.py         --output .claude/logs/audits/audit_phase_order_${DATE}.md
 .venv/bin/python scripts/audit_changelog_sync.py      --output .claude/logs/audits/audit_changelog_${DATE}.md
-.venv/bin/python scripts/audit_data_analysis_recipe_coherence.py  --output .claude/logs/audits/audit_data_analysis_recipe_coherence_${DATE}.md
 
 # On-demand (slower — run after library updates or before a release):
 .venv/bin/python scripts/audit_package_deps.py        --output .claude/logs/audits/audit_package_deps_${DATE}.md
@@ -110,7 +109,7 @@ enables them, and prints a status table. Done.
 | Timer | When | Scripts |
 |-------|------|---------|
 | `sparmvet-audit-sunday.timer` | Sunday 23:00 | @deps + cross-lib |
-| `sparmvet-audit-wednesday.timer` | Wednesday 22:00 | data analysis recipe integrity + coherence |
+| `sparmvet-audit-wednesday.timer` | Wednesday 22:00 | recipe check over every recipe (`audit_recipe_check.py`) |
 | `sparmvet-audit-thursday.timer` | Thursday 21:00 | phase order + changelog + template flags + CSS + hardcoded + palette |
 | `sparmvet-audit-friday.timer` | Friday 20:00 | task drift |
 
@@ -246,34 +245,30 @@ Exit codes: 0 = PASS or known debt only, 1 = new blockers found, 2 = script erro
 
 ---
 
-## Routine 3 — Data analysis recipe Structure Integrity
+## Routine 3 — Recipe check over every recipe (issue #81)
 
 **Schedule:** Wednesdays at 22:00
 
 ```
 Create a weekly audit routine for the SPARMVET_VIZ project that runs every Wednesday at 22:00.
 
-Name: "SPARMVET: Data analysis recipe Integrity"
+Name: "SPARMVET: Recipe check"
 
-Purpose: Run all pipeline data analysis recipes in testing/recipes/ through the assembler
-(debug_assembler.py) to verify they produce valid Parquet output without errors.
-Catches broken wrangling steps, missing fields, YAML syntax issues, and action name typos.
+Purpose: Run the check of the app (check_recipe, validate, data check, set check) over every recipe that ships
+(testing/recipes and its subfolders, the folders the deployments name, the Gallery examples). The audit fails when a
+recipe breaks a rule. A planned fault (EXPECTED_REFUSALS.yml of a recipe folder) is listed as expected.
 
 Command to run (from project root):
-  .venv/bin/python scripts/audit_data_analysis_recipe_integrity.py --output .claude/logs/audits/audit_data_analysis_recipe_$(date +%Y-%m-%d).md
+  PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py --output .claude/logs/audits/audit_recipe_check_$(date +%Y-%m-%d).md
 
 After running:
-1. Read the generated report at .claude/logs/audits/audit_data_analysis_recipe_YYYY-MM-DD.md
-2. For each FAIL data analysis recipe:
-   - Read the error output in the report carefully (assembler stderr)
-   - Create a task in .claude/tasks/tasks.md:
-     - [ ] [AUDIT] Fix data analysis recipe `testing/recipes/NAME.yaml`: [brief error summary] [sonnet/medium]
-3. Assembler scratch artifacts are in tmpAI/audit_data_analysis_recipe_integrity/ — inspect TSV outputs
-   for data contract issues
-4. Update the status matrix in .claude/workflows/audit_routine_registry.md
-5. Commit with message: "audit: data analysis recipe integrity YYYY-MM-DD [PASS|FAIL N]"
+1. Read the generated report at .claude/logs/audits/audit_recipe_check_YYYY-MM-DD.md
+2. For each FAIL recipe: read the error, create a task in .claude/tasks/tasks.md:
+     - [ ] [AUDIT] Fix recipe `NAME.yaml`: [brief error summary] [sonnet/medium]
+3. Update the status matrix in .claude/workflows/audit_routine_registry.md
+4. Commit with message: "audit: recipe check YYYY-MM-DD [PASS|FAIL N]"
 
-Exit codes: 0 = all pass, 1 = one or more failures, 2 = script/environment error.
+Exit codes: 0 = every recipe passes (expected refusals count as passing), 1 = at least one failure.
 ```
 
 ---
@@ -680,6 +675,8 @@ Exit codes: 0 = no unresolved stale registrations, 1 = unresolved stale found.
 
 ## Routine 13 — Data analysis recipe Coherence (Static Validation)
 
+> **NOT SCHEDULED since issue #81.** Superseded as an audit by Routine 3 (the recipe check). The script stays only for BLUEPRINT's Validate (`app/modules/validate_runner.py`); `run_audits.sh` no longer runs it. The text below is kept for that use.
+
 **Schedule:** Weekly, Wednesdays 22:00 (same slot as data analysis recipe integrity)
 
 > Complements Routine 3 (data analysis recipe integrity) — Routine 3 checks "does it assemble?",
@@ -747,7 +744,7 @@ Before scheduling a routine, verify the script works locally:
 DATE=$(date +%Y-%m-%d)
 .venv/bin/python scripts/audit_cross_lib.py           --output .claude/logs/audits/audit_cross_lib_${DATE}.md
 .venv/bin/python scripts/audit_deps_verify.py         --output .claude/logs/audits/audit_deps_${DATE}.md
-.venv/bin/python scripts/audit_data_analysis_recipe_integrity.py  --output .claude/logs/audits/audit_data_analysis_recipe_${DATE}.md
+PYTHONPATH=. .venv/bin/python scripts/audit_recipe_check.py  --output .claude/logs/audits/audit_recipe_check_${DATE}.md
 .venv/bin/python scripts/audit_task_drift.py          --output .claude/logs/audits/audit_task_drift_${DATE}.md
 .venv/bin/python scripts/audit_app_features_flags.py      --output .claude/logs/audits/audit_templates_${DATE}.md
 .venv/bin/python scripts/audit_phase_order.py         --output .claude/logs/audits/audit_phase_order_${DATE}.md
@@ -761,8 +758,6 @@ DATE=$(date +%Y-%m-%d)
 # On-demand — run after Polars/Plotnine updates
 .venv/bin/python scripts/audit_parity_coverage.py     --output .claude/logs/audits/audit_parity_coverage_${DATE}.md
 
-# Weekly (same slot as data analysis recipe integrity) — fast static check
-.venv/bin/python scripts/audit_data_analysis_recipe_coherence.py  --output .claude/logs/audits/audit_data_analysis_recipe_coherence_${DATE}.md
 
 # Weekly (Thursday slot) — palette registry validity (ADR-081)
 .venv/bin/python scripts/audit_palette_registry.py    --output .claude/logs/audits/audit_palette_${DATE}.md
