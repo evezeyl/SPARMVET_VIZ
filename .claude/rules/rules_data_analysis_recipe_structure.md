@@ -351,7 +351,7 @@ building one.
   `output_fields` no longer exists (D-0034; section 5). HOME runs this check (as
   `check_data_analysis_recipe_data`, through `Bootloader.data_status`) when the user chooses a
   recipe, never at start; its problems are told as a missing or a refused FILE and never remove
-  the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate runs it on demand.
+  the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate runs the shared data check (`check_data`) on demand through `CheckService.data_check` (`app/blueprint/check_service.py`, reading the recipe's own example data), not through HOME's check (BP-S14, D-1136).
   `app/tests/test_data_analysis_recipe_data_check.py` runs it on every shipped data analysis
   recipe; `app/tests/test_data_analysis_recipe_load_gate.py` and `app/tests/test_gate_split_d1.py`
   run the gate.

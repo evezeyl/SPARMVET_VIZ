@@ -67,6 +67,11 @@ app/
 │   ├── deployment_error.py     # DeploymentError, exit_if_errors — fail-fast error records.
 │   └── help_registry.py        # Help content registry (not wired into the running app, F-20).
 │
+├── blueprint/             # BLUEPRINT's new code (design round 2; slice BP-S14). Imports the libraries and `app/shared` only, never `app.modules`, `app.handlers` or `app.src` (test_import_boundary rule 1).
+│   ├── check_service.py        # CheckService: the build check after each change, "What HOME would say" (the shared gate and data check), the Gallery check, the data check of Validate.
+│   ├── problem_form.py         # From a problem path of the checker to the form node that fixes it.
+│   └── draft_reader.py         # The tables of a draft recipe read from its own example data, for the shared data check (app/shared/gate.py TableReader).
+│
 ├── shared/                # What HOME and BLUEPRINT both use (D-1137; slice BP-S7). Imports the libraries (and Shiny for the notices) only,
 │   │                      # never app.modules, app.handlers or app.src (rule 2 of app/tests/test_import_boundary.py).
 │   ├── catalogues.py           # checker_catalogs(), engine_tables(), action_schemas(), component_schemas(): the registries as plain data, one place.
@@ -200,6 +205,7 @@ def define_server(input, output, session, *,
 | Tier 1, Tier 2 and Tier 3 parts (the engine and the steps of a tier, the assembler of a join, the step-by-step run of a tier 3), the store of a built table into a named folder, the naming of the stored tables, the plain error of a failed build, the draw of a plot | `app/shared/build.py` (BP-S8b, BP-S8c; HOME and BLUEPRINT share it) |
 | When HOME builds or serves a stored table (its keys, its cache, the audit copies, the tier 3) | `app/modules/orchestrator.py`, `libs/utils/src/utils/table_keys.py` |
 | The catalogues of the checker, the choice of the engine, whose fault a failure is, the notices of the panels, the read of a source table and the build of tier 1 and tier 2 (shared by HOME and BLUEPRINT, D-1137) | `app/shared/` |
+| BLUEPRINT's checks of a draft (build check, "What HOME would say", Gallery check, data check of Validate, problem path to form node) | `app/blueprint/check_service.py`, `problem_form.py`, `draft_reader.py` (BP-S14; imports `app/shared` and the libraries only) |
 | The verdict on a recipe (HOME's gate) and the check of its data, shared by HOME and BLUEPRINT | `app/shared/gate.py`; HOME's reader of the tables: `app/modules/home_data_check.py`; HOME's sentences about it and the contact: `app/modules/data_analysis_recipe_validator.py` |
 | Whether a file can be the data of a table (the format by name, the ingestion's read of the whole file, the repeated id of the metadata), shared by HOME's Data Import and TEST_LAB; HOME's own rules on top (identical metadata, files that share a file, the ids of a metadata update, the copy) | `app/shared/file_check.py` (TL6); HOME: `app/modules/data_import_check.py` |
 | Which file a table is read from in HOME (the session copies, the name the user knows) | `app/modules/orchestrator.py` (`locate_dataset_file`, `_source_file`, `locator`); the read itself is `app/shared/build.py` |
