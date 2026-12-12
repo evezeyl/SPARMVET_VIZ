@@ -21,7 +21,7 @@ The one design document of the user space TEST_LAB (D-1257, D-1260). It replaces
 - **Built** always carries file and line; "not built" means the file is absent on `dev`.
 - A **set check** is the check of the ids and fields over 1 to N files. An **item** is one point the user decides. A **group** is two or more values that become equal when one named kind of difference is ignored. The **copy** is a corrected file, written beside the original; the original is never written.
 - **PROPOSAL**: a point inside a section that no decision covers, written as the builder's proposal for Eve to read (used in section 10); it has the weight of PROVISIONAL.
-- The words on the screen (section 4.3): texts 1 to 11 were read and approved by Eve on 2026-12-12 (TL-W parts 1 and 2); texts 12 to 18 are PROVISIONAL and wait for her reading in slice TL-W.
+- The words on the screen (section 4.3): texts 1 to 18 were read and approved by Eve on 2026-12-12 (TL-W parts 1 to 3, D-1289). The screen sketch of section 4.1 and the kinds of `data_matching.md` section 3.2 still wait for her reading.
 
 ## 1. What TEST_LAB is for, and each function (DECIDED D-1147, D-1158, D-1162, D-1175, D-1187)
 
@@ -156,9 +156,9 @@ Left: the steps of the work (each opens its part in the centre). Centre: the ite
 5. **Check for HOME** (optional, section 7).
 6. **Write**, enabled only when nothing is open (D-1179). The words (PROVISIONAL): "Write the corrected copies: 2 files, a change table (31 changes), an id change table (2 ids), the decision record. Your files are not changed." The names of the written files and their lengths are shown, checked with the path budget (`utils.path_length`, D-1165).
 
-### 4.3 The words at the key moments (texts 1 to 11 approved; the others PROVISIONAL, being read by Eve in slice TL-W)
+### 4.3 The words at the key moments (texts 1 to 18 approved, D-1289)
 
-Texts 1 to 5 (encoding proposal, a named encoding that fails, Latin-1 against Windows-1252, the automatic counts, the characters inside values): **read and approved by Eve, 2026-12-12 (TL-W part 1)**. Texts 6 to 11 (only capitals, a letter stored two ways, a possible separator, a similar spelling, a repeat created by the trim, an Excel date): **read and approved by Eve, 2026-12-12 (TL-W part 2)**. The ledger holds no line for these two approvals yet (section 21, mark 5). The byte details that stood in the first wording (the byte F8, the byte 17 of line 2, the bytes 93 and 94, the count of Windows line ends) are not in the text: they are behind a "details" link of each message. The Windows line ends are not listed for the user. The texts after row 11 keep their first wording and stay PROVISIONAL.
+Texts 1 to 5 (encoding proposal, a named encoding that fails, Latin-1 against Windows-1252, the automatic counts, the characters inside values): **read and approved by Eve, 2026-12-12 (TL-W part 1)**. Texts 6 to 11 (only capitals, a letter stored two ways, a possible separator, a similar spelling, a repeat created by the trim, an Excel date): **read and approved by Eve, 2026-12-12 (TL-W part 2)**. The ledger line of all these approvals is D-1289 (section 21, mark 5). The byte details that stood in the first wording (the byte F8, the byte 17 of line 2, the bytes 93 and 94, the count of Windows line ends) are not in the text: they are behind a "details" link of each message. The Windows line ends are not listed for the user. Texts 12 to 18 were read and approved by Eve, 2026-12-12 (TL-W part 3, with the shortened words below; for text 14 a wording that says where the decimal comma comes from), D-1289.
 
 | Moment | Words |
 |---|---|
@@ -173,13 +173,13 @@ Texts 1 to 5 (encoding proposal, a named encoding that fails, Latin-1 against Wi
 | 9. Similar spelling (approved, part 2) | "Similar spelling, a guess: `S011` (amr.csv, line 12, not in the metadata) and `S001` (in every file). They differ by one character and may be two different samples. [Use S001 for S011] [Not the same]" |
 | 10. Repeat created by the trim (approved, part 2) | "After the end spaces were removed, `S1` appears twice in metadata.tsv (lines 153 and 154, identical rows). HOME refuses a metadata file with a repeated id. [Keep line 153 only] [Keep both]" |
 | 11. Excel damage (approved, part 2) | "`2-Sep` (mlst.xlsx, line 5) looks like a name that Excel turned into a date. It cannot be recovered here. [Type the right value] [Leave as written]" |
-| Excel shown and stored | "Column `sample` of results.xlsx: 40 cells are shown as `001` and stored as the number 1. [Write as shown: 001] [Write as stored: 1]" |
-| .xls whole numbers (D-1195) | "Column `sample` of results.xls holds whole numbers. An .xls file does not tell how Excel showed them: if Excel showed `001`, the zeros are lost here. [Write as stored: 1] [I will save it as .xlsx and add it again]" |
-| Decimal comma | "Column `mic` of amr.csv: 112 values use a decimal comma (`0,5`). [Write 0.5 (a dot)] [Leave as written]. HOME reads a number with a dot only." |
-| Write refused | "Not written: 2 items are still open (item 4, item 6). Decide them, or save your choices so far." |
-| Reuse | "You gave a decision record of 2026-12-08 for 3 files. 2 are the same files (same content); amr.csv changed. Reuse its 14 choices? They apply only to the exact values they name; 2 new items will be asked. [Reuse] [Start fresh]" |
-| HOME check | "HOME reads meta.tsv for the table metadata_schema: yes, 155 rows. HOME would refuse amr.csv for the table ResFinder: <HOME's own message>." |
-| Written | "Written: meta.tsv, amr.tsv, changes.tsv, id_changes.tsv, decisions.yaml. Your original files are not changed. Upload the copies in HOME's Data Import, or start a recipe from them in BLUEPRINT." |
+| 12. Excel shown and stored (approved, part 3) | "Column `sample` in results.xlsx: 40 cells show `001` in Excel but hold the number 1. [Keep 001, as shown] [Keep the number 1]" |
+| 13. .xls whole numbers (D-1195) (approved, part 3) | "Column `sample` in results.xls holds whole numbers. An old .xls file does not say how Excel showed them, so if Excel showed `001`, the zeros are lost. [Keep the number 1] [I will save it as .xlsx and add it again]" |
+| 14. Decimal comma (approved, part 3) | "Column `mic` in amr.csv: 112 values use a comma as the decimal mark (`0,5`), as a computer with Norwegian settings writes them. HOME reads only a dot, on any computer. [Change to 0.5] [Leave as written]" |
+| 15. Write refused (approved, part 3) | "Nothing written yet: items 4 and 6 are still open. Decide them, or save your choices so far." |
+| 16. Reuse (approved, part 3) | "You added a decision record from 2026-12-08 for 3 files. Two files are unchanged; amr.csv has changed. Reuse its 14 choices? They apply only to the exact values they name. 2 new items will be asked. [Reuse] [Start fresh]" |
+| 17. HOME check (approved, part 3) | "Checked with HOME's own reading: meta.tsv works as the metadata table (155 rows). amr.csv would be refused for ResFinder: <HOME's message>." (HOME shows the table's displayed name, not its id.) |
+| 18. Written (approved, part 3) | "Written: meta.tsv and amr.tsv, plus the record of what changed (changes.tsv, id_changes.tsv, decisions.yaml). Your original files are not changed. Upload the copies in HOME (Data Import), or start a recipe from them in BLUEPRINT." |
 
 Jargon kept out: "group", "kind" and "level" appear only as "these values", "only capitals differ", "possibly the same sample"; NFC and NFD are shown as "one letter" and "A plus a separate ring". The built decision choices per kind (the buttons of the table above) are `CHOICES` in `assistant.py:79-89`; TL-W reads the words, not the choices.
 
@@ -532,7 +532,7 @@ Order rule (as BLUEPRINT's plan): the shared pieces and HOME's small changes fir
 | TL6 | `app/shared/file_check.py` | HOME's per-file check extracted | done | merge d4d273ee; `file_check.py:132` |
 | TL7 | `test_lab.dummy` and its panel | section 8 | not built; waits for TL-W and TL9 | `libs/test_lab/src/test_lab/dummy.py` absent |
 | TL8 | Anonymise | section 9 | done as a library (not on the new screen) | merge 2906afc1; TL8b merge cadd7742; `anonymiser.py`; ANON-PERSONAL-COLUMNS merge 05e7d1be |
-| TL-W | Eve reads the words | sections 4.3 and `data_matching.md` section 3.2 | waiting for Eve | `.claude/logs/handoffs/handoff_active.md:32` |
+| TL-W | Eve reads the words | sections 4.3 and `data_matching.md` section 3.2 | texts of 4.3 approved (D-1289); the sketch of 4.1 and the kinds of `data_matching.md` 3.2 wait for Eve | `.claude/logs/handoffs/handoff_active.md:32` |
 | TL9 | `app/testlab/` | the screen, services, words, `TestLabSettings` | not built; waits for TL-W | `app/testlab/` absent; the old screen still stands (`app/handlers/test_lab_handlers.py`) |
 | TL12 | `utils.recipe_ids` and the entry | section 11 | not built | `libs/utils/src/utils/recipe_ids.py` absent |
 | BP-S12d | BLUEPRINT "New recipe from data files" | section 13 and the rule of the type suggestion | not built | task BP-S12d (`.claude/tasks/tasks.md:78`, `[sonnet/high]`, after BP-S11c and BP-S12; D-1163, D-1181, D-1188); BLUEPRINT's document owns it |
@@ -549,7 +549,7 @@ Size: S under 150 lines changed, M 150 to 500, L over 500 (reasoned). The models
 |---|---|---|---|---|---|
 | TL2 | the HOME-warning test of section 15; after D-1287 one test for each kind HOME shows (PROVISIONAL; the widening is not sized) | golden baseline; the id log of every shipped recipe byte-equal before and after; HOME's id tests; frame hashes equal; the selected browser tests of the id warning | S-M (before D-1287; not re-sized) | [sonnet/high] (the task line, after D-1287; `[sonnet/medium]` before) | TL1 |
 | TL7 (section 8) | the dummy-data tests (section 15); dummy from a header line; the cross-check with the set check of TL5a: every planted id error is found by it | TEST_LAB only; `assets/scripts/generate_demo_data.py` and its test untouched; the gating test | M-L | [sonnet/high] | TL1, TL5a, TL9 |
-| TL-W | her corrections written into 4.3 and `data_matching.md` section 3.2 | no code | - | Eve | TL5a; texts 1 to 11 done on 2026-12-12 |
+| TL-W | her corrections written into 4.3 and `data_matching.md` section 3.2 | no code | - | Eve | TL5a; texts 1 to 18 done on 2026-12-12 (D-1289); the sketch and the kinds wait for Eve |
 | TL9 (section 4) | a few browser tests (the journey of 4.2: add files, name an encoding, accept the ticked fixes with one kind unticked, decide an item, Undo, Write; the check against a recipe); the gating test; the boundary test | `server.py` and `home_theater.py` change: the HOME suite, the golden baseline, the selected browser tests plus the smoke set; the right-sidebar smoke test follows the new texts | M-L | [sonnet/medium] | TL0, TL5b, TL6, TL8, TL-W, BP-S7; PROVISIONAL (screen) |
 | TL12 (section 11) | the recipe-ids test; the script's own tests unchanged | `check_recipe_ids.py` output equal on the shipped folders | S | [sonnet/low] | TL9 |
 | BP-S12d (section 13) | the type-suggestion test; no `sample_id` in the code; the new draft passes BLUEPRINT's build profile and, with a plot added, HOME's gate | BLUEPRINT only (the BP-S1 boundary test) | M | [sonnet/high] | BP-S11c, BP-S12 |
@@ -676,7 +676,7 @@ NEW lines naming the old numbers; the ledger is edited by its owner only.
 | 2 | ADR-084 section 6 ("ID cleaning steps baked into `tier1:`") is replaced by D-1175; section 2 by D-1147, D-1160, D-1175, D-1187; section 5 (single key) is kept (6.8) and its n-way line replaced by the set check; sections 1, 3 and 4 stand | ADR-084 |
 | 3 | The statement of D-0602 that the LAB "for now stays in developer" is reconsidered by D-1158 for TEST_LAB as a whole (the conversion of Excel stays TEST_LAB's, D-0602 and D-1162) | D-0602, D-1158 |
 | 4 | The rule of `rules_test_lab.md` section 1 that only named files persist is read with D-1179, D-1180, D-1220 and D-1253: the decision record and the log of a run are files the user holds | D-1179, D-1180, D-1220, D-1253 |
-| 5 | Eve read and approved the texts 1 to 11 of section 4.3 on 2026-12-12 (TL-W parts 1 and 2); the other texts stay PROVISIONAL | the words of the TL-W task |
+| 5 | Eve read and approved the texts 1 to 18 of section 4.3 on 2026-12-12 (TL-W parts 1 to 3); ledger line D-1289 | the words of the TL-W task |
 | 6 | ADR-068 (the library `libs/test_lab/`, the rename to `TestLabStudio`), ADR-056 decisions 1, 2 and 4 (the banner, the name "Test Lab", the right panel) and ADR-052-6 (the nav pill) are carried in sections 3.5 and 14; the ADR log may drop them with the rest of its TEST_LAB text (D-1259) | ADR-068, ADR-056, ADR-052 |
 
 ## 22. Sources consolidated
