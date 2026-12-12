@@ -27,7 +27,7 @@ The plot engine takes one plot entry of a recipe and the table that plot reads, 
 | No code is executed from recipe text; a `stat_function` written as text is refused | D-0273, D-0274 |
 | The figure text (axis names, legend names, title) is written only in the `labs` layer; names of tabs are `ui_label` | D-0253 |
 | The recipe is the scientific document: a seed or an option fixed in the recipe holds; the app does not overwrite it | D-0052 |
-| What is registered is exact plotnine; what plotnine has and the registry lacks is listed, not hidden | ADR-106 point V9, D-0212, D-0213 (see 3.3 and Open for Eve) |
+| What is registered is exact plotnine; what plotnine has and the registry lacks is listed, not hidden | ADR-106 point V9, D-0212, D-0213 (see 2.4 and "Settled by Eve") |
 
 Words. Plot entry = the mapping under `analysis_groups.<group>.plots.<plot id>` (there is no `spec:` key, D-0237). Component = a registered plot part (a geom, stat, scale, theme, facet, coord, position, guide, element or label). Layer = one component call in the `layers:` list. Cascade = the five tiers L1 to L5 that decide the one resolved configuration of a plot. Plot engine = the library that draws (today `python-plotnine`).
 
