@@ -343,8 +343,8 @@ Three questions are still open. Each lists the options. I did not choose.
 |---|---|
 | Restore on other data: warn and go on, or refuse (D-0317 second half) | D-0716 (that option is not kept), with D-0711 and D-0712: refused. The mark on D-0317 is owed. |
 | Base folder of the pipeline data file's relative paths | D-1048 (the project root, for the demo; the Galaxy study later) and D-1225 (no change needed for the pipeline data file now). D-1148 and D-1225 give the base of the example-data file, a different file. Waits for the study. |
-| A register made before D-1018 for the demo recipe; a step that cannot run on new values | Registers older than W4a are refused and deleted (D-1024, D-0962). A step that cannot run is set aside by design (D-0715, D-0763). |
-| The delete confirmation words, "the only copy" of a template or file | The question was about the shared store, replaced in full by D-1034. What is left (the words) is in Q-A. |
+| A register made before D-1018 for the demo recipe; a step that cannot run on new values | Registers older than W4a are refused and deleted (D-1024, D-0962). A step that cannot run is set aside by design (D-0715). |
+| The delete confirmation words, "the only copy" of a template or file | The question was about the shared store, replaced in full by D-1034. What is left (the words) is in Q-A. Her line D-1008 (2026-12-02) decides their content: the words name what goes and say that the template and the user's own files stay. |
 | Per-table listed path of shared files | D-1056 decided option b. The built state differs: a build gap, task REGISTER-OWN-LISTED-PATH, after the demo (section 16). |
 
 ## Sources consolidated

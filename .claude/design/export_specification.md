@@ -294,7 +294,7 @@ Real questions only. Each has the two sides and a short question. Nothing is cho
 
 | Earlier item | What settles it |
 |---|---|
-| One tick or two | D-0298 (DECIDED, replaces in part D-0295 and D-0013): two ticks, Publication and Reproducibility. The user guide, `current_limits.md` row 45, `spaces/HOME.md` line 59 and contract rule 10 describe one tick: documentation fix D3. Whether the two-tick control is built: to be checked in the code (task). The audit recipe needs no tick (contract rule 10, D-0192). |
+| One tick or two | D-0298 (DECIDED, replaces in part D-0295 and D-0013): two ticks, Publication and Reproducibility. The user guide, `current_limits.md` row 45, `spaces/HOME.md` line 59 and contract rule 10 describe one tick; the code has one tick too: a code gap, Built differs C7. The audit recipe needs no tick (contract rule 10, D-0192). |
 | Data of an imported bundle | D-1053 (decided); contract 12d and the importer header say built 2026-12-06. `current_limits.md` row 74 is the stale line: documentation fix D4. |
 | Words "mode 1 and mode 2" for moving sessions (D-0742) | D-0981 made the session zip its own artefact with no tick: a wording fix in the sessions document. |
 
@@ -310,10 +310,11 @@ Code task candidates (the design is written above as the rule; the code file:lin
 | C2 | `t3_aesthetic_overrides` is still written into the steps file although the authoring is removed (D-0665) | `export_handlers.py:1751` |
 | C3 | The original recipe, the Reproducibility layout of D-0492, the hash of the audit recipe in the run file (D-0333), the explanatory line (D-0389) are not built | contract 7.2 rule 10 "Not built"; `current_limits.md` export rows |
 | C4 | The two-list form of the audit recipe (D-0332) is not built | contract 12a |
-| C5 | The report structure `# Results` / `# Technical` (D-0491), tables as results exported by name (D-0485, D-0490), the `<id>_audit.data.yaml` listing (D-1051), the two-tick control (D-0298, to check) | `app/assets/report_template.qmd`; contract; current limits |
+| C5 | The report structure `# Results` / `# Technical` (D-0491), tables as results exported by name (D-0485, D-0490), the `<id>_audit.data.yaml` listing (D-1051) | `app/assets/report_template.qmd`; contract; current limits |
 | C6 | The register and the export show the metadata's path for a table that shares its file (D-1056) | `current_limits.md` row 18 |
+| C7 | One tick, not two: the design has two ticks (Publication and Reproducibility, D-0298); the code has one tick, "Also include a reproducibility/reimport bundle". The user guide, `current_limits.md` row 45 and `HOME.md` line 59 describe the one tick, so they are right for the code (task EXPORT-TWO-TICKS-D0298) | `app/handlers/export_handlers.py:803`; D-0298 |
 
-Documentation fixes (not code): D1 contract 7.2 table lists a recipe folder the code does not write; D2 contract 7.2 rules 3 and 4 name `audited_frame` and `plot_content_rules`, which are gone; D3 one tick in the user guide, `current_limits.md` row 45, HOME.md line 59, contract rule 10; D4 `current_limits.md` row 74; the T3 rule of contract 7.2 ("audited plots only").
+Documentation fixes (not code): D1 contract 7.2 table lists a recipe folder the code does not write; D2 contract 7.2 rules 3 and 4 name `audited_frame` and `plot_content_rules`, which are gone; D4 `current_limits.md` row 74 (already refreshed by commit 341ce4a5); the T3 rule of contract 7.2 ("audited plots only").
 
 ---
 

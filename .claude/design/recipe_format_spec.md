@@ -1026,7 +1026,7 @@ Real conflicts and open points. None is chosen here. Each has the sources with f
 
 | # | What | Settled by | Sources still stale |
 |---|---|---|---|
-| O3 | A new key of `plot_defaults` needs a ledger line of Eve and a change of `recipe_spec.yaml`; "extend by ADR amendment" has no home | D-1259, D-1260 (the ledger is the one source of decisions) | `rules_data_analysis_recipe_structure.md:214`, `plot_config_cascade.md:223` |
+| O3 | A new key of `plot_defaults` needs a ledger line of Eve and a change of `recipe_spec.yaml`; "extend by ADR amendment" has no home | follows from D-1259 and D-1260 (the ledger is the one source of decisions); a consequence of them, not their text. The rule that a new key needs a ledger line and a change of `recipe_spec.yaml` is the agents' consequence | `rules_data_analysis_recipe_structure.md:214`, `plot_config_cascade.md:223` |
 | O6 | The id log is one file per session: `<app folder>/SPARMVET-VIZ_APP/logs/id_logs/<session id>.id_log.yaml` (`session_register.md` on dev) | D-0748, D-0894, D-0725, D-0982, D-0983 | `rules_data_analysis_recipe_structure.md` section 13 (`<recipe id>`), the old text of this document (`_id_logs`) |
 | O8 | A self-join (every join of a table with itself or with a table joined before) is a warning, never an error | D-0183 (replaces in part D-0078); the J12 row is as wide as the code | the ADR-102 note (goes with the ADR log, D-1259) |
 
