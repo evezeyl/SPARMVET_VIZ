@@ -96,7 +96,7 @@ non-`utils` cross-lib dependency.
 - The map of what exists: `.claude/design/engine_boundary_map.md`.
 - DECIDED, built: the marks, the list, the test. The form of the mark is PROVISIONAL. NOT decided: the stages that move the listed places (the demo comes first).
 
-## 5. Python Interpreter Authority
+## 5. Python Interpreter Authority (D-0263)
 
-- The path to the active Python interpreter MUST be defined in the deployment file in config/deployment/ (e.g., `runtime: {python_interpreter: "./.venv/bin/python"}`).
-- UI components and scripts MUST fetch this path via the Bootloader rather than hardcoding environment-specific strings.
+- The Python that runs the app is the only interpreter. Any child process the app starts uses `sys.executable`; code never takes an interpreter path from a configuration key.
+- The deployment file carries no interpreter key (D-0263 removes the unused `python_interpreter`; the key is still in some deployment files, `testing/deployments/*.yaml` and `config/deployment/connect/connect_template.yaml`, until that removal is built).
