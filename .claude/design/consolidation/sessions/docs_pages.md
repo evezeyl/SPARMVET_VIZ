@@ -1,0 +1,19 @@
+# Checklist: pages of `docs/` that mention sessions
+
+**Complete: yes.** Method: `grep -rn -i "session\b|sessions\b|restore" docs --include=*.qmd` (about 140 hits in 28 files). The docs pages stay; this lists each hit that is about sessions, and the stale ones. A hit where "session" means a Shiny `session` argument, a working session or a TEST_LAB use is "not about sessions".
+
+| Page and lines | What it says | Disposition / finding |
+|---|---|---|
+| `appendix/AI_and_development_process.qmd` 34, 46; `foundations/core_architecture.qmd` 57; `workflows/dashboard_app.qmd` 78; `workflows/audit_scripts.qmd` 78; `reference/debugging_pipelines.qmd` 54; `reference/development_rules.qmd` 86; `workflows/test_lab_sdk.qmd` 60; `workflows/developer_workflow.qmd` 72; `workflows/blueprint_architect.qmd` 131, 285, 374, 376; `workflows/connector.qmd` 74, 128; `appendix/data_lifecycle_theater.qmd` 55; `user_guide/glossary_and_feedback.qmd` 16; `user_guide/reproducible_plots.qmd` 9, 59; `user_guide/system_transparency.qmd` 9, 143, 154, 156; `workflows/ui_app_features.qmd` 57, 83, 130, 219, 269, 350, 380, 392, 395, 483; `troubleshooting/index.qmd` 237, 449, 655; `reference/ui_style_guide.qmd` 110, 159, 290, 313, 328; `deployment/release_howto.qmd` 72, 78, 111, 114, 141, 201 | Shiny session, working session, flag gating, colours, release; Session Management as a panel name | not about session content (HOME and deployment documents). `release_howto` 114: "the app version that sessions record" = section 13 |
+| `foundations/reproducibility_hash_schema.qmd` 12, 18, 21, 52, 80, 135, 137, 210 | session identity and export provenance; a session is not identified by hashes | sections 1, 3.1; line 137 agrees with Sessions |
+| `workflows/user_preferences.qmd` 6, 19, 28, 29 | per-session style override (not implemented); "Where: under `sessions/<session id>/`"; "Restore loads the assembly and offers the saved audit states" | line 29 STALE: no assembly record any more (S1) |
+| `workflows/connector.qmd` 185, 188, 189 | pipeline data file, no hidden fallback, a new page on the same run reads the session already made | section 5.5 |
+| `workflows/ingestion.qmd` 20, 23, 24, 35 | `.tsv` files kept in the session's own folder; the user's files never replaced; example data copied into the session; a new metadata file updates the session | sections 5.3, 5.4, 6 |
+| `reference/environment_variables.qmd` 25, 26, 208 | `SPARMVET_PIPELINE_DATA`, `SPARMVET_USER_DATA` | section 5.5, 2.1 |
+| `user_guide/blueprint_data_analysis_recipe_authoring.qmd` 85 | `source.type`, the file listed in the example-data file | section 5.1 |
+| `user_guide/understanding_your_export.qmd` 12, 160, 164, 165, 167, 240 | audit recipe is a copy of the session's recipe; a bundle import creates its own session and writes nothing into templates; audit log in the bundle | sections 4, 10.4, 12 |
+| `user_guide/audit_pipeline.qmd` 57, 71, 75, 81, 82 | removal at one place; a trial ends; audit log | sections 7, 12 |
+| `user_guide/audit_pipeline.qmd` 134 | audit recipe in the export | section 4 |
+| `user_guide/audit_pipeline.qmd` 216-231 | sessions, restore, export, import, delete, changed template, older format | sections 7-11. Line 223 STALE ("register and its saves, no data": the zip is the folder with its copies, D-0981, D-1034). Line 225 STALE ("copies only this session used are removed": deleting a session deletes its folder, D-1034) |
+| `deployment/deployment_guide.qmd` 135, 210, 223, 255, 257, 259 | pipeline hand-over; `user_data`, `SPARMVET-VIZ_APP`; import limits; growth warning; sessions folder belongs to the app | sections 2.1, 5.5, 10.2, 11, 3.3 |
+| `deployment/container.qmd` 23, 137, 145, 159, 189-191, 207-211, 222, 224 | `my_data` keeps sessions, uploads, logs and exports; copy of every export on the server; folder layout | sections 2.1, 12. Line 211 STALE in part: "imports ... the data of imported bundles" (new bundle imports write none, D-1053) |
