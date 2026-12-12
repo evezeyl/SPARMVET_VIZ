@@ -1,6 +1,6 @@
 # Checklist: `.claude/design/home_guardrail_gaps.md`
 
-**Complete: yes.** Method: the whole file (207 lines) read; every gap G1 to G13 compared with the ledger. The page is the companion of `home_guardrails.md` (it explains each known gap with options and a recommendation). It STAYS as a separate page (D-0696, same family as the guardrails page); HOME.md section 23 links `home_guardrails.md` and `current_limits.md` but does NOT name this page. So every row is "linked from HOME.md section 23 (stays, D-0696)" through the guardrails page (its section 10 points here), and this is reported as a small gap: HOME.md section 23 should name the gaps page (target section 23). Nobody changed the page.
+**Complete: yes.** Method: the whole file (207 lines) read; every gap G1 to G13 compared with the ledger. The page is the companion of `home_guardrails.md` (it explains each known gap with options and a recommendation). It STAYS as a separate page (D-0696, same family as the guardrails page); HOME.md section 23 links `home_guardrails.md` and `current_limits.md` but does NOT name this page. So every row is "linked from HOME.md section 23 (stays, D-0696)" through the guardrails page (its section 10 points here), and this is reported as a small gap: HOME.md section 23 should name the gaps page. Nobody changed the page.
 
 | Line(s) | Element | Disposition |
 |---|---|---|

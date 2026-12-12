@@ -1,6 +1,6 @@
 # Checklist: `.claude/design/current_limits.md` (HOME rows)
 
-**Complete: yes.** Method: the whole file (167 lines) read; every row accounted for by line number. The page STAYS as its own page (D-0696 family: HOME.md section 23 links it, naming the sections Data and ids, Recipes, Upload and sessions, Audit, Export). So a HOME row is "linked from HOME.md section 23 (stays, D-0696)". Rows about TEST_LAB, the release or the deployment belong to other documents. Nobody changed the page. The sections "Deployment and security" and "Length of names and folders" are not named in HOME.md section 23: reported as a small gap (target section 23).
+**Complete: yes.** Method: the whole file (167 lines) read; every row accounted for by line number. The page STAYS as its own page (D-0696 family: HOME.md section 23 links it, naming the sections Data and ids, Recipes, Upload and sessions, Audit, Export). So a HOME row is "linked from HOME.md section 23 (stays, D-0696)". Rows about TEST_LAB, the release or the deployment belong to other documents. Nobody changed the page. The sections "Deployment and security" and "Length of names and folders" are not named in HOME.md section 23: reported as a small gap.
 
 | Line(s) | Element | Disposition |
 |---|---|---|
@@ -14,7 +14,7 @@
 | 19 | Ids written two ways, or with no usable id, are listed and never repaired | linked from HOME.md section 23 (stays, D-0696); HOME.md section 19 |
 | 20 | A table with zero rows is valid, with a warning (D-0745) | linked from HOME.md section 23 (stays, D-0696); HOME.md section 3 |
 | 21 | A plot of more than 1,000,000 rows only warns | linked from HOME.md section 23 (stays, D-0696); HOME.md section 3 |
-| 22 | Ids that look identical but differ are read as different samples | linked from HOME.md section 23 (stays, D-0696); STALE (see below) |
+| 22 | Ids that look identical but differ are read as different samples | linked from HOME.md section 23 (stays, D-0696); TRUE as built: the look-alike warning is decided, not built (D-1161, D-1178, D-1205; task ID-LOOKALIKE-WARN-1); HOME.md section 19 |
 | 23 | A file that is not UTF-8 is refused as a FILE, with the likely encoding named | linked from HOME.md section 23 (stays, D-0696); HOME.md section 3 (table of cases; D-1177, D-1190) |
 | 24-35 | Values damaged by Excel; Mac Roman; Windows-1252 vs Latin-1; lost characters; undefined bytes; incomplete UTF-8 at the end; UTF-16 without BOM; `.xls` and `.xlsx` reading limits; speed of reading and of the findings | belongs to TEST_LAB document (its conversion and cleaning); the HOME refusal of a non-UTF-8 file is row 23 |
 | 36-37 | The Anonymiser is a pseudonymiser; the cleaning assistant has no screen yet | belongs to TEST_LAB document |
@@ -65,7 +65,6 @@
 
 | Line | Row | Why it is stale | Replaced by |
 |---|---|---|---|
-| 22 | "HOME neither warns nor refuses" for look-alike ids | HOME warns about look-alike ids, one line per kind | D-1161, D-1178, D-1205 |
 | 70 | "makes ANOTHER session by itself, without asking" | The row itself says the dialog is built (S8); a session is chosen from the list, never opened by itself | D-1057, D-1058, D-1062 |
 | 102 | "The owner's choice among three options ... the owner's choice" | Decided: the form stays in the Filters panel; the form in the bar is not to be built | D-0893 |
 | 115 | A typed value of the add-row form is lost after a visit to another user space | Kept now (a text box and a number box; the other controls under the same rule) | D-0993, D-1251 |

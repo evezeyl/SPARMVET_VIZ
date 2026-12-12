@@ -592,6 +592,21 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | D-0027: a read-only pop-up per node, in its own window, made by a pure function | The text area of "Path of the data" gives the node's facts (section 9); a pop-up in its own window is not built |
 | D-0199, D-0200: the node the user picks expresses the intent | A sample removed early in the lineage is removed everywhere after it; a year hidden only from one figure is a step at that plot's Result data (T3), and the report says so. The sentence goes into the user help with examples (D-0200); the help text is not written |
 
+**Proposals and design intent without a decision of Eve** (kept so they are not lost; none is to be built without her yes):
+
+| Item | Source | State |
+|---|---|---|
+| The reason box offers the tags already used as suggestions | `home_audit_steps.md` line 620: "accepted on top, if the cost is small" (2026-11-12); no ledger line of its own | Not built |
+| A helper "use the values of this column from the current selection as a list" (remove by an attribute that only some tables have) | `home_audit_steps.md` lines 119-121 (the dialog design of 2026-11-12, gone with D-0675); no ledger line | Not built; today the user filters at a place that has the attribute (D-0197) |
+| After an Add, the same condition evaluated again everywhere it could still match | `home_audit_steps.md` line 122; check C3 of D-0026 | Not built; see the D-0026 row above |
+| "Honest checks": a clean result says "no issue found by checks A, B, C", never "safe"; a page on what the audit guarantees and what it does not | `home_audit_steps.md` line 660 (an agent review, D8) | Not built; `home_guardrails.md` is the nearest page |
+| "N audit steps active" shown in Exploration and in the plot header | `home_audit_steps.md` line 662 (D10) | Not built in Exploration; Audit mode shows "Audited (after N steps)" (section 14) |
+| Compare with the same axes on both panes (an option) | `home_audit_steps.md` line 541 (flaw 12, low priority) | Not built; each pane uses its own axes |
+| A review gate before an audit export | `home_audit_steps.md` line 657 (D5); intent page O12 | Not built |
+| An `audit_policy` block in the configuration (threshold, minimum group size, minimum reason, initials required) | `home_audit_steps.md` line 659 (D7) | Not built; would belong to the app features document |
+| The render surfaces of a runtime error: a red card in the plot area with "Inspect data", "How to fix" and a "who" chip; a toast with a detail window; an entry in the audit panel | ADR-079 (agent authority; tasks `DIAG-RUNTIME-*`; the dispatch wired by ADR-094) | Built in part: a plot shows its own error in its place and a notice names it (section 3); the card's parts as listed are not checked |
+| A broken plot says "column X was dropped by audit step N" | `home_audit_steps.md` lines 310-316 | Replaced by D-0927: a drop of a column a later step or plot reads is refused at Try, so the case does not arise from a new step |
+
 ## Open for Eve
 
 Each point names the ledger lines checked. The records beyond the ledger (tasks, the questions history, archives, handoffs, commit messages) were not all searched for these points; the coordinator verifies them afterwards.

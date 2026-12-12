@@ -1,6 +1,6 @@
 # Checklist: `.claude/knowledge/architecture_decisions.md` (the HOME ADRs)
 
-**Complete: yes for the HOME ADRs listed; the other ADRs are named at the end with the document that holds them.** Method: read the 5,438-line log by headings (`grep -n '^## ADR'`), then each HOME ADR in full (line ranges below are the entry ranges); one row per decision point. A point that an inline "SUPERSEDED" note already replaces is checked against the ledger (a later DECIDED line taken by EVE wins). The ADR entries are NOT edited by this task (D-1259: removed later, after the content is in the design documents). "MISSING in HOME.md" means a current HOME element that HOME.md does not hold; it is listed in the report, HOME.md is not edited here.
+**Complete: yes for the HOME ADRs listed; the other ADRs are named at the end with the document that holds them.** Method: read the 5,438-line log by headings (`grep -n '^## ADR'`), then each HOME ADR in full (line ranges below are the entry ranges); one row per decision point. A point that an inline "SUPERSEDED" note already replaces is checked against the ledger (a later DECIDED line taken by EVE wins). The ADR entries are NOT edited by this task (D-1259: removed later, after the content is in the design documents). Every row that was "MISSING" at the first pass now names the HOME.md section that holds it (after the review of 2026-12-12).
 
 Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point with no ledger line behind it is not an Eve decision. Such a point is marked "no ledger line" below.
 
@@ -46,7 +46,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 |---|---|---|
 | 388 | Dynamic tabs from plot ids; optional plot title and subtitle in the recipe | HOME.md section 5 (tabs; `ui_label` is the one name key, D-0253); the subtitle key belongs to recipe format (recipe_format_spec.md) |
 | 389 | Every column except the primary key is hideable by a picker; filter boxes at the top of every column | HOME.md section 7 (column chooser hides columns in the preview only). The exception for the primary key and the per-column filter boxes: dropped, PROPOSED 2026-04-08, no ledger line; the Filters panel (HOME.md section 6) replaced the boxes (D-0178, D-0310) |
-| 390, 399 | Sidebars open by default and collapsible so the theater can use 100 % of the width | MISSING in HOME.md (target section 2, "Widths"): the collapse toggle of the side panels is built (ADR-062, `rules_css_style_spec.md` section 12 "toggle strip"); HOME.md names only the drag handle and the widths. No ledger line states it |
+| 390, 399 | Sidebars open by default and collapsible so the theater can use 100 % of the width | now HOME.md section 2 "Folding a side panel" (ADR-062): the collapse toggle of the side panels is built (ADR-062, `rules_css_style_spec.md` section 12 "toggle strip"); HOME.md names only the drag handle and the widths. No ledger line states it |
 | 395-398 | Table interactivity affects the Tier 3 leaf view | replaced by D-0310 (the filter belongs to the table viewed): HOME.md section 5 |
 
 ## ADR-036 Persistent UI integrity, ID sanitation pivot (lines 479-489)
@@ -101,7 +101,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 1285-1289 | Primary-key set; drop of a PK column blocked; PK filter converted to exclusion | key drop: HOME.md section 11 (a drop of a join key that a later join needs is refused; D-0358, D-0371, D-0861). Conversion to exclusion: replaced by ADR-049a below |
 | 1291 | No automatic inheritance for plots added later | replaced by D-0662 (a place, not a plot list) |
 | 1293 | Legacy flat ghost loaded to an orphan bucket | history: old session files are refused as a whole (D-0312); sessions document |
-| 1320-1334 | ADR-049a: a filter on a PK column is allowed, the operator is the truth, the warning stays; drop on a PK column stays blocked | HOME.md section 11 (Try refuses a join-key drop). The "primary key affected" mark and the warning on the card: `primary_key_warning` is built (contract 12g.5), but HOME.md does not mention the mark: MISSING in HOME.md (target section 13, card; D-0358 and the contract only; no later line removes it) |
+| 1320-1334 | ADR-049a: a filter on a PK column is allowed, the operator is the truth, the warning stays; drop on a PK column stays blocked | HOME.md section 11 (Try refuses a join-key drop). The "primary key affected" mark and the warning on the card: `primary_key_warning` is built (contract 12g.5), but HOME.md does not mention the mark: now HOME.md section 13 (the key warning on the card, ADR-049 as amended) |
 
 ## ADR-051 `home_theater.py` decomposition (lines 1383-1478)
 
@@ -162,7 +162,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 
 | Line(s) | Element | Disposition |
 |---|---|---|
-| 1933-1950 | No position overrides on `.collapse-toggle`; only scale and z-index; the toggle sits at the sidebar border | dropped: a CSS implementation detail held in `rules_css_style_spec.md` section 12 and `theme.css`; the toggle itself: see the MISSING row of ADR-029b/c |
+| 1933-1950 | No position overrides on `.collapse-toggle`; only scale and z-index; the toggle sits at the sidebar border | dropped: a CSS implementation detail held in `rules_css_style_spec.md` section 12 and `theme.css`; the toggle itself: HOME.md section 2 "Folding a side panel" |
 
 ## ADR-064 Accordion-first UI (lines 1989-2030)
 
@@ -188,7 +188,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 2458-2484 | Rule 3: shared fragments by `!include` in `config/ui/sidebars/` | belongs to app features document |
 | 2486-2516 | Rule 4: `PANEL_REGISTRY`; panel types with gate flags, `notification_log` slot | HOME.md section 22 (gate per flag) and section 2 (panel list); the notification slot moved left (D-0011) |
 | 2518-2549 | Amendments 2026-11-08: alerts left; the registry covers every workspace; freestanding panels | replaced by D-0011 (every workspace through the registry): HOME.md section 2; the Gallery and Blueprint part belongs to their documents |
-| 2551-2559 | Rule 5: `visible: false` removes the sidebar from the DOM; auto-hide when every panel is skipped; `visible: true` with no panel gives an empty container | MISSING in HOME.md as a stated rule (target section 22); the behaviour is built (`rules_ui_dashboard.md` section 2). Belongs to app features document |
+| 2551-2559 | Rule 5: `visible: false` removes the sidebar from the DOM; auto-hide when every panel is skipped; `visible: true` with no panel gives an empty container | now HOME.md section 2 "Positive inclusion" (ADR-073 rule 5); the behaviour is built (`rules_ui_dashboard.md` section 2). Belongs to app features document |
 | 2561-2586 | Rule 6: `SidebarValidator` and the CLI script; severities | belongs to app features document (validation at start) |
 | 2588-2590 | Rule 7: default templates keep the old behaviour | history |
 
@@ -212,7 +212,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 3469-3497 | Context and the general principle: what broke with evidence, who can fix it, how, where it shows; kept in the audit trail | partly: HOME.md section 3 (a plot that cannot be drawn shows its own error in its place; the notice names plot and reason), section 20 ("what happened and where, Suggestion", D-0176, D-0260). The fields `who`, `evidence`, `surface`, `category`: belong to data engine document (the error shape). No ledger line (agent authority) |
-| 3567-3581 | Render surfaces: plot overlay (red card, "Inspect data", "How to fix", who chip), toast with detail modal, audit panel entry, data import inline, blueprint inline | partly in HOME.md section 3 and section 16 (errors beside the file). The red overlay with the "Inspect data" and "How to fix" parts, the who chip, and the toast with a detail modal: not in HOME.md; no ledger line, so reported as OPEN (not MISSING) |
+| 3567-3581 | Render surfaces: plot overlay (red card, "Inspect data", "How to fix", who chip), toast with detail modal, audit panel entry, data import inline, blueprint inline | partly in HOME.md section 3 and section 16 (errors beside the file). The red overlay with the "Inspect data" and "How to fix" parts, the who chip, and the toast with a detail modal: not in HOME.md; no ledger line: now HOME.md section 25, "Proposals and design intent" (the render surfaces of ADR-079, built in part) |
 | 3595-3619 | `session_processing_issues`, the "Processing Issues" sub-section of the audit panel, a "Processing Issues During Session" section in `report.qmd` | export part: export_specification.md section 8 (the report lists Processing Issues, D-0491). The audit-panel sub-section: not in HOME.md; ADR-107 says there is no lasting list in the theater; OPEN, no ledger line |
 | 3621-3654 | Phasing and the `to_pipeline_error()` adapter | history: ADR-094 point 8 says what was wired; the code is `libs/utils` |
 
@@ -266,7 +266,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 4612 | Point 4: the contact is read from a broken recipe by a bare YAML read | belongs to recipe format (read of `info.contact`); the result is shown in HOME.md section 3 |
 | 4613 | Point 5: a named default with a bug | replaced by D-0767: HOME.md section 3 (the hidden-selector half stands) |
 | 4614-4627 | Point 6: no recipe at all; `get_default_data_analysis_recipe()` returns none; the empty-state messages; rescan needs a restart | HOME.md section 3 (the empty choice, D-0741; "New template files need a restart") |
-| 4628 | Point 7: pre-release testing is the first line of defence | belongs to data engine document (D-0761: how a recipe is tested is a task to study); not in HOME.md. Reported as a small gap (target section 3) |
+| 4628 | Point 7: pre-release testing is the first line of defence | belongs to data engine document (D-0761: how a recipe is tested is a task to study); not in HOME.md. Reported as a small gap |
 | 4629 | Point 8: the `PipelineError` renderers begin to be wired | see ADR-079 rows |
 
 ## ADR-098 Exploration filters preview on every view (lines 5037-5062)
@@ -304,7 +304,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5148 | Point 12: where a step goes: the original recipe plus steps; every plot has a T3, every table a T2; T3 = T2 = T1 when empty; the recipe holds a T3 container with any registered action; a step at T1, T2 or T3; the lineage shown; the only automatic placement is "remove from all tables"; tick lines; missing values; reason | HOME.md sections 0, 8, 9 (the place model, D-0662); "remove from all": section 13; tick lines replaced by D-0662, D-0675; missing values replaced by ADR-103; the T3 container: recipe format |
 | 5149 | Point 13: reason is free text, required, no fixed categories, hashtag convention | HOME.md section 12 (D-0026, D-0920) |
 | 5150 | Point 14: import is its own function, on only by configuration; recipes come from a manager's directory; formulas only from an allowed list | belongs to app features document and recipe format (formula check, D-0267, D-0273); HOME.md section 1 (no raw code, D-0023) |
-| 5152 | Point 15: small items: remove by attribute resolves to keys; a plot is affected when its data differs; step order follows the dataflow; named parameterised actions only; `exclusions.tsv`; attrition per step composes the figure caption (decided); the entity noun | named actions only: HOME.md section 1 (D-0023). Attrition per step and the figure caption count (D-0026): MISSING in HOME.md (target section 12 or 14; built state not checked). `exclusions.tsv`: export format. Open items stay open |
+| 5152 | Point 15: small items: remove by attribute resolves to keys; a plot is affected when its data differs; step order follows the dataflow; named parameterised actions only; `exclusions.tsv`; attrition per step composes the figure caption (decided); the entity noun | named actions only: HOME.md section 1 (D-0023). Attrition per step and the figure caption count (D-0026): now HOME.md section 25, "Decided, not built" (D-0026: attrition, caption count and the first list of checks). `exclusions.tsv`: export format. Open items stay open |
 | 5153 | Point 16: development rules (a) to (j): no shims, complete steps, tests first, the recipe graph in `libs/utils`, one mechanism for every removal, `developer_raw_yaml` removed, engines declared | development rules: `.claude/workflows/agent_principles.md`; the recipe graph: HOME.md section 24; `developer_raw_yaml` removed: HOME.md section 14 ("Removed"), contract 12a |
 | 5155-5160 | Alternatives not chosen | history |
 | 5162-5170 | Scientist and data-scientist review (missing-value rule, entities counted, post-condition check, warnings for downstream population statistics, census) | HOME.md section 11 (warnings of a trial: D-0816 to D-0821); the census and the post-condition check: no ledger line; reported as OPEN |
@@ -321,9 +321,9 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5314 | 2. Every filter states `na: keep|remove`, no default | HOME.md section 6 (D-0042, D-0043) |
 | 5315 | 3. HOME preselects the tick by operator; the tick replaces "NA (missing)" as a value | HOME.md section 6 |
 | 5316 | 4. Counts and warnings at the step; the sentence "N rows have no value in <column>: they are kept / removed" | HOME.md section 6 (the dialog counts the missing values and the NaN; the step sentence, D-0811). The exact warning sentence for `!=` and not-in: not verbatim in HOME.md (the counts are): small gap, target section 6 |
-| 5317 | 5. NaN reported on its own ("N rows have a failed calculation"), never folded into missing; explicit steps treat it; `na` does not touch NaN | HOME.md section 6 mentions the NaN count; the wording "failed calculation" and the rule that `na` does not touch NaN: MISSING in HOME.md (target section 6) |
+| 5317 | 5. NaN reported on its own ("N rows have a failed calculation"), never folded into missing; explicit steps treat it; `na` does not touch NaN | HOME.md section 6 mentions the NaN count; the wording "failed calculation" and the rule that `na` does not touch NaN: now HOME.md section 6 (ADR-103 point 5) |
 | 5318 | 6. Documentation states what an empty cell, NaN and "NA" mean | HOME.md section 6 ("The text 'NA' in a text column is a value") |
-| 5324 | 7. Old steps without `na` are carried as `na: remove`, and the step says so | MISSING in HOME.md (target section 6; the session restore rule belongs to sessions as well) |
+| 5324 | 7. Old steps without `na` are carried as `na: remove`, and the step says so | now HOME.md section 6 (ADR-103) |
 | 5325 | 8. Every filter in HOME, exploration and audit, makes the user choose `na`; every audit step records it | HOME.md section 6 |
 | 5326 | 9. The choice is offered for every operator | HOME.md section 6 ("Every filter states `na`") |
 | 5327 | 10. The count is taken on the rows the filter acts on | HOME.md section 6 (counts of the table) |
@@ -370,7 +370,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5426 | 9. No periodic check | HOME.md section 3 |
 | 5427 | 10. Two explicit rechecks of the structure of changed recipes (after a save in BLUEPRINT; when the user chooses a recipe or changes space) | HOME.md section 3 (last sentence of "A template with a bug") |
 | 5429-5433 | Consequences: "available" means passed the structure check; a file added while a recipe is chosen is seen when the user chooses it again or reloads; pre-release testing stays | HOME.md section 3; pre-release testing: see ADR-094 point 7 row (small gap) |
-| 5435-5438 | Open: a recipe bug and a file problem cannot always be told apart; after a recheck drops the open recipe the selector moves to the first available (not decided); no lasting list of opening problems in the theater | HOME.md section 3 (first open point; the notice that stays on the page, D-1002 era); the second open point (selector moves to the first available recipe after a recheck): MISSING in HOME.md (target section 3 or Open for Eve) |
+| 5435-5438 | Open: a recipe bug and a file problem cannot always be told apart; after a recheck drops the open recipe the selector moves to the first available (not decided); no lasting list of opening problems in the theater | HOME.md section 3 (first open point; the notice that stays on the page, D-1002 era); the second open point (selector moves to the first available recipe after a recheck): now HOME.md section 3 and Open for Eve 3 |
 
 ## ADRs with HOME content checked and sent elsewhere
 
