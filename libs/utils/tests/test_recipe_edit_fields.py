@@ -43,7 +43,8 @@ def test_the_prefill_is_one_edit_shown_before_it_is_applied_and_undone_in_one_st
     shown = yaml.safe_load(change.files[0].after)["data_schemas"]["T"]["input_fields"]
     assert list(shown) == ["sample_id", "year", "country"]
     assert shown["year"] == {"type": "Int64", "ui_label": "Year", "original_name": "Year"}
-    assert shown["sample_id"]["is_entity_id"] is True and shown["country"]["type"] == "Categorical"
+    assert all("is_entity_id" not in f for f in shown.values())             # no column is an id by its name (D-1181): the maker picks it
+    assert shown["sample_id"]["type"] == "String" and shown["country"]["type"] == "String"      # text that is not a number, a boolean or a date is String (no Categorical)
     journal = Journal(recipe.parent, tmp_path / "j")
     journal.commit(change)
     assert "# the table" in read(recipe) and "# keep me" in read(recipe)
@@ -160,6 +161,28 @@ def test_a_leading_zero_field_is_prefilled_as_text_and_the_maker_can_change_it_D
     journal = Journal(recipe.parent, tmp_path / "j")
     journal.commit(change_for(recipe, prefill_input_fields(recipe, TABLE, data)))
     fields = yaml.safe_load(read(recipe))["data_schemas"]["T"]["input_fields"]
-    assert fields["sample_id"]["type"] in ("String", "Categorical") and fields["n"]["type"] == "Int64"
+    assert fields["sample_id"]["type"] == "String" and fields["n"]["type"] == "Int64"
     journal.commit(change_for(recipe, set_field_type(TABLE, "sample_id", "Int64")))
     assert yaml.safe_load(read(recipe))["data_schemas"]["T"]["input_fields"]["sample_id"]["type"] == "Int64"
+
+
+def test_the_prefill_reads_the_data_as_the_table_will_with_its_missing_words(tmp_path):
+    body = "id: r\ndata_schemas:\n  T:\n    ui_label: T\n    null_values: [NA]\n    strip: false\n    tier1: {steps: []}\n"
+    recipe, _ = make(tmp_path, body)
+    data = tmp_path / "na.tsv"
+    data.write_text("k\tn\na\t1\nb\tNA\n")
+    shown = yaml.safe_load(change_for(recipe, prefill_input_fields(recipe, TABLE, data)).files[0].after)["data_schemas"]["T"]["input_fields"]
+    assert shown["n"]["type"] == "Int64"                                   # NA is the table's word for missing: it does not vote
+    recipe2, _ = make(tmp_path / "other", body.replace("[NA]", "[]"))
+    shown = yaml.safe_load(change_for(recipe2, prefill_input_fields(recipe2, TABLE, data)).files[0].after)["data_schemas"]["T"]["input_fields"]
+    assert shown["n"]["type"] == "String"                                  # no missing word: NA is a value, so the column is text
+
+
+def test_a_type_the_maker_changed_is_kept_a_second_prefill_is_refused(tmp_path):
+    recipe, data = make(tmp_path, EMPTY)
+    journal = Journal(recipe.parent, tmp_path / "j")
+    journal.commit(change_for(recipe, prefill_input_fields(recipe, TABLE, data)))
+    journal.commit(change_for(recipe, set_field_type(TABLE, "year", "String")))
+    with pytest.raises(EditRefused, match="has input fields already"):
+        prefill_input_fields(recipe, TABLE, data)                          # the proposal is never made again over the maker's corrections
+    assert yaml.safe_load(read(recipe))["data_schemas"]["T"]["input_fields"]["year"]["type"] == "String"
