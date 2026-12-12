@@ -105,7 +105,7 @@
 - **Role:** `info`
 - **provides:** `class:DraftTableReader`, `class:NoTableFile`
 - **consumes:** `app/shared/build.py (SourceFile`, `ReadMemo`, `ingredient_parts`, `id_report`, `duplicate_ids_of)`, `app/shared/gate.py (TableReader`, `the protocol it implements)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_file_of)`
-- **consumed_by:** `app/blueprint/check_service.py`, `app/tests/test_blueprint_check_service.py`
+- **consumed_by:** `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_check_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 4`, `5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-0968)`
 
 ## `app/blueprint/export_service.py`
@@ -823,14 +823,14 @@
 - **Role:** `info`
 - **provides:** `constant:REGISTRY`, `function:data_entry`, `function:plot_entry`, `class:PlotEngines (render`, `record_of: what the export records of a drawn plot)`
 - **consumes:** `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/errors.py`, `libs/transformer/src/transformer/engine_python_polars.py`, `libs/viz_factory/src/viz_factory/engine_python_plotnine.py`
-- **consumed_by:** `app/modules/orchestrator.py`, `app/handlers/export_handlers.py (PlotEngines.record_of`, `passed in)`, `app/modules/gallery_examples.py`, `app/src/server.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`, `app/tests/test_engine_registry.py`
+- **consumed_by:** `app/modules/orchestrator.py`, `app/handlers/export_handlers.py (PlotEngines.record_of`, `passed in)`, `app/modules/gallery_examples.py`, `app/src/server.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`, `app/tests/test_engine_registry.py`, `app/blueprint/preview_service.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0219`, `D-0238`, `D-0239`, `D-0247`, `D-0050`, `D-1137)`
 
 ## `app/shared/failure_kind.py`
 - **Role:** `info`
 - **provides:** `function:failure_kind`, `constant:RECIPE_FAULT_TYPES`, `constant:RECIPE`, `constant:MACHINE`, `constant:UNKNOWN`
 - **consumes:** `libs/utils/src/utils/build_failure.py (machine_cause)`, `libs/utils/src/utils/errors.py (SPARMVET_Error)`, `libs/utils/src/utils/formula_check.py (FormulaError)`, `libs/utils/src/utils/filter_values.py (FilterValueError)`, `libs/utils/src/utils/plot_text_check.py (FacetTextError)`, `libs/utils/src/utils/signature_params.py (ParameterReadError)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraphError)`, `libs/utils/src/utils/audit_copy.py (AuditCopyError)`, `libs/viz_factory/src/viz_factory/parameters.py (ComponentParameterError)`, `polars`
-- **consumed_by:** `app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine)`, `app/tests/test_opening_failures.py`
+- **consumed_by:** `app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine)`, `app/tests/test_opening_failures.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/rules/rules_verification_testing.md`, `.claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5: failure_kind and RECIPE_FAULT_TYPES need viz_factory`, `so they are in app/shared`, `D-1137)`
 
 ## `app/shared/file_check.py`
@@ -1599,7 +1599,7 @@
 - **Role:** `info`
 - **provides:** `class:DraftStore`, `class:DraftSession`, `class:SessionRefused`, `class:OutsideIncludes`, `class:SessionEntry`, `class:ImportResult`, `constant:SESSION_FORMAT`
 - **consumes:** `libs/utils/src/utils/recipe_branch.py (offers_at`, `branch_edit`, `copy_steps`, `plot_path)`, `libs/utils/src/utils/recipe_edit.py (change_for`, `include_places`, `Journal`, `SetValue`, `EditRefused)`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `RecipeReadCache)`, `libs/utils/src/utils/recipe_factory.py (recipe_text`, `Include)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_text`, `example_data_file_of)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM`, `spec)`, `libs/utils/src/utils/path_length.py (path_problem)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/timestamps.py`, `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`
-- **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`
+- **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4`, `6.1`, `6.3`, `6.4; slice S12)`
 
 ## `libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py`

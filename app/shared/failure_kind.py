@@ -3,7 +3,7 @@
 @deps
 provides: function:failure_kind, constant:RECIPE_FAULT_TYPES, constant:RECIPE, constant:MACHINE, constant:UNKNOWN
 consumes: libs/utils/src/utils/build_failure.py (machine_cause), libs/utils/src/utils/errors.py (SPARMVET_Error), libs/utils/src/utils/formula_check.py (FormulaError), libs/utils/src/utils/filter_values.py (FilterValueError), libs/utils/src/utils/plot_text_check.py (FacetTextError), libs/utils/src/utils/signature_params.py (ParameterReadError), libs/utils/src/utils/recipe_graph.py (RecipeGraphError), libs/utils/src/utils/audit_copy.py (AuditCopyError), libs/viz_factory/src/viz_factory/parameters.py (ComponentParameterError), polars
-consumed_by: app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine), app/tests/test_opening_failures.py
+consumed_by: app/modules/opening_build.py (failure_kind: a fault of the recipe or a failure of the machine), app/tests/test_opening_failures.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 doc: .claude/rules/rules_verification_testing.md, .claude/design/studies/blueprint_2026-12/round2/design.md (section 1.5: failure_kind and RECIPE_FAULT_TYPES need viz_factory, so they are in app/shared, D-1137)
 @end_deps
 
