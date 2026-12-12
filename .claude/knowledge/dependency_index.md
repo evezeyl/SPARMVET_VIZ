@@ -115,11 +115,18 @@
 - **consumed_by:** `app/tests/test_blueprint_export_service.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
+## `app/blueprint/helper_access.py`
+- **Role:** `info`
+- **provides:** `class:DeploymentHelper`, `class:HelperPreferences`, `class:HelperStatus`, `class:ApiKeyHolder`, `class:KeyStoreError`, `class:KeyringNotOffered`, `class:HelperOff`, `function:deployment_helper`, `function:status`, `function:load_preferences`, `function:save_preferences`, `function:make_adapter`, `constant:BACKEND_CLI`, `constant:BACKEND_API`
+- **consumes:** `app/blueprint/helper_adapters.py (CliAdapter`, `ApiAdapter; imported only inside make_adapter)`, `keyring (imported only inside ApiKeyHolder when it is offered)`, `anthropic (only through helper_adapters`, `when the API is used)`
+- **consumed_by:** `app/tests/test_blueprint_helper_access.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152`, `D-1157)`
+
 ## `app/blueprint/helper_adapters.py`
 - **Role:** `info`
 - **provides:** `class:CliAdapter`, `class:ApiAdapter`, `class:Availability`, `class:AskFailed`, `constant:CLI_FLAGS`, `function:read_answer`
 - **consumes:** `app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA`, `parse_proposal`, `Proposal`, `ProposalRefused)`, `app/blueprint/helper_request.py (HelperRequest)`
-- **consumed_by:** `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
+- **consumed_by:** `app/blueprint/helper_access.py (make_adapter`, `imported inside it only)`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`, `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1146)`
 
 ## `app/blueprint/helper_proposal.py`
@@ -919,6 +926,12 @@
 - **consumes:** `libs/utils/src/utils/t3_translator.py (translate_t3_node: the one translation of a node into the registered action)`, `libs/transformer/src/transformer/registry.py (get_action_function: the registered actions the engine runs)`, `libs/viz_factory (home_plot_data)`
 - **consumed_by:** `app/tests/test_filter_four_way.py`, `app/tests/test_filter_datetime_four_way.py`, `app/tests/test_old_session_typed_values.py`, `app/tests/test_na_choice.py`, `app/tests/test_export_view_consistency.py`
 
+## `app/tests/blueprint_building_flow.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/check_service.py`, `app/blueprint/export_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
+- **consumed_by:** `app/tests/test_blueprint_helper_access.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`
+
 ## `app/tests/browser_view.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
@@ -1010,6 +1023,11 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/gate.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
+
+## `app/tests/test_blueprint_helper_access.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/helper_access.py`, `app/blueprint/helper_adapters.py`, `app/blueprint/helper_request.py`, `app/tests/test_blueprint_helper.py (FakeClaude`, `FakeClient)`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152)`
 
 ## `app/tests/test_blueprint_preview_service.py`
 - **Role:** `info`
@@ -1780,8 +1798,8 @@
 
 ## `libs/test_lab/src/test_lab/batches.py`
 - **Role:** `info`
-- **provides:** `function:propose_types`, `function:stack`, `function:write_stacked`, `function:log_text`, `class:Batch`, `class:Proposal`, `class:Stacked`, `class:StackRefused`, `constant:BATCH_COLUMN`
-- **consumes:** `test_lab.reading (the strict read`, `the empty rows)`, `test_lab.change_tables (tsv_bytes)`, `test_lab.cleaning (MISSING_WORDS)`, `standard library`
+- **provides:** `function:propose_types`, `function:stack`, `function:write_stacked`, `function:log_text`, `function:read_combined`, `function:analyse`, `function:write_choices`, `function:choices_log_text`, `function:read_record`, `class:Batch`, `class:Proposal`, `class:Stacked`, `class:StackRefused`, `class:Combined`, `class:Analysis`, `class:Choices`, `class:Applied`, `constant:BATCH_COLUMN`, `constant:CHOICES_LOG_FILE`
+- **consumes:** `test_lab.reading (the strict read`, `the empty rows)`, `test_lab.change_tables (tsv_bytes)`, `test_lab.cleaning (MISSING_WORDS)`, `utils.value_variants (the look-alike groups)`, `standard library`
 - **consumed_by:** `libs/test_lab/tests/test_batches.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#10`, `D-1211`, `D-1254`
 
@@ -1834,6 +1852,11 @@
 - **Role:** `info`
 - **consumes:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`, `libs/ingestion/src/ingestion/ingestor.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (5`, `13)`
+
+## `libs/test_lab/tests/test_batches_ids.py`
+- **Role:** `info`
+- **consumes:** `libs/test_lab/src/test_lab/batches.py`, `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/src/test_lab/reading.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md#10`
 
 ## `libs/test_lab/tests/test_cleaning.py`
 - **Role:** `info`
