@@ -41,7 +41,7 @@ Consumed by: `app/testlab` (TB-W). If deleted: TEST_LAB cannot stack the results
 # @deps
 # provides: function:propose_types, function:stack, function:write_stacked, function:log_text, function:read_combined, function:analyse, function:write_choices, function:choices_log_text, function:read_record, class:Batch, class:Proposal, class:Stacked, class:StackRefused, class:Combined, class:Analysis, class:Choices, class:Applied, constant:BATCH_COLUMN, constant:CHOICES_LOG_FILE
 # consumes: test_lab.reading (the strict read, the empty rows), test_lab.change_tables (tsv_bytes), test_lab.cleaning (MISSING_WORDS), utils.value_variants (the look-alike groups), standard library
-# consumed_by: libs/test_lab/tests/test_batches.py
+# consumed_by: libs/test_lab/tests/test_batches.py, libs/test_lab/tests/test_batches_ids.py
 # doc: .claude/design/spaces/TEST_LAB.md#10, D-1211, D-1254
 # @end_deps
 from __future__ import annotations

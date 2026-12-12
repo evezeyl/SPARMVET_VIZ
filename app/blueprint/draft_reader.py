@@ -11,7 +11,7 @@ Consumed by: `app/blueprint/check_service.py`. If deleted: BLUEPRINT cannot chec
 # @deps
 # provides: class:DraftTableReader, class:NoTableFile
 # consumes: app/shared/build.py (SourceFile, ReadMemo, ingredient_parts, id_report, duplicate_ids_of), app/shared/gate.py (TableReader, the protocol it implements), libs/utils/src/utils/example_data.py (read_example_data, example_data_file_of)
-# consumed_by: app/blueprint/check_service.py, app/blueprint/preview_service.py, app/tests/test_blueprint_check_service.py, app/tests/test_blueprint_preview_service.py
+# consumed_by: app/blueprint/check_service.py, app/blueprint/preview_service.py, app/tests/test_blueprint_check_service.py, app/tests/test_blueprint_preview_service.py, app/blueprint/helper_request.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 4, 5), .claude/knowledge/decision_ledger.md (D-1136, D-1137, D-0968)
 # @end_deps
 """

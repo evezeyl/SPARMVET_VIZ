@@ -98,14 +98,14 @@
 - **Role:** `info`
 - **provides:** `class:CheckService`, `class:BuildReport`, `class:HomeVerdict`, `class:Finding`, `function:render_line`
 - **consumes:** `app/shared/gate.py (validate_data_analysis_recipe`, `checker_advices`, `check_data`, `graph_of`, `checker_advices)`, `app/shared/catalogues.py (checker_catalogs)`, `app/blueprint/draft_reader.py`, `app/blueprint/problem_form.py`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `check_recipe_file)`, `libs/utils/src/utils/recipe_check.py (check_recipe)`
-- **consumed_by:** `app/handlers/blueprint_handlers.py (Validate)`, `app/tests/test_blueprint_check_service.py`
+- **consumed_by:** `app/handlers/blueprint_handlers.py (Validate)`, `app/tests/test_blueprint_check_service.py`, `app/blueprint/helper_request.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222`, `D-0773)`
 
 ## `app/blueprint/draft_reader.py`
 - **Role:** `info`
 - **provides:** `class:DraftTableReader`, `class:NoTableFile`
 - **consumes:** `app/shared/build.py (SourceFile`, `ReadMemo`, `ingredient_parts`, `id_report`, `duplicate_ids_of)`, `app/shared/gate.py (TableReader`, `the protocol it implements)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_file_of)`
-- **consumed_by:** `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_check_service.py`, `app/tests/test_blueprint_preview_service.py`
+- **consumed_by:** `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_check_service.py`, `app/tests/test_blueprint_preview_service.py`, `app/blueprint/helper_request.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 4`, `5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-0968)`
 
 ## `app/blueprint/export_service.py`
@@ -1638,7 +1638,7 @@
 - **Role:** `info`
 - **provides:** `class:DraftStore`, `class:DraftSession`, `class:SessionRefused`, `class:OutsideIncludes`, `class:SessionEntry`, `class:ImportResult`, `constant:SESSION_FORMAT`
 - **consumes:** `libs/utils/src/utils/recipe_branch.py (offers_at`, `branch_edit`, `copy_steps`, `plot_path)`, `libs/utils/src/utils/recipe_edit.py (change_for`, `include_places`, `Journal`, `SetValue`, `EditRefused)`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `RecipeReadCache)`, `libs/utils/src/utils/recipe_factory.py (recipe_text`, `Include)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_text`, `example_data_file_of)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM`, `spec)`, `libs/utils/src/utils/path_length.py (path_problem)`, `libs/utils/src/utils/durable_io.py`, `libs/utils/src/utils/timestamps.py`, `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`
-- **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
+- **consumed_by:** `libs/blueprint_arch/tests/test_draft_session.py`, `libs/blueprint_arch/tests/debug_cost_per_change.py`, `app/blueprint/preview_service.py`, `app/blueprint/helper_proposal.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.3`, `1.4`, `6.1`, `6.3`, `6.4; slice S12)`
 
 ## `libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py`
@@ -1800,7 +1800,7 @@
 - **Role:** `info`
 - **provides:** `function:propose_types`, `function:stack`, `function:write_stacked`, `function:log_text`, `function:read_combined`, `function:analyse`, `function:write_choices`, `function:choices_log_text`, `function:read_record`, `class:Batch`, `class:Proposal`, `class:Stacked`, `class:StackRefused`, `class:Combined`, `class:Analysis`, `class:Choices`, `class:Applied`, `constant:BATCH_COLUMN`, `constant:CHOICES_LOG_FILE`
 - **consumes:** `test_lab.reading (the strict read`, `the empty rows)`, `test_lab.change_tables (tsv_bytes)`, `test_lab.cleaning (MISSING_WORDS)`, `utils.value_variants (the look-alike groups)`, `standard library`
-- **consumed_by:** `libs/test_lab/tests/test_batches.py`
+- **consumed_by:** `libs/test_lab/tests/test_batches.py`, `libs/test_lab/tests/test_batches_ids.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#10`, `D-1211`, `D-1254`
 
 ## `libs/test_lab/src/test_lab/bootstrapper.py`
