@@ -2,16 +2,16 @@
 
 # @deps
 # provides: class:BlueprintMapper, constant:_CY_COLOURS
-# consumes: libs/utils/src/utils/recipe_structure.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
+# consumes: libs/utils/src/utils/portable_names.py (ascii_token: a node id is one to one with the schema id), libs/utils/src/utils/recipe_structure.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/handlers/blueprint_handlers.py
 # doc: .claude/rules/rules_ui_dashboard.md
 # @end_deps
 
 import json
-import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from utils import portable_names
 from utils.recipe_structure import recipe_structure
 
 
@@ -81,7 +81,7 @@ class BlueprintMapper:
 
     def _safe_node_id(self, raw_id: str) -> str:
         """Sanitize node IDs for Mermaid compatibility."""
-        return re.sub(r'[^A-Za-z0-9_]', '_', raw_id)
+        return portable_names.ascii_token(raw_id, keep_case=True)
 
     def _n(self, sid: str, suffix: str) -> str:
         """Build a composite Mermaid node ID: <safe_schema_id>__<suffix>"""
@@ -310,7 +310,7 @@ class BlueprintMapper:
             return {"data": {"id": f"e_{src}__{tgt}", "source": src, "target": tgt}}
 
         def _safe(raw: str) -> str:
-            return re.sub(r'[^A-Za-z0-9_]', '_', raw)
+            return portable_names.ascii_token(raw, keep_case=True)
 
         def _wrn_id(sid: str) -> str:
             return f"{_safe(sid)}__wrn"

@@ -146,3 +146,12 @@ def test_the_token_is_reversible_and_one_to_one():
             assert tokens[a] != tokens[b], (a, b)
     assert pn.ascii_token("Åse") == pn.ascii_token("åse") == pn.ascii_token(unicodedata.normalize("NFD", "åse")), "the same id is the same token"
     assert pn.ascii_token(AA + "se") != pn.ascii_token(OE + "se") != pn.ascii_token(AE + "se"), "two ids that differ only in the letter are two tokens"
+
+
+def test_the_cased_token_keeps_capitals_and_stays_one_to_one():
+    """`keep_case=True` is for ids of two kinds that may differ only by capitals (the nodes of the BLUEPRINT graph); a capital X is the escape mark, so it is written out."""
+    tokens = [pn.ascii_token(t, keep_case=True) for t in ("Ab", "ab", "X", "x", "XE5X", AA, AA_NFD, "a b", "a_b")]
+    assert tokens[0] != tokens[1] and tokens[2] != tokens[3] and tokens[5] == tokens[6]
+    assert len(set(tokens)) == len(tokens) - 1, tokens
+    assert pn.ascii_token("amr_Heatmap_1", keep_case=True) == "amr_Heatmap_1"
+    assert pn.ascii_token("Ab") == pn.ascii_token("ab") == "ab", "the default token folds capitals"

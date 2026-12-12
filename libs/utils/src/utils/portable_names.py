@@ -20,8 +20,8 @@ Pure: stdlib only. If deleted: every filter of a name goes back to its own ASCII
 from __future__ import annotations
 
 # @deps
-# provides: function:nfc, function:fold_key, function:is_portable_char, function:is_portable_letter, function:id_problem, function:is_snake, function:collision_groups, function:name_length_problem, function:file_stem, function:unique_name, function:ascii_token, function:from_ascii_token, constant:IdForm, constant:WINDOWS_RESERVED, constant:MAX_NAME_BYTES
-# consumed_by: libs/utils/src/utils/recipe_check.py, app/handlers/export_handlers.py, app/modules/export_copy.py, app/modules/name_budget.py, app/modules/browser_ids.py, libs/utils/tests/test_portable_names.py
+# provides: function:nfc, function:fold_key, function:is_portable_char, function:is_portable_letter, function:id_problem, function:is_snake, function:slug_problem, function:collision_groups, function:name_length_problem, function:file_stem, function:unique_name, function:ascii_token, function:from_ascii_token, constant:IdForm, constant:WINDOWS_RESERVED, constant:MAX_NAME_BYTES
+# consumed_by: libs/utils/src/utils/recipe_check.py, app/handlers/export_handlers.py, app/modules/export_copy.py, app/modules/name_budget.py, app/handlers/home_theater.py, app/handlers/blueprint_handlers.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/lineage_diagrams.py, app/src/bootloader.py, app/shared/build.py, app/modules/export_names.py, libs/utils/tests/test_portable_names.py
 # doc: .claude/knowledge/decision_ledger.md (D-1279, D-1283, D-1284, D-1285, D-1286)
 # @end_deps
 
@@ -106,6 +106,25 @@ def id_problem(identifier: object, *, kind: str = "id", free_text: bool = False)
     return None
 
 
+def slug_problem(value: object, kind: str) -> Optional[str]:
+    """None, or one plain sentence, when `value` is not an id a user may create in BLUEPRINT for `kind` ("recipe", "group", "plot" or "table", which is also a join): exactly what the recipe check
+    accepts for that kind (N01 and P03 for the others, the recipe id form for "recipe"; D-1279, D-1286). The one definition of the rule for every form that makes an id, so the forms cannot
+    drift from the check. The sentence says "snake_case" because that is the name the forms have always used for the shape."""
+    lead = "The ID must be snake_case (Latin letters, the Nordic ones too, digits and underscores)"
+    if not isinstance(value, str) or not value.strip():
+        return f"{lead}: it is empty."
+    if kind == "recipe":
+        return None if IdForm().match(value) else f"{lead}, and start with a letter or a digit: " + (id_problem(value, kind="recipe id") or "it does not start with a letter or a digit")
+    if kind == "plot":
+        if not is_snake(value):
+            return f"{lead}: a plot id starts with a letter and has small letters only."
+        problem = id_problem(value, kind="plot id")
+        return f"{lead}: {problem}" if problem else None
+    # a NEW group id follows the portable set of D-1286 (the check still lets an existing free-text group id stand, PROVISIONAL): a form never makes an id that the decision does not name
+    problem = id_problem(value, kind=f"{kind} id")
+    return f"{lead}: {problem}" if problem else None
+
+
 def is_snake(identifier: object) -> bool:
     """True when `identifier` has the form of a plot id: it starts with a Latin letter and holds small Latin letters (accents allowed), digits and underscores only. Judged in NFC. Reserved names and
     length are `id_problem`'s."""
@@ -158,18 +177,23 @@ def unique_name(name: str, taken: Set[str]) -> str:
 
 
 _RAW_TOKEN = frozenset("abcdefghijklmnopqrstuvwxyz0123456789_")
+_RAW_TOKEN_CASED = _RAW_TOKEN | frozenset("ABCDEFGHIJKLMNOPQRSTUVWY" "Z")      # no capital X: it is the escape mark
 
 
-def ascii_token(text: str) -> str:
+def ascii_token(text: str, keep_case: bool = False) -> str:
     """An ASCII form of `text` for an internal name (a browser id, a figure id, a diagram node, a picture inside a report render), made to be reversible and one to one: two ids that are
     not the same id (`fold_key`) never give the same token, whatever their letters (PROVISIONAL form, the simplest reversible one).
 
     The text is put in NFC and in small letters (ids that differ only by capitals are one id, D-1286); each character of `a-z`, `0-9` and `_` stays as it is, every other character becomes `X`, its code
     point in capital hexadecimal digits, and `X` again (an aa-ring is `XE5X`). A capital `X` is never left as it is, so the token is read back without doubt. An id made of the characters that
-    stay (every snake_case id of the ASCII kind) is its own token. The empty text gives `XX`. The token has no hyphen: Shiny reads a hyphen in an id as the separator of a module."""
+    stay (every snake_case id of the ASCII kind) is its own token. The empty text gives `XX`. The token has no hyphen: Shiny reads a hyphen in an id as the separator of a module.
+
+    `keep_case=True` (the nodes of the BLUEPRINT graph: a join `QA_Table` and a plot `qa_table` are two nodes, though they differ only by capitals, because they are ids of two kinds): the text is put in
+    NFC only and a capital Latin letter stays (a capital `X` is written `X58X`); `from_ascii_token` reads the lower-case form only."""
     out: List[str] = []
-    for char in fold_key(text):
-        out.append(char if char in _RAW_TOKEN else f"X{ord(char):X}X")
+    raw = _RAW_TOKEN_CASED if keep_case else _RAW_TOKEN
+    for char in (nfc(text) if keep_case else fold_key(text)):
+        out.append(char if char in raw else f"X{ord(char):X}X")
     return "".join(out) or "XX"
 
 

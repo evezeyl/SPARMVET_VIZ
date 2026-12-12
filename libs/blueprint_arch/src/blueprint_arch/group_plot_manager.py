@@ -13,15 +13,16 @@ is a purely additive affordance over the same functions, with no refactor.
 # provides: func:list_groups_plots, func:plot_ui_label, func:create_group, func:delete_group,
 #           func:create_plot, func:delete_plot, func:assign_plot,
 #           class:_IncludeTag (re-exported for tests)
-# consumes: yaml, pathlib, re
+# consumes: yaml, pathlib, libs/utils/src/utils/portable_names.py (slug_problem: the id of a new group or plot is what the recipe check accepts)
 # consumed_by: app/handlers/blueprint_handlers.py (bp_groups_inventory_ui + CRUD Effects — BP-GROUPS-1)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-082
 # @end_deps
 
-import re
 from pathlib import Path
 
 import yaml
+
+from utils import portable_names
 
 
 # ── !include round-trip support ───────────────────────────────────────────
@@ -59,15 +60,9 @@ _IncludeDumper.add_representer(
 
 # ── Internal helpers ──────────────────────────────────────────────────────
 
-_SLUG_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
-
-
-def _validate_id(value: str) -> str | None:
-    """Return an error string if value is not a valid snake_case slug, else None."""
-    if not value or not _SLUG_RE.match(value):
-        return ("ID must be snake_case: letters/digits/underscores, "
-                "start with letter or underscore.")
-    return None
+def _validate_id(value: str, kind: str) -> str | None:
+    """Return an error string if `value` is not an id of `kind` ("group" or "plot") that the recipe check accepts, else None (one definition: `utils.portable_names.slug_problem`)."""
+    return portable_names.slug_problem(value, kind)
 
 
 def _load(data_analysis_recipe_path: str) -> dict:
@@ -107,7 +102,7 @@ def plot_ui_label(data_analysis_recipe_path: str, plot_entry, plot_id: str) -> s
 
 def create_group(data_analysis_recipe_path: str, group_id: str, label: str) -> tuple[bool, str]:
     """Add a new empty group to analysis_groups. Returns (success, message)."""
-    err = _validate_id(group_id)
+    err = _validate_id(group_id, "group")
     if err:
         return False, err
     raw = _load(data_analysis_recipe_path)
@@ -145,7 +140,7 @@ def create_plot(data_analysis_recipe_path: str, group_id: str,
     master data analysis recipe (`<plot_id>: !include ...`, the whole entry is in the file, D-0252).
     Returns (success, message).
     """
-    err = _validate_id(plot_id)
+    err = _validate_id(plot_id, "plot")
     if err:
         return False, err
     raw = _load(data_analysis_recipe_path)

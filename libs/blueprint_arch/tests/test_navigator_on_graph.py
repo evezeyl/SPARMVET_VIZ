@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from utils import portable_names
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import load_recipe
@@ -41,7 +42,7 @@ STEP = {"action": "polars_select", "exprs": ["sample_id"]}
 
 
 def safe(text):
-    return re.sub(r"[^A-Za-z0-9_]", "_", text)
+    return portable_names.ascii_token(text, keep_case=True)
 
 
 def cy(raw):
