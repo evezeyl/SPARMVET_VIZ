@@ -1,193 +1,287 @@
-# Export Specification
-**Last cleaned:** 2026-11-13
-**Status:** AS BUILT — live in `app/handlers/export_handlers.py` and described in `ui_implementation_contract.md` section 7.2. **Extended by the audit redesign (ADR-099)** when audit mode is built: the audit recipe (the copy with the audit steps), the exclusion and attrition tables and the hash legs (`home_stage2_mechanism_spec.md` section 4, `home_evidence/home_hash_model_2026-11-12.md`).
-**Authority:** ADR-047 (extended), tasks EXPORT-REDESIGN-1/2
+# Export format
+
+**Status:** consolidated 2026-12-12 (task CONSOL-EXPORT; D-1255 to D-1260). This is the ONE document for the export format: what a bundle holds, what each file means, what is checked when it is made, and how a bundle is imported. HOME and the bundle import both use it. It replaces the old `export_specification.md` (2026-05-04, with its scope toggle), which is in git history.
+**Rule of this page:** what is DECIDED (ledger lines taken by Eve; a later line that replaces or refines an earlier one wins) is written as the rule. "Built" and "not built" are written only where a source states them with evidence; otherwise it says "built state not checked". PROVISIONAL means the source marks the form or the words as provisional. A real conflict between sources is NOT settled here: it is in "Open for Eve" at the end.
+**Not in this page:** the screen of the Export panel (controls, when the button is ready, notices): that is the HOME document (`spaces/HOME.md`); the session zip (a session as a folder, its export and import): the sessions document (`.claude/design/session_register.md`, being consolidated on task/consol-sessions). Here there is only a pointer to each.
 
 ---
 
-## 1. Export UI — Single accordion panel
+## 1. Purpose and words
 
-One accordion panel labelled **"Export"** replaces the previous two-panel layout
-(`Global Export` + `Single Graph Export`).
+The export hands out what the user validated, with what is needed to check it and, when asked, to redo it.
 
-### 1.1 Scope toggle (3-way)
+**Rules that hold for every export (D-0005, D-0327, D-0004, D-0056; `rules_verification_testing.md` section 9):**
 
-```
-[ Global ●  |  Active group ○  |  Active plot ○ ]
-```
+1. The export is the **Result plus the audit steps the user added with a reason**. What is on screen is what is in the bundle.
+2. **Exploration is never exported**: a filter built in Exploration (on Source, T1, T2 or T3) changes only the table viewed and never reaches a plot, a stored table or the bundle. A **Try** is never recorded or exported (D-0837).
+3. The same data and the same recipe give the same bundle content: random layers are seeded; every seed that is used is written in the recipe or the audit recipe (D-0056, ADR-090).
+4. Nothing changes a result silently. A step that cannot be written, or a change of recipe or data since the view was built, stops that part with a plain note; the export never carries on in silence (section 9).
+5. The software informs; the user decides (D-0544). Where a bundle holds raw data, the user is told before the export (section 2, D-0301).
+6. Any new view of the data needs the same source in the bundle, and the keys and hashes it used must be recorded in it (`rules_verification_testing.md` section 9).
 
-| Option | Scope | Tooltip shown on hover |
-|---|---|---|
-| **Global** | All plots, all data, full step lists | "Export everything in the active data analysis recipe" |
-| **Active group** | All plots in the group the current tab belongs to; lineage backtraced per plot | "Export all plots in the current group (e.g., all Quality Control plots)" |
-| **Active plot** | The single plot currently displayed; its lineage backtraced | "Export only the plot you are currently viewing" |
-
-**Source of truth for "active":** the currently open plot tab in the Home Theater.  
-- `active_plot_id` = current tab  
-- `active_group_id` = the `group_id` of `active_plot_id` (already in `ctx_map`)
-
-**Disabled states:**
-
-| Situation | Active group | Active plot |
-|---|---|---|
-| No plot tab open (data-preview tab, etc.) | Disabled — tooltip: *"Switch to a plot tab to enable scoped export."* | Disabled — same tooltip |
-| Plot tab open, but the plot belongs to **no group** (ungrouped plot) | Disabled — tooltip: *"This plot has no group — use Active plot instead."* | Enabled |
-| Plot tab open AND plot belongs to a group | Enabled | Enabled |
-
-When the user navigates away from a plot tab while a scoped option is selected,
-the toggle silently falls back to Global and the button exports globally.
-
-**Detection:** `group_id` is stored per plot in `ctx_map`. If `group_id is None`
-or the data analysis recipe has no `analysis_groups` (only a top-level `plots:` key), the
-"Active group" option is hidden entirely, not just disabled.
-
-**App features gate:**
-- Toggle only rendered when app features has **both** `export_enabled`.
-- When only `export_enabled`: no toggle; button always operates in Global mode.
-- Default: **All plots**.
-
-### 1.2 Presentation controls (not content choices)
-
-| Control | Options | Default |
-|---|---|---|
-| Quality | Web / Presentation · Publication (≥600 DPI) | Web |
-| Plot format | PNG · SVG · PDF | PNG |
-| Report format | HTML · PDF · DOCX | HTML |
-
-These control HOW things are rendered, not WHAT is included.
-
-### 1.3 One download button
-
-```
-[ 💾 Export Bundle ]
-```
-
-No separate "Export Audit Report" button. The audit trail is **automatically
-included** in the bundle (as a section in `report.qmd`) when the conditions in
-section 3 are met.
-
----
-
-## 2. All-plots export — bundle contents
-
-ZIP filename: `YYYYMMDD_HHMMSS_<label>_results.zip`
-
-| Path in ZIP | Included when | Notes |
-|---|---|---|
-| `plots/<plot_id>.<fmt>` | Always | All plots defined in active data analysis recipe |
-| `data/<dataset>_T1.tsv` | Always | All datasets referenced by active plots |
-| `data/<dataset>_T2.tsv` | Always | |
-| `data/<dataset>_T3.tsv` | T3 active at export time | Advanced+ app features + T3 tier active |
-| `data_analysis_recipes/<data_analysis_recipe_files>` | Always | All YAML files from active data analysis recipe directory |
-| `data_analysis_recipes/t3_steps.yaml` | T3 active AND T3 has committed changes | Serialised T3 wrangling steps (see §4) |
-| `report.<fmt>` | Always | Quarto-rendered report; includes T3 audit section when applicable (see §3) |
-| `README.txt` | Always | Timestamp, data analysis recipe, app features, preset, tiers, hash values (all 3 hashes) |
-| `FILTERS.txt` | (removed 2026-11-06) | Exploration filters are never exported; the audit trail (`data_analysis_recipes/t3_steps.yaml`, the section Audit steps in `report.qmd`) is the trace |
-
----
-
-## 3. T3 audit section in report.qmd
-
-The report includes an **"Audit steps"** section (FLOW-3, 2026-11-27: it was "T3 Audit Trail", one table per plot; now one table with a "Written at" column) **when**:
-- `t3_sandbox_enabled: true` for the active app features, **AND**
-- `audit_pipeline` contains at least one committed, active node (or a plot has a seed pin)
-
-When the condition is not met, the section is absent (no empty placeholder).
-
-### 3.1 Section contents
-
-```
-## Audit steps
-
-One table:
-  | Step | Written at | Action | Details | Justification | Plots built from it |
-  |------|------------|--------|---------|---------------|---------------------|
-  | 1    | Table ResFinder (tier 1) | filter_row | year>=2023 | "Focus on recent samples only" | amr_heatmap |
-  ...
-```
-
-- Justifications come from the `reason` / `comment` field the user filled in the
-  audit stack UI.
-- Deactivated nodes are **excluded** (consistent with existing behaviour — deactivated
-  = user chose not to commit that step).
-- The same section appears in **Active group** and **Active plot** exports, scoped accordingly.
-
----
-
-## 4. audit steps serialisation into step lists/
-
-`data_analysis_recipes/t3_steps.yaml` structure (one file, all plots):
-
-> **HISTORICAL (FLOW-3, 2026-11-27):** the per-plot list `t3_steps` below is gone; `t3_steps.yaml` lists the steps as `steps_by_place` (each with the place it is written at) and the seed pins as `plot_seeds`. The current form is in `.claude/rules/ui_implementation_contract.md` section 7.2.
-
-```yaml
-# audit steps — user-committed modifications
-# Generated: YYYYMMDD_HHMMSS
-export_scope: global   # or: single_plot / <plot_id>
-t3_steps:
-  <plot_id>:
-    - action: filter_range
-      columns: [year]
-      min: 2023
-      max: 2025
-      reason: "Focus on recent samples only"
-      committed_at: "2026-05-04T14:32:00"
-```
-
-For **Active group** export: only steps for plots in that group; `export_scope: <group_id>`.  
-For **Active plot** export: only the steps for that single plot's lineage; `export_scope: <plot_id>`.
-
----
-
-## 5. Scoped export — Active group and Active plot
-
-Both scoped modes use lineage backtrace: for each plot in scope, walk
-`target_dataset → ingredients → data_schemas` to find every dataset and step list
-file that feeds it. The union of all lineage sets becomes the export contents.
-
-| What is scoped | Active group | Active plot |
-|---|---|---|
-| `plots/` | All plots in the active group | Only the active plot |
-| `data/` | Union of all upstream datasets for each plot in the group | Only datasets in the active plot's lineage |
-| `data_analysis_recipes/` | Union of all data analysis recipe files feeding each plot in the group | Only the data analysis recipe files that feed the active plot |
-| `data_analysis_recipes/t3_steps.yaml` | T3 steps for all plots in the group | T3 steps for the active plot only |
-| `report.<fmt>` | Full report scoped to the group; T3 audit section per plot | Report for one plot; T3 audit section for that plot |
-
-**Lineage backtrace algorithm:**  
-`plot_id → spec.target_dataset → joins[target].ingredients → data_schemas[*]`  
-Recursive if an ingredient is itself an assembly. Already implemented in
-`data_analysis_recipe_navigator.py` / `_build_sibling_map`.
-
----
-
-## 6. App features gate summary
-
-| `export_enabled` | UI |
-|---|---|---|
-| ✓ | — | Export panel visible; no toggle; always Global mode |
-| ✓ | ✓ | Export panel visible; 3-way toggle shown (Global / Active group / Active plot) |
-| — | ✓ | Export panel hidden (no `EXP_BNDL` → no panel) |
-| — | — | Export panel hidden |
-
----
-
-## 7. Deferred / out of scope for now
-
-- Per-plot height/width control before bundling (EXPORT-4)
-- TubeMap SVG embed in report (EXPORT-TUBEMAP)
-- Selective per-tier checkboxes (EXPORT-2) — explicitly NOT implemented; content is
-  auto-determined by T3 state
-- Configurable export content per app features — deferred pending funding / new use cases;
-  this spec defines the current fixed content policy
-
----
-
-## 8. Where it lives
-
-| Component | Location |
+| Word | Meaning |
 |---|---|
-| Export UI (scope toggle, label, format, Import block above the export form) | `app/handlers/export_handlers.py`, `system_tools_ui()` |
-| Bundle builder (global, group and plot scope; T3 audit trail in `report.qmd`; `t3_steps.yaml`; key check) | `app/handlers/export_handlers.py`, `export_bundle_download()` |
-| Bundle import and the hash checks | `app/modules/bundle_importer.py` (ADR-097) |
-| Single plot export | the `Active plot` option of the scope toggle (there is no separate handler) |
-| Gate | the flag `export_enabled`; no other flag |
+| **Bundle** | The zip the Export panel makes: `YYYYMMDD_HHMMSS_<label>_results.zip`. |
+| **Publication part** | What lets a reader check the result: plots, tables, steps, report, records. |
+| **Reproducibility part** | What lets a person re-run it: the recipe the figures ran on and the data files. |
+| **Original recipe** | The recipe as the session's copy of the template holds it, with no audit step (the baseline). |
+| **Audit recipe** | A copy of the session's flat recipe with every audit step written as a plain step at its place, the reason in its comment, named `<id>_audit` (D-0102, D-0324, D-0977). |
+| **Audit log** | The history of the session (steps added and removed, the export): `audit_log.jsonl` and its view `audit_log.md`. |
+| **Id log** | The record of the completion and the checks of the ids: `id_log.yaml`. |
+| **`effective_run.yaml`** | The verification record: hashes, versions, seeds, engines, contact. |
+| **Session zip** | A session as a folder, exported and imported by the Session Management panel. Not a bundle: see the sessions document. |
+
+---
+
+## 2. What the user chooses
+
+| Choice | Rule | State |
+|---|---|---|
+| Scope | **None.** An export always holds ALL plots of the loaded recipe. The old 3-way scope (all / group / plot) is removed (D-0292, D-0290 moot). | built |
+| Parts | Two modes, **Publication** and **Reproducibility**, chosen by two ticks and ONE Export button; one or both on, at least one on; both on gives ONE zip with both parts (D-0298; replaces in part D-0295 and D-0013; D-0293 "no tick" was corrected by D-0295). | decided; the two-tick control: built state not checked (the user guide and the limits page still describe ONE tick "Also include a reproducibility/reimport bundle") |
+| Formats | Plot format PNG, SVG or PDF; default SVG (was PNG). Report format HTML, PDF or DOCX; default HTML. Quality and plot width and height stay (D-0294). | built (the defaults: built state not checked) |
+| Label | The bundle label is not remembered; it starts fresh on every load of a recipe (D-0296). It is sanitised to letters, digits, `_` and `-`, at most 40 characters (contract 7.2). | built |
+| Raw-data warning | One short line next to the Reproducibility tick: "The raw data files go into the zip. Check that they may be shared." The user decides; no confirmation box (D-0301; wording to be approved by Eve, PROVISIONAL). | decided; built state not checked |
+| Filter reminder | Under the Filters buttons in Exploration and in the Export panel: "Exploration: filters change this table only, never a plot. Nothing here is exported." | built (contract 7.2 rule 4) |
+| Other fields (kept per recipe and session while the app runs, never written to disk, back to defaults for new data, kept across Home to Blueprint and back) | D-0288, D-0289, D-0291, D-0296, D-0299, D-0300: these are the screen, see the HOME document. | pointer only |
+
+The Export panel is gated by `export_enabled` only (`rules_app_features_flags.md`). The audit requires the export flag (D-0018).
+
+---
+
+## 3. What a bundle holds
+
+Paths are as the sources state them (contract 7.2, the user guide `understanding_your_export.qmd`, `rules_app_structure.md` section 8). "Part" says where a file belongs: **P** Publication, **R** Reproducibility, **B** both (always in the bundle).
+
+| Path | Holds | Part | State |
+|---|---|---|---|
+| `plots/<plot_id>.<fmt>` | One picture per plot, drawn from the table the plot reads (T3, section 5). The format follows the user's choice. | P | built |
+| `<table>/T1_data.tsv` | Tier 1 of every table of the recipe, also tables no plot reads (section 5). | P | built (contract 7.2: one folder per table; the old `data/<ds>_T1.tsv` is replaced) |
+| `<table>/T2_data.tsv` | Tier 2, only when the join has tier-2 steps. | P | built |
+| `<table>/T1_data_audited.tsv`, `T2_data_audited.tsv` | The audited table beside the original, only for tables an audit step changes, only for an export made in Audit mode (D-0619; names PROVISIONAL). | P | built |
+| `<table>/T3_data_<plot>.tsv` | The Result data of a plot: its table plus the audited steps (section 5). | P | built; when it is written is in "Open for Eve" |
+| `<table>/T1_data_ERROR.txt` | A table that cannot be loaded: its reason; the rest is made. | P | built (contract 7.2 rule 7) |
+| `audit_recipe/<recipe id>_audit.yaml`, `audit_recipe/ERROR.txt` | The audit recipe (section 6) or the reason it could not be written. Only an export made in Audit mode with committed steps. No tick. | P | built |
+| `data_analysis_recipes/audit_steps.yaml` | The steps by place, the decisions and their coverage, the seed pins (section 7). | P | built (the name since D-0823; before: `t3_steps.yaml`) |
+| `audit_log.jsonl`, `audit_log.md` | The audit log and its view (section 8). Always, also with no audit step. | B | built (2026-12-01) |
+| `id_log.yaml` | The log of the ids (section 10). | B | built (D-0575, D-0576) |
+| `effective_run.yaml` | The verification record (section 10). Identical content in both parts. | B | built |
+| `README.txt` | The manifest: timestamp, recipe, app features (written as `ui_label (id)`, D-0497), mode, tiers, contact, every hash and key, the per-file hash table, plot warnings, the log hash, what each file is. | B | built |
+| `report.qmd` and the rendered `report.<html|pdf|docx>` | The report (section 11). | P | built |
+| `report_RENDER_FAILED.txt` | When Quarto could not render the chosen format; `report.qmd` stays. | P | built |
+| `lineage/lineage_graph.json` | The lineage of every plot as a shared-node graph (`lineage_per_plot` maps a plot to its chain). | P | built per the user guide; its future is in "Open for Eve" |
+| `data_analysis_recipes_reproducibility/<id>.yaml` | The recipe with every audit step baked in as a real step, so it can be run. | R | built per the user guide; layout to change (section 7) |
+| `data_reproducibility/` | The data files the analysis read (the files themselves, not hashes). | R | built per the user guide; layout to change (section 7) |
+| `EXPORT_NOT_CREATED.txt` | The ONLY file of a refused export: what changed and what to do. | - | built (section 9) |
+
+The size of the zip is watched: above 500 MB the export warns, never blocks (D-1004, D-0972; the limit is a deployment setting).
+
+---
+
+## 4. Original recipe, audit recipe, reproducibility part
+
+**Audit recipe (D-0102, D-0120, D-0324, D-0332, D-0354, D-0977; contract 7.2 rule 10; built):**
+- With committed audit steps and an export made in Audit mode, the bundle holds `audit_recipe/<original id>_audit.yaml`: a copy of the session's flat recipe (flattened once when the session was made; the export does not flatten again, D-0977) with each step written as a plain step at the end of the tier of its place, its reason, audit id and day in its own `comment`. The `id` equals the file name; `info` says it is the audit of the original, with the date (`info.audit_of`: `original_recipe` and `original_content`, D-0328, D-0339).
+- It is a recipe of format 1 like any other; the keys `audit_steps`, `audit_comment` and `info.audit_of` are legal only in an audit recipe (D-0354; as a file form this is DECIDED, not built: the keys are not read from a file yet).
+- It names no data file (W5, D-0967). To run it alone a person writes `<id>_audit.data.yaml` (a copy of the original's example-data file with `recipe_id` changed). **Decided, after the demo (D-1051):** the export writes that listing itself (paths inside the bundle when the data is carried). Not built.
+- Running it alone gives the audited tables at every tier and the audited plot tables (tested: `test_audit_recipe_runs_alone`). The plot seeds of the export are written into it.
+- The recipe is checked again at export before it is written; a step that fails is named and refused and this part stops with `audit_recipe/ERROR.txt` while the rest of the bundle is complete (D-0784, D-0088; contract 7.2 rule 10; whether the re-check branch is merged: built state not checked).
+- The room for the audit suffix in the name budget is in D-1126 (recipe document).
+- **Tampering (D-0331):** a hand-edited audit recipe is detected at reopening by the hash of the audit recipe and refused; an instruction not to edit it by hand is written in the file and the documentation (DECIDED, not built).
+- **Where the hash travels (D-0333):** an audit record with the hash of the audit recipe is written beside it in every audit bundle and in the run file; the README says in one sentence which file is the audit recipe, which the baseline, and that the record shows the recipe was not changed outside the app. Not built (current limits: no hash of the audit recipe in the run file).
+
+**Original recipe (baseline) (D-0324, D-0389, D-0490, D-0492):** decided to be in the export, with one line saying why ("to redo the analysis the recipe must be uploaded again"). NOT built: the bundle does not hold the original recipe beside the audit recipe (current limits). Where it goes (always, or only in the Reproducibility part) is in "Open for Eve".
+
+**Reproducibility part (D-0013, D-0490, D-0492):**
+- It carries the recipe and the actual data files (not only hashes). Built form: `data_analysis_recipes_reproducibility/<id>.yaml` (every audit step as a real recipe action, at its place; a step that cannot be written stops this part with `ERROR.txt`, never left out in silence) and `data_reproducibility/`.
+- **Decided target layout (D-0490, D-0492; NOT built; the folder names are NOT decided, her words "something like that"):** a folder `reproducibility/` with a README that says plainly which part is which; `data/` stored ONCE; `original/` with the original recipe (no audit steps, the baseline); `final_audited/` with the audit recipe, the audit record and the audit log. A part alone, without `data/`, is not complete and the README says so. Each part holds its own recipe; the recipes point at the data by a relative path. Not decided: what happens if one day the data differs between the two parts; which part opens when such a bundle is imported; what happens to a bundle in today's layout.
+- **The fork is gone:** a plot's audit steps are no longer written into a copy of a join's tier 2 (D-0324 replaces it; ADR-097 point 4 is replaced; contract 7.2 rule 8: a step is baked into its own place: the tier 1 or tier 2 of a table, or the own steps of a plot). A step that cannot be written as an action stops the part.
+- Sensitive data is a documentation matter, not enforced by code: the app cannot know what is sensitive; one non-blocking notice when real data is copied; the user guide recommends anonymising before data reaches the app (ADR-097 point 8; D-0301).
+
+The bundle never replaces what the session zip carries: for that, see the sessions document (D-0981: the session zip carries the recipe and the TSV data files with no tick).
+
+---
+
+## 5. Tables, results, plots
+
+**Which table a plot reads (D-0024, D-0179, D-0343).** T1 feeds T2 feeds T3 feeds the plot; T3 equals T2 when the plot has no tier-3 steps of its own, T2 equals T1 when there are no tier-2 steps. Plots and tables are read through the key-checked orchestrator (`materialize_tier1/2/3`), the same base as HOME; an anchor is never reused by file name (ADR-089).
+
+**Audit steps in tables and plots (contract 7.2 rules 3, 4, 8, 9; D-0005, D-0622).** The audited filters, exclusions and column drops are the user's decision for the publication: they are ALWAYS applied to the exported plot of the plots built from their place and to its `T3_data_<plot>.tsv`, whatever the screen shows, and are recorded. The audited data of a plot is the table the plot reads plus the audit steps at its places, from the audit copy HOME reads (`PlaceAudit`), so the file equals the table of HOME's audited plot. The T1 and T2 files stay the original tables; for an export made in Audit mode the audited table is written beside each original that a step changes (README and report say, one sentence per table, which file is which and which steps made the difference, and say plainly when there is no audited file and why). An export made in Exploration mode keeps the original table files; the plots and `T3_data_<plot>.tsv` are audited in both modes.
+
+**Tables no plot reads (D-0457, contract 7.2 rule 7; built, the reading PROVISIONAL).** The export writes the Tier 1 file of every table of the recipe that no plot reads (every source table and every join that no plot targets directly, `tables_no_plot_reads`). Only Tier 1 exists for such a table (the recipe check refuses tier-2 steps there, S07 and J14). It is read like every other table, so the key check applies. README and report say in one line that no plot reads it. A table that cannot be loaded gives `T1_data_ERROR.txt` and an error notice. An audit step never changes these files. Not decided: which tiers of such a table are exported and shown; how the user reaches such a table in HOME's preview.
+
+**Tables as results (D-0485, D-0487, D-0490; DECIDED, not built).** A result entry is a plot or a table. The final table that is the result is exported by name as part of a result, not only as an intermediate step; the file is named from the entry's id, never from its label (the label is written beside it in the README and the report); the place `results/<id>.tsv` is NOT decided; the original result file is not added to the Publication part (reading of the review session, to be confirmed). Not decided: the key that says what the result is.
+
+**Plots.** Every plot is drawn through the app's own path (`VizFactory`, the plot engine the recipe names). Picture metadata is embedded so that provenance survives extraction (ADR-069 rule 3; PNG iTXt, SVG `<metadata>`, PDF XMP; prefix `sparmvet:`): at least the data batch hash, the recipe hash, the git commit, the release, the creation time, the plot id, the app features and the tier keys (`sparmvet:tier1_key`, `sparmvet:tier2_key`, a tier-3 key for a plot with own tier-3 steps; `decision_hash` is retired, D-0345; the names of the fields: built state not checked). **The original and the modified plot:** the user must be able to see both in the export (D-0147: decided; HOME.md names the original Result plot for each really affected plot; built state not stated in the sources). The export collects the **warnings of the pictures it draws** (a missing font, points left out of a curve, any plot warning), whether or not the plot was shown in HOME first, and writes them into its record (README, report or run file) (D-0269; built state not checked).
+
+---
+
+## 6. Keys, hashes and the run file
+
+**`effective_run.yaml` is written in every bundle with identical content** (ADR-097; D-0013, D-0248, D-0208, D-0961). Two bundles of the same analysis can be compared field by field. It holds:
+
+| Field | Meaning |
+|---|---|
+| `data_analysis_recipe_sha256` | Hash of the recipe file set (the file and every file it includes). |
+| `data_batch_hash` and the per-source-file hash table (also in README and report, ADR-069 amendment 2026-05-09) | Hash of the raw source files, combined in sorted order; and each file's own hash. |
+| `audit_steps_sha256` | Hash of the audit steps (renamed from `t3_audit_steps_sha256` in FLOW-3; an older bundle has the old name and the steps leg of its import is not compared and says so). |
+| `engine_fingerprint`, `git_commit`, `release_version`, `containerized`, `image_ref` | The software that produced the bundle. Since W1 the app version, the polars and plotnine versions and the exact git commit are recorded (D-0961). The release numbering is deferred (D-0824). |
+| `seeds_per_plot`, `seed_source_per_plot` (audit, recipe, default or mixed), `seeds_per_layer`, `seeds_added_to_recipe` | The seeds really used, where each comes from, and which were written into the reproducibility recipe. |
+| `engines` | The engine of each table tier and each plot, the library versions behind each engine, and the theme as applied per plot (D-0248). |
+| `contact`, `contact_source` | `info.contact` of the recipe, else the deployment's contact; also one `Contact` line in the README; nothing is invented when neither exists (D-0208). |
+| `audit_log` block | The hash of the last record of the log (section 8). |
+| `session` block | Session id, audit id, metadata version, the events so far; the import records it in the event `bundle_imported`. |
+| `recipe_run` | Which recipe copy the figures ran on (D-0954; named in `current_limits.md`). |
+
+**Keys.** Every stored table has its own key, a series of labelled parts (ADR-089, ADR-101, `rules_data_engine.md` section 1): the tier 1 key, the tier 2 key (parts of the tier 1 key plus the tier-2 steps), and a tier 3 key for a plot with own tier-3 steps; the audit steps of a copy take part as the parts `a1`, `a2`, `a3`. The keys are written in the README, the report, the picture metadata and the stored files. The old four-leg provenance record (recipe, data, engine, T3 steps) is ADR-097 point 3; the attrition table, the exclusion table and a key of every node are TARGET only (ADR-099 point 8, HOME.md; D-0026 decides an attrition count per step and the caption count; D-0643: what is only proposed, such as a record hash or a sha256 per file, is "not decided", never built).
+
+**ADR-069 (binding as an ADR; whether rule 1 still holds for both modes was not checked by its own note):** the full provenance set is in every export, with no flag and no opt-out.
+
+---
+
+## 7. Audit steps in the bundle
+
+**`audit_steps.yaml`** (contract 7.2; D-0823; names PROVISIONAL): `steps_by_place` (each step: id, `written_at` and its words, `started_from_plot`, the action and its parameters, `reason`, `committed_at`, `plots_built_from_it`, `user_verified`, `verified_at`), `plot_seeds` (the Reshuffle pins, not steps on data), `decisions`, `steps_set_aside`. A step set aside is listed there, counted as set aside in the coverage of its decision, and given the rows measured again (S7, contract 9). Order: the steps run in the order recorded in the table, the plot, the bundle and the exported recipe, one function (D-0096).
+
+**Coverage of each decision (contract 7.2 rule 11; D-0782 point 5; built 2026-12-01):** for each decision (the nodes that share an id) `decisions` lists the places the decision was tried at, written, not written, `partial`, and the rows before and after at each written place. README and report say it in a sentence; a decision applied at only some places is flagged **PARTIAL DECISION**, because the figures built from the other places still hold the rows removed elsewhere.
+
+**Words (D-0806, D-0651):** the three state words are "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported."; a filter step reads "rows with no <column> records are removed" or "kept" (D-0811 PROVISIONAL), a whole number without ".0"; one function writes the words for the Filters panel, the audit cards and the export.
+
+**Removed:** the per-plot scope of a step, the `t3_steps.yaml` per-plot list, `FILTERS.txt`, `t3_translation_skipped` of `effective_run.yaml` (older bundles may still hold it; the import still reads it).
+
+---
+
+## 8. The audit log in the bundle
+
+Every bundle holds at its top level `audit_log.jsonl` and `audit_log.md` (D-0478, D-0673: not optional, with or without an audit step; D-0679, D-0681 to D-0689, D-0748, D-0894, D-0928, D-0929; contract 7.2 rule 11; built 2026-12-01).
+
+- **The file:** one history file per session, one record per line, chained by hash, so an edit in the middle is found. It lives in the app folder (`SPARMVET-VIZ_APP/logs/audit_logs/<session id>.audit_log.jsonl`); there is no `locations.logs` (D-0894 replaces D-0685).
+- **Records (closed list of events):** the log is opened, a step is added at a place, a step is removed at a place, the session is restored, steps are set aside or come back (D-1019), an export is made. A step only tried has no record. A step record holds who, when, the reason, the place and the "user verified" mark per place (D-0673), and the ids of the removed rows: ALL of them, one list per place, inside the record (D-0687 to D-0689). The step itself also records the rows or columns before and after that the user saw (contract 12). A removal needs no reason and carries a short record (D-0684, D-0817).
+- **Who:** the initials typed once per session, not checked; else "not recorded" (D-0677).
+- **Times:** local time with the UTC offset, to the second (D-0928).
+- **The view `audit_log.md`:** made from the file at each export, never edited: a summary, the steps with their state, the events in order; with no step it opens "NO AUDIT STEP WAS APPLIED in this session ...". It says what the log cannot prove (D-0681).
+- **The last hash** of the log is written in the README, the view and `effective_run.yaml`. The bundle's copy ends just before its own `export_made` record, because that record is written after the bundle is complete; README, view and run file say so; the record in the log of the session names the same hash (D-0929).
+- **A warning** is shown when a record or the file passes a limit; nothing is cut or blocked. The limits and the words of that size warning, and how many removed ids the human view shows, are not decided (D-0689; a proposal is in the audit-log design study). The log goes with its session; deleting a session deletes its log and the confirmation says so; exports made before keep their copy (D-0683).
+- A log that cannot be written never stops a step; one plain warning says so.
+
+---
+
+## 9. What is checked when the export is made, and what refuses it
+
+| Check | Rule | State |
+|---|---|---|
+| **Key check** (contract 7.2 rule 1; D-0005) | The keys the open view was built on are compared with the keys computed now. If the recipe file set or the data changed on disk, NOTHING is exported: a notice, and a download that holds only `EXPORT_NOT_CREATED.txt` (what changed, what it means, reload with F5, check, export again, both sets of keys). | built |
+| **Integrity of the audit steps** (D-0784) | The export checks every step again before it writes the audit recipe; a step that fails stops that part. | `ERROR.txt` built; the re-check branch: built state not checked |
+| **Re-base** (D-0088) | "The audit export is refused until the user re-bases; a broken step blocks." The re-base itself is decided, not built (current limits). | in "Open for Eve" |
+| **Session with no usable copy** | A session whose copy of its template cannot be used runs and exports NOTHING: `EXPORT_NOT_CREATED.txt` names the sessions (D-0960, D-1002). | built |
+| **A plot that cannot be drawn** | The recipe stays; the report names the plot and the reason (a section "Processing Issues" is in the section list of D-0491). | built state not checked |
+| **Report cannot be rendered** | `report_RENDER_FAILED.txt`; the rest of the bundle is complete. The export waits up to 15 minutes for a PDF (2 minutes for HTML and Word). | built |
+| **Size** | A warning above 500 MB, never a block (D-1004). | built |
+
+**Dependencies of the report:** Quarto, LaTeX (TinyTeX, for the PDF; D-1091) and a headless Chromium (for the Data Lineage diagram in PDF and Word; D-1106) are shipped in every build; the first two are pinned (D-1109 studies attaching them later). A bare Linux server needs the system libraries of the browser and a font (D-1112, D-1123). Release numbering of the bundle format: a format number for bundles and a release label in each file is the direction, deferred to before the release (D-0824; not built).
+
+---
+
+## 10. Provenance records beside the data
+
+- **Id log (`id_log.yaml`):** in every export, with the completion record (ids added, count, marker, acceptance once per data batch), the three checks of the ids, and the read state of the warning; README and report say whether the warning was read in the app or the log is "automatic, no user"; the export is never refused because a warning was not read (D-0575, D-0576, D-0582, D-0613). Deleting a session deletes its id log; the session zip carries a copy (D-0982, D-0983; the sessions document). The lines added, in the words of the app: "missing in original table" with the recipe maker's sentence (`completion.meaning`).
+- **Contact, version, engine, theme:** in `effective_run.yaml` and README (section 6).
+- **Per-source-file hashes and keys:** README and report.
+- **Metadata provenance:** when a custom metadata file was uploaded, its original file name is recorded in the README and in the report front-matter (contract 7.2).
+- **The lineage:** `lineage/lineage_graph.json` and the Data Lineage diagram in the report (shapes: cylinder source, rounded rectangle wrangling, rhombus join, rectangle plot; a shared dataset appears once, with an arrow to each plot that uses it).
+
+---
+
+## 11. The report (`report.qmd`)
+
+The report is written from one source with the recipe and the audit steps, with different purposes: the steps for the user are short; the recipe with audit steps is for a computer (D-0193). Wording of the bundle texts is the builder's and PROVISIONAL until they are rewritten with the export of an audit (D-0330).
+
+**Front-matter:** title "SPARMVET Audit Report", date, recipe id, `data_analysis_recipe_sha256`, `audit_steps_sha256` (contract 12f; the older sample is stale in its names). Quarto is the only render engine; the format selector drives `quarto render --to html|pdf|docx`.
+
+**Built (the template):** Study Context, Data Summary, Methods (written from the ACTIVE audit steps: filter, exclusion, column drop, random seed), Figures, Appendix "Decisions Considered and Discarded" (only when a deactivated step exists, which no control sets today), Raw audit steps. The section "Audit steps" is one table: Step, Written at, Action, Details, Justification, Plots built from it; it is present when an audit step or a seed pin exists. A node with `primary_key_warning` is marked "[Primary key affected]" in the Methods text. The sections of the built report are listed by D-0491 as Overview, Dataset to Plot Mapping, Provenance, About the data, Methods, Data files, Audit Trail, Processing Issues, Data Lineage and the seeds; the Data Lineage diagram is cut into parts by an estimated height (PROVISIONAL, D-1117). The report lists the warnings of the recipe (D-0079, decided; built state not checked).
+
+**Decided, NOT built (D-0484, D-0491):** two level-1 parts, `# Results` first, then `# Technical`. Under Results one `##` per group (its `ui_label`), under it one `###` for each result: a plot (its picture) or a table result (its `###` shows the name or id of its file, with the link where the format allows; the table is not embedded). Under Technical the present sections stay `##`. The plot `ui_title` is removed; a plot with no `labs` title is a recipe matter. Not decided: an intro line under Results; a group with no result; the five places that show a plot's id instead of its label; the audit trail grouped or flat. The report names a plot and a group with the `ui_label` the user saw in HOME (D-0409).
+
+**Formats:** HTML (default), PDF, DOCX, rendered by Quarto. The PDF form uses the layout filter `report_pdf_layout.lua` written beside the report (long hashes wrap inside the page; the text is unchanged).
+
+---
+
+## 12. Where the bundle goes
+
+The browser download stays. When an export is complete (the results bundle and the session zip) the same file is also written on the server in `SPARMVET-VIZ_APP/exports` inside the user data folder; there is no setting of its own (D-1095, D-1100; confirmed 2026-12-07; built, `docs/deployment/container.qmd`). The Export panel is bound to the loaded recipe and session (D-0288, D-0289).
+
+---
+
+## 13. Importing a bundle
+
+**What the import is (ADR-097 decisions 6 and 7; D-0013, D-0030, D-0435, D-1053; `bundle_importer.py` header, built).**
+- Import is its own function, on only by the configuration and for an authorised person (D-0030; the gating flag: built state not checked). It is file-based: it never injects bundle content into a live object.
+- **An imported bundle becomes its OWN SESSION** of the template it was made from (same id), made the way an upload makes one: the session folder holds the bundle's recipe as its flat copy and the bundle's data files as its own copies (source "bundle", event `bundle_imported`). Nothing is written into the templates folder and no other folder is made. The data is copied into the session folder like an upload (D-1053; contract 12d states it built 2026-12-06; see Open for Eve, item 8, for an older line that says otherwise).
+- The same bundle imported twice, or into the app that exported it with no audit step, finds the session that holds that recipe copy and those files: none is made, and the message says "This bundle is already a session here ... Find it in the Session Management panel."
+- A bundle without a reproducibility part (no recipe, no data) is refused in plain words and says to export again with the Reproducibility tick.
+
+**Refusals (the import stops):** not a bundle; the recipe is invalid (the same validation as HOME's gate: a recipe made by another version, an unknown key or action, a name over the path budget (the importer calls the name check), blocks the import with the reason and the replacement; HOME.md "Import"); old plot component names: the app converts nothing, tells the bundle was made by another version, gives the two ways (use the updated recipe and reproduce the audit filters in the app, or use the old app version named in the export) and where to find the contact (D-0207); a bundle made with another app, polars or plotnine version, as for a session zip (D-0961, W8; the commit is never compared); a zip over 500 MB or 2 GB unpacked (D-0972, D-0973; deployment settings `session_import.max_zip_mb`, `max_unpacked_mb`; key names PROVISIONAL).
+
+**Verification warns, it never blocks (D-0013, ADR-097 decision 7).** Each leg is reported `match`, `mismatch` or `not_checked`:
+
+| Leg | Meaning |
+|---|---|
+| **data** | Always checkable: the files carried in `data_reproducibility/` are hashed and compared with the hash the bundle recorded; a file the recipe does not name is listed, not hashed; a dataset the recipe names and the bundle lacks is listed as missing. |
+| **engine** | This machine's installed versions and commit against what the bundle recorded. |
+| **recipe** | Checked only when the template of the same name is in this app: flattened the way the session's copy was (comments, layout of includes and the id do not count) and compared with the copy the figures ran on; else `not_checked`, never a false mismatch. |
+| **t3_steps** (the audit steps) | Recorded for a field-by-field comparison with another `effective_run.yaml`; not re-derivable from one bundle. A bundle with the old name `t3_audit_steps_sha256` is not compared, and the leg says so. |
+
+The mark of the user after import: "Imported as a session of '<template>': see Session Management"; open it with Restore, or choose the template and Continue. If the app has no template of that name, the session still runs on its own copy.
+
+---
+
+## 14. Where it lives (as the sources state it)
+
+| Component | Place |
+|---|---|
+| Export UI and bundle builder | `app/handlers/export_handlers.py` (`system_tools_ui`, `export_bundle_download`) |
+| Import and the verification legs | `app/modules/bundle_importer.py` |
+| The audit steps and the audit copy | `app/modules/audit_places.py`, `audit_view.py`, `audit_add.py` |
+| The audit log | `app/modules/audit_log.py`, `audit_log_use.py` |
+| The report template | `app/assets/report_template.qmd` (the layout filter: `app/modules/report_pdf_layout.py`) |
+| The lineage diagrams | `app/modules/lineage_diagrams.py` |
+| Session size and zip limits | `app/modules/session_manager.py`, `session_growth.py` |
+| Tests named by the sources | `test_export_provenance.py`, `test_export_view_consistency.py`, `test_export_download.py`, `test_export_unread_tables.py`, `test_audit_places_export.py`, `test_export_audited_tables.py`, `test_audit_log.py`, `test_export_audit_coverage.py`, `test_bundle_importer.py`, `test_zip_limits.py` |
+
+---
+
+**Deferred, not decided (old spec section 7, contract 7.2):** per-plot height and width control before bundling (EXPORT-4; D-0294 keeps plot width and height as format fields), the TubeMap picture in the report (EXPORT-TUBEMAP), selective per-tier tick boxes (EXPORT-2, explicitly not built: the content follows the state), a choice of plots to export (removed, D-0292), a server-side write to the user's own place (done differently: section 12), and a configurable content of the export per app features file (deferred pending funding or new use cases). A progress line during the 60 to 85 seconds the build takes is a task (EXPORT-PROGRESS).
+
+---
+
+## Open for Eve
+
+Each item: the two sides, with where each is written. Nothing is chosen here.
+
+1. **The original recipe in the Publication part.** (a) D-0389 (2026-11-20, DECIDED, not built): "the export always contains the original recipe", with a line saying why; replaces in part D-0324. (b) D-0192 (2026-11-16): the recipe is removed from the Publication mode and kept in the Reproducibility mode; ADR-097 (correction of 2026-11-09, `architecture_decisions.md` ADR-097 "#45"): Mode 1 never holds the recipe; `docs/user_guide/understanding_your_export.qmd`: "never contains your original recipe". (c) Contract 7.2's bundle table lists `data_analysis_recipes/<proj>/` (all YAML files of the recipe) as always included, and `design_t3_export_threading.md` relies on those files for the lineage trail. D-0389 does not name D-0192; D-0490 puts the original recipe in the Reproducibility part "original". Which holds?
+
+2. **The Reproducibility layout and the audit recipe.** D-0492 (decided, not built): `reproducibility/` with `data/` once, `original/`, `final_audited/` (names not decided). Built today: `data_analysis_recipes_reproducibility/`, `data_reproducibility/` and, separately and with no tick, `audit_recipe/`. Both the baked reproducibility recipe and the audit recipe are "the recipe with the audit steps written as plain steps" (contract 7.2 rules 8 and 10 both use `bake_place_steps`). Not stated in any source: whether they are two files or one in the target, and where `audit_recipe/` goes when `final_audited/` exists. (Built state of the duplication: not checked.)
+
+3. **One tick or two.** D-0298 (decided): two ticks, "Publication" and "Reproducibility", at least one on. The user guide, `current_limits.md` (row on the audit recipe: "Tick the reproducibility box"), HOME.md:59 ("one tick adds the recipe and the raw data") and contract rule 10 describe one tick. Built state of the two-tick control: not checked. Also: does the Publication-only export still carry the audit recipe? (Contract rule 10: yes, with no tick; D-0192: "added anyway".)
+
+4. **When `T3_data_<plot>.tsv` is written.** Contract 7.2 (bundle table): for every plot with audited steps, never for others. The user guide: also for a plot whose recipe writes its own `tier3` steps, even with no audit. D-0487 point 1 (reading of the review session): the result is always exported by name, also with no tier 3 and no audit step (D-0485 is Eve's, decided, not built).
+
+5. **Re-base before export.** D-0088 (2026-11-15, DECIDED): the audit export is refused until the user re-bases, a broken step blocks. `current_limits.md`: decided, not built. Later lines drop the draft step (D-0672, D-0782) and `design_inventory_A_home.md` (O5) finds that nothing says whether re-base stays. Does D-0088 stand? (The broken-step stop is built, D-0784.)
+
+6. **Acknowledgment at import.** HOME.md (Decided 2026-11-13, "in principle; to confirm with the export build"): a bundle whose own files differ from the hashes it records needs an explicit acknowledgment before the import goes on. D-0013 and ADR-097 decision 7, and the user guide: a mismatch never refuses and nothing blocks. No ledger line states the acknowledgment.
+
+7. **The lineage file.** `lineage/lineage_graph.json` (user guide, built) against `design_t3_export_threading.md`: "the recipe graph of the redesign (`utils.recipe_graph`) replaces it". No ledger line decides the replacement.
+
+8. **Where the data of an imported bundle lives.** D-1053 (option a, "after the demo"): the data is copied into a session folder like an upload. Contract 12d ("Import a reproducibility bundle", built 2026-12-06), the user guide and the importer header describe it as built; `current_limits.md` row 74 (the session rows, checked 2026-12-06 or before) says rewriting a bundle import into the session folder is "proposed with W5, not built". The older line is probably stale; not verified here.
+
+9. **D-0013 "two export modes" and the session zip.** D-0742 names "the exports of mode 1 and mode 2" as the way sessions move; D-0981 makes the session zip a separate artefact with no tick. Not a conflict of rules, but the words overlap; the sessions document should fix them.
+
+---
+
+## Sources consolidated
+
+Checklists, one row for each export element of each source: `.claude/design/consolidation/export/`.
+
+`export_specification.md` (old), `design_t3_export_threading.md`, `ui_implementation_contract.md` (7.2, 7.3, 12f, 12g.11), `rules_app_structure.md` (section 8 Export Bundle), `rules_verification_testing.md` (section 9), `home_audit_what_is_true_now.md` (export and audit log parts), `spaces/HOME.md` (the Export, import, sessions part), `current_limits.md` (Export rows), `architecture_decisions.md` (ADR-047, ADR-069, ADR-089, ADR-097, ADR-099 point 8), `docs/user_guide/understanding_your_export.qmd` (stays as user documentation; it must follow this page).
+
+Ledger lines used (in the order they appear): D-0004, D-0005, D-0013, D-0018, D-0024, D-0026, D-0030, D-0056, D-0079, D-0083, D-0088, D-0096, D-0102, D-0120, D-0147, D-0148, D-0179, D-0187, D-0188, D-0189, D-0192, D-0193, D-0207, D-0208, D-0248, D-0269, D-0288 to D-0301, D-0315, D-0324, D-0327, D-0328, D-0330, D-0331, D-0332, D-0333, D-0339, D-0343, D-0345, D-0354, D-0363, D-0389, D-0409, D-0435, D-0457, D-0478, D-0484, D-0485, D-0487, D-0490, D-0491, D-0492, D-0497, D-0544, D-0575, D-0576, D-0582, D-0613, D-0619, D-0622, D-0643, D-0651, D-0673, D-0677, D-0679, D-0681 to D-0689, D-0742, D-0746, D-0782, D-0784, D-0806, D-0811, D-0817, D-0823, D-0824, D-0837, D-0894, D-0928, D-0929, D-0960, D-0961, D-0967, D-0972, D-0973, D-0977, D-0981, D-0982, D-0983, D-1002, D-1004, D-1019, D-1051, D-1053, D-1091, D-1095, D-1100, D-1106, D-1109, D-1112, D-1117, D-1123, D-1126.
