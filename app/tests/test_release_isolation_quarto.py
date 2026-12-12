@@ -192,6 +192,15 @@ def test_the_lock_is_read_like_the_build_reads_it():
     assert smoke.parse_requirements("# c\nshiny==1.5.0 \\\n    --hash=sha256:ab\nNumPy_x==2.1 ; sys_platform == 'win32' \\\n    --hash=sha256:cd\n") == {"shiny": "1.5.0", "numpy-x": "2.1"}
 
 
+def test_package_names_are_compared_in_their_pep503_form():
+    report = _load("isolation_report_names", ROOT / "release" / "isolation_report.py")
+    assert report.normalise("jaraco.classes") == report.normalise("jaraco-classes") == report.normalise("Jaraco_Classes") == "jaraco-classes"
+    assert report.normalise("A.b__c--d") == "a-b-c-d"
+    locked = smoke.parse_requirements("jaraco-classes==3.4\nZope.Interface==7.0\nNumPy_x==2.1\n")
+    assert set(locked) == {"jaraco-classes", "zope-interface", "numpy-x"}
+    assert {report.normalise(n) for n in ("jaraco.classes", "zope.interface", "numpy_x")} == set(locked)
+
+
 def test_a_decoy_quarto_is_first_on_the_path_and_leaves_its_mark_when_run(tmp_path):
     decoy = smoke.make_decoy_quarto(tmp_path)
     assert (decoy["folder"] / "quarto").is_file() and os.access(decoy["folder"] / "quarto", os.X_OK) and not decoy["marker"].exists()
