@@ -11,6 +11,7 @@ deps:
 - **Library Sovereignty:** UI MUST NOT duplicate logic; it MUST call libraries in `./libs/`.
 - **Dynamic discovery:** Tabs and column filters MUST be derived from data analysis recipes and Polars schemas at runtime.
 - **T3 = Publication Finisher (design: `.claude/design/spaces/HOME.md` sections 8 and 12):** Tier 3 scope is **permanently locked** to the audit steps: row filters, row exclusions and column drops, each with a reason. Removed (D-0665): the authoring of aesthetic overrides (Plot Style panel; `ui_implementation_contract.md` 12g.9) and `developer_raw_yaml` (`test_removed_audit_step_type.py`). The Reshuffle seed pin stays in `t3_plot_overrides`. It is NOT a wrangling sandbox — no action-picker UI, and no importing of recipe content from elsewhere (not even Gallery, ADR-093). Wrangling belongs in T1/T2 data analysis recipes.
+- **State Feedback:** When a plot is "In-Calculation" (recalc ONLY applies to Tier 3 since Tiers 1/2 are immutable Parquet caches), the UI must use a dimming overlay with a "recalculating" message.
 Design: the audit steps are the audit trace (no `FILTERS.txt`), the recalculating state and the two kinds of file of a session: `.claude/design/spaces/HOME.md` sections 13, 14, 20; `.claude/design/session_register.md`.
 
 ## 2. Sidebars and the gatekeeper

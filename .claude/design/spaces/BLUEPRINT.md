@@ -1089,6 +1089,8 @@ Seen in the sample, for S16a: a registry description can hold a working note (`(
 
 ## Code names and carried statements from the rules files (D-1260)
 
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
 **From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - The Joint Designer pane (BP-JOINT-1, ADR-082 Q5) (rules line 195): `libs/blueprint_arch/src/blueprint_arch/join_designer.py`

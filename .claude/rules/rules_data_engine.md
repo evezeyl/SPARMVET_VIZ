@@ -63,7 +63,9 @@ YAML data analysis recipes MUST contain, for each schema:
 - **Identity Transformations (ADR-014):**
   - If a specific tier is omitted or empty, the data passes through unchanged (Identity).
 
-## 5. The Polars Parity Mandate (D-0036; the earlier citation of ADR-035 was wrong, ADR-035 is the gallery taxonomy: ADR-106)
+## 5. The Polars Parity Mandate (D-0036)
+
+The earlier citation "ADR-035" was wrong: ADR-035 is the gallery taxonomy (ADR-106).
 
 To ensure the SPARMVET pipeline remains a "State of the Art" analytical engine, the Transformer library MUST strive for **1:1 Functional Parity** with the Polars core library.
 

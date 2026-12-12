@@ -10,7 +10,9 @@ deps:
 
 **Authority:** Defines the Artist Pillar standards and Plotnine parity requirements.
 
-## 1. The Artist Parity Mandate (the earlier citation "ADR-036" was wrong: ADR-036 is the ID sanitation; the rule "the `viz_factory` MUST maintain 1:1 functional parity" is replaced by ADR-106 V9, D-0211 and D-0212)
+## 1. The Artist Parity Mandate (ADR-106 V9; D-0211, D-0212)
+
+The earlier citation "ADR-036" was wrong (ADR-036 is the ID sanitation); the rule "the `viz_factory` MUST maintain 1:1 functional parity" is replaced by ADR-106 V9, D-0211 and D-0212.
 
 Design: parity with plotnine, what is registered and what is missing: `.claude/design/plot_config_cascade.md` section 2.4.
 

@@ -607,6 +607,8 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 
 ## Code names and carried statements from the rules files (D-1260)
 
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
 **From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - Disable (Strikethrough) (rules line 14): `node.get("active", True)`
@@ -740,27 +742,6 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 - Two kinds of file in a session (rules line 15): `audits/<audit id>/audit_{timestamp}.json`
 - The Gatekeeper (rules line 36): `home_theater.py:2948`
 - Mode and data choice (D-0016, D-0019, D-0310, D-0327; built 2026-11-20 (rules line 72): `ui_implementation_contract.md §2/§5`
-
-**From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
-
-- itself is unchanged: it still calls exit_if_errors (sys.exit) on a bro (rules line 258): `sys.exit`
-- process) runs validate_data_analysis_recipe() (app/shared/gate.py, sha (rules line 270): `name_check`, `validate_data_analysis_recipe()`
-- bootloader.available_data_analysis_recipes: it can never be selected a (rules line 273): `bootloader.available_data_analysis_recipes`
-- default. It is recorded in bootloader.rejected_data_analysis_recipes w (rules line 274): `bootloader.rejected_data_analysis_recipes`
-- The data, when the user chooses the recipe, never by itself (rules line 277): `Bootloader.data_status(name)`
-- BLUEPRINT: manual, advisory (rules line 314): `btn_bp_validate`
-- Contact resolution, two tiers, no fabrication (rules line 317): `resolve_contact()`
-- deployment's branding.contact (config/deployment/.../.yaml), else noth (rules line 319): `branding.contact`, `config/deployment/.../*.yaml`
-- read_data_analysis_recipe_header(path) reads info.contact via a bare y (rules line 323): `read_data_analysis_recipe_header(path)`, `yaml.safe_load`
-- No recipe open (issue #38, D2, D-0741) (rules line 326): `Bootloader.get_default_data_analysis_recipe()`
-- bootloader.has_usable_data_analysis_recipe says whether any recipe pas (rules line 328): `bootloader.has_usable_data_analysis_recipe`
-- validate_data_analysis_recipe() (caught internally — ConfigManager's o (rules line 342): `sys.exit`, `validate_data_analysis_recipe()`
-
-**From `rules_app_features_flags.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
-
-- Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2 (rules line 45): `home_theater._applied_for_view`
-- Filters accordion absent (rules line 53): `bootloader.is_enabled("interactivity_enabled")`
-- Column selector absent (rules line 55): `home_col_selector_ui`, `ui.div()`
 
 **From `rules_app_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 

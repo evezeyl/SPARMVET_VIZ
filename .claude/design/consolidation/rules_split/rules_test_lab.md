@@ -22,3 +22,6 @@ Method. The file (300 lines, 15,417 bytes) was read in full with the earlier che
 | 264-300 | Sections 9 and 10, debug protocol, audit greps | A | stays |
 
 Not changed, reported: the prohibitions and the greps still name `libs/id_reconciliation`, `AquaSynthesizer` and `scenarios/` (they update when the retirement is built); two of the greps fail on harmless files (GUIDE defect 39, from the earlier checklist).
+
+
+Correction after the review (2026-12-12): sections 2a, 2c, 2d, 3d and 4 (4a to 4c) are live again in the rules file with the mark "until D-1187's retirement is built (TL10)", because the code still exists; only sections 5 (table), 7 (flag values) and 8 (file layout) stay archived. Section 9's named-scenario round trip is required for the live code until TL10 (source: `libs/test_lab/tests/test_synthesizer.py:165-181`), then replaced by the `dummy_data.yaml` round trip (TEST_LAB.md section 15). The table rows above that say 'replaced, archived' for 2a, 2c, 2d, 3d, 4 are superseded by this line.

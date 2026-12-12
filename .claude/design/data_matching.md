@@ -256,6 +256,8 @@ Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cu
 
 ## Code names and carried statements from the rules files (D-1260)
 
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
 **From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - The check (as built; D-0034, DEC24, DEC25) (rules line 344): `utils.text_encoding.detect`

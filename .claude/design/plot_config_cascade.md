@@ -245,6 +245,8 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 
 ## Code names and carried statements from the rules files (D-1260)
 
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
 **From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - VizFactory predicate pushdown (rules line 330): `plot_config["filters"]`

@@ -131,6 +131,7 @@ The validator knows 13 flags (`app/modules/app_features_validator.py:15`); the s
 ## 4. Sidebars: the slot registry (ADR-073; built)
 
 - **Two layers.** The slot list of the app features file (`workspaces.<ws>.<side>_sidebar.{visible, panels}`) says which panels appear and in what order; each panel type has a gate flag, and a panel whose flag is off is skipped silently. The two layers are independent.
+- **The left sidebar follows the user space.** Switching user spaces physically replaces the left sidebar DOM (not CSS-hide); the panel content of each is declared in `workspaces.<ws>.left_sidebar.panels` (ADR-073; from the rules file `rules_ui_dashboard.md` before D-1260).
 - **Per workspace** (`home`, `blueprint`, `gallery`, `test_lab`, each left and right), shared fragments by `!include` from `config/ui/sidebars/` (eight files: `home_standard_left/right`, `blueprint_standard_left/right`, `gallery_focus_left/right`, `testlab_standard_left/right`). `visible: false` removes the sidebar from the DOM; with `visible` unset and every panel skipped it is treated as hidden; `visible: true` with no panel gives an empty container. `get_sidebar_config` defaults: left visible, right not (`bootloader.py:1117`). Right panel of HOME exists for `developer`, `pipeline-exploration-advanced`, `qa` and `standalone`; the other four set it `visible: false`.
 - **Every workspace goes through the registry**, both sides (D-0011; the Gallery's and Blueprint's own left blocks are "freestanding" panel types). Alerts (`notification_log`) sit in the left panel of every workspace.
 - **The panel types and their gate flags** are in `app/modules/sidebar_registry.py:22` (`PANEL_REGISTRY`; `is_panel_active` asks `bootloader.is_enabled(gate_flag)`): HOME: `data_analysis_recipe_info`, `deployment_info`, `data_analysis_recipe_choice` (`data_analysis_recipe_selector_visible`), `filters` (`interactivity_enabled`), `data_import` (`metadata_ingestion_enabled`), `export`, `session_management`, `processing_issues`, `audit_stack` (`t3_sandbox_enabled`); GALLERY: `gallery_info`, `gallery_main`, `gallery_right_info`; BLUEPRINT: `blueprint_main`, `blueprint_surgeon`, `blueprint_action_help`, `blueprint_plot_defaults`, `blueprint_branch_node`, `blueprint_agent_chat`; TEST_LAB: `test_lab_info`, `test_lab_right_info`; and the entry `test_lab`, which no slot list uses. A panel of HOME's left list reads by flag, not by name.
@@ -259,6 +260,8 @@ The deployment launch model (the launch command decides what runs; a way to test
 
 ## Code names and carried statements from the rules files (D-1260)
 
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
 **From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - Slot list (rules line 405): `workspaces.<ws>.<side>_sidebar.panels`
@@ -289,6 +292,9 @@ The deployment launch model (the launch command decides what runs; a way to test
 **From `rules_app_features_flags.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
 - no app code calls is_enabled("data_import_panel_visible") (rules line 152): `is_enabled("data_import_panel_visible")`
+- Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2 (rules line 45): `home_theater._applied_for_view`
+- Filters accordion absent (rules line 53): `bootloader.is_enabled("interactivity_enabled")`
+- Column selector absent (rules line 55): `home_col_selector_ui`, `ui.div()`
 
 ## Open for Eve
 
