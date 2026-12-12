@@ -257,6 +257,27 @@ The deployment launch model (the launch command decides what runs; a way to test
 | 15 | Galaxy on its own sub-address | D-1099 | 9 |
 | 16 | Security in two layers | D-0064, D-0273 | 1 |
 
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Slot list (rules line 405): `workspaces.<ws>.<side>_sidebar.panels`
+- Right sidebar structural exclusion (rules line 455): `bootloader.get_sidebar_config("home", "right").visible`
+- audit_stack | t3_sandbox_enabled | home right | T3 audit trail panel + (rules line 469): `ui.TagList`
+- Freestanding (rules line 471): `gallery_viewer.build_sidebar_ui()`
+- Freestanding (rules line 473): `WrangleStudio.build_sidebar_ui()`
+- test_lab_right_info | test_lab_enabled | test_lab right | Static tool- (rules line 479): `panels: [{type: test_lab_right_info}]`
+- Superseded (2026-11-08, issue #42) (rules line 482): `_build_left_sidebar`, `_build_right_sidebar`
+- Bootloader: get_sidebar_config(workspace, side) reads workspaces.<ws> (rules line 487): `get_sidebar_config(workspace, side)`
+- home_theater.py: _build_left_sidebar(workspace_key, open_panels) and _ (rules line 488): `_build_left_sidebar(workspace_key, open_panels)`, `_build_right_sidebar(workspace_key)`, `right_sidebar_content_ui()`, `sidebar_tools_ui()`
+- Freestanding panels (left side only, issue #42) (rules line 489): `_build_left_sidebar`, `_left_freestanding_renderers`, `nav_accordion`, `sidebar_tools_ui()`, `ui.accordion_panel()`
+- The app's own redraw of the HOME left sidebar keeps what the user has (rules line 490): D-0502, `_active_space`, `_build_left_sidebar`, `_left_memory`, `app/modules/sidebar_open_panels.py`, `input.nav_accordion`, `open_panels_after_redraw`
+- Each workspace keeps its own outer wrapper class and empty-state fallb (rules line 491): `_build_right_sidebar`
+- ui.py: reads bootloader.get_sidebar_config("home", "right").visible fo (rules line 492): `bootloader.get_sidebar_config("home", "right").visible`
+- Mandatory (rules line 514): `{column, op, value}`
+- Gatekeeper rule (rules line 520): `audit_add.can_add`
+- Defined in app features files: config/app_features/<app_features_id>.y (rules line 910): `Web Demo (web-demo)`, `config/app_features/<app_features_id>.yaml`
+
 ## Open for Eve
 
 Checked under D-1262: for each point, the ledger (relation fields and the superseded section), `tasks.md`, the archive files, the commit messages of the design files, the handoffs, `tmpAI/agent_channel.md` and the design and study files. Only a real conflict between records that no ledger line answers is listed here; what waits for a study, a task or an order of work is under "Planned or waiting".

@@ -327,6 +327,32 @@ Facts listed in the S2 survey, not designed here: writes outside the user data f
 
 HOME's screen is in the HOME document and in `home_audit_what_is_true_now.md`: the Session Management panel and cards, the list "Sessions of this template", the notice of a changed template, the notice of example data, the line "This session runs on its copy of the template", the Data Import result block, the id warning, and the result lines of the panels. This document does not copy their words.
 
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Each session lives under {app folder}/sessions/{session_id}/ (session_ (rules line 192): `{app folder}/sessions/{session_id}/`
+- T3 Ghost (audit_{timestamp}.json) — written on every Add to audit pipe (rules line 198): `audit_{timestamp}.json`
+- Export Active Session (.zip) (rules line 204): `sessions/{session_id}/`
+- All files or none (rules line 346): `SessionManager.ensure_register`, `data/<hash of its content><suffix>`, `data_import_check.same_file_tables`
+- 7. After the copies are kept (as built; there is no "Recalculating..." (rules line 349): `data_refresh_trigger`
+- "Continue" (rules line 354): `app/tests/test_example_data_session.py`, `example_data_notice_ui`
+- All or none (PROVISIONAL) (rules line 356): `app/modules/pipeline_data.resolve_pipeline_data`, `example_data_use.copy_listed`
+- The ids (rules line 358): `app/modules/metadata_update.check_id_set`, `data_import_result_ui`, `orchestrator.ids_as_read`, `task/session-s7`
+- Optional fields of a node (FLOW-2, 2026-11-27; PROVISIONAL names) (rules line 542): `2026-12-01T09:57:10+01:00`, `libs/utils/src/utils/timestamps.py`
+- stable id (rules line 562): `SessionManager.compute_session_key`, `recipe hash[:12] + ":" + data hash[:12]`, `{app folder}/sessions/<session_id>/session.json`
+- The register holds (format number 10 since W4a, D-1024: the sandbox fo (rules line 566): `audits/<audit id>/t3_<timestamp>.json`, `saved_at`
+- Every file carries the format number and every reader compares it: a f (rules line 568): `SessionManager.root`
+- HOME keeps home_state["session_id"]: the session the view is on. _sync (rules line 572): `SessionManager.ensure_register`, `audit_session_save.save_audit_session`, `home_state["session_id"]`
+- The recipes HOME lists are templates. Choosing one lists its sessions (rules line 576): `recipe_copy.copy_path`
+- When the template flattened now has another CONTENT hash than the sess (rules line 580): `#home_template_notice`, `app/tests/test_template_notice.py`, `app/tests/test_template_notice_browser.py`, `template_notice_ui`
+- Refused, nothing applied (rules line 584): `scan_t3_ghosts`, `session_metadata_change`
+- Session list view (rules line 590): `saved_at`
+- Export session (rules line 599): `SPARMVET-VIZ_APP/sessions/{session_id}/`
+- Nothing is written into the templates folder (rules line 601): `app/tests/test_bundle_importer.py`, `test_bundle_import_failures.py`, `test_bundle_import_session_browser.py`, `test_bundle_reimport.py`
+- Delete session (rules line 602): `app/tests/test_delete_open_session_steps.py`, `session_handlers.view_after_delete`
+- T3 ghost format stores audit_pipeline: [nodes] (written by audit_sessi (rules line 733): `__legacy__`, `audit_pipeline: [nodes]`, `audit_session_save.save_audit_session`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The three questions that stood here (170, 171, 172) are agent-only or decided and not built; none needs a new decision of Eve (verification `tmpAI/reports/verify_questions_E.md`, sections 4 to 6). No new ledger line was made for them.

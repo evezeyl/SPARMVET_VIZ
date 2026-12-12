@@ -254,6 +254,13 @@ Tests, on branch `task/nordic-chars` (commit 2bbae0d3; not merged): `app/tests/t
 
 Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cuts a number at 15 digits and drops leading zeros. HOME does not detect this yet (`current_limits.md` row 24); D-1287 asks HOME to warn about a value that Excel turned into a date, with a pointer to TEST_LAB (not built, task ID-LOOKALIKE-WARN-1). TEST_LAB's Excel items (D-1189, D-1195) show the shown value against the stored one and write dates as YYYY-MM-DD; the tool itself belongs to the TEST_LAB document. Built differs: the converter is not built (TL9).
 
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The check (as built; D-0034, DEC24, DEC25) (rules line 344): `utils.text_encoding.detect`
+- The format of the file (rules line 345): `data_import_check.table_kind`
+
 ## Open for Eve
 
 Open: none. One PROVISIONAL reading (NFD counts; Eve may reverse it) (2026-12-12). The five points that stood here are answered, agent-only or PROVISIONAL with a stated reason:

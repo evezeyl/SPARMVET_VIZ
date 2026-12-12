@@ -351,3 +351,11 @@ Files that only mention the Gallery and are not Gallery design: `exploration/202
 - HOME's Info panel and the return to HOME: `.claude/design/spaces/HOME.md`.
 - The how-to of the Gallery for a user: the user book (`docs/`), which follows this design (D-1260).
 - The rules a builder follows for a bundle: `.claude/rules/rules_gallery_standards.md` (CONSOL-RULES-SPLIT).
+
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- who finds an old reference to gallery_source/developer_raw_yaml-from-G (rules line 614): `gallery_source`
+- The transplanted node carried a gallery_source metadata field: {galler (rules line 619): `gallery_source`, `{gallery_id, gallery_yaml_hash}`
+

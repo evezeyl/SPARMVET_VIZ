@@ -385,6 +385,15 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 | Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
 | Folders | `app/modules/app_root.py` (`FOLDERS`); start sweeps `app/src/bootloader.py:264-301` |
 
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The ids after a replacement (D-0572 to D-0599, D-0613; built 2026-11-2 (rules line 360): `<user_data>/SPARMVET-VIZ_APP/logs/id_logs`
+- Both true primary keys (sample_id) and secondary/accessory keys used i (rules line 684): `gene_id`
+- DECIDED, not built as described here (D-0313, D-0082) (rules line 686): D-0082, D-0313, `session_manager.extract_primary_keys`
+- "Remove from all the data": DECIDED, built as a library step; no scree (rules line 688): D-0499, `app/tests/test_remove_from_all_demo.py`, `utils.remove_from_all.apply(..., ticked=...)`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The items O1 to O8 that stood here were checked against the ledger, the tasks, the transcripts and the code (verification `tmpAI/reports/verify_questions_E.md` and `verify_questions_F.md`, questions 181 to 185 and 176): each is settled, revised, a build task or an agent choice that needs no decision.

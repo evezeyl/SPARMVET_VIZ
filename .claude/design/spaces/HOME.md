@@ -12,7 +12,7 @@ Shared topics have their own document, and HOME only says what it shows of them:
 | Guardrails (what protects the user, where, the test) | `.claude/design/home_guardrails.md` (its own page, D-0696) |
 | What the app cannot do today | `.claude/design/current_limits.md` |
 | Colours, sizes, buttons | `.claude/rules/rules_css_style_spec.md` (a rule file) |
-| Shiny wiring rules R1 to R4, the reactive state object | `.claude/rules/ui_implementation_contract.md` sections 13 and 14 |
+| Shiny wiring rules R1 to R4, the rule for result lines (rules for agents) | `.claude/rules/ui_implementation_contract.md` section 14 and "Result lines of the panels"; the reactive state object and its dependency graph are in the section "Code names and carried statements from the rules files (D-1260)" of this page |
 
 The data engine (tiers, keys, the opening build), the plot engine, data matching and the app features documents come later. Until then, this page says what HOME shows; the engine detail is listed in the checklists as "belongs to <document>".
 
@@ -520,7 +520,7 @@ A visit to GALLERY, BLUEPRINT or TEST_LAB and the return changes nothing of HOME
 
 Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995).
 
-How this is built (the counter of returns, the list of outputs) is in `ui_implementation_contract.md` section 13.
+How this is built (the counter of returns, the list of outputs) is in the rule "Why it was lost, and the rule that keeps it" of `ui_implementation_contract.md` (the names of the outputs: the section "Code names and carried statements from the rules files (D-1260)" of this page).
 
 ## 22. What HOME shows per app feature flag
 
@@ -604,6 +604,136 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | A review gate before an audit export | `home_audit_steps.md` line 657 (D5); intent page O12 | Not built; proposal of the agent review, not shown to Eve (D-1278) |
 | An `audit_policy` block in the configuration (threshold, minimum group size, minimum reason, initials required) | `home_audit_steps.md` line 659 (D7) | Not built; would belong to the app features document; proposal of the agent review, not shown to Eve (D-1278) |
 | The render surfaces of a runtime error: a red card in the plot area with "Inspect data", "How to fix" and a "who" chip; a toast with a detail window; an entry in the audit panel | ADR-079 (agent authority; tasks `DIAG-RUNTIME-*`; the dispatch wired by ADR-094) | Built in part: a plot shows its own error in its place and a notice names it (section 3); the card's parts as listed are not checked |
+
+## Code names and carried statements from the rules files (D-1260)
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Disable (Strikethrough) (rules line 14): `node.get("active", True)`
+- Trash (Permanent) (rules line 15): `[n for n in nodes if n.get("id") not in ids_to_delete]`, `audit_stack.py:585`
+- Removing an audit step (rules line 17): D-0314, `t3_delete_<id>`
+- 2. Shell Architecture (The 3-Zone Navigator) — Updated ADR-043/ADR-044 (rules line 20): ADR-044
+- 3-column nested shell (rules line 22): ADR-044
+- Left Sidebar (rules line 24): `:1091`, `export_handlers.py:744`
+- collapsible accordion panel (rules line 27): `navset_underline`
+- Exploration | Audit (rules line 29): `home_plots_area_ui`, `theater_header`
+- The two choices "Data to show" and "Plot to show" of ADR-086, the view (rules line 37): ADR-086
+- The mode row and the Compare switch (slice 1 of the header strip, buil (rules line 39): `_home_gate`, `_mode_row_shown`, `_sync_mode_row_shown`, `app/tests/test_home_mode_row_browser.py`, `app/tests/test_home_view_choices.py`, `app/tests/test_mode_row_gate.py`, `app/tests/test_mode_row_redraw_browser.py`, `audit_compare`, `compare_switch_ui`, `home_mode_row_ui`, `home_mode_title_ui`, `mode_caption_ui`, `plot_cmp_label_{p_id}`
+- Implementation status (rules line 41): `home_mode_row_ui`
+- The condition belongs to the table shown (D-0654) (rules line 57): `_forget_shown_item`, `_open_audit_mode_after_restore`, `app/modules/steps_aside.py`, `app/tests/test_audit_shown.py`, `app/tests/test_audit_shown_browser.py`, `app/tests/test_audit_steps_survive_recipe_change.py`, `audit_shown.selection_problem`, `data_strip_ui`, `home_theater._audit_shown_table`, `home_theater._audit_write_ok`, `home_theater._set_audit_steps_aside_on_recipe_change`, `lineage_handlers._show_place`, `shown_band_ui`, `shown_item`, `test_filters_cleared_on_recipe_change.py`, `view_identity(shown, recipe, plot_has_own_steps, columns)`
+- Try an audit step before it is applied (FLOW-1 of the new Audit flow, (rules line 59): `DropGate.plain_refusal`, `PlaceTrial.try_step`, `TRY_SENTENCE`, `app/src/www/trial_counting.js`, `app/tests/test_audit_try.py`, `audit_place_view.condition_fits`, `audit_try.end_cause`, `audit_try.repeat_warnings`, `audit_try.trial_places`, `test_audit_same_step.py`, `test_audit_try_browser.py`, `test_trial_panel_dependencies.py`, `trial_left_original`, `view_badge(..., trial_words=)`
+- One decision, one reason (rules line 61): D-0314, `PlaceTrial.apply_trial(..., only=<the nodes of the place>)`, `app/tests/test_audit_add.py`, `audit_add.can_add`, `audit_add.pending_places`, `audit_initials`, `audit_places.nodes_signature`, `columns_after`, `columns_before`, `decision_places`, `place_add_<n>_<i>`, `rows_after`, `rows_before`, `t3_delete_<id>_<place>`, `task/audit-entry-redesign`, `test_audit_add_browser.py`, `test_demo_walk_audit.py`, `test_trial_panel_dependencies.py`, `trial_entry_ui`, `trial_initials_<n>`, `trial_reason_<n>`, `verified_by`
+- The plot shown IS the open plot (rules line 63): `_exploration_subtab`, `_sync_open_plot`, `app/modules/audit_shown.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_audit_shown.py`, `app/tests/test_demo_walk_audit.py`, `audit_places.nodes_reaching_node`, `home_plots_area_ui`, `home_state["audit_shown_place"]`, `plot_cell_<id>`, `table_shown_lines`
+- Follow-ups of the audit entry (branch task/audit-followups, 2026-12-01 (rules line 65): D-0460, D-0502, `_try_step`, `audit_add.several_places_line`, `audit_place_view.step_place_refusal`, `audit_tiers.tiers_open`, `bundle_log_last_hash`, `libs/utils/src/utils/timestamps.py`, `place_note`, `source_view`
+- condition (rules line 67): `PlaceEffect.columns_removed`, `audit_add.can_add`, `audit_places.place_lines`, `audit_places_path.js`, `audit_stack._handle_delete`, `audit_try.drop_fit_problem`, `audit_try.panel_model`, `choice_problem`, `path_rows`, `step_kind`, `step_try`, `test_audit_join_key_drops.py`, `test_audit_places_browser.py`, `test_demo_walk_audit.py`, `test_home_join_keys.py`, `test_shiny_add_blocked.py`, `test_trial_panel_dependencies.py`, `trial_handlers._try_step`
+- The step bar (built 2026-11-27 on branch task/step-bar; every word, th (rules line 69): `app/handlers/step_bar_handlers.py`, `shown_band_ui`, `step_bar_actions_ui`, `step_bar_condition_ui`, `step_bar_drop_ui`, `step_bar_ui`, `step_try`
+- Decided 2026-12-01 (D-0893, Eve, answer to H-8) (rules line 71): `app/tests/test_step_bar_browser.py`, `fb_op`, `fb_value`, `filter_form_ui`, `filter_op_ui`, `filter_rows_ui`, `filter_type_ui`, `filter_value_ui`, `filter_whole_number_ui`, `form_slots`
+- Defaults, as built (app/src/server.py:140-141): the mode starts on Exp (rules line 73): `app/src/server.py:140-141`, `server.py:138-139`
+- When the viewed table changes, the exploration filters are removed, wi (rules line 74): `view_key`, `viewed_table`
+- The three tiers are ONE mechanism (built 2026-11-24, app/modules/audit (rules line 77): `PlaceAudit.plot_lazy`, `RecipeGraph.chosen_places_problem`, `audit_try.trial_places`
+- The lineage panel of HOME in Audit mode (built 2026-11-25, branch task (rules line 79): D-0630, `app/handlers/lineage_handlers.py`, `input.lineage_chosen`, `lineage_panel_ui`, `plan_composer.compose_plan_book`, `task/lineage-data-function`, `utils.lineage_data.lineage_of`
+- The list (rules line 80): `Lineage.sources`, `RecipeGraph.places()`, `key_drop.py:98-100`, `lineage_view.LEGEND`, `lineage_view.column_headings`, `lineage_view.graph_labels`, `lineage_view.layout`, `lineage_view.line_text`, `lineage_view.made_of_tag`, `lineage_view.view_data`, `made_of_lines`, `recipe_graph.places()`, `spv.lineage_layout.v1`, `utils.display_names`, `utils.lineage_data.JoinStep`
+- The choice (rules line 81): `.spv-lin-dot.built`, `.spv-lin-edge.built`, `.spv-lin-line.built`, `lineage_marks`, `lineage_view.around_ids`
+- From the view to the step (FLOW-3) (rules line 82): `audit_try.trial_places`
+- A result table no plot reads (D-0627, D-0630) (rules line 83): D-0630
+- Tests: app/tests/test_lineage_layout.py (headless), test_lineage_view_ (rules line 84): `test_lineage_view_browser.py`
+- The metadata table is not an audit place (D-0632; built 2026-11-25, br (rules line 86): `RecipeGraph.places()`, `audit_copy.add_step`, `audit_shown.request_to_show`, `audit_try.trial_places`, `recipe_tiers.METADATA_NOT_A_PLACE`, `task/lineage-data-function`
+- The lineage as data (built 2026-11-25, PROVISIONAL, no screen yet; D-0 (rules line 88): D-0630, `brings_metadata`, `utils.lineage_data.lineage_of(raw, plans)`
+- What HOME reads (built for the demo 2026-11-24, audit_places.py, audit (rules line 90): `<app folder>/audit_tables`, `audit_run.run_audit`, `utils.audit_copy`
+- The T1 and T2 views in Audit mode (D-0622; built 2026-11-24, the words (rules line 92): `PlaceAudit.table_lazy`, `_resolve_active_lf`, `app/tests/test_audit_tier_views.py`, `test_audit_tier_views_browser.py`
+- The two facts of every data preview (D-0488; built; the WORDS are PROV (rules line 94): `PREVIEW_ROW_LIMIT`, `_chooser_key`, `app/src/www/preview_switch.js`, `home_data_preview_badge`, `preview_col_selector_key`
+- The gatekeeper at "Confirm and add" (AUDIT-ENTRY-REDESIGN, 2026-12-01; (rules line 110): `audit_add.can_add`
+- Brush on Active T3 Plot (rules line 116): `home_theater.py:22`
+- Col Drop in Active T3 Table (rules line 117): `df.drop_columns()`
+- Step bar "Try" (rules line 120): `step_try`
+- removed (rules line 160): `btn_max_plot`, `btn_max_table`, `btn_reset_theater`, `theater_grid`
+- Table Ref (rules line 166): `table_ref`
+- Table Active (rules line 167): `home_theater.py:22`, `table_active`
+- Where the form lives (step bar, 2026-11-27, PROVISIONAL) (rules line 305): `step_try`
+- _pending_filters: staging area (reactive.Value[list]) — rows added by (rules line 308): `_pending_filters`, `reactive.Value[list]`
+- applied_filters: committed (reactive.Value[list]) — exploration only, (rules line 309): `_applied_for_view`, `_clear_filters_on_view_change`, `home_data_preview`, `reactive.Value[list]`
+- The condition belongs to the table it was built on (FLOW-1 review, 202 (rules line 311): `t3_audit_engine.rows_built_elsewhere`
+- filter_apply (rules line 314): `_pending_filters`, `filter_apply`
+- step_try (rules line 315): `audit_try.tried_nodes`, `step_try`
+- Each row (rules line 317): `otherwise, NA-RULE-63); a row or audit step without it is read as`, `utils.filter_words`, `utils.filter_words.no_value_words`
+- Operators by column type (ADR-104 points 4 and 7, app/modules/t3_audit (rules line 319): `app/modules/t3_audit_engine.py:349-376`, `collect_schema()`, `ops_for_column`, `value_widget_for`
+- Value box redraw (as built, 2026-11-22; dev after merge 51be0a46) (rules line 321): `date_range`, `datetime_range`, `dialog_schema_signature`, `duration_range`, `time_range`, `value_box_kind`, `value_widget_for`
+- Value type rule (ADR-104 point 7) (rules line 323): `dialog_value`
+- The range line is built only from the data (D-0915; built, words PROVI (rules line 324): `number_widget_limits`, `t3_audit_engine.range_line_text`
+- The empty text is not missing (D-0865; built, words PROVISIONAL; utils (rules line 325): `app/tests/test_shiny_filter_range_and_empty.py`, `column_missing_words`, `libs/utils/tests/test_empty_text_sentence.py`, `utils.missing_values.empty_text_sentence`
+- Typed values are trimmed (D-0626; built 2026-11-24) (rules line 328): `dialog_value`, `t3_audit_engine.trim_typed`, `typed_operand`
+- Purpose (rules line 334): `SPARMVET-VIZ_APP/sessions/<session id>/data/`
+- App reads sheet names from the workbook (via ExcelHandler — libs/inges (rules line 387): `libs/ingestion/src/ingestion/excel_handler.py`
+- Design intent (not yet built, F-07) (rules line 553): `audit_stack.py:585`
+- No silent conversion (rules line 697): `primary_key_warning=True`
+- Rationale (amended 2026-04-30, AUDIT-1) (rules line 700): `sample_id == S2`
+- At the places of the trial: the place shown, plus the other places cho (rules line 704): `RecipeGraph.chosen_places_problem`, `audit_try.fit_problem`, `drop_fit_problem`
+- The panel follows the item SHOWN in the centre (not the set of places (rules line 725): `app/modules/audit_tiers.py`, `audit_tier_accordion`, `trial_entry_ui`
+- There is no "re-include" node type. The user undoes by removing the st (rules line 741): `audit_stack.py:445-446`
+- section 13 of the old contract: the state object of HOME (code block) (rules lines 755-792), verbatim:
+
+  ## 13. Home Module State Object
+
+  The Home module state object is a `reactive.Value` dict that **survives all panel switches** (Home → Gallery → Blueprint → Home). Its audit steps and plot overrides are serialized to the T3 Ghost on apply (D-0302).
+
+  ```python
+  home_state = reactive.Value({
+      # Navigation
+      "active_group_tab": None,          # str: active analysis_group tab id
+      "active_plot_subtab": None,        # str: the OPEN plot ("subtab_<plot>"): Exploration = its tab, Audit mode = the plot shown, "" while a table is shown (slice 3b)
+      "audit_shown_place": None,         # str: Audit mode, the lineage node of the item shown ("T3:<plot>", "T1:<table>", "T2:<table>"); None in Exploration (the right panel follows it)
+      # (no tier_toggle: the mode and the data choice are the reactive values home_mode, data_view and source_table of server.py)
+
+      # Accordion collapse states (True = expanded)
+      "accordion_plots_expanded": True,
+      "accordion_data_expanded": True,
+
+      # Filter state (left sidebar)
+      "_pending_filters": [],            # list of {column, op, value} — staged, not yet applied
+      "applied_filters": [],             # list of {column, op, value, ...} — exploration rows applied on filter_apply, for the view they were built on
+
+      # audit steps (wrangling nodes — filter, exclusion, drop_column; developer_raw_yaml is removed)
+      "audit_pipeline": [],                   # the committed audit steps of every tier, ONE flat list in the order added, each with its place (FLOW-3 stage B; PROVISIONAL name; §12g.1)
+      "audit_saves_count": 0,            # how many times the audit steps were saved in this session (the session panel counts the saves; it was `t3_apply_count`)
+      "primary_keys": [],                # list of column names — union of all assembly join keys (§12g.2)
+
+      # T3 session provenance (links state to ghost file and data analysis recipe)
+      "t3_ghost_file": None,             # str: path to the ghost file this session was restored from (None if new)
+      "t3_ghost_saved_at": None,         # ISO str: timestamp of last ghost write
+
+      # T3 plot aesthetic overrides (separate from wrangling steps)
+      "t3_plot_overrides": {},           # {plot_subtab_id: {fill, colour, alpha, shape}}
+
+      # Assembly provenance
+      "data_analysis_recipe_sha256": None,           # str: SHA256 of the active data analysis recipe at assembly time
+      "assembly_timestamp": None,        # ISO str: when the last assembly completed
+  })
+  ```
+
+
+- HOME comes back as it was (HOME-RETURN-STATE; Eve, 2026-12-02, FOR_EVE (rules line 795): `filter_value_ui`, `test_the_value_typed_in_an_unfinished_filter_row_stays`
+- State persistence (rules line 799): `audit_{timestamp}.json`
+- section 13 of the old contract: the reactive dependency graph (rules lines 801-813), verbatim:
+
+  **Reactive dependency graph:**
+
+  ```
+  active_group_tab ──► active_plot_subtab ──► T3 table of the plot
+                                            │
+                          home_mode ───────►│──► plot render (Exploration: the Result; Audit: + audit steps)
+                          audit_pipeline ──►│
+                          t3_plot_overrides►│
+  data_view, source_table, applied_filters ──► data preview only
+  ```
+
+  A change of the viewed table clears `_pending_filters` and `applied_filters` with a notice (DECIDED: D-0311). A change to a plot that reads the same table clears nothing (DECIDED, D-0505, D-0506; built: the key holds the table, not the plot); a change to a plot that reads another table clears with the notice; a mode switch clears them (DECIDED, D-0361); a recipe change clears them (as built, ADR-099 point 1). `t3_audit_steps` are never cleared by navigation.
+
+
+- When HOME opens a recipe it makes the three checks of the ids and writ (rules line 873): `<app folder>/logs/id_logs/<session id>.id_log.yaml`, `_write_id_log`, `utils.id_log`
+- Where and when (rules line 875): `output_ui("id_warning_ui")`
+- The export (rules line 878): `export_id_warning_ui`
+- Wiring (rules line 879): `Shiny.setInputValue(..., {priority: 'event'})`, `app/tests/test_id_warning.py`, `app/tests/test_id_warning_browser.py`, `id_run_state`
+- The banners (names pass, D-0410, D-0411, D-0470, D-0474, D-0482) (rules line 889): `app/modules/recipe_banner.py`, `branding.banner`
 
 ## Open for Eve
 
