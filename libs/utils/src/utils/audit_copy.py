@@ -43,7 +43,7 @@ Consumed by: libs/utils/src/utils/table_keys.py (the audit parts of the keys), a
 If deleted: no audit copy can be made, checked or keyed.
 
 # @deps
-# provides: function:start_audit, function:add_step, function:remove_step, function:all_audit_steps, function:with_audit_steps, function:integrity_errors, function:is_audit_id, function:audit_operation, function:parse_place, class:AuditCopy, class:AuditStep, class:AuditCopyError
+# provides: function:start_audit, function:add_step, function:remove_step, function:all_audit_steps, function:with_audit_steps, function:integrity_errors, function:live_steps, function:is_audit_id, function:audit_operation, function:parse_place, class:AuditCopy, class:AuditStep, class:AuditCopyError
 # consumes: libs/utils/src/utils/key_drop.py (DropGate: a key column cannot be dropped where a join later reads it, D-0358, D-0297; `plans`: the engine's plan book of the original), libs/utils/src/utils/plan_book.py (PlanBook), libs/utils/src/utils/recipe_tiers.py (AUDIT_ID, is_audit_step, collection_bodies, collection_body, plot_entries, plot_entry, plot_targets, without_audit_steps, audit_step_places, old_form_places, TWO_LIST_REMOVED), libs/utils/src/utils/action_names.py (AUDIT_ACTIONS)
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/audit_run.py, libs/utils/tests/test_audit_copy.py, app/tests/test_audit_keys.py, app/tests/test_audit_run.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-101, .claude/knowledge/architecture_decisions.md#adr-105, .claude/design/home_audit_steps.md, .claude/design/recipe_format_spec.md (DEC18)

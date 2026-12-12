@@ -90,6 +90,35 @@ def test_a_scratch_folder_that_cannot_be_made_is_told_plainly_and_leaves_nothing
     _nothing_left(tmp_path)
 
 
+def _with_old_audit_list(zb: bytes) -> bytes:
+    """The bundle with the removed `audit_steps` key written in the tier 1 of its first table (the shape of the two-list form that D-1280 removed)."""
+    import io
+    import zipfile
+    import yaml
+    out = io.BytesIO()
+    put = 0
+    with zipfile.ZipFile(io.BytesIO(zb)) as zin, zipfile.ZipFile(out, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if "/data_analysis_recipes_reproducibility/" in info.filename:
+                recipe = yaml.safe_load(data)
+                schema = next(iter(recipe["data_schemas"].values()))
+                schema.setdefault("tier1", {"steps": []})["audit_steps"] = []
+                put += 1
+                data = yaml.safe_dump(recipe, sort_keys=False).encode()
+            zout.writestr(info, data)
+    assert put == 1
+    return out.getvalue()
+
+
+def test_a_bundle_whose_recipe_holds_the_removed_audit_steps_key_is_refused_naming_the_new_form_and_leaves_nothing(tmp_path):
+    """D-1280: the removed two-list key is not read and not skipped at the import either: the recipe of the bundle goes through the gate's checker, and the refusal says how audit steps are written now."""
+    zb, _run, _orig = _build_bundle(tmp_path)
+    with pytest.raises(BundleImportError, match=r"could not be loaded.*audit_steps.*plain step"):
+        import_bundle(_with_old_audit_list(zb), bootloader=_fresh_bootloader(tmp_path))
+    _nothing_left(tmp_path)
+
+
 def _with_session_block(zb: bytes) -> bytes:
     import io
     import zipfile

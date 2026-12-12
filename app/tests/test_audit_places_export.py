@@ -98,7 +98,7 @@ def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_th
     """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export only."""
     noted = {**node(), "place_note": "second plate"}
     step = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-    assert step["comment"] == "keep the hits below 99 for this check Note at this place: second plate"
+    assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"
     assert bake_place_steps(world["loaded"].raw, [node()], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
 
 

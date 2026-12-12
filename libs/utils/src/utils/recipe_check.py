@@ -20,7 +20,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
 # provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM
-# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix)
+# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step, ST08)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
@@ -43,7 +43,8 @@ from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
-from utils import id_completion, join_keys
+from utils import id_completion, join_keys, key_drop
+from utils.action_names import AUDIT_ACTIONS
 from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
@@ -212,8 +213,10 @@ class Result:
 
 
 class _Check:
-    def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, home_gate=False) -> None:
+    def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, plans=None, home_gate=False) -> None:
         self.raw = raw
+        self.plans = plans   # the engine's plan book of the recipe without its audit steps, for the rule of a key drop of an audit step (None: the names the recipe declares)
+        self._drop_gate: Optional[key_drop.DropGate] = None   # built on the first audit drop
         self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
         self.profile = profile
         self.file_stem = file_stem
@@ -704,6 +707,25 @@ class _Check:
                              "Suggestion: write a polars_sort step with maintain_order: true before this one.",
                              "A")
 
+    def audit_step_rules(self, step: dict, where: str, steps_path: str) -> None:
+        """What a step with an audit id must be (D-0322, D-0297, D-1280; the rules of the removed AU02 to AU04, now judged on the step itself): an action of `AUDIT_ACTIONS` (a filter or a column
+        drop; a removal by key is the filter on the key column), a reason in `comment` (a text that is not empty), and a drop of no key column that a later join reads, as the audit copy refuses it
+        (`utils.key_drop`, ONE rule; D-0358 "by place" is not built: the rule is the one `add_step` applies today). Judged only in an audit recipe; elsewhere the id is refused above."""
+        action = step.get("action")
+        if isinstance(action, str) and action not in AUDIT_ACTIONS:
+            self.add("ST08", f"{where}.action", f"the audit step is '{action}'; an audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)} "
+                     "(a removal by key is the filter on the key column)", f"use one of {', '.join(AUDIT_ACTIONS)}")
+        reason = step.get("comment")
+        if not isinstance(reason, str) or not reason.strip():
+            self.add("ST08", f"{where}.comment", "the audit step has no reason (comment is a text that is not empty)", "write comment: <why the step was added>")
+        if action == action_names.DROP:
+            if self._drop_gate is None:
+                self._drop_gate = key_drop.DropGate(self.raw, self.plans)
+            place = self._drop_gate.place_of_steps_path(steps_path)
+            problem = self._drop_gate.problem(place, step.get("columns")) if place else None
+            if problem:
+                self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
+
     def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
         """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, or a recipe
         that names its original in `info.audit_of`, the audit recipe of an export; D-1280); any other `id` is refused (the app writes ids, an author never does)."""
@@ -720,6 +742,7 @@ class _Check:
                         self.add("ST08", f"{where}.id", f"the audit id {step_id} is used twice (also at {self.audit_ids[step_id]})", "ids are unique in the recipe")
                     else:
                         self.audit_ids[step_id] = where
+                    self.audit_step_rules(step, where, path)
                 elif recipe_tiers.is_audit_step(step):
                     self.add("ST08", f"{where}.id", f"the audit id {step_id} is on a step of a recipe that is not an audit recipe (an audit recipe names its original in info.audit_of)",
                              "remove id, or open the audit recipe the app wrote")
@@ -1381,11 +1404,13 @@ def _as_list(value: Any) -> list:
 
 
 def check_recipe(raw: Any, profile: str = "run", *, file_stem: Optional[str] = None, catalogs: Optional[dict] = None,
-                 graph: Any = None, bundle_dir: Any = None, home_gate: bool = False) -> Result:
+                 graph: Any = None, bundle_dir: Any = None, plans: Any = None, home_gate: bool = False) -> Result:
     """Judge one recipe (a dictionary) in a profile; see the module text for the arguments and the spec for the checks.
 
+    `plans`: the engine's plan book of the recipe WITHOUT its audit steps (a `utils.plan_book.PlanBook`), for the rule of a key drop of an audit step (ST08, `utils.key_drop`); without it the rule reads
+    only the names the recipe declares.
     `home_gate`: also run the rules that only HOME's gate applies (S11, D-0773: a metadata table that no joined table uses is refused in HOME and allowed in BLUEPRINT while a recipe
     is built). Off for every other caller: the Bootstrapper and the writers produce such a recipe on purpose, BLUEPRINT's Validate holds it."""
     if profile not in PROFILES:
         raise ValueError(f"profile {profile!r} is not one of {PROFILES}")
-    return _Check(raw, profile, file_stem, catalogs, graph, bundle_dir, home_gate).run()
+    return _Check(raw, profile, file_stem, catalogs, graph, bundle_dir, plans, home_gate).run()

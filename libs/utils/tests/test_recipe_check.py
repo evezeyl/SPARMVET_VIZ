@@ -370,6 +370,29 @@ def test_the_refusal_of_a_step_id_says_who_writes_it_and_where_it_is():
     assert len(problems) == 1 and problems[0].path == "data_schemas.A.tier1.steps[1].id" and "the app writes it" in problems[0].message
 
 
+def audit_problems(raw, profile="audit"):
+    return [p for p in check(raw, profile).problems if p.code == "ST08"]
+
+
+def test_an_audit_step_of_an_action_that_is_not_a_filter_or_a_drop_is_refused_in_an_audit_recipe():
+    """D-0322 (kept by D-1280): the audit steps are a filter, a column drop or a removal by key; the list is `action_names.AUDIT_ACTIONS`, the one the audit copy reads."""
+    wrong = {**AUDIT_STEP, "action": "polars_sort", "by": ["v"]}
+    wrong = {k: v for k, v in wrong.items() if k not in ("column", "op", "value", "na")}
+    found = audit_problems(mutated(lambda r: with_audit_step(r, wrong)))
+    assert [p.path for p in found] == ["data_schemas.A.tier1.steps[1].action"] and "polars_sort" in found[0].message and "modif_filter" in found[0].message
+    assert audit_problems(mutated(lambda r: with_audit_step(r, AUDIT_STEP))) == []
+
+
+def test_an_audit_step_without_a_reason_is_refused_whatever_the_blank():
+    """D-1280: each audit step carries its reason in `comment`: absent, empty, blank and not-text are all refused."""
+    for reason in (None, "", "   ", 5):
+        step = {k: v for k, v in AUDIT_STEP.items() if k != "comment"}
+        if reason is not None:
+            step["comment"] = reason
+        found = [p for p in audit_problems(mutated(lambda r, step=step: with_audit_step(r, step))) if p.path.endswith(".comment")]
+        assert len(found) == 1 and "no reason" in found[0].message, reason
+
+
 def test_the_same_audit_id_twice_is_refused():
     raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP, AUDIT_STEP))
     problems = [p for p in check(raw, "audit").problems if p.code == "ST08"]

@@ -9,11 +9,11 @@ What is proved:
 - the audit tier is walked after the author's steps: an audit drop of a column of an ingredient (the column knowledge of the tier) does not hide the check of a later audit
   filter at the join; a filter on a column an earlier audit step dropped is not judged by ST12 (the engine says it);
 - a `polars_drop` of a column that a join step LATER reads as a key is refused BY PLACE (D-0358, which modulates D-0297) by the copy (`add_step`) and by
-  `integrity_errors` with ONE sentence (`utils.key_drop.key_drop_problem`); where no later join reads it the drop is allowed. The join keys HOME's `extract_primary_keys`
+  `integrity_errors` and the checker (ST08 on a step with an audit id, D-1280) with ONE sentence (`utils.key_drop.key_drop_problem`); where no later join reads it the drop is allowed. The join keys HOME's `extract_primary_keys`
   gives (for the warning of a filter on a key) are still the keys of the join steps, on every shipped recipe and on the staged ones.
 
 Mutation index (each seen failing, see the report): V1 `filter_value_problems` does not read the audit steps; V2 `declared_fields` does not follow an audit drop; D1 `add_step` does not
-ask the key rule; D2 `integrity_errors` does not; (D3, the checker's AU04, is gone with D-1280).
+ask the key rule; D2 `integrity_errors` does not; D3 the checker's key-drop rule (ST08 on an audit step, was AU04) is off.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_check_with_registry.py -q
 """
@@ -188,13 +188,14 @@ def test_a_hand_made_key_drop_is_named_by_the_integrity_check_and_by_the_audit_p
     audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0]["columns"] = ["sample_id"]
     errors = integrity_errors(audit.recipe, recipe())
     assert any(f"audit_{AUD}_1" in e and "Cannot drop the column 'sample_id' at T1:A" in e for e in errors), errors
-    assert "J10" in codes(check(audit.recipe, "audit")), "AU04 is gone (D-1280): the checker reads the step like any step, and the join of a dropped key is refused by its own rule J10"
+    found = [p for p in check(audit.recipe, "audit") if p.code == "ST08"]
+    assert [p.path for p in found] == ["data_schemas.A.tier1.steps[1].columns"] and "is read as a join key by" in found[0].message, "the rule of AU04, now ST08 on the audit step"
     # the same hand-made step at a place after the join is no problem: by place
     ok = start_audit(recipe(), AUD)
     add_step(ok, "T1:J", {"action": "polars_drop", "columns": ["v"]}, "why")
     audit_steps_of(ok.recipe["joins"]["J"], "tier1")[0]["columns"] = ["sample_id"]
     assert [e for e in integrity_errors(ok.recipe, recipe()) if "Cannot drop" in e] == []
-    assert [p for p in check(ok.recipe, "audit") if "join key" in p.message] == []
+    assert [p for p in check(ok.recipe, "audit") if p.code == "ST08"] == []
 
 
 def test_the_sentence_is_one_text_for_the_copy_the_integrity_check_and_the_checker():

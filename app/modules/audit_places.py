@@ -118,7 +118,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
     The 8 characters of the ids of the steps come from the ids of the nodes (a label, in no key: `audit_copy.start_audit`). `plans` is the engine's plan book of the ORIGINAL
     recipe, for the rule of a key drop (`add_step`). Raises `AuditCopyError` (a step the app cannot apply: a type it does not know or a step that lacks what it needs, see `renamed_keys.audit_step_defect`; a place that does not exist, an action an audit may not use, a key dropped where a later join reads
     it, a node without a reason) or `UntranslatableNode` (a node that has no registered action), each with a plain sentence, and builds nothing then.
-    `with_notes`: the export writes the optional note of a place (D-0782 point 1) after the reason in the `comment` of the step ("<reason> Note at this place: <note>"); HOME's own copy never does."""
+    `with_notes`: the export writes the optional note of a place (D-0782 point 1) after the reason in the `comment` of the step ("<reason>; Note at this place: <note>"); HOME's own copy never does."""
     listed = list(nodes)
     label = hashlib.sha256("|".join(str(n.get("id")) for n in listed).encode("utf-8")).hexdigest()[:8]
     audit = start_audit(original_raw, label)
@@ -130,7 +130,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
         try:
             for step in translate_t3_node(node):
                 note = str(node.get("place_note") or "").strip() if with_notes else ""
-                add_step(audit, node["place"], step, (node.get("reason") or "") + (f" Note at this place: {note}" if note else ""), plans)
+                add_step(audit, node["place"], step, (node.get("reason") or "") + (f"; Note at this place: {note}" if note else ""), plans)
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}") from problem

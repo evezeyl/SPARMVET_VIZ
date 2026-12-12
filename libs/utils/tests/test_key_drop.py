@@ -77,6 +77,13 @@ def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():
     assert audit.recipe == before and audit.created == 0
 
 
+def test_the_place_of_a_list_is_found_from_its_path():
+    recipe, _ = F.chain()
+    gate = key_drop.DropGate(recipe)
+    assert [gate.place_of_steps_path(p) for p in ("data_schemas.A.tier1.steps", "joins.J.tier2.steps", "analysis_groups.g.plots.P1.tier3.steps", "joins.NOPE.tier1.steps")] == [
+        "T1:A", "T2:J", "T3:P1", None]
+
+
 # ----------------------------------------------------------------------------------------------------------------------------- the plan the recipe alone gives
 
 def test_the_declared_plan_has_the_columns_of_the_engines_plan_on_every_fixture_whose_steps_are_all_read():

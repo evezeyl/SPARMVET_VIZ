@@ -8,7 +8,7 @@ links of the lineage walk (a rename, a key under another name and the suffix of 
 it (a plot's own steps: nothing is built from a plot), the drop is allowed; if a later step needs the column all the same, that step fails at the build and the user is told
 before confirming (the consequences of a drop, in the walk).
 
-ONE rule: `audit_copy.add_step`, `audit_copy.integrity_errors` and HOME's audit code ask this module; the walk of a drop asks the same `drop_facts`. The
+ONE rule: `audit_copy.add_step`, `audit_copy.integrity_errors`, the checker (ST08, an audit step of an audit recipe; was AU04) and HOME's audit code ask this module; the walk of a drop asks the same `drop_facts`. The
 rule needs the lineage of the columns: a caller that has the engine passes the engine's plan book of THE ORIGINAL recipe as `plans` (`app/modules/plan_composer.py`,
 LBFB step 0b: what the audit run, the engine's own check of a copy, the session restore and HOME's column box do). The plan is the plan of the recipe WITHOUT its audit steps (an audit
 step never changes which join reads which column; a plan composed with audit steps differs below them). A caller without the engine gets the lineage from the recipe alone
@@ -29,13 +29,13 @@ names join keys, D-0358 says by place); the facts carry it as information.
 
 Pure: a recipe dictionary in, facts or a sentence out. No file, no data, no engine.
 
-Consumed by: libs/utils/src/utils/audit_copy.py, app/modules/session_manager.py (restore), app/handlers/filter_and_audit_handlers.py (HOME's drop).
+Consumed by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py (restore), app/handlers/filter_and_audit_handlers.py (HOME's drop).
 If deleted: no caller can refuse the drop of a key column by place.
 
 # @deps
-# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, class:DropGate
+# provides: function:DropGate.ways_out, function:DropGate.plain_refusal, function:key_drop_problem, function:drop_facts, function:key_drop_sentence, function:key_drop_unfollowed_sentence, function:place_of_steps_path, class:DropGate
 # consumes: libs/utils/src/utils/display_names.py (shown_names), libs/utils/src/utils/lineage_walk.py (LineageIndex.drop_facts), libs/utils/src/utils/lineage_sentences.py (join_phrase), libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_tiers.py (without_audit_steps)
-# consumed_by: libs/utils/src/utils/audit_copy.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal), libs/utils/tests/test_key_drop.py
+# consumed_by: libs/utils/src/utils/audit_copy.py, libs/utils/src/utils/recipe_check.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py, app/handlers/trial_handlers.py (plain_refusal), libs/utils/tests/test_key_drop.py
 # doc: .claude/knowledge/decision_ledger.md (D-0358, D-0297, D-0322, D-0448, D-0460, D-0454, D-0450, D-0452), .claude/design/home_audit_steps.md
 # @end_deps
 """
@@ -75,6 +75,12 @@ class DropGate:
             self.error = str(error)
             return
         self._index = LineageIndex(self.graph, plans if plans is not None else declared_plan_book(self.graph))
+
+    def place_of_steps_path(self, steps_path: str) -> Optional[str]:
+        """The place (node id) whose step list is written at `steps_path` (for example `data_schemas.A.tier1.steps`), or None: the checker knows paths, the rule knows places."""
+        if self.graph is None:
+            return None
+        return next((nid for nid in self.graph.nodes() if self.graph.node(nid).steps_path == steps_path), None)
 
     def has_place(self, place: str) -> bool:
         return self.graph is not None and self.graph.has_node(place)
@@ -307,3 +313,8 @@ def key_drop_unfollowed_sentence(found: Sequence[Tuple[DropFacts, Sequence[Conse
     advice = "; ".join(_way_out_sentence(f.column, ways) for f, _, ways in found)
     scope = " " + SCOPE_CLAUSE if any(ways for _, _, ways in found) else ""
     return f"The app cannot YET follow {named} to the end ({'; '.join(details)}), so the drop is not written. Suggestion: {advice}.{scope}"
+
+
+def place_of_steps_path(raw: Any, steps_path: str) -> Optional[str]:
+    """`DropGate.place_of_steps_path` for one call."""
+    return DropGate(raw).place_of_steps_path(steps_path)
