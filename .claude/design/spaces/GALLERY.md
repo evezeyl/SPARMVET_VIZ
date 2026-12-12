@@ -359,3 +359,6 @@ Files that only mention the Gallery and are not Gallery design: `exploration/202
 - who finds an old reference to gallery_source/developer_raw_yaml-from-G (rules line 614): `gallery_source`
 - The transplanted node carried a gallery_source metadata field: {galler (rules line 619): `gallery_source`, `{gallery_id, gallery_yaml_hash}`
 
+**From `rules_gallery_standards.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The Gallery shows them in the Info panel of its left sidebar, the same (rules line 67): `assets/scripts/gallery_add_info.py`
