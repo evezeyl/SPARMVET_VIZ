@@ -18,7 +18,7 @@
 | 82-103 | Group D: `test_lab_enabled`, `gallery_enabled` independent, `blueprint_enabled`, `data_analysis_recipe_edit_enabled` (escape hatch editable when true), `blueprint_agent_enabled` (agent panel, `blueprint_agent:` block), both fatal when `blueprint_enabled` is false; default values per set | design: copied to section 3.1 and 7; the escape hatch and chat panel behaviour: BLUEPRINT design |
 | 105-126 | The matrix of 13 flags for eight files | design: copied to section 3.2 (recomputed from the yaml; equal) |
 | 128-146 | Phase 25, 31 additions: `data_analysis_recipe_selector.visible`, `testing_mode`, the `blueprint_agent` block (`claude_cli` developer, `disabled` qa) | design: copied to sections 3.1 and 3.2 |
-| 148 | "The full `blueprint_agent:` block is present in `developer.yaml` and `qa.yaml` only" | design: section 3.1 (not checked for other files: I read only the two) |
+| 148 | "The full `blueprint_agent:` block is present in `developer.yaml` and `qa.yaml` only" | design: section 7; checked: no other file in `config/app_features/` or `release/` carries the block |
 | 150-154 | Vestigial `data_import_panel_visible`: all eight files declare it; no code reads it; removal task LEGACY-DATAIMPORT-FLAG-1 | dropped: the flag is in no file and no code now (page Built differs 13) |
 | 156-158 | Cascade enforcement in `_load_app_features_config` and `AppFeaturesValidator` Rule 5 | design: copied to section 3.1 |
 | 160-169 | Soft cascades 1 and 2 (interactivity off sets three children off; import helper off sets data ingestion off), printed warnings; export is not forced | design: copied to section 3.1 |
@@ -31,5 +31,5 @@
 | 194 | The Claude helper and the users of a deployment (D-1146, D-1151, D-1152, D-1157; TEST_LAB one switch D-1185, D-1158) | design: copied to section 7 |
 | 196 | `bootloader.is_enabled(flag)` is the one accessor | design: copied to section 3.1 and 5 |
 | 200-222 | Anti-pattern: no app features name comparisons (ADR-053); the correct and wrong code; the corollary (add a flag to all templates); the verification of 2026-05-09 and the grep command | design: the rule copied to section 3.1; the code example, the grep command and the verification status: agent rule: stays |
-| 227-241 | Consequences of misconfiguration (11 rows) | design: rows 1-2 in section 3.1; the BLUEPRINT agent rows (234-238) in section 7; the row on `default_data_analysis_recipe` absent with the selector hidden (239) in section 2.2; the `app_features_override` row (240) in section 3.1; the IRIDA token row (241) in section 9 |
+| 227-241 | Consequences of misconfiguration (11 rows) | design: rows 1-2 in section 3.1; the BLUEPRINT agent rows (234-238: the missing block, `claude_cli` not installed or not logged in, `claude_api` without the key variable) in section 7 (`DisabledAdapter`, "agent unavailable"); the row on `default_data_analysis_recipe` absent with the selector hidden (239) in section 2.2; the `app_features_override` row (240) in section 3.1; the IRIDA token row (241) in section 9 |
 | 245-258 | Files governed by this rule | agent rule: stays; the file list of the design is section 2.1 and 3 |

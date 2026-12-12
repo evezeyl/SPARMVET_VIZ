@@ -1,6 +1,6 @@
 # Checklist: `.claude/knowledge/architecture_decisions.md` (the ADRs about deployment and app features)
 
-**Complete: yes, for the points that belong to this topic. ADR-048, 053, 054, 070, 071, 077, 088, 091, 092 and 107 were read point by point; for ADR-031, 052, 073, 076, 078, 081, 094 and 096 I read the headings, the numbered points and the first lines of each, which is enough for the rows below; rows marked "belongs to" were not read in depth.** The ADR log is a record: entries are NOT changed or deleted by this task (D-1259 removes the log in a later step, after its content is in the design documents). "The page" is `.claude/design/app_features_scoping_guide.md`. HOME's checklist (`../home/architecture_decisions.md`) already covers the screen parts of ADR-038, 044, 052, 053, 071, 073, 077, 094 and 107; the app features parts are here.
+**Complete: yes, for the points that belong to this topic. ADR-048, 053, 054, 070, 071, 077, 088, 091, 092 and 107 were read point by point; in the fix pass ADR-076 (sections 1 to 11), ADR-081 (sections 3 to 5), ADR-094 and ADR-096 were read in full, and the persona-isolation statement of ADR-026 was added; for ADR-031, 052, 073 and 078 the headings, the numbered points and the first lines of each were read, which is enough for the rows below; rows marked "belongs to" name the document that holds that content (the helper's own behaviour: BLUEPRINT.md, task CONSOL-BLUEPRINT).** The ADR log is a record: entries are NOT changed or deleted by this task (D-1259 removes the log in a later step, after its content is in the design documents). "The page" is `.claude/design/app_features_scoping_guide.md`. HOME's checklist (`../home/architecture_decisions.md`) already covers the screen parts of ADR-038, 044, 052, 053, 071, 073, 077, 094 and 107; the app features parts are here.
 
 ## ADR-031 Data tier, session persistence and path authority (lines 410-424)
 
@@ -29,13 +29,13 @@
 |---|---|---|
 | 1043-1046 | Status, context: four contexts, one Docker image | the page section 9 |
 | 1050-1056 | 1. `config/connectors/` renamed `config/deployment/` | built (`config/deployment/` exists): the page section 2.1 |
-| 1060-1069 | 2. Four deployment contexts, how config is communicated, "all contexts run the same image"; env var `SPARMVET_PROFILE`, `profile.yaml` | the page section 9 and 2.2; the names are replaced (`SPARMVET_DEPLOYMENT`, `deployment.yaml`: ADR-091); Posit Connect added later (section 9) |
-| 1073-1110 | 3. Deployment profile schema: `deployment_type`, `deployment_name`, `default_manifest`, `default_persona`, `project_root`, five `locations`, `irida` block, `runtime.python_interpreter`; required and optional fields | the page section 2.3, with replaced names: `deployment_name` removed (D-0479), `default_manifest` is `default_data_analysis_recipe`, `default_persona` is `default_app_features`, three locations (D-0731, D-1102), `python_interpreter` removed by D-0263 (Built differs 1) |
+| 1060-1069 | 2. Four deployment contexts, how config is communicated, "all contexts run the same image"; env var `SPARMVET_PROFILE`, `profile.yaml` | the page section 9 and 2.2; the statement "the same Docker image" is kept for the contexts of an institutional server only (section 9, institutional server row); the names are replaced (`SPARMVET_DEPLOYMENT`, `deployment.yaml`: ADR-091); Posit Connect added later (section 9) |
+| 1073-1110 | 3. Deployment profile schema: `deployment_type`, `deployment_name`, `default_manifest`, `default_persona`, `project_root`, five `locations`, `irida` block, `runtime.python_interpreter`; required and optional fields | the page section 2.3, with replaced names: `deployment_name` removed (D-0479), `default_manifest` is `default_data_analysis_recipe`, `default_persona` is `default_app_features`, three locations (D-0731, D-1102), `python_interpreter` removed by D-0263 (Built differs 1); the required keys (`deployment_type`, `project_root`, `locations` with three required keys) and the key `irida.project_id` (the template and docs say `data_analysis_recipe_id`: Built differs 15) are in sections 2.3 and the Built differs table |
 | 1114-1137 | 4. The four-level resolution chain; logged at start | the page section 2.2 (built; the file names `deployment.yaml`) |
 | 1141-1163 | 5. The connector library: `base.py`, `filesystem.py`, `irida.py`, `galaxy.py`; interface `resolve_paths`, `fetch_data`, `get_manifest_path`, `get_default_persona`; "after `fetch_data()` every path is local" | the page sections 2.3 and 5 (`libs/connector`: `get_connector`, `fetch_data`, `resolve_paths`; the two getters are not in the interface now: not verified); IRIDA fetch not built |
 | 1167-1173 | 6. Multiple pipelines, one image: one deployment per pipeline, or a shared server with the selector | the page section 9 (institutional server) |
 | 1177-1185 | 7. Manifest selection table: dedicated deployment hides the selector; general server shows it; lower sets never see it | replaced by ADR-091 point 3 and D-0765/D-0767: the page section 2.2; the selector is a flag of the app features file |
-| 1189-1197 | 8. IRIDA: REST only; token in `SPARMVET_IRIDA_TOKEN`; fetch into `local_cache`; optional POST back | the page section 9 (not built; token assumption unchecked, task CONFIG-IRIDA-CHECK-1) |
+| 1189-1197 | 8. IRIDA: REST only; token in `SPARMVET_IRIDA_TOKEN`; fetch into `local_cache`; optional POST back of results (point 5, a later phase) | the page section 9, IRIDA row, including the optional POST back (not built; token assumption unchecked, task CONFIG-IRIDA-CHECK-1) |
 | 1201-1208 | 9. Deferred Phase 23 scope: rename, libs, Galaxy XML wrappers, IRIDA, template, admin docs | renamed and libs done; Galaxy wrapper templates and IRIDA: not found (not checked); admin docs: `docs/deployment/` |
 | 1212-1217 | 10. Relationship to ADR-031, 004, 003 and the persona templates | dropped: relations; "persona = who the user is, deployment = where it runs" is the page section 2.1 |
 | 1221-1235 | 11. Amendment: the connector lifecycle at start (`get_connector`, `fetch_data`, `resolve_paths`), `get_location` reads the resolved output, class-level cache | the page section 5 (built) |
@@ -68,7 +68,7 @@
 |---|---|---|
 | 1619-1621 | Status; the bootloader is the single authority for deployment resolution, flags, paths | the page section 5 |
 | 1625-1634 | 1. Startup sequence (profile resolution, load, connector lifecycle, persona resolution, load and cascade, project discovery) | the page section 5 (names updated; "project discovery" is now the recipe gate: HOME.md section 3) |
-| 1636-1647 | 2. Public API table: `is_enabled`, `get_location`, `get_manifest_selector`, `get_testing_mode`, `get_automation_setting`, `persona`, `deployment_level`, `available_projects` | the page section 5 names the stable ones now (`is_enabled`, `get_location`, `get_sidebar_config`, `get_session_import_limits`, `get_session_growth_limits`); the others are renamed or removed (not enumerated here: `bootloader.py` is the source) |
+| 1636-1647 | 2. Public API table: `is_enabled`, `get_location`, `get_manifest_selector`, `get_testing_mode`, `get_automation_setting`, `persona`, `deployment_level`, `available_projects` | the page section 5 lists the accessors that exist: `is_enabled`, `get_location`, `get_sidebar_config`, `get_session_import_limits`, `get_session_growth_limits`, `get_testing_mode` (`bootloader.py:1135`), `get_automation_setting` (`:1139`), `get_data_analysis_recipe_selector` (`:1113`, the renamed `get_manifest_selector`), `get_palettes`, `get_contact`; `persona`, `deployment_level` and `available_projects` are renamed or removed |
 | 1649-1656 | 3. Caching: class-level, keyed by persona and profile path, no invalidation | the page section 5 |
 | 1658-1668 | 4. Persona id and file path coupling (known limitation) | replaced: ADR-054 amendment (7) and ADR-091 point 2 (a name is a file in the folder, a path is a path) |
 | 1670-1676 | 5. Flag cascade: Group B and C soft; deployment override | the page section 3.1 (`audit_report_enabled` and `export_enabled` are no longer forced: export is independent) |
@@ -92,13 +92,13 @@
 
 | Line(s) | Element | Disposition |
 |---|---|---|
-| 2257 | Security in two layers (Eve, 2026-11-15) | the page section 1 |
-| 2259-2266 | Status (CDN done; modules and libs pending) and the two principles: air-gap and positive inclusion | the page section 6; status: `server.py` gates the modules (built), `scripts/install_libs.sh` and `VENDOR_MANIFEST.md` exist; the tasks DEPLOY-MODULES-1, DEPLOY-LIBS-1, VENDOR-MANIFEST-1 are not in `tasks.md` (done in effect) |
-| 2269-2290 | Rule 1: no CDN; vendored under `app/src/www/vendor/`; the five steps to add an asset; the manifest table | the page section 6 |
-| 2292-2318 | Rule 2: no unconditional `define_*_server()` or studio; the forbidden and required patterns | the page section 6 (`server.py:126-127, 200-210, 277, 294, 310`) |
-| 2320-2328 | Rule 3: one command installs every library; wheels in production | the page section 6; wheels: the Connect bundle (section 9) |
+| 2257 | Security in two layers (Eve, 2026-11-15): the allow-list and the checks (formulas, paths, `!include` confinement); the deployment gates who may add recipes; the app's checks do not replace that control; `DOCS-SECURITY-1`; the review at the end, `SECURITY-REVIEW-END-1` | the page section 1 (all of it) |
+| 2259-2266 | Status (CDN done; modules and libs pending) and the two principles: air-gap and positive inclusion | the page section 6 opening paragraph (both principles, the air-gap sentence as the ADR states it); status: `server.py` gates the modules (built), `scripts/install_libs.sh` and `VENDOR_MANIFEST.md` exist; the tasks DEPLOY-MODULES-1, DEPLOY-LIBS-1, VENDOR-MANIFEST-1 are not in `tasks.md` (done in effect) |
+| 2269-2290 | Rule 1: no CDN; vendored under `app/src/www/vendor/`; the five steps to add an asset (pinned version, never `@latest`; the manifest; `/vendor/`; no CDN fallback); the manifest table | the page section 6, Rule 1 (all five steps); the table of assets is `VENDOR_MANIFEST.md` itself |
+| 2292-2318 | Rule 2: no unconditional `define_*_server()` or studio; "never reachable via any UI path, query parameter or reactive chain"; the "Applies to" list; the forbidden and required patterns | the page section 6, Rule 2 (the principle, the list and the built lines `server.py:126-127, 200-210, 277, 294, 310`); the code patterns are the rule's own and stay in `rules_app_features_flags.md` / the ADR text |
+| 2320-2328 | Rule 3: one command installs every library; wheels in production (non-editable; editable is for development only) | the page section 6, Rule 3; wheels: the Connect bundle (section 9) |
 | 2330-2334 | Rule 4: `VENDOR_MANIFEST.md` kept current | the page section 6 |
-| 2336-2358 | Rule 5: cross-panel prohibition and the corollary for cross-module UX | the page section 6 |
+| 2336-2358 | Rule 5: cross-panel prohibition and the corollary for cross-module UX (a shared reactive value or event bus owned by the core, the button gated on the same flag) | the page section 6, Rule 5 with its corollary |
 | 2360-2373 | Consequences and tasks | dropped: tasks of 2026-05 (see row 2259) |
 
 ## ADR-073 Configurable sidebar slot registry (lines 2385-2606)
@@ -111,7 +111,7 @@
 | 2458-2484 | Rule 3: `!include` of shared sidebar configs | the page section 4 (eight files) |
 | 2486-2549 | Rule 4: `PANEL_REGISTRY`; the panel types; the two amendments of 2026-11-08 (alerts left, all workspaces, freestanding panels) | the page section 4 |
 | 2551-2559 | Rule 5: visibility and auto-hide | the page section 4 |
-| 2561-2586 | Rule 6: `SidebarValidator` and the CLI script; severities (unknown panel type is an ERROR) | the page section 4; Built differs 3 (a warning only) |
+| 2561-2586 | Rule 6: `SidebarValidator` and the CLI script; the table of severities (panel type not in the registry: ERROR; `!include` target missing: ERROR; gate flag off in a slot list: WARNING; workspace flag off: WARNING; right sidebar visible with `t3_sandbox_enabled` false: WARNING; cascade violation: ERROR); `--strict` upgrades warnings; interactive conflict resolution | the page section 4 (all severities) and Built differs 3 and 17 (the unknown panel type and a missing `!include` target are warnings as built) |
 | 2588-2590 | Rule 7: default templates keep the old behaviour | dropped: history |
 | 2592-2606 | Consequences and tasks | dropped: tasks of 2026-05 |
 
@@ -119,12 +119,12 @@
 
 | Line(s) | Element | Disposition |
 |---|---|---|
-| 2932-2955 | 1. Three adapter backends, one protocol | belongs to the BLUEPRINT design (not yet consolidated) |
-| 2957-2981 | 2. The `blueprint_agent:` block: `backend` (`claude_cli`, `claude_api`, `local`, `disabled`), `model`, `api_key_env`, `endpoint`, `instructions_file`, `gallery_awareness` | the page section 3.1 (other keys); only `claude_cli` and `disabled` are built (`ui_app_features.qmd:295-299`: the other keys reserved, task CONFIG-AGENT-BACKENDS-1) |
-| 2982-3029 | 3. Knowledge architecture (system prompt, dynamic tools, per-turn context) | belongs to the BLUEPRINT design |
-| 3030-3062 | 4 and 5. Data visibility toggle; propose-before-apply UI | belongs to the BLUEPRINT design (and D-1143: data is sent only when a test needs it) |
+| 2932-2955 | 1. Three adapter backends, one protocol; the CLI backend runs `claude -p` in an isolated folder with an auth probe at start | the backends and the start check: the page section 7; the protocol, the isolated folder and single flight: belongs to BLUEPRINT.md (CONSOL-BLUEPRINT) |
+| 2957-2981 | 2. The `blueprint_agent:` block: `enabled`, `backend` (`claude_cli`, `claude_api`, `local`, `disabled`), `model`, `api_key_env`, `endpoint`, `instructions_file`, `gallery_awareness` | the page section 7 (every key, who carries the block, what is built: only `claude_cli` and `disabled`; task CONFIG-AGENT-BACKENDS-1) |
+| 2982-3029 | 3. Knowledge architecture (system prompt, dynamic tools, per-turn context) | belongs to BLUEPRINT.md (CONSOL-BLUEPRINT): the helper's own behaviour |
+| 3030-3062 | 4 and 5. Data visibility toggle (`off`, `schema_summary` default, `full_sample` first 5 rows, developer sets only); propose-before-apply UI | the data visibility, its default, `full_sample` and its gate (not found as built): the page section 7 and Built differs 19; D-1143 (data sent only when a test needs it); propose-before-apply: belongs to BLUEPRINT.md (CONSOL-BLUEPRINT) |
 | 3063-3075 | 6. The flag `blueprint_agent_enabled` (Group D), its cascade, default off for scientist sets | the page sections 3.1 and 7; the "forces to false" wording is replaced by the fatal cascade of ADR-077; D-1146 adds the deployment gate |
-| 3077-3237 | 7 to 11 and consequences: the creation report, Two-Category Law, deferred points, tool-call mechanism, subprocess isolation | belongs to the BLUEPRINT design |
+| 3077-3237 | 7 to 11 and consequences: the creation report, Two-Category Law, deferred points (streaming, MCP, multi-user isolation of the CLI backend), tool-call mechanism, subprocess isolation | belongs to BLUEPRINT.md (CONSOL-BLUEPRINT): the helper's own behaviour; the deferred multi-user point is the study of D-1157 (page section 7) |
 
 ## ADR-077 Configuration validation discipline (lines 3238-3302)
 
@@ -153,7 +153,7 @@
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 3742-3766 | The registry file `config/palettes.yaml`; the Bootloader is the only reader (`get_palettes`); the library never reads the file | belongs to `plot_config_cascade.md` (line 154 holds it: the Bootloader reads `config/palettes.yaml`, `bootloader.py:1165`); the page names the file as a deployment-level file in section 8 |
-| 3770-3800+ | Construction of the VizFactory, the `plot_defaults.palette` key, scale injection | belongs to `plot_config_cascade.md` |
+| 3770-3800+ | Construction of the VizFactory, the `plot_defaults.palette` key, scale injection (sections 3 to 5, read in full for this task) | belongs to `plot_config_cascade.md`; nothing of sections 3 to 5 is deployment design |
 
 ## ADR-088 Configuration vocabulary, manifest selection and data location (lines 4261-4302)
 
@@ -202,11 +202,17 @@
 
 | Line(s) | Element | Disposition |
 |---|---|---|
-| 4585-4755 | ADR-094 HOME gates on load; BLUEPRINT manual; runtime failures | replaced in part by ADR-107; the HOME checklist covers it; the page section 5 holds only the pointer |
+| 4585-4755 | ADR-094 HOME gates on load; BLUEPRINT manual; runtime failures (read in full for this task: points 1, 2 for data problems and 5 are superseded by ADR-107; points 3, 4, 7, 8 stand: contact resolution, the header read of a broken recipe, pre-release testing as the first line, the wiring of the error renderer) | belongs to HOME.md section 3 and the HOME checklist; the page section 5 holds only the pointer; the contact (`branding.contact`) is the one deployment key of it (section 2.3) |
 | 5407-5438 | ADR-107 the gate: structure at start, data when chosen; a wrong file is refused; no periodic check; named default with a bug | belongs to HOME (HOME.md section 3); the page section 5 holds the pointer |
 
 ## ADR-096 Ship the full Quarto book with the app (lines 4756-4800 and following)
 
 | Line(s) | Element | Disposition |
 |---|---|---|
-| 4756-4800+ | One book, one link; two buttons; built at release time, not at runtime; the output directory fixed | the page section 9 (the release builds the book: `docs/deployment/release_howto.qmd`); the buttons belong to HOME |
+| 4756-4800+ | ADR-096 (read in full): one book, one link opening its root in a new tab; two independent buttons (the short help and the book, the book shown only when `docs_available`); built at release time, never at run time; the output directory is `docs/_site` and a deployment that skipped the render shows no link; the consequences (the dict of static assets, the link checker's ignore list) | the page section 9.1, row "The book inside the app" (the design statements); the two buttons and the link belong to HOME; the dict of static assets and the ignore list are build detail and stay in the ADR text and `app/src/main.py` |
+
+## ADR-026 Reactive state, persona logic and reporting (lines 307-318): the persona-isolation statement only
+
+| Line(s) | Element | Disposition |
+|---|---|---|
+| 307-318 | "Persona isolation": the app features control only masking and rendering, never system paths (the persona wording is history, ADR-091) | design statement of this topic: the page section 1 (a configuration file switches things on or off for the user; it never changes what the app does with the data) and section 2.1 (the deployment holds paths and folders, the app features file holds flags); the other points of ADR-026 (the identity rule, the audit, YAML as the format) belong to the HOME and recipe documents. The HOME checklist `../home/architecture_decisions.md` rows 13-22 hold only the filter part |

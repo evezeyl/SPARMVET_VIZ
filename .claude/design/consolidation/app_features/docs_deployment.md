@@ -1,6 +1,6 @@
 # Checklist: `docs/deployment/*.qmd` and `_tester_guide.md`
 
-**Complete: yes for `deployment_guide.qmd`, `portable_release.qmd` and `dependencies.qmd` (read in full); for `release_howto.qmd`, `container.qmd` and `_tester_guide.md` I read every heading, all of the design statements (release_howto 17-37, container 17-41 and 139-200) and the first lines of the how-to sections; their how-to text is the user book and stays.** None of the files is edited. "The page" is `.claude/design/app_features_scoping_guide.md`. Rule: copy only DESIGN statements; how-to text stays in the user book.
+**Complete: yes. `deployment_guide.qmd`, `portable_release.qmd`, `dependencies.qmd`, `release_howto.qmd` and `container.qmd` are read in full (release_howto lines 38-226 and container lines 42-138 and 181-232 were read in the fix pass); `_tester_guide.md` was read at its headings and its ways A, B, C. Where a part holds a design statement it is copied to the page, section 9.1; the rest is how-to text of the user book and stays.** None of the files is edited. "The page" is `.claude/design/app_features_scoping_guide.md`. Rule: copy only DESIGN statements; how-to text stays in the user book.
 
 ## `docs/deployment/deployment_guide.qmd` (328 lines)
 
@@ -34,11 +34,11 @@
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 17-27 | 1. What a release is: three flavours (`full`, `source`, `container`); `launch.py` moves into its own folder, finds a free port, starts on `127.0.0.1` with `sparmvet_settings.yaml`; one lock file for all | design: copied to section 9 |
-| 27 | The release holds HOME and GALLERY, the demo configuration `release/app_features_release.yaml` installed as `config/app_features/release.yaml`; leaves out BLUEPRINT and Test Lab | design: copied to section 8; stale after D-1158, D-1166 (Built differs 7) |
-| 29-36 | Decisions of 7 December 2026 (D-1064 to D-1070): no admin rights, three steps, no internal server, no `.exe`, two ways, storage default, GitHub Actions acceptable; the 2026-12-10 note | design: copied to section 9 |
-| 38-122 | 2 to 6: build, GitHub workflow, publish, change what the release does, what is not covered | user book, stays (procedures) |
-| 123-189 | 7. The container image: build, test, tags, push | user book, stays |
-| 190-226 | 8. Install tests in a sandbox (Windows and Linux) | user book, stays; the tools are in `rules_toolchain.md` |
+| 27 | The release holds HOME and GALLERY, the demo configuration `release/app_features_release.yaml` installed as the file `release.yaml` in the app features folder; leaves out BLUEPRINT and Test Lab | design: copied to section 8; stale after D-1158, D-1166 (Built differs 7) |
+| 29-36 | Decisions of 7 December 2026 (D-1064 to D-1070): no admin rights, three steps, no internal server, no `.exe`, two ways, storage default, GitHub Actions acceptable; the 2026-12-10 note | design: copied to section 9.1 (with the later lines D-1071 to D-1131) |
+| 38-122 | 2 to 6: build, GitHub workflow, publish, change what the release does, what is not covered | design statements copied to section 9.1: Quarto in every build with its pinned hash (D-1082, D-1093), LaTeX (D-1091), the headless browser (D-1106, D-1112, D-1128), the download order and one source per file (D-1119, D-1127), short paths (D-1110, D-1115, D-1120, D-1126), isolated Python (`-I`), the licences of the third-party parts (D-1086), the smoke test and the hostile-computer check, the CI workflow that publishes nothing by itself, a session refusing another polars or plotnine version, what the install tests cannot test; the options of the build script, the steps to publish and the table "I want to ... change this" are procedures: user book, stays |
+| 123-189 | 7. The container image: build, test, tags, push | design statements copied to section 9.1, row Container (same list of files and locked libraries, base image pinned by digest, user that is not root, `0.0.0.0` inside and publish on `127.0.0.1`, the missing demo recipes added at start, the settings order, the tags release, commit and `latest`, `linux/amd64`, the release workflow pushes only after the smoke test of those bytes); the commands, the Docker Hub and GHCR steps and the secrets are procedures: user book, stays |
+| 190-226 | 8. Install tests in a sandbox (Windows and Linux) | user book, stays (procedures and the scenarios of the walk); the one design statement (what these tests cannot cover, and that they run before a release goes out) is in section 9.1; the tools are in `rules_toolchain.md` |
 
 ## `docs/deployment/portable_release.qmd` (19 lines)
 
@@ -52,9 +52,9 @@
 |---|---|---|
 | 17-29 | 1. A container is read-only and temporary; Python runs isolated (`python -I`); two folders `my_data` and `recipes`; without them everything is lost | design: copied to section 9 (the box and the two folders) |
 | 31-40 | 2. The image on GitHub (`ghcr.io/evezeyl/sparmvet-demo`) and Docker Hub; tags: release, commit, `latest`; `linux/amd64` only | design: copied to section 9 |
-| 42-138 | 3 to 6: Linux, macOS, Windows, Apptainer commands | user book, stays |
+| 42-138 | 3 to 6: Linux, macOS, Windows, Apptainer commands | user book, stays (the commands and what each option means); the design statements, publish on `127.0.0.1` only and Apptainer using the host's network so `--host 127.0.0.1`, are in section 9.1; the statements of what was and was not tested are how-to text |
 | 139-179 | 7. The variables for the folders, the address and the port; the rules (variable beats file, option beats variable; locks); every export also written on the server (D-1095, D-1100); any user id and a read-only image; Galaxy on its own sub-address (D-1099) | design: copied to sections 2.4 and 9 |
-| 181-216 | 8 to 10: where the folders are, everything the app writes, own settings, stopping, updating | user book, stays; the folder layout (`SPARMVET-VIZ_APP/sessions`, `exports`, `logs`, `tables`) is in section 2.4 |
+| 181-216 | 8 to 10: where the folders are, everything the app writes, own settings, stopping, updating | user book, stays; read in the fix pass: no design statement beyond the folder layout, which is in section 2.4 |
 | 230-232 | 11. Licences | user book, stays |
 
 ## `docs/deployment/dependencies.qmd` (66 lines)
