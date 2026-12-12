@@ -4,6 +4,8 @@ Task CONSOL-RECIPE-FORMAT (2026-12-12). Target document: `.claude/design/recipe_
 
 **Complete: complete for its format part**
 
+**Stays in the source:** the non-recipe parts of the conventions.
+
 | Element of the source | Where it went |
 |---|---|
 | Recipe construction summary, file registry of recipes | spec 3, 6.1, 16 |

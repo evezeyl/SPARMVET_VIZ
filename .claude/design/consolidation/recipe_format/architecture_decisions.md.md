@@ -4,6 +4,8 @@ Task CONSOL-RECIPE-FORMAT (2026-12-12). Target document: `.claude/design/recipe_
 
 **Complete: complete for its format part**
 
+**Stays:** the ADR log is a record, not a rule file; nothing was edited. Its design text is carried into the spec (D-1259); the entries are marked or removed by the task that owns the ADR log.
+
 | Element of the source | Where it went |
 |---|---|
 | ADR-013, ADR-014 (output_fields, identity) | superseded (spec DEC23); not moved |
