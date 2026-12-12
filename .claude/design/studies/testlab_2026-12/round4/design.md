@@ -44,7 +44,7 @@ TEST_LAB helps a person prepare data for HOME: check the ids of a set of files, 
 | Prepare and check files | Usable in HOME | none (HOME's Data Import does it at upload) | HOME's own Data Import check and id report, run on the copies (section 7) | DECIDED D-1162 |
 | Dummy data | Dummy data from a recipe, from files, or from a header line | `aqua_synthesizer.py` (resamples ids, global seed, ids named after the column, key guessed from names) | one generator, one id set, seed shown and saved, errors with an answer key, no column role guessed from a name (section 8) | DECIDED D-1159, D-1162, D-1181, D-1187 |
 | Anonymise | Replace ids before sharing, and put them back | `anonymiser.py` (one file on screen, missing id crashes, codes depend on row order, unkeyed hash, `build_deanon_steps` writes a recipe step) | kept, fixed, on the prepared copies of a set; pseudonymisation said plainly; putting the ids back is a file tool (section 9) | DECIDED D-1175, D-1187; hash form OPEN Q2 |
-| Stack batches | Concatenate the result files of several batch runs, add a `batch` column, check the repeated ids; no cleaning (comes after the cleaning tool) | none | simple tool: stack, one batch kept per repeated id chosen by the user, rows not kept in a file, a log (section 17) | DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1226 to D-1248 |
+| Stack batches | Concatenate the result files of several batch runs, add a `batch` column, check the repeated ids; no cleaning in the tool (order E, D-1254: stack, then clean the combined files, then choose; see `spaces/TEST_LAB.md`) | none | simple tool: stack, one batch kept per repeated id chosen by the user, rows not kept in a file, a log (section 17) | DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1226 to D-1248 |
 | Recipe ids | Two recipes with the same id | the script `assets/scripts/check_recipe_ids.py` only | the same check in TEST_LAB, one function shared with the script (10.3) | DECIDED D-0923, D-1187 |
 | (moves out) | Scaffold: a recipe from data files | `scaffolder.py`, `bootstrapper.py`, two scripts (output does not load, F10) | moves to BLUEPRINT, one scaffolder (section 11) | DECIDED D-1163, D-1181, D-1188 |
 
@@ -573,7 +573,7 @@ Order rule (as BLUEPRINT): the shared pieces and HOME's small changes first, eac
 | TL-G | Gating (section 12): `release/app_features_release.yaml` turns TEST_LAB on | every deployment file validates; flag-off test; the release starts with the Test Lab tab | every deployment starts as before (headless start test); `test_demo_deployment_file.py`, `test_demo_without_blueprint.py` | S | [sonnet/low] | TL9 | D-1158, D-1185 |
 | TL-D | Records (section 10): ADR, `rules_test_lab.md`, `spaces/TEST_LAB.md`, `developer_workflow.md`, `current_limits.md`, user documentation, UML through the StarUML tool then `audit_uml_model.py --project-root .`, `@deps` | `audit_uml_model.py`, `audit_docs_sync.py` pass; a grep for the retired names in `.claude/design` and `docs` finds only tombstones | records only | M | [sonnet/medium] | TL10 | process (UML and ADR Sync Law) |
 
-The slices TB1, TB2, TB-W, TB3 and TB-D of section 17 (17.10) are listed there; they add no row to this table until Eve confirms them.
+The slices TB1, TB2, TB-W, TB3 and TB-D of the section "Stack batches" of `spaces/TEST_LAB.md` are listed there; they add no row to this table until Eve confirms them.
 
 **Before the build, outside the slices:**
 - **Done:** `utils` declared in `libs/test_lab/pyproject.toml` (D-1182, merge 81ea6eec); branch `task/id-encoding-fixes` merged (a23b0281, 489fe664).
@@ -600,7 +600,7 @@ Rules of BLUEPRINT's plan kept (its section 12): one Opus slice at a time; at mo
 | 11 | (no Opus slice) | BP-S18, then BP-S19 | BP-S20 (after S18), then **TL10** | as BLUEPRINT; TL0 allow-list empty |
 | 12 | (no Opus slice) | BP-S21, then BP-D2 | **TL-D** | audits of UML and documents pass |
 
-**Stack batches (section 17):** slices TB1, TB2, TB-W, TB3, TB-D (17.10) fit steps 5 to 8 (TB1 and TB2 beside TL5b, TB-W with TL-W, TB3 after TL9, TB-D with TL-D) and take no seat of BLUEPRINT's chain; they are PROPOSAL until Eve confirms the order.
+**Stack batches (`spaces/TEST_LAB.md`, order E):** slices TB1, TB2, TB-W, TB3, TB-D fit steps 5 to 8 (TB1 and TB2 beside TL5b, TB-W with TL-W, TB3 after TL9, TB-D with TL-D) and take no seat of BLUEPRINT's chain; the order is decided (D-1254).
 **The TEST_LAB slices on the steps:** TL0, TL1, TL3 step 3; TL4, TL5a step 4; TL5b (Opus), TL2, TL8, TL6 step 5; TL-W (Eve) step 6; TL9, TL7 step 7 (first version); TL-G, TL12 step 8; BP-S12d step 9; TL10 step 11; TL-D step 12.
 **What slips in BLUEPRINT:** its Opus chain from S11 on, one step (S11 to step 6, S12 to 7, S13 to 8, S16 to 9), with the Sonnet slices of those steps; its steps without an Opus slice move from 9, 10, 11 to 10, 11, 12, so its first screen (BP-S18) comes at step 11 instead of 10. Steps 1 to 4 do not move. Added to BLUEPRINT: BP-S12d in step 9 and the amended proof of BP-S11c (11.1). No step has more than two Sonnet slices at once (checked row by row).
 **If TL5a is late:** the Opus lane takes BP-S11 at step 5 and TL5b at step 6, so it never waits; TEST_LAB's first version then comes at step 8 (reasoned).
@@ -625,104 +625,6 @@ What this design cannot show: whether the screen is easy to use (TL-W and after 
 
 ---
 
-## 17. Stack batches: combine the results of several batch runs (DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1226 to D-1248; rewritten 2026-12-11 after item 154)
+## 17. Stack batches: settled, moved to the live design file
 
-**The rule (D-1227): the tool stays simple.** It concatenates the files of the batches, adds a column that names the batch, and checks the repeated ids so that the user can choose. Nothing more. Everything below carries its D-number; a point marked **TO CONFIRM** is a coordinator's proposal that Eve has not yet confirmed.
-
-### 17.1 What the tool does, in six sentences
-
-The user gives the files of several batch runs of the same pipeline, one folder per batch (D-1213, D-1223). The tool matches each output type by the same file name in every batch (D-1230), stacks the batches type by type and adds a column `batch` (D-1216). It stops and says why when the columns, their order or the kinds of values differ (D-1233, D-1234, D-1217). It lists every sample id that is in two or more batches (D-1238); the user chooses, for each, the one batch that is kept, for all output types at once (D-1214, D-1215). It writes the combined files, the rows not kept in a file of their own (D-1245) and a log of the run (D-1244, D-1246). The original files are never changed and the app keeps nothing between runs (ADR-084 section 1).
-
-**Place in the order of work (D-1224, D-1247, D-1228):** 1. convert Excel to tab-separated text; 2. clean the files (the tool does no cleaning, D-1247: cleaning is done before stacking, at least advised to the user, with TEST_LAB's "Prepare and check files"); 3. stack batches; 4. the check of the combined files with "Prepare and check files" (D-1228). **TO CONFIRM (D-1247 against D-1228):** D-1247 puts cleaning before stacking; D-1228 says the user runs the file check after stacking. Proposal: both stay, the check after stacking as an optional last look, not required. The order is written in the documentation and in the help text of TEST_LAB (D-1224).
-
-### 17.2 Inputs
-
-- **How the files are given (D-1223).** One folder per batch; the user selects all its files in the browser's file dialog (PROPOSAL, no decision covers the form: one `ui.input_file(multiple=True)` box per batch; no folder input and no zip, Shiny has none). Excel files are refused: "Excel files are not read here. Convert them to tab-separated text first. Nothing was changed." (D-1223). Reading and encoding: section 4.
-- **The batch name (D-1229).** It comes from the name of the batch's folder, at most 40 characters (D-1229); PROPOSAL (no decision covers it): unique, no tab or line break. The browser upload does not give the folder name; where the app cannot read it, the name box is pre-filled from what the file names of the batch share and the user corrects it (coordinator's note of D-1229, **TO CONFIRM with Eve** as written in the ledger line).
-- **Output types (D-1230, D-1223).** A type is the exact same file name in every batch. The tool proposes the type of each file and the user confirms it (D-1223) in a grid (PROPOSAL: row per batch, column per type, file name in each cell). When the names do not match across batches the tool warns, so that the files can be corrected and the run tried again; no part of a name (such as a run prefix) is dropped. A file that matches no type is "not used".
-- **A batch without a file for a type (D-1218).** Allowed with the user's tick and a warning (D-1218); PROPOSAL: an empty cell without the tick stops the run.
-- **The id column (D-1231).** The user chooses the common id column (the same name in every batch). No look-up tables in this tool: files without an id column are named as "not processed automatically" and are not stacked. Look-up tables do not come from pipeline results and hold no observations. This goes into `current_limits.md`.
-- **Metadata (D-1219, D-1236).** A metadata file per batch may be stacked, as an option, with the same choices; the tool does not check it as HOME does. The user's own metadata is checked on its own: a guideline in the documentation, not a function of the tool.
-
-### 17.3 The stack: what stops the run
-
-For each output type, nothing is written when any of these fails; every problem is listed at once, with file and line:
-
-1. **The same columns (D-1233).** A difference is most likely an error in the file names or a wrong detection: the tool gives the information and stops; nothing is filled.
-2. **The same order (D-1234).** A different order gives the information and stops (it replaces the earlier proposal to stack by name).
-3. **The same kind of values in a column (D-1217, D-1235).** The kinds are recognised automatically and this is tested (17.8). A column that holds another kind in one batch means the files given are wrong: the tool says so and stops; it converts nothing.
-4. **Empty rows (D-1237).** Removed, with a warning so that the user can check the data; empty rows at the end of a file are removed without a warning.
-5. **The batch column (D-1216).** Added, on by default, named `batch`; if a file already has a column of that name the tool stops.
-6. **The output format (D-1235).** A tab-separated text file with no column types; it keeps the format of the input files (nothing is reformatted).
-
-A header name twice, a row of another width or an empty file is refused with file and line (section 4).
-
-### 17.4 Repeated ids
-
-- **A repeated id (D-1238):** an id that is in two or more batches. Long tables are supported: an id repeated inside one batch is not a repeat.
-- **Look-alike ids (D-1239):** ids that differ only by capitals or spaces are listed as look-alikes and are never merged.
-- **No keep-all (D-1215); one choice for all output types (D-1214).**
-- **Rows with no id** (PROPOSAL, no decision covers it): kept as they are, counted in the summary; the tool does not repair them.
-
-### 17.5 The choice
-
-- For each repeated id the user sees its rows in each batch with the batch information, so that the user can find out which batch to keep (D-1241). **Nothing is preselected and there is no "latest batch" suggestion (D-1241).**
-- **One button "keep batch X for every repeated id" (D-1242)**, clicked by the user; it is kept although its use may be rare. PROPOSAL: it fills only the ids that are in batch X; the others stay open.
-- There is no list of decisions with undo: the user changes a choice before writing (D-1243).
-- **The combined files can be written only when every repeated id has a choice (D-1240).**
-- **Summary before writing (D-1244):** per file, the rows dropped and the ids left with no rows. The same summary is written in the log of the run.
-
-### 17.6 What is written (PROVISIONAL form; content decided as marked)
-
-One folder (PROPOSAL: downloaded as one zip).
-
-| File | Content | Decision |
-|---|---|---|
-| `<type>.tsv` per output type | the combined file in the format of the inputs, batches in the order given, rows in the order of their file, without the rows not kept; the `batch` column | D-1235, D-1216 |
-| `<type>_rows_not_kept.tsv` per output type | the rows not kept, with the batch column; the log names it | D-1245 |
-| `batch_log.txt` (PROPOSAL: the single file and its name) | the record of the choices (id, batch kept), the summary of 17.5 per file, the ids left with no rows, the warnings (empty rows, missing files with their tick), the names of the rows-not-kept files | D-1244, D-1246 |
-
-**TO CONFIRM (D-1246):** one log file per run holds the choices, the summaries and the ids left with no rows; the rows not kept stay the separate data file of D-1245. This is the coordinator's proposal, not yet Eve's answer.
-
-The record of the choices can be given back at a later run, so that one recipe can be used on many more records (D-1220). PROPOSAL: an earlier choice is offered only for an id whose batches and files are unchanged, and applies only after the user's click.
-
-### 17.7 The headless functions (D-1248)
-
-The functions also work without the screen, for scripts and tests: a module `test_lab.batches` in `libs/test_lab` with no Shiny, no `ingestion` and no `id_reconciliation` (Clear Lines, 2.3): propose the types from the file names, stack (with the checks of 17.3), list the repeated ids, apply the choices (refused while an id is open), write the files of 17.6. No clock and no random value inside; the same files and choices give the same bytes.
-
-### 17.8 Tests that can fail (each one: break the code once and see it fail)
-
-| Test | What it checks | Fails when |
-|---|---|---|
-| columns and order stop | a batch with another column set or another order stops with the list; nothing filled, nothing written (D-1233, D-1234) | the files are stacked by name or filled |
-| kinds of values | the kinds are recognised automatically; a column of another kind in one batch stops with the batches and an example (D-1235, D-1217); whole numbers and decimals with a point do not stop | the stack goes on, or converts |
-| exact file name | the same name in every batch gives the type; a different name gives a warning and no type; no part of a name is dropped (D-1230) | a run prefix is dropped, or a type is taken without confirmation |
-| Excel refused | a workbook is refused with the words of 17.2 (D-1223) | it is read |
-| missing file | an empty cell without the tick stops; with the tick, a warning (D-1218) | the type shrinks silently |
-| empty rows | empty rows are removed with a warning; at the end of a file without one (D-1237) | an empty row stays or is removed silently |
-| repeated ids | an id in two or more batches is repeated; an id repeated inside one batch (a long table) is not (D-1238); look-alikes are listed and never merged (D-1239) | a long table is taken for a repeat, or ids are folded |
-| the choice | nothing preselected, no keep-all; "keep batch X for every repeated id" fills only ids that are in batch X (D-1215, D-1241, D-1242; the fill rule PROPOSAL); no write while an id is open (D-1240); one choice for all types (D-1214) | a default batch is chosen, or a sample is made of two batches |
-| batch column | a collision with an existing `batch` column stops (D-1216) | a column is overwritten |
-| summary and files | the summary per file (rows dropped, ids with no rows) is shown and in the log; the rows not kept are in their own file (D-1244, D-1245) | a dropped row is not recoverable |
-| record | the log holds every choice (D-1246) and gives the same files when applied to the originals; reuse only for unchanged ids (D-1220) | the record is not enough to recompute |
-| no id column | a file with no id column is named and not stacked (D-1231) | it is stacked or ignored without a word |
-| originals and determinism | the inputs are unchanged after the run; the same inputs give the same bytes (D-1248) | a source is written, or the order leaks |
-| no Shiny, no ingestion | `test_lab.batches` imports none (the boundary test of 2.3) | the Clear Lines rule is broken |
-
-### 17.9 Where it sits in TEST_LAB
-
-The entry "Stack batches" of the top bar comes **after the cleaning tool ("Prepare and check files") in the screen** (D-1247), next to "Dummy data", "Anonymise" and "Recipe ids". Same frame as 3.1; gated with the other entries (D-1158, D-1185). The help text carries the order of work (D-1224). Words (PROVISIONAL, read by Eve in TB-W): "Each folder is one batch. Select all the files of one folder for one batch." / "Batch 3 lacks the column `coverage`. Nothing was filled in. Nothing was written." / "You choose; nothing is chosen for you." / "Order of work: 1. convert Excel files to tab-separated text, 2. clean the files, 3. stack batches."
-
-### 17.10 Slices
-
-| # | Slice | Tests that can fail | Size | Model | After |
-|---|---|---|---|---|---|
-| TB1 | `test_lab.batches`: propose types, `stack` with the checks of 17.3, repeated ids | the tests of 17.8 on stack, kinds, names, empty rows, ids | M | [sonnet/high] | TL4 (reading) |
-| TB2 | the choices, `apply`, the summary, `write`, the log and the file of rows not kept, reuse of a record | the other tests of 17.8 | M | [sonnet/medium] | TB1, TL5b (writer) |
-| TB-W | Eve reads the words of 17.2 to 17.9 and confirms the TO CONFIRM points | her corrections written in | - | Eve | TB1 |
-| TB3 | the screen in `app/testlab` after the cleaning tool: the file boxes, the grid to confirm, the choice, the summary, Write; the entry and the help text | a few browser tests; the gating test | M | [sonnet/medium] | TB2, TL9 |
-| TB-D | records: `spaces/TEST_LAB.md`, `current_limits.md` (no look-up tables, D-1231), `@deps`, the documentation with the order of work (D-1224) and the guideline for the user's own metadata (D-1219) | the document audits | S | [sonnet/low] | TB3 |
-
-### 17.11 What this section cannot show
-
-How many repeated ids a real run has, whether the screen is easy to use (TB-W, after TB3), and the real output types of the pipeline (same names in every batch is assumed from D-1230).
+The design of the batch tool (order E, D-1254; one log per run, D-1253) is settled and now lives in `.claude/design/spaces/TEST_LAB.md`, section "Stack batches" (D-1255). The slices TB1, TB2, TB-W, TB3, TB-D are listed there. This study is kept only until the later cleanup of finished studies (D-1255, D-1256); git history keeps the old wording of this section.
