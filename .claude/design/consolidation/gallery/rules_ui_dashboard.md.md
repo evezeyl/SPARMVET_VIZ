@@ -9,7 +9,7 @@
 | 3, matrix (Gallery column) | Gallery is on for `standalone`, `developer`, `qa`, off for the pipeline files | GL section 9; matrix owner `app_features_scoping_guide.md` (rows `gallery_enabled`) (pointer) |
 | 5, "Gallery Isolation Boundary (TBD-03, ADR-093)" | static reference browser; no runtime Polars materialisation or Plotnine objects; serves pre-rendered `.png`, YAML recipes and JSON metadata from `assets/gallery_data/` only; no interactive handoff; reuse by hand | GL section 1 and 2 (DECIDED ADR-093, D-0008). Agent rule stays in the rules file (CONSOL-RULES-SPLIT) |
 | 5, "Hierarchical Asset Caching (TBD-02)" | one static dict for parsed assets: `_asset_cache[recipe][dataset][plot][asset_type]` | not Gallery: the Bootloader's; not in GL (GL section 17) |
-| 5, "Gallery Taxonomy & Indexing (ADR-037)" | no filesystem scan or YAML parsing for filtering; filtering from `gallery_index.json`; set intersections; `refresh_gallery.py` | GL section 2 and 5 (DECIDED ADR-037 carried; D-0834 for the start check) |
+| 5, "Gallery Taxonomy & Indexing (ADR-037)" | no filesystem scan or YAML parsing for filtering; filtering from `gallery_index.json`; set intersections; `refresh_gallery.py` | GL section 2 and 5 (the ADR-037 record, CONFIRM; D-0834 DECIDED for the start check) |
 | 5 | "pre-rendered `.png`" while the Gallery also runs the start check (reads the recipes at start to check them) | the start check is the exception that D-0039 DEC47/48 decided: GL section 2 (the check reads the recipes; the browsing does not) |
 
 Counts: 7 rows, all with a disposition.

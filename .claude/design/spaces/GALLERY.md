@@ -22,13 +22,13 @@ The one design document of the user space GALLERY (D-1257, D-1260). It replaces 
 - **Built** always carries file and line; "not built" means the file or the field is absent on `dev` (read 2026-12-12).
 - An **example** is one bundle in `assets/gallery_data/<id>/`: a recipe of format 1 with its data, text and picture. The **name** of an example is the `ui_label` of its plot entry. The **tag strip** is the line of icons under the heading of `example_meta.md`. A **term** is one allowed word of an axis. An **advice** is a message the check shows and that blocks nothing.
 
-## 1. What GALLERY is, and its boundary (DECIDED D-0008, D-0796, ADR-093, ADR-071)
+## 1. What GALLERY is, and its boundary (DECIDED D-0008, D-0796; the records ADR-093 and ADR-071 are CONFIRM)
 
 GALLERY is a browsable, static reference of plot examples: the user sees a rendered picture, a sample of the data, the recipe, a guidance text and the information about the example (who to contact, the method source). It answers "what could I draw, and how is it written" before a person builds a recipe (D-0048: the other spaces serve HOME and GALLERY gives examples).
 
 - **Static reference browser (DECIDED ADR-093, D-0008).** GALLERY runs no analysis, builds and edits no recipe, stores no user data, and has no interactive handoff into HOME, BLUEPRINT or any other space. The "Clone to Sandbox" button that wrote an example into HOME's tier 3 was removed on 2026-11-08 because tier 3 is the audit of a user's own analysis and never a place to import recipe content from anywhere, and because Eve chose to keep the user spaces independent with no special case. To reuse an example a person copies the YAML by hand from the YAML tab (`developer_workflow.md` section 7). If a machine-assisted "start a recipe from this example" is ever wanted, it is a new BLUEPRINT feature decided on its own, not a revival of this path.
 - **No computation at browse time (`rules_ui_dashboard.md` section 5, ADR-037).** The screen serves the stored pictures, the YAML text and the JSON index of `assets/gallery_data/`; it does not draw or materialise anything when the user browses (a test of the picture's key at start is not a draw, section 7). The one exception is the check at start, which reads every recipe once (section 2.3, DECIDED D-0039 DEC48).
-- **Positive inclusion (DECIDED ADR-071).** The Gallery panels are mounted and the check at start runs only when `gallery_enabled` is on (section 9).
+- **Positive inclusion (ADR-071 record, CONFIRM: no ledger line of its own; the rule is built and tested).** The Gallery panels are mounted and the check at start runs only when `gallery_enabled` is on (section 9).
 - **The demo scope (DECIDED D-0796):** for the demo the Gallery as built (plots and taxonomy) was enough; the search and the submission form were not needed. The demo is past (D-1166); search and contribution are in section 12.
 
 ## 2. The bundle, the index and the check at start
@@ -39,13 +39,13 @@ GALLERY is a browsable, static reference of plot examples: the user sees a rende
 
 Beside the 34 examples `assets/gallery_data/` holds three files that are not examples: `gallery_index.json`, `TAXONOMY_CHEATSHEET.md` and `example_template.md` (37 entries in all, read 2026-12-12).
 
-### 2.2 `example_meta.md` (DECIDED ADR-061, ADR-063 carried; D-0397, D-0901)
+### 2.2 `example_meta.md` (ADR-061 and ADR-063 records, kept, CONFIRM; D-0397, D-0901)
 
 The format is fixed: `##` the heading (see section 4: a description of the example), then a `>` line, the **tag strip** (six icons with the six values: family, data pattern, difficulty, geom, what it shows, sample size), then `###` sections: Suitability, Data Schema (Tier 1), Transformation Logic (Tier 2), Interpretations, About the data, Inspiration & Resources (read in `bar_simple`). Each guidance text says in "About the data" that the data are invented and names the script that made them when one did (section 6). The pane is styled by `config/ui/theme.css` section 17 (`.gallery-md-pane`).
 
 **The strip is stored in the file and equals the taxonomy by test** (CONFIRM: no ledger line says "stored"; DEC48 says it is built from `taxonomy`). `GalleryManager.submit_example` writes it with `with_tag_strip` (`gallery_manager.py:257`, `taxonomy.py`); the 34 shipped files carry it; `app/tests/test_gallery_examples_are_recipes.py:67` fails when a file's strip differs from its recipe's taxonomy. The screen shows the file's text.
 
-### 2.3 The index and the check at start (DECIDED ADR-037, D-0039 DEC48, D-0833, D-0834, D-0835)
+### 2.3 The index and the check at start (DECIDED D-0039 DEC48, D-0833, D-0834, D-0835; the sole-source index is the ADR-037 record, CONFIRM)
 
 - **The index is the only source of what is listed (ADR-037).** `gallery_index.json` has `metadata` (generated_at, count, coverage, rejected), `registry` (per example: name, recipe path, `has_preview`, `has_thumb`, the taxonomy) and `pivot` (per axis, per term, the list of examples: `by_family`, `by_pattern`, `by_difficulty`, `by_geom`, `by_show`, `by_sample_size`). The screen never scans the folders or parses YAML to filter; it intersects the lists of the pivot. Nobody edits the index by hand: it is made by `assets/scripts/refresh_gallery.py` (a check without `--apply` writes nothing) or by `GalleryManager` (`libs/viz_gallery/src/viz_gallery/gallery_manager.py:60`).
 - **The check.** Every example is judged by the one checker of the recipe format (`check_recipe`, profile `gallery`) with the registries of the actions and the plot components, at the index rebuild, at app start and in the tests (DEC48). An example that fails is **left out** of the list with its reason (never listed, never opened); it is never dropped silently (D-0834: "a failing example is left out").
@@ -71,7 +71,7 @@ The classification of an example is the `taxonomy` mapping on the plot entry of 
 - **Where the words live (DECIDED D-0399; NOT built).** The spec holds the words and their meanings; the cheatsheet is generated from it; a test fails if a generated file differs; the same source must be extractable into the documentation page and later the in-app help (her requirement: novice users read the help, not the YAML). Built today the cheatsheet is written by hand and no generator or test exists. Which documentation form is used is not decided (a generated Quarto include is the DRY form of `rules_documentation_aesthetics.md`).
 - **Tag checks (DECIDED D-0402, D-0403; NOT built).** The check compares three typed tags with the recipe and the data: the data pattern with the mapped columns (x, y, colour, fill, size, group, facets) and their declared types; the sample size with the real number of rows (per group when the plot is grouped; a time series counts points); the difficulty with the number of geom layers. A mismatch is an **advice**, never an error: it is shown in the check report and the example stays; after the review every advice goes in one table for Eve. Family, what it shows and the guidance text stay the author's judgement. Not decided: whether an advice later becomes an error (D-0403). **The three counting rules and the new pattern values (count-only plots, dates, a number used as a category) are to be proposed to Eve first, written in the spec, then built (D-0402)**; they are not decided (section 12). The studies' proposals are in `studies_gallery_taxonomy.md` and `studies_gallery_verify.md` (checklists).
 - **Meaning of the terms on screen (DECIDED D-0404; NOT built).** The meaning of each filter term shows on hover or click of a small visible mark next to the heading (not a visible line), from the same source as D-0399; the full text is also in the documentation. To check when built: how a novice finds the mark, and that a click works on a touch screen.
-- **Who decides the axes (DECIDED D-0892, D-0895).** The data science and statistician panels choose the axes and the chart types; labels are readable (spaces, no underscores). Eve sees each changed picture before it is written, one by one (D-0934 refines D-0401 and D-0732). The "after the demo" timing of the axes study (D-0830) and of the Chart type words (D-0831) is replaced by "before the demo" (D-0895); the demo is past and the structure of the axes is not changed (section 12).
+- **Who decides the axes (DECIDED D-0892, D-0895).** The data science and statistician panels choose the axes and the chart types; labels are readable (spaces, no underscores). Eve sees each changed picture before it is written, one by one (D-0934 refines D-0401 and D-0732). D-0895 (later) replaces the "after the demo" timing of the axes study (D-0830) with "before the demo"; it does not name D-0831 (the Chart type words after the axes decision), which stays, the axes decision being now D-0892 (CONFIRM). The demo is past and the structure of the axes is not changed (section 12).
 
 ## 4. Names and the Info panel
 
@@ -89,22 +89,22 @@ The classification of an example is the `taxonomy` mapping on the plot entry of 
 
 ## 5. The screen
 
-### 5.1 The frame and the sidebars (DECIDED D-0011, D-0381, ADR-057, ADR-071, ADR-073)
+### 5.1 The frame and the sidebars (DECIDED D-0011, D-0381; ADR-057, ADR-071, ADR-073 records, CONFIRM)
 
 The Gallery uses the frame of the app: a left panel, a centre, a right panel, with the widths and the drag handle of the other user spaces (D-0375, D-0381; `rules_css_style_spec.md` section 12). Every space's sidebars come from a slot list of the app features file through one registry (D-0011; the Gallery's left block is a "freestanding" panel type, because it is one cohesive unit). Left: `config/ui/sidebars/gallery_focus_left.yaml` = `notification_log`, `gallery_info`, `gallery_main`; right: `gallery_focus_right.yaml`. Panels are registered in `app/modules/sidebar_registry.py`; a "focus" is by the slot list (ADR-038's masking is replaced by the registry).
 
-### 5.2 Left sidebar: the example and the filters (DECIDED ADR-063 filter rule, ADR-057, D-0368, D-0379; built)
+### 5.2 Left sidebar: the example and the filters (DECIDED D-0368, D-0379; the OR/AND rule and the accordions are the ADR-063 and ADR-057 records, CONFIRM; built)
 
 - **The example** is chosen in a dropdown, "Example", at the top (`gallery_recipe_select`).
 - **The filters** are six groups, "Gallery Taxonomy": family, data pattern, difficulty, primary geom, what it shows, sample size, each a group of ticks with "Select all" (`gallery_viewer.py:72`, `:94`), collapsed at first. The panels read the spec through `filter_panels` (`gallery_viewer.py:109`); the Apply reads `FILTER_AXES`, a hand copy of the six axes (`gallery_listing.py:85`, used at `gallery_handlers.py:267`; section 14).
 - **The rule (ADR-063):** within one axis the examples ticked are joined (OR); across the axes they must all match (AND); an axis with nothing ticked does not filter (an empty selection is no filter, not "filter everything"); the valid set is the intersection. Ticks act only after **Apply** (`btn_apply_gallery_filters`); a line under the filters says so, the help explains it (D-0368; done for the speed of the screen). No decision line covers "nothing ticked = no filter": built behaviour, PROVISIONAL, it changes no result.
 - **"Clear all ticks"** (`gallery_clear_ticks`, `gallery_viewer.py:148`; DECIDED D-0379; built).
 - **Apply keeps the example shown when it still matches** the filters (D-0368, a bug fix); when no example matches, a default screen that stays says "nothing within this selection" (`NO_MATCH_TEXT`).
-- **Kept across a switch of space** (D-0368; built: `gallery_state`, `gallery_handlers.py:69`): the selected example and the filters stay when the user goes to another space and comes back. HOME's own return state is HOME's (D-0938, D-0991).
+- **Kept across a switch of space** (D-0368; built: `gallery_state`, `gallery_handlers.py:69-75`): the selected example and the filters stay when the user goes to another space and comes back. HOME's own return state is HOME's (D-0938, D-0991).
 
-### 5.3 The centre: the example (DECIDED ADR-033 content, ADR-061 layout; built)
+### 5.3 The centre: the example (ADR-033 content and ADR-061 layout records, CONFIRM; built)
 
-Two collapsible accordions, both open at first (`gallery_viewer.py:24`): "Preview" with three tabs, **Plot Preview** (the stored picture, `gallery_preview_img`), **Data Sample** (the data of the example, `gallery_static_data`) and **YAML Example** (the recipe as text to copy by hand, `gallery_yaml_preview`); and "Visual Cookbook: Guidance" (`gallery_md_content`: the `example_meta.md` as formatted text, in the soft yellow note style). External links of a guidance text open in a new tab (`external_links_new_tab`, only http and https are changed; the walk of 2026-11-18, task GALLERY-LEFTOVERS). A banner above says what the Gallery is and how to ask for a missing example: the GitHub button of the left navigation (section 8).
+Two collapsible accordions, both open at first (`gallery_viewer.py:24`): "Preview" with three tabs, **Plot Preview** (the stored picture, `gallery_preview_img`), **Data Sample** (the data of the example, `gallery_static_data`) and **YAML Example** (the recipe as text to copy by hand, `gallery_yaml_preview`); and "Visual Cookbook: Guidance" (`gallery_md_content`: the `example_meta.md` as formatted text, in the soft yellow note style). External links of a guidance text open in a new tab (`external_links_new_tab`, only http and https are changed; the walk of 2026-11-18, task GALLERY-LEFTOVERS). What the old page called "inspect an example: description, required columns, dependencies, the raw recipe" is, as built (PROVISIONAL, no decision): the description and the "Data Schema (Tier 1)" section of the guidance text (the columns the data must have), the data sample, and the recipe text in the YAML tab, whose `input_fields` list the required columns with their types and whose first lines name the engines. There is no separate list of "dependencies". A banner above says what the Gallery is and how to ask for a missing example: the GitHub button of the left navigation (section 8).
 
 ### 5.4 The right panel (PROVISIONAL)
 
@@ -125,8 +125,8 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 ## 6. The examples: content, data, verification
 
 - **34 examples, kept as they were done (DECIDED D-0900)**; no example is reverted. They draw through the app's own path (`app/modules/gallery_examples.py`: the recipe loaded by the `ConfigManager`, the table built by the orchestrator, the plot rendered by the plot engine the recipe names; DECIDED D-0077: all recipes rewritten to the new format and every one works, the screen as before).
-- **The data are invented (DECIDED ADR-025, D-0901).** No real patient data in any example. The steps that compute a value (for example a mean) go into the recipe of the example when the data needs them; a fix of the data itself stays in the data file; titles are short (D-0901). The invented data of 10 examples are made by `assets/scripts/gallery_synthetic_data.py` (fixed seeds, `--list`, `app/tests/test_gallery_synthetic_data.py`) and the page says so in "About the data". Every guidance text says the data are invented (the review added the section; no ledger line makes it a rule, PROVISIONAL, the rule file's section 1 says it).
-- **Verified critically (DECIDED D-0401, D-0693, D-0732, D-0755).** All 34 were verified by the data scientist, the user viewpoint (a person new to data science) and the statistician; each verification says what was read or run; the claims in the texts (biology, EUCAST, statistics) are VERIFIED by sources read and by runs, never inferred (D-0693); questions about a Gallery recipe go first to the two panel viewpoints, who bring options with a recommendation (D-0755). The corrections were applied first, with before-and-after pictures and Eve's yes per example, then a second verification of what was not corrected (D-0732). The review is merged (`707a564a`, 2026-12-01): 34 examples relabelled and corrected, pictures redrawn, default axis titles without underscores (D-0892, D-0895). The three examples that taught something wrong (heatmap_correlation, tile_simple, dumbbell) were corrected first.
+- **The data are invented (D-0901 DECIDED; no real patient data is the ADR-025 record, CONFIRM).** No real patient data in any example. The steps that compute a value (for example a mean) go into the recipe of the example when the data needs them; a fix of the data itself stays in the data file; titles are short (D-0901). The invented data of 10 examples are made by `assets/scripts/gallery_synthetic_data.py` (fixed seeds, `--list`, `app/tests/test_gallery_synthetic_data.py`) and the page says so in "About the data". Every guidance text says the data are invented (the review added the section; no ledger line makes it a rule, PROVISIONAL, the rule file's section 1 says it).
+- **Verified critically (DECIDED D-0401, D-0693, D-0732, D-0755).** All 34 were verified by the data scientist, the user viewpoint (a person new to data science) and the statistician; each verification says what was read or run; the claims in the texts (biology, EUCAST, statistics) are VERIFIED by sources read and by runs, never inferred (D-0693); questions about a Gallery recipe go first to the two panel viewpoints, who bring options with a recommendation (D-0755). D-0732 is the order: the corrections of the wrong examples are applied first, then a second verification of what was not corrected; D-0934 (later) is the rule for the pictures: one by one with her yes per example. No record shows a yes per example for the merge: D-0895 says she reviews the merged pictures in dev and any can be reverted (the coordinator's reading), and D-0900 is her blanket keep of the examples as done. The review is merged (`707a564a`, 2026-12-01): 34 examples relabelled and corrected, pictures redrawn, default axis titles without underscores (D-0892, D-0895). The three examples that taught something wrong (heatmap_correlation, tile_simple, dumbbell) were corrected first.
 - **Choices kept (DECIDED D-0903, D-0904, D-0919, D-0921, D-0900):** the tag values "2 Categorical" and "comparison"; a log2 axis in the MIC box and violin examples (the review also changed `beeswarm_sina`; D-0832 dropped its filter that removed nothing); violins trimmed so that each ends at its lowest and highest real value, with the text saying so; the lollipop drawn as a point and a range; the simple box plot with a fill colour (the colour PROVISIONAL, the builder's). `ridgeline_advanced` was renamed in the review (its content is stacked density panels, not a ridgeline) and kept (D-0900).
 - **The texts that changed are reviewed by Eve later, in her own time (DECIDED D-1174, which replaces in part D-0933; task GALLERY-TEXTS-SHOW-EVE).** The pictures are changed one by one, with her yes per example (DECIDED D-0934).
 - **Claims not yet sourced (D-0693 requires it; PLANNED, section 12):** the ISO 20776-1 two-fold dilution series, the log transform of MIC, cross-resistance, clonal spread and antibiotic use, the 95 percent CI of a fit with few points, the CI overlap reading, and whether the values of `step_chart` are real or illustrative (`studies_gallery_verify.md`).
@@ -152,6 +152,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 - **Flag** `gallery_enabled` (ADR-052 point 5, ADR-071): independent of the other user-space flags; on for `standalone`, `developer`, `qa`; off for the pipeline files (the matrix and the cascade rules: `app_features_scoping_guide.md`, `rules_app_features_flags.md` group D). The navigation pill and the panels exist only when it is on; the check at start runs only when it is on.
 - **Folder:** `locations.gallery` of the deployment file; `SPARMVET_GALLERY_DIR` overrides it for one run, and a deployment may lock any of the three settable folders (user data, recipes, Gallery) (DECIDED D-1101, D-1118; `bootloader.py:339`). A start option wins over the environment variable, which wins over the settings file (D-1118).
 - **Release (DECIDED D-1068, D-1078):** the release holds HOME and GALLERY, the configuration of the demo and the recipes; the container carries the same examples, configuration and Gallery as the zip. D-1098 ("the release uses only HOME and GALLERY") is replaced in part by D-1158 and D-1166 (a first version of BLUEPRINT and TEST_LAB goes in now). The Gallery folder can be read-only in a release: section 2.3.
+- **Offline (PROVISIONAL; the old page's "local-first", no decision).** The Gallery reads only its local folder (index, recipes, pictures, data, texts) and works with no network. Only the external links of a guidance text (R Graph Gallery) need it; they open in a new tab. No network feature is built: the online link check (`assets/scripts/check_gallery_links.py`) is a script, not in the tests, and there is no community feature to degrade (section 8). Search on GitHub is not planned (section 5.7).
 - **The frame** (D-0381, D-0375, D-0385): section 5.1. **After a visit to GALLERY HOME is as it was** (D-0938, D-0991 to D-0995): HOME's page.
 
 ## 10. Code, scripts and tests as built
@@ -191,7 +192,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 5 | A mapped column is in the data file and its declared type fits, checked at start and not only by the script | no decision (finding F6); not built |
 | 6 | The hover mark of each filter term exists and works by click (D-0404) | not built with the mark |
 | 7 | A stale picture is reported when a recipe or a data file is edited (exists for the key: `test_gallery_picture_key.py`) | built; an edit of the plotnine version is the redraw's job |
-| 8 | `debug_gallery_ui_logic.py` asserts nothing (1 test); `app/tests/test_gallery_texts_and_links.py:26` has an assertion that cannot fail (`or "href=\"#" in html`) | weak: listed in `studies_gallery_check.md` |
+| 8 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` asserts nothing (1 test; no `assert` in the file) | weak |
 
 ## 11. Settled by Eve
 
@@ -199,7 +200,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 |---|---|---|---|
 | 1 | The Gallery clone into tier 3 is removed; GALLERY is a static reference browser with no handoff to another space | D-0008 (ADR-093) | 1 |
 | 2 | Every workspace sidebar goes through one slot registry; the notification log moves to the left | D-0011 | 5.1 |
-| 3 | A gallery example is a standard recipe in the `gallery` profile; the taxonomy is on the plot entry; five typed axes, `geom` derived; the check runs at rebuild, at start and in tests | D-0034, D-0039 (DEC47, DEC48), D-0251, D-0252 | 2, 3 |
+| 3 | A gallery example is a standard recipe in the `gallery` profile; the taxonomy is on the plot entry (the five typed axes and the derived `geom` are the text of DEC47 and `recipe_spec.yaml:342`); the check runs at rebuild, at start and in tests | D-0034, D-0039 (DEC47, DEC48), D-0251, D-0252 | 2, 3 |
 | 4 | `beeswarm_sina` is converted; all gallery recipes work and the screen stays as before | D-0062, D-0077 | 6 |
 | 5 | `submit_example` stays; the dead submission code goes | D-0046 | 8 |
 | 6 | The preview command fails when its input files change during a build | D-0181 | 7 |
@@ -219,8 +220,8 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 20 | Claims in the texts are verified by sources and runs; questions about a Gallery recipe go first to the data scientist and the statistician | D-0693, D-0755 | 6 |
 | 21 | A builder says plainly when a recipe is outdated; the Gallery recipes are updated | D-0753 | 6 |
 | 22 | For the demo the Gallery as built was enough; search and the submission form were not needed | D-0796 | 1, 8 |
-| 23 | The index-file point, the left-out line, the folder that cannot be written, the plotnine declaration | D-0832, D-0833, D-0834, D-0835 | 2.3, 5.5 |
-| 24 | The axes and chart types are chosen by the data science and statistician panels; labels readable; timing before the demo (replacing D-0830 and D-0831 on timing); the examples are kept as done | D-0892, D-0895, D-0900 | 3, 6 |
+| 23 | The index-file point, the left-out line, the folder that cannot be written, the plotnine declaration | D-0833, D-0834, D-0835 (D-0832: the `beeswarm_sina` filter) | 2.3, 5.5 |
+| 24 | The axes and chart types are chosen by the data science and statistician panels; labels readable; timing before the demo (D-0895 replaces D-0830 on timing); the examples are kept as done | D-0892, D-0895, D-0900 | 3, 6 |
 | 25 | Computing steps go in the recipe; data fixes stay in the data; titles short | D-0901 | 6 |
 | 26 | The Info view: the same place and way as HOME's; the five fields, contact required; "Method source"; keys as written | D-0902, D-0917, D-0937, D-0990, D-1114 | 4.2 |
 | 27 | The tag values "2 Categorical" and "comparison" are added; a log2 axis; violins trimmed; lollipop and simple box plot kept | D-0903, D-0904, D-0919, D-0921 | 3, 6 |
@@ -254,6 +255,8 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 16 | The choice of the plot engine in the Gallery; the engine-specific refactoring plan | after the demo (D-0856) | task ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1 |
 | 17 | The records of section 14 are corrected (the rule file, the docs, the ADR log text, the old tasks, the UML wireframe) | the owners of those files (CONSOL-RULES-SPLIT, the user-book task) | section 14 |
 | 18 | Contribution flow: a pre-filled issue, a guided form, a view of community examples | no decision | section 8 |
+| 19 | D-0402 says the three tags "stay typed (not derived)"; the studies proposed reading the data pattern from the recipe. D-0402 stands until Eve says otherwise. The proposal goes to her with the counting rules of item 3, as a PROPOSAL, not as a question now | the proposal of item 3 | D-0402; `studies_gallery_taxonomy.md` |
+| 20 | ORDER (for the coordinator, not a question for Eve): D-0401 wants each example written once, after the Chart type words and the counting rules; the review (`707a564a`) already rewrote the 34 recipes, texts and keys before the Chart type axis exists. The next rewrite (the Chart type values, the tag corrections of item 3, the second verification of item 8) should be ONE pass over the 34, after the Chart type words are in the spec: it waits for GALLERY-CHART-TYPE-AXIS (`tasks.md:1062`), GALLERY-TAXONOMY-ONE-SOURCE (`tasks.md:1063`), GALLERY-TAG-CHECKS (`tasks.md:1068`) and GALLERY-VERIFY-ALL-34 (`tasks.md:1065`); each picture and key is rewritten again then | items 1 to 4, 8 | D-0401 point 2 (the order is the coordinator's) |
 
 ## 13. Open for Eve
 
@@ -261,11 +264,12 @@ None open.
 
 Where the earlier open points stand (each is settled by a later decision, or is a design choice inside her decisions, or goes to her reading; none is an inconsistency between decisions):
 
-- **Who decides the axes and when.** D-0830 and D-0831 said "after the demo, she decides"; D-0892 (she, later) says the panels choose; D-0895 moves the timing before the demo. This is a revision, proposed as a mark (section 15 point 1), not a conflict. What the panels chose is not recorded (section 12 item 1): a task, not a question.
+- **Who decides the axes and when.** D-0830 said "after the demo, she decides"; D-0892 (she, later) says the panels choose; D-0895 moves the timing before the demo (it names D-0830 only; D-0831 follows the axes decision). This is a revision, proposed as a mark (section 15 point 1), not a conflict. What the panels chose is not recorded (section 12 item 1): a task, not a question.
 - **"Show her a draft table of the chart types before anything is written into recipes" (D-0398) against "the panels choose the chart types" (D-0892).** The same revision: D-0892 is later. Her sight of each changed picture stays (D-0934).
 - **The tag counting rules.** D-0402 asks that they be proposed to her first; it is a pending proposal (section 12 item 3), not a choice between two decisions.
 - **Whether an advice later becomes an error.** D-0403 says "not decided"; nothing is built; it waits for the first advice table.
 - **The claims without a source, the invented data, ridgeline.** D-0693 requires sources (a task); the guidance texts say the data are invented (the review); `ridgeline_advanced` was renamed and kept (D-0900).
+- **The ledger line "Asked, not decided" of the Gallery (old A07: M89, M94 D11/D12, "G-b": where the user reads why an example is left out; "one plain sentence is owed").** Settled by a later decision: D-0833 (2026-11-29, her "A Keep") keeps the line "N example(s) not shown, failed the check" under the filters, with the reason; built (section 5.5). Proposed mark 10: the entry is closed by D-0833. No question to Eve.
 - **A copy button, "no tick = no filter", a duplicate-name rule, a picture key that includes `info`, the right panel's content, search scope, contribution flow.** Agent design or parked items inside her decisions (D-0046, D-0368, D-0397, D-0400, D-0796, D-0937, ADR-093); each changes no result; PROVISIONAL.
 
 ## 14. Built differs
@@ -295,7 +299,7 @@ Where the earlier open points stand (each is settled by a later decision, or is 
 | 21 | `docs/UML/risks_and_technical_debt.md:48` | the modal is gone (D-0046) | the row on `submission_modal_ui` stays (named by the check of 2026-11-18) |
 | 22 | The strip of `example_meta.md` | "built from `taxonomy`" (DEC48) | stored in each file, written at submission and checked by test (section 2.2): CONFIRM that "generated" means written by the tool, not by hand |
 | 23 | `current_limits.md:114` (HOME's) | a typed value in the add-row form is kept after a visit (D-0993) | the line says it is not kept: reported to HOME's page, not Gallery's |
-| 24 | `debug_gallery_ui_logic.py`, `test_gallery_texts_and_links.py:26` | a test that can fail | asserts nothing (1 test) and an `or` that cannot fail |
+| 24 | `libs/viz_gallery/tests/debug_gallery_ui_logic.py` | a test that can fail | asserts nothing (1 test). (An assertion in `test_gallery_texts_and_links.py` that could not fail was fixed by `1868565f`, 2026-11-18: not a finding) |
 
 ## 15. Proposed ledger marks (not made here)
 
@@ -303,15 +307,16 @@ NEW lines naming the old numbers; the ledger is edited by its owner only.
 
 | # | Mark | Old numbers |
 |---|---|---|
-| 1 | The "after the demo" timing of the Gallery axes study and the Chart type words is replaced by "before the demo" (D-0895); the demo is past and the work is open (section 12 items 1, 2); who chooses is D-0892 | D-0830, D-0831 |
-| 2 | "Show Eve a draft table of the chart-type words before anything is written into recipes" is replaced in part by D-0892 (the panels choose the axes and chart types); her sight of each changed picture stays (D-0934) | D-0398 point 3 and its "not decided" |
+| 1 | The "after the demo" timing of the Gallery axes study is replaced by "before the demo" (D-0895 names D-0830 only); the demo is past and the work is open (section 12 items 1, 2); who chooses is D-0892. D-0831 (the Chart type words after the axes decision) stays; the axes decision is now D-0892 (CONFIRM) | D-0830 (D-0831 read with D-0892: CONFIRM) |
+| 2 | CONFIRM (the builder's reading; D-0892's relation names only D-0830): "Show Eve a draft table of the chart-type words before anything is written into recipes" is replaced in part by D-0892 (the panels choose the axes and chart types); her sight of each changed picture stays (D-0934) | D-0398 point 3 and its "not decided" |
 | 3 | The design of the GALLERY user space lives in `.claude/design/spaces/GALLERY.md`; ADRs 025, 028, 033, 035, 037, 038, 057, 061, 063 and 093 are carried in sections 1, 2, 3 and 5 and the ADR log may drop their Gallery text (D-1259) | ADR-025, 028, 033, 035, 037, 038, 057, 061, 063, 093 |
 | 4 | ADR-061's strip of three tags and ADR-063's "first layer" and "six fields in `info`" are replaced by D-0039 (DEC47), D-0398 and the spec; the strip in the file has six values | ADR-061, ADR-063 |
 | 5 | The status of D-0379 is "DECIDED, built" (the button `gallery_clear_ticks` exists) | D-0379 |
 | 6 | The status of D-0387 is "DECIDED, built" (`taxonomy.py` `example_name`; the code no longer reads `info.label`) | D-0387 |
 | 7 | D-0397 point 1 is DECIDED and NOT built: 12 names still differ from their headings | D-0397 |
-| 8 | The pictures: D-0895's reading "the pictures of the reviewed examples are applied and merged" is read with D-0934 and D-0900: the pictures changed one by one with her yes; the 34 as done are kept | D-0895, D-0900, D-0934 |
+| 8 | The pictures: D-0732 is an order (corrections first, then a second verification), D-0895 a review in dev after the merge (the coordinator's reading: "applied and merged ... any picture can be reverted"), D-0900 her blanket keep of the 34 as done, D-0934 the later rule (one by one, her yes per example). No yes per example is recorded for the merged pictures | D-0732, D-0895, D-0900, D-0934 |
 | 9 | The records of GALLERY-AXES-STUDY-1 and GALLERY-CHART-TYPE-1 (archived "DONE") say what was done: tags and labels of the five axes were chosen and two tag values added (D-0903); the structure of the axes and the Chart type were not built | `tasks_archive_2026_12.md:74-75` |
+| 10 | The entry of "Asked, not decided" (old A07, M89/M94 D11/D12, Gallery G-b: where the user reads why an example is left out) is closed by D-0833 | old A07, D-0833 |
 
 ## 16. Sources consolidated
 
