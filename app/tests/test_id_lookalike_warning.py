@@ -17,6 +17,8 @@ PROVISIONAL: every word of the lines (listed in the report of the slice).
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_lookalike_warning.py -q
 """
 import hashlib
+
+import yaml
 from pathlib import Path
 
 import pytest
@@ -189,3 +191,51 @@ def test_a_shipped_recipe_holds_no_look_alike_id_so_its_id_log_does_not_change(r
         return
     assert report.lookalikes == () and report.lookalikes_skipped is None, [(g.kind, [m.value for m in g.members]) for g in report.lookalikes]
     assert "lookalike_ids" not in report.as_dict() and "lookalike_ids_not_looked_for" not in report.as_dict()
+
+
+# ---- the read state is for the content that was seen (D-0582, PROVISIONAL, D-0613): HOME never hides a warning the user has not seen
+
+def read_once(tmp_path, run, when="2026-12-12T10:00:00+01:00"):
+    from app.modules.id_warning import content_fingerprint, mark_read
+    return mark_read(tmp_path, "s_one", "w", "r" * 64, "d" * 64, when, content_fingerprint(run))
+
+
+def status(tmp_path, run):
+    from app.modules.id_warning import content_fingerprint, read_status
+    return read_status(tmp_path, "s_one", "r" * 64, "d" * 64, content_fingerprint(run))
+
+
+def test_the_same_content_stays_read(tmp_path):
+    _, _, report = the_world(tmp_path / "w")
+    run = run_of(report)
+    assert not status(tmp_path, run).read
+    assert read_once(tmp_path, run).written
+    assert status(tmp_path, run).read, "the same look-alike lines: the quiet line"
+
+
+def test_a_warning_with_other_look_alike_lines_is_red_again_until_read_again(tmp_path):
+    _, _, first = the_world(tmp_path / "a", {"A": ["S1"]}, ["S1", "s1"])
+    _, _, second = the_world(tmp_path / "b", {"A": ["S1"]}, ["S1", "s1", "S2", "s2"])
+    assert read_once(tmp_path, run_of(first)).written and status(tmp_path, run_of(first)).read
+    assert not status(tmp_path, run_of(second)).read, "new look-alike lines: the user has not seen them"
+    assert read_once(tmp_path, run_of(second)).written and status(tmp_path, run_of(second)).read
+
+
+def test_a_click_made_before_the_look_alike_lines_counts_only_for_a_warning_without_them(tmp_path):
+    from app.modules.id_warning import mark_read, read_status
+    mark_read(tmp_path, "s_one", "w", "r" * 64, "d" * 64, "2026-12-01T10:00:00+01:00")      # the old click: no fingerprint written
+    entry = yaml.safe_load(next(tmp_path.glob("*.id_log.yaml")).read_text())["entries"][0]
+    assert "lookalike_fingerprint" not in entry
+    _, _, with_lookalikes = the_world(tmp_path / "w")
+    _, _, without = the_world(tmp_path / "x", {"A": ["S1"]}, ["S1"])
+    assert read_status(tmp_path, "s_one", "r" * 64, "d" * 64, "").read, "a warning without look-alike lines: the old click holds"
+    from app.modules.id_warning import content_fingerprint
+    assert not read_status(tmp_path, "s_one", "r" * 64, "d" * 64, content_fingerprint(run_of(with_lookalikes))).read
+    assert content_fingerprint(run_of(without)) == ""
+
+
+def test_the_fingerprint_does_not_depend_on_the_order_the_tables_are_read(tmp_path):
+    from app.modules.id_warning import content_fingerprint
+    _, _, a = the_world(tmp_path / "a")
+    _, _, b = the_world(tmp_path / "b")
+    assert content_fingerprint(run_of(a)) == content_fingerprint(run_of(b)) != ""

@@ -46,7 +46,7 @@ from app.modules.export_refusal import export_refusal
 from app.modules.recipe_copy import recipe_run_words
 from app.modules.flat_recipe import recipe_text
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
-from app.modules.id_warning import export_sentences, read_status
+from app.modules.id_warning import content_fingerprint, export_sentences, read_status
 from utils.id_completion import added_line_words
 from app.modules.data_analysis_recipe_validator import export_contact_readme_line, export_contact_record
 from app.modules.t3_audit_engine import _op_label, between_prose
@@ -2081,7 +2081,8 @@ def define_export_server(input, output, session, *,
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
             _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), _audit_log_session,
-                                                                   export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash),
+                                                                   export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash,
+                                                                   content_fingerprint(_id_run)),
                                               bootloader.is_enabled("test_lab_enabled"))
 
             # ── Generate Quarto .qmd report ───────────────────────────────

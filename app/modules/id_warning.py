@@ -10,7 +10,7 @@ is kept per recipe and data batch (the same fingerprints read before: the quiet 
 kept in the log file itself, so a new session on the same data finds it; that a click that could not be written is said in the warning, never hidden.
 
 # @deps
-# provides: function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
+# provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
 # consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/rules/ui_implementation_contract.md#7.2
@@ -24,7 +24,7 @@ import yaml
 
 from app.modules.id_check_run import IdCheckRun
 from utils.id_completion import added_line_words, lookalike_lines
-from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, read_log, record_read
+from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
 
@@ -102,8 +102,15 @@ def log_place_text(run: Optional[IdCheckRun]) -> str:
     return f"{place} Every export holds it (id_log.yaml)."
 
 
-def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str) -> ReadStatus:
-    """The last click "I have read this" of this session on these data, found in the log file of the session. A log that is missing or cannot be read, or no session yet, says "not read"."""
+def content_fingerprint(run: Optional[IdCheckRun]) -> str:
+    """What the user is asked to have read, besides the recipe and the data: the look-alike lines ("" when there are none). A click is valid only for the content it saw."""
+    return lookalike_fingerprint(run.report.as_dict()) if run is not None and run.report is not None else ""
+
+
+def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str, content: str = "") -> ReadStatus:
+    """The last click "I have read this" of this session on these data AND on this content (`content`, `content_fingerprint`), found in the log file of the session. A click made
+    before the look-alike lines existed has no fingerprint and counts for a warning without them only: HOME never hides a warning the user has not seen (PROVISIONAL, D-0613).
+    A log that is missing or cannot be read, or no session yet, says "not read"."""
     if not session_id:
         return ReadStatus(False)
     try:
@@ -111,15 +118,16 @@ def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, dat
     except (OSError, ValueError, yaml.YAMLError):
         return ReadStatus(False)
     mine = [e for e in log["entries"] if isinstance(e, dict) and e.get("kind") == READ
-            and e.get("recipe_sha256") == recipe_sha256 and e.get("data_batch_hash") == data_batch_hash]
+            and e.get("recipe_sha256") == recipe_sha256 and e.get("data_batch_hash") == data_batch_hash
+            and e.get("lookalike_fingerprint", "") == content]
     if not mine:
         return ReadStatus(False)
     return ReadStatus(True, str(mine[-1].get("when")), str(mine[-1].get("who")))
 
 
-def mark_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None) -> LogOutcome:
+def mark_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, content: str = "") -> LogOutcome:
     """The click "I have read this": one entry of kind `read` in the log. It never blocks anything; when the folder cannot be written the outcome says so."""
-    return record_read(folder, session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when)
+    return record_read(folder, session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when, content)
 
 
 def date_of(when: Optional[str]) -> str:

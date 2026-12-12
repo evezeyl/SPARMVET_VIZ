@@ -23,6 +23,8 @@ Pure Python (YAML only), no Shiny, no Polars.
 # doc: .claude/knowledge/decision_ledger.md (D-0575, D-0576, D-0581, D-0582, D-0592), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
 """
+import hashlib
+import json
 import os
 import tempfile
 from dataclasses import dataclass
@@ -124,6 +126,15 @@ def _write_atomic(path: Path, data: Dict[str, Any]) -> None:
         raise
 
 
+def lookalike_fingerprint(ids: Dict[str, Any]) -> str:
+    """A short fingerprint of what the log says about look-alike ids (the `ids` part of an entry, or `IdReport.as_dict()`); "" when it says nothing. A click "I have read
+    this" records it, so that a warning with other look-alike lines is shown again until it is read again (D-0582, PROVISIONAL, D-0613)."""
+    groups, skipped = ids.get("lookalike_ids"), ids.get("lookalike_ids_not_looked_for")
+    if not groups and not skipped:
+        return ""
+    return hashlib.sha256(json.dumps([groups, skipped], sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()[:16]
+
+
 def _lookalikes(entry: Dict[str, Any]) -> Any:
     """What the entry says about ids that look alike (D-1287): the groups and the sentence that they were not looked for; None when it says nothing (an old entry, or none found)."""
     ids = entry.get("ids") or {}
@@ -160,12 +171,16 @@ def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
         return LogOutcome(False, False, None, text, problem)
 
 
-def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None) -> LogOutcome:
+def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None,
+                lookalikes: str = "") -> LogOutcome:
     """Record that a person has read the log of the ids of this session (its recipe and data) ("I have read this"). The button in HOME calls it. `who`
-    is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries."""
+    is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries. `lookalikes` is the fingerprint of the look-alike lines the
+    person saw (`lookalike_fingerprint`); it is written only when there were some, so a read of a warning without them looks as it always did."""
     if not who or not who.strip() or who.strip() == AUTOMATIC:
         raise ValueError("A record that the log was read needs the name or the initials of the person who read it.")
     entry = {"kind": READ, "when": when or now_iso(), "who": who.strip(), "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
+    if lookalikes:
+        entry["lookalike_fingerprint"] = lookalikes
     text = entry_text(entry)
     try:
         path = log_path(folder, session_id)
