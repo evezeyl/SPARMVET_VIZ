@@ -39,7 +39,7 @@ If deleted: no source table is read and no table is built.
 
 # @deps
 # provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
+# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
 # consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -62,6 +62,7 @@ from utils.build_failure import computed_failure, first_failing_step, step_failu
 from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
+from utils import portable_names
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import collection_body, plot_entries, plot_entry
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps, tier3_steps
@@ -236,7 +237,8 @@ def stored_stem(recipe_id: str, table: str) -> str:
     for what, text in (("data analysis recipe", recipe_id), ("table", table)):
         if STORED_SEPARATOR in text or not text:
             raise ValueError(f"The {what} id '{text}' cannot be used to name a stored table: an id is not empty and does not hold '{STORED_SEPARATOR}'. Rename it.")
-    return f"{recipe_id}{STORED_SEPARATOR}{table}"
+    # the stored name is written in NFC (D-1283): an id that arrived in the other Unicode form names the same file as the one-piece letter (ids are compared after NFC, D-1286)
+    return f"{portable_names.nfc(recipe_id)}{STORED_SEPARATOR}{portable_names.nfc(table)}"
 
 
 def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:

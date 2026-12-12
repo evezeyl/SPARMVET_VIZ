@@ -20,7 +20,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
 # provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM
-# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
+# consumes: libs/utils/src/utils/portable_names.py (id_problem, is_snake, collision_groups, IdForm: N01, N02, P03, I04), libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
@@ -43,7 +43,7 @@ from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
-from utils import id_completion, join_keys, key_drop
+from utils import id_completion, join_keys, key_drop, portable_names
 from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
@@ -60,10 +60,10 @@ _SUM_OF_COLUMN = re.compile(r"pl\.col\(\s*['\"]([^'\"]+)['\"]\s*\)\.sum\(\)")
 
 PROFILES = ("run", "build", "gallery", "audit")
 _AUDIT_ID = recipe_tiers.AUDIT_ID   # one form, one place (`utils.recipe_tiers`)
-_SNAKE = re.compile(r"^[a-z][a-z0-9_]*$")
-# PROVISIONAL (an agent's reading): what a recipe id may be. Shipped ids start with a letter or a digit and hold letters, digits, underscore, hyphen (file names).
-_RECIPE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
+# What an id may be (D-1279, D-1286): the portable set, Latin letters with or without accents (the Nordic ones included), digits, underscore, hyphen; `utils.portable_names` is the one place.
+# A recipe id starts with a letter or a digit and is the file name; a plot id is snake_case (small letters, digits, underscores, starts with a letter).
+_RECIPE_ID = portable_names.IdForm()
+RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
 
 
@@ -276,6 +276,7 @@ class _Check:
         if self.home_gate:
             self.metadata_unused_rule(raw)
         self.groups(raw)
+        self.id_names(raw)
         self.plot_defaults(raw)
         if self.profile == "gallery":
             self.gallery(raw)
@@ -296,7 +297,8 @@ class _Check:
         for key in self.spec["elements"]["top"]["required"]:
             if key not in raw and key != "spec_version":
                 self.add("T04", key, f"{key} is required", f"add {key}")
-        if self.file_stem is not None and isinstance(raw.get("id"), str) and raw["id"] != self.file_stem:
+        # compared in NFC: a macOS file name can arrive in the other Unicode form than the `id:` typed in the file (D-1283, D-1286); the id is kept as written
+        if self.file_stem is not None and isinstance(raw.get("id"), str) and portable_names.nfc(raw["id"]) != portable_names.nfc(self.file_stem):
             self.add("T05", "id", f"id is {raw['id']!r} but the file is {self.file_stem!r}", f"write id: {self.file_stem}")
 
     def version(self, raw: dict) -> None:
@@ -371,7 +373,7 @@ class _Check:
         if not isinstance(value, str) or not value.strip():
             self.add("I04", "info.audit_of", "info.audit_of must be the id of the original recipe, written as text", "remove it: the app writes this key in an audit recipe, you do not")
         elif not _RECIPE_ID.match(value):
-            self.add("I04", "info.audit_of", f"info.audit_of {value!r} is not the form of a recipe id (letters, digits, underscore, hyphen)", "remove it: the app writes this key in an audit recipe, you do not")
+            self.add("I04", "info.audit_of", f"info.audit_of {value!r} is not the form of a recipe id (Latin letters, digits, underscore, hyphen)", "remove it: the app writes this key in an audit recipe, you do not")
         elif value in (self.raw.get("id"), self.file_stem):
             self.add("I04", "info.audit_of", "a recipe cannot be the audit recipe of itself: info.audit_of is this recipe's own id", "remove it, or write the id of the original recipe")
 
@@ -1200,6 +1202,44 @@ class _Check:
                          "Polars would rename the second one silently",
                          "rename or drop one of them before the join")
 
+    # -- the names of the ids (D-1279, D-1286)
+    def id_names(self, raw: dict) -> None:
+        """N01 and N02: the ids become file and folder names (the stored tables, the export, the audit recipe), so each id is of the portable set (Latin letters with accents such as the Nordic ones,
+        digits, `_`, `-`), is not a name Windows reserves and is not too long as a name (N01), and no two ids of one kind are the same id: they differ only by capitals or only by the Unicode form,
+        which a file system that ignores capitals (Windows, macOS) or stores the other form (macOS) would put in one place (N02). The id is judged in NFC and never changed. PROVISIONAL words."""
+        def judge(identifier: Any, path: str, kind: str) -> None:
+            problem = portable_names.id_problem(identifier, kind=kind, free_text=kind == "group id")
+            if problem:
+                self.add("N01", path, problem[0].upper() + problem[1:], "rename it: the name of a thing in the data goes in ui_label, free text; the id only names a file")
+
+        def clash(ids: Iterable[Any], where: str, kind: str) -> None:
+            for group in portable_names.collision_groups(i for i in ids if isinstance(i, str)):
+                self.add("N02", where, f"the {kind} ids {' and '.join(repr(i) for i in group)} are the same id: they differ only by capitals or by the Unicode form of a letter, and a file system "
+                         "that ignores capitals (Windows, macOS) would put them in one file", "rename all but one of them")
+
+        if "id" in raw:
+            judge(raw["id"], "id", "recipe id")
+        tables: List[Any] = []
+        for section in ("data_schemas", "additional_datasets_schemas", "joins"):
+            body = raw.get(section)
+            if isinstance(body, dict):
+                for tid in body:
+                    judge(tid, f"{section}.{tid}", "join id" if section == "joins" else "table id")
+                    tables.append(tid)
+        clash(tables, "data_schemas", "table")
+        groups = raw.get("analysis_groups")
+        if isinstance(groups, dict):
+            plot_ids: List[Any] = []
+            for gid, group in groups.items():
+                judge(gid, f"analysis_groups.{gid}", "group id")
+                plots = group.get("plots") if isinstance(group, dict) else None
+                for pid in (plots if isinstance(plots, dict) else {}):
+                    plot_ids.append(pid)
+                    if portable_names.is_snake(pid):          # a plot id of the wrong form is P03's: it is not told twice
+                        judge(pid, f"analysis_groups.{gid}.plots.{pid}", "plot id")
+            clash(groups, "analysis_groups", "group")
+            clash(plot_ids, "analysis_groups", "plot")
+
     # -- groups, plots, spec
     def groups(self, raw: dict) -> None:
         groups = raw.get("analysis_groups")
@@ -1243,8 +1283,8 @@ class _Check:
 
     def plot(self, plot: Any, path: str, pid: str) -> None:
         """A plot entry (D-0237, D-0253): the content of the plot is written in the entry itself, there is no `spec:`."""
-        if not isinstance(pid, str) or not _SNAKE.match(pid):
-            self.add("P03", path, f"the plot id {pid!r} is not snake_case", "use lowercase letters, digits and underscores")
+        if not portable_names.is_snake(pid):
+            self.add("P03", path, f"the plot id {pid!r} is not snake_case", "use lowercase letters (the Nordic ones too), digits and underscores")
         if not isinstance(plot, dict):
             self.add("P01", path, "a plot is a mapping", "write ui_label, target_dataset, mapping and layers")
             return
@@ -1387,7 +1427,7 @@ class _Check:
             if not (value.strip() if isinstance(value, str) else value):
                 self.add("GP08", f"info.{key}", f"a gallery example needs info.{key} (PROVISIONAL words): the Gallery shows it so that a user can find who to contact",
                          f"write info.{key}")
-        if self.file_stem is not None and raw.get("id") != self.file_stem:
+        if self.file_stem is not None and not (isinstance(raw.get("id"), str) and portable_names.nfc(raw["id"]) == portable_names.nfc(self.file_stem)):
             self.add("GP04", "id", f"the id must equal the example's folder name {self.file_stem!r}", f"write id: {self.file_stem}")
         for plot in plots:
             taxonomy = plot.get("taxonomy") if isinstance(plot, dict) else None
