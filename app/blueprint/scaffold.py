@@ -17,7 +17,7 @@ not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (B
 
 # @deps
 # provides: function:read_tables, function:scaffold, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
-# consumes: libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
+# consumes: app/shared/file_check.py (reason), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
 # consumed_by: app/tests/test_blueprint_scaffold.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
 # @end_deps
@@ -29,7 +29,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
+from app.shared.file_check import reason as file_check_reason
+from ingestion.ingestor import check_text_encoding
 from utils import action_names
+from utils.errors import NotUtf8Error
 from utils.example_data import example_data_file_of
 from utils.field_suggest import ColumnSuggestion, read_text_table, sanitize_name, suggest_columns
 from utils.polars_types import text_dtype_names
@@ -138,9 +141,14 @@ def _table_id(file: Path, given: Optional[str]) -> str:
     return table_id
 
 
-def _read(file: Path, null_values: Sequence[str] = (), strip: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
+def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: bool = False) -> Tuple[int, List[ColumnSuggestion]]:
     if not file.is_file():
         raise ScaffoldRefused(f"the data file {file} is not there")
+    try:
+        # a file that is not UTF-8 is told in HOME's own words (the ingestion's check, shown as HOME's Data Import shows it): the text is not copied here (D-1177, D-1190)
+        check_text_encoding(file, table_id, file.name, full=True, as_text=True)
+    except NotUtf8Error as error:
+        raise ScaffoldRefused(file_check_reason(error))
     try:
         df = read_text_table(file)
         return df.height, suggest_columns(df, null_values=null_values, strip=strip)
@@ -162,7 +170,7 @@ def read_tables(files: Sequence[Union[str, Path]], *, table_ids: Optional[Mappin
         if table_id in seen:
             raise ScaffoldRefused(f"the files {seen[table_id].name} and {file.name} both give the table id '{table_id}': give one of them another table id")
         seen[table_id] = file
-        rows, suggested = _read(file)
+        rows, suggested = _read(file, table_id)
         columns = tuple(ColumnInfo(c.header, c.key, c.type, c.reason, c.values, c.missing, c.all_different, often_an_id(c.header)) for c in suggested)
         tables.append(TableInfo(table_id, file, rows, columns))
     return tables
@@ -195,7 +203,7 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
         table_id = _table_id(file, choice.table_id)
         if table_id in infos:
             raise ScaffoldRefused(f"the files {infos[table_id][1].name} and {file.name} both give the table id '{table_id}': give one of them another table id")
-        _, columns = _read(file, choice.null_values, choice.strip)
+        _, columns = _read(file, table_id, choice.null_values, choice.strip)
         infos[table_id] = (choice, file, columns)
     if metadata is not None and metadata not in infos:
         raise ScaffoldRefused(f"the metadata is said to be the table '{metadata}', and no table has that id (the tables: {', '.join(infos)})")

@@ -13,7 +13,7 @@ What each group of tests holds:
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_scaffold.py -q
 
 # @deps
-# consumes: app/blueprint/scaffold.py, app/blueprint/check_service.py, app/blueprint/draft_reader.py, app/shared/build.py, app/modules/name_budget.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/recipe_factory.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumes: app/blueprint/scaffold.py, app/blueprint/check_service.py, app/blueprint/draft_reader.py, app/shared/build.py, app/shared/file_check.py, app/modules/name_budget.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/recipe_factory.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225)
 # @end_deps
 """
@@ -28,6 +28,7 @@ from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, often_an_id, read_tables, scaffold
 from app.modules.name_budget import name_problem
 from app.shared.build import join_parts
+from app.shared.file_check import check_file
 from blueprint_arch.draft_session import DraftStore
 from utils.example_data import read_example_data
 from utils.recipe_factory import minimal_plot, write_recipe
@@ -117,6 +118,23 @@ def test_a_file_that_is_not_a_table_is_refused_in_plain_words(tmp_path, content,
         read_tables([f])
     with pytest.raises(ScaffoldRefused, match="not there"):
         read_tables([tmp_path / "missing.tsv"])
+
+
+@pytest.mark.parametrize("encoding", ["cp1252", "latin-1", "utf-16"])
+def test_a_file_that_is_not_utf8_is_refused_in_the_words_home_gives(tmp_path, encoding):
+    """D-1177, D-1190: BLUEPRINT says what HOME's Data Import says for the same file (the byte, the line, 'save as UTF-8'), by the same check, not by words of its own."""
+    f = tmp_path / "bad.tsv"
+    f.write_bytes("Strain\tCountry\ns1\tTromsø\ns2\tNorge\n".encode(encoding))
+    home = check_file(f, "bad.tsv", {"bad": {"source": {"type": "local_tsv"}}})
+    assert not home.ok and "UTF-8" in home.error
+    with pytest.raises(ScaffoldRefused) as refused:
+        read_tables([f])
+    assert refused.value.reason == home.error
+    with pytest.raises(ScaffoldRefused) as at_scaffold:
+        scaffold("b", [TableChoice(f, None)], [], tmp_path / "o")
+    assert at_scaffold.value.reason == home.error and written(tmp_path / "o") == []
+    if encoding != "utf-16":
+        assert "position" in home.error and "line 2" in home.error
 
 
 # -- nothing is assumed

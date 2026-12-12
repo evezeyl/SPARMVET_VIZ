@@ -118,7 +118,7 @@
 ## `app/blueprint/scaffold.py`
 - **Role:** `info`
 - **provides:** `function:read_tables`, `function:scaffold`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
-- **consumes:** `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
+- **consumes:** `app/shared/file_check.py (reason)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (NotUtf8Error)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
 - **consumed_by:** `app/tests/test_blueprint_scaffold.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
 
@@ -973,7 +973,7 @@
 
 ## `app/tests/test_blueprint_scaffold.py`
 - **Role:** `info`
-- **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/build.py`, `app/modules/name_budget.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/build.py`, `app/shared/file_check.py`, `app/modules/name_budget.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225)`
 
 ## `app/tests/test_check_never_crashes_the_gate.py`
