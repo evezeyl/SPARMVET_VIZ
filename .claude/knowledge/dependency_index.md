@@ -115,6 +115,13 @@
 - **consumed_by:** `app/tests/test_blueprint_export_service.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
+## `app/blueprint/preview_service.py`
+- **Role:** `info`
+- **provides:** `class:PreviewService`, `class:Place`, `class:Preview`, `class:PreviewFailed`, `class:StepRows`, `class:Drawn`, `constant:HEAD_ROWS`
+- **consumes:** `app/shared/build.py (ingredient_parts`, `join_parts`, `tier2_parts`, `tier3_parts`, `tier3_frames`, `schemas_of`, `store_table`, `tier1_path_for`, `tier2_path_for`, `tier3_path_for`, `TIER1_KEY_META`, `TIER2_KEY_META`, `TIER3_KEY_META`, `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure`, `draw_plot`, `FailedAt)`, `app/shared/engines.py (PlotEngines)`, `app/shared/failure_kind.py (failure_kind)`, `app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words)`, `libs/utils/src/utils/table_keys.py (load_data_analysis_recipe`, `data_analysis_recipe_keys`, `dataset_file_hashes`, `collection_tier2_key`, `plot_tier3_key)`, `libs/transformer/src/transformer/anchor.py (read_anchor_if_key)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession`, `PREVIEW_DIR)`
+- **consumed_by:** `app/tests/test_blueprint_preview_service.py`, `app/tests/debug_preview_cost.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 4`, `slice S13)`, `.claude/knowledge/decision_ledger.md (D-1137`, `D-1144`, `D-0009`, `D-0068`, `D-0176`, `D-0968)`, `.claude/rules/rules_data_engine.md`
+
 ## `app/blueprint/problem_form.py`
 - **Role:** `info`
 - **provides:** `function:parse_path`, `function:form_node`, `class:FormNode`
@@ -800,9 +807,9 @@
 
 ## `app/shared/build.py`
 - **Role:** `info`
-- **provides:** `class:SourceFile`, `class:ReadMemo`, `constant:IDS_MEMO_LIMIT`, `function:read_plain`, `function:read_table`, `function:table_ids_as_read`, `function:id_report`, `function:duplicate_ids_of`, `constant:TIER1_KEY_META`, `constant:TIER2_KEY_META`, `constant:TIER3_KEY_META`, `constant:STORED_SEPARATOR`, `function:stored_stem`, `function:tier1_path_for`, `function:tier2_path_for`, `function:tier3_path_for`, `function:store_table`, `function:schemas_of`, `function:ingredient_parts`, `class:JoinParts`, `function:join_parts`, `function:tier2_parts`, `function:tier3_parts`, `function:tier3_frames`, `function:explain_table_failure`, `function:explain_join_failure`, `function:explain_tier2_failure`, `function:explain_tier3_failure`, `function:inputs_changed_during_build_notice`, `function:draw_plot`, `function:draw_plot_proof`
+- **provides:** `class:SourceFile`, `class:ReadMemo`, `constant:IDS_MEMO_LIMIT`, `function:read_plain`, `function:read_table`, `function:table_ids_as_read`, `function:id_report`, `function:duplicate_ids_of`, `constant:TIER1_KEY_META`, `constant:TIER2_KEY_META`, `constant:TIER3_KEY_META`, `constant:STORED_SEPARATOR`, `function:stored_stem`, `function:tier1_path_for`, `function:tier2_path_for`, `function:tier3_path_for`, `function:store_table`, `function:schemas_of`, `function:ingredient_parts`, `class:JoinParts`, `function:join_parts`, `function:tier2_parts`, `function:tier3_parts`, `function:tier3_frames`, `function:explain_table_failure`, `function:explain_join_failure`, `function:explain_tier2_failure`, `function:explain_tier3_failure`, `class:FailedAt`, `function:inputs_changed_during_build_notice`, `function:draw_plot`, `function:draw_plot_proof`
 - **consumes:** `libs/ingestion/src/ingestion/ingestor.py (ingest`, `validate_read`, `file_kind)`, `libs/transformer/src/transformer/anchor.py (write_anchor)`, `app/shared/engines.py (data_entry: the engine that runs a tier`, `D-0219)`, `libs/utils/src/utils/build_failure.py (first_failing_step`, `step_failure_error`, `table_failure_error`, `computed_failure)`, `libs/utils/src/utils/id_completion.py (participants`, `participant_of`, `candidate_tables`, `plan_material`, `read_ids`, `union_of`, `complete_table`, `build_report`, `duplicate_ids`, `declared_id_columns)`, `libs/utils/src/utils/recipe_tiers.py (collection_body`, `plot_entry`, `plot_entries)`, `libs/utils/src/utils/table_keys.py (canonical_hash`, `tier2_steps`, `tier3_steps`, `CACHE_VERSION_META`, `ENGINE_CACHE_VERSION)`, `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from)`, `libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw)`, `libs/utils/src/utils/errors.py`
-- **consumed_by:** `app/modules/orchestrator.py`, `app/modules/plan_composer.py`, `app/modules/opening_build.py`, `app/modules/audit_run.py`, `app/modules/audit_trial.py`, `app/modules/t3_audit_engine.py`, `app/modules/name_budget.py`, `app/modules/data_import_check.py`, `app/modules/gallery_examples.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/handlers/blueprint_handlers.py`, `app/handlers/opening_handlers.py`, `app/src/bootloader.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`, `assets/scripts/retest_walkthrough.py`, `app/tests/test_shared_read_table.py`, `app/tests/test_shared_build_parts.py`
+- **consumed_by:** `app/modules/orchestrator.py`, `app/modules/plan_composer.py`, `app/modules/opening_build.py`, `app/modules/audit_run.py`, `app/modules/audit_trial.py`, `app/modules/t3_audit_engine.py`, `app/modules/name_budget.py`, `app/modules/data_import_check.py`, `app/modules/gallery_examples.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/handlers/blueprint_handlers.py`, `app/handlers/opening_handlers.py`, `app/src/bootloader.py`, `assets/scripts/golden_baseline.py`, `assets/scripts/recipe_pictures.py`, `assets/scripts/retest_walkthrough.py`, `app/tests/test_shared_read_table.py`, `app/tests/test_shared_build_parts.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0613`, `D-1190`, `D-1034`, `D-0968`, `D-0771`, `D-0219`, `D-0176`, `D-0326`, `D-0343)`, `.claude/rules/rules_data_engine.md`
 
 ## `app/shared/catalogues.py`
@@ -982,6 +989,11 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/gate.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
+
+## `app/tests/test_blueprint_preview_service.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/preview_service.py`, `app/shared/build.py`, `app/modules/orchestrator.py (HOME's build`, `the reference)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `assets/scripts/golden_baseline.py (table_record)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 4`, `slice S13)`, `.claude/knowledge/decision_ledger.md (D-1137`, `D-1144`, `D-0009`, `D-0068`, `D-0968)`
 
 ## `app/tests/test_blueprint_scaffold.py`
 - **Role:** `info`
