@@ -914,6 +914,7 @@ def define_export_server(input, output, session, *,
                 id="export_ready_panel",
                 **{
                     "data-ready-fields": json.dumps(list(EXPORT_WATCHED_FIELDS)),
+                    "data-recipe-field": EXPORT_RECIPE_SELECTOR,
                     "data-remember-fields": json.dumps(list(REMEMBERED_EXPORT_FIELDS)),
                     "data-text-waiting": EXPORT_READY_TEXTS["waiting"],
                     "data-text-lost": EXPORT_READY_TEXTS["lost"],
