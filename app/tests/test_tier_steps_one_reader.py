@@ -1,11 +1,12 @@
-"""One reader of a tier's steps (D-0332, piece C-1 of slice C of the HOME audit redesign).
+"""One reader of a tier's steps (D-0332, piece C-1 of slice C of the HOME audit redesign; D-1280: ONE list).
 
-In an audit recipe each tier holds two lists: the author's `steps` and the audit's `audit_steps`; the engine runs `steps`, then `audit_steps`
-(`utils.recipe_tiers.step_list`). A reader that reads `["steps"]` directly would run the author's steps and skip the audit's, and nothing would say so. This test
-fails when a reader of a tier's steps does not go through the helper.
+In an audit recipe each tier holds ONE list, `steps`: the recipe's own steps, then the audit steps (steps with an audit id, the reason in `comment`). The engine runs the list as it is
+written (`utils.recipe_tiers.step_list`); the readers that need the two kinds apart (the keys of the stored tables, the audit copy, the right panel) ask `author_steps` and
+`audit_steps_of`. A reader that reads `["steps"]` directly may mix the two kinds up, and nothing would say so. This test fails when a reader of a tier's steps does not go
+through the helper.
 
-How it looks: every non-test Python file of `app/` and `libs/` is parsed, and every place that reads or writes a mapping key `steps` or `audit_steps` is counted:
-`x["steps"]`, `x.get("steps")`, `x.pop("steps")`, `x.setdefault("steps")` (the key as a text or as the constant `AUDIT_STEPS`). The count per file must be
+How it looks: every non-test Python file of `app/` and `libs/` is parsed, and every place that reads or writes a mapping key `steps` (or the removed key `audit_steps`) is counted:
+`x["steps"]`, `x.get("steps")`, `x.pop("steps")`, `x.setdefault("steps")` (the key as a text or as the constant `OLD_AUDIT_LIST`). The count per file must be
 EXACTLY the one named in `ALLOWED`, with the reason that this file may read the key itself. A new direct read anywhere, or a file that is not on the list, fails;
 a listed file that no longer reads the key fails too (the list does not keep a place that is gone).
 
@@ -13,7 +14,7 @@ What is NOT seen: a read through another name (`getattr`, `**` unpacking, a key 
 (the recipe graph's `Node.steps`, the id transformation's `steps`): those are not a tier of a recipe. The second test names, per file that RUNS or follows steps, how many times it calls the helper, so a reader that dropped it, or went to the author's steps, fails there.
 
 Mutation index (each seen failing, see the report): T1 a direct read `["steps"]` added to `app/modules/orchestrator.py`; T2 `recipe_graph.py` reads the tier through
-`author_steps` instead of `step_list`; T3 `engine_record.py:78` switched to `author_steps`.
+`author_steps` instead of `step_list` (the audit steps are not run); T3 `engine_record.py:78` switched to `author_steps`.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_tier_steps_one_reader.py -q
 """
@@ -29,17 +30,17 @@ SKIP_PARTS = frozenset("tests build .venv __pycache__ node_modules".split())
 
 # file (relative to the project root) -> (number of direct reads or writes of the key, why that file may do it)
 ALLOWED = {
-    "libs/utils/src/utils/recipe_tiers.py": (1, "the helper module itself: the one place that strips the audit list (`without_audit_steps`); its readers use a key held in a variable"),
-    "libs/utils/src/utils/audit_copy.py": (4, "the audit copy owns the two lists: it writes `audit_steps` (add), removes an emptied one and reads the author's list to refuse a malformed tier"),
-    "libs/utils/src/utils/recipe_check.py": (6, "the checker judges the SHAPE of a tier body (is `steps` a list, is `audit_steps` allowed in this profile); it does not run steps"),
-    "libs/transformer/src/transformer/data_wrangler.py": (2, "`DataWrangler.tier_steps` is the engine's own validated reading of a tier body: it checks the shape, refuses `audit_steps` outside an audit copy, returns the two lists in run order"),
+    "libs/utils/src/utils/recipe_tiers.py": (3, "the helper module itself: the one place that strips the audit steps (`without_audit_steps`); its readers use a key held in a variable"),
+    "libs/utils/src/utils/audit_copy.py": (1, "the audit copy writes an audit step at the end of the `steps` of its tier (`_append`); every other reading goes through the helpers of `recipe_tiers`"),
+    "libs/utils/src/utils/recipe_check.py": (5, "the checker judges the SHAPE of a tier body (is `steps` a list, is the removed `audit_steps` key there); it does not run steps"),
+    "libs/transformer/src/transformer/data_wrangler.py": (1, "`DataWrangler.tier_steps` is the engine's own validated reading of a tier body: it checks the shape, refuses the removed `audit_steps` key, returns the steps in run order"),
     "libs/utils/src/utils/recipe_factory.py": (1, "writes the author's list of a recipe it builds (a writer, not a reader)"),
     "libs/viz_gallery/src/viz_gallery/example_recipe.py": (1, "reads back the author's list of a gallery example recipe it has just built (a gallery recipe has no audit list)"),
     "libs/utils/src/utils/engine_keys_migration.py": (1, "a migration tool that rewrites old recipe FILES (text): it reads the key of a file as written"),
     "libs/utils/src/utils/recipe_structure.py": (1, "`_places` numbers the tier-1 steps of a join by their place in the recipe so that a step the graph refuses can be taken out of a COPY; the author's recipe has no audit list here (moved from Blueprint's navigator, BP-S21a)"),
     "libs/utils/src/utils/recipe_branch.py": (1, "the branch actions EDIT a recipe's text: `_steps_place` reads the steps written in the tier that steps are copied from or to (to know whether to add the list or to insert into it); it runs nothing (BP-S12a)"),
-    "app/modules/audit_places.py": (1, "`bake_place_steps` appends the audit steps written at a table or a plot to the author's list of a COPY of the recipe, for the reproducibility part of the export (the recipe alone then builds the audited table); it goes when the export holds the audit recipe (D-0324)"),
-    "app/handlers/blueprint_handlers.py": (3, "Blueprint edits the ORIGINAL recipe: it reads the steps of an uploaded fragment and of a tier file, and its writer replaces the author's list and leaves any audit list alone"),
+    "app/handlers/blueprint_handlers.py": (4, "Blueprint edits the ORIGINAL recipe: it reads the steps of an uploaded fragment and of a tier file, and its writer replaces the author's list and refuses a file that holds audit steps or the removed audit_steps key"),
+    "app/modules/audit_places.py": (3, "`bake_place_steps` WRITES a recipe copy it has just built: it takes the audit id off the audit steps of each tier of that copy (the reproducibility part of the export); it runs nothing"),
     "app/modules/data_analysis_recipe_validator.py": (5, "reads the steps of an UPLOADED fragment file (an author's file): the checker refuses audit keys there"),
     "libs/id_reconciliation/src/id_reconciliation/data_structures.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
     "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
@@ -51,16 +52,15 @@ ALLOWED = {
 MUST_USE_THE_HELPER = {
     "app/modules/orchestrator.py": {"tier2_steps": 2, "tier3_steps": 1, "tier_steps": 0},   # the build: the tier 2 (its store check) and the plot_read_error_text of a plot; the readers of tier 1 and tier 3 are app/shared/build.py's (BP-S8b, BP-S8c)
     "app/shared/build.py": {"tier2_steps": 1, "tier3_steps": 1, "tier_steps": 2},   # BP-S8b, BP-S8c: `tier2_parts`, `tier3_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
-    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},
+    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_after": 1, "author_steps": 1},   # the keys hold the recipe's own steps and the audit steps in two parts
     "app/modules/engine_record.py": {"step_list": 2},
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
-    "app/modules/audit_tiers.py": {"step_list": 1, "tier3_steps": 1},   # the right panel per tier lists the steps of each tier of the item shown (D-0779)
+    "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
     "app/handlers/export_handlers.py": {"tier2_steps": 3, "tier3_steps": 2},
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 4},
     "libs/utils/src/utils/recipe_tiers.py": {"step_list": 5},
-    "libs/utils/src/utils/recipe_check.py": {"audit_steps_of": 2},
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
     "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 1},
 }
@@ -70,9 +70,9 @@ def _is_key(node: ast.AST) -> bool:
     if isinstance(node, ast.Constant):
         return node.value in KEYS
     if isinstance(node, ast.Name):
-        return node.id == "AUDIT_STEPS"
+        return node.id == "OLD_AUDIT_LIST"
     if isinstance(node, ast.Attribute):
-        return node.attr == "AUDIT_STEPS"
+        return node.attr == "OLD_AUDIT_LIST"
     return False
 
 
@@ -103,8 +103,8 @@ def test_only_the_named_files_read_the_steps_key_of_a_tier_directly_and_each_as_
     found = _counts()
     unlisted = {f: lines for f, lines in found.items() if f not in ALLOWED}
     assert not unlisted, (
-        "These files read `steps` or `audit_steps` as a mapping key and are not on the list of allowed readers. A reader that runs a tier must go through "
-        f"`utils.recipe_tiers.step_list` (the author's steps, then the audit steps); if the file only judges, edits or builds, add it to ALLOWED with the reason: {unlisted}")
+        "These files read `steps` as a mapping key and are not on the list of allowed readers. A reader that runs a tier must go through "
+        f"`utils.recipe_tiers.step_list` (the steps in the order written); if the file only judges, edits or builds, add it to ALLOWED with the reason: {unlisted}")
     wrong = {f: (len(found.get(f, [])), n) for f, (n, _) in ALLOWED.items() if len(found.get(f, [])) != n}
     assert not wrong, f"Allowed readers whose number of direct reads is not the one named (found, named): {wrong}; lines now: { {f: found.get(f) for f in wrong} }"
 
@@ -155,7 +155,7 @@ def test_the_files_that_run_follow_or_count_steps_call_the_helper_as_often_as_na
 
 
 def test_no_file_outside_the_helper_names_the_key_as_a_bare_text_in_a_comparison_or_a_loop():
-    """The audit key name is written once (`recipe_tiers.AUDIT_STEPS`). Other modules refer to the constant, so a rename is one edit: the text `audit_steps` as a
+    """The name of the removed key is written once (`recipe_tiers.OLD_AUDIT_LIST`). Other modules refer to the constant, so a rename is one edit: the text `audit_steps` as a
     string literal appears only in the helper module, the spec-facing messages and the places named here."""
     allowed_text = {"libs/utils/src/utils/recipe_tiers.py"}
     offenders = []
@@ -166,4 +166,4 @@ def test_no_file_outside_the_helper_names_the_key_as_a_bare_text_in_a_comparison
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Constant) and node.value == "audit_steps":
                 offenders.append((rel, node.lineno))
-    assert not offenders, f"the key name is a constant (`recipe_tiers.AUDIT_STEPS`); these files write it as a text: {offenders}"
+    assert not offenders, f"the key name is a constant (`recipe_tiers.OLD_AUDIT_LIST`); these files write it as a text: {offenders}"

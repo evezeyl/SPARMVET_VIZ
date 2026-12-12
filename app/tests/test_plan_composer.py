@@ -14,7 +14,7 @@ What is proved:
 - the composer builds and stores nothing (no `write_anchor`, no file in the folder of the stored tables) and composes each source once;
 - an audit copy: the plan follows the audit steps and the original's plan does not move;
 - the five places of the shipped recipes that the names-only gate allowed (the review of 2026-11-20, finding F2): with the engine's plan the gate refuses them as join keys;
-  without a plan it does not write them either (D-0460: "The app cannot YET follow the column ..."), through `add_step`, the integrity check, the engine's own check of a copy, the checker's AU04 and
+  without a plan it does not write them either (D-0460: "The app cannot YET follow the column ..."), through `add_step`, the integrity check, the engine's own check of a copy, and
   the audit run; every caller of the gate in the app hands it the plan (HOME's column box, the session restore, the audit run, the engine's check of a copy);
 - candidate plans: the plan of the recipe with one more audit step; a drop of a column that a later filter needs fails there and the walk reports `build_fails`; a refused drop
   makes no candidate; the audit copy given is not changed.
@@ -49,7 +49,6 @@ from utils.errors import TransformationError
 from utils.lineage_records import BUILD_FAILS, Start
 from utils.lineage_walk import walk
 from utils.plan_book import Plan, PlanBook, PlanFailure
-from utils.recipe_check import check_recipe
 from utils.recipe_graph import build_graph
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -233,12 +232,12 @@ def test_a_missing_data_file_fails_that_source_and_only_what_depends_on_it(tmp_p
     assert "B" in book.get("DS:B", 0).sentence
 
 
-def test_audit_steps_in_a_recipe_that_is_not_an_audit_copy_fail_every_place_with_the_engines_sentence(tmp_path):
+def test_the_removed_audit_steps_key_fails_every_place_with_the_engines_sentence(tmp_path):
     w = World(tmp_path)
     raw = copy.deepcopy(w.original_raw())
     raw["data_schemas"]["A"]["tier1"]["audit_steps"] = [{"action": "polars_drop", "columns": ["group"], "id": "audit_1a2b3c4d_1", "audit_comment": "x"}]
     loaded = SimpleNamespace(raw=raw, is_audit_copy=False)
-    # the engine refuses it by `refuse_audit_steps_outside_an_audit(loaded, ...)`, which reads `loaded.raw` and `is_audit_copy`
+    # the removed two-list key: the engine refuses it by `refuse_an_unsound_audit_form(loaded, ...)`, which reads `loaded.raw`, for a recipe that is not an audit copy too
     graph = build_graph(raw)
     book = compose_plan_book(w.orch, "staged", loaded, graph)
     assert failures_of(book, graph) == set(entries_of(graph)) and "audit" in book.get("T1:A", 0).sentence.lower()
@@ -375,19 +374,16 @@ def audit_recipe_with(loaded, place, column):
     trial = start_audit(loaded.raw, "1a2b3c4d")
     tier, name = audit_copy.parse_place(place)
     holder = trial.recipe["data_schemas"][name] if name in loaded.raw["data_schemas"] else trial.recipe["joins"][name]
-    holder[tier].setdefault("audit_steps", []).append({**drop_step(column), "id": "audit_1a2b3c4d_1", "audit_comment": "because"})
+    holder[tier].setdefault("steps", []).append({**drop_step(column), "id": "audit_1a2b3c4d_1", "comment": "because"})
     return trial.recipe
 
 
-def test_the_integrity_check_and_the_checkers_AU04_see_the_five_with_the_plan_and_refuse_them_without(tmp_path):
+def test_the_integrity_check_sees_the_five_with_the_plan_and_refuses_them_without(tmp_path):
     orch, loaded, graph, book = shipped(DEMO)
     hand_made = audit_recipe_with(loaded, "T1:MLST", "sample_id")
     with_plan = integrity_errors(hand_made, loaded.raw, book)
     without = integrity_errors(hand_made, loaded.raw)
     assert len(with_plan) == 1 and "read as a join key" in with_plan[0] and len(without) == 1 and "The app cannot YET follow the column" in without[0]
-    au04_plan = [p for p in check_recipe(hand_made, "audit", plans=book).problems if p.code == "AU04"]
-    au04_blind = [p for p in check_recipe(hand_made, "audit").problems if p.code == "AU04"]
-    assert len(au04_plan) == 1 and "read as a join key" in au04_plan[0].message and len(au04_blind) == 1 and "The app cannot YET follow the column" in au04_blind[0].message
 
 
 def test_the_engines_own_check_of_a_copy_carries_the_plan_and_refuses_the_five(tmp_path):

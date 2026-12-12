@@ -5,6 +5,7 @@
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_read_source.py -q
 """
+import copy
 import contextlib
 import io
 import json
@@ -341,9 +342,9 @@ def test_a_plot_with_no_target_table_makes_the_whole_graph_fail_so_no_list_is_gi
 
 
 def test_a_source_read_through_an_audit_copy_goes_through_the_guard_of_the_builds(tmp_path):
-    """`read_source(..., loaded=copy)` asks `refuse_audit_steps_outside_an_audit` first, as `materialize_tier1/2/3` do: a sound copy (the original plus audit steps)
+    """`read_source(..., loaded=copy)` asks `refuse_an_unsound_audit_form` first, as `materialize_tier1/2/3` do: a sound copy (the original plus audit steps)
     is read (the source table has no tier-1 step applied, so an audit step changes nothing of it); a copy that is not sound is refused with the plain error and
-    nothing is read; a recipe that is not an audit copy but holds an `audit_steps` list is refused too."""
+    nothing is read; a recipe (a copy or not) that holds the removed `audit_steps` key is refused too, with the new form named (D-1280)."""
     from types import SimpleNamespace
     import dataclasses
     world = World(tmp_path)
@@ -355,8 +356,10 @@ def test_a_source_read_through_an_audit_copy_goes_through_the_guard_of_the_build
     with pytest.raises(DataAnalysisRecipeError, match="not the original plus sound audit steps"):
         world.orch.read_source("tiny", "T", loaded=loaded_from_resolved(load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml"), broken))
     unsound = _audit_copy(world, ("T1:C", FILTER_A))[1]
-    ordinary = dataclasses.replace(unsound, config=SimpleNamespace(raw_config=unsound.raw, loaded_files=()))
-    with pytest.raises(DataAnalysisRecipeError, match="only an audit recipe has audit steps"):
+    old_form = copy.deepcopy(unsound.raw)
+    old_form["joins"]["C"]["tier1"]["audit_steps"] = []
+    ordinary = dataclasses.replace(unsound, config=SimpleNamespace(raw_config=old_form, loaded_files=()))
+    with pytest.raises(DataAnalysisRecipeError, match="not used any more.*plain step"):
         world.orch.read_source("tiny", "T", loaded=ordinary)
 
 
@@ -369,10 +372,10 @@ def test_the_verdict_on_an_audit_copy_follows_its_content_not_the_object(tmp_pat
     audit, sound = _audit_copy(world, ("T1:C", FILTER_A))
     assert world.orch.read_source("tiny", "T", loaded=sound).collect().height == 3
     tier = audit.recipe["joins"]["C"]["tier1"]
-    tier["audit_steps"].append({"action": "polars_sort", "by": ["sample_id"], "id": "audit_1a2b3c4d_9", "audit_comment": "by hand"})
+    tier["steps"].append({"action": "polars_sort", "by": ["sample_id"], "id": "audit_1a2b3c4d_9", "comment": "by hand"})
     with pytest.raises(DataAnalysisRecipeError, match="not the original plus sound audit steps"):
         world.orch.read_source("tiny", "T", loaded=sound)
-    tier["audit_steps"].pop()
+    tier["steps"].pop()
     assert world.orch.read_source("tiny", "T", loaded=sound).collect().height == 3
     tier["steps"].append({"action": "polars_drop", "columns": ["group"]})
     with pytest.raises(DataAnalysisRecipeError, match="not the original plus sound audit steps"):

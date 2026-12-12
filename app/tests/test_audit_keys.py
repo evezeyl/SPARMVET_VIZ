@@ -1,16 +1,16 @@
-"""The keys of an audit copy: the audit parts `a1`, `a2`, `a3` (piece A5 of slice A, changed over to the second list `audit_steps` in piece C-1 of slice C of
-the HOME audit redesign; ADR-101 point 2, D-0025, D-0332).
+"""The keys of an audit copy: the audit parts `a1`, `a2`, `a3` (piece A5 of slice A, changed over to the ONE form in D-1280: an audit step is a plain step of the tier's
+`steps`, marked by its audit id, its reason in `comment`; ADR-101 point 2, D-0025).
 
     T1 = E . rC . dC . [a1]       T2 = key(T1) . [s2] . [a2]       T3 = key(T2) . [s3] . [a3]
 
-The `audit_steps` lists of a copy are NOT part of the definition parts (`rC`, `s2`, `s3`: they hold the author's lists only): they enter as the audit parts,
-built from the audit operations of that tier of that table or plot "without reasons, dates or initials" (the steps without their `id`, `audit_comment` and
-`comment`, in list order). An empty part is left out. An audit step at the tier 1 of a table reaches the keys downstream of it the way an upstream definition does.
-There is no position in a part: an audit step always runs after every author's step of its tier, so the position is never a difference between two copies.
+The audit steps of a copy (the steps with an audit id) are NOT part of the definition parts (`rC`, `s2`, `s3`: they hold the recipe's own steps only): they enter as the audit parts,
+built from the audit operations of that tier of that table or plot "without reasons, dates or initials" (the steps without their `id` and `comment`, in list order). An empty part is left out. An audit step at the tier 1 of a table reaches the keys downstream of it the way an upstream definition does.
+There is no position in a part while every audit step stands after the recipe's own steps (what the app writes); a recipe with an audit step BEFORE an own step carries the
+number of own steps before it, so the order the engine runs is in the key.
 
 What is proved, on a staged recipe (tables A and B, a join J of them with a tier 2, a table X plotted directly with a tier 2, a plot on J, on X
 and on A; the plot on A has a tier 3 of its own) and on EVERY shipped recipe:
-- a copy with no audit step, or with an EMPTY `audit_steps` in every tier, has exactly the keys of the original, for every table and plot;
+- a copy with no audit step has exactly the keys of the original, for every table and plot;
 - a step at tier 1 of a table moves the keys of that table and of everything downstream of it and no other; at tier 2 the table's tier-2 key and its
   plots; at tier 3 that plot only (the sets are read from the recipe graph, not from the code under test);
 - the form of each key (the labelled parts, in order); the empty parts left out;
@@ -19,8 +19,8 @@ and on A; the plot on A has a tier 3 of its own) and on EVERY shipped recipe:
 - computing the keys never changes the copy (a reason is never lost on the way); removing the step gives the original keys back; the coarse (fail-safe)
   keys hold the audit steps too.
 
-Mutation index (each seen failing, see the report): MUTATION K1 the audit parts are left out of the keys (a copy has the keys of the original); K2 `audit_steps`
-is left IN the definition of a table (a copy with an empty list has other keys than its original).
+Mutation index (each seen failing, see the report): MUTATION K1 the audit parts are left out of the keys (a copy has the keys of the original); K2 the audit step
+is left IN the definition of a table (a copy has other keys than its original).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_keys.py -q
 """
@@ -35,7 +35,7 @@ from utils.table_keys import (
 from app.tests.test_table_keys import FILES, FILTER_A, FILTER_B, ROOT, SHIPPED, broken_graph, load_raw, recipe
 from utils.audit_copy import AuditCopyError, add_step, all_audit_steps, remove_step, start_audit
 from utils.recipe_graph import build_graph
-from utils.recipe_tiers import AUDIT_COMMENT, AUDIT_STEPS, collection_bodies, plot_entries, plot_targets
+from utils.recipe_tiers import audit_steps_of, collection_bodies, plot_entries, plot_targets
 
 HEX = "[0-9a-f]{32}"
 T1_AUDIT = re.compile(rf"^E-{HEX}\.rC-{HEX}\.dC-{HEX}\.a1-{HEX}$")
@@ -92,16 +92,6 @@ def with_steps(raw: dict, *added) -> dict:
     return audit.recipe
 
 
-def with_empty_audit_lists(raw: dict) -> dict:
-    """The recipe with an empty `audit_steps` written in every tier of every table, join and plot (an audit that has not added a step, or took them all out)."""
-    out = copy.deepcopy(raw)
-    for body in list(collection_bodies(out).values()) + list(plot_entries(out).values()):
-        for tier in ("tier1", "tier2", "tier3"):
-            if isinstance(body.get(tier), dict):
-                body[tier][AUDIT_STEPS] = []
-    return out
-
-
 def downstream(raw: dict, node: str) -> set:
     """The node and every table node and plot that reads it, from the recipe graph."""
     graph = build_graph(raw)
@@ -118,21 +108,12 @@ def test_a_copy_with_no_audit_step_has_exactly_the_keys_of_the_original():
     assert all_keys(start_audit(raw, AUD).recipe) == all_keys(raw)
 
 
-def test_a_copy_with_an_empty_audit_list_in_every_tier_has_exactly_the_keys_of_the_original():
-    """MUTATION K2: with `audit_steps` left in the definition of a table, or an empty list counted as a part, the keys move."""
-    raw = staged_recipe()
-    empty = with_empty_audit_lists(raw)
-    assert empty != raw and sum(1 for _ in plot_entries(empty)) >= 3
-    assert all_keys(empty) == all_keys(raw)
-    assert table_key_parts(empty) == table_key_parts(raw)
-
-
 def test_the_audit_steps_are_out_of_the_definition_of_a_table():
     raw = staged_recipe()
     audit = with_step(raw, "T1:A")
-    assert AUDIT_STEPS in audit["data_schemas"]["A"]["tier1"]
+    assert audit_steps_of(audit["data_schemas"]["A"], "tier1"), "the copy holds the step, in the steps of its tier"
     assert table_definition_for_key(audit["data_schemas"]["A"]) == table_definition_for_key(raw["data_schemas"]["A"])
-    assert AUDIT_STEPS not in table_definition_for_key(audit["data_schemas"]["A"])["tier1"]
+    assert not audit_steps_of(table_definition_for_key(audit["data_schemas"]["A"]), "tier1")
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(Path(p).relative_to(ROOT)))
@@ -145,9 +126,6 @@ def test_on_every_shipped_recipe_a_copy_with_no_audit_step_has_the_keys_of_the_o
     assert all_audit_steps(audit) == []
     assert all_keys(audit, files) == all_keys(raw, files)
     assert table_key_parts(audit) == table_key_parts(raw)
-    empty = with_empty_audit_lists(raw)
-    assert all_keys(empty, files) == all_keys(raw, files), "an empty audit_steps in every tier changes no key"
-    assert table_key_parts(empty) == table_key_parts(raw)
 
 
 # =====================================================================================================================
@@ -242,12 +220,13 @@ def test_a_change_of_the_reason_of_the_id_or_of_a_note_only_moves_no_key():
     raw = staged_recipe()
     one = with_step(raw, "T1:A", comment="first reason")
     other = copy.deepcopy(one)
-    step = other["data_schemas"]["A"]["tier1"][AUDIT_STEPS][-1]
-    step[AUDIT_COMMENT] = "an entirely different reason"
+    step = audit_steps_of(other["data_schemas"]["A"], "tier1")[-1]
+    step["comment"] = "an entirely different reason"
     step["id"] = "audit_ffffffff_42"
     assert all_keys(one) == all_keys(other)
     step["comment"] = "a note of the author"
     assert all_keys(one) == all_keys(other), "a note changes no data, so no key"
+    assert [s.step["comment"] for s in all_audit_steps(one)] == ["first reason"], "the copy that was compared is not changed"
 
 
 def test_computing_the_keys_never_changes_the_copy_so_a_reason_is_never_lost_on_the_way():
@@ -258,7 +237,7 @@ def test_computing_the_keys_never_changes_the_copy_so_a_reason_is_never_lost_on_
     table_key_parts(audit)
     table_definition_for_key(audit["data_schemas"]["A"])
     assert audit == before
-    assert [s.step[AUDIT_COMMENT] for s in all_audit_steps(audit)] == [WHY] * 3
+    assert [s.step["comment"] for s in all_audit_steps(audit)] == [WHY] * 3
 
 
 @pytest.mark.parametrize("place", sorted(MOVES))
@@ -372,7 +351,7 @@ def _staged_with_original_steps() -> dict:
 
 def _signature(audit: dict) -> tuple:
     """What an audit adds, as a comparable value: for every place the list of its audit operations in order (no id, no reason)."""
-    return tuple((s.place, tuple(sorted((k, repr(v)) for k, v in s.step.items() if k not in ("id", AUDIT_COMMENT)))) for s in all_audit_steps(audit))
+    return tuple((s.place, tuple(sorted((k, repr(v)) for k, v in s.step.items() if k not in ("id", "comment")))) for s in all_audit_steps(audit))
 
 
 def test_two_different_audits_never_share_a_key():
@@ -414,8 +393,7 @@ def test_an_operation_written_by_the_author_at_the_end_of_a_list_and_the_same_on
 def test_a_step_moved_from_the_authors_list_to_the_audit_list_is_another_key():
     raw = _staged_with_original_steps()
     moved_copy = copy.deepcopy(raw)
-    moved_copy["data_schemas"]["A"]["tier1"]["steps"] = []
-    moved_copy["data_schemas"]["A"]["tier1"][AUDIT_STEPS] = [{**DROP, "id": ID1, AUDIT_COMMENT: WHY}]
+    moved_copy["data_schemas"]["A"]["tier1"]["steps"] = [{**DROP, "id": ID1, "comment": WHY}]
     assert all_keys(moved_copy)["T1:A"] != all_keys(raw)["T1:A"]
     assert all_keys(moved_copy)["T1:A"] != all_keys(start_audit(raw, AUD).recipe)["T1:A"]
 
@@ -450,3 +428,24 @@ def test_on_every_shipped_recipe_add_then_remove_gives_back_exactly_the_copy_at_
         assert audit.recipe == raw, place
         done += 1
     assert done >= 1 or not places
+
+
+# =====================================================================================================================
+# An audit step written BEFORE an own step (a hand-edited audit recipe): the order the engine runs is in the key
+# =====================================================================================================================
+
+
+def test_an_audit_step_before_an_own_step_is_another_key_than_the_same_step_after_it():
+    """The app writes an audit step after the recipe's own steps; a recipe that holds one before an own step runs another order, so it is another key (MUTATION K3: the positions are
+    left out of the key, the two recipes give one key)."""
+    raw = _staged_with_original_steps()
+    after = with_step(raw, "T1:A", FILTER_B)
+    before = copy.deepcopy(after)
+    steps = before["data_schemas"]["A"]["tier1"]["steps"]
+    steps.insert(0, steps.pop())
+    assert is_audit_first(steps) and all_keys(before)["T1:A"] != all_keys(after)["T1:A"]
+    assert all_keys(before)["T1:B"] == all_keys(after)["T1:B"], "a table that does not read A is not moved"
+
+
+def is_audit_first(steps) -> bool:
+    return steps[0].get("id", "").startswith("audit_") and not steps[-1].get("id")

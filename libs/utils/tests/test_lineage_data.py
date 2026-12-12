@@ -257,7 +257,7 @@ def test_an_audit_step_at_the_metadata_is_refused_everywhere_it_can_come_from():
     assert integrity_errors(audit.recipe, raw) == []
     # a hand-made copy (a stored session or a file) that holds one is refused by the integrity check, with the same line
     forged = json.loads(json.dumps(raw))
-    forged[META]["tier1"]["audit_steps"] = [{**step, "id": "audit_0a1b2c3d_1", "audit_comment": "why"}]
+    forged[META]["tier1"] = {"steps": list(forged[META].get("tier1", {}).get("steps") or []) + [{**step, "id": "audit_0a1b2c3d_1", "comment": "why"}]}
     errors = integrity_errors(forged, raw)
     assert any(recipe_tiers.METADATA_NOT_A_PLACE in e for e in errors), errors
     assert add_step(audit, "T1:A", dict(step), "why")      # a real table is still fine

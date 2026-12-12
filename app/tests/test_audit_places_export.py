@@ -13,6 +13,7 @@ table differs); MUTATION X2 `place_step_records` lists no plot.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places_export.py -q
 """
+import copy
 from pathlib import Path
 
 import polars as pl
@@ -71,10 +72,34 @@ def test_a_baked_recipe_holds_the_step_at_the_end_of_the_tier_and_changes_nothin
     assert table["tier1"]["steps"][:-1] == raw["data_schemas"]["ResFinder"]["tier1"]["steps"], "the author's steps come first, unchanged"
     assert table["tier2"]["steps"][-1]["column"] == "overlap" and table["tier2"]["steps"][:-1] == raw["data_schemas"]["ResFinder"]["tier2"]["steps"]
     assert "audit steps" in table["comment"] and table["comment"].count("Written by the export") == 2
+    # D-1280: the reproducibility recipe keeps the id of the original and is read as an original recipe, so its steps are PLAIN (no audit id; an audit id is for an audit recipe, ST08);
+    # the reason is the step's own comment, and the table names the ids of the audit steps and the steps of audit_steps.yaml
+    added = [table["tier1"]["steps"][-1], table["tier2"]["steps"][-1]]
+    assert all("id" not in step and step["comment"] == "keep the hits below 99 for this check" for step in added), added
+    assert "audit_" in table["comment"] and "of audit_steps.yaml" in table["comment"]
     untouched = {k: v for k, v in baked["data_schemas"].items() if k != "ResFinder"}
     assert untouched == {k: v for k, v in raw["data_schemas"].items() if k != "ResFinder"}
     assert bake_place_steps(raw, [], world["plans"]) == {k: v for k, v in raw.items() if k != "plots"}, "an empty list bakes a copy equal to the recipe, without the loader's mirror `plots`"
     assert "plots" not in bake_place_steps(raw, [node()], world["plans"]), "a written recipe never carries the loader's mirror of analysis_groups (a root `plots:` does not load again)"
+
+
+def test_the_baked_recipe_is_refused_by_the_checker_when_its_steps_carry_an_audit_id_and_the_recipe_is_not_an_audit_recipe(world):
+    """MUTATION R5: `bake_place_steps` leaves the audit ids on the steps; the recipe, written under the original's id (no `info.audit_of`), then fails the load gate."""
+    from utils.recipe_check import check_recipe
+    baked = bake_place_steps(world["loaded"].raw, [node()], world["plans"])
+    assert [p for p in check_recipe(baked, "run").problems if p.code == "ST08"] == []
+    with_ids = copy.deepcopy(baked)
+    step = with_ids["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    step["id"] = "audit_1a2b3c4d_1"
+    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code == "ST08"] == ["ST08"]
+
+
+def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
+    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export only."""
+    noted = {**node(), "place_note": "second plate"}
+    step = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    assert step["comment"] == "keep the hits below 99 for this check Note at this place: second plate"
+    assert bake_place_steps(world["loaded"].raw, [node()], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
 
 
 def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):

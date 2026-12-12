@@ -8,15 +8,16 @@ What is proved:
   the same wrong value written by the author is reported too (the two lists are judged alike);
 - the audit tier is walked after the author's steps: an audit drop of a column of an ingredient (the column knowledge of the tier) does not hide the check of a later audit
   filter at the join; a filter on a column an earlier audit step dropped is not judged by ST12 (the engine says it);
-- a `polars_drop` of a column that a join step LATER reads as a key is refused BY PLACE (D-0358, which modulates D-0297) by the copy (`add_step`), by `integrity_errors` and by
-  the audit profile (AU04) with ONE sentence (`utils.key_drop.key_drop_problem`); where no later join reads it the drop is allowed. The join keys HOME's `extract_primary_keys`
+- a `polars_drop` of a column that a join step LATER reads as a key is refused BY PLACE (D-0358, which modulates D-0297) by the copy (`add_step`) and by
+  `integrity_errors` with ONE sentence (`utils.key_drop.key_drop_problem`); where no later join reads it the drop is allowed. The join keys HOME's `extract_primary_keys`
   gives (for the warning of a filter on a key) are still the keys of the join steps, on every shipped recipe and on the staged ones.
 
-Mutation index (each seen failing, see the report): V1 `filter_value_problems` does not read the audit list; V2 `declared_fields` does not follow an audit drop; D1 `add_step` does not
-ask the key rule; D2 `integrity_errors` does not; D3 the checker's AU04 is off.
+Mutation index (each seen failing, see the report): V1 `filter_value_problems` does not read the audit steps; V2 `declared_fields` does not follow an audit drop; D1 `add_step` does not
+ask the key rule; D2 `integrity_errors` does not; (D3, the checker's AU04, is gone with D-1280).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_check_with_registry.py -q
 """
+import copy
 import glob
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from utils.recipe_check import check_recipe
 from utils.recipe_factory import minimal_join, minimal_recipe, minimal_schema
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import load_recipe
-from utils.recipe_tiers import AUDIT_COMMENT, AUDIT_STEPS
+from utils.recipe_tiers import audit_steps_of
 
 ROOT = Path(__file__).resolve().parents[2]
 AUD = "1a2b3c4d"
@@ -66,8 +67,8 @@ def test_the_staged_recipe_passes_the_run_profile_with_the_real_registries_and_s
 
 # ---- point 2: the typed value of a filter in an audit step -------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("place, plain", [("T1:A", "data_schemas.A.tier1.audit_steps[1].value"), ("T1:J", "joins.J.tier1.audit_steps[1].value"),
-                                          ("T2:J", "joins.J.tier2.audit_steps[1].value")])
+@pytest.mark.parametrize("place, plain", [("T1:A", "data_schemas.A.tier1.steps[1].value"), ("T1:J", "joins.J.tier1.steps[2].value"),
+                                          ("T2:J", "joins.J.tier2.steps[1].value")])
 def test_a_wrong_typed_filter_value_in_an_audit_step_is_reported_before_the_run_naming_the_step(place, plain):
     audit = start_audit(recipe(), AUD)
     add_step(audit, place, FILTER_WRONG, "why")
@@ -95,7 +96,7 @@ def test_the_audit_steps_are_judged_after_the_authors_an_audit_drop_in_an_ingred
     audit = start_audit(recipe(), AUD)
     add_step(audit, "T1:B", {"action": "polars_drop", "columns": ["g"]}, "why")
     add_step(audit, "T1:J", FILTER_WRONG, "why")
-    assert [p.path for p in check(audit.recipe, "audit") if p.code == "ST12"] == ["joins.J.tier1.audit_steps[1].value"]
+    assert [p.path for p in check(audit.recipe, "audit") if p.code == "ST12"] == ["joins.J.tier1.steps[2].value"]
 
 
 def test_an_audit_drop_in_an_ingredient_takes_the_column_out_of_the_known_columns_of_the_join():
@@ -103,7 +104,7 @@ def test_an_audit_drop_in_an_ingredient_takes_the_column_out_of_the_known_column
     judged once an audit step dropped `g` in B (the column is gone: the engine says it)."""
     audit = start_audit(recipe(), AUD)
     add_step(audit, "T1:J", {"action": "modif_filter", "column": "g", "op": "eq", "value": 5, "na": "remove"}, "why")
-    assert [p.path for p in check(audit.recipe, "audit") if p.code == "ST12"] == ["joins.J.tier1.audit_steps[1].value"]
+    assert [p.path for p in check(audit.recipe, "audit") if p.code == "ST12"] == ["joins.J.tier1.steps[2].value"]
     dropped = start_audit(recipe(), AUD)
     add_step(dropped, "T1:B", {"action": "polars_drop", "columns": ["g"]}, "why")
     add_step(dropped, "T1:J", {"action": "modif_filter", "column": "g", "op": "eq", "value": 5, "na": "remove"}, "why")
@@ -117,10 +118,12 @@ def test_a_filter_on_a_column_an_earlier_audit_step_dropped_is_not_judged_by_the
     assert "ST12" not in codes(check(audit.recipe, "audit")), "the column is gone: the engine says so at the run, the declared type is no longer a fact"
 
 
-def test_the_typed_value_check_does_not_read_the_audit_list_outside_the_audit_profile():
+def test_an_audit_step_in_a_recipe_that_is_not_an_audit_recipe_is_refused_by_the_id_check_and_its_value_is_judged_like_any_step():
+    """D-1280: an audit step is a plain step, so its value is judged like every step's; outside an audit recipe its audit id is refused (ST08)."""
     audit = start_audit(recipe(), AUD)
     add_step(audit, "T1:A", FILTER_WRONG, "why")
-    assert "ST12" not in codes(check(audit.recipe, "run")) and "AU01" in codes(check(audit.recipe, "run"))
+    found = codes(check(audit.recipe, "run"))
+    assert "ST08" in found and "ST12" in found
 
 
 # ---- point 3: a key column cannot be dropped through the audit ----------------------------------------------------------------------------------------
@@ -133,10 +136,10 @@ def test_the_copy_refuses_to_drop_a_column_a_later_join_reads_as_a_key_and_chang
     """ADAPTED to the decided design (D-0358: "refused by place"; D-0297): before, a join key was refused at every place by its NAME, here also at T1:J and T2:J; now it is
     refused where the join J (step 1 of T1:J) is still to come, T1:A and T1:B, and the sentence names that join."""
     audit = start_audit(recipe(), AUD)
-    before = audit.recipe.copy()
+    before = copy.deepcopy(audit.recipe)
     with pytest.raises(AuditCopyError, match=f"Cannot drop the column 'sample_id' at {place}: it is read as a join key by step 1 of T1:J.*row filter or a removal by key"):
         add_step(audit, place, KEY_DROP, "why")
-    assert audit.created == 0 and audit.recipe == before and AUDIT_STEPS not in str(audit.recipe)
+    assert audit.created == 0 and audit.recipe == before
 
 
 @pytest.mark.parametrize("place", ["T1:J", "T2:J", "T3:p"])
@@ -182,17 +185,16 @@ def test_a_join_key_that_is_not_the_declared_key_is_refused_before_its_join_and_
 def test_a_hand_made_key_drop_is_named_by_the_integrity_check_and_by_the_audit_profile_of_the_checker():
     audit = start_audit(recipe(), AUD)
     add_step(audit, "T1:A", {"action": "polars_drop", "columns": ["v"]}, "why")
-    audit.recipe["data_schemas"]["A"]["tier1"][AUDIT_STEPS][0]["columns"] = ["sample_id"]
+    audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0]["columns"] = ["sample_id"]
     errors = integrity_errors(audit.recipe, recipe())
     assert any(f"audit_{AUD}_1" in e and "Cannot drop the column 'sample_id' at T1:A" in e for e in errors), errors
-    found = [p for p in check(audit.recipe, "audit") if p.code == "AU04"]
-    assert [p.path for p in found] == ["data_schemas.A.tier1.audit_steps[1].columns"] and "is read as a join key by" in found[0].message
+    assert "J10" in codes(check(audit.recipe, "audit")), "AU04 is gone (D-1280): the checker reads the step like any step, and the join of a dropped key is refused by its own rule J10"
     # the same hand-made step at a place after the join is no problem: by place
     ok = start_audit(recipe(), AUD)
     add_step(ok, "T1:J", {"action": "polars_drop", "columns": ["v"]}, "why")
-    ok.recipe["joins"]["J"]["tier1"][AUDIT_STEPS][0]["columns"] = ["sample_id"]
+    audit_steps_of(ok.recipe["joins"]["J"], "tier1")[0]["columns"] = ["sample_id"]
     assert [e for e in integrity_errors(ok.recipe, recipe()) if "Cannot drop" in e] == []
-    assert [p for p in check(ok.recipe, "audit") if p.code == "AU04"] == []
+    assert [p for p in check(ok.recipe, "audit") if "join key" in p.message] == []
 
 
 def test_the_sentence_is_one_text_for_the_copy_the_integrity_check_and_the_checker():

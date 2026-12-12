@@ -335,31 +335,58 @@ def test_build_profile_accepts_placeholders_that_run_refuses():
     assert check(raw, "build").problems == []
 
 
-AUDIT_CODES = ("ST08", "AU01", "AU02", "AU03")
-AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "audit_comment": "why"}
+AUDIT_CODES = ("ST08", "ST03")
+AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "comment": "why"}
 
 
 def audit_codes(raw, profile):
     return [code for code in check(raw, profile).codes() if code in AUDIT_CODES]
 
 
-def test_an_audit_step_id_is_accepted_only_in_the_audit_list_of_the_audit_profile_and_must_be_well_formed():
-    """D-0332: the audit id and the reason live in `audit_steps`; in the author's `steps` an id is refused in every profile, the audit profile included."""
-    raw = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP)]))
+def with_audit_step(raw, *steps):
+    raw["data_schemas"]["A"]["tier1"]["steps"].extend(dict(step) for step in steps)
+    return raw
+
+
+def test_an_audit_id_is_accepted_only_in_an_audit_recipe_and_every_other_id_is_refused():
+    """D-1280: an audit step is a plain step with an audit id in the steps of its tier. The audit profile, or a recipe that names its original in `info.audit_of`, may hold
+    one; in any other recipe it is refused; an id that is not of the audit form is refused everywhere."""
+    raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP))
     assert audit_codes(raw, "audit") == []
     for profile in ("run", "build", "gallery"):
-        assert audit_codes(raw, profile) == ["AU01"], profile
-    raw["data_schemas"]["A"]["tier1"]["audit_steps"][0]["id"] = "audit_zz"
-    assert audit_codes(raw, "audit") == ["AU03"]
-    among_authors = mutated(lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append(
-        {"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}))
+        assert audit_codes(raw, profile) == ["ST08"], profile
+    named = mutated(lambda r: (with_audit_step(r, AUDIT_STEP), r["info"].update(audit_of="the_original")))
+    for profile in ("run", "build"):
+        assert audit_codes(named, profile) == [], profile
+    ill_formed = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "audit_zz"}))
+    other = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"}))
     for profile in ("run", "build", "audit"):
-        assert "ST08" in audit_codes(among_authors, profile), profile
+        assert audit_codes(ill_formed, profile) == ["ST08"], profile
+        assert audit_codes(other, profile) == ["ST08"], profile
+
+
+def test_the_refusal_of_a_step_id_says_who_writes_it_and_where_it_is():
+    problems = [p for p in check(mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"})), "audit").problems if p.code == "ST08"]
+    assert len(problems) == 1 and problems[0].path == "data_schemas.A.tier1.steps[1].id" and "the app writes it" in problems[0].message
 
 
 def test_the_same_audit_id_twice_is_refused():
-    raw = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP), dict(AUDIT_STEP)]))
-    assert audit_codes(raw, "audit") == ["AU03"]
+    raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP, AUDIT_STEP))
+    problems = [p for p in check(raw, "audit").problems if p.code == "ST08"]
+    assert len(problems) == 1 and "used twice" in problems[0].message and problems[0].path.endswith("steps[2].id")
+
+
+def test_the_removed_two_list_form_is_refused_with_the_new_form_named():
+    """D-1280: `audit_steps` in a tier and `audit_comment` on a step are not read, never skipped: a plain line says how to write them now."""
+    listed = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP)]))
+    for profile in ("run", "build", "audit", "gallery"):
+        found = [p for p in check(listed, profile).problems if "audit_steps" in p.message or p.path.endswith("audit_steps")]
+        assert found, profile
+        assert "plain step" in " ".join(p.message + p.fix for p in found) or "steps of its tier" in " ".join(p.message + p.fix for p in found), profile
+    registered = {"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep", "audit_comment": "why"}
+    old_reason = mutated(lambda r: with_audit_step(r, registered))
+    found = [p for p in check(old_reason, "audit").problems if p.code == "ST03" and p.path.endswith("audit_comment")]
+    assert found and "comment" in found[0].fix + found[0].message
 
 
 def test_a_step_may_carry_a_comment():
