@@ -414,7 +414,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 The log exists for every session (D-0673, D-0679, D-0683, D-0894; built 2026-12-01). It records each step added and removed, with the place, the reason, "user verified" with who and when, and all the ids of removed rows (D-0688, D-0689). A tried step has no record (D-0783). HOME shows:
 
 - the initials box, typed once per session, used by "Confirm and add" and the log (D-0677);
-- the log's size warning, when a record or the file passes a limit; it cuts and blocks nothing. Its limits, words and place are open (D-0689);
+- the log's size warning, when a record or the file passes a limit; it cuts and blocks nothing. Its limits, words and place are open (D-0689). Built with PROVISIONAL limits: a notice above 1 MB for one record and 10 MB for the file, a strong warning above 10 MB and 50 MB (`app/modules/audit_log.py:57-58`), as proposed in `studies/scratch_records_2026-11/panel/audit_log/DESIGN_FOR_THE_OWNER.md` lines 136-150;
 - the delete confirmation of a session, which says the log goes with it (D-0683).
 
 The file, its records and its copy in every export: `session_register.md` section 12 and `export_specification.md` section 8. Times are local with the UTC offset (D-0928).
@@ -541,7 +541,7 @@ No code compares app feature names; only flags gate (ADR-053). The panels of HOM
 | Shared with BLUEPRINT | `app/shared/` (the build, the gate, the file check, notices) |
 | The lineage | `libs/utils/src/utils/lineage_data.py`, `lineage_layout.py`; `app/src/www/lineage_view.js` |
 
-The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` sections 2 and 6.
+The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` sections 2 and 6. The UML model of HOME is in `docs/UML/app.mdj` (the diagrams `UI-HOME-*`, `HOME-*` and `DM-KEYS-HOME-AUDIT`; catalogue: `uml_model_plan.md`); a change to the screen is checked against it (`workspace_standard.md`, UML and ADR sync).
 
 ## 25. Deferred and later
 
@@ -570,6 +570,8 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 |---|---|
 | D-0026: attrition per step and a count in the figure caption | For each audit step, how many rows (entities) it removes, and the figure caption gives the count drawn. Not built: no `attrition` or caption count in `app/` or `libs/` (text search) |
 | D-0023: the affected plot is the one whose Result data (T3) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
+| ADR-099 (agreed 2026-11-11, `home_preview_filters.md` section 2): the Filters panel header names what it acts on, for example "Filters: T1 table of <name>" | Not built: no such header in `app/handlers/` (text search). The data badge says "N preview filter(s) on, not saved; they change this table only, never a plot" (`app/modules/view_badge.py:147`) |
+| D-0027: a read-only pop-up per node, in its own window, made by a pure function | The text area of "Path of the data" gives the node's facts (section 9); a pop-up in its own window is not built |
 | D-0199, D-0200: the node the user picks expresses the intent | A sample removed early in the lineage is removed everywhere after it; a year hidden only from one figure is a step at that plot's Result data (T3), and the report says so. The sentence goes into the user help with examples (D-0200); the help text is not written |
 
 ## Open for Eve
