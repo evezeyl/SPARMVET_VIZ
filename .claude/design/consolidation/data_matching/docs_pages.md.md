@@ -1,6 +1,6 @@
 # Checklist: `docs/` pages on the TEST_LAB id tools and encodings
 
-**Complete for its matching part: yes.** Method: grep of reconciliation, encoding and UTF terms in `docs/appendix/test_lab_rationale.qmd` (51 lines), `docs/workflows/test_lab_sdk.qmd` (65), `docs/workflows/developer_workflow.qmd`, `docs/reference/debugging_pipelines.qmd`, `docs/reference/developer_how_to.qmd`, `docs/workflows/ingestion.qmd`; each hit read. The pages stay (user documentation, not design).
+**Complete for its matching part: yes; rows that go to the TEST_LAB document stay OPEN until it exists (D-1258).** Method: grep of reconciliation, encoding and UTF terms in `docs/appendix/test_lab_rationale.qmd` (51 lines), `docs/workflows/test_lab_sdk.qmd` (65), `docs/workflows/developer_workflow.qmd`, `docs/reference/debugging_pipelines.qmd`, `docs/reference/developer_how_to.qmd`, `docs/workflows/ingestion.qmd`; each hit read. The pages stay (user documentation, not design).
 
 | Page | Line(s) | Element | Disposition |
 |---|---|---|---|

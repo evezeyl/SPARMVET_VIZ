@@ -1,6 +1,6 @@
 # Checklist: panel and review files of `studies/testlab_2026-12/` (matching parts)
 
-**Complete for its matching part: yes.** Method: each file read by heading (line counts: architect 58, scientist 37, user 23, review_sonnet 38, round2/architect 52, round2/review_sonnet 61, round2/scientist 65, round2/user 55, round3/review_sonnet 33, round4/review_sonnet 42). All stay as study evidence. Their recommendations were taken or replaced by the decisions named.
+**Complete for its matching part: yes; rows that go to the TEST_LAB document stay OPEN until it exists (D-1258).** Method: each file read by heading (line counts: architect 58, scientist 37, user 23, review_sonnet 38, round2/architect 52, round2/review_sonnet 61, round2/scientist 65, round2/user 55, round3/review_sonnet 33, round4/review_sonnet 42). All stay as study evidence. Their recommendations were taken or replaced by the decisions named.
 
 | File | Matching element | Disposition |
 |---|---|---|

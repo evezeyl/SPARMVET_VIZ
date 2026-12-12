@@ -1,6 +1,6 @@
 # Checklist: `studies/testlab_2026-12/00_scout_decided_state.md` and `01_function_inventory.md`
 
-**Complete for its matching part: yes.** Method: both files (236 and 203 lines) read by heading. Both stay as study evidence; the rest of both is the TEST_LAB document's.
+**Complete for its matching part: yes; rows that go to the TEST_LAB document stay OPEN until it exists (D-1258).** Method: both files (236 and 203 lines) read by heading. Both stay as study evidence; the rest of both is the TEST_LAB document's.
 
 | File | Line(s) | Element | Disposition |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Checklist: `.claude/design/developer_workflow.md` and `.claude/design/current_limits.md` (matching parts)
 
-**Complete for its matching part: yes.** Method: the matching lines of both found and read. Both pages stay (`current_limits.md` is its own page; `developer_workflow.md` is the TEST_LAB document's source).
+**Complete for its matching part: yes; rows that go to the TEST_LAB document stay OPEN until it exists (D-1258).** Method: the matching lines of both found and read. Both pages stay (`current_limits.md` is its own page; `developer_workflow.md` is the TEST_LAB document's source).
 
 | File | Line(s) | Element | Disposition |
 |---|---|---|---|

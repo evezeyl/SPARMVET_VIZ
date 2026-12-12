@@ -23,7 +23,7 @@ The app reads files written by pipelines and by people. Two ids that a person re
 | Rule | Source |
 |---|---|
 | HOME expects clean data. It never changes an id and never cleans data. It warns and refuses a FILE that cannot be read | D-0593 to D-0597, D-0946, D-0951, D-0996, D-1178 |
-| The only trimming in HOME is the recipe's own `strip`; the user's own typed filter values are trimmed (see 4) | D-0996, D-0952, D-0626 |
+| The only trimming in HOME is the recipe's own `strip`; the user's own typed filter values are trimmed (see 4) | D-0996, D-0946, D-0626 |
 | TEST_LAB holds the full checks and writes corrected COPIES of files. The user's own files are never overwritten | D-0596, D-1161, D-1162, D-1175, D-1179 |
 | Ids that look alike are never merged by the app. The user decides each group; "keep separate" is a decision | D-1161, D-1179, D-1239 |
 | A strong kind is a probable same id ("same"); a weak kind is "possible, check" and carries its risk in words | D-1161, D-1254 |
@@ -45,11 +45,30 @@ One function does the grouping, `utils.value_variants` (`libs/utils/src/utils/va
 
 How it works, as built (`value_variants.py`): strongest kind first (`:42` `RULES_VERSION = 3`); capitals are compared after NFC normalisation with `lower()`, not `casefold` (D-1201); NFKC is never used; a group is never merged; `variant_groups`, `cleaned`, `spelled` and `group_sentence` are the public pieces; each weak kind has a risk sentence ("check before you choose") (D-1254); `STRIP_SET` is the 25 code points that Polars `str.strip_chars()` removes, so that "what HOME's strip removes" and "what TEST_LAB trims" are one definition.
 
-HOME's share is `HOME_KINDS = (INVISIBLE_OR_FORM, CAPITALS)` (`value_variants.py:53`; D-1178): HOME warns of the strong kinds only. TEST_LAB shows every kind. The version number `RULES_VERSION` is written into what TEST_LAB records so that a change of rules is visible (D-1161).
+Public pieces, as the round 4 design writes them (6.1; the form is PROVISIONAL, the module is built): `Member(value, places)` with `places` the (file or table, line) pairs; `Group(id, kind, strength, members)` with `id` a hash of the kind and the member values, stable across runs; `variant_groups(where, kinds=KINDS)` returns sorted groups, the order of the input changes nothing, nothing is merged; `spelled(value)` writes `S010<U+200B>`, `S1<NBSP>`, `A<U+030A>7`; `group_sentence(group, what)` is the one text HOME and TEST_LAB both use ("Only capitals differ: ..."); `cleaned(value)` is the suggested form. The key of the strongest kind is: the one-letter Unicode form (NFC), format characters (Unicode category Cf) and control characters (U+0000 to U+001F except tab, line feed and carriage return; U+007F to U+009F) removed, Unicode spaces as a plain space, the ends trimmed with the strip set. NFKC is never used, because it changes `²` to `2` and full-width digits. The module is standard library only (no Polars, no file). The design page still shows `RULES_VERSION = 1`; the code has 3 (the design is stale).
+
+The kinds with examples (round 4 design 5.2; PROVISIONAL examples):
+
+| Kind | Example |
+|---|---|
+| invisible or Unicode form | `S010<U+200B>` / `S010`; `A<U+030A>7` / `Å7` |
+| capitals | `S010` / `s010`; `Ø` and `ø`, `Æ` and `æ` are grouped by `lower()`; `ß`/`ss` and `ﬁ`/`fi` are not capitals (D-1201) |
+| dash look-alike | `S–009` / `S-009` |
+| separator kind | `S_009` / `S-009` / `S.009` |
+| separator missing | `S-009` / `S009`; also joins `S1-2` and `S12` |
+| leading zeros | `S001` / `S01` / `S1`; also joins different samples when both exist |
+| one id inside another (`AFFIX`) | `S001` / `S001_R1`; PROVISIONAL, pipelines add suffixes |
+| similar spelling | `S011` / `S001`; a guess, TEST_LAB only (section 3.4) |
+
+Which values are compared (design 5.2, PROVISIONAL): the id columns of all files form one set (a group may span the metadata and a data table, each member with its files and lines); every other column is grouped within its own column of its own file, so a choice for `NO` in `country` never reaches `NO` in another column.
+
+HOME's share is `HOME_KINDS = (INVISIBLE_OR_FORM, CAPITALS)` (`value_variants.py:58`; D-1178): HOME warns of the strong kinds only. TEST_LAB shows every kind. The version number `RULES_VERSION` is written into what TEST_LAB records so that a change of rules is visible (D-1161).
 
 ### 2.1 HOME's warning
 
-Decided: HOME warns, in the id warning of `spaces/HOME.md` section 19, with ONE line per kind of detection (D-1205). It points to TEST_LAB only where the deployment offers it; otherwise it says to correct the ids at the source. HOME warns and never changes (D-1178, D-0996). A warning blocks nothing (D-0581).
+Decided: HOME expects clean pipeline data, warns on capitals and invisible look-alikes, recommends TEST_LAB and never changes an id (D-1178, D-0996). The warning shows ONE line per kind of detection, even when one group holds the other, because one kind may mean the values are the same while the other does not (D-1205). A warning blocks nothing (D-0581).
+
+How it is to be built (round 4 design 6.2; PROVISIONAL, an agent design, not a ledger line): `build_report` groups the ids each participating table holds as read (after the recipe's strip) with `variant_groups(..., HOME_KINDS)` over all participating tables; `IdReport` gains `lookalikes`; `report_lines` adds one line per group with `group_sentence` and the sentence that HOME never changes an id; `as_dict` adds `lookalike_ids` only when a group exists, so the id log of a recipe without look-alikes does not change. Within one table it also catches what the repeat check misses (`S1` and `S1<U+200B>` in the metadata are two ids, not a repeat). The pointer to TEST_LAB is added by HOME's app layer (`app/modules/id_warning.py`) only where the deployment offers TEST_LAB ("Test Lab's set check lists these and writes corrected copies"); without it the line says "Correct them at the source" (utils does not know the flags). The tables and their keys are not changed by the warning (a test compares the frame hashes with and without). Measured on the 4 shipped recipes with example data: 0 groups of the two strong kinds. The part of this paragraph in PROVISIONAL is the design's; the decisions are D-1178 and D-1205.
 
 Built differs: NOT built. HOME's id check (`libs/utils/src/utils/id_completion.py`) does not import `value_variants` and groups no look-alikes. The task is ID-LOOKALIKE-WARN-1 (`.claude/tasks/tasks.md:119`; slice TL2). `current_limits.md` row 22 says it plainly: HOME neither warns nor refuses on look-alikes. HOME's repeated-id check of the metadata (D-0775, D-0828) sees only equal strings.
 
@@ -63,17 +82,75 @@ Built on `dev` (modules `libs/test_lab/src/test_lab/{cleaning,assistant,reading,
 | Dummy data | The same id set in every file of a dummy set | D-1159 |
 | Join key | Data-agnostic: no name such as `sample_id` is assumed | D-1181 |
 | Inside-value kinds | Kinds inside a value (invisible, odd spaces, forms) are ticked by default; the user can untick | D-1186, D-1192 |
-| Similar spellings | Found with `difflib` at a ratio of 0.75 (`SIMILAR_THRESHOLD`), capped at 2,000,000 comparisons (`SIMILAR_CAP`); always listed, never merged | D-1187, D-1193 |
+| Similar spellings | Kept (D-1187); always listed as items to answer, never merged (D-1193). The measure is the design's and the code's (PROVISIONAL, section 3.4) | D-1187, D-1193 |
 | Trim | Every cell end is trimmed | D-1176 |
 | Corrected copy | Written only when every group is decided; "keep separate" counts as a decision | D-1179 |
-| Id change table | Every change is listed in a table; replay asks first, a revert is possible, one run of a replay is expected | D-1180 |
-| Type suggestion | Leading zeros are met with a text suggesting the string type | D-1188 |
+| Id change table, revert and replay | Every id change is listed in a table that gives back the ids before (the rematch). Earlier choices are NOT reused automatically: the user is asked whether to reuse them. A decision can be reverted if it was a mistake. The user is expected to fix every item in one run | D-1179, D-1180 |
 | Weak kinds | "possible, check", with the risk sentence | D-1254 |
-| Batch stacking | Look-alikes are listed, never merged; weak ones "possible, check"; the check after stacking is optional (order E) | D-1239, D-1247 replaced in part by D-1254, D-1228 |
+| Batch stacking | Look-alikes are listed, never merged; weak ones "possible, check"; the check after stacking is optional (order E) | D-1239, D-1254 (D-1254 replaces D-1247 in part, already in the ledger), D-1228 |
 | Anonymiser | Keyed hash of an id; personal columns can be merged | D-1194, D-1202 |
 | Excel items | Shown-against-stored values, dates written YYYY-MM-DD, headers shown at the trim, `.xls` converted, example-data file on request | D-1189, D-1195 |
 
-Id fixes are made in file COPIES and never as recipe steps. A tier-1 rename would leave the sample twice, because the completion of the ids runs before tier 1 (round 4 design, F1; D-1175 reconsiders the part of ADR-084 section 6 that baked id steps into tier 1).
+The type suggestion for leading zeros moves with the scaffolder to BLUEPRINT (D-1188, D-1163; section 3.6). Id fixes are made in file COPIES and never as recipe steps. A tier-1 rename would leave the sample twice, because the completion of the ids runs before tier 1 (round 4 design, F1; D-1175 reconsiders the part of ADR-084 section 6 that baked id steps into tier 1).
+
+### 3.1 What the tool does by itself and what it asks (round 4 design 5.1; ledger lines as named)
+
+The matching-relevant part of the table. The screens and the order of steps are the TEST_LAB document's.
+
+| What | Automatic or decided | Source |
+|---|---|---|
+| Decode with the named encoding; write UTF-8, LF, no byte-order mark | automatic once the user names the encoding | D-1164 |
+| A byte-order mark at the start of a file | removed, counted | D-0707 |
+| Windows (CRLF) and old Mac (CR) line ends between rows | changed to LF, counted | D-0707, D-1161 |
+| Spaces at the start and end of every cell: the 25 characters HOME's strip removes | removed, each cell in the change table | D-1176 (refines D-0707, which trimmed "where the recipe maker asks") |
+| Plain spaces inside a value | never changed | D-1176 |
+| Unusual spaces and invisible characters inside a value (section 3.2) | offered ticked, one click accepts all, each kind can be unticked, every change recorded; nothing inside a value changes before the click | D-1186, D-1192 (D-1186 reconsiders the automatic conversion of D-0707) |
+| Another Unicode form (`Å` as one letter or as `A` plus an accent mark) | an item | D-1177 |
+| Capitals, dash look-alikes, separator kind, separator missing, leading zeros, one id inside another | items | D-1160 |
+| Similar spellings (3.4) | suggestions, always listed as items, never applied without the user | D-1187, D-1193 |
+| A line break inside a cell | an item (suggestion: a space) | D-1160 |
+| A repeated id in the metadata | an item (keep one row, or keep all and HOME refuses) | D-1160, D-0775 |
+| A header the trim or a fix would change | shown at the trim step header by header, "keep as in the file" possible; a header that differs from the chosen recipe's `original_name` is an item; a header is never changed in case or spelling | D-1189 (a) |
+| Text decoded twice (`TromsÃ¸`) | an item per column (suggestion `Tromsø`) | D-1160 |
+| Decimal comma in a column; Excel shown against stored, damage, `.xls` whole numbers | items per column (never automatic) | D-1160, D-1189 (c), D-1195 |
+| A row whose every cell is empty after the trim | removed, its line listed | D-0707 |
+| Repeats in a data table, missing-value words found, distinct values of a column with few values, ids missing from a file in both directions, counts per file | information only | D-1160 |
+
+D-0707 as a whole: the preparation of the data cleans and REPORTS counts (encoding to UTF-8, BOM removed, CRLF and CR to LF, empty lines dropped). Two of its parts are reconsidered: the automatic conversion of non-breaking and odd spaces (D-1186) and "trimmed where the recipe maker asks" (D-1176).
+
+### 3.2 Characters inside a value (round 4 design 5.8; the list of kinds is PROVISIONAL, D-1186, D-1192)
+
+Found after the trim, in every cell and header. Each kind found is listed with its count and ticked; the fix of a ticked kind applies to every cell holding it when the user clicks "Accept the ticked fixes"; an unticked kind is kept as written and recorded so.
+
+| Kind | Characters | Fix when ticked |
+|---|---|---|
+| no-break spaces | U+00A0, U+202F, U+2007 | a plain space |
+| other Unicode spaces | U+2000 to U+200A, U+205F, U+3000 | a plain space |
+| zero-width spaces and joiners used as spaces | U+200B, U+2060, U+FEFF inside a value | removed |
+| soft hyphens | U+00AD | removed |
+| direction marks | U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069 | removed |
+| other invisible format characters | the rest of category Cf, named one by one | removed; NOT ticked when the value also holds letters of a script that uses them (U+200C, U+200D join letters in some scripts and emoji) |
+| control characters | U+0000 to U+001F except tab, line feed, carriage return; U+007F to U+009F | removed |
+
+Inner plain spaces are never collapsed (D-1176). A line break inside a quoted cell is an item (3.1), not here. The Unicode form (NFD) is an item (D-1177), not here.
+
+### 3.3 Decisions, the copy and the record (tool behaviour in short; the full screen belongs to the TEST_LAB document)
+
+The decisions are: use a value for all members, keep separate or "not the same", type a value for a member, use the one-letter form or a space for a line break, accept the ticked fixes, keep line N only (repeated metadata id), per column (decimal comma, shown or stored, text decoded twice, `.xls` whole numbers), leave as written. Each is an entry of the decision log (what, the exact member values, files and lines, time); an Undo adds an entry and reopens the item. The corrected copy is written only when every item is decided, items of fields included (D-1179, D-1189 (e)). What is written: the corrected copies, `changes.tsv` (every changed cell and removed row), `id_changes.tsv` (one row per changed id per file; a join on the new id gives back the old one, D-1179), `decisions.yaml` (first line says it is NOT a data analysis recipe; the tool and rules versions, the Unicode version, each input with its SHA-256, encoding, separator, id column; the decision log), `report.txt`, and `<recipe id>.data.yaml` only on request (D-1189 (f)). The forms are PROVISIONAL. The user's originals are never written. Replay: a given record is matched file by file by SHA-256; a decision is reused only when asked (D-1180), and only where every value it names is still there and the group has no new member; the record says which rules and Unicode version made it.
+
+### 3.4 Similar spellings (D-1187 kept; always listed D-1193; the form is the design's, PROVISIONAL)
+
+Compared: only ids missing from at least one file of the set, against the ids of the other files. Measure: `difflib.SequenceMatcher(...).ratio()` of the strict-kind keys at 0.75 and above (`libs/test_lab/src/test_lab/cleaning.py:88` `SIMILAR_THRESHOLD`; the cap `SIMILAR_CAP` of 2,000,000 candidate pairs is code, line 89); the same ratio is also taken on a token-sorted key (split on whitespace, sort, join), the best of the two counts, so that `S 009` and `009 S` (0.60 by `difflib` alone, 1.0 sorted) are found; this keeps what the old `rapidfuzz` `token_set_ratio` gave. The ratio is shown as "a guess". Each pair is a suggestion with "Use <value> for <value>" and "Not the same", never preselected, never in bulk; a pair decided "Not the same" is not offered again in a replay with the same files. The sentence "They differ by one character; they may be two different samples" is shown for the `S011`/`S001` case.
+
+### 3.5 The id column and the join key (D-1181)
+
+Data agnostic: no column name is assumed in TEST_LAB. The id column of each file is named by the user or proposed from the chosen recipe's `is_entity_id` columns (their `original_name`, which belongs to `recipe_format_spec.md`). Without a recipe the screen may say which columns share the most values (information, PROVISIONAL). A decimal-comma conversion is offered only when the non-missing values of the column all have the form `digits,digits`; `1.024` is listed and never converted. The join key of a new recipe is BLUEPRINT's question.
+
+### 3.6 What goes to HOME and to BLUEPRINT (round 4 design 11; files only)
+
+The corrected copies are uploaded in HOME's Data Import, which checks them again (D-1162). On request TEST_LAB writes the example-data file `<recipe id>.data.yaml` (D-1189 (f), D-1022). "New recipe from data files" is BLUEPRINT's (D-1163): it asks the id column and the join key (D-1181) and proposes the types. The Claude helper is gated on or off, off by default, and for now only in BLUEPRINT, never in TEST_LAB (D-1189 (g)).
+
+The type rule (D-1188; it is BLUEPRINT's, the exact rule PROVISIONAL): `utils.field_suggest` reads every row of the column as text; a column whose values keep leading zeros (and similar cases) is suggested as a text type, and the recipe maker may change it. In the design the rule is: a value like `^[+-]?0[0-9]`, a value starting with `+`, or a run of more than 15 digits makes the column `String`; then `Int64`, `Float64`, `Boolean`, `Date` by their patterns; otherwise `String`; no column is marked as id by its name.
 
 Built differs: TL2 (HOME's warning), TL7 (`test_lab.dummy`), TL9 (the converter `app/testlab/`) and TL10 (retirements) are not built. The Data Import hint "Test Lab converts it to UTF-8" is shown when `test_lab_enabled` is on (`app/shared/file_check.py:47` `TEST_LAB_WAY_OUT`), but the converter does not exist yet, so the hint is untrue until TL9 (task TL9-HINT-TRUE). The release feature file keeps TEST_LAB off.
 
@@ -81,14 +158,14 @@ Built differs: TL2 (HOME's warning), TL7 (`test_lab.dummy`), TL9 (the converter 
 
 | Where | What happens | Source |
 |---|---|---|
-| A recipe field with `strip: true` | The reader removes the spaces at both ends: the 25 code points of Polars `strip_chars()` (`libs/ingestion/src/ingestion/declared.py:117`). Nothing else is removed. A non-breaking space INSIDE a value stays | D-0952, D-0996; `current_limits.md` row 17 |
+| A recipe field with `strip: true` | The reader removes the spaces at both ends: the 25 code points of Polars `strip_chars()` (`libs/ingestion/src/ingestion/declared.py:117`). Nothing else is removed. A non-breaking space INSIDE a value stays | D-0996, D-0946; `current_limits.md` row 17 |
 | What the user types in a filter | Leading and trailing spaces are removed before the value is stored or compared (`app/modules/t3_audit_engine.py:380` `trim_typed`); a value picked from the list is never trimmed | D-0626 |
 | TEST_LAB | Trims every cell end, in the corrected copy only | D-1176 |
 | HOME on an id | Never changes it. A space the recipe does not strip stays in the id | D-0996, D-1178 |
 
 ## 5. Characters inside a value
 
-TEST_LAB lists the unusual characters inside values (zero-width characters, a byte-order mark, a non-breaking or other odd space, a decomposed accent) with their Unicode names, in the change table (round 4 design 5.8; D-1186, D-1192). The kinds are ticked by default; the user decides. HOME does not remove them: the recipe's `strip` does not see inside a value (`current_limits.md` rows 17 and 22).
+The kinds, the characters and the fixes are in 3.2. HOME does not remove any of them: the recipe's `strip` does not see inside a value (`current_limits.md` rows 17 and 22).
 
 ## 6. Text encodings
 
@@ -100,6 +177,25 @@ TEST_LAB lists the unusual characters inside values (zero-width characters, a by
 | One detector | `utils.text_encoding` (`libs/utils/src/utils/text_encoding.py`: `detect`, `decode_failure`, `line_reading`, `preview`, `propose`). HOME's ingestion calls it (`libs/ingestion/src/ingestion/ingestor.py:132` `check_text_encoding`, raising `NotUtf8Error`); TEST_LAB calls it through `libs/test_lab/src/test_lab/reading.py` | D-1162, D-1190 |
 | TEST_LAB | Detection only PROPOSES; the user names the encoding; the output is UTF-8 | D-1164 |
 | Mac Roman | Not supported; a known limit | D-1199 |
+
+How the detector and the proposal work (round 4 design 4.2; the extensions are PROVISIONAL, standard library only): a byte-order mark names UTF-8, UTF-16 or UTF-32; else the whole file is tried as UTF-8; if that fails, the first byte that does not decode is named with its line, and the lines holding bytes above 7F are shown as they read in Windows-1252 (the usual Windows export) so the user sees the letters. UTF-16 without a mark, with an ASCII header, is found by the zero-byte rule; the TEST_LAB proposal must use the same rule, else it falls to Windows-1252 and gives `Ã¥`-style garbage. The decode is strict: a byte that does not decode in the named encoding stops the read of that file with its line and byte; nothing is replaced by a substitute character. A file that mixes two encodings cannot be read with one name: it is refused with the first bad byte ("correct it at the source"). A test (detector agreement) checks that HOME's refusal and TEST_LAB's proposal name the same encoding family on every fixture.
+
+What the conversions do to symbols (UNICODE-NORDIC-STUDY, run 2026-12-10, `dev` at 237816f9; verified by run unless "reasoned"):
+
+| Format | HOME says | What happens |
+|---|---|---|
+| UTF-8, with or without a byte-order mark | accepted | all symbols survive, NFC and NFD kept as written; the mark is stripped by Polars and the header is clean |
+| UTF-16 LE or BE with a mark; UTF-16 LE without a mark (ASCII header) | "looks like UTF-16" | all survive if the converter uses the right UTF-16 variant (zero-byte rule) |
+| Windows-1252 | "Windows-1252 or Latin-1" | `æøå ÆØÅ éüß µ°±`, dashes, curly quotes, no-break space survive; Greek letters and any combining mark have no form in it and are already lost at the source (`?`) |
+| Latin-1 | same text as Windows-1252 | the two differ only at bytes 80 to 9F (32 bytes); a file with none is the same in both; Latin-1 has no dashes or curly quotes |
+| Windows-1252 with byte 81, 8D, 8F, 90 or 9D | refused | undefined in Windows-1252; strict decode stops with line and byte; the user names Latin-1 |
+| Mac Roman | read as Windows-1252 | silently wrong (`æøå` becomes `¾¿Å`), because every byte is valid; the detector cannot see it (D-1199) |
+| `.xlsx`, `.xls` | not text | all symbols incl. NFD and Greek survive through openpyxl and calamine (`fastexcel`); `xlrd` is not installed and not needed |
+| Excel save formats | reasoned only: "CSV" and "Text (tab delimited)" are Windows-1252 (Mac: Mac Roman); "CSV UTF-8" is UTF-8 with a mark; "Unicode Text" is UTF-16 LE with a mark | not tested with real Excel bytes (96 97 91 92 93 94) |
+
+No conversion normalises Unicode: NFD `Å` stays NFD through UTF-8, UTF-16 and `.xlsx`, so `Å7` in both forms stays two ids after conversion (D-1177; the set check lists them as look-alikes). Only Windows-1252 and Latin-1 cannot carry NFD. `charset_normalizer` is in the venv but is not a usable detector (returns `None` or the wrong family on the fixtures); do not add it, keep the standard-library detector. The five limits proposed for `current_limits.md` by the study (Mac Roman, Windows-1252 against Latin-1, characters lost at the source, byte 81 and its kin refused, NFD against NFC) are not applied on `dev`; they wait for the merge of `task/id-encoding-fixes` and `task/nordic-chars`. The nine test cases of the study (conversion part: per format a file with `Å1 Tromsø`, `Ø2 Bodø`, `Æ3 Ålesund`; detector against HOME's `check_text_encoding`; dashes and quotes; byte 0x81; Mac Roman; NFD through UTF-8, UTF-16 and `.xlsx`; Greek letters; the writer never writes a substitute character; BOM header clean; detector agreement) are the fixtures of the conversion part of NORWEGIAN-CHARS-TEST-1; that part waits for TL9.
+
+Input formats of the tool (round 4 design 4.1, 4.3, 4.4; the TEST_LAB document holds the screens): text `.tsv`, `.txt`, `.csv` with the separator named, a quote opening a quoted cell as HOME's reader reads it (`csv.reader(..., quotechar='"')`); Excel `.xlsx` and `.xlsm` by openpyxl, one sheet per table, an empty sheet said and not stopping the others; `.xls` by `fastexcel` per sheet, converted and not refused (D-1189 (d)), an `.xls` that cannot be opened refused with its reason; Parquet is not an input of the conversion (HOME reads it as it is, D-0602). One cell rule for Excel (D-1189 (b), (c); PROVISIONAL): a whole number as digits, another number in its shortest form, a date as `YYYY-MM-DD`, text as written; a column where the shown and the stored value differ is an item; more than 15 significant digits is an item that cannot be repaired. Each row keeps the line of the file where it starts (a quoted line break makes a row span two lines); for Excel the line is the sheet row; every message, the change table and the id change table use these numbers, and a test compares TEST_LAB's cells with HOME's own read of the same TSV.
 
 Known limits of the detector, as built: Latin-1 and Windows-1252 differ only in the bytes 80 to 9F, so a text without them is read as Windows-1252; the bytes 81, 8D, 8F, 90 and 9D are refused in Windows-1252; UTF-16 without a mark and without ASCII is not recognised; an incomplete UTF-8 sequence at the end of the file is not seen by `detect`. A file with CR-only line endings is read as one line, without a message (`current_limits.md` row 15; Built differs from "no silent error").
 
@@ -123,11 +219,28 @@ Tests: `app/tests/test_file_check.py`. The refusal is of the FILE, never of the 
 | Piece | State | Source |
 |---|---|---|
 | `libs/utils/src/utils/id_patterns.py` (`detect_patterns`, `apply_pattern`, `suggest_regex`, `PatternSuggestion`) | Built. Imported only by `libs/id_reconciliation`; ADR-084 section 3 said BLUEPRINT's Join Designer would share it; no such importer exists | ADR-084; Built differs |
-| `libs/id_reconciliation` (`core.py`, `matcher.py`, `pattern_detector.py` shim, `recipe_steps.py`, `id_transformation.py`) | Still present and used by `app/handlers/test_lab_handlers.py` and `app/modules/test_lab_studio.py`. Decided to retire: three duplicate pieces go (D-1175); every function is kept with a named successor and the old modules are removed after the successors' tests pass (D-1187; task TL10) | D-1175, D-1187 |
-| `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` of `libs/test_lab` | Still present; retired the same way (TL10) | D-1187 |
+| `libs/id_reconciliation` (`core.py`, `matcher.py`, `pattern_detector.py` shim, `recipe_steps.py`, `id_transformation.py`) | Still present and used by `app/handlers/test_lab_handlers.py` and `app/modules/test_lab_studio.py`. Decided: three duplicate pieces retire (D-1175); every function is kept with a named successor inside TEST_LAB and the old modules are removed after the successors' tests pass (D-1187; task TL10) | D-1175, D-1187 |
+| `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` of `libs/test_lab` | Still present; decided to retire the same way (extractor and the dummy-data command line also D-1175) | D-1175, D-1187 |
+| `libs/utils/src/utils/id_patterns.py` | NOT covered by any ledger line. D-1187 speaks of the old modules; the design (2.4, 10.2) says "the pattern code of id_reconciliation" retires, but this file is a utils file that ADR-084 section 3 shares with BLUEPRINT. Open for Eve 4 | none |
 | The scaffolder | One scaffolder, in BLUEPRINT | D-1163 |
 | Scope of one run | ADR-084 section 5 says one key column per file and that composite keys and joins stay BLUEPRINT's. The pairwise matching is replaced by the set check (D-1147, D-1160). No ledger line confirms the single-key part (see Open for Eve) | ADR-084; D-1147, D-1160 |
 | Stateless toolbox | TEST_LAB keeps no state beyond a run; only named files the user saves persist | ADR-084 section 1 (kept) |
+
+Successors named by the design (round 4 design 10.1 to 10.3; PROVISIONAL forms; D-1175, D-1187). Nothing is dropped.
+
+| Function today | Successor | Old code removed when |
+|---|---|---|
+| exact match of two id lists (`exact_match`, `reconcile`, `match_pair`) | the set check of `test_lab.cleaning` over all files | TL5a green |
+| pattern suggestions (`suggest_patterns`, the `pattern_detector.py` shim) | the named kinds of `utils.value_variants` | TL5a green |
+| overlap summary (`precheck_compatibility`) | the counts line of the set check | TL9 in place |
+| many-to-many detection | a group lists all its members in every file; nothing is paired one to one | TL5a green |
+| the match table (`format_match_table`) | the items table and `report.txt` | TL5b green |
+| the step that changes all ids of a column (`generate_transformation`, `apply_recode_step`, `recipe_steps`, `IdTransformation`) | ids corrected in the copy; what changed is `id_changes.tsv`, why is `decisions.yaml` | TL5b green |
+| fuzzy matching (`fuzzy_match_batch`, `rapidfuzz`) | similar spellings (3.4): `difflib`, ids missing from a file only, a suggestion per pair, never preselected, never bulk | TL5a green |
+| Excel and CSV to TSV (`DataReformatter`) and the Excel extractor (`extractor.py`) | `test_lab.reading` and the one writer | TL5b and TL4 green |
+| the anonymiser's hash mode and `build_deanon_steps` | keyed hash, labelled pseudonymisation (D-1194); the file tool "Put the real ids back" | TL8 green |
+| the recipe-id check (`assets/scripts/check_recipe_ids.py`, D-0923) | `utils.recipe_ids` (moved; the script calls it; a recipe-format matter), in TEST_LAB the entry "Recipe ids" | TL12 green |
+| the library as a whole | removed with the above; ADR-084 section 2 superseded | TL10 |
 
 ## 9. Nordic letters (Norwegian, Swedish, Danish, Finnish names)
 
@@ -147,9 +260,9 @@ Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cu
 |---|---|---|---|
 | 1 | Table ids with Nordic letters: are table ids ASCII only, or is the marker made from a transliteration? | `FOR_EVE/QUESTIONS.md` question 161 (options a table ids ASCII, b ASCII marker from transliteration); no ledger line, task or answer decides (searched: ledger, tasks, handoffs, channel, QUESTIONS.md history) | Recommendation a |
 | 2 | The export bundle label: keep the ASCII cut, transliterate, or keep the letters? | Question 162 (a keep, b transliterate, c keep letters); the rule is only in `ui_implementation_contract.md` section 7.2 and the code; D-0296 and D-1177 do not decide it | Recommendation b |
-| 3 | ADR-084 section 5: one id column per file, composite keys stay BLUEPRINT's. Still decided? | ADR-084 text and ADR-082 Q5 only; D-1147 and D-1160 replace the pairwise matching with the set check but say nothing of keys | CONFIRM |
-| 4 | Fate of `utils.id_patterns`: ADR-084 section 3 shares it with BLUEPRINT's Join Designer (not built); round 4 design 2.4 and 10.2 retire "the pattern code of id_reconciliation" | D-1187 names successors for functions but no line names `id_patterns.py` | CONFIRM: keep as the shared primitive, or retire |
-| 5 | Does HOME's warning of "invisible look-alikes" (question 117, D-1178 option b) include a decomposed accent? | Question 117 names a zero-width space, a byte-order mark, a non-breaking space; the design (6.2) and task ID-LOOKALIKE-WARN-1 put NFD and NFC in `INVISIBLE_OR_FORM` | CONFIRM the agent reading |
+| 3 | (agent reading only) ADR-084 section 5: one id column per file, composite keys stay BLUEPRINT's. Still decided? | ADR-084 text and ADR-082 Q5 only; D-1147 and D-1160 replace the pairwise matching with the set check but say nothing of keys | CONFIRM |
+| 4 | (open, agent reading only) Fate of `utils.id_patterns`: ADR-084 section 3 shares it with BLUEPRINT's Join Designer (not built); round 4 design 2.4 and 10.2 retire "the pattern code of id_reconciliation" | D-1187 names successors for functions but no line names `id_patterns.py` | CONFIRM: keep as the shared primitive, or retire |
+| 5 | (agent reading only) Does HOME's warning of "invisible look-alikes" (question 117, D-1178 option b) include a decomposed accent? | Question 117 names a zero-width space, a byte-order mark, a non-breaking space; the design (6.2) and task ID-LOOKALIKE-WARN-1 put NFD and NFC in `INVISIBLE_OR_FORM` | CONFIRM the agent reading |
 
 MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger by reference to question 133, whose text is only in the git history of `FOR_EVE/QUESTIONS.md`; that is a note, not a missing decision.
 
@@ -159,7 +272,8 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 |---|---|---|
 | HOME's look-alike warning | D-1178, D-1205 | not built (`id_completion.py` does not use `value_variants`); task ID-LOOKALIKE-WARN-1 |
 | Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`, but no converter (TL9; task TL9-HINT-TRUE) |
-| Retired modules | D-1175, D-1187 | `libs/id_reconciliation`, `reformatter.py`, `extractor.py`, `aqua_synthesizer.py`, `utils.id_patterns` still present (TL10 not built); `libs/id_reconciliation` still in root `pyproject.toml:56` |
+| Retired modules | D-1175, D-1187 | `libs/id_reconciliation`, `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` still present (TL10 not built); `libs/id_reconciliation` still in root `pyproject.toml:56` |
+| `utils.id_patterns` | no ledger line retires or keeps it | still present, imported only by `libs/id_reconciliation` |
 | `rules_test_lab.md`, ADR-084, `spaces/TEST_LAB.md`, docs pages `test_lab_rationale.qmd`, `test_lab_sdk.qmd`, `developer_workflow.qmd`, `debugging_pipelines.qmd`, `developer_how_to.qmd` | pairwise engine, id steps baked into tier 1 | stale: replaced by D-1147, D-1160, D-1175, D-1187; record work (task TL-D) |
 | `utils.id_patterns` shared with BLUEPRINT | ADR-084 section 3, `rules_test_lab.md` 2c | no importer in `blueprint_arch` |
 | Own text reads as UTF-8 | task ENCODING-UTF8-READS | built on `task/nordic-chars`, not on `dev` |
@@ -167,7 +281,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 
 ## Proposed ledger marks (not made here)
 
-D-1177 "HOME warns" replaced in part by D-1190 (D-1190's relation already says it); D-0707 reconsidered in part by D-1186; D-1247 replaced in part by D-1254 (already marked); ADR-084 sections 2, 5 and 6 superseded in part by D-1147, D-1160, D-1175, D-1187 (record work).
+D-1177 "HOME warns" part replaced by D-1190 and D-0707 reconsidered in part by D-1176 and D-1186: both already stated in the relations of D-1190, D-1176 and D-1186. D-1247 is replaced in part by D-1254: already in the ledger. ADR-084: no "superseded" mark; the ADR log goes and its citations are repointed (D-1259): repoint ADR-084 to this page and to the ledger lines D-1147, D-1160, D-1175, D-1187 (sections 2 and 6), and for section 5 only its pairwise part (the single-key and composite-key part stays open, Open for Eve 3).
 
 ## Sources consolidated
 
