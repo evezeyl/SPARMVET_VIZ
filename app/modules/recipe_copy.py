@@ -323,6 +323,11 @@ def run_banner_words(run: RecipeRun) -> str:
             "An edit of the template file does not change this session's tables, plots or export.")
 
 
+def template_absent_words(recipe_id: str) -> str:
+    """The one plain line that says a session runs on its own copy because the deployment has no template of that id (D-1252; PROVISIONAL words)."""
+    return f"The template '{recipe_id}' itself is not in this deployment: this session runs on its own copy only."
+
+
 def run_record(run: RecipeRun | None, recipe_id: str, view_sha256: str) -> dict:
     """The record of which recipe the figures ran on, for the export (`effective_run.yaml` and the texts): always written."""
     if run is None:

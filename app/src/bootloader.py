@@ -873,10 +873,11 @@ class Bootloader:
         """True when the run (`SPARMVET_DATA_ANALYSIS_RECIPE`) or the deployment (`default_data_analysis_recipe`) names the recipe HOME opens."""
         return bool(os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or self.default_data_analysis_recipe)
 
-    def recipe_selector_choices(self, names) -> dict:
+    def recipe_selector_choices(self, names, copy_only=()) -> dict:
         """The choices of the recipe selector: the empty choice first, always (D-0765: the user can go back to it from any recipe and choose another),
-        then the recipes."""
-        return {"": NO_RECIPE_PROMPT, **{name: name for name in names}}
+        then the recipes. `copy_only` (D-1252): the recipes of this view that run only on a session's own copy (no template in this deployment); their label says so (PROVISIONAL words)."""
+        copy_only = set(copy_only)
+        return {"": NO_RECIPE_PROMPT, **{name: (f"{name} (session copy, no template here)" if name in copy_only else name) for name in names}}
 
     def named_recipe_failure(self) -> tuple[str, dict] | None:
         """(name, record of its rejection) when the run or the deployment names the recipe HOME opens and that recipe has a bug (D-0767), else None.

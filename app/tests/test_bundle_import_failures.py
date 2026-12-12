@@ -6,6 +6,7 @@ Part 2 (the Import control of the Export panel): the effect tells the user, in t
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_bundle_import_failures.py -q
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +16,8 @@ from app.handlers import export_handlers
 from app.modules import bundle_importer
 from app.modules.bundle_importer import BundleImportError, import_bundle
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.modules import session_register as sr
+from app.modules.recipe_copy import CopyOpener, TemplateUnreadable
 from app.modules.session_manager import SessionManager
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _tree
 
@@ -154,18 +157,40 @@ def test_an_import_that_fails_for_another_reason_says_so_too_and_claims_nothing(
     assert "Import failed" in panel.report() and "Imported as" not in panel.report()
 
 
-def test_restore_of_an_imported_session_whose_template_is_absent_is_refused_in_plain_words_and_the_copy_stays_usable(tmp_path):
-    """Finding, not a design: with no template of that id in the deployment no recipe can be open, so Restore (D-0317) refuses with the plain line "no recipe is open;
-    open that recipe first", which cannot be followed. The session's own copy and data are intact (it runs when its recipe is open). What the user should see is not decided."""
-    from app.modules.session_manager import session_recipe_refusal
+def test_an_imported_session_whose_template_is_absent_runs_on_its_own_copy_in_a_view_that_lists_it_only_as_a_copy(tmp_path):
+    """D-1252: with no template of that id in the deployment the session is not refused for "no recipe is open": its recipe is listed in the view that restores it, as
+    running only on the session's own copy, and the session's copy is the file that runs. The template is never run instead (D-0960)."""
+    from app.handlers.recipe_gate_handlers import usable_config, view_data_status
+    from app.modules.orchestrator import DataOrchestrator
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path)
     assert "tiny" not in bl.available_data_analysis_recipes
     result = import_bundle(zb, bootloader=bl)
     assert result.template_listed is False
     sm = SessionManager(tmp_path / "user_data")
-    register = sm.read_register(result.session_id)
-    line = session_recipe_refusal(register, "", result.session_id)
-    assert line and "tiny" in line and "no recipe is open" in line
     copy = sm.folder_of(result.session_id) / "tiny.yaml"
     assert copy.is_file()
+    orch = DataOrchestrator(tmp_path / "no_templates", copy_opener=CopyOpener(sm))
+    assert "tiny" not in orch.listed_recipes(bl.available_data_analysis_recipes)
+    assert usable_config(bl, "tiny", lambda f: None, orch).raw_config == {}      # not listed in this view: nothing runs
+    from app.modules import recipe_copy
+    run, refusal = None, None
+    try:
+        kept = recipe_copy.read_kept(sm.folder_of(result.session_id), sr.copy_record(sm.read_register(result.session_id)))
+        run = recipe_copy.run_on_session(sm.folder_of(result.session_id), kept, sr.copy_record(sm.read_register(result.session_id)), result.session_id)
+    except recipe_copy.CopyError as exc:      # pragma: no cover - the copy is intact in this test
+        refusal = exc
+    assert refusal is None
+    orch.add_copy_only("tiny")
+    orch.set_recipe_run("tiny", run)
+    assert "tiny" in orch.listed_recipes(bl.available_data_analysis_recipes)
+    assert orch.is_copy_only("tiny")
+    assert orch.recipe_file("tiny") == run.ensure() and Path(orch.recipe_file("tiny")).parent == sm.folder_of(result.session_id)
+    seen = {}
+    bl.data_status = lambda name, files, path=None, **kw: seen.update(path=path) or "checked"      # the real check is the bootloader's; what matters here is the file it is asked about
+    assert view_data_status(bl, orch, "tiny") == "checked"
+    assert Path(seen["path"]) == sm.folder_of(result.session_id) / "tiny.yaml", "the data check must run on the session's own copy"
+    orch.remove_copy_only("tiny")
+    assert not orch.is_copy_only("tiny") and "tiny" not in orch.listed_recipes(bl.available_data_analysis_recipes)
+    with pytest.raises(TemplateUnreadable):      # forgotten: there is no template to import it from, and the template is never run in its place
+        orch.recipe_run("tiny")

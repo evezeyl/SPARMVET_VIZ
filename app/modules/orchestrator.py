@@ -144,6 +144,29 @@ class DataOrchestrator:
         # THE RUN ON THE SESSION'S COPY OF A TEMPLATE (W2, `app/modules/recipe_copy.py`; D-0954, D-0975): {recipe id: RecipeRun}, the flat copy this view runs for a recipe. Set by the
         # opener at the first read, by HOME's sync when the view moves to another session, and by a Restore. One orchestrator per browser session: two tabs do not disturb each other.
         self._recipe_runs: dict = {}
+        # D-1252: the recipes this view runs ONLY on a session's own copy because the deployment has no template of that id (an imported bundle whose template is absent). Per view.
+        self._copy_only: set[str] = set()
+
+    def add_copy_only(self, data_analysis_recipe_id: str) -> None:
+        """This view runs the recipe on the session's own copy and the deployment has no template of that id (D-1252)."""
+        self._copy_only.add(data_analysis_recipe_id)
+
+    def remove_copy_only(self, data_analysis_recipe_id: str) -> None:
+        """The view leaves such a recipe: it is not listed any more and its run is forgotten (there is no template to import it from)."""
+        self._copy_only.discard(data_analysis_recipe_id)
+        self._recipe_runs.pop(data_analysis_recipe_id, None)
+
+    @property
+    def copy_only(self) -> frozenset:
+        """The recipes this view runs only on a session's own copy (D-1252)."""
+        return frozenset(self._copy_only)
+
+    def is_copy_only(self, data_analysis_recipe_id: str | None) -> bool:
+        return bool(data_analysis_recipe_id) and data_analysis_recipe_id in self._copy_only
+
+    def listed_recipes(self, available: dict) -> dict:
+        """The recipes this view may show: the deployment's usable templates and the recipes of this view that run only on a session's copy (D-1252)."""
+        return {**dict(available), **{rid: "" for rid in sorted(self._copy_only) if rid not in available}}
 
     def recipe_file(self, data_analysis_recipe_id: str) -> Path:
         """THE ONE function that says which recipe file this view runs: the run file of the session's flat copy of the template (W2). Every reader of the recipe (the tables, the keys,

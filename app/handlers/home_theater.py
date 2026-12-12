@@ -1427,7 +1427,7 @@ def define_server(input, output, session, *,
             _opening_signature = opening_signature(_open_recipe, _data_analysis_recipe_keys())
         except Exception:
             _opening_signature = None   # the recipe or its data cannot be read: the assembly below says why
-        if recipe_gate_version is not None and _opening_signature is not None and opening_waits(opening_state.get(), bootloader.available_data_analysis_recipes, _open_recipe, _opening_signature):
+        if recipe_gate_version is not None and _opening_signature is not None and opening_waits(opening_state.get(), orchestrator.listed_recipes(bootloader.available_data_analysis_recipes), _open_recipe, _opening_signature):
             # PROVISIONAL (D-0334 asks for a progress line, not for this waiting sentence): the text of the alert that stands in the place of the theater while the
             # opening runs is the builder's
             return ui.div(ui.tags.p(opening_cover_text(_open_recipe), class_="mb-0"), class_="alert alert-info m-3")
@@ -2760,7 +2760,7 @@ def define_server(input, output, session, *,
         # Standard Operation Sidebar (Home — ADR-043 / ADR-073)
         # Build data analysis recipe state needed by some panel renderers.
         try:
-            data_analysis_recipe_choices = list(bootloader.available_data_analysis_recipes.keys())
+            data_analysis_recipe_choices = list(orchestrator.listed_recipes(bootloader.available_data_analysis_recipes))
             default_data_analysis_recipe = bootloader.get_default_data_analysis_recipe()
         except Exception:
             data_analysis_recipe_choices = []
@@ -2825,7 +2825,7 @@ def define_server(input, output, session, *,
                 "Data analysis templates",
                 ui.div(
                     ui.input_select("data_analysis_recipe_id", "Data analysis template",
-                                    choices=bootloader.recipe_selector_choices(data_analysis_recipe_choices),
+                                    choices=bootloader.recipe_selector_choices(data_analysis_recipe_choices, copy_only=orchestrator.copy_only),
                                     selected=_current_data_analysis_recipe),
                     ui.output_ui("recipe_gate_notes_ui"),
                     class_="d-flex flex-column gap-1"
