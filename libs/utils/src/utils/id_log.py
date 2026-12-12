@@ -124,8 +124,16 @@ def _write_atomic(path: Path, data: Dict[str, Any]) -> None:
         raise
 
 
+def _lookalikes(entry: Dict[str, Any]) -> Any:
+    """What the entry says about ids that look alike (D-1287): the groups and the sentence that they were not looked for; None when it says nothing (an old entry, or none found)."""
+    ids = entry.get("ids") or {}
+    return ids.get("lookalike_ids"), ids.get("lookalike_ids_not_looked_for")
+
+
 def _same_state(entry: Dict[str, Any], last: Optional[Dict[str, Any]]) -> bool:
-    return bool(last) and last.get("recipe_sha256") == entry["recipe_sha256"] and last.get("data_batch_hash") == entry["data_batch_hash"]
+    """Same recipe, same data AND the same look-alike result: the log records what HOME warns, so an entry made before the look-alike lines existed (or under other rules) gets a new entry."""
+    return (bool(last) and last.get("recipe_sha256") == entry["recipe_sha256"] and last.get("data_batch_hash") == entry["data_batch_hash"]
+            and _lookalikes(last) == _lookalikes(entry))
 
 
 def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:

@@ -128,3 +128,37 @@ def test_a_read_entry_does_not_hide_a_new_state(tmp_path):
 
 def test_reading_a_log_that_does_not_exist_is_an_empty_log(tmp_path):
     assert read_log(tmp_path / "none.id_log.yaml") == {"format": 1, "entries": []}
+
+
+# ---- the look-alike result is part of the state (D-1287): the log is the record that travels with every export, so it must say what HOME warns
+
+def looking_alike_report():
+    parts = [Participant("metadata_schema", "metadata", "sample_id", "metadata_schema_not_in_original_data", "unknown"), Participant("A", "data", "sample_id", "A_not_in_original_data", "unknown")]
+    meta = TableIds("metadata_schema", "metadata", "sample_id", 2, ("S1", "S2"), ())
+    a = TableIds("A", "data", "sample_id", 2, ("S1", "s2"), ())
+    return build_report(parts, [meta, a], [meta, a])
+
+
+def test_an_old_entry_without_the_look_alike_lines_gets_a_new_entry_with_them(tmp_path):
+    old = entry()                                                             # made before the look-alike lines existed (no group, no key)
+    assert "lookalike_ids" not in old["ids"]
+    write_entry(tmp_path, old)
+    new = build_entry(looking_alike_report(), "rec", "r1" * 8, "d1" * 8, when=WHEN, session_id="s_one")     # the same recipe and data hashes
+    assert "lookalike_ids" in new["ids"]
+    assert write_entry(tmp_path, new).new
+    entries = read_log(log_path(tmp_path, "s_one"))["entries"]
+    assert len(entries) == 2 and "lookalike_ids" not in entries[0]["ids"] and entries[1]["ids"]["lookalike_ids"][0]["kind"] == "capitals"
+    assert "Look-alike ids, Sure: Only capitals differ" in entry_text(entries[1])
+
+
+def test_the_same_look_alike_state_twice_writes_nothing(tmp_path):
+    first = build_entry(looking_alike_report(), "rec", "r1" * 8, "d1" * 8, when=WHEN, session_id="s_one")
+    assert write_entry(tmp_path, first).new
+    again = write_entry(tmp_path, build_entry(looking_alike_report(), "rec", "r1" * 8, "d1" * 8, when=WHEN, session_id="s_one"))
+    assert again.written and not again.new
+    assert len(read_log(log_path(tmp_path, "s_one"))["entries"]) == 1
+
+
+def test_an_entry_that_no_longer_has_look_alikes_is_a_new_state_too(tmp_path):
+    write_entry(tmp_path, build_entry(looking_alike_report(), "rec", "r1" * 8, "d1" * 8, when=WHEN, session_id="s_one"))
+    assert write_entry(tmp_path, entry()).new, "the log must not keep saying that HOME warns when it no longer does"

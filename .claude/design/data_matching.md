@@ -74,6 +74,15 @@ How it is built (round 4 design 6.2; PROVISIONAL, an agent design, not a ledger 
 
 Built (TL2): HOME's id check (`libs/utils/src/utils/id_completion.py`) uses `value_variants`; `IdReport.lookalikes` holds the groups; `app/modules/id_warning.py` adds the lines and the pointer, which `app/handlers/id_warning_handlers.py` and the export give `bootloader.is_enabled("test_lab_enabled")`. Open points of the build, PROVISIONAL: the words of every line; one line per kind lists three groups before "and N more"; the weak kind of a pair of similar spellings is a group of two. HOME's repeated-id check of the metadata (D-0775, D-0828) still sees only equal strings.
 
+**PROVISIONAL details of TL2 (agent design inside D-1205 and D-1287; the coordinator kept them, 2026-12-12):** (a) a line holds up to 3 groups of its kind, then "and N more groups of this kind" (the log lists them all); (b) Excel date is only for the day-and-month forms with a month name (`2-Sep`, `Sep-2`, `1-Mar-23`; English and Norwegian names), because flagging serials such as 44806 would mark real numeric ids; (c) `RULES_VERSION` is 4. The id log treats a change of the look-alike result as a new state (`id_log._same_state`): an entry made before the look-alike lines, or under other rules, gets a new entry; the same state twice writes nothing.
+
+**For Eve's reading, next to TL-W (PROVISIONAL screen words of HOME's look-alike warning; none read by her yet):**
+- Section label at the start of each line: "Sure", "Likely", "Possible, check", "Similar spelling", "Excel date (possible, check)".
+- Line ending: "HOME changes no id. Test Lab's set check lists these and writes corrected copies." Where TEST_LAB is not offered: "HOME changes no id. Correct them at the source." The log copy ends with "HOME changes no id." only.
+- Kind words: invisible or form "These look the same but are written differently (an invisible character, an unusual space or a separate accent mark)"; capitals "Only capitals differ"; dash "Only the kind of dash differs"; separator "Only the separator differs (a dash, an underscore, a dot or a space)"; separator missing, leading zeros, one id inside another "Possibly the same id, ..." with the sentence "This kind can also join different ids (...): check before you choose."
+- New: similar spelling "Similar spelling, a guess: `S001` (A; metadata_schema), `S011` (metadata_schema). They may be two different ids."; Excel date "Looks like a name that Excel turned into a date: `2-Sep` (metadata_schema). It cannot be recovered from the file: check it against the source."
+- Overflow: "...; and N more groups of this kind (the log of the ids lists them all)."
+
 ## 3. TEST_LAB: the set check and the cleaning
 
 Built on `dev` (modules `libs/test_lab/src/test_lab/{cleaning,assistant,reading,change_tables,anonymiser}.py`; slices TL1 to TL8 in `tasks_archive_2026_12.md`). The user sees these in the TEST_LAB document; this page holds the matching rules.
