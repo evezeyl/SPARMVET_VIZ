@@ -12,7 +12,7 @@
 | 13 | Windows-1252 against Latin-1 differ at 80 to 9F | data_matching.md section 6 (table) |
 | 14 | Bytes 81, 8D, 8F, 90, 9D refused | data_matching.md section 6 (table) |
 | 15 | Mac Roman silently wrong | data_matching.md section 6 (table); D-1199 |
-| 16-17 | `.xlsx`, `.xls` via calamine; `xlrd` not needed | data_matching.md section 6 (table); tool use belongs to the TEST_LAB document |
+| 16-17 | `.xlsx`, `.xls` via calamine; `xlrd` not needed | data_matching.md section 6 (table); tool use is carried in TEST_LAB.md section 5 |
 | 18-20 | Excel save formats (reasoned) | data_matching.md section 6 (table) |
 | 22-24 | No conversion normalises; NFD survives | data_matching.md section 6; D-1177 |
 | 25 | `charset_normalizer` unusable, do not add it | data_matching.md section 6 |

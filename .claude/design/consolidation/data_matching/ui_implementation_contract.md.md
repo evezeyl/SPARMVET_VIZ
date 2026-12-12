@@ -9,4 +9,4 @@
 | 345 | Step 3: format of the file by `source.type` (D-1000) | data_matching.md section 7 |
 | 346-358 | Steps 4 to 8: all files or none, copies, notices | HOME document and session_register.md |
 | 360-366 | Ids after a replacement; what is not replaced; status | data_engine.md section 3; data_matching.md section 1 |
-| 368-395 | Section 10: data ingestion and Excel converter ("Deferred", `ExcelHandler`) | Excel conversion belongs to the TEST_LAB document (D-1189, D-1195); data_matching.md section 10 |
+| 368-395 | Section 10: data ingestion and Excel converter ("Deferred", `ExcelHandler`) | Excel conversion is carried in TEST_LAB.md sections 5 and 6 (D-1189, D-1195); data_matching.md section 10 |
