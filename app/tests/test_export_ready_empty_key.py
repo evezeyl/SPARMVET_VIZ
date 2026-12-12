@@ -1,10 +1,17 @@
-"""An echo of the server for NO session confirms nothing: the Export button stays grey (D-0270, D-0288, D-0050), in the browser.
+"""An echo for NO session YET (after a switch of the recipe) confirms nothing, but an echo for NO session AT ALL does (D-0270, D-0288, D-0050), in the browser.
 
 Found 2026-12-12 (task EXPORT-RACE-FLAKE): in every recipe switch the server's session key is empty for 200 to 300 ms (the new
 recipe has no session until its data is registered). The server announced that empty key and echoed it; the page took the empty
 key as the session it was told, the echo matched the screen (new recipe selector, old fields) and the button opened. A press in
 that window exported the plots of the NEW recipe with the Export fields of the OLD session (a mixed bundle:
 `app/tests/test_shiny_export_race.py::test_ten_switches...` failed about one run in three).
+
+The other half (fix 2, same day): the page tells the two cases apart by what it has seen. The empty key is held back only after the
+recipe selector was switched to a recipe (the session of that recipe is announced a moment later). Where no recipe was switched to (a
+hidden selector with no usable recipe, the empty choice, the page at load) there is never a switch pending: the empty key is the
+answer, the button opens and a press reaches the server, which refuses it with its message. A button that stayed grey there made the
+press do nothing (D-0270, D-0050). (A first attempt, a flag "session_expected" sent by the server, failed: with a hidden selector
+the deployment's default recipe is still named after it was broken on disk, so the server could not tell.)
 
 This file runs the real `export_ready.js` against a stub of Shiny and jQuery, so that the order of the messages is fixed by the
 test and not by the speed of the machine. The real app is tested in `test_shiny_export_race.py`.
@@ -20,7 +27,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "src" / "www" / "export_ready.js"
 
 _PAGE = """
 <div id="export_ready_panel" data-ready-fields='["export_preset","data_analysis_recipe_id"]'
-     data-remember-fields='["export_preset"]' data-text-waiting="Getting ready" data-text-lost="lost" data-timeout-ms="600000">
+     data-recipe-field="data_analysis_recipe_id" data-remember-fields='["export_preset"]' data-text-waiting="Getting ready" data-text-lost="lost" data-timeout-ms="600000">
   <a id="export_bundle_download" href="#">Export</a>
 </div>
 <select id="export_preset"><option value="web">web</option><option value="publication">publication</option></select>
@@ -49,13 +56,14 @@ def _grey(page: Page) -> bool:
     return page.evaluate("() => document.getElementById('export_bundle_download').classList.contains('export-not-ready')")
 
 
-def _echo(page: Page, key: str, preset: str, recipe: str) -> None:
-    """The server's answer to the last ping: the key it shows and the values it holds."""
+def _echo(page: Page, key: str, preset: str, recipe: str | None = None) -> None:
+    """The server's answer to the last ping: the key it shows and the values it holds (no recipe field when `recipe` is None)."""
     page.evaluate(
         """({key, preset, recipe}) => {
             const pings = window.__sent.filter((s) => s[0] === 'export_client_ping').map((s) => s[1]);
-            window.__handlers.export_ready_echo({ping: pings[pings.length - 1], key: key,
-                values: {export_preset: preset, data_analysis_recipe_id: recipe}});
+            const values = {export_preset: preset};
+            if (recipe !== null) values.data_analysis_recipe_id = recipe;
+            window.__handlers.export_ready_echo({ping: pings[pings.length - 1], key: key, values: values});
         }""",
         {"key": key, "preset": preset, "recipe": recipe},
     )
@@ -108,3 +116,48 @@ def test_an_old_echo_of_the_previous_session_does_not_open_the_button_after_the_
     page.evaluate("() => window.__handlers.export_session({key: ''})")
     _echo(page, "kQ", "web", "P")
     assert _grey(page), "an echo with the key of the session the page left opened the button"
+
+
+_PAGE_NO_SELECTOR = _PAGE.replace('data-ready-fields=\'["export_preset","data_analysis_recipe_id"]\'', 'data-ready-fields=\'["export_preset"]\'').replace(
+    'data-recipe-field="data_analysis_recipe_id" ', "").replace(
+    '<select id="data_analysis_recipe_id"><option value="Q">Q</option><option value="P">P</option></select>', "")
+
+
+def test_with_no_recipe_selector_and_no_session_the_echo_opens_the_button_so_that_a_press_reaches_the_server(page: Page):
+    """A hidden selector with no usable recipe (the gate-gap case): no switch ever happens and no session is ever announced."""
+    page.set_content(_PAGE_NO_SELECTOR)
+    assert page.locator("#data_analysis_recipe_id").count() == 0
+    page.evaluate(_STUB)
+    page.add_script_tag(path=str(SCRIPT))
+    page.wait_for_function("() => window.__handlers.export_session !== undefined")
+    page.evaluate("() => window.__handlers.export_session({key: ''})")
+    assert _grey(page), "the page waits for the server's word from the moment it is told a session"
+    _echo(page, "", "web")
+    assert not _grey(page), "no switch is pending and the server shows no session: the button must open"
+    blocked = page.evaluate("""() => { const ev = new MouseEvent('click', {bubbles: true, cancelable: true});
+        document.getElementById('export_bundle_download').dispatchEvent(ev); return ev.defaultPrevented; }""")
+    assert not blocked, "a press on the open button must reach the server (the click is not blocked)"
+
+
+def test_an_empty_choice_of_the_selector_is_not_a_switch_so_the_empty_key_opens_the_button(ready_page: Page):
+    page = ready_page
+    page.evaluate("""() => { const s = document.getElementById('data_analysis_recipe_id'); s.innerHTML = '<option value="">choose</option>';
+        s.value = ''; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    assert _grey(page)
+    page.evaluate("() => window.__handlers.export_session({key: ''})")
+    _echo(page, "", "web", "")
+    assert not _grey(page), "choosing no recipe is not a switch to a recipe: no session is coming"
+
+
+def test_a_switch_to_a_recipe_that_never_gets_a_session_opens_the_button_by_the_fallback_so_that_a_press_reaches_the_server(page: Page):
+    """The recipe has no data yet or cannot be used: no key ever comes. The fallback (not busy for the wait) opens the button with its notice."""
+    page.set_content(_PAGE.replace('data-timeout-ms="600000"', 'data-timeout-ms="300"'))
+    page.evaluate(_STUB)
+    page.add_script_tag(path=str(SCRIPT))
+    page.wait_for_function("() => window.__handlers.export_session !== undefined")
+    _on_session_q(page)
+    _switch_to_p(page)
+    page.evaluate("() => window.__handlers.export_session({key: ''})")
+    _echo(page, "", "web", "P")
+    assert _grey(page)
+    page.wait_for_function("() => !document.getElementById('export_bundle_download').classList.contains('export-not-ready')", timeout=5000)

@@ -9,7 +9,7 @@
 //
 // Contract with app/handlers/export_handlers.py (system_tools_ui, _confirm_export_inputs, _tell_the_page_its_session):
 //   - the panel block has id "export_ready_panel" and the attributes data-ready-fields (JSON list of input ids: the Export
-//     fields and the recipe selector), data-remember-fields (the fields the app remembers per session), data-text-waiting,
+//     fields and the recipe selector), data-recipe-field (the id of the recipe selector), data-remember-fields (the fields the app remembers per session), data-text-waiting,
 //     data-text-lost, data-timeout-ms. The texts live only in Python (EXPORT_READY_TEXTS).
 //   - the page sends the input "export_client_ping" (event priority) at each change, also at a change the server made
 //     (Shiny's "shiny:inputchanged" event), and at each change of the recipe selector, so the button is grey from the switch.
@@ -19,8 +19,8 @@
 //   - the page reports each change the USER makes with the input "export_field_change": {key: pageKey, field, value, n}. The
 //     server remembers it under that key, never under the key that is current when the report arrives.
 //   - the server answers a ping with the custom message "export_ready_echo": {ping, key, values: {field id: value it holds}}.
-//     The button opens only when the key of the echo is pageKey, the key is not empty (no session is confirmed by nothing: see
-//     onEcho) and the values equal the screen (the recipe selector included).
+//     The button opens only when the key of the echo is pageKey, the values equal the screen (the recipe selector included) and,
+//     after the user or the server has switched the recipe selector to a recipe, the key is not empty (see onEcho).
 //   - the page sends "export_page_ready" once its handlers exist, so that the server tells it the session it missed at load.
 (function () {
   "use strict";
@@ -34,6 +34,7 @@
   var observer = null;
   var pageKey = "";         // the session key the server last told this page (empty until it has told one)
   var changeCount = 0;
+  var awaitingSession = false;   // the recipe selector was switched to a recipe and the session of that recipe has not been announced yet
 
   function panel() { return document.getElementById(PANEL_ID); }
   function button() { return document.getElementById(BUTTON_ID); }
@@ -109,6 +110,7 @@
     timer = null;
     // the confirmation did not come: the button must not stay grey for ever
     if (!pending) return;
+    awaitingSession = false;   // no session came for the recipe (no data yet, the recipe cannot be used): a press must reach the server, which says why
     lastSeen = {};   // the server's values are not known any more
     settle();
     var text = attr("data-text-lost", "");
@@ -161,6 +163,8 @@
     var value = JSON.stringify(screenValue(id) === undefined ? null : screenValue(id));
     if (Object.prototype.hasOwnProperty.call(lastSeen, id) && lastSeen[id] === value) return;
     lastSeen[id] = value;
+    // a switch to a recipe: its session is registered a moment later (when its data is known), until then the server announces no key
+    if (id === attr("data-recipe-field", "") && screenValue(id)) awaitingSession = true;
     if (byUser) reportChange(id);
     startWaiting();
   }
@@ -228,12 +232,15 @@
     if (!message || typeof message.ping !== "number" || message.ping < pingCount) return;
     // the server must be showing the session the page was told about last: another key means a newer message is on its way
     if ((message.key || "") !== pageKey) return;
-    // An echo for NO session (an empty key) confirms nothing. During every recipe switch the server shows the new recipe in the
-    // selector and has no session for it for a moment (the session is registered when its data is read); the empty key it announces
-    // equals the empty key the page took, and the values on the screen are still the old session's, so the echo would match and a
-    // press would export the new recipe with the old session's fields (found 2026-12-12). The button opens when a real session key
-    // has been announced and echoed; with no session at all it opens by the fallback below, with its plain notice (D-0270, D-0050).
-    if (!pageKey) return;
+    // After a switch of the recipe selector to a recipe, an echo for NO session (an empty key) confirms nothing. During every recipe
+    // switch the server shows the new recipe in the selector and has no session for it for a moment (the session is registered when
+    // its data is known); the empty key it announces equals the empty key the page took, and the values on the screen are still the
+    // old session's, so the echo would match and a press would export the new recipe with the old session's fields (found
+    // 2026-12-12). The button then opens when the real key has been announced and echoed, or by the fallback below (a recipe that
+    // never gets a session). Where no recipe was switched to (a hidden selector with no usable recipe, the empty choice, the page
+    // at load) the empty key IS the answer: the button opens and a press reaches the server, which refuses it with its plain
+    // message (D-0270, D-0050: never a press that does nothing).
+    if (!pageKey && awaitingSession) return;
     var list = fields();
     for (var i = 0; i < list.length; i++) {
       var id = list[i];
@@ -242,6 +249,7 @@
       if (!same(held[id], screenValue(id))) return;    // the server holds an older value; a newer echo will come
     }
     // what the server holds is now known: a later event with the same value is not a change
+    awaitingSession = false;
     lastSeen = {};
     for (var j = 0; j < list.length; j++) {
       if (document.getElementById(list[j])) lastSeen[list[j]] = JSON.stringify(held[list[j]] === undefined ? null : held[list[j]]);
