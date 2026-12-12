@@ -225,6 +225,124 @@ Options: (a) accept for the demo and list it as a known limit (`current_limits.m
 Recommendation: (a) now, (b) later.
 Your answer:
 
+## Design consolidation: HOME (asked 2026-12-12)
+
+Source: `.claude/design/spaces/HOME.md`, section "Open for Eve" (merged at da29d18b). Each item gives the records side by side (ledger line, date, who, meaning), the options, the recommendation of the document and the reason. The verification of these records is `tmpAI/reports/verify_open_items_C_home.md` (D-1262).
+
+### 186. The right panel per tier, and the sample counts per table (OPEN)
+
+The tier panels of the right panel show no counts today. Built: one accordion per tier, no counts, no check line (contract section 12g.6).
+
+Records, side by side:
+- D-0097 (2026-11-15, Eve, answer "a)"): each table's accordion shows its name with the Raw and Result sample counts, its recipe steps, the audit steps that reach it with their status, and a check line.
+- D-0084 and D-0085 (Eve): the recipe overview accordions in the right panel, with one layout switch to a pop-up.
+- D-0779 (2026-11-29, Eve): one accordion per tier that follows the place shown. It says nothing about counts or a check line. D-0807 (Eve) refines it.
+- Task RECIPE-OVERVIEW-1 (`tasks.md`, line 430) is still open as "DECIDED 2026-11-15". D-0097 is not in the superseded section of the ledger.
+
+Options:
+- (a) Add the counts and the check line to the tier panels of D-0779.
+- (b) Drop them: the trial and the counter of the entry already show the rows per place.
+- (c) Keep D-0097 for later.
+
+Recommendation: (b) for now, because the counts are shown where a step is applied (D-0501). Record that D-0779 replaces D-0097.
+
+Your answer:
+
+### 187. Headings of the lineage map (CONFLICTING RECORDS)
+
+A map column is a level, and one column can hold more than one tier (contract section 2). Built: "Original tables" or "Level N" (`libs/utils/src/utils/lineage_layout.py:239`).
+
+Records, side by side:
+- D-0859 (2026-11-30, Eve): "can we have T1, T2, T3 instead of Level 1 ...", which can come after the demo if time is short. Nobody replaced it in her words.
+- D-0810 (Eve, "yes" to a proposal that read "Level T<x>"): built as "Level N".
+- D-0891 (2026-12-01, Eve): her answer to the question of a column that mixes tiers was "use case please". The scribe recorded it as "withdrawn, already decided by D-0810".
+- Task LINEAGE-TIER-NAMES-T1-T2-T3-1 (`tasks.md`, line 751) carries the T1/T2/T3 name, but its text says "heading as D-0810".
+
+Options:
+- (a) Keep "Level N" as built.
+- (b) Label by tier where a column holds one tier only, and "Level N" elsewhere.
+- (c) Label by tier everywhere; this needs a layout by tier.
+
+Recommendation: (b). It follows D-0859 where that can be true, and keeps "Level N" for the mixed case that D-0891 left open.
+
+Your answer:
+
+### 188. A recheck drops the open template (OPEN, deferred in part)
+
+Built: when a recheck drops the open template, the selector moves to the first available template, with a notice (`follow_gate`, `app/handlers/recipe_gate_handlers.py:40`; test `app/tests/test_recipe_gate_handlers.py:17`). ADR-107 lists this case as open (`.claude/knowledge/architecture_decisions.md`, line 5437). `app/handlers/blueprint_handlers.py:280` still calls the recheck.
+
+Records, side by side:
+- D-0767 (Eve): covers only a named default at the start (the empty choice).
+- D-0765 (Eve): the empty choice is always offered.
+- D-0762 (Eve): HOME never opens a template by itself.
+- D-0846 (2026-11-30, Eve): "where HOME goes after a BLUEPRINT save" is deferred to the BLUEPRINT design ("not our problem yet").
+- D-0847 (Eve): BLUEPRINT recipes stay apart from HOME's.
+- D-1144 (2026-12-10, Eve): the BLUEPRINT folder is separate, and the app refuses to start when it sits inside HOME's recipe folder.
+
+The HOME document cites none of D-0846, D-0847 and D-1144. With D-0847 and D-1144, the usual trigger (a BLUEPRINT save) should no longer touch HOME's templates.
+
+Options:
+- (a) Go to the empty choice, with a notice that names the template and its problem.
+- (b) Go to the first available template (as built).
+- (c) Leave it to the BLUEPRINT design (D-0846).
+
+Recommendation: (a), because HOME never opens a template the user did not choose (D-0762, D-0767).
+
+Your answer:
+
+### 189. An empty tier as a place (CONFLICTING RECORDS)
+
+An empty tier is not a separate place in the lineage today. The two Eve lines pull in opposite directions for the new flow.
+
+Records, side by side:
+- D-0346 (Eve; the line says "which she confirmed"; her words "only the lowest tier should be possible to tick"): an empty tier is not a place. The superseded section of the ledger says "not yet confirmed by Eve" for the flow after D-0675.
+- D-0818 (2026-11-29, Eve): a step on a join with no tier-2 steps may create its tier 2 ("it might eg need to add filters in T2 while they would not be possible to write in T1").
+- Built and tested: hidden (`libs/utils/src/utils/lineage_data.py:10-12`; `app/modules/audit_try.py:60`; `app/tests/test_audit_drop_at_tables.py:79`). D-0818 is not built.
+
+Options:
+- (a) Hidden, as built (D-0346).
+- (b) Shown and choosable when the step cannot be written at T1 (D-0818).
+- (c) Hidden in general, offered only for the case of D-0818.
+
+Recommendation: (c). It keeps the lineage simple (D-0346) and gives the case Eve named (D-0818).
+
+Your answer:
+
+### 190. The list D1 to D14 of the audit review (CONFLICTING RECORDS)
+
+The HOME document has four proposals taken from this list: honest checks (D8), "N audit steps active" in Exploration (D10), a review gate before an audit export (D5), an `audit_policy` block (D7). They sit in section 25 "Proposals and design intent". None is built.
+
+Records, side by side:
+- `home_audit_reading_guide.md`: the items D1 to D14 of the agent review (`home_audit_steps.md`, lines 651 to 666) are marked "accepted (Eve)" in a trimmed form.
+- D-1264 (Eve, 2026-11-12, "O7 ok- you need to add the definition but fine"): accepts O7, which names "D1-D14 (trimmed)", with a condition. The trimmed text was found neither in the transcript nor in the design files.
+
+Options:
+- (a) Name the accepted items now.
+- (b) Treat all four as proposals until a design asks for them.
+
+Recommendation: (b), because the trimmed text is recorded nowhere.
+
+Your answer:
+
+### 191. The checks that were not all approved, and their order (OPEN in part)
+
+Built: the signals of section 11 of the HOME document (pending counter, repeat at the same place). Most of the checks are not built (section 25).
+
+Records, side by side:
+- D-1266 (Eve, from her turn of 2026-11-12): approves the first version, with counts, reach, large removal, used column, no effect or empty, later steps that summarise rows, incomplete removal (C3), and the technical block.
+- In the list she saw, two items were named "later": a group under 3 entities (W3) and the census (I3). W2 (a plot losing a level) was never put to her.
+- D-0501 (Eve, 2026-11-22): no warnings about the natural downstream consequences of a step.
+- D-0095 (Eve): the signals of section 11 of the HOME document.
+- D-0820: "Not built (after the demo)".
+
+Options:
+- (a) Build the approved checks after the demo, and drop W2, W3 and I3 under D-0501.
+- (b) Build all of them, with W3 and I3 later.
+
+Recommendation: (a).
+
+Your answer:
+
 ## Asked, not decided (other)
 
 ### 163. The archive folder `.claude/outdated/` and the rule that git history is the record (asked 2026-12-12)
@@ -237,4 +355,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12: open items 23: 161, 162 and 163 (names, archive); 164 to 169 (export); 170 to 172 (sessions); 173 to 177 and 179 (recipe format); 181 to 185 (data engine). Items 178 and 180 are removed: settled by D-0046 and D-1261. Items 154, 157, 158, 159, 160 are answered and in the ledger (D-1250 to D-1256). The verification of 2026-12-12 added D-1261 (the Polars line) and D-1262 (the verification rule). D-1257 and D-1258 come from the coordinator chat of 2026-12-12. D-1259 and D-1260 come from her chat answer of 2026-12-12. The verification of 2026-12-12 (D-1262) added D-1263 to D-1266 from her turns of 2026-11-12 (the filter notice, O7, the reason-box tags, the first list of checks); the open items count is unchanged.
+2026-12-12: open items 29: 161, 162 and 163 (names, archive); 186 to 191 (HOME, consolidation); 164 to 169 (export); 170 to 172 (sessions); 173 to 177 and 179 (recipe format); 181 to 185 (data engine). Items 178 and 180 are removed: settled by D-0046 and D-1261. Items 154, 157, 158, 159, 160 are answered and in the ledger (D-1250 to D-1256). The verification of 2026-12-12 added D-1261 (the Polars line) and D-1262 (the verification rule). D-1257 and D-1258 come from the coordinator chat of 2026-12-12. D-1259 and D-1260 come from her chat answer of 2026-12-12. The verification of 2026-12-12 (D-1262) added D-1263 to D-1266 from her turns of 2026-11-12 (the filter notice, O7, the reason-box tags, the first list of checks); the open items count is unchanged.
