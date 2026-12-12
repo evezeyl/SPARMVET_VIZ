@@ -33,6 +33,7 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "session_management_ui",
     "filter_form_ui",
     "filter_op_ui",
+    "filter_value_ui",
 )
 
 

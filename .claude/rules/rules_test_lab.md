@@ -61,7 +61,7 @@ Dev only: `pytest`, `pytest-cov`. No other runtime dependencies.
 
 All ID pattern primitives live in **`libs/utils/src/utils/id_patterns.py`**, not inside `libs/id_reconciliation/`. This includes `PatternSuggestion`, `detect_patterns`, `apply_pattern`, and `suggest_regex`. This allows `libs/blueprint_arch/` (Join Designer) to use the same helpers without a peer import. Any new shared primitive follows this rule: if two domain libs need it, it goes in `libs/utils/`.
 
-`libs/id_reconciliation/pattern_detector.py` is a thin re-export shim — it re-exports all four names from `utils.id_patterns` so internal call sites within the library need not change.
+`libs/id_reconciliation/src/id_reconciliation/pattern_detector.py` is a thin re-export shim — it re-exports all four names from `utils.id_patterns` so internal call sites within the library need not change.
 
 ### 2d. Public API surface
 
@@ -179,7 +179,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 
 | Category | Where it lives | Rule |
 |---|---|---|
-| Pure logic | `libs/test_lab/`, `libs/id_reconciliation/`, `libs/utils/id_patterns.py` | Zero Shiny imports. Importable from headless scripts and tests. |
+| Pure logic | `libs/test_lab/`, `libs/id_reconciliation/`, `libs/utils/src/utils/id_patterns.py` | Zero Shiny imports. Importable from headless scripts and tests. |
 | Shiny reactive wiring | `app/handlers/test_lab_handlers.py` | `@render.*`, `@reactive.Effect`, `@reactive.Calc` only. |
 
 `test_lab_studio.py` (under `app/modules/`) is a module-level orchestrator class analogous to `WrangleStudio`. It may hold Python state but MUST NOT import `shiny.reactive` or register `@render.*` functions. Those belong in `test_lab_handlers.py`.

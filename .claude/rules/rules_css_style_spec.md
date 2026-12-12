@@ -194,7 +194,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 ### Type 4 — Pending / Audit Action (Amber Badge): REMOVED
 
-> **REMOVED (FLOW-3, 2026-11-27; D-0672):** the Pending badge (`.audit-pending-badge`) and the staged ("pending") step it announced no longer exist: a step is added at once with its reason ("Add to audit pipeline", a Type 1 button, `#trial_add`). The type number is kept so that the other numbers stay as they were. **Tombstone expires:** Phase 40 (PROVISIONAL, delete this block after two phases; task TOMBSTONE-AUDIT-OLD-WAY in `.claude/tasks/tasks.md`).
+The type number is kept so that the other numbers stay as they were; a step is added at once with its reason ("Add to audit pipeline", a Type 1 button, `#trial_add`) (D-0672).
 
 ### Type 5 — Disabled / Inactive (Grey)
 
