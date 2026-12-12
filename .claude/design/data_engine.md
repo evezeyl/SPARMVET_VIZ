@@ -394,6 +394,16 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 - DECIDED, not built as described here (D-0313, D-0082) (rules line 686): D-0082, D-0313, `session_manager.extract_primary_keys`
 - "Remove from all the data": DECIDED, built as a library step; no scree (rules line 688): D-0499, `app/tests/test_remove_from_all_demo.py`, `utils.remove_from_all.apply(..., ticked=...)`
 
+**From `rules_data_engine.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Persistence (rules line 24): `<recipe id>@<table>__T3_<plot>.parquet`
+- Persistence (rules line 31): `<recipe id>@<name>__T2.parquet`, `DataOrchestrator.materialize_tier2()`
+- Where the build lives (BP-S8b, BP-S8c, D-1137) (rules line 32): `utils.plot_render_recipe`
+- Execution (built) (rules line 38): `DataAnalysisRecipeKeys.plot_key_of(plot_id)`, `DataOrchestrator.materialize_tier3()`, `app/modules/orchestrator.py:808-855`, `libs/utils/src/utils/table_keys.py:224-231`, `orchestrator.py:816-818`
+- The trial of an audit step (built 2026-11-26 as the engine, wired into (rules line 41): `trial_handlers._add`
+- Applying (FLOW-2) (rules line 43): `AuditRun.audited_table_lazy`, `app/tests/test_audit_shared_folder.py`, `audit_trial.clean_trials`, `home_theater._the_trial`, `session.on_ended`, `trial_handlers._add`, `trial_state`
+- At the opening of a recipe the app builds and stores by key every tier (rules line 47): `opening_problems_ui`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The items O1 to O8 that stood here were checked against the ledger, the tasks, the transcripts and the code (verification `tmpAI/reports/verify_questions_E.md` and `verify_questions_F.md`, questions 181 to 185 and 176): each is settled, revised, a build task or an agent choice that needs no decision.

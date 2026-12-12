@@ -1091,6 +1091,6 @@ Seen in the sample, for S16a: a registry description can hold a working note (`(
 
 **From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 
-- The Joint Designer pane (BP-JOINT-1, ADR-082 Q5) (rules line 195): `symmetric /`, `libs/blueprint_arch/src/blueprint_arch/join_designer.py`
+- The Joint Designer pane (BP-JOINT-1, ADR-082 Q5) (rules line 195): `libs/blueprint_arch/src/blueprint_arch/join_designer.py`
 - YAML escape hatch (rules line 204): `app/handlers/blueprint_handlers.py:1426-1439`, `bootloader.is_enabled("data_analysis_recipe_edit_enabled")`
 
