@@ -518,7 +518,7 @@ The completion of the ids belongs to the data engine document; the id log file: 
 
 A visit to GALLERY, BLUEPRINT or TEST_LAB and the return changes nothing of HOME (D-0938, D-0991 to D-0995; built; D-1251 below). Kept: the template, the mode, "Table to view" and the source table, the open group and plot tab, "All rows", the folded data panel, the columns chosen, the staged filter rows, the column and operator of an unfinished row, the value typed in it, the left panels open, the session groups opened; in Audit mode also the item shown, the places chosen, the lineage panel's fold, Compare, the kind of step, a trial in progress and the folded tiers. The value picked from a list, the ends of "between" and the date boxes are kept with the same rule (D-1251; built 2026-12-12, PROVISIONAL): for every kind of box, a typed text or number, a value picked from a list, the two ends of `between` (number or date) and its choice of ends, a true/false choice, a date, a date and time, a time of day, a duration with its unit. `filter_value_ui` is on the list of `home_return.py`, reads the counter of the returns and, only on the draw after a return, reads each box isolated and draws it with that value; a change of KIND of box still resets it (D-0503). Tests: `test_the_value_typed_in_an_unfinished_filter_row_stays`, `app/tests/test_home_return_state_values_browser.py`.
 
-Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995).
+Not kept: the right panel opened or closed by hand (it follows the mode, D-0991). A switch of user space ends no trial and clears no filter. "All rows" and the data fold keep their state when the template changes (D-0995). The plot panel has no visible title (HOM-38), so there is no title to keep.
 
 How this is built (the counter of returns, the list of outputs) is in the rule "Why it was lost, and the rule that keeps it" of `ui_implementation_contract.md` (the names of the outputs: the section "Code names and carried statements from the rules files (D-1260)" of this page).
 
@@ -573,7 +573,7 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | Making "User verified" required | Not needed: "Confirm and add" records the verification itself (D-0782 point 2, D-0815) |
 | A way for several people (beyond initials) | Later (D-0677) |
 | A maintenance panel that removes sessions | Deferred (D-0944; task SESSION-REGISTER-S11) |
-| Typed value of a list, between ends and date boxes kept on return | Decided (D-1251); built on branch `task/typed-value-all`, not merged |
+| Typed value of a list, between ends and date boxes kept on return | Decided (D-1251); built 2026-12-12 (branch `task/typed-value-all`) |
 | Switching an audit step off without removing it (a "power" toggle, a struck-through card, an export warning that lists the steps switched off) | Design intent of contract sections 1 and 12c, not built (task STM-NODE); the bin removes a step for real today |
 | User preferences saved in the user folder | Deferred (contract, "User Preferences") |
 | Steps written between other steps or at the start of a list | Not decided; steps go at the end of the tier list for now (D-0146) |
