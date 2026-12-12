@@ -56,7 +56,7 @@ def _load_data_analysis_recipe(page: Page, base_url: str, continue_label: str | 
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
     _wait_shiny(page)
 
-OTHER_RECIPE = "restore_other_recipe"
+OTHER_RECIPE = "3_test_no_joins"      # another recipe that IS in the deployment (D-0317); an absent template is D-1252: app/tests/test_restore_branch_order.py
 
 
 def _seed(sm, label: str, with_step: bool, recipe_id: str = OPEN_RECIPE, other_data: bool = False, tmp_path=None):
