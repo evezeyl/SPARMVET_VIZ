@@ -51,7 +51,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 - HOME does not build or edit templates or plot specifications. In Audit mode it adds filter and drop steps to a copy of the recipe; the original is never touched (D-0102, D-0120, D-0143). Small aesthetic audit changes on the plot are deferred (D-0145).
 - An audit step changes data before the plot, never the plot's own steps (D-0120, D-0662).
 - HOME does not clean data. It never changes an id; the recipe's own `strip` may trim spaces at the ends of an id, and the app warns about ids that differ only by capitals or spaces (D-0593 to D-0596, D-0946, D-0996, D-1178). Cleaning lives in TEST_LAB (D-0596).
-- HOME does not generate test data (TEST_LAB) or browse examples (GALLERY).
+- HOME does not generate test data (TEST_LAB) or browse examples (GALLERY). There is no in-app handoff between user spaces: what moves between them moves as a file (a template, an export, a session zip), and GALLERY hands nothing into HOME (D-0008, ADR-093; `developer_workflow.md` section 7).
 - HOME shows no raw code: an audit step is a named action, never formula text built from user values (D-0023).
 - Typing is kept to a minimum: the reason is the one thing the user must type; selectors built from the data are preferred (D-0116, D-0134).
 
@@ -74,13 +74,29 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 **Accordions in the centre** (ADR-043; built). The plots and the data preview are in two accordions, both open by default. The user folds them; the fold is kept across tab changes and across a visit to another user space (section 21).
 
-**Positive inclusion** (ADR-071). A feature that is off is absent, never greyed. The design is the same in every configuration; the app features file only switches functions on or off.
+**Positive inclusion** (ADR-071). A feature that is off is absent, never greyed. The design is the same in every configuration; the app features file only switches functions on or off. A side panel whose slot list is `visible: false`, or whose panels are all switched off, is left out of the page and the centre takes its width (ADR-073 rule 5).
+
+**Folding a side panel** (ADR-062; built). Each side panel has the bslib toggle at its edge; the app only makes it smaller and keeps it above the content. The right panel's toggle has a strip of its own at the top of the panel (`rules_css_style_spec.md` section 12).
+
+**Names of the parts in the page** (built; the full list of selectors: `ui_panel_map_current.md`, which stays the reference for tests).
+
+| Part | Selector |
+|---|---|
+| Deployment banner | `.sparmvet-banner` |
+| Mode row (recipe title and mode control) | `.view-title-banner.spv-mode-row` |
+| Header strip ("Table to view") | `.theater-header-strip` |
+| Navigation pills | `#nav_sidebar .flex-column > .bg-white` |
+| Left panel, right panel | `#nav_sidebar`, `#audit_sidebar` |
+| Centre | `.central-theater` |
+| Group tabs (Exploration) | `#home_groups_nav` |
+| Data preview accordion | `#acc_home_data` |
+| Recipe steps and audit steps in the right panel | `.audit-node-tier2`, `.audit-node-tier3` |
 
 ## 3. Choosing a data analysis template and opening it
 
 **The list** (D-0955, D-1016; built). The left panel "Data analysis templates" lists the templates that passed the structure check. Its first entry is always the empty choice ("Choose a data analysis template"); the user can go back to it at any time (D-0765). With no template chosen, the centre says "No data analysis template is chosen yet. Choose one in the list 'Data analysis template' on the left." When no template passed, it says so and points to BLUEPRINT or TEST_LAB where the deployment has them (D-0741). The words are PROVISIONAL.
 
-**A template with a bug is not in the list** (D-0766, D-0009 as refined; ADR-107; built). Its structure is checked once at start. A template whose structure check fails (a missing included file, a YAML error, a name too long for the Windows path budget with room for the audit suffix, D-1120, D-1126) is listed beneath the selector with its reason and the contact (`info.contact`, else the deployment's contact, else none; D-0079). New template files need a restart; BLUEPRINT and a change of user space recheck changed files.
+**A template with a bug is not in the list** (D-0766, D-0760 to D-0768, which refine D-0009 and D-0184; ADR-107; built). Its structure is checked once at start. A template whose structure check fails (a missing included file, a YAML error, a name too long for the Windows path budget with room for the audit suffix, D-1120, D-1126) is listed beneath the selector with its reason and the contact (`info.contact`, else the deployment's contact, else none; D-0079). New template files need a restart; BLUEPRINT and a change of user space recheck changed files. When a recheck drops the template that is open, the selector moves to the first available template with a notice (built, ADR-104 `follow_gate`); whether it should go to the empty choice instead is not decided (ADR-107, open points; see Open for Eve 3). Testing a template before production is a task to study (D-0761, ADR-094 point 7); this gate does not replace it.
 
 **A default named by the deployment that has a bug** (D-0767; built). With the selector visible, HOME opens on the empty choice and shows the named template's error. With the selector hidden, the app does not start and names the problems and the contact.
 
@@ -182,7 +198,7 @@ One filter form, mounted once, in the left panel, in both modes (D-0893; built).
 
 **Values keep their type** (ADR-104 point 7, D-0863; built). The panel stores the real value, in the type of the column. What the user types is trimmed of spaces at both ends; a value picked from the list is never trimmed (D-0626). A value that is only spaces counts as no value (PROVISIONAL).
 
-**Missing values** (D-0042, D-0043, ADR-103; built). Every filter states `na: keep|remove`; there is no default in the step. The tick "Keep the rows with no value in this column" is preselected by operator (`!=` and none-of: keep; the others: remove), and the user can flip it. Under it the dialog counts the missing values and the NaN of the table. The text "NA" in a text column is a value. The step reads "rows with no <column> records are removed" or "... kept" (D-0811; one function for every place it is shown).
+**Missing values** (D-0042, D-0043, ADR-103; built). Every filter states `na: keep|remove`; there is no default in the step. The tick "Keep the rows with no value in this column" is preselected by operator (`!=` and none-of: keep; the others: remove), and the user can flip it. Under it the dialog counts the missing values and the NaN of the table. The text "NA" in a text column is a value. The step reads "rows with no <column> records are removed" or "... kept" (D-0811; one function for every place it is shown). NaN is counted on its own ("a failed calculation"), never folded into missing, and `na` does not touch it (ADR-103 point 5). A stored step or row without `na` is read as `remove` (ADR-103; contract section 8).
 
 **Empty text is not missing** (D-0865, D-0988; built, words PROVISIONAL). For a text column that holds the empty text: "Empty {column}: N rows, not counted as missing. Treated as text in this recipe." When the recipe has missing-value words, they are named.
 
@@ -236,6 +252,8 @@ The model, in six sentences (D-0662, D-0675, D-0553):
 **Recipe change** (built; task AUDIT-STEPS-SURVIVE-RECIPE-CHANGE; D-0814). A change of template sets the steps aside for their own template, with a notice; they come back when the user returns to it. A step is never applied to a table of the same name in another template.
 
 **Purpose of the audit** (D-0094, D-0199, D-0200). Small changes in the data for publication-ready figures, not data exploration. The user is advised to try and add one step at a time. The help says "the place you choose expresses your intent", with examples.
+
+**The place decides which rows a step sees** (D-0197, D-0198; built as the place model). A step sees the rows of the table at its place: at T1 the user may see 28 samples, at T2 only 21, because the template's own steps run in between. To remove a set of samples everywhere, the user writes the step as early as possible in the lineage. An earlier place covers the later ones only within one chain, only while the column is unchanged in between, and never in another chain; these three cautions are to be tested (D-0198).
 
 ## 9. Path of the data (the lineage panel)
 
@@ -369,7 +387,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **One accordion per tier** (D-0779, D-0647; built). A table at T1 has Tier 1; at T2, Tiers 1 and 2; a plot, the tiers of the table it reads and its own Tier 3. A panel holds the recipe's own steps of that tier (violet), then the audit steps written there (another colour, under "My adjustments" in bold blue). The title counts both: "Tier 2 (3 recipe steps, 1 audit step)". All open when drawn; what the user folds is kept when the panel redraws.
 
-**An audit step card** (D-0670, D-0681, D-0782, D-0920; built, words PROVISIONAL). "Written at <name>: Table, T1" (and for a table how many plots are built from there); the condition in words; the reason; "User verified (time, initials)" or "not marked as verified"; a line when its decision is written at some places only ("Written at 1 of 3 places of this decision; not at: ..."); a bin. When the decision is written at several places, the card says so before the bin is used (D-0920).
+**An audit step card** (D-0670, D-0681, D-0782, D-0920; built, words PROVISIONAL). "Written at <name>: Table, T1" (and for a table how many plots are built from there); the condition in words; the reason; "User verified (time, initials)" or "not marked as verified"; a line when its decision is written at some places only ("Written at 1 of 3 places of this decision; not at: ..."); a bin. When the decision is written at several places, the card says so before the bin is used (D-0920). A filter on a join key carries a key warning on its card and in the report; the operator is kept as the user chose it, never turned into its opposite (ADR-049 as amended, contract section 12g.3 and 12g.5, `app/handlers/audit_stack.py:352`; built).
 
 **Removing a step** (D-0780, D-0790, D-0817, D-0684; built). The bin removes the step at that place only; the other places keep it until the user removes it there. No reason is asked. The session is saved, the audit log records the removal, and the notice names where the step is still written.
 
@@ -447,7 +465,7 @@ The session itself (what it holds, Restore and its refusals, the zip, growth, de
 The bundle's content and its checks are in `export_specification.md`. HOME shows (D-0288 to D-0301, D-0389, D-1250; built, words PROVISIONAL):
 
 - **Fields:** the bundle label, quality, plot format (default SVG), report format (default HTML), plot width and height (D-0294). There is no scope choice: every export holds all plots (D-0292).
-- **Two ticks**, "Publication" and "Reproducibility", and one Export button; at least one tick must be on, else the button is off with a reason (D-0298). A short line beside "Reproducibility" warns about raw data; no confirmation box (D-0301).
+- **Two ticks**, "Publication" and "Reproducibility", and one Export button; at least one tick must be on, else the button is off with a reason (D-0298, which replaces in part D-0295 and D-0013). A short line beside "Reproducibility" warns about raw data; no confirmation box (D-0301). **Built differs:** the panel has ONE checkbox, "Also include a reproducibility/reimport bundle", and the publication part is always made (`app/handlers/export_handlers.py:801-804`, read at `:1205`); the raw-data line of D-0301 was not found in `app/handlers/` or `app/modules/` (text search). `export_specification.md` section 2 marks the same gap.
 - **Field memory:** the fields belong to the loaded template and session, are kept in memory only, survive a visit to BLUEPRINT, and go back to the defaults for new data; the label is never remembered (D-0288, D-0291, D-0296, D-0299, D-0300).
 - **The button waits** for the server to hold the values, with a plain state; with no session it opens after a short idle fallback with "may not have been received" (D-0270, D-1250).
 - **Reminders:** exploration is not exported; when steps exist the export is the Result plus the applied steps (D-0005, D-0327).
@@ -476,6 +494,8 @@ The completion of the ids belongs to the data engine document; the id log file: 
 **Notices that are drawn from the state** need no clearing: the template notice, the session list, the id warning, the trial panel.
 
 **Alerts** (D-0011; ADR-060; built). Every message is also kept in the Alerts panel of the left side.
+
+**While a plot is recomputed** (rules_ui_dashboard.md section 1, "State Feedback"). The rule asks for a dimming overlay with a "recalculating" message. **Built differs:** after an upload there is no such overlay (contract section 9, step 7); the first opening shows a progress line instead (D-0334). Which outputs show Shiny's own busy state is not checked here.
 
 **Plain language** (D-0176, D-0260). An error says what happened and where (template, table, step, column) and gives a "Suggestion: ...". Where a template fails is turned into the file and line in one function (D-0342; DECIDED, not built).
 
@@ -508,7 +528,9 @@ No code compares app feature names; only flags gate (ADR-053). The panels of HOM
 ## 23. Guardrails and limits
 
 - Every guardrail of HOME and the audit (what it protects from, what the user sees, where, the test): `home_guardrails.md`.
-- What the app cannot do today: `current_limits.md` (sections Data and ids, Recipes, Upload and sessions, Audit, Export).
+- The known gaps of those guardrails: `home_guardrail_gaps.md`.
+- What the app cannot do today: `current_limits.md` (sections Data and ids, Recipes, Upload and sessions, Audit, Export, Deployment and security, Length of names).
+- Some rows of these three pages are older than this document; the consolidation report lists them for their owners (checklists `consolidation/home/home_guardrails.md`, `home_guardrail_gaps.md`, `current_limits.md`).
 
 ## 24. Code modules
 
@@ -537,11 +559,24 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | A way for several people (beyond initials) | Later (D-0677) |
 | A maintenance panel that removes sessions | Deferred (D-0944; task SESSION-REGISTER-S11) |
 | Typed value of a list, between ends and date boxes kept on return | Decided (D-1251); built state not checked |
+| Steps written between other steps or at the start of a list | Not decided; steps go at the end of the tier list for now (D-0146) |
+| A small help button in the audit dialog | Asked, not decided (D-0149) |
+| A help section beside the screen | Studied, no decision (task HELP-BESIDE) |
+| Import of a recipe or bundle only for an authorised person, by configuration; formulas only from an allowed list | Decided (D-0030; the allow-list as built accepted for now, D-0064); the per-person gate is not built (the app has no user identity) |
+
+**Decided, not built** (no code found; evidence in the checklists `consolidation/home/home_audit_steps.md` and `studies.md`):
+
+| Decision | What the user would see |
+|---|---|
+| D-0026: attrition per step and a count in the figure caption | For each audit step, how many rows (entities) it removes, and the figure caption gives the count drawn. Not built: no `attrition` or caption count in `app/` or `libs/` (text search) |
+| D-0023: the affected plot is the one whose Result data (T3) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
+| D-0199, D-0200: the node the user picks expresses the intent | A sample removed early in the lineage is removed everywhere after it; a year hidden only from one figure is a step at that plot's Result data (T3), and the report says so. The sentence goes into the user help with examples (D-0200); the help text is not written |
 
 ## Open for Eve
 
-1. **The right panel per tier and the per-table counts.** D-0097 (2026-11-15) asks each table's accordion to show the table name with its Raw and Result sample counts, its recipe steps, the audit steps that reach it with their status, and a check line. D-0779 (2026-11-29) replaces the layout with one accordion per tier that follows the place shown. D-0779 does not name D-0097, and it says nothing about the counts or the check line. Built: per tier, no counts (contract section 12g.6). Question: are the sample counts and the check line still wanted, and where? Ledger lines checked: D-0084, D-0097, D-0779, D-0807.
+1. **The right panel per tier and the per-table counts.** D-0097 (2026-11-15) asks each table's accordion to show the table name with its Raw and Result sample counts, its recipe steps, the audit steps that reach it with their status, and a check line. D-0779 (2026-11-29) replaces the layout with one accordion per tier that follows the place shown. D-0779 does not name D-0097, and it says nothing about the counts or the check line. D-0084 and D-0085 (the "recipe overview" as accordions in the right panel, one layout switch to move it to a pop-up) are the frame D-0097 filled; whether the overview name and the switch still apply is part of the same question. Built: per tier, no counts (contract section 12g.6). Question: are the sample counts and the check line still wanted, and where? Ledger lines checked: D-0084, D-0097, D-0779, D-0807.
 2. **Headings of the lineage map.** D-0859 (2026-11-30) asks for T1, T2, T3 instead of "Level 1, Level 2, Level 3". A map column is a level and can hold several tiers (contract section 2, the map paragraph: one column holds the tier 1 of joined tables, the tier 2 of original tables, result tables and plots). D-0891 (2026-12-01) withdrew the question of a column that mixes tiers and asked for a use case. Built: "Original tables" and "Level N" (D-0810). Question: keep "Level N" with the tiers in the hover text, or label by tier where a column holds one tier only? Ledger lines checked: D-0810, D-0859, D-0891.
+3. **A recheck drops the template that is open.** Built: the selector moves to the first available template with a notice (ADR-104 `follow_gate`). D-0767 covers only a named default at start, where HOME opens on the empty choice; D-0765 keeps the empty choice always offered. ADR-107 lists this case as open (`architecture_decisions.md` lines 5435-5438). Question: should HOME go to the empty choice here too? Ledger lines checked: D-0762, D-0765, D-0767, D-0768.
 
 ## Sources consolidated
 
