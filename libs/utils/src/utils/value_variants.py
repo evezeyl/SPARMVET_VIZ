@@ -1,8 +1,9 @@
 """Groups of values that differ only by a named kind of difference: the shared function of HOME's look-alike warning and TEST_LAB's set check.
 
 D-1161 (one function, the same words, for the data-matching problems), D-1176 (the ends of a value are trimmed with HOME's own strip set),
-D-1177 (another Unicode form is the user's decision), D-1178 (HOME warns on capitals and invisible look-alikes only), D-1186 and D-1192 (inside
-values), D-1193 (similar spellings are TEST_LAB's own, `difflib`, not here). Design: `.claude/design/studies/testlab_2026-12/round4/design.md`,
+D-1177 (another Unicode form is the user's decision), D-1287 (HOME warns about EVERY kind this function finds; it replaces in part D-1178, which limited HOME
+to capitals and invisible look-alikes; the similar-spelling kind and the Excel-date kind are in this function, so that HOME and TEST_LAB find the same things),
+D-1186 and D-1192 (inside values), D-1193 (similar spellings are always listed in TEST_LAB). Design: `.claude/design/studies/testlab_2026-12/round4/design.md`,
 section 6.1 (this module), 5.2 (the kinds), 5.8 (what is invisible).
 
 What it does, and nothing else:
@@ -12,34 +13,40 @@ What it does, and nothing else:
 - A group has the strongest kind at which its members share a key. A weaker kind never reports a pair as a stronger one: `S1-2` and `S12`, or `S01`
   and `S001`, are only ever in a weak group (they can be two real samples). A set of values already grouped at a stronger kind is not repeated at a
   weaker one.
+- Two more kinds are found by their own functions, because they do not group values by a key: `similar_pairs` (ids that are written alike but are not the same
+  value, only for an id that is missing from a file the other is in; `difflib`; a GUESS) and `excel_date_groups` (a value written the way Excel shows a name that
+  it turned into a date: `2-Sep`; possible, check). `lookalike_groups` runs every kind and returns all the groups, strongest kind first.
 - NFKC is never applied: it turns `²` into `2` and full-width digits into ASCII digits, which are other characters, not another way of writing the same one.
 - `cleaned` is the suggested form (never a value that holds an invisible character, F12); `spelled` shows every invisible or unusual character of a
   value, so that `S010<U+200B>` and `S010` do not look equal on a screen.
 
 Pure standard library. No Polars, no file, no Shiny, no other library of the repository.
 
-PROVISIONAL (an agent's choices, listed in the report of the slice; the owner has not read them): every word of `group_sentence`; the one rule of the
+PROVISIONAL (an agent's choices, listed in the report of the slice; the owner has not read them): every word of `group_sentence` and `kind_sentence`; the shapes of the
+Excel-date kind (month names in English and Norwegian, a separator between day and month, an optional year; nothing else is called an Excel date) and of the
+similar-spelling kind as a group (one group of two members for each pair); how many groups a line lists before "and N more" (`LINE_LIMIT`); the one rule of the
 kind `affix` (a value that continues another after a separator, `S001` and `S001_R1`, behind only because pipelines add suffixes; compared at the level of capitals and dashes); a value whose key
 is empty (nothing but invisible characters and spaces) is not grouped, as a missing id is no id (D-0775); the short name `<NBSP>` in `spelled`; the
 `RULES_VERSION` number; the length of the group id (10 hex characters).
 
 # @deps
-# provides: function:variant_groups, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:HOME_KINDS, constant:RULES_VERSION
-# consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/tests/test_value_variants.py (slice TL2 wires it to utils.id_completion)
+# provides: function:variant_groups, function:similar_pairs, function:excel_date_groups, function:lookalike_groups, function:kind_sentence, function:section_of, function:spelled, function:cleaned, function:group_sentence, constant:KINDS, constant:ALL_KINDS, constant:HOME_KINDS, constant:RULES_VERSION
+# consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/utils/src/utils/id_completion.py, libs/utils/tests/test_value_variants.py, libs/utils/tests/test_lookalike_kinds.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md (6.1), .claude/knowledge/decision_ledger.md (D-1161)
 # @end_deps
 """
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Collection, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 # Bumped when a key function, a kind or the order of the kinds changes; written in every decision record beside unicodedata.unidata_version.
-RULES_VERSION = 3
+RULES_VERSION = 4
 
 # strongest first
 INVISIBLE_OR_FORM = "invisible_or_form"
@@ -50,12 +57,25 @@ SEPARATOR_MISSING = "separator_missing"
 LEADING_ZEROS = "leading_zeros"
 AFFIX = "affix"
 
+SIMILAR = "similar_spelling"
+EXCEL_DATE = "excel_date"
+
+# The kinds that group values by a key: what `variant_groups` reads.
 KINDS: Tuple[str, ...] = (INVISIBLE_OR_FORM, CAPITALS, DASH, SEPARATOR_KIND, SEPARATOR_MISSING, LEADING_ZEROS, AFFIX)
-STRONG, MEDIUM, WEAK = "strong", "medium", "weak"
+# Every kind the function finds, strongest first: the keyed kinds, then the two that have their own functions.
+ALL_KINDS: Tuple[str, ...] = KINDS + (SIMILAR, EXCEL_DATE)
+STRONG, MEDIUM, WEAK, GUESS = "strong", "medium", "weak", "guess"
 STRENGTH: Dict[str, str] = {INVISIBLE_OR_FORM: STRONG, CAPITALS: STRONG, DASH: MEDIUM, SEPARATOR_KIND: MEDIUM,
-                            SEPARATOR_MISSING: WEAK, LEADING_ZEROS: WEAK, AFFIX: WEAK}
-# D-1178: HOME warns on these two only
-HOME_KINDS: Tuple[str, ...] = (INVISIBLE_OR_FORM, CAPITALS)
+                            SEPARATOR_MISSING: WEAK, LEADING_ZEROS: WEAK, AFFIX: WEAK, SIMILAR: GUESS, EXCEL_DATE: WEAK}
+# D-1287: HOME warns about every kind (D-1178 limited it to the two strong kinds `INVISIBLE_OR_FORM` and `CAPITALS`)
+HOME_KINDS: Tuple[str, ...] = ALL_KINDS
+# The words of the five sections HOME shows, strongest first (D-1287); PROVISIONAL
+SECTIONS: Dict[str, str] = {INVISIBLE_OR_FORM: "Sure", CAPITALS: "Sure", DASH: "Likely", SEPARATOR_KIND: "Likely", SEPARATOR_MISSING: "Possible, check",
+                            LEADING_ZEROS: "Possible, check", AFFIX: "Possible, check", SIMILAR: "Similar spelling", EXCEL_DATE: "Excel date (possible, check)"}
+# similar spellings (`similar_pairs`): the measure is `difflib`'s ratio of the cleaned forms and of the same forms with their words sorted
+SIMILAR_THRESHOLD = 0.75
+SIMILAR_CAP = 2_000_000                       # candidate pairs looked at; more is not compared and the result says so
+LINE_LIMIT = 3                                # groups of one kind that a line of `kind_sentence` lists before "and N more"
 
 # HOME's strip (Polars `str.strip_chars()`, `declared.py`): 25 code points, measured over every code point (design F6). Python's `str.strip()` also
 # removes U+001C to U+001F, so it is not used.
@@ -206,6 +226,136 @@ def variant_groups(where: Mapping[str, Iterable[Place]], kinds: Sequence[str] = 
     return out
 
 
+# ---- the two kinds that do not group by a key
+
+@dataclass(frozen=True)
+class SimilarFound:
+    """Two ids that are written alike but are not the same value (a GUESS, `ratio` 0 to 1). `first` sorts before `second`."""
+    first: str
+    second: str
+    ratio: float
+    differ_by_one: bool
+
+
+@dataclass(frozen=True)
+class SimilarResult:
+    """`pairs` strongest ratio first; `compared` is how many pairs were looked at; `skipped` is a plain sentence when there were too many to compare (then no pair is given)."""
+    pairs: Tuple[SimilarFound, ...] = ()
+    compared: int = 0
+    skipped: Optional[str] = None
+
+
+def similar_pairs(found_in: Mapping[str, Collection[str]], universe: Collection[str], group_of: Optional[Mapping[str, Collection[str]]] = None,
+                  threshold: Optional[float] = None, cap: Optional[int] = None) -> SimilarResult:
+    """The similar spellings: ids that are missing from at least one file (table) of the set, against the ids of the other files; the measure is `difflib`'s ratio of
+    the cleaned forms and of the same forms with their words sorted, whichever is higher; `threshold` (0.75) and above. A pair of two ids that are both present in
+    every file where the other is, or that already share a group (`group_of`: value -> the ids of its groups), is not offered. Only ids with no match in another file
+    are candidates (D-1287). Never merges; the order of the input changes nothing (the values are sorted).
+
+    `found_in` maps each value to the files (tables) it is in; `universe` is every file of the set. With fewer than two files nothing is compared. This is the one
+    definition of the kind: TEST_LAB (`test_lab.cleaning`) and HOME's id warning both call it (D-1161)."""
+    threshold = SIMILAR_THRESHOLD if threshold is None else threshold
+    cap = SIMILAR_CAP if cap is None else cap
+    universe = frozenset(universe)
+    if len(universe) < 2:
+        return SimilarResult()
+    seen_in = {v: frozenset(t) for v, t in found_in.items()}
+    values = sorted(seen_in)
+    candidates = [v for v in values if seen_in[v] != universe]
+    pairs_to_look = len(candidates) * len(values)
+    if pairs_to_look > cap:
+        return SimilarResult(skipped=f"{len(candidates)} ids are missing from a file and there are {len(values)} ids in all, which is more than the {cap:,} pairs this check looks at: "
+                                     "similar spellings were not looked for. Check that the id columns are the right ones.")
+    group_of = group_of or {}
+    key1 = {v: cleaned(v) for v in values}
+    key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
+    cand_set = set(candidates)
+    out, compared = [], 0
+    for c in candidates:
+        sm = difflib.SequenceMatcher(None, autojunk=False)
+        sm.set_seq2(key1[c])
+        tok: Optional[difflib.SequenceMatcher] = None
+        miss_c = universe - seen_in[c]
+        for o in values:
+            if o == c or (o in cand_set and o < c):
+                continue                                     # a pair of two candidates is looked at once, from the smaller
+            if not (seen_in[o] & miss_c or seen_in[c] & (universe - seen_in[o])):
+                continue                                     # neither is missing from a file that the other is in
+            if set(group_of.get(c, ())) & set(group_of.get(o, ())):
+                continue                                     # already offered as a group
+            compared += 1
+            ratio = 0.0
+            sm.set_seq1(key1[o])
+            if sm.real_quick_ratio() >= threshold and sm.quick_ratio() >= threshold:
+                ratio = sm.ratio()
+            if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted
+                if tok is None:
+                    tok = difflib.SequenceMatcher(None, autojunk=False)
+                    tok.set_seq2(key2[c])
+                tok.set_seq1(key2[o])
+                ratio = max(ratio, tok.ratio())
+            if ratio >= threshold:
+                first, second = sorted((c, o))
+                out.append((ratio, first, second))
+    found = []
+    for ratio, first, second in sorted(out, key=lambda x: (-x[0], x[1], x[2])):
+        one = len(first) == len(second) and sum(1 for x, y in zip(first, second) if x != y) == 1
+        found.append(SimilarFound(first, second, round(ratio, 4), one))
+    return SimilarResult(tuple(found), compared)
+
+
+# Excel turns a name such as `SEPT2` or `MARCH1` into a date and shows it as `2-Sep` or `1-Mar` (a date format with a day and a month and no year). Month names in English
+# and Norwegian, a separator between the day and the month, an optional year. Nothing else is called an Excel date (PROVISIONAL).
+_MONTH_NAMES = "jan|feb|mar|apr|may|mai|jun|jul|aug|sep|oct|okt|nov|dec|des"
+_EXCEL_DATE = re.compile(rf"(?:[0-9]{{1,2}}[-/. ](?:{_MONTH_NAMES})|(?:{_MONTH_NAMES})[-/. ][0-9]{{1,2}})\.?(?:[-/. ][0-9]{{2,4}})?", re.IGNORECASE)
+
+
+def is_excel_date(value: str) -> bool:
+    """True when the value is written the way Excel shows a name it turned into a date: `2-Sep`, `Sep-2`, `02.sep`, `1-Mar-23`. Judged on the cleaned form."""
+    return _EXCEL_DATE.fullmatch(cleaned(value)) is not None
+
+
+def excel_date_groups(where: Mapping[str, Iterable[Place]]) -> List[Group]:
+    """One group of one member for each value that looks like a name Excel turned into a date; sorted by value; weak (possible, check): it may be a real id."""
+    placed = {v: tuple(sorted(set(where[v]), key=_place_order)) for v in sorted(where)}
+    return [Group(_group_id(EXCEL_DATE, (v,)), EXCEL_DATE, STRENGTH[EXCEL_DATE], (Member(v, placed[v]),)) for v in placed if cleaned(v) and is_excel_date(v)]
+
+
+def _similar_groups(where: Mapping[str, Iterable[Place]], tables: Collection[str], held: Mapping[str, Collection[str]]) -> Tuple[List[Group], Optional[str]]:
+    found_in = {v: {("" if f is None else str(f)) for f, _ in places} for v, places in ((v, tuple(where[v])) for v in where)}
+    result = similar_pairs(found_in, {("" if t is None else str(t)) for t in tables}, held)
+    placed = {v: tuple(sorted(set(where[v]), key=_place_order)) for v in where}
+    groups = [Group(_group_id(SIMILAR, (p.first, p.second)), SIMILAR, STRENGTH[SIMILAR], (Member(p.first, placed[p.first]), Member(p.second, placed[p.second]))) for p in result.pairs]
+    return groups, result.skipped
+
+
+def lookalike_groups(where: Mapping[str, Iterable[Place]], tables: Collection[str], kinds: Sequence[str] = ALL_KINDS) -> Tuple[List[Group], Optional[str]]:
+    """Every kind of difference of `kinds` (default: all, `HOME_KINDS`): the groups, strongest kind first, and the sentence that says the similar spellings were not
+    looked for (None when they were, or were not asked). `where` maps each value to the (table, line) places it was found in; `tables` are all the tables of the set (the
+    similar spellings are looked for only between ids that are missing from a table the other is in). Never merges, never changes a value; the input order changes nothing."""
+    unknown = [k for k in kinds if k not in ALL_KINDS]
+    if unknown:
+        raise ValueError(f"Unknown kind of difference: {unknown}. The kinds are {list(ALL_KINDS)}.")
+    placed = {v: tuple(where[v]) for v in where}               # `where` may hold one-shot iterables: read each once
+    groups = variant_groups(placed, [k for k in kinds if k in KINDS])
+    skipped = None
+    if SIMILAR in kinds:
+        held: Dict[str, set] = {}
+        for g in groups:
+            for m in g.members:
+                held.setdefault(m.value, set()).add(g.id)
+        more, skipped = _similar_groups(placed, tables, held)
+        groups += more
+    if EXCEL_DATE in kinds:
+        groups += excel_date_groups(placed)
+    return groups, skipped
+
+
+def section_of(kind: str) -> str:
+    """The section of HOME's warning a kind is shown in: Sure, Likely, Possible check, Similar spelling or Excel date."""
+    return SECTIONS[kind]
+
+
 # ---- what is shown
 
 def cleaned(value: str) -> str:
@@ -242,11 +392,15 @@ _PHRASES: Dict[str, str] = {
     SEPARATOR_MISSING: "Possibly the same {what}, written with and without a separator",
     LEADING_ZEROS: "Possibly the same {what}, written with and without leading zeros",
     AFFIX: "Possibly the same {what}: one is written inside the other",
+    SIMILAR: "Similar spelling, a guess",
+    EXCEL_DATE: "Looks like a name that Excel turned into a date",
 }
 _WEAK_RISK: Dict[str, str] = {
     SEPARATOR_MISSING: " This kind can also join different {what}s (`S1-2` and `S12`): check before you choose.",
     LEADING_ZEROS: " This kind can also join different {what}s when both exist (`S01` and `S001`): check before you choose.",
     AFFIX: " This kind can also join a {what} and its repeat (`S001` and `S001_R1`): check before you choose.",
+    SIMILAR: " They may be two different {what}s.",
+    EXCEL_DATE: " It cannot be recovered from the file: check it against the source.",
 }
 
 
@@ -267,15 +421,35 @@ def _where_text(places: Sequence[Place]) -> str:
     return "; ".join(p for p in parts if p)
 
 
+def _listing(group: Group) -> str:
+    return ", ".join(f"`{spelled(m.value)}`" + (f" ({_where_text(m.places)})" if m.places else "") for m in group.members)
+
+
 def group_sentence(group: Group, what: str) -> str:
     """The one text of a group, used by HOME and by TEST_LAB (D-1161): `Only capitals differ: `S010` (meta.tsv line 157), `s010` (amr.csv line 153).`
 
     `what` names the thing in the weak kinds ("sample": "Possibly the same sample, ..."). Every value is shown spelled, so that an invisible
-    character is seen. The words are PROVISIONAL (read by the owner in slice TL-W).
-    """
+    character is seen. The words are PROVISIONAL (read by the owner in slice TL-W)."""
     head = _PHRASES[group.kind].format(what=what)
-    listed = ", ".join(f"`{spelled(m.value)}`" + (f" ({_where_text(m.places)})" if m.places else "") for m in group.members)
-    text = f"{head}: {listed}."
-    if group.strength == WEAK:
+    text = f"{head}: {_listing(group)}."
+    if group.strength in (WEAK, GUESS):
         text += _WEAK_RISK[group.kind].format(what=what)
+    return text
+
+
+def kind_sentence(groups: Sequence[Group], what: str, limit: int = LINE_LIMIT) -> str:
+    """ONE line for all the groups of one kind (D-1205: one line per kind of detection, even when one group holds the other): the words of the kind once, then the
+    first `limit` groups, then "and N more groups of this kind". The risk sentence of a weak kind follows once. `groups` all have the same kind and come sorted."""
+    if not groups:
+        raise ValueError("kind_sentence needs at least one group.")
+    kind = groups[0].kind
+    if any(g.kind != kind for g in groups):
+        raise ValueError("kind_sentence takes the groups of ONE kind.")
+    head = _PHRASES[kind].format(what=what)
+    shown = "; ".join(_listing(g) for g in groups[:limit])
+    more = len(groups) - limit
+    tail = f"; and {more} more group{'s' if more > 1 else ''} of this kind (the log of the ids lists them all)" if more > 0 else ""
+    text = f"{head}: {shown}{tail}."
+    if groups[0].strength in (WEAK, GUESS):
+        text += _WEAK_RISK[kind].format(what=what)
     return text

@@ -475,7 +475,7 @@ def test_bulk_per_kind_is_one_entry_naming_its_items_and_one_undo_reopens_them(t
 
 
 def test_a_group_of_another_kind_that_shares_values_is_found_again_after_a_bulk_and_stays_open(tmp_path):
-    """Overlapping groups (question 144, open): a bulk decides only its own kind; the other group is made again on the new values and asked."""
+    """Overlapping groups (a design detail of the assistant, not a decision of the owner; D-1205 covers HOME's warning only): a bulk decides only its own kind; the other group is made again on the new values and asked."""
     d = tmp_path / "in"
     d.mkdir()
     path = put(d, "a.tsv", tsv(["id"], ["S1"], ["s1"], ["s-1"], ["S-1"]))

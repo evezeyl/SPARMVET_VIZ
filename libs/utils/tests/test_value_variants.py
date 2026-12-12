@@ -70,7 +70,9 @@ def test_strength_of_each_kind():
     assert {k: vv.STRENGTH[k] for k in KINDS} == {
         "invisible_or_form": "strong", "capitals": "strong", "dash": "medium", "separator_kind": "medium",
         "separator_missing": "weak", "leading_zeros": "weak", "affix": "weak"}
-    assert HOME_KINDS == ("invisible_or_form", "capitals")
+    # D-1287: HOME warns about every kind the function finds (D-1178 limited it to the two strong kinds)
+    assert HOME_KINDS == vv.ALL_KINDS == KINDS + ("similar_spelling", "excel_date")
+    assert vv.STRENGTH["similar_spelling"] == "guess" and vv.STRENGTH["excel_date"] == "weak"
 
 
 def test_identical_after_nothing_is_no_group_and_one_value_is_no_group():
@@ -190,8 +192,9 @@ def test_a_group_with_a_stronger_pair_inside_is_not_hidden_and_keeps_its_own_kin
 
 def test_kinds_argument_restricts_and_keeps_the_order_of_the_kinds():
     w = where("S010", "s010", "S010" + ZW, "S-009", "S009")
-    home = variant_groups(w, HOME_KINDS)
-    assert {g.kind for g in home} <= set(HOME_KINDS)
+    strong = ("invisible_or_form", "capitals")
+    home = variant_groups(w, strong)
+    assert {g.kind for g in home} <= set(strong)
     assert all(g.strength == "strong" for g in home)
     assert not any("S-009" in {m.value for m in g.members} for g in home)
     # the order of the argument does not matter
@@ -448,8 +451,8 @@ def test_tab_lf_cr_are_kept_inside_a_value(ch):
     assert variant_groups({"S1": [("a", 1)], f"S{ch}1": [("b", 2)]}, kinds=(vv.INVISIBLE_OR_FORM,)) == []
 
 
-def test_rules_version_is_3():
-    assert RULES_VERSION == 3
+def test_rules_version_is_4():
+    assert RULES_VERSION == 4      # TL2: the similar-spelling and Excel-date kinds were added (D-1287)
 
 
 def test_capitals_rule_uses_lower_not_casefold_d1201():
