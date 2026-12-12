@@ -22,7 +22,7 @@ The app reads files written by pipelines and by people. Two ids that a person re
 
 | Rule | Source |
 |---|---|
-| HOME expects clean data. It never changes an id and never cleans data. It warns and refuses a FILE that cannot be read | D-0593 to D-0597, D-0946, D-0951, D-0996, D-1178 |
+| HOME expects clean data. It never changes an id and never cleans data. It warns and refuses a FILE that cannot be read | D-0593 to D-0597, D-0946, D-0951, D-0996, D-1178 (replaced in part by D-1287) |
 | The only trimming in HOME is the recipe's own `strip`; the user's own typed filter values are trimmed (see 4) | D-0996, D-0946, D-0626 |
 | TEST_LAB holds the full checks and writes corrected COPIES of files. The user's own files are never overwritten | D-0596, D-1161, D-1162, D-1175, D-1179 |
 | Ids that look alike are never merged by the app. The user decides each group; "keep separate" is a decision | D-1161, D-1179, D-1239 |
@@ -58,19 +58,19 @@ The kinds with examples (round 4 design 5.2; PROVISIONAL examples):
 | separator missing | `S-009` / `S009`; also joins `S1-2` and `S12` |
 | leading zeros | `S001` / `S01` / `S1`; also joins different samples when both exist |
 | one id inside another (`AFFIX`) | `S001` / `S001_R1`; PROVISIONAL, pipelines add suffixes |
-| similar spelling | `S011` / `S001`; a guess, TEST_LAB only (section 3.4) |
+| similar spelling | `S011` / `S001`; a guess; TEST_LAB lists it as an item (section 3.4); HOME warns of it only for an id with no match in another table (D-1287) |
 
 Which values are compared (design 5.2, PROVISIONAL): the id columns of all files form one set (a group may span the metadata and a data table, each member with its files and lines); every other column is grouped within its own column of its own file, so a choice for `NO` in `country` never reaches `NO` in another column.
 
-HOME's share is `HOME_KINDS = (INVISIBLE_OR_FORM, CAPITALS)` (`value_variants.py:58`; D-1178): HOME warns of the strong kinds only. TEST_LAB shows every kind. The version number `RULES_VERSION` is written into what TEST_LAB records so that a change of rules is visible (D-1161).
+HOME warns about every kind this function finds (D-1287, which replaces in part D-1178, where HOME's share was the two strong kinds `HOME_KINDS = (INVISIBLE_OR_FORM, CAPITALS)`): one line per kind (D-1205), grouped by strength: sure (invisible characters, a letter stored two ways, only capitals differ); likely (different dashes, different separators); possible, check (a separator missing, leading zeros, a prefix or a suffix); similar spelling, only for an id with no match in another table; a value that Excel turned into a date (possible, check). Each line points to TEST_LAB for the fix; HOME changes no id. TEST_LAB shows the same kinds and lists them as items to answer. The similar-spelling and Excel-date kinds are added to the shared function, so that HOME and TEST_LAB find the same things (D-1161). **Built differs:** `libs/utils/src/utils/value_variants.py:58` (`HOME_KINDS`) still holds the two strong kinds, the module has neither the similar-spelling nor the Excel-date kind, and its header (line 5) says similar spellings are TEST_LAB's own (D-1193); task ID-LOOKALIKE-WARN-1 (`.claude/tasks/tasks.md:139`) widens it. The version number `RULES_VERSION` is written into what TEST_LAB records so that a change of rules is visible (D-1161).
 
 ### 2.1 HOME's warning
 
-Decided: HOME expects clean pipeline data, warns on capitals and invisible look-alikes, recommends TEST_LAB and never changes an id (D-1178, D-0996). The warning shows ONE line per kind of detection, even when one group holds the other, because one kind may mean the values are the same while the other does not (D-1205). A warning blocks nothing (D-0581).
+Decided: HOME expects clean pipeline data, warns on every kind of look-alike the shared check finds (D-1287; D-1178 limited it to capitals and invisible look-alikes), recommends TEST_LAB and never changes an id (D-0996, D-1178). The warning shows ONE line per kind of detection, even when one group holds the other, because one kind may mean the values are the same while the other does not (D-1205). A warning blocks nothing (D-0581).
 
-How it is to be built (round 4 design 6.2; PROVISIONAL, an agent design, not a ledger line): `build_report` groups the ids each participating table holds as read (after the recipe's strip) with `variant_groups(..., HOME_KINDS)` over all participating tables; `IdReport` gains `lookalikes`; `report_lines` adds one line per group with `group_sentence` and the sentence that HOME never changes an id; `as_dict` adds `lookalike_ids` only when a group exists, so the id log of a recipe without look-alikes does not change. Within one table it also catches what the repeat check misses (`S1` and `S1<U+200B>` in the metadata are two ids, not a repeat). The pointer to TEST_LAB is added by HOME's app layer (`app/modules/id_warning.py`) only where the deployment offers TEST_LAB ("Test Lab's set check lists these and writes corrected copies"); without it the line says "Correct them at the source" (utils does not know the flags). The tables and their keys are not changed by the warning (a test compares the frame hashes with and without). Measured on the 4 shipped recipes with example data: 0 groups of the two strong kinds. The part of this paragraph in PROVISIONAL is the design's; the decisions are D-1178 and D-1205.
+How it is to be built (round 4 design 6.2; PROVISIONAL, an agent design, not a ledger line): `build_report` groups the ids each participating table holds as read (after the recipe's strip) with `variant_groups(..., HOME_KINDS)` over all participating tables; `IdReport` gains `lookalikes`; `report_lines` adds one line per group with `group_sentence` and the sentence that HOME never changes an id; `as_dict` adds `lookalike_ids` only when a group exists, so the id log of a recipe without look-alikes does not change. Within one table it also catches what the repeat check misses (`S1` and `S1<U+200B>` in the metadata are two ids, not a repeat). The pointer to TEST_LAB is added by HOME's app layer (`app/modules/id_warning.py`) only where the deployment offers TEST_LAB ("Test Lab's set check lists these and writes corrected copies"); without it the line says "Correct them at the source" (utils does not know the flags). The tables and their keys are not changed by the warning (a test compares the frame hashes with and without). Measured on the 4 shipped recipes with example data: 0 groups of the two strong kinds. The part of this paragraph in PROVISIONAL is the design's; the decisions are D-1287, D-1205 and D-1178 (its rule that HOME changes no id). The design above names the two strong kinds; D-1287 widens it to every kind of the shared check, grouped by strength as written in the paragraph before.
 
-Built differs: NOT built. HOME's id check (`libs/utils/src/utils/id_completion.py`) does not import `value_variants` and groups no look-alikes. The task is ID-LOOKALIKE-WARN-1 (`.claude/tasks/tasks.md:119`; slice TL2). `current_limits.md` row 22 says it plainly: HOME neither warns nor refuses on look-alikes. HOME's repeated-id check of the metadata (D-0775, D-0828) sees only equal strings.
+Built differs: NOT built. HOME's id check (`libs/utils/src/utils/id_completion.py`) does not import `value_variants` and groups no look-alikes; `HOME_KINDS` (`libs/utils/src/utils/value_variants.py:58`) holds two kinds where D-1287 asks for all. The task is ID-LOOKALIKE-WARN-1 (`.claude/tasks/tasks.md:139`; slice TL2). `current_limits.md` row 22 says it plainly: HOME neither warns nor refuses on look-alikes. HOME's repeated-id check of the metadata (D-0775, D-0828) sees only equal strings.
 
 ## 3. TEST_LAB: the set check and the cleaning
 
@@ -161,7 +161,7 @@ Built differs: TL2 (HOME's warning), TL7 (`test_lab.dummy`), TL9 (the converter 
 | A recipe field with `strip: true` | The reader removes the spaces at both ends: the 25 code points of Polars `strip_chars()` (`libs/ingestion/src/ingestion/declared.py:117`). Nothing else is removed. A non-breaking space INSIDE a value stays | D-0996, D-0946; `current_limits.md` row 17 |
 | What the user types in a filter | Leading and trailing spaces are removed before the value is stored or compared (`app/modules/t3_audit_engine.py:380` `trim_typed`); a value picked from the list is never trimmed | D-0626 |
 | TEST_LAB | Trims every cell end, in the corrected copy only | D-1176 |
-| HOME on an id | Never changes it. A space the recipe does not strip stays in the id | D-0996, D-1178 |
+| HOME on an id | Never changes it. A space the recipe does not strip stays in the id | D-0996, D-1178, D-1287 |
 
 ## 5. Characters inside a value
 
@@ -252,7 +252,7 @@ Tests, on branch `task/nordic-chars` (commit 2bbae0d3; not merged): `app/tests/t
 
 ## 10. Excel damage to ids
 
-Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cuts a number at 15 digits and drops leading zeros. HOME does not detect this (`current_limits.md` row 24). TEST_LAB's Excel items (D-1189, D-1195) show the shown value against the stored one and write dates as YYYY-MM-DD; the tool itself belongs to the TEST_LAB document. Built differs: the converter is not built (TL9).
+Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cuts a number at 15 digits and drops leading zeros. HOME does not detect this yet (`current_limits.md` row 24); D-1287 asks HOME to warn about a value that Excel turned into a date, with a pointer to TEST_LAB (not built, task ID-LOOKALIKE-WARN-1). TEST_LAB's Excel items (D-1189, D-1195) show the shown value against the stored one and write dates as YYYY-MM-DD; the tool itself belongs to the TEST_LAB document. Built differs: the converter is not built (TL9).
 
 ## Open for Eve
 
@@ -263,7 +263,7 @@ Open: none. One PROVISIONAL reading (NFD counts; Eve may reverse it) (2026-12-12
 | 1 and 2 (questions 161 and 162, with 179) | Table ids and the export bundle label with Nordic letters | Settled by Eve: D-1279, letters are allowed everywhere (ids, labels, every file and folder name the app writes). Section 9 lists what is built differently (task NORDIC-NAMES-END-TO-END) |
 | 3 | ADR-084 section 5: one id column per file, composite keys stay BLUEPRINT's | Agent-only, settled by her other decisions (section 8, row "Scope of one run": D-1163, D-1181, D-0702, D-1169) |
 | 4 | Fate of `utils.id_patterns` | Agent-only: it retires with `libs/id_reconciliation` (section 8; task TL10-ID-PATTERNS-RETIRE) |
-| 5 | Does HOME's warning of "invisible look-alikes" include a decomposed accent (NFD)? | **PROVISIONAL reading: yes, it counts.** Reason: question 117 (answer b, confirmed by D-1178) was answered from the round 3 study (`round3/data_matching_study.md`), which lists the decomposed form (`Café` in NFD) among its "invisible variants: two samples that look identical" and whose question 3 reads "HOME's warning: capitals only, or invisible characters too? Rec: both". The text of question 117 named a zero-width space, a byte-order mark and a non-breaking space and did not name this case, and D-1177 gives Unicode forms to TEST_LAB; no ledger line says either way, so this stays PROVISIONAL (an agent reading, not a decision). The design and the task ID-LOOKALIKE-WARN-1 already count NFD and NFC in `INVISIBLE_OR_FORM`; not built in HOME yet. Eve may reverse it at any time |
+| 5 | Does HOME's warning of "invisible look-alikes" include a decomposed accent (NFD)? | **PROVISIONAL reading: yes, it counts.** Reason: question 117 (answer b, confirmed by D-1178) was answered from the round 3 study (`round3/data_matching_study.md`), which lists the decomposed form (`Café` in NFD) among its "invisible variants: two samples that look identical" and whose question 3 reads "HOME's warning: capitals only, or invisible characters too? Rec: both". The text of question 117 named a zero-width space, a byte-order mark and a non-breaking space and did not name this case, and D-1177 gives Unicode forms to TEST_LAB; no ledger line says either way, so this stays PROVISIONAL (an agent reading, not a decision). The design and the task ID-LOOKALIKE-WARN-1 already count NFD and NFC in `INVISIBLE_OR_FORM`, a kind HOME's warning covers under D-1287 (invisible characters and a letter stored two ways); not built in HOME yet. Eve may reverse it at any time |
 
 MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger by reference to question 133, whose text is only in the git history of `FOR_EVE/QUESTIONS.md`; that is a note, not a missing decision.
 
@@ -271,7 +271,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 
 | Where | Decided or documented | Built |
 |---|---|---|
-| HOME's look-alike warning | D-1178, D-1205 | not built (`id_completion.py` does not use `value_variants`); task ID-LOOKALIKE-WARN-1 |
+| HOME's look-alike warning | D-1287 (replaces in part D-1178), D-1205 | not built (`id_completion.py` does not use `value_variants`); task ID-LOOKALIKE-WARN-1 |
 | Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`, but no converter (TL9; task TL9-HINT-TRUE) |
 | Retired modules | D-1175, D-1187 | `libs/id_reconciliation`, `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` still present (TL10 not built); `libs/id_reconciliation` still in root `pyproject.toml:56` |
 | `utils.id_patterns` | retires with `libs/id_reconciliation` (agent-only: D-1187, D-1175; task TL10-ID-PATTERNS-RETIRE) | still present, imported only by `libs/id_reconciliation` |
