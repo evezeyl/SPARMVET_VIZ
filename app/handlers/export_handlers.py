@@ -2081,7 +2081,8 @@ def define_export_server(input, output, session, *,
             # What the README and the report say about the ids (D-0582): what was found, in the app's words with the sentence of the recipe maker, and whether
             # the warning was read in the app or the log is "automatic, no user". Never a reason to refuse the export.
             _id_sentences = export_sentences(_id_run, read_status(id_log_folder(_user_data), _audit_log_session,
-                                                                   export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash))
+                                                                   export_keys.data_analysis_recipe_sha256, export_keys.data_batch_hash),
+                                              bootloader.is_enabled("test_lab_enabled"))
 
             # ── Generate Quarto .qmd report ───────────────────────────────
             # QMD image refs use qmd_plot_fmt (PNG when PDF+SVG mismatch)

@@ -1,0 +1,191 @@
+"""HOME's warning about ids that look alike (slice TL2, task ID-LOOKALIKE-WARN-1; D-1287, D-1205, D-1178 (its rule that HOME changes no id), D-1190, D-0951, D-0996).
+
+What is checked, through the real engine path on small recipes and on every shipped recipe:
+- the id report holds every kind of look-alike of `utils.value_variants` and the screen lines say each kind once, strongest section first (Sure, Likely, Possible check,
+  Similar spelling, Excel date), each closed by the pointer to TEST_LAB only where the deployment offers it ("Correct them at the source" otherwise);
+- HOME changes no id: the tables the build reads and the data files have the same bytes with and without the warning;
+- the shipped recipes (the example data of the repository) hold no look-alike ids, so their id logs do not change; a log entry with groups carries them;
+- the warning blocks nothing and is part of "the ids differ".
+
+PROVISIONAL: every word of the lines (listed in the report of the slice).
+
+# @deps
+# consumes: app/modules/id_warning.py, app/modules/id_check_run.py, libs/utils/src/utils/id_completion.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/value_variants.py
+# doc: .claude/knowledge/decision_ledger.md (D-1287, D-1205, D-1178, D-1190)
+# @end_deps
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_id_lookalike_warning.py -q
+"""
+import hashlib
+from pathlib import Path
+
+import pytest
+
+from app.modules.id_check_run import IdCheckRun
+from app.modules.id_warning import POINTER_SOURCE, POINTER_TEST_LAB, ReadStatus, export_sentences, has_warning, ids_differ, warning_lines
+from app.modules.orchestrator import DataOrchestrator
+from app.tests.test_id_completion_in_the_app import PIPELINES, SHIPPED, quiet, table_of, world
+from utils import value_variants as vv
+from utils.id_completion import lookalike_lines, report_lines
+from utils.id_log import build_entry, entry_text
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
+
+ZW = "\u200b"
+NFD = "A\u030a7"
+NFC = "\u00c57"
+META = ["S010", "S-009", "S01", "S001", "S011", "2-Sep", NFC]
+AMR = ["s010", "S009", "S001", NFD]
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    clear_data_analysis_recipe_cache()
+    yield
+    clear_data_analysis_recipe_cache()
+
+
+def run_of(report):
+    return IdCheckRun(report, tuple(report_lines(report)), None)
+
+
+def the_world(tmp_path, tables=None, metadata=None):
+    orchestrator, recipe = world(tmp_path, tables or {"A": AMR}, metadata=META if metadata is None else metadata)
+    return orchestrator, recipe, quiet(orchestrator.id_report, "w", recipe)
+
+
+def sha(frame):
+    return hashlib.sha256(frame.write_csv().encode("utf-8")).hexdigest()
+
+
+# ---- the report holds every kind
+
+def test_the_report_holds_every_kind_of_the_shared_function(tmp_path):
+    _, _, report = the_world(tmp_path)
+    kinds = {g.kind for g in report.lookalikes}
+    assert kinds == {"invisible_or_form", "capitals", "separator_missing", "leading_zeros", "similar_spelling", "excel_date"}
+    assert [vv.ALL_KINDS.index(g.kind) for g in report.lookalikes] == sorted(vv.ALL_KINDS.index(g.kind) for g in report.lookalikes), "strongest kind first"
+    assert report.check3_ok, "the look-alike ids do not disturb the three checks of the ids"
+
+
+def test_each_group_names_its_tables(tmp_path):
+    _, _, report = the_world(tmp_path)
+    capitals = next(g for g in report.lookalikes if g.kind == "capitals")
+    assert {(m.value, m.places) for m in capitals.members} == {("S010", (("metadata_schema", None),)), ("s010", (("A", None),))}
+
+
+def test_a_recipe_with_equal_ids_has_no_group_and_no_line(tmp_path):
+    _, _, report = the_world(tmp_path, {"A": ["S1", "S2"]}, ["S1", "S2"])
+    assert report.lookalikes == () and report.lookalikes_skipped is None and lookalike_lines(report, "x") == []
+    assert "lookalike_ids" not in report.as_dict()
+
+
+def test_a_look_alike_inside_one_table_is_found(tmp_path):
+    # S1 and S1<ZW> are two ids of the metadata, not a repeat: only the groups see it
+    _, _, report = the_world(tmp_path, {"A": ["S1"]}, ["S1", "S1" + ZW])
+    assert [g.kind for g in report.lookalikes if {m.value for m in g.members} == {"S1", "S1" + ZW}] == ["invisible_or_form"]
+
+
+# ---- one line per kind, strongest section first, with the pointer where TEST_LAB is offered
+
+def test_one_line_per_kind_strongest_section_first(tmp_path):
+    _, _, report = the_world(tmp_path)
+    lines = [line for line in warning_lines(run_of(report), True) if line.split(":")[0] in {"Sure", "Likely", "Possible, check", "Similar spelling", "Excel date (possible, check)"}]
+    sections = [line.split(":")[0] for line in lines]
+    assert sections == ["Sure", "Sure", "Possible, check", "Possible, check", "Similar spelling", "Excel date (possible, check)"]
+    assert len(lines) == len({g.kind for g in report.lookalikes}), "one line per kind of detection, none for a kind that was not found"
+
+
+def test_one_group_that_holds_another_still_has_its_own_line(tmp_path):
+    _, _, report = the_world(tmp_path, {"A": ["s1"]}, ["S1", "S1" + ZW])
+    lines = warning_lines(run_of(report), True)
+    assert any(l.startswith("Sure: These look the same") for l in lines) and any(l.startswith("Sure: Only capitals differ") for l in lines)
+
+
+def test_the_pointer_to_test_lab_only_where_the_deployment_offers_it(tmp_path):
+    _, _, report = the_world(tmp_path)
+    with_lab = [l for l in warning_lines(run_of(report), True) if "look" in l or "capitals" in l or "Excel" in l]
+    without = [l for l in warning_lines(run_of(report), False) if "look" in l or "capitals" in l or "Excel" in l]
+    assert with_lab and all(l.endswith(POINTER_TEST_LAB) for l in with_lab) and not any("Test Lab" in l for l in without)
+    assert without and all(l.endswith(POINTER_SOURCE) for l in without) and "Correct them at the source" in without[0]
+    assert POINTER_TEST_LAB.startswith("HOME changes no id.") and POINTER_SOURCE.startswith("HOME changes no id.")
+
+
+def test_the_warning_is_part_of_the_ids_differ_and_blocks_nothing(tmp_path):
+    _, _, report = the_world(tmp_path, {"A": ["S1"]}, ["S1", "s1"])
+    run = run_of(report)
+    assert has_warning(run) and ids_differ(run)
+    text = "\n".join(export_sentences(run, ReadStatus(False), True))
+    assert "were not equal" in text and "Only capitals differ" in text and POINTER_TEST_LAB in text
+    assert "Correct them at the source" in "\n".join(export_sentences(run, ReadStatus(False), False))
+
+
+def test_too_many_ids_to_compare_is_said_and_nothing_else_is_lost(tmp_path, monkeypatch):
+    monkeypatch.setattr(vv, "SIMILAR_CAP", 1)
+    _, _, report = the_world(tmp_path, {"A": ["S1", "S2"]}, ["S1", "S3", "S4", "S5"])
+    assert report.lookalikes_skipped and any("similar spellings were not looked for" in l for l in warning_lines(run_of(report), True))
+    assert report.as_dict()["lookalike_ids_not_looked_for"] == report.lookalikes_skipped
+
+
+# ---- HOME changes no id
+
+def test_the_frames_and_the_files_are_the_same_with_and_without_the_warning(tmp_path):
+    names = {"A": AMR, "B": ["S010", "S001"]}
+    # one world without the warning: the tables are read, the report is never made
+    quiet_dir = tmp_path / "without"
+    quiet_dir.mkdir()
+    o1, r1 = world(quiet_dir, names, metadata=META)
+    before = {n: sha(table_of(o1, r1, n)) for n in ["metadata_schema", "A", "B"]}
+    files1 = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (quiet_dir / "data").iterdir()}
+    # the same world, with the warning made first, read after it
+    loud_dir = tmp_path / "with"
+    loud_dir.mkdir()
+    o2, r2 = world(loud_dir, names, metadata=META)
+    report = quiet(o2.id_report, "w", r2)
+    assert warning_lines(run_of(report), True) and report.lookalikes
+    after = {n: sha(table_of(o2, r2, n)) for n in ["metadata_schema", "A", "B"]}
+    files2 = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (loud_dir / "data").iterdir()}
+    assert after == before, "the warning changed a table the build reads"
+    assert files2 == files1, "the warning changed a data file"
+
+
+def test_every_look_alike_id_is_still_there_as_written_in_the_tables_the_build_reads(tmp_path):
+    o, r, report = the_world(tmp_path)
+    meta = table_of(o, r, "metadata_schema")["sample_id"].to_list()
+    assert meta[: len(META)] == META and all(i in meta for i in ["S010", "S-009", "2-Sep", NFC])
+    a = table_of(o, r, "A")["sample_id"].to_list()
+    assert a[: len(AMR)] == AMR and NFD in a, "an id in another Unicode form is not changed to the one-letter form"
+
+
+# ---- the log
+
+def test_a_log_entry_carries_the_groups_in_plain_words_and_as_data(tmp_path):
+    _, _, report = the_world(tmp_path)
+    entry = build_entry(report, "w", "r" * 64, "d" * 64, when="2026-12-12T10:00:00+01:00")
+    kinds = [k["kind"] for k in entry["ids"]["lookalike_ids"]]
+    assert kinds == [k for k in vv.ALL_KINDS if k in kinds] and "capitals" in kinds and "excel_date" in kinds
+    capitals = next(k for k in entry["ids"]["lookalike_ids"] if k["kind"] == "capitals")
+    assert capitals["section"] == "Sure" and capitals["members"] == [[{"id": "S010", "tables": ["metadata_schema"]}, {"id": "s010", "tables": ["A"]}]]
+    text = entry_text(entry)
+    assert "Look-alike ids, Sure: Only capitals differ" in text and "Look-alike ids, Excel date (possible, check)" in text
+    assert "A<U+030A>7" in text, "an invisible or separate character is written out in the log"
+
+
+def test_the_log_lines_say_home_changes_no_id_and_name_no_test_lab(tmp_path):
+    _, _, report = the_world(tmp_path)
+    mine = [l for l in report_lines(report) if l.startswith(("Sure", "Possible", "Similar", "Excel"))]
+    assert mine and all(l.endswith("HOME changes no id.") for l in mine) and not any("Test Lab" in l for l in mine)
+
+
+# ---- the shipped recipes
+
+@pytest.mark.parametrize("recipe_id", SHIPPED)
+def test_a_shipped_recipe_holds_no_look_alike_id_so_its_id_log_does_not_change(recipe_id):
+    """The example data of the repository: no group of any kind. The id log of such a recipe has no `lookalike_ids` key (it is added only when a group exists), so what a
+    person reads of the shipped recipes is unchanged by this slice. If this fails after a change of the data or of a kind: look at the group, then update the list here."""
+    orchestrator = DataOrchestrator(PIPELINES)
+    raw = load_data_analysis_recipe(PIPELINES / f"{recipe_id}.yaml").raw
+    report = quiet(orchestrator.id_report, recipe_id, raw)
+    if report is None:
+        return
+    assert report.lookalikes == () and report.lookalikes_skipped is None, [(g.kind, [m.value for m in g.members]) for g in report.lookalikes]
+    assert "lookalike_ids" not in report.as_dict() and "lookalike_ids_not_looked_for" not in report.as_dict()

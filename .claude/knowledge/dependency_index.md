@@ -547,8 +547,8 @@
 
 ## `app/modules/id_warning.py`
 - **Role:** `ref`
-- **provides:** `function:warning_lines`, `function:difference_lines`, `function:ids_differ`, `function:has_warning`, `function:read_status`, `function:mark_read`, `function:export_sentences`, `function:quiet_line`, `function:log_place_text`, `constant:READ_IN_APP`, `class:ReadStatus`
-- **consumes:** `app/modules/id_check_run.py (IdCheckRun)`, `libs/utils/src/utils/id_completion.py (added_line_words)`, `libs/utils/src/utils/id_log.py (read_log`, `record_read`, `log_path)`
+- **provides:** `function:pointer`, `constant:POINTER_TEST_LAB`, `constant:POINTER_SOURCE`, `function:warning_lines`, `function:difference_lines`, `function:ids_differ`, `function:has_warning`, `function:read_status`, `function:mark_read`, `function:export_sentences`, `function:quiet_line`, `function:log_place_text`, `constant:READ_IN_APP`, `class:ReadStatus`
+- **consumes:** `app/modules/id_check_run.py (IdCheckRun)`, `libs/utils/src/utils/id_completion.py (added_line_words`, `lookalike_lines)`, `libs/utils/src/utils/id_log.py (read_log`, `record_read`, `log_path)`
 - **consumed_by:** `app/handlers/id_warning_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_id_warning.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0582`, `D-0585`, `D-0613)`, `.claude/rules/ui_implementation_contract.md#7.2`
 
@@ -1118,6 +1118,11 @@
 - **Role:** `info`
 - **consumes:** `app/modules/orchestrator.py`, `app/shared/build.py (the memo of the ids`, `IDS_MEMO_LIMIT)`, `app/modules/id_check_run.py`, `app/modules/plan_composer.py`, `app/modules/data_analysis_recipe_validator.py`, `libs/utils/src/utils/id_completion.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0613`, `D-0581)`
+
+## `app/tests/test_id_lookalike_warning.py`
+- **Role:** `info`
+- **consumes:** `app/modules/id_warning.py`, `app/modules/id_check_run.py`, `libs/utils/src/utils/id_completion.py`, `libs/utils/src/utils/id_log.py`, `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1287`, `D-1205`, `D-1178`, `D-1190)`
 
 ## `app/tests/test_id_warning.py`
 - **Role:** `info`
@@ -1727,7 +1732,7 @@
 ## `libs/test_lab/src/test_lab/cleaning.py`
 - **Role:** `info`
 - **provides:** `function:findings`, `function:fix_value`, `function:inside_keys`, `class:Findings`, `class:Table`, `class:Item`, `class:GroupItem`, `class:InsideValue`, `class:SimilarPair`, `class:Repeat`, `constant:INSIDE_KINDS`, `constant:CATEGORY_ORDER`
-- **consumes:** `test_lab.reading (the cells`, `the lines`, `the automatic tier)`, `utils.value_variants (the groups`, `the suggested forms`, `the strip set)`, `standard library (difflib)`
+- **consumes:** `test_lab.reading (the cells`, `the lines`, `the automatic tier)`, `utils.value_variants (the groups`, `the similar spellings`, `the suggested forms`, `the strip set)`, `standard library`
 - **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/tests/test_cleaning.py`, `libs/test_lab/tests/test_assistant.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.1`, `D-1160`, `D-1161`, `D-1176`, `D-1177`, `D-1186`, `D-1187`, `D-1192`, `D-1193`
 
@@ -2031,8 +2036,8 @@
 
 ## `libs/utils/src/utils/id_completion.py`
 - **Role:** `ref`
-- **provides:** `function:default_marker`, `function:added_line_words`, `function:starting_meaning`, `function:participants`, `function:completion_problems`, `function:read_ids`, `function:complete_table`, `function:union_of`, `function:build_report`, `function:duplicate_ids`, `function:duplicate_ids_refusal`, `class:DuplicateId`, `class:Participant`, `class:TableIds`, `class:IdReport`, `class:TableReport`
-- **consumes:** `libs/utils/src/utils/recipe_spec.yaml (completion)`, `libs/utils/src/utils/errors.py`
+- **provides:** `function:lookalike_lines`, `function:default_marker`, `function:added_line_words`, `function:starting_meaning`, `function:participants`, `function:completion_problems`, `function:read_ids`, `function:complete_table`, `function:union_of`, `function:build_report`, `function:duplicate_ids`, `function:duplicate_ids_refusal`, `class:DuplicateId`, `class:Participant`, `class:TableIds`, `class:IdReport`, `class:TableReport`
+- **consumes:** `libs/utils/src/utils/recipe_spec.yaml (completion)`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/value_variants.py (lookalike_groups)`
 - **consumed_by:** `app/modules/orchestrator.py`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/id_log.py`, `libs/utils/src/utils/table_keys.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.3`, `E04 to E07)`, `.claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md`
 
@@ -2316,8 +2321,8 @@
 
 ## `libs/utils/src/utils/value_variants.py`
 - **Role:** `ref`
-- **provides:** `function:variant_groups`, `function:spelled`, `function:cleaned`, `function:group_sentence`, `constant:KINDS`, `constant:HOME_KINDS`, `constant:RULES_VERSION`
-- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/utils/tests/test_value_variants.py (slice TL2 wires it to utils.id_completion)`
+- **provides:** `function:variant_groups`, `function:similar_pairs`, `function:excel_date_groups`, `function:lookalike_groups`, `function:kind_sentence`, `function:section_of`, `function:spelled`, `function:cleaned`, `function:group_sentence`, `constant:KINDS`, `constant:ALL_KINDS`, `constant:HOME_KINDS`, `constant:RULES_VERSION`
+- **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/utils/src/utils/id_completion.py`, `libs/utils/tests/test_value_variants.py`, `libs/utils/tests/test_lookalike_kinds.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md (6.1)`, `.claude/knowledge/decision_ledger.md (D-1161)`
 
 ## `libs/utils/tests/test_engine_boundary.py`
@@ -2348,6 +2353,11 @@
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/recipe_graph.py (key_candidates_for`, `key_candidate_sources)`, `libs/utils/src/utils/recipe_loader.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0485`, `D-0489)`
+
+## `libs/utils/tests/test_lookalike_kinds.py`
+- **Role:** `ref`
+- **consumes:** `libs/utils/src/utils/value_variants.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1287`, `D-1205`, `D-1161)`
 
 ## `libs/utils/tests/test_recipe_edit_fields.py`
 - **Role:** `ref`

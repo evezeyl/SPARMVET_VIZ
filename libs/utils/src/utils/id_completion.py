@@ -14,6 +14,9 @@ join with the metadata - limiting lineages problems". What it does, and nothing 
 - The recipe says what an added line means (`completion: {marker, meaning}` on every table that takes part, D-0574, D-0586): `meaning` is a free sentence of the
   recipe maker, specific to the table; the app's own fixed words for an added line are `missing in original table` (the owner, 2026-11-24). The recipe never
   records how many lines were added (D-0574).
+- Look-alike ids (D-0951, D-1161, D-1205, D-1287): the ids of all the tables, as read, are given to `utils.value_variants.lookalike_groups`, which finds every kind
+  (invisible characters and Unicode forms, capitals, dashes, separators, a missing separator, leading zeros, one id inside another, similar spellings, a name Excel
+  turned into a date). The report holds the groups; it never changes an id (D-0996). HOME's screen words and the pointer to TEST_LAB are in `app/modules/id_warning.py`.
 - Nothing blocks. The three checks of the ids are warnings (D-0581): the ids of a table that the metadata lacks, the ids of the metadata that a table
   lacks, and, after the completion, the equality of all the sets (a difference there is a bug of the app, D-0590).
 
@@ -29,8 +32,8 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
-# consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py
+# provides: function:lookalike_lines, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
@@ -42,6 +45,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import polars as pl
 
+from utils import value_variants as vv
 from utils.errors import DataAnalysisRecipeError
 
 COMPLETION = "completion"
@@ -327,6 +331,8 @@ class IdReport:
     union_count: int
     tables: Tuple[TableReport, ...]
     completed: bool
+    lookalikes: Tuple[vv.Group, ...] = ()           # the groups of ids that look alike, strongest kind first (D-1287); empty when there are none
+    lookalikes_skipped: Optional[str] = None        # the sentence that says the similar spellings were not looked for (too many ids), else None
 
     @property
     def check3_ok(self) -> bool:
@@ -356,9 +362,18 @@ class IdReport:
             if self.completed:
                 out["check_3_difference_after_the_completion"] = {"count": len(t.after_difference), "ids": list(t.after_difference)}
             return out
-        return {"has_metadata": self.has_metadata, "ids_in_the_union": self.union_count,
-                "check_3": ("not made" if not self.completed else "passed" if self.check3_ok else "FAILED: a bug of the app"),
-                "tables": [table(t) for t in self.tables]}
+        out = {"has_metadata": self.has_metadata, "ids_in_the_union": self.union_count,
+               "check_3": ("not made" if not self.completed else "passed" if self.check3_ok else "FAILED: a bug of the app"),
+               "tables": [table(t) for t in self.tables]}
+        if self.lookalikes:          # only when a group exists, so that the log of a recipe without look-alike ids does not change
+            out["lookalike_ids"] = [
+                {"kind": kind, "section": vv.section_of(kind), "groups": len(groups),
+                 "words": vv.kind_sentence(groups, "id", limit=len(groups)),
+                 "members": [[{"id": vv.spelled(m.value), "tables": sorted({str(f) for f, _ in m.places if f is not None})} for m in g.members] for g in groups]}
+                for kind, groups in lookalikes_by_kind(self)]
+        if self.lookalikes_skipped:
+            out["lookalike_ids_not_looked_for"] = self.lookalikes_skipped
+        return out
 
 
 def build_report(parts: Sequence[Participant], read: Sequence[TableIds], completed: Optional[Sequence[TableIds]] = None) -> IdReport:
@@ -384,7 +399,27 @@ def build_report(parts: Sequence[Participant], read: Sequence[TableIds], complet
         reports.append(TableReport(
             p.table, p.kind, p.id_column, p.marker, p.meaning, t.rows, len(t.ids), len(t.no_id_lines), t.no_id_lines[:LISTED_NO_ID_LINES],
             not_in_metadata, missing_from_table, tuple(i for i in union if i not in own), difference))
-    return IdReport(metadata is not None, len(union), tuple(reports), completed is not None)
+    where: Dict[str, List[vv.Place]] = {}
+    for t in read:
+        for i in t.ids:
+            where.setdefault(i, []).append((t.table, None))
+    groups, skipped = vv.lookalike_groups(where, [t.table for t in read], vv.HOME_KINDS)
+    return IdReport(metadata is not None, len(union), tuple(reports), completed is not None, tuple(groups), skipped)
+
+
+def lookalikes_by_kind(report: IdReport) -> List[Tuple[str, List[vv.Group]]]:
+    """The look-alike groups of a report, one entry for each kind that has a group, strongest kind first (one line per kind, D-1205). Within a kind the groups keep their order."""
+    return [(kind, [g for g in report.lookalikes if g.kind == kind]) for kind in vv.ALL_KINDS if any(g.kind == kind for g in report.lookalikes)]
+
+
+def lookalike_lines(report: IdReport, ending: str) -> List[str]:
+    """The look-alike ids of a report in plain words: ONE line per kind of detection, even when one group holds the other (D-1205), strongest section first
+    (Sure, Likely, Possible check, Similar spelling, Excel date: D-1287), each line closed by `ending`. The ending is the caller's (HOME's screen points to
+    TEST_LAB where it is offered; the log says HOME changes no id). Empty when there are none. PROVISIONAL words."""
+    lines = [f"{vv.section_of(kind)}: {vv.kind_sentence(groups, 'id')} {ending}".rstrip() for kind, groups in lookalikes_by_kind(report)]
+    if report.lookalikes_skipped:
+        lines.append(f"Similar spelling: {report.lookalikes_skipped}")
+    return lines
 
 
 def _shown(ids: Sequence[str], limit: int = 12) -> str:
@@ -411,6 +446,7 @@ def report_lines(report: IdReport) -> List[str]:
                          f"{t.marker}. What an added line means for {t.table}, in the words of the recipe maker: {t.meaning.strip()}")
         if t.after_difference:
             lines.append(f"BUG OF THE APP: after the completion {t.table} does not hold the same ids as the other tables ({_shown(t.after_difference)}). Report it.")
+    lines += lookalike_lines(report, "HOME changes no id.")
     return lines
 
 

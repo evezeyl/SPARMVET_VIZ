@@ -89,6 +89,10 @@ def entry_text(entry: Dict[str, Any]) -> str:
         if c3 and c3["count"]:
             parts.append(f"BUG OF THE APP: {c3['count']} id(s) differ after the completion: {', '.join(c3['ids'])}")
         head.append("  " + "; ".join(parts) + ".")
+    for kind in ids.get("lookalike_ids", []):
+        head.append(f"  Look-alike ids, {kind['section']}: {kind['words']}")
+    if ids.get("lookalike_ids_not_looked_for"):
+        head.append(f"  Look-alike ids, similar spelling: {ids['lookalike_ids_not_looked_for']}")
     return "\n".join(head)
 
 

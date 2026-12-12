@@ -66,7 +66,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         if state is None:
             return ui.div()
         run = state["run"]
-        lines = warning_lines(run)
+        lines = warning_lines(run, bootloader.is_enabled("test_lab_enabled"))
         if not lines:
             return ui.div()
         status = _status(state)
@@ -103,7 +103,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         state = _open_recipe_state()
         if state is None:
             return ui.div()
-        lines = warning_lines(state["run"])
+        lines = warning_lines(state["run"], bootloader.is_enabled("test_lab_enabled"))
         if not lines:
             return ui.div()
         status = _status(state)
