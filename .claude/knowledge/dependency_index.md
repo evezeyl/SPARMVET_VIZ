@@ -108,6 +108,13 @@
 - **consumed_by:** `app/blueprint/check_service.py`, `app/tests/test_blueprint_check_service.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (sections 4`, `5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-0968)`
 
+## `app/blueprint/export_service.py`
+- **Role:** `info`
+- **provides:** `function:export_for_home`, `class:Exported`, `class:Refused`, `constant:EXPORT_DATE_FORM`
+- **consumes:** `app/blueprint/check_service.py (CheckService)`, `libs/utils/src/utils/recipe_edit.py (include_places)`, `libs/utils/src/utils/example_data.py (read_example_data`, `example_data_text`, `example_data_file_of`, `is_example_data_file)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
+- **consumed_by:** `app/tests/test_blueprint_export_service.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
+
 ## `app/blueprint/problem_form.py`
 - **Role:** `info`
 - **provides:** `function:parse_path`, `function:form_node`, `class:FormNode`
@@ -963,6 +970,11 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/blueprint/problem_form.py`, `assets/scripts/gate_baseline.py`, `app/shared/gate.py`, `app/modules/home_data_check.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222)`
+
+## `app/tests/test_blueprint_export_service.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/gate.py`, `app/modules/name_budget.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
 ## `app/tests/test_check_never_crashes_the_gate.py`
 - **Role:** `info`

@@ -1,0 +1,207 @@
+"""BLUEPRINT's export of a recipe for HOME (slice BP-S15; design 6.2; D-1142, D-1148, D-1134, D-1022, D-1144, D-0009, D-0495).
+
+What a BLUEPRINT user needs: a finished recipe leaves BLUEPRINT as one folder that the user moves to HOME by hand (D-1134). The folder is made only when HOME would open
+the recipe (HOME's verdict, `CheckService.home_would_say`, the shared gate); a recipe HOME would refuse is not exported, with the sentence of design 6.2, and nothing is
+written. Building is never blocked (D-0009): the session export (6.4) keeps unfinished work.
+
+The folder `<target>/<id>_YYYY-MM-DD/` holds:
+- `<id>_YYYY-MM-DD.yaml`: the recipe with its `id:` changed to the new name (ADR-092: the id is the file name; shown as one change, `Exported.id_change`);
+- every file the recipe includes, at the same relative path (an include that leaves the recipe's folder is refused: a draft holds none, BLUEPRINT copies them into `imported/`);
+- `<id>_YYYY-MM-DD.data.yaml` (D-1022) with `data/<file>`, paths from the recipe's own folder (D-1148), and the copies of the data files: a data file that lies
+  outside the draft's folder, even outside the project, is copied, so the folder is self-contained. A listed file that cannot be used is told and left out.
+Nothing of the draft is written (D-0495), nothing is written into HOME's recipe folder by the app (D-1134), and a folder that is already there is never touched (6.2).
+The exported folder is made whole or not at all: it is built in a hidden folder next to its place, judged there with HOME's verdict again (the new id is longer, so
+HOME's rule of the stored names may refuse it), then renamed into place.
+
+PROVISIONAL (the builder's; no decision names them): the sentences other than the two of design 6.2 (not exported, id clash, folder there), the reading that data problems of
+the example data (HOME opens the recipe and refuses the FILE, D-0760, D-0763) do not stop the export and are returned as warnings, the id clash compared with the recipes
+directly inside the target folder (the way HOME finds recipes: its folder holds one level of `*.yaml`), `_<n>`-less names of the data copies (`<sha8>_<name>` for a second
+file of the same name, as the draft session does), the second export of one day (refused as design 6.2 says; the user names another folder).
+
+# @deps
+# provides: function:export_for_home, class:Exported, class:Refused, constant:EXPORT_DATE_FORM
+# consumes: app/blueprint/check_service.py (CheckService), libs/utils/src/utils/recipe_edit.py (include_places), libs/utils/src/utils/example_data.py (read_example_data, example_data_text, example_data_file_of, is_example_data_file), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
+# consumed_by: app/tests/test_blueprint_export_service.py
+# doc: .claude/design/spaces/BLUEPRINT.md (6.2), .claude/knowledge/decision_ledger.md (D-1142, D-1148, D-1134, D-1022)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import tempfile
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Dict, List, Union
+
+from app.blueprint.check_service import CheckService
+from utils.example_data import example_data_file_of, example_data_text, is_example_data_file, read_example_data
+from utils.recipe_check import RECIPE_ID_FORM
+from utils.recipe_edit import EditRefused, include_places
+
+DATA_DIR = "data"
+_ID_LINE = re.compile(r"^id:[ \t]*(\S[^\r\n]*?)[ \t]*$", re.M)
+
+
+@dataclass(frozen=True)
+class Exported:
+    """The export was made. `folder`: the new folder; `recipe_file` in it; `id_change`: the one change shown to the user; `warnings`: what the user is told (id clash,
+    data that HOME would not read, example data that was not copied); `data_files`: the copies written under `data/`."""
+    folder: Path
+    recipe_file: Path
+    recipe_id: str
+    id_change: str
+    warnings: tuple = ()
+    data_files: tuple = ()
+
+
+@dataclass(frozen=True)
+class Refused:
+    """Nothing was written. `text`: the sentence for the user; `problems`: HOME's problems, in HOME's words, when HOME's verdict is the reason."""
+    text: str
+    problems: tuple = ()
+
+
+ExportResult = Union[Exported, Refused]
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _recipe_ids_in(folder: Path) -> Dict[str, str]:
+    """{id: file name} of the recipes directly inside `folder` (the way HOME finds them), by the `id:` they hold (D-0967, D-0914); a file that cannot be read has none."""
+    found: Dict[str, str] = {}
+    if not folder.is_dir():
+        return found
+    for file in sorted(folder.glob("*.yaml")):
+        if is_example_data_file(file):
+            continue
+        try:
+            match = _ID_LINE.search(file.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        if match:
+            found.setdefault(match.group(1).strip("'\""), file.name)
+    return found
+
+
+def _free_name(folder: Path, name: str, data: bytes) -> str:
+    if not (folder / name).exists() or (folder / name).read_bytes() == data:
+        return name
+    return f"{_sha(data)[:8]}_{name}"
+
+
+def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path], today: date, *, check: CheckService) -> ExportResult:
+    """Export the draft recipe `recipe_file` (`<id>.yaml` with its fragments and example data next to it) into the new folder `<target_dir>/<id>_<today>/`.
+
+    `check`: BLUEPRINT's check service, made with HOME's rule of the stored names (it judges the recipe as HOME would). `today`: handed in, so that a test and a caller
+    choose the day (no hidden clock). Returns `Exported`, or `Refused` with nothing written (HOME would refuse the recipe; the folder is there; an include leaves the recipe's
+    folder; the file is not a recipe)."""
+    source = Path(os.path.normpath(Path(recipe_file).absolute()))
+    target_dir = Path(os.path.normpath(Path(target_dir).absolute()))
+    if not source.is_file() or source.suffix != ".yaml" or is_example_data_file(source):
+        return Refused(f"Not exported: {source.name} is not a recipe file. Nothing was written.")
+    old_id = source.stem
+    new_id = f"{old_id}_{today.isoformat()}"
+    if not RECIPE_ID_FORM.match(new_id):
+        return Refused(f"Not exported: {new_id} is not the form of a recipe id (letters, digits, underscore, hyphen). Nothing was written.")
+
+    if not _ID_LINE.search(source.read_text(encoding="utf-8")):
+        return Refused(f"Not exported: the recipe {source.name} has no line 'id: {old_id}' at its top level. Nothing was written.")
+    verdict = check.home_would_say(source)
+    if verdict.refused:
+        return _refused_by_home(verdict)
+
+    final = target_dir / new_id
+    if final.exists():
+        return Refused(f"A folder named {new_id} is already there. Nothing was written. Choose another name or folder.")
+
+    try:
+        places = include_places(source)
+    except EditRefused as error:
+        return Refused(f"Not exported: the recipe {source.name} cannot be read ({error.reason}). Nothing was written.")
+    includes: Dict[str, Path] = {}
+    outside: List[str] = []
+    for target in places:
+        try:
+            rel = os.path.relpath(target, source.parent)
+        except ValueError:          # another drive (Windows)
+            rel = None
+        if rel is None or rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+            outside.append(str(target))
+        else:
+            includes[Path(rel).as_posix()] = target
+    if outside:
+        return Refused(f"Not exported: the recipe includes {_plural(len(outside), 'file', 'files')} outside its own folder ({', '.join(outside)}). "
+                       "A file outside the folder cannot be exported at the same relative path. Nothing was written.")
+
+    warnings: List[str] = []
+    clash = _recipe_ids_in(target_dir).get(new_id)
+    if clash:
+        warnings.append(f"A recipe with the id {new_id} is already in this folder: {clash}. HOME would refuse two recipes with one id.")
+
+    made_target = not target_dir.exists()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    stage = Path(tempfile.mkdtemp(prefix=".export-", dir=target_dir))
+    try:
+        built = stage / new_id
+        data_files, notes = _build(source, old_id, new_id, includes, built)
+        warnings += notes
+        staged = check.home_would_say(built / f"{new_id}.yaml")
+        if staged.refused:
+            return _refused_by_home(staged)
+        warnings += [f"HOME would not read the data of a table: {p.text()}" for p in staged.data_problems]
+        warnings += list(staged.warnings)
+        os.rename(built, final)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+        if made_target and not any(target_dir.iterdir()):
+            target_dir.rmdir()
+    return Exported(final, final / f"{new_id}.yaml", new_id, f"The recipe id becomes {new_id}", tuple(warnings), tuple(data_files))
+
+
+def _refused_by_home(verdict) -> Refused:
+    problems = tuple(p.text() for p in verdict.problems) or ((verdict.check_failed,) if verdict.check_failed else ())
+    n = max(len(problems), 1)
+    return Refused(f"Not exported: HOME would refuse this recipe ({_plural(n, 'error', 'errors')}, below). "
+                   "Correct them, or use Export session to keep or share your work.", problems)
+
+
+def _build(source: Path, old_id: str, new_id: str, includes: Dict[str, Path], built: Path) -> tuple:
+    """Write the exported folder `built`: the recipe with its new id, the included files, the example-data file and the data copies. Returns (the copies written, the notes)."""
+    built.mkdir(parents=True)
+    (built / f"{new_id}.yaml").write_text(_ID_LINE.sub(f"id: {new_id}", source.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    for rel, target in includes.items():
+        (built / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target, built / rel)
+    notes: List[str] = []
+    copies: List[str] = []
+    listing = example_data_file_of(source)
+    if listing.is_file():
+        found = read_example_data(listing, old_id, None)
+        notes += [f"Example data: {p}" for p in found.problems]
+        entries: Dict[str, str] = {}
+        comments: Dict[str, str] = {}
+        for table, entry in found.entries.items():
+            if not entry.usable:
+                notes.append(f"Example data of the table {table}: {entry.problem}; it was not copied.")
+                continue
+            data = Path(entry.path).read_bytes()
+            name = _free_name(built / DATA_DIR, Path(entry.path).name, data)
+            (built / DATA_DIR).mkdir(exist_ok=True)
+            (built / DATA_DIR / name).write_bytes(data)
+            entries[table] = f"{DATA_DIR}/{name}"
+            copies.append(f"{DATA_DIR}/{name}")
+            if entry.comment:
+                comments[table] = entry.comment
+        if entries:
+            (built / f"{new_id}.data.yaml").write_text(example_data_text(new_id, entries, comments, relative_to="the recipe's folder"), encoding="utf-8")
+    return sorted(set(copies)), notes
