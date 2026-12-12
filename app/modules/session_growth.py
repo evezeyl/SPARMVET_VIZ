@@ -22,27 +22,24 @@ GB = 1024 * MB
 
 @dataclass(frozen=True)
 class GrowthLimits:
-    folder_notice: int = 1 * GB       # size of the app folder: notice (Eve 2026-12-02, FOR_EVE/QUESTIONS.md item 2)
-    folder_strong: int = 3 * GB       # size of the app folder: strong warning
-    sessions_notice: int = 5          # number of sessions
-    # PROVISIONAL reading: her words were "sessions above 5, strong above 10 G"; "10 G" is read as 10 sessions.
-    sessions_strong: int = 10
+    folder_limit: int = 10 * GB       # size of all the app's storage together: one warning above it (D-0994, D-0997, D-1015, D-1172)
+    sessions_limit: int = 20          # number of stored sessions: one warning above it
     idle_days: int = 183              # "not used for 6 months"
     idle_bytes: int = 100 * MB        # shown when the idle sessions take more than this
 
 
 LIMITS = GrowthLimits()
 
-# `session_growth:` block of the deployment file (Eve 2026-12-02: the limits can be set there to fit the system the app runs on).
+# `session_growth:` block of the deployment file (the limits are set there to fit the system the app runs on).
 # The key names are PROVISIONAL. A key that is absent takes the default of `LIMITS`.
-_GROWTH_KEYS = ("folder_notice_gb", "folder_strong_gb", "sessions_notice", "sessions_strong")
+_GROWTH_KEYS = ("folder_limit_gb", "sessions_limit")
 
 
 def growth_limits_from(deployment_config: dict, deployment_path: str = "") -> GrowthLimits:
-    """Read the four limits of `session_growth:` in the deployment file; raises ValueError naming the key for a wrong value.
+    """Read the two limits of `session_growth:` in the deployment file; raises ValueError naming the key for a wrong value.
 
-    Not a number above 0, a number of sessions that is not a whole number, an unknown key, or a strong limit below its notice limit is
-    refused (never corrected silently). The idle-session limits are not settable.
+    Not a number above 0, a number of sessions that is not a whole number, or an unknown key (also a key of the two-level form that
+    was replaced) is refused, never corrected silently. The idle-session limits are not settable.
     """
     where = f"the deployment file {deployment_path}" if deployment_path else "the deployment file"
     block = (deployment_config or {}).get("session_growth")
@@ -55,8 +52,7 @@ def growth_limits_from(deployment_config: dict, deployment_path: str = "") -> Gr
         raise ValueError(f"session_growth.{unknown[0]} in {where} is not a known key; the keys are "
                          f"{', '.join('session_growth.' + k for k in _GROWTH_KEYS)}.")
     out = {}
-    for key, default, unit in (("folder_notice_gb", LIMITS.folder_notice, "GB"), ("folder_strong_gb", LIMITS.folder_strong, "GB"),
-                               ("sessions_notice", LIMITS.sessions_notice, ""), ("sessions_strong", LIMITS.sessions_strong, "")):
+    for key, default, unit in (("folder_limit_gb", LIMITS.folder_limit, "GB"), ("sessions_limit", LIMITS.sessions_limit, "")):
         if key not in block:
             out[key] = default
             continue
@@ -67,11 +63,7 @@ def growth_limits_from(deployment_config: dict, deployment_path: str = "") -> Gr
         if not unit and int(value) != value:
             raise ValueError(f"session_growth.{key} in {where} must be a whole number of sessions above 0, not {value!r}.")
         out[key] = int(value * GB) if unit else int(value)
-    for notice, strong in (("folder_notice_gb", "folder_strong_gb"), ("sessions_notice", "sessions_strong")):
-        if out[strong] < out[notice]:
-            raise ValueError(f"session_growth.{strong} in {where} is below session_growth.{notice}; the strong limit must be the same or higher.")
-    return GrowthLimits(folder_notice=out["folder_notice_gb"], folder_strong=out["folder_strong_gb"],
-                        sessions_notice=out["sessions_notice"], sessions_strong=out["sessions_strong"])
+    return GrowthLimits(folder_limit=out["folder_limit_gb"], sessions_limit=out["sessions_limit"])
 
 
 def app_folder_bytes(app_root: Path) -> int:
@@ -91,26 +83,21 @@ def _size_text(n: int) -> str:
 
 
 def growth_report(index: Mapping, folder_bytes: int, now: datetime | None = None, limits: GrowthLimits = LIMITS) -> dict:
-    """`{"level": None | "notice" | "strong", "lines": [plain sentences]}` from the index of the sessions and the size of the app folder.
+    """`{"level": None | "warning", "lines": [plain sentences]}` from the index of the sessions and the size of the app folder.
 
-    Nothing to say gives level None and no lines. The level is the strongest of the measures; the idle sentence never raises it (it is the suggestion of what to delete).
+    One warning level, no refusal (D-1172): above the size limit or above the number of sessions. Nothing to say gives level None and no lines.
+    The idle sentence never raises the level (it is the suggestion of what to delete).
     A session with no readable `last_used` counts as not idle (unknown is not old)."""
     now = now or datetime.now(timezone.utc)
     sessions = (index.get("sessions") or {}).values()
     count = len(sessions)
     level, lines = None, []
-    if folder_bytes > limits.folder_strong:
-        level = "strong"
-        lines.append(f"The data the app keeps (sessions, stored tables, logs, copies of your files) takes {_size_text(folder_bytes)} and is growing. Delete the sessions you no longer need.")
-    elif folder_bytes > limits.folder_notice:
-        level = "notice"
-        lines.append(f"The data the app keeps takes {_size_text(folder_bytes)} and is growing. Delete the sessions you no longer need.")
-    if count > limits.sessions_strong:
-        level = "strong"
-        lines.append(f"There are {count} stored sessions: the list is hard to read. Delete the ones you no longer need.")
-    elif count > limits.sessions_notice:
-        level = level or "notice"
-        lines.append(f"There are {count} stored sessions. Delete the ones you no longer need.")
+    if folder_bytes > limits.folder_limit:
+        level = "warning"
+        lines.append(f"The data the app keeps (sessions, stored tables, logs, copies of your files) takes {_size_text(folder_bytes)}, more than the {_size_text(limits.folder_limit)} set for this app. Delete the sessions you no longer need.")
+    if count > limits.sessions_limit:
+        level = "warning"
+        lines.append(f"There are {count} stored sessions, more than the {limits.sessions_limit} set for this app. Delete the ones you no longer need.")
     cutoff = now - timedelta(days=limits.idle_days)
     idle = [e for e in sessions if _older_than(e.get("last_used"), cutoff)]
     idle_bytes = sum(int(e.get("size") or 0) for e in idle)

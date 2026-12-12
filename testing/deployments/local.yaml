@@ -28,9 +28,7 @@ runtime:
   python_interpreter: "./.venv/bin/python"
 
 # Growth warning of the stored sessions (PROVISIONAL key names). The app only tells; it never blocks or deletes.
-# Each key is optional; the values below are the defaults. A strong limit must be the same as or higher than its notice limit.
+# One warning, no refusal. Each key is optional; the values below are the defaults.
 # session_growth:
-#   folder_notice_gb: 1      # size of the app folder: notice
-#   folder_strong_gb: 3      # size of the app folder: strong warning
-#   sessions_notice: 5       # number of stored sessions: notice
-#   sessions_strong: 10      # number of stored sessions: strong warning
+#   folder_limit_gb: 10      # size of all the app's storage together: the warning shows above it
+#   sessions_limit: 20       # number of stored sessions: the warning shows above it

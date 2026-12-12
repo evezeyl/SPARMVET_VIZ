@@ -243,8 +243,8 @@ def define_session_server(input, output, session, *,
             ),
         )
 
-        growth = session_manager.growth()      # one quiet line above the cards, red above the strong limit; never blocks (D-0722; PROVISIONAL limits and words)
-        growth_box = ui.div(*[ui.tags.small(line, class_="d-block " + ("text-danger" if growth["level"] == "strong" else "text-muted"))
+        growth = session_manager.growth()      # one quiet line above the cards, one warning above the limits; never blocks (D-0722; PROVISIONAL limits and words)
+        growth_box = ui.div(*[ui.tags.small(line, class_="d-block " + ("fw-semibold" if growth["level"] else "text-muted"))
                               for line in growth["lines"]], class_="mb-1 spv-growth-warning") if growth["lines"] else ui.div()
         if session_manager.index_write_problem:
             growth_box = ui.div(growth_box, ui.tags.small(session_manager.index_write_problem, class_="text-muted d-block mb-1"))
