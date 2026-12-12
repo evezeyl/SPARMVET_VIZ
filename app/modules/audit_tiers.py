@@ -5,7 +5,8 @@ the centre (D-0779, D-0782 point a: not the set of chosen places, whose change e
 
 - which tiers does the item shown have, and which table and plot do they belong to (`tiers_of`): a table shown at T1 has the tier 1 of that table; at T2 the tiers 1 and 2; a plot shown has the tiers 1 and 2
   of the table it reads and its own tier 3;
-- what are the recipe's own steps of a tier, in words (`recipe_lines`): the action and its label, as the old list of "Inherited (Tier 2)" wrote them.
+- what are the recipe's own steps of a tier, in words (`recipe_lines`): the action and its label, as the old list of "Inherited (Tier 2)" wrote them; the steps of the open file that carry an audit
+  id are not its own: `file_audit_lines` lists them as audit steps (D-1280).
 
 An audit step is listed under the tier of its PLACE (`T1:`, `T2:`, `T3:`): a step written at a table above the item shown (a table the shown table is built from) is listed under its own tier, and its card says
 where it is written.
@@ -13,8 +14,8 @@ where it is written.
 PROVISIONAL (the builder's words and choices; the owner reads them): the titles of the tiers, that every tier is open when the panel is drawn, that a step of a table above the shown one is listed under its own tier number.
 
 # @deps
-# provides: function:tiers_of, function:recipe_lines, function:tier_title, constant:TIER_NAMES
-# consumes: libs/utils/src/utils/recipe_tiers.py (step_list, collection_body, tier3_steps)
+# provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_title, constant:TIER_NAMES
+# consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, plot_entry)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
 # doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0779)
 # @end_deps
@@ -57,14 +58,35 @@ def _line(step: Any) -> str:
     return f"{action}: {label}"
 
 
-def recipe_lines(raw: dict, tier: str, table: Optional[str], plot_id: str) -> List[str]:
-    """The recipe's own steps of one tier of the item shown, one line each ("action: label"); empty when there is none (T2 equal to T1 and a plot with no tier 3 own none)."""
+def _tier_body(raw: dict, tier: str, table: Optional[str], plot_id: str) -> Tuple[Any, str]:
+    """(the table, join or plot entry that holds the tier, its tier key); (None, "") when the item shown has none."""
     if tier in ("T1", "T2") and table:
-        body = recipe_tiers.collection_body(raw, table)
-        return [_line(s) for s in recipe_tiers.step_list(body, "tier1" if tier == "T1" else "tier2")]       # the open recipe is the ORIGINAL: its audit lists are empty, the audit steps are the cards
+        return recipe_tiers.collection_body(raw, table), "tier1" if tier == "T1" else "tier2"
     if tier == "T3" and plot_id:
-        return [_line(s) for s in recipe_tiers.tier3_steps(raw, plot_id)]
-    return []
+        return recipe_tiers.plot_entry(raw, plot_id), "tier3"
+    return None, ""
+
+
+def recipe_lines(raw: dict, tier: str, table: Optional[str], plot_id: str) -> List[str]:
+    """The recipe's own steps of one tier of the item shown, one line each ("action: label"); empty when there is none (T2 equal to T1 and a plot with no tier 3 own none).
+
+    The recipe's own steps are the steps WITHOUT an audit id (D-1280): an audit step is a plain step of the same list that carries one (`recipe_tiers.is_audit_step`), so the two are told apart by
+    the id, never by the list they are in."""
+    body, key = _tier_body(raw, tier, table, plot_id)
+    return [_line(s) for s in recipe_tiers.author_steps(body, key)] if key else []
+
+
+def file_audit_lines(raw: dict, tier: str, table: Optional[str], plot_id: str) -> List[str]:
+    """The audit steps that the OPEN recipe file itself holds in this tier (a recipe the export wrote, D-0977), one line each, with the reason: they are audit steps and are shown as such, never as the
+    recipe's own. The audit steps written in this session are not here: they are the cards (`audit_pipeline`, the copy HOME builds from the open original)."""
+    body, key = _tier_body(raw, tier, table, plot_id)
+    if not key:
+        return []
+    lines = []
+    for step in recipe_tiers.audit_steps_of(body, key):
+        reason = str(step.get("comment") or "").strip()
+        lines.append(_line(step) + (f" (reason: {reason})" if reason else ""))
+    return lines
 
 
 def tier_value(tier: str) -> str:

@@ -282,24 +282,23 @@ def schemas_of(recipe: dict) -> dict:
     return schemas
 
 
-def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo,
-                     audit: bool = False) -> tuple[pl.LazyFrame, Any, list]:
+def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> tuple[pl.LazyFrame, Any, list]:
     """(the source table as read, the data engine of its tier 1, the steps of its tier 1): the tier 1 of a source table, before it runs.
 
     The one place that reads a source table and chooses what runs on it: the table is read by `read_table` from the file `locate(table_id, schema)` gives (the
     completion of the ids included when `recipe` is handed in), the engine is the tier's own `data_engine`, else the recipe's (D-0219), and the steps are the
-    engine's validated reading of the tier (the author's, then the audit steps of an audit copy, `audit`). The build runs the steps on the table; the plan of
+    engine's validated reading of the tier (its `steps` as written, an audit step of an audit copy included, D-1280). The build runs the steps on the table; the plan of
     every place (`app/modules/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
     they read or run. Nothing is run here."""
     lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
     engine = data_entry(recipe, schema, "tier1", where=f"The tier1 of the table '{table_id}'")
-    rules = engine.wrangler.tier_steps(schema, "tier1", audit=audit)
+    rules = engine.wrangler.tier_steps(schema, "tier1")
     return lf, engine, rules
 
 
 @dataclass(frozen=True)
 class JoinParts:
-    """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (the author's, then the audit steps), the ingredient ids in the order
+    """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (as written, an audit step included), the ingredient ids in the order
     written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
     what it checked; a reader that assembles several prefixes asks for one each time)."""
     engine: Any
@@ -309,15 +308,14 @@ class JoinParts:
     new_assembler: Callable[[], Any]
 
 
-def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict,
-               audit: bool = False) -> JoinParts:
+def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict) -> JoinParts:
     """The engine, the steps and the assembler of the tier 1 of one join, from the tier-1 tables of its ingredients (`ingredients`: dataset id -> table).
 
     The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
     ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/modules/plan_composer.py`) reads the columns after each
     prefix of the same steps. Nothing is assembled here."""
     engine = data_entry(recipe, collection_spec, "tier1", where=f"The tier1 of the join '{collection_id}'")
-    steps = engine.wrangler.tier_steps(collection_spec, "tier1", audit=audit)
+    steps = engine.wrangler.tier_steps(collection_spec, "tier1")
 
     ingredient_ids = [
         item.get("dataset_id") if isinstance(item, dict) else item
@@ -338,7 +336,7 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
 
 
 def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
-    """(the data engine of the tier 2 of a collection, its tier-2 steps: the author's, then the audit steps).
+    """(the data engine of the tier 2 of a collection, its tier-2 steps, an audit step included).
 
     The one place that chooses what runs a tier 2. The engine of the tier is chosen also when it has no steps: a tier that names an engine this app has no
     library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here."""
@@ -398,26 +396,25 @@ def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Op
     return step_failure_error(where, steps, found[0], found[1], tip)
 
 
-def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo,
-                          audit: bool = False) -> Exception:
+def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo) -> Exception:
     """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the tier and the
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
     where = f"The tier 1 of the table '{table_id}'"
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in the table '{table_id}' of the data analysis recipe '{recipe_id}'."
     try:
-        source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo, audit)
+        source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
     except Exception:
         return _explained(exc, where, tip, [], None)
     return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(source, copy.deepcopy(steps[:k])))
 
 
 def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_id: str, parts: JoinParts, ingredients: dict, all_schemas: dict,
-                         locate: Locate, memo: ReadMemo, audit: bool = False) -> Exception:
+                         locate: Locate, memo: ReadMemo) -> Exception:
     """The plain error for a join whose tier 1 failed when the table was computed. A source table that fails on its own is named first (its table and step);
     else the first step of the join that fails. Only runs after a failure."""
     for ds_id in parts.ingredient_ids:
         if computed_failure(ingredients[ds_id]) is not None:
-            return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo, audit)
+            return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
     where = f"The tier 1 of the join '{join_id}'"
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in the join '{join_id}' of the data analysis recipe '{recipe_id}'."
     steps = parts.steps

@@ -75,7 +75,7 @@ from blueprint_arch.blueprint_mapper import BlueprintMapper
 from utils.recipe_structure import recipe_structure_of_file
 from utils.action_names import JOIN
 from utils.recipe_check import plot_keys
-from utils.recipe_tiers import AUDIT_STEPS, author_steps
+from utils.recipe_tiers import OLD_AUDIT_LIST, TWO_LIST_REMOVED, author_steps, is_audit_step
 from app.shared.build import tier1_path_for
 from app.modules.orchestrator_helpers import blueprint_is_open
 from app.modules.blueprint_plot_view import plot_view
@@ -593,9 +593,11 @@ def define_server(input, output, session, *,
                     step["comment"] = comment
                 steps.append(step)
 
-            if isinstance(original, dict) and AUDIT_STEPS in original:
+            if isinstance(original, dict) and any(is_audit_step(held) for held in (original.get("steps") or [])):
                 raise ValueError("This file holds audit steps, so it belongs to an audit recipe. Blueprint edits original recipes only: an audit recipe is changed "
                                  "by the audit, never here. Nothing was saved.")
+            if isinstance(original, dict) and OLD_AUDIT_LIST in original:
+                raise ValueError(f"{TWO_LIST_REMOVED} Nothing was saved.")
             block: dict = {}
             if isinstance(original, dict) and "data_engine" in original:
                 block["data_engine"] = original["data_engine"]
@@ -616,8 +618,8 @@ def define_server(input, output, session, *,
             target = cfg.raw_config.get("joins", {}).get(lid)
         if not target and lid == "metadata_schema":
             target = cfg.raw_config.get("metadata_schema")
-        # The author's steps only: Blueprint edits the ORIGINAL recipe. Its writer builds a NEW block of `data_engine` and `steps` and nothing else, so an audit list
-        # would be dropped by a save: the writer refuses a file that holds one (see `_serialise_component_for_save`).
+        # The author's steps only: Blueprint edits the ORIGINAL recipe. Its writer builds a NEW block of `data_engine` and `steps` from these steps, so an audit step
+        # (a step with an audit id) would be dropped by a save: the writer refuses a file that holds one (see `_serialise_component_for_save`).
         return {tier: author_steps(target, tier) for tier in ("tier1", "tier2")}
 
     def _do_load_component(master_path: str, selected: str,
