@@ -1,5 +1,7 @@
 # Checklist: the BLUEPRINT parts of the rules and the contract
 
+> **Heading-level for the passages not named in a row: not enough for deletion** of the rules and the contract on this checklist alone (their rewrite is task CONSOL-RULES-SPLIT).
+
 **Complete for the BLUEPRINT passages named below (read in the files as loaded at the start of the task).** The files are NOT edited here: their rewrite and split is task CONSOL-RULES-SPLIT, and the records follow this page (BP-D2). "Design" means the content is carried by a section of `.claude/design/spaces/BLUEPRINT.md`; "agent rule: stays" means it remains a rule for agents after the split.
 
 | File and place | Element | Disposition | State |

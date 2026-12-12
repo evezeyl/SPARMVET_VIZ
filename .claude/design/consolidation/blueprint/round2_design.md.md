@@ -1,6 +1,6 @@
 # Checklist: `.claude/design/studies/blueprint_2026-12/round2/design.md` (795 lines, revision 6, 2026-12-10)
 
-**Complete: yes, section by section.** Method: every heading and subsection of the study was read (the study is the base of the new page: its sections 1 to 12 keep their numbers in the page, the text is copied with `MINE` renamed `PROPOSAL`, the state of each slice added, and the two OPEN items closed). "Page n" is the section of `.claude/design/spaces/BLUEPRINT.md`. The study is not edited or deleted here (D-1258); its code pointers (24 files and 4 tests) follow the page when it is deleted (D-1255).
+**Complete: yes, section by section.** Method: every heading and subsection of the study was read (the study is the base of the new page: its sections 1 to 12 keep their numbers in the page, the text is copied with `MINE` renamed `PROPOSAL`, the state of each slice added, and the two OPEN items closed). "Page n" is the section of `.claude/design/spaces/BLUEPRINT.md`. The study is not edited or deleted here (D-1258); it goes only together with D-1255 and the repointing of its 24 code files and 4 tests to the page.
 
 | Study | Element | Disposition | State |
 |---|---|---|---|

@@ -1,5 +1,7 @@
 # Checklist: the elements that other consolidation checklists assigned to the BLUEPRINT page
 
+> **Heading-level (the pointers were taken from the other checklists' rows, not from the sources): not enough for deletion** of any file on this checklist alone.
+
 **Complete for the pointers found in the checklists of `.claude/design/consolidation/` (test_lab, recipe_format, sessions, app_features, data_engine, data_matching, export, home, plot_engine).**
 
 | Assigned in | Element | Where it is in the page | State |

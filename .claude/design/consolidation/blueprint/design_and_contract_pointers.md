@@ -1,6 +1,6 @@
 # Checklist: the design files that point to BLUEPRINT
 
-> **Heading-level for `ui_panel_map_current.md`, `uml_model_plan.md`, `plot_authoring_model.md` and `adr076_mvp*.md`: not enough for deletion** of those files.
+> **Heading-level for `ui_panel_map_current.md`, `uml_model_plan.md`, `plot_authoring_model.md`, `adr076_mvp*.md`, `developer_workflow.md` and `functionality_dependency_map.md`: not enough for deletion** of those files.
 
 **Complete for the BLUEPRINT passages found by a search of each file's headings and "blueprint" lines.** The files are not edited here.
 
