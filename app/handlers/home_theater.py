@@ -1949,9 +1949,11 @@ def define_server(input, output, session, *,
     # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317). One mechanism for a recipe change and a data
     # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
     # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
-    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> the applied steps (the list `audit_pipeline`)
+    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "t3_plot_overrides": the seed pins}
     # W2: every session runs on its own flat copy of its template, so steps set aside for a session come back on the copy they were made on (the view runs that session's copy again).
     _steps_recipe = {"id": None}     # the recipe the last sync saw
+
+    from app.modules.steps_aside import swap as _steps_swap
 
     def _steps_identity(state: dict, recipe_id: str | None) -> str:
         """Where the steps of `state` belong: its session id; with no session record (the user folder cannot be written) the recipe and the MAIN data (never the metadata)."""
@@ -1977,11 +1979,8 @@ def define_server(input, output, session, *,
             return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
         leaving = list(cur.get("audit_pipeline", []) or [])
         n = len({node.get("id") for node in place_nodes(leaving)})
-        if n:
-            _steps_set_aside[prev_key] = leaving
-        coming = _steps_set_aside.pop(new_key, [])
-        if n or coming:
-            after["audit_pipeline"] = coming
+        # the seed pins (`t3_plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
+        after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
         return after, n, prev_recipe
 
     def _tell_steps_set_aside(n: int, prev_recipe: str | None, recipe: str) -> None:

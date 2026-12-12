@@ -2,8 +2,8 @@
 """Audit: every recipe of every kind follows the recipe format (the check of the app, not a copy of it).
 
 Runs, over the recipes that ship, the checks the headless gate runs: the recipe check (`check_recipe`), the full validate, the
-data check (a recipe with example data), the set check of the plot ids (code X5) per deployment folder, per group of folders
-shipped together and over the Gallery, and the Gallery examples as the app opens them. The walk, the expected refusals
+data check (a recipe with example data) and the Gallery examples as the app opens them. There is no check across the recipes of a
+folder: a plot id is unique within its recipe only (D-0771, D-1168). The walk, the expected refusals
 (`EXPECTED_REFUSALS.yml` of a recipe folder) and the known exceptions are those of
 `app/tests/test_every_recipe_follows_the_spec.py`; this file holds none of the rules and names no recipe.
 
@@ -64,17 +64,6 @@ def audit_gallery_example(path: Path):
     return rows
 
 
-def audit_sets():
-    """[(label, errors)] of the set check: each deployment folder, all folders shipped together, the Gallery."""
-    rows = [(walk.rel(folder), walk.set_check_problems(walk.find_data_analysis_recipes(folder)))
-            for _, folder in walk.deployment_recipe_folders()[0]]
-    together = [p for d in sorted(x for x in [walk.RECIPES_ROOT, *walk.RECIPES_ROOT.iterdir()] if x.is_dir())
-                for p in walk.find_data_analysis_recipes(d)]
-    rows.append(("every folder under testing/recipes", walk.set_check_problems(together)))
-    rows.append(("Gallery examples", walk.set_check_problems(walk.GALLERY_RECIPES)))
-    return rows
-
-
 def run(single=None):
     """The sections of the report: (heading, [(name, [(check, status, text)])]) and the number of failures."""
     sections, failures = [], 0
@@ -95,14 +84,12 @@ def run(single=None):
         [(walk.rel(p), audit_recipe_file(p)) for p in walk.RECIPE_FILES])
     add("Gallery examples (as the app opens them)",
         [(p.parent.name, audit_gallery_example(p)) for p in walk.GALLERY_RECIPES])
-    add("Set check: a plot id is unique over the recipes shipped together",
-        [(label, [("set_check", "FAIL" if errors else "PASS", "\n".join(errors))]) for label, errors in audit_sets()])
     return sections, failures
 
 
 def render(sections, failures):
     lines = ["# Audit Report: Recipe check over every recipe", f"Generated: {datetime.now().isoformat(timespec='seconds')}",
-             "The checks are those of the app (`check_recipe`, validate, data check, set check); the walk is that of "
+             "The checks are those of the app (`check_recipe`, validate, data check); the walk is that of "
              "`app/tests/test_every_recipe_follows_the_spec.py`.", ""]
     for heading, entries in sections:
         lines += [f"## {heading}", ""]

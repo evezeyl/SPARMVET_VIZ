@@ -27,7 +27,7 @@
 | 13, 45-63 | G2 "the file is written at the path the recipe declares, over the old file"; "no copy"; options A, B, E | The upload is kept as a copy in the session's own folder and the user's file is never written (W4a); the dialog before Apply is built; a session is not opened by itself | D-0720, D-1034, D-1057, D-1058 |
 | 12, 29-43 | G1 options A and B for the live case | S1 closed it; the data change moves the view to the session of those data | D-0712, D-1062 |
 | 15, 81-95 | G4 "the id warning says the same id twice" | NOT stale: the look-alike warning is decided, not built (task ID-LOOKALIKE-WARN-1; HOME.md section 19); when built it gives one line per kind | D-1161, D-1178, D-1201, D-1205 (decided, not built) |
-| 19, 146-162 | G7 "unique over all the recipes" | Unique per recipe; reuse between recipes; the adaptation of X5 is open | D-0771, D-1168 |
+| 19, 146-162 | G7 "unique over all the recipes" | Unique per recipe; reuse between recipes; X5 removed 2026-12-11 | D-0771, D-1168 |
 | 22, 195-197 | G11 "decided, not built" | Built: initials typed once per session, not checked | D-0677 |
 | 23, 199-201 | G12 "the audit log is not built", "build waits (D-0682)" | Built 2026-12-01: one history file per session, a copy in every export | D-0679, D-0683, D-0894 |
 | 24, 203-207 | G13 "decided, not built" | D1 and D2 built as ADR-107 changed them | D-0760 to D-0768 |

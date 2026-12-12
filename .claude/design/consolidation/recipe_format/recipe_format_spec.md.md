@@ -25,7 +25,7 @@ Task CONSOL-RECIPE-FORMAT (2026-12-12). Target document: `.claude/design/recipe_
 | (new) audit recipe keys | section 7.9 (from section 3, 4.1, 7.1, the AU row and the note of 2026-11-20) |
 | Section 8 registries, RG1 to RG6 table, self-consistency tests | section 8; the RG table dropped: gaps found on 2026-11-13, handled by issues #76 to #88 |
 | Section 9 gallery: before the conversion, G1 to G9, the proof of concept, design D1 to D7, profile checks, example, risks, order | section 9 compressed to the design, the profile checks, the tag checks (D-0402, D-0403), the Chart type axis (D-0398, D-0399), the example; findings G1 to G9, the proof of concept, risks and order dropped: history of the conversion |
-| Section 10 cross-element rules X1 to X7 | section 10 (X5 rewritten to D-0771 and D-1168, built gap named) |
+| Section 10 cross-element rules X1 to X7 | section 10 (X5 marked removed, D-0771 and D-1168, built 2026-12-11) |
 | Section 11 check catalogue | section 11 ((AU) row replaced by AU01 to AU04; P06 built; the note of 2026-11-20 rewritten) |
 | Section 12 renamed and removed | section 12 (one pointer to D-1274) |
 | Section 13 how to write a description | section 13, unchanged |

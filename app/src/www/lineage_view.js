@@ -119,7 +119,7 @@
     var byId = {};
     data.nodes.forEach(function (n) { byId[n.id] = n; });
     var st = { chosen: {}, order: [], mode: "whole", hot: null, last: null, layoutKey: null, reveal: null, stagedKey: null };
-    var memoryKey = data.nodes.map(function (n) { return n.id; }).join("|");
+    var memoryKey = String(data.recipe_id || "") + "#" + data.nodes.map(function (n) { return n.id; }).join("|");
     function remember() {
       memory = { key: memoryKey, chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice(), last: st.last, mode: st.mode };
     }

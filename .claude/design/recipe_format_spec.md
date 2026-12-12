@@ -29,7 +29,7 @@
 
 ## 1. How it works, on one page
 
-- **One format, one checker, one place for the rules** (D-0033). Every recipe (pipelines, templates, retest scenarios, transformer test recipes, Gallery examples, recipes written by the app) is a YAML file in format version 1, checked by the same function, `check_recipe` in `libs/utils` (built: `recipe_check.py`, `check_recipe_set` at `:1439`). HOME's gate, BLUEPRINT's Validate, the importer, the scripts and the tests all call it through one adapter (section 14).
+- **One format, one checker, one place for the rules** (D-0033). Every recipe (pipelines, templates, retest scenarios, transformer test recipes, Gallery examples, recipes written by the app) is a YAML file in format version 1, checked by the same function, `check_recipe` in `libs/utils` (built: `recipe_check.py`). HOME's gate, BLUEPRINT's Validate, the importer, the scripts and the tests all call it through one adapter (section 14).
 - **Unknown keys fail. Nothing old is tolerated** (D-0033, DEC02). A key that nothing executes or displays does not exist (D-0220). An old name is refused at once and the message names the new one (section 12). A recipe in another format version is refused and the message names the migration tool.
 - **A wrong form is refused with the correction.** The message says where, what is wrong, and shows the corrected text (DEC08).
 - **The form of a container follows what depends on it** (section 5): named things are dictionaries, ordered operations are lists, and the two named things whose order is meaning (`analysis_groups`, `plots`) are ordered dictionaries with safeguards.
@@ -393,7 +393,7 @@ Columns: R required, o optional, a advice (never blocks).
 | `version` | o | text; the author's own version |
 | `comment` | o | the author's note (6.2) |
 | any other key | o | free-form, displayed in the Info panel, never executed. This is the only free-form block of the format |
-| `audit_of` | (audit only) | the id of the original recipe, written by the APP in the audit recipe of an export, never by hand (section 7.9). The check cannot tell an audit recipe from another except by this key, so it checks the value (I04: text, the form of a recipe id, not the recipe's own id); the Gallery profile refuses the key (GP07). Whether the recipe-set check X5 groups a named copy with its original: section 10 (D-0690, parked; `check_recipe_set(..., named_copies_are_copies=True)` exists and is off) (D-0328, D-0339, D-0354; PROVISIONAL form) |
+| `audit_of` | (audit only) | the id of the original recipe, written by the APP in the audit recipe of an export, never by hand (section 7.9). The check cannot tell an audit recipe from another except by this key, so it checks the value (I04: text, the form of a recipe id, not the recipe's own id); the Gallery profile refuses the key (GP07). The audit recipe keeps the plot ids of its original, which is no clash: a plot id is unique per recipe (D-0771, D-1168; the set check X5 and its exemption of a named copy are removed, 2026-12-11) (D-0328, D-0339, D-0354; PROVISIONAL form) |
 
 ### 7.2 `entity` (optional)
 
@@ -514,7 +514,7 @@ The fallback "label, else description, else id" goes (removed 2026-11-23, D-0409
 
 **The group id** (`analysis_groups.<group id>`; rule file `rules_data_analysis_recipe_structure.md` section 8). Letters (including æ, ø, å) are allowed in every id and name (D-1279); the shape of a group id was an open point that D-1279 answers together with the other ids (question 179 folded into question 161). The key is free text: spaces, emoji and punctuation are allowed; HOME sanitises it for its internal id (`_safe_id`, `app/handlers/home_theater.py:131`) and keeps the unicode and emoji verbatim in the `ui_label`. The checker does not judge group ids (it judges plot ids: P03 snake_case, `recipe_check.py:1246`). Two other sources say a group id is snake_case with no spaces and no emoji (`rules_agent_role_bioscientist.md` 3-D and `docs/appendix/data_analysis_recipe_structure.yaml`): not a decision of Eve; the group-id shape is a build detail of task NORDIC-NAMES-END-TO-END (the browser id made from a group id gets an internal encoded form the user never sees; section 21 Settled).
 
-`plots.<plot id>` (snake_case, unique per recipe: D-0771, D-1168; the same id may be used in two recipes, and plots may be reused between recipes, each read from the correct recipe and table; built state: see X5 below); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
+`plots.<plot id>` (snake_case, unique per recipe: D-0771, D-1168; the same id may be used in two recipes, and plots may be reused between recipes, each read from the correct recipe and table; built 2026-12-11: no check across recipes, see X5 below); the order is the sub-tab order `[DECIDED]`. **The entry holds the content of the plot directly; there is no `spec:` key** (DEC51). The keys the checker accepts (`libs/utils/src/utils/recipe_spec.yaml`, element `plot`), in the order where they are present: `plot_engine` first, then `ui_label`, `description`, `comment`, `taxonomy`, then the content, then `tier3`:
 
 | Key | | Meaning |
 |---|---|---|
@@ -671,7 +671,7 @@ analysis_groups:
 | X2 | `target_dataset` of a plot exists; every `dataset_id` of an ingredient exists; every `right_ingredient` is an ingredient of its join |
 | X3 | `entity.population` exists and carries an entity key |
 | X4 | a schema's `tier2` is applied only if the schema is a plot's target; otherwise an error |
-| X5 | `id` equals the file name; a plot id is unique per recipe (P07), and two recipes may use the same plot ids (D-0771, D-1168). **Built state differs:** the recipe-set check `check_recipe_set` (`recipe_check.py:1439`, `:1457`) still refuses a plot id used in two recipes of a folder (task PLOT-ID-RULE-CONFLICT; section 21, "Doc fix after the task `plot-id-per-recipe` merges"). `info.audit_of` changes nothing in it today (the exemption of a named copy exists as an argument, off, for the later switch of the recipe HOME reads, D-0690, parked) |
+| X5 | REMOVED 2026-12-11 (D-0771, D-1168; task PLOT-ID-RULE-CONFLICT): the set check `check_recipe_set` refused a plot id used in two recipes of a folder. A plot id is unique per recipe (P07); two recipes may use the same one, each plot read from its own recipe and table. The code X5 is not reused. That `id` equals the file name is T05. Tests of the removal: `app/tests/test_same_plot_id_two_recipes.py`, `app/tests/test_stored_files_per_recipe.py` |
 | X6 | the key family: the entity-key columns of the schemas are linked by the join keys; the first version has one family (`home_audit_steps.md` 5a-13). Not a failure if absent |
 | X7 | a step or a `labels` entry that names a column the node does not have is an error (a dry run on column names). Needs the recipe graph (HOME's `utils.recipe_graph`; the column dry run R10 is not decided, section 2.3) |
 
@@ -770,7 +770,7 @@ Severity: **E** error (HOME refuses; Blueprint reports and does not block buildi
 | P04 | E | `tier3` of a plot entry written wrongly (the same rules as S06); the old container `steps` of a plot entry (removed 2026-11-17) | `tier3: {steps: [...]}`; the rewrite tool |
 | P05 | E | `tier3.steps` is non-empty while the engine does not read it (one constant, switched with the reader; 7.7). **Retired** (built: the engine reads `tier3`, `recipe_check.py:1262`) | |
 | P06 | E | `filters` in a plot entry (built: `recipe_check.py:1291-1292`; D-0343, DEC17) | write the filters as `tier3` steps |
-| P07 | E | the same plot id written in two groups of one recipe (one line per later entry, naming the id and both groups; built 2026-11-22, `recipe_check.py` `groups`; the wording is PROVISIONAL). Across recipes: X5 | one id per plot |
+| P07 | E | the same plot id written in two groups of one recipe (one line per later entry, naming the id and both groups; built 2026-11-22, `recipe_check.py` `groups`; the wording is PROVISIONAL). Across recipes nothing is checked: two recipes may use the same id (D-0771, D-1168) | one id per plot |
 | PS01 | - | retired 2026-11-17: an unknown key of the plot entry is P01 | |
 | PS02 | E | `target_dataset` missing or unknown | |
 | PS03 | E | `mapping` or `layers` missing; no geom/stat layer | |
@@ -934,7 +934,7 @@ Not checked in this pass, so not listed: the import of a bundle or session zip (
 | Hyphens and underscores are both free in a file name | `my-recipe.yaml` and `my_recipe.yaml` are both allowed; no check may refuse either character; the dated form `<name>_<isodate>` needs both | D-0483 |
 | An id or a table id that holds `@` is refused | the stored files are named `<recipe id>@<table>...`, so `@` would make the name ambiguous; the refusal is in plain words. The refusal is stated only in `rules_data_engine.md` ("Tier 1", PROVISIONAL); no ledger line says it; the stored-name form itself is D-0771 (CONSOL-DATA-ENGINE keeps the build side) | none (PROVISIONAL) |
 | Letters are allowed in every id, name and file name (D-1279, 2026-12-12) | recipe id, table id, plot id, group id, labels and every file and folder name the app writes may hold letters such as æ, ø, å. **Built differs:** the id form rules (`recipe_check.py:63, 65, 1246`), the completion marker pattern E06 (`recipe_spec.yaml:218`, `id_completion.py:146`), the export name filters (`export_handlers.py:1141, 1337, 2245, 2759`, `export_copy.py:30`, `lineage_diagrams.py:83`) and the browser id of a group (`home_theater.py:128-134`) are ASCII only; task NORDIC-NAMES-END-TO-END (branch `task/nordic-chars`, not merged) | D-1279, refining D-1164, D-1177 |
-| Plot ids are snake_case and unique inside one recipe | P03 (snake_case), P07 (a plot id written in two groups of one recipe); two recipes may use the same plot ids, and plots can be reused between recipes, each read from its own recipe and table. Built state of X5, the recipe-set check, is in section 10 | D-0771, D-1168 |
+| Plot ids are snake_case and unique inside one recipe | P03 (snake_case), P07 (a plot id written in two groups of one recipe); two recipes may use the same plot ids, and plots can be reused between recipes, each read from its own recipe and table. X5, the recipe-set check, is removed (section 10) | D-0771, D-1168 |
 | No two recipes of the folders the app reads share an id | option a is built as a check script, `assets/scripts/check_recipe_ids.py` (refuses two recipes with the same id in the folders it is given); the same check later from TEST_LAB and at save in BLUEPRINT is planned. Option b (the app remembers the folder each id came from and refuses a repeat at start, switched by a key of the deployment file) is planned, not built, the key is not decided | D-0914, D-0923, D-0924 |
 | Names must not be too long | every stored name of a recipe (recipe id, table ids, plot ids) must fit the path budget of the stored files (`utils.path_length.USER_DATA_RELATIVE_BUDGET`), with room for the audit suffix, so that `<id>_audit` also fits. HOME's gate refuses a recipe over the budget with a plain line (it is a structure problem: it depends on the text and the system only). Guidelines for names made in BLUEPRINT and elsewhere are DECIDED; whether BLUEPRINT enforces them is not checked | D-1115, D-1117, D-1126, D-1165 |
 | The audit recipe of an export is `<id>_audit` | its `id` equals its file name and differs from the original's (section 7.9); the export writes it from the session's flat copy of the recipe with the audit steps added, named with `_audit` | D-0977 |
@@ -1036,15 +1036,10 @@ One point is still open and it is not one of the questions Eve answered on 2026-
 | O6 | The id log is one file per session: `<app folder>/SPARMVET-VIZ_APP/logs/id_logs/<session id>.id_log.yaml` (`session_register.md` on dev) | D-0748, D-0894, D-0725, D-0982, D-0983 | `rules_data_analysis_recipe_structure.md` section 13 (`<recipe id>`), the old text of this document (`_id_logs`) |
 | O8 | A self-join (every join of a table with itself or with a table joined before) is a warning, never an error | D-0183 (replaces in part D-0078); the J12 row is as wide as the code | the ADR-102 note (goes with the ADR log, D-1259) |
 
-### Doc fix after the task `plot-id-per-recipe` merges (was O7)
-
-D-0771 and D-1168 decide: a plot id is unique per recipe and plots can be reused between recipes. The recipe-set check X5 (`check_recipe_set`, `recipe_check.py:1439`, `:1457`) still refuses a plot id used in two recipes of a folder. The branch `task/plot-id-per-recipe` removes X5 and `check_recipe_set` and edits the appendix yaml and the rules file. After it is merged, the following lines of THIS document become a pure doc fix: lines 32, 396, 517, 674, 773 and 936 (the section 16 row on plot ids). Set X5 to "removed (D-0771, D-1168)" and delete the "Known gaps" bullet about the plot-id rule. Not verified: whether plot registration at app start (`@render.plot` by id) is per recipe.
-
 **Known gaps between what is decided and what is built** (not conflicts):
 
 - `comment` of an author's step enters the key of the stored table, against the rule of 7.5 (task COMMENT-KEY-ENTERS-THE-TABLE-KEY; `table_keys.py:161`).
 - A top-level `facet_by` in a plot entry stays allowed beside `mapping.facet_by`; its later refusal is not built (7.8; built state not checked).
-- The plot-id rule across recipes (above).
 - The verification of an audit recipe copy at reopening (fingerprint, hash, 7.9): built state not checked.
 - The guidelines for the length of names in BLUEPRINT (section 16).
 - The parameter names per role (DEC15): `modif_filter` takes `column` (D-1274); the other actions are as the registry has them.

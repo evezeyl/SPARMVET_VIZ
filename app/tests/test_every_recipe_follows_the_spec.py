@@ -3,9 +3,9 @@ Gallery examples) against the checker. The rules are read from the one place the
 
 What it guarantees: a recipe, fragment or Gallery example added to any recipe folder is checked without anyone editing this
 file. Every recipe file (a top-level YAML of a recipe folder, the rule of `find_data_analysis_recipes` and of the bootloader)
-gets the recipe check, the full validate and the data check; every folder a deployment names, and the Gallery, gets the set
-check (code X5: a plot id is unique over the recipes shipped together). An empty or unreadable YAML file inside a recipe folder
-fails. A recipe that exists to be refused is declared in the EXPECTED_REFUSALS.yml of its folder: the walk asserts the refusal (the
+gets the recipe check, the full validate and the data check. There is no check across the recipes of a folder: a plot id is
+unique within its recipe only, and two recipes may use the same one (D-0771, D-1168). An empty or unreadable YAML file inside a
+recipe folder fails. A recipe that exists to be refused is declared in the EXPECTED_REFUSALS.yml of its folder: the walk asserts the refusal (the
 check, the place, the words) and fails when it stops or changes reason. Known exceptions are in ONE table (EXCUSES, empty today): an
 excused check that starts to pass, or an excuse that names a file that is gone, fails the test, so the table cannot rot.
 
@@ -29,7 +29,6 @@ from app.shared.catalogues import checker_catalogs
 from app.modules.gallery_examples import check_gallery
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
-from utils.recipe_check import check_recipe_set
 from utils.recipe_loader import check_recipe_file, load_recipe
 from app.tests.listed_data import copy_recipes
 
@@ -47,9 +46,7 @@ CHECKS = ("not_empty", "recipe_check", "validate", "data_check")
 # EXPECTED_REFUSALS.yml of its own folder (see `declared_refusals`). The table stays so that an exception can be written down with
 # a reason that is a rule; the test fails when an excused check passes and when a file is gone.
 EXCUSES = []
-SET_EXCUSES = []
 EXCUSED = {(file, check) for file, checks, _, _ in EXCUSES for check in checks}
-SET_EXCUSED = {folder for folder, _, _ in SET_EXCUSES}
 REFUSALS_FILE = "EXPECTED_REFUSALS.yml"
 
 
@@ -114,16 +111,6 @@ def discovery_problems(folder: Path):
         elif not isinstance(raw, (dict, list)):
             messages.append(f"{path.name} is neither a recipe nor an included fragment")
     return messages
-
-
-def set_check_problems(files, **options):
-    """The set check (X5) over the recipes at `files`; plain messages. `options` go to `check_recipe_set` (`named_copies_are_copies`, off by default)."""
-    recipes = {}
-    for path in files:
-        raw, _ = load_recipe(path)
-        if isinstance(raw, dict):
-            recipes[Path(path).stem] = raw
-    return [p.text("recipes") for p in check_recipe_set(recipes, **options)]
 
 
 def declared_refusals(folders=None):
@@ -213,24 +200,10 @@ def test_the_recipe_follows_the_spec(case):
     assert verdict is None, f"{rel(path)}: {check}: {verdict}"
 
 
-@pytest.mark.parametrize("folder", [f for _, f in deployment_recipe_folders()[0]], ids=lambda f: rel(f))
-def test_a_plot_id_is_unique_over_the_recipes_of_a_deployment_folder(folder):
-    errors = set_check_problems(find_data_analysis_recipes(folder))
-    verdict = excuse_verdict(errors, rel(folder) in SET_EXCUSED)
-    assert verdict is None, f"{rel(folder)}: {verdict}"
-
-
-def test_a_plot_id_is_unique_over_every_recipe_folder_shipped_together():
-    """A recipe copied from one folder into another (a template into a deployment) must not clash: all the folders under the recipes folder are checked as one set."""
-    errors = set_check_problems([p for folder in sorted(d for d in [RECIPES_ROOT, *RECIPES_ROOT.iterdir()] if d.is_dir()) for p in find_data_analysis_recipes(folder)])
-    assert errors == [], "\n".join(errors)
-
-
-def test_gallery_examples_pass_the_recipe_check_and_the_set_check():
+def test_gallery_examples_pass_the_recipe_check():
     shipped = check_gallery(GALLERY)
     assert shipped.rejected == {}
     assert len(shipped.accepted) == len(GALLERY_RECIPES) >= 30
-    assert set_check_problems(GALLERY_RECIPES) == []
 
 
 @pytest.mark.parametrize("path", GALLERY_RECIPES, ids=lambda p: p.parent.name)
@@ -284,9 +257,6 @@ def test_the_table_of_known_exceptions_names_only_files_that_exist():
     for file, _, reason, removed_by in EXCUSES:
         assert (ROOT / file).is_file(), f"{file} is in the table of known exceptions and no longer exists: remove the entry"
         assert reason and removed_by
-    for folder, reason, removed_by in SET_EXCUSES:
-        assert (ROOT / folder).is_dir(), f"{folder} is in the table of known exceptions and no longer exists: remove the entry"
-        assert reason and removed_by
     assert {rel(p) for p in RECIPE_FILES} >= {file for file, _, _, _ in EXCUSES}
 
 
@@ -314,17 +284,29 @@ def test_a_recipe_with_a_required_key_removed_is_reported(tmp_path):
     assert excuse_verdict(run_check("recipe_check", target), False) is not None
 
 
-def test_two_recipes_with_the_same_plot_id_are_reported_by_the_set_check(tmp_path):
+def test_two_recipes_with_the_same_plot_id_in_one_folder_both_pass_every_check(tmp_path):
+    """D-0771, D-1168: a plot id is unique within its recipe; a copy of a recipe under another id, in the same folder, keeps its plot ids and passes the recipe check,
+    the full validate and the data check like the original."""
     work = _copy_pipelines(tmp_path)
-    assert set_check_problems([work / "3_test_no_joins.yaml"]) == []
-    shutil.copy(work / "3_test_no_joins.yaml", work / "3_copy.yaml")
-    problems = set_check_problems([work / "3_test_no_joins.yaml", work / "3_copy.yaml"])
-    assert problems and all("plot id" in p for p in problems)
+    original = work / "3_test_no_joins.yaml"
+    copy = work / "3_copy.yaml"
+    copy.write_text(original.read_text().replace("id: 3_test_no_joins", "id: 3_copy", 1))
+    listing = work / "3_test_no_joins.data.yaml"
+    if listing.exists():
+        (work / "3_copy.data.yaml").write_text(listing.read_text().replace("recipe_id: 3_test_no_joins", "recipe_id: 3_copy", 1))
+    import yaml
+    plots = lambda path: {p for g in yaml.safe_load(path.read_text().replace("!include", ""))["analysis_groups"].values() for p in g["plots"]}
+    assert plots(original) and plots(original) == plots(copy), "the copy uses the same plot ids"
+    for path in (original, copy):
+        for check in ("recipe_check", "validate"):
+            assert run_check(check, path) == [], (path.name, check)
+        if has_example_data(path):
+            assert run_check("data_check", path) == [], (path.name, "data_check")
 
 
-def test_an_audit_recipe_beside_its_original_passes_the_check_and_is_a_copy_for_the_set_check(tmp_path):
-    """The audit recipe as `audit_recipe_of` writes it (with a step at tier 1 of ResFinder) passes the recipe check with `info.audit_of`; the set check counts the plot ids it shares with its
-    original as a clash by default (D-0534 stands), gives none with the exemption switched on explicitly, and with the key removed it clashes again (D-0354, D-0690)."""
+def test_an_audit_recipe_beside_its_original_passes_the_check(tmp_path):
+    """The audit recipe as `audit_recipe_of` writes it (with a step at tier 1 of ResFinder) passes the recipe check with `info.audit_of` (D-0354), beside its original in one
+    folder; it keeps the original's plot ids, which is no clash: a plot id is unique per recipe (D-0771, D-1168)."""
     import yaml
     from app.modules.audit_places import audit_recipe_of
     from utils.table_keys import load_data_analysis_recipe
@@ -338,14 +320,7 @@ def test_an_audit_recipe_beside_its_original_passes_the_check_and_is_a_copy_for_
     assert recipe["info"]["audit_of"] == "1_test_data_ST22_dummy"
     target = work / f"{recipe['id']}.yaml"
     target.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    assert run_check("recipe_check", target) == []
-    # By default `info.audit_of` changes nothing: side by side in ONE folder the original and its audit recipe clash today (X5). That is the open question the later switch of the
-    # recipe HOME reads (D-0690, parked) will answer; the exemption is built but off, and no caller turns it on.
-    assert any("plot id" in p for p in set_check_problems([original, target]))
-    assert set_check_problems([original, target], named_copies_are_copies=True) == []
-    del recipe["info"]["audit_of"]
-    target.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    assert any("plot id" in p for p in set_check_problems([original, target], named_copies_are_copies=True))
+    assert run_check("recipe_check", target) == [] and run_check("recipe_check", original) == []
 
 
 def test_an_empty_yaml_file_in_a_recipe_folder_is_reported(tmp_path):
