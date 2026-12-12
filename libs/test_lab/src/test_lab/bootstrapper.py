@@ -2,7 +2,7 @@
 # @deps
 # provides: DataAnalysisRecipeBootstrapper class (bootstrap, id_cleaning_steps) — infers TSV schemas
 #           and writes data analysis recipe YAML fragments (analysis_groups, joins, a tier file per table: tier1: !include, D-0250)
-# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py
+# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py (infer_fields, read_text_table, sanitize_name)
 # consumed_by: libs/test_lab/tests/test_bootstrapper.py
 # @end_deps
 import polars as pl
@@ -13,9 +13,13 @@ import yaml
 import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
-from utils.field_suggest import ENTITY_ID_NAMES, infer_fields, read_sample, sanitize_name
+from utils.field_suggest import infer_fields, read_text_table, sanitize_name
 from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_check import spec as recipe_spec
+
+# The names of a column that this OLD scaffold marks `is_entity_id` (a guess by name, as it always did). It retires with TEST_LAB's TL10 (the old scaffold goes, BLUEPRINT's
+# scaffold `app/blueprint/scaffold.py` replaces it: D-1163). D-1181 forbids the guess in new code: `utils.field_suggest` has none, and nothing new reads this tuple.
+ENTITY_ID_NAMES = ("id", "sample_id", "isolate_id")
 
 # The completion block of the specification (marker suffix and starting sentence): a table that declares an entity id gets one (D-0574).
 COMPLETION_SPEC = recipe_spec()["completion"]
@@ -43,17 +47,13 @@ class DataAnalysisRecipeBootstrapper:
     A tier 2 is not written: an absent tier 2 means that the table of tier 2 equals the table of tier 1.
     """
 
-    def __init__(self, cardinality_threshold: int = 15):
-        self.cardinality_threshold = cardinality_threshold
-
     def write_table_files(self, fragments_dir: Path, table_id: str, tsv_path: Path, tier1_steps: List[Dict[str, Any]]):
         """Write the two files of one table: its `input_fields` and its tier 1 (`steps`, D-0250).
 
         The names are `<table_id>_input_fields.yaml` and `<table_id>_wrangling.yaml`. Returns the candidate-key hint line
         (empty when no column is unique), which the tier file starts with as a comment.
         """
-        df = read_sample(tsv_path)
-        fields, pk_candidates = infer_fields(df, self.cardinality_threshold)
+        fields, pk_candidates = self.fields_of(tsv_path)
 
         with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w') as f:
             yaml.safe_dump(fields, f, sort_keys=False)
@@ -62,6 +62,15 @@ class DataAnalysisRecipeBootstrapper:
             if pk_candidates:
                 f.write(f"# Candidate PK: {', '.join(pk_candidates)} (100% unique)\n")
             yaml.safe_dump({"steps": tier1_steps}, f, sort_keys=False)
+
+    @staticmethod
+    def fields_of(tsv_path):
+        """`(input_fields, candidate keys)` of a file: the shared suggestion (`utils.field_suggest`), then this old scaffold's own mark of the columns named like an id."""
+        fields, pk_candidates = infer_fields(read_text_table(tsv_path))
+        for key in fields:
+            if key in ENTITY_ID_NAMES:
+                fields[key]["is_entity_id"] = True
+        return fields, pk_candidates
 
     @staticmethod
     def source_path(path, recipe_folder) -> str:

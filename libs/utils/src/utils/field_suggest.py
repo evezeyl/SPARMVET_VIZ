@@ -1,104 +1,154 @@
-# engine: python-polars (suggests the input fields of a table from a sample of its data file)
+# engine: python-polars (suggests the input fields of a table from the whole text of its data file)
 """The suggestion of the `input_fields` of a table from its data file: one field per column, a type, the original name.
 
 This is the one place of the suggestion. It was in TEST_LAB (`bootstrapper._map_dtype`, `_sanitize_name`, `scaffolder._infer_fields`) and moved
 here so that BLUEPRINT and TEST_LAB use the same code without importing each other (D-1153, D-1163; BP-S11c). Nothing here decides for the
-recipe maker: it is a proposal, shown before it is applied, and every field can be corrected or deleted (D-1153).
+recipe maker: it is a proposal, shown before it is applied, and every field can be corrected or deleted (D-1153, D-1188).
 
-The suggestion is made from the first rows of the file (`SAMPLE_ROWS`). A text column with few distinct values is suggested as `Categorical`, else
-`String`; a column of whole numbers as `Int64`, and so on. A column where a value keeps a leading zero ("007", "0123") is suggested as
-a text type (`Categorical` or `String`, by the usual cardinality rule; D-1188, BP-S11d): read as a number it would lose the zeros, and two ids ("007", "7") would become one. `read_sample` does this; the
-type stays editable (`set_field_type`). Not built, proposed: a plus sign, digit strings longer than Int64 (see the report of BP-S11d).
+The rule of the type (BP-S12d; D-1188, D-1181; the exact rule is PROVISIONAL, `spaces/TEST_LAB.md` section 13): EVERY row of a column is read as text, no
+sample of the first rows. A value is missing when it is empty (an empty field is read as nothing), or, after the table's `strip` when it is on, is one of the table's
+missing-value words; missing values do not vote. Then, in this order:
+1. `String` when any value would not be written back the same by a number type: a value that matches `^[+-]?0[0-9]` ("001", "007", "-01", "+05"; "0", "0.5",
+   "-0.25" do not), a value that starts with a plus sign ("+47"), or a whole-number part of more than 15 digits (an 18-digit id; the digits after a decimal point are not counted). One such value makes the whole column `String`,
+   and the reason says which value and why;
+2. `Int64` when every value is a whole number written the plain way (and fits);
+3. `Float64` when every value is a decimal number written the plain way (and is finite);
+4. `Boolean` when every value is `true` or `false`; `Date` when every value is `YYYY-MM-DD` and a real date;
+5. otherwise `String`; when the column holds plain numbers and something else ("NaN", "n/a"), the reason names the first such value. A column with no value at all is `String` (nothing to vote), and says so.
+No column is marked as an id by its name and no join key is assumed (D-1181): which column is the id is the recipe maker's choice. The type stays editable
+(`utils.recipe_edit.set_field_type`).
+
+Not decided (told in the report of BP-S12d, not built): "-0" reads as `Int64` (a number writes it back as "0"); the Polars Boolean words are read in upper case too, this rule only
+the lower-case `true` and `false`.
 
 # @deps
-# provides: function:sanitize_name, function:map_dtype, function:infer_fields, function:suggest_input_fields, function:read_sample, function:keeps_leading_zero, constant:LEADING_ZERO, function:columns_not_imported, function:not_imported_sentence, constant:ENTITY_ID_NAMES, constant:SAMPLE_ROWS, constant:CARDINALITY_THRESHOLD
+# provides: function:sanitize_name, function:read_text_table, function:suggest_type, function:suggest_columns, function:infer_fields, function:suggest_input_fields, function:columns_not_imported, function:not_imported_sentence, class:TypeSuggestion, class:ColumnSuggestion
 # consumes: polars (the engine)
-# consumed_by: libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/src/utils/recipe_edit.py, libs/utils/tests/test_field_suggest.py
-# doc: .claude/design/studies/blueprint_2026-12/round2/design.md (2.5), .claude/knowledge/decision_ledger.md (D-1153, D-1163, D-1188)
+# consumed_by: libs/test_lab/src/test_lab/bootstrapper.py, libs/test_lab/src/test_lab/scaffolder.py, libs/utils/src/utils/recipe_edit.py, app/blueprint/scaffold.py, libs/utils/tests/test_field_suggest.py
+# doc: .claude/design/spaces/TEST_LAB.md (section 13, the rule of the type suggestion), .claude/design/spaces/BLUEPRINT.md (sections 2.5, 14.2), .claude/knowledge/decision_ledger.md (D-1153, D-1163, D-1181, D-1188)
 # @end_deps
 """
 import re
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 import polars as pl
 
-# The names of a column that is marked `is_entity_id` (PROVISIONAL, as before: by name, the author corrects it).
-ENTITY_ID_NAMES = ("id", "sample_id", "isolate_id")
-# A text column with at most this many distinct values is suggested as Categorical.
-CARDINALITY_THRESHOLD = 15
-# The number of rows of the file the suggestion looks at.
-SAMPLE_ROWS = 100
-# A value of two or more characters that starts with a zero and goes on with a digit: read as a number, the zero is lost (D-1188).
-LEADING_ZERO = re.compile(r"^0\d")
+# A value that a number would not write back the same (rule 1): a leading zero before a digit, a plus sign, a whole-number part of more than 15 digits.
+_LEADING_ZERO = r"^[+-]?0[0-9]"
+_PLUS_SIGN = r"^\+"
+_LONG_DIGITS = r"^[+-]?[0-9]{16,}"      # the whole-number part: a long run after the decimal point is a measured decimal, not an id
+_WHOLE = r"^-?(0|[1-9][0-9]*)$"
+_DECIMAL = r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$"
+_ISO_DATE = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+
+
+@dataclass(frozen=True)
+class TypeSuggestion:
+    """The type proposed for a column and, for a text type that the rule chose because a number would change a value, the reason in one sentence
+    (PROVISIONAL words; empty when there is nothing to say)."""
+    type: str
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class ColumnSuggestion:
+    """One column of a data file as the suggestion sees it: the exact header, the key of its input field, the proposed type with its reason, the number of
+    values that vote and of values that are missing, and whether every row has a different value (a candidate key)."""
+    header: str
+    key: str
+    type: str
+    reason: str
+    values: int
+    missing: int
+    all_different: bool
+
+    def field(self) -> Dict[str, Any]:
+        """The input field this column gets: type, label, the exact file header."""
+        return {"type": self.type, "ui_label": self.header.replace("_", " ").title(), "original_name": self.header}
 
 
 def sanitize_name(name: str) -> str:
     """The key an input field gets for a file column: lower case, every character that is not a letter, digit or underscore becomes `_`."""
-    return re.sub(r'[^\w]', '_', name.lower()).strip('_')
+    return re.sub(r"[^\w]", "_", name.lower()).strip("_")
 
 
-def map_dtype(series: pl.Series, cardinality_threshold: int = CARDINALITY_THRESHOLD) -> str:
-    """The Polars dtype name to write for a column (recipe format 1: types are Polars names).
+def read_text_table(data_file: Union[str, Path]) -> pl.DataFrame:
+    """A tab-separated file, every column as text, ALL rows (no sample: a value after row 100 counts as much as the first). An empty field is nothing (null).
 
-    A text column with few distinct values is suggested as `Categorical`, else `String`; the author can change it.
-    """
-    dtype = series.dtype
-    if dtype.is_integer():
-        return "Int64"
-    if dtype.is_float():
-        return "Float64"
-    if isinstance(dtype, pl.Boolean):
-        return "Boolean"
-    if isinstance(dtype, pl.Date):
-        return "Date"
-    if isinstance(dtype, pl.Datetime):
-        return "Datetime"
-    if isinstance(dtype, pl.Time):
-        return "Time"
-    return "Categorical" if series.n_unique() <= cardinality_threshold else "String"
+    The one reader of the suggestion: TEST_LAB and BLUEPRINT call it, none reads the file itself."""
+    return pl.read_csv(data_file, separator="\t", infer_schema_length=0)
 
 
-def infer_fields(df: pl.DataFrame, cardinality_threshold: int = CARDINALITY_THRESHOLD) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
-    """`(input_fields, candidate keys)` for a table: one field per column in the order of the file (type, label, exact file header, and
-    `is_entity_id` for a column named like one), and the keys of the columns whose values are all different."""
-    fields: Dict[str, Dict[str, Any]] = {}
-    pk_candidates: List[str] = []
-    for col in df.columns:
-        safe_col = sanitize_name(col)
-        fields[safe_col] = {
-            "type": map_dtype(df[col], cardinality_threshold),
-            "ui_label": col.replace('_', ' ').title(),
-            "original_name": col,
-        }
-        if safe_col in ENTITY_ID_NAMES:
-            fields[safe_col]["is_entity_id"] = True
-        # Annotate high-uniqueness columns as PK candidates
-        if df[col].n_unique() == len(df):
-            pk_candidates.append(safe_col)
-    return fields, pk_candidates
+def _voting(values: pl.Series, null_values: Iterable[str], strip: bool) -> pl.Series:
+    """The values of a text column that vote: not null, not empty, and not a missing-value word (all after the strip when the table strips)."""
+    text = values.str.strip_chars() if strip else values
+    words = list(null_values)
+    keep = text.is_not_null() & (text != "")
+    if words:
+        keep = keep & ~text.is_in(words)
+    return text.filter(keep)
 
 
-def keeps_leading_zero(text_column: pl.Series) -> bool:
-    """True when a value of the column (read as text) starts with a zero and a digit: "007", "0123". "0", "0.5" and "10" do not."""
-    return bool(text_column.drop_nulls().str.contains(LEADING_ZERO.pattern).any())
+def suggest_type(values: pl.Series, null_values: Iterable[str] = (), strip: bool = False) -> TypeSuggestion:
+    """The rule of the module docstring on one column of text (a Polars String series, every row). `null_values` and `strip` are the table's own."""
+    if values.dtype != pl.String:
+        raise TypeError(f"the type is suggested from the text of a column, not from {values.dtype}: read the file with read_text_table")
+    vote = _voting(values, null_values, strip)
+    if vote.len() == 0:
+        return TypeSuggestion("String", "the column has no value to read, so nothing says what it holds")
+    for pattern, why in ((_LEADING_ZERO, "keeps its leading zero only as text"), (_PLUS_SIGN, "starts with a plus sign that a number would drop")):
+        hit = vote.filter(vote.str.contains(pattern))
+        if hit.len():
+            return TypeSuggestion("String", f"'{hit[0]}' {why}; as a number it would be written back differently")
+    hit = vote.filter(vote.str.contains(_LONG_DIGITS))
+    if hit.len():
+        return TypeSuggestion("String", f"'{hit[0]}' has more than 15 digits before any decimal point, which a number does not keep exactly")
+    if vote.str.contains(_WHOLE).all() and vote.cast(pl.Int64, strict=False).is_not_null().all():
+        return TypeSuggestion("Int64")
+    if vote.str.contains(_DECIMAL).all() and vote.cast(pl.Float64, strict=False).is_finite().all():
+        return TypeSuggestion("Float64")
+    if vote.is_in(["true", "false"]).all():
+        return TypeSuggestion("Boolean")
+    if vote.str.contains(_ISO_DATE).all() and vote.str.to_date("%Y-%m-%d", strict=False).is_not_null().all():
+        return TypeSuggestion("Date")
+    plain = vote.str.contains(_DECIMAL)
+    if plain.any() and not plain.all():
+        # numbers and something else: the column is text, and the screen says which value stopped it (a word such as NaN or n/a is the usual one)
+        other = vote.filter(~plain)
+        return TypeSuggestion("String", f"{other.len()} of {vote.len()} values are not plain numbers (for example '{other[0]}'), so the column is text")
+    return TypeSuggestion("String")
 
 
-def read_sample(data_file: Union[str, Path], n_rows: int = SAMPLE_ROWS) -> pl.DataFrame:
-    """The first rows of a tab-separated file, typed by Polars, except that a column that keeps leading zeros stays text (D-1188).
+def suggest_columns(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip: bool = False) -> List[ColumnSuggestion]:
+    """One `ColumnSuggestion` per column of a table read as text, in the order of the file. Two headers that give the same key are refused (one field would
+    silently replace the other)."""
+    words = list(null_values)
+    out: List[ColumnSuggestion] = []
+    seen: Dict[str, str] = {}
+    for header in df.columns:
+        key = sanitize_name(header)
+        if key in seen:
+            raise ValueError(f"the columns '{seen[key]}' and '{header}' would both be the input field '{key}': rename one of them in the file")
+        seen[key] = header
+        column = df[header]
+        picked = suggest_type(column, words, strip)
+        voting = _voting(column, words, strip)
+        out.append(ColumnSuggestion(header, key, picked.type, picked.reason, voting.len(), column.len() - voting.len(), column.n_unique() == df.height))
+    return out
 
-    The file is read twice: once with Polars' inference, once as text; a column that the inference made a number and whose text keeps a
-    leading zero is taken from the text read. The one reader of the suggestion: TEST_LAB and BLUEPRINT call it, none reads the sample itself."""
-    df = pl.read_csv(data_file, separator='\t', n_rows=n_rows)
-    text = pl.read_csv(data_file, separator='\t', n_rows=n_rows, infer_schema_length=0)
-    keep = [c for c in df.columns if df[c].dtype != pl.String and keeps_leading_zero(text[c])]
-    return df.with_columns([text[c] for c in keep]) if keep else df
+
+def infer_fields(df: pl.DataFrame, *, null_values: Iterable[str] = (), strip: bool = False) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
+    """`(input_fields, candidate keys)` for a table read as text: one field per column in the order of the file (type, label, exact file header), and the keys of
+    the columns whose values are all different. No field is marked as an id: that is the recipe maker's choice."""
+    columns = suggest_columns(df, null_values=null_values, strip=strip)
+    return {c.key: c.field() for c in columns}, [c.key for c in columns if c.all_different]
 
 
-def suggest_input_fields(data_file: Union[str, Path], cardinality_threshold: int = CARDINALITY_THRESHOLD) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
-    """The suggestion for a tab-separated data file: `infer_fields` on its first `SAMPLE_ROWS` rows. Nothing is written."""
-    df = read_sample(data_file)
-    return infer_fields(df, cardinality_threshold)
+def suggest_input_fields(data_file: Union[str, Path], *, null_values: Iterable[str] = (), strip: bool = False) -> Tuple[Dict[str, Dict[str, Any]], List[str]]:
+    """The suggestion for a tab-separated data file: `infer_fields` on all its rows read as text. Nothing is written."""
+    return infer_fields(read_text_table(data_file), null_values=null_values, strip=strip)
 
 
 def columns_not_imported(file_columns: Iterable[str], input_fields: Optional[Mapping[str, Any]]) -> List[str]:

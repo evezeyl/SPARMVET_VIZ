@@ -1305,8 +1305,9 @@ def prefill_input_fields(recipe_file: Union[str, Path], table_path: Sequence[Pat
         raise EditRefused(f"{_path_words(table_path)} is not a table")
     if table.get("input_fields"):
         raise EditRefused(f"{_path_words(table_path)} has input fields already: a proposal is made only for a table with no input fields")
+    words, strip = table.get("null_values"), table.get("strip")      # the table's own missing-value words and strip: the rule of the type reads the data as the table will
     try:
-        fields, _ = suggest_input_fields(data_file)
+        fields, _ = suggest_input_fields(data_file, null_values=words if isinstance(words, list) and all(isinstance(w, str) for w in words) else (), strip=strip is True)
     except Exception as error:  # the file cannot be read as a table: the reason is the reader's
         raise EditRefused(f"the data file {Path(data_file).name} cannot be read to suggest the input fields ({_one_line(error)})")
     if not fields:
