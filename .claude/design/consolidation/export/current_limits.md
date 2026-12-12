@@ -5,7 +5,7 @@
 | Element of the source | Where it went |
 |---|---|
 | Row: the export takes 60 to 85 seconds, no progress line (EXPORT-PROGRESS) | section 14 (deferred task); stays in current limits as a user-facing limit |
-| Row: the export is refused when an audit step cannot be written, or when the data or recipe changed (`EXPORT_NOT_CREATED.txt`, `audit_recipe/ERROR.txt`); the re-base decided, not built | section 9; the re-base: "Open for Eve" item 4 |
+| Row: the export is refused when an audit step cannot be written, or when the data or recipe changed (`EXPORT_NOT_CREATED.txt`, `audit_recipe/ERROR.txt`); the re-base decided, not built | section 9; the re-base: no re-base, D-1270 (settled) |
 | Row: a bundle exported before FLOW-3 has the steps checksum under the old name | section 6 and section 13 (the leg) |
 | Row: the bundle does not hold the original recipe beside the audit recipe nor the hash of the audit recipe in the run file; the audit log is in the bundle | section 4, section 8 |
 | Row: PDF and Word forms need Quarto, a headless Chromium, system libraries, a font; time to render; `report_RENDER_FAILED.txt` | section 9 (dependencies) and section 11 |

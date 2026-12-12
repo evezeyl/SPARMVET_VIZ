@@ -15,4 +15,4 @@ Task CONSOL-RECIPE-FORMAT (2026-12-12). Target document: `.claude/design/recipe_
 | 5 Polars parity mandate, names `polars_`, `modif_`, `step_` | spec 7.5.1 (D-0036, D-0037) |
 | 6 Scientific audit protocol | not the file format: development practice; belongs to the data engine document (planned task CONSOL-DATA-ENGINE) |
 | 7 Precision renaming and column retention (identity columns kept through tiers 1 and 2, dropped only by the last `polars_select`; biological precision names; rename early in tier 1) | spec 13.1 (advice to the recipe maker; DEC23, DEC26) |
-| Tier 2 content ("specific subsetting") | conflict with `protocol_tiered_data.md`: section 21 O5 |
+| Tier 2 content ("specific subsetting") | tier 2 may filter (D-0818, D-0022, D-0535, D-0541; section 21 O5, settled, agent-only); the old texts are to be corrected |

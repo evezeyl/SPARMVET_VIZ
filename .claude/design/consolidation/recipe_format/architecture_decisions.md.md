@@ -13,7 +13,7 @@ Task CONSOL-RECIPE-FORMAT (2026-12-12). Target document: `.claude/design/recipe_
 | ADR-041 container form, fragments flat | spec 5 and 6.1 |
 | ADR-083 canonical plot model, `factory_id` removed, `_meta` retired | spec 7.7, 7.8, 12 |
 | ADR-092 `id` equals the file name | spec 16 |
-| ADR-100 format version 1 (and its open points 7 and 8) | spec as a whole; O1, O2 |
+| ADR-100 format version 1 (and its open points 7 and 8) | spec as a whole; O1 settled by D-1274, O2 by D-0037 |
 | ADR-102 join keys keep declared types, J09 to J11; self-join note | spec 11 (J09 to J12); the self-join "error" wording is stale vs D-0183: O8 |
 | ADR-103 `na` required on filters, ADR-104 filter value has the column type | spec DEC29 and 11 (ST11, ST12) |
 | Rule for the ADR text itself | the ADR log is not a second source: D-1259; no ADR was edited |

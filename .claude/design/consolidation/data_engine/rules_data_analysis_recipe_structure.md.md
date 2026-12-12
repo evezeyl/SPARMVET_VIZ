@@ -24,10 +24,10 @@ Read in full for the engine parts: sections 5, 8 (stored-name line), 9 (types), 
 | 309-316 two explicit recheck paths; BLUEPRINT "Validate" | Belongs to HOME and BLUEPRINT |
 | 317-332 contact resolution; no recipe open (issue #38) | Belongs to HOME |
 | 333-334 pre-release testing a separate line of defence (D-0761) | Dropped from the engine page: a study task of D-0761, not an engine fact |
-| 335 open: a recipe bug and a file problem cannot yet be told apart (D-0765) | DE section 9 and Open for Eve O8 |
+| 335 open: a recipe bug and a file problem cannot yet be told apart (D-0765) | DE section 9 (O8: agent-only, task RECIPE-PRODUCTION-TESTING-STUDY) |
 | 338-347 section 11b: shape problems raise `DeploymentFailure` inside `validate_data_analysis_recipe`; scripts catch load problems directly | DE section 9 (row "A recipe error never exits the app": `DeploymentFailure` caught in the gate, scripts exit themselves; `ConfigManager` still exits but HOME never hands it a broken recipe); checks: spec; the gate file: DE section 8 |
 | 348-357 the data check `validate_data_analysis_recipe_data` reads the data files and reports a dataset that cannot be loaded; HOME runs it at choice; BLUEPRINT's Validate runs `check_data` through `CheckService`; tests | DE section 8 (`gate.py`); tests named in DE sections 2 and 11; HOME/BLUEPRINT use: their documents |
-| 358 where a recipe fails: one function, not built, form not decided (D-0338, D-0342) | DE section 9 and Open for Eve O3 |
+| 358 where a recipe fails: one function, not built, form not decided (D-0338, D-0342) | DE section 9 (O3: agent-only, task RECIPE-FAIL-PLACE-SENTENCE-1) |
 | 359-363 a dataset the collection needs that cannot be loaded makes `materialize_tier1` raise `IngestionError` naming the dataset (issue #18) | DE section 8 ("How tier 1 of a collection is built": the `IngestionError` naming the dataset) and section 9 (the same, in the row "A recipe error never exits the app") |
 | 365-369 section 12: the `id:` key equals the file name (ADR-092) | Belongs to spec (recipe format) |
 | 371-374 section 13 head: before anything else the app makes the ids equal; code files | DE section 3 |

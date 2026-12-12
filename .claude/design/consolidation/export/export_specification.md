@@ -17,7 +17,7 @@
 | 2. ZIP file name `YYYYMMDD_HHMMSS_<label>_results.zip` | section 1 (words) and section 3 |
 | 2. `plots/<plot_id>.<fmt>` | section 3 |
 | 2. `data/<dataset>_T1.tsv`, `_T2.tsv`, `_T3.tsv` | section 3 (as built: one folder per table `<table>/T1_data.tsv`; T3 is `T3_data_<plot>.tsv`); the old names are replaced |
-| 2. `data_analysis_recipes/<files>` always included | section 3 (row for the recipe folder: stale in the contract) and "Open for Eve" item 1 (the original recipe) |
+| 2. `data_analysis_recipes/<files>` always included | section 3 (row for the recipe folder: stale in the contract) and D-1267 (the original recipe, always) |
 | 2. `data_analysis_recipes/t3_steps.yaml` | replaced by D-0823 (`audit_steps.yaml`), section 7 |
 | 2. `report.<fmt>` Quarto-rendered | section 11 |
 | 2. `README.txt` with the three hashes | section 3 and section 6 |
