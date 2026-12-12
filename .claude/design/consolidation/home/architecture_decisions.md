@@ -296,7 +296,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5117 | Point 4: reach and stage, four internal levels | replaced by D-0662, D-0675 (the entry says HISTORICAL; ADR-105): HOME.md section 8 |
 | 5124 | Point 5: original and audit data; the audit cache with chained keys; N = 5 recent states; the step list is the source of truth | keys and cache: data engine document; "source of truth" replaced by the copy of the recipe with its marked steps (ADR-105 point 6): HOME.md section 8 ("The audit copy"). The count of 5 recent states: belongs to data engine document (no HOME element) |
 | 5129 | Point 6: keys are declared (`is_entity_id`), never guessed; a key exclusion; recipe practice | belongs to recipe format (recipe_format_spec.md) and data engine document; HOME.md section 0 (the word entity, key; D-0512) |
-| 5136 | Point 7: consistency shown (chain drawing, affected list, project overview, coverage check); drops outside plot level not recommended; a warning lists the plots that use a column (#59) | lineage view: HOME.md section 9; drops at any level: section 11 (D-0781, D-0878); the "recipe overview" (D-0084, D-0085, D-0097): HOME.md Open for Eve item 1; the coverage check: export_specification.md (decisions coverage) |
+| 5136 | Point 7: consistency shown (chain drawing, affected list, project overview, coverage check); drops outside plot level not recommended; a warning lists the plots that use a column (#59) | lineage view: HOME.md section 9; drops at any level: section 11 (D-0781, D-0878); the "recipe overview" (D-0084, D-0085, D-0097): HOME.md section 13 (D-1277); the coverage check: export_specification.md (decisions coverage) |
 | 5139 | Point 8: the export carries steps with reasons, original and audit data, attrition table, coverage check, keys, the forked recipe; exploration never exported | belongs to export format document (export_specification.md); HOME.md section 18 (reminders) |
 | 5143 | Point 9: names kept (`t3_sandbox_enabled`, `T3_data_<plot>.tsv`) | HOME.md section 22 (flag name); file names: export format |
 | 5145 | Point 10: intended use, publication-ready results with a justified "data not shown"; not exploration; help advises the lowest reach (historical) | HOME.md section 8 ("Purpose of the audit", D-0094, D-0199, D-0200) |
@@ -311,7 +311,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5172-5178 | The software's role: inform, warn, user decides; three levels; the guard-rail registry; a read-only lineage map | HOME.md section 1 point 4, section 20 (D-0149), section 9 |
 | 5180-5190 | Developer review: one recipe graph, event log, step compiler, three-step dialog, pre-export review gate, policy block | recipe graph and step compiler: data engine document; the event log: HOME.md section 15; the three-step dialog replaced by D-0663, D-0782 |
 | 5192-5196 | Atomic Apply; append-only event log exported | atomic Apply: HOME.md section 12 (a failed Add leaves nothing applied; guardrails row 5); the log: section 15 |
-| 5198-5209 | Verified facts; consequences; the open list (reach wording, manual key mapping, where the project overview opens) | history; the overview: HOME.md Open for Eve item 1 |
+| 5198-5209 | Verified facts; consequences; the open list (reach wording, manual key mapping, where the project overview opens) | history; the overview: HOME.md section 13 (D-1277) |
 
 ## ADR-103 Missing values in filters (lines 5304-5329)
 
@@ -370,7 +370,7 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 | 5426 | 9. No periodic check | HOME.md section 3 |
 | 5427 | 10. Two explicit rechecks of the structure of changed recipes (after a save in BLUEPRINT; when the user chooses a recipe or changes space) | HOME.md section 3 (last sentence of "A template with a bug") |
 | 5429-5433 | Consequences: "available" means passed the structure check; a file added while a recipe is chosen is seen when the user chooses it again or reloads; pre-release testing stays | HOME.md section 3; pre-release testing: see ADR-094 point 7 row (small gap) |
-| 5435-5438 | Open: a recipe bug and a file problem cannot always be told apart; after a recheck drops the open recipe the selector moves to the first available (not decided); no lasting list of opening problems in the theater | HOME.md section 3 (first open point; the notice that stays on the page, D-1002 era); the second open point (selector moves to the first available recipe after a recheck): now HOME.md section 3 and Open for Eve 3 |
+| 5435-5438 | Open: a recipe bug and a file problem cannot always be told apart; after a recheck drops the open recipe the selector moves to the first available (not decided); no lasting list of opening problems in the theater | HOME.md section 3 (first open point; the notice that stays on the page, D-1002 era); the second open point (selector moves to the first available recipe after a recheck): now HOME.md section 3; the second point is settled by deferral (D-0846) |
 
 ## ADRs with HOME content checked and sent elsewhere
 

@@ -9,7 +9,7 @@ Task CONSOL-PLOT-ENGINE (2026-12-12). Target document: `.claude/design/plot_conf
 | ADR-008 (79) plotnine primary | The engine is plotnine | PE 2.1 |
 | ADR-019 (206) decorator-based plot component registry | `@register_plot_component` | PE 2.2 |
 | ADR-020 (216) data-agnostic plotting manifest | Data-agnostic plot entries | PE 3.3 and `recipe_format_spec.md` 7.7 |
-| ADR-024 (257) tiered wrangling; "Tier 3 predicate pushdown interface" | The pushdown as the Tier 3 interface is STALE (D-0327, P06) | PE 7.2, Built differs 6; Open for Eve 4 |
+| ADR-024 (257) tiered wrangling; "Tier 3 predicate pushdown interface" | The pushdown as the Tier 3 interface is STALE (D-0327, P06) | PE 7.2, Built differs 6; the library path is agent-only residue (PE "Open for Eve" point 4, settled in policy) |
 | ADR-034 (454) aesthetic error handling | The pre-check of a mapped column with the closest columns, fail fast, and the one error form | PE 7.3 (first paragraph and the rest) |
 | ADR-035 (467) Gallery taxonomy | Not parity: the citation in `rules_viz_factory.md` is wrong | Built differs 11 |
 | ADR-036 (481) id sanitation | Not plotnine parity: wrong citation | Built differs 11 |

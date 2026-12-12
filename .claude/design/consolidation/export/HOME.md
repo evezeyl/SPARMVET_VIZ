@@ -14,7 +14,7 @@
 | Export bullet: "The export is refused when the recipe or the data changed since the view was opened" | section 9 |
 | Import bullet: its own function, on only by the configuration, authorised person (D-0030) | section 13 |
 | Import bullet: the recipe must be valid; a bundle by another app version blocks; the same validation as HOME's gate and BLUEPRINT's Validate; a rule that formulas use only an allowed list | section 13 (the formula allow-list belongs to the recipe-format document) |
-| Import bullet: verification legs reported match, mismatch or not checked and do not block; own files differing from the recorded hashes need an acknowledgment (decided in principle) | section 13; the acknowledgment is "Open for Eve" item 5 |
+| Import bullet: verification legs reported match, mismatch or not checked and do not block; own files differing from the recorded hashes need an acknowledgment (decided in principle) | section 13; the acknowledgment is not asked: D-1272 (settled; replaces in part D-1271) |
 | Import bullet: the import writes a new recipe and session, never into the live state | section 13 (the bundle becomes its own session, D-1053) |
 | Sessions bullet: session holds recipe and data references, restore, refused sessions, the log of added and removed steps always in the session | not about export: sessions document; the log in the bundle: section 8 |
 | Hashes bullet: a series of labelled parts per node; the data hash is the full content once per session | section 6 (keys); the node-key detail: the data-engine document |

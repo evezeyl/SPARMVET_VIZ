@@ -66,7 +66,7 @@ The `cache` location key and the `raw_data` key are removed (D-0731, D-1102). A 
 Rules for the copies:
 
 - A copy is made at upload, hashed once, and not checked at every read. A Restore checks the copies once (D-0744; D-1036 point 5 repeats it).
-- The register names a copy by a path **relative to the session folder** (`copy_path`). A moved folder, or one unpacked from a zip on another machine, is the same session (D-1036 point 2; PROVISIONAL, D-1036 is an agent line, see Open for Eve).
+- The register names a copy by a path **relative to the session folder** (`copy_path`). A moved folder, or one unpacked from a zip on another machine, is the same session (D-1036 point 2; PROVISIONAL, D-1036 is an agent line; agent-only reading that follows from D-1034 and D-0981, section "Agent readings that need no decision").
 - The copy name is the first 12 hex characters of the content hash, so paths stay under the Windows limit. The full hash is in the register. Two different files that start alike get a longer name (D-1115).
 - The same file used by two sessions is kept once in each. There is no shared store, no reference count and no index of copies. A file read by two tables of one session is copied once (D-1036 point 3; PROVISIONAL, agent line).
 - The user's own files are never replaced or deleted, and no permission is changed (D-0720, D-0729, D-0744 in part).
@@ -178,7 +178,7 @@ A template may have an example-data file `<template id>.data.yaml`: `recipe_id` 
 
 ### 5.5 Pipeline data (W6)
 
-A pipeline writes one file of the same form as an example-data file, and the deployment names it in the setting `pipeline_data`. The variable `SPARMVET_PIPELINE_DATA` overrides it for one run (D-0974, D-0976, D-1007). In such a deployment HOME reads every recipe only from the session (D-0968). It asks no question (the builder's reading of D-0974, "without user interaction", PROVISIONAL). When HOME shows the recipe the file is for and the view holds no file of it, the listed files are copied into the session, **all or none** (D-1049). A session already made on exactly these files is followed and not duplicated; the file is read when HOME opens the recipe and is not watched, so a pipeline that writes it later needs a reload of the page. The setting together with `data_lookup` is refused at start (PROVISIONAL). If the file is not there, names another recipe, a listed file is missing, or a table has no file in it, nothing is imported and the theater says why. The export names such a table "delivered by the pipeline". The lookup by table name (`data_lookup`) is removed (D-0968). The base folder of a pipeline file's relative paths is the project root for the demo (D-1048); see Open for Eve.
+A pipeline writes one file of the same form as an example-data file, and the deployment names it in the setting `pipeline_data`. The variable `SPARMVET_PIPELINE_DATA` overrides it for one run (D-0974, D-0976, D-1007). In such a deployment HOME reads every recipe only from the session (D-0968). It asks no question (the builder's reading of D-0974, "without user interaction", PROVISIONAL). When HOME shows the recipe the file is for and the view holds no file of it, the listed files are copied into the session, **all or none** (D-1049). A session already made on exactly these files is followed and not duplicated; the file is read when HOME opens the recipe and is not watched, so a pipeline that writes it later needs a reload of the page. The setting together with `data_lookup` is refused at start (PROVISIONAL). If the file is not there, names another recipe, a listed file is missing, or a table has no file in it, nothing is imported and the theater says why. The export names such a table "delivered by the pipeline". The lookup by table name (`data_lookup`) is removed (D-0968). The base folder of a pipeline file's relative paths is the project root for the demo (D-1048); see "Other settled points" at the end of this page (it waits for the Galaxy study).
 
 ### 5.6 Bundle data
 
@@ -203,7 +203,7 @@ Decided in D-0713 to D-0715, D-0985 to D-0987, D-1017 to D-1021, with D-0763 (a 
 - **A restore is always the user's act** (D-0950).
 - **One audit on screen**, shown as "Audit of <label>" unless it has its own name (D-0728). Restore and Delete are per session (D-0944).
 - **What a step looks like and how it is written** (the audit entry, places, reasons) is the audit design and HOME's document.
-- **Audit folder inside the session** is decided but the built layout differs: see Open for Eve (D-0340, D-0423).
+- **Audit folder inside the session** is decided (D-0319, D-0340, D-0422, D-0423) and NOT built: see "Built differs" in section 16 (task AUDIT-FOLDER-WARNING-AND-DOCS).
 
 ## 8. Restore and its refusals
 
@@ -269,7 +269,7 @@ The app records its version (read from `pyproject.toml`), the polars and plotnin
 
 ## 14. BLUEPRINT sessions
 
-BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, delete (D-1025, D-1142). Its sessions live in `SPARMVET-VIZ_APP/blueprint/sessions/<id>/`, separate from HOME's recipe folder. The app refuses to start when the BLUEPRINT folder is inside HOME's recipe folder (D-1144; built, BP-S12c). BLUEPRINT's own code writes them. A session zip import goes to a new session with SHA-256 checks. D-1144 (DECIDED) says each change can be written at once and that the cost is to be evaluated. The round-2 design measured about 210 ms per write and proposes writing when a field is committed, not on every key; that choice is the design's own reading (marked MINE there), see Open for Eve, Q-C. The edit journal, undo and text-edit details belong to the BLUEPRINT document. Development of BLUEPRINT is deferred (D-0896, D-1104).
+BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, delete (D-1025, D-1142). Its sessions live in `SPARMVET-VIZ_APP/blueprint/sessions/<id>/`, separate from HOME's recipe folder. The app refuses to start when the BLUEPRINT folder is inside HOME's recipe folder (D-1144; built, BP-S12c). BLUEPRINT's own code writes them. A session zip import goes to a new session with SHA-256 checks. D-1144 (DECIDED) says each change can be written at once and that the cost is to be evaluated. The round-2 design measured about 210 ms per write and proposes writing when a field is committed, not on every key; the cost was measured (about 170 to 210 ms per change, BP-S12) and meets D-1144; how the screen sends changes is a screen detail (agent-only, section "Agent readings that need no decision"). The edit journal, undo and text-edit details belong to the BLUEPRINT document. Development of BLUEPRINT is deferred (D-0896, D-1104).
 
 ## 15. Who writes what
 
@@ -315,7 +315,7 @@ A reader never builds a session folder path itself: it asks `SessionManager.fold
 | W8 | version refusal at import and reopen | built |
 | (D-1053) | bundle as a session | built 2026-12-06 |
 
-Not built, stated by the sources: the audit folder with a warning file inside the session (D-0340, D-0423); the data growth lines at start and in Export; template versioning (D-1029); the export writing `<id>_audit.data.yaml` (D-1051, after the demo; it belongs to the export document); the maintenance panel; the per-table listed path of tables that read the metadata's file (D-1056 decided; build gap, task REGISTER-OWN-LISTED-PATH, after the demo). D-1252 is decided and its build state was not checked.
+Not built, stated by the sources: the audit folder with a warning file inside the session (D-0319, D-0340, D-0422, D-0423; **Built differs**, task AUDIT-FOLDER-WARNING-AND-DOCS: the saves are in `audits/`, no `audit/` folder exists); the data growth lines at start and in Export; template versioning (D-1029); the export writing `<id>_audit.data.yaml` (D-1051, after the demo; it belongs to the export document); the maintenance panel; the per-table listed path of tables that read the metadata's file (D-1056 decided; build gap, task REGISTER-OWN-LISTED-PATH, after the demo). D-1252 is decided and its build state was not checked.
 
 ## 17. Other things the app writes in its folder
 
@@ -329,22 +329,24 @@ HOME's screen is in the HOME document and in `home_audit_what_is_true_now.md`: t
 
 ## Open for Eve
 
-Three questions are still open. Each lists the options. I did not choose.
+Nothing is open on this page (2026-12-12). The three questions that stood here (170, 171, 172) are agent-only or decided and not built; none needs a new decision of Eve (verification `tmpAI/reports/verify_questions_E.md`, sections 4 to 6). No new ledger line was made for them.
 
-**Q-A. The nine points an agent added to D-1034 (D-1036).** D-1036 is taken by the agent, status PROVISIONAL. Only points that an Eve line backs are stated here as decided: point 5 (no check at every read, D-0744), point 8 (format number, D-1024) and the deletion of the folder (D-1034). The others are tagged PROVISIONAL in the text: 1) the paths in the register are relative to the session folder, so a copied or unzipped session still works; 2) one file read by two tables is copied once; 3) the growth warning counts every copy, duplicates included; 4) the delete question names how many data files and their size (D-0378 only asks for a confirmation; the words "Delete this session? It cannot be undone." are a suggestion there). Do you confirm them? Options: a) confirm all; b) confirm, and change the delete words; c) change a point (say which). The ledger relation text of D-1036 says point 5 conflicts with D-0744; point 5 repeats D-0744, so the note is wrong and needs a correction.
+### Agent readings that need no decision, and one build difference
 
-**Q-B. The `audit/` folder inside the session folder.** D-0340 and D-0423 (decided, not built) put an `audit/` folder with a "do not edit" text file inside the session folder, holding the audit recipe and its record (the contract 12d still says "decided, not built"). Built today: the saves are in `audits/` inside the session folder and the audit tables are in `audit_tables/` and `audit_trial/` in the app folder (D-1034 keeps the Parquet tables outside the session). Options: a) the saves in `audits/` are enough; drop the extra folder and text file (the export holds the audit recipe and its hash); b) build `audit/` as decided; c) keep both.
+| Earlier item | Class | What it rests on |
+|---|---|---|
+| 170 The nine points of D-1036 | AGENT-ONLY. D-1036 stays a line taken by the agent, PROVISIONAL. Points 1 and 2 (the metadata versions and every register path live inside the session folder, relative to it) follow necessarily from D-1034 (the session folder holds its own copy of every data file) and from D-0981 and D-1023 (the session zip is the folder); no other reading is consistent with those lines. Built: `session_register.py:37, 188-191` (`copy_path`, `metadata_versions`). Point 5 repeats D-0744 and does not conflict with it, so the note in the ledger relation text of D-1036 that says it does is wrong; the correction is owed through task CONSOL-LEDGER-MARKS. | D-1034, D-0981, D-1023, D-0744 (the verification found that points 3 to 9 are backed by lines of hers: D-1054, D-1056, D-1020, D-1021, D-0744, D-1008, D-0994, D-0997, D-1024, D-1045; the words stay PROVISIONAL where section 10 and 11 say so) |
+| 171 The `audit/` folder inside the session folder | BUILD DIFFERS (decided, not built). D-0319, D-0340, D-0422 and D-0423 decided an `audit/` folder inside the session folder, with a text file that says not to edit and a warning on screen, explained in the documentation and the help. Built today: the saves are in `audits/` (D-0823), the audit tables are in `audit_tables/` and `audit_trial/` in the app folder (D-1034 keeps the Parquet tables outside the session); no `audit/` folder exists. D-0975, D-0977 and D-1034 do not revoke it. D-0423 says the warning wording is shown to Eve first: keep that step. Task AUDIT-FOLDER-WARNING-AND-DOCS. | D-0319, D-0340, D-0422, D-0423, D-0823, D-1034 |
+| 172 When BLUEPRINT writes a change | AGENT-ONLY. D-1144 says each change may be written at once and that the cost is to be evaluated; it was evaluated in the BLUEPRINT sessions slice (BP-S12, `draft_session.py`): one change written at once costs about 210 ms for a main-file edit and about 170 ms for a fragment; undo and redo survive reopening (refused after a hand edit). How the future screen sends changes is a detail of the screen (BP-S18, not built). The undo scope stays in the BLUEPRINT document. | D-1144, D-1166; `tmpAI/reports/bp-s12_builder.md` |
 
-**Q-C. BLUEPRINT writes a change when a field is committed (about 0.2 s), not on every key.** Only when BLUEPRINT comes back (D-0896, D-1104). D-1144 says each change can be written at once and the cost is to be evaluated. Options: a) on commit; b) on every key; c) on commit, plus a timed save. The undo scope is open too (BLUEPRINT document).
-
-### Settled, so not open (what settles each)
+### Other settled points (what settles each)
 
 | Earlier question | Settled by |
 |---|---|
 | Restore on other data: warn and go on, or refuse (D-0317 second half) | D-0716 (that option is not kept), with D-0711 and D-0712: refused. The mark on D-0317 is owed. |
 | Base folder of the pipeline data file's relative paths | D-1048 (the project root, for the demo; the Galaxy study later) and D-1225 (no change needed for the pipeline data file now). D-1148 and D-1225 give the base of the example-data file, a different file. Waits for the study. |
 | A register made before D-1018 for the demo recipe; a step that cannot run on new values | Registers older than W4a are refused and deleted (D-1024, D-0962). A step that cannot run is set aside by design (D-0715). |
-| The delete confirmation words, "the only copy" of a template or file | The question was about the shared store, replaced in full by D-1034. What is left (the words) is in Q-A. Her line D-1008 (2026-12-02) decides their content: the words name what goes and say that the template and the user's own files stay. |
+| The delete confirmation words, "the only copy" of a template or file | The question was about the shared store, replaced in full by D-1034. What is left (the words) is decided by her line D-1008 (2026-12-02) decides their content: the words name what goes and say that the template and the user's own files stay. |
 | Per-table listed path of shared files | D-1056 decided option b. The built state differs: a build gap, task REGISTER-OWN-LISTED-PATH, after the demo (section 16). |
 
 ## Sources consolidated

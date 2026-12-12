@@ -9,6 +9,6 @@
 | 36-80 | Section 2: library boundary of `libs/id_reconciliation/`; 2c pattern helpers in `utils.id_patterns`; 2d public API | repoint to data_matching.md section 8 and D-1175, D-1187 (the library retires after successors' tests pass); data_matching.md section 8; 2c stale (no BLUEPRINT importer) in Built differs |
 | 81-121 | Section 3: synthetic config firewall | belongs to the TEST_LAB document |
 | 122-158 | Section 4: bootstrapper output scope | moves to BLUEPRINT (D-1163) |
-| 159-177 | Section 5: single-key reconciliation boundary | pairwise part repointed to D-1147, D-1160; single-key and composite-key part is open (agent reading only), Open for Eve 3 in data_matching.md |
+| 159-177 | Section 5: single-key reconciliation boundary | pairwise part repointed to D-1147, D-1160; single-key and composite-key part is agent-only and settled by D-1163, D-1181, D-0702, D-1169 (data_matching.md section 8) |
 | 178-211 | Sections 6 and 7: Two-Category Law, gate flag | belongs to the TEST_LAB document (D-1185 gating) |
 | 212-296 | Sections 8 to 10: file layout, testing protocol, audit checklist | file layout names `libs/id_reconciliation` (retires, TL10); the rest belongs to the TEST_LAB document |

@@ -1,12 +1,12 @@
 # Checklist: docs/user_guide/understanding_your_export.qmd (user documentation; stays; must follow the new page)
 
-**Complete: yes.** The page is a user guide and is NOT changed by this task. After this page is accepted the guide must say "two ticks" (D-0298), the original recipe in the bundle (D-0389), the layout of D-0492 when built, and the T3 file rule ("Open for Eve" items 1 to 3).
+**Complete: yes.** The page is a user guide and is NOT changed by this task. After this page is accepted the guide must say "two ticks" (D-0298), the original recipe in the bundle (D-0389), the layout of D-0492 when built, and the T3 file rule (D-1267, D-1268, D-1269).
 
 | Element of the source | Where it went |
 |---|---|
-| "What is an export bundle?": plots, tables, audit record; the export shows what you see; `T3_data_<plot>.tsv` even with no audit when the recipe has own tier 3 | section 1, section 5, section 3 and "Open for Eve" item 3 |
+| "What is an export bundle?": plots, tables, audit record; the export shows what you see; `T3_data_<plot>.tsv` even with no audit when the recipe has own tier 3 | section 1, section 5, section 3 and D-1269 (a file for every plot) |
 | The audit recipe paragraph (`audit_recipe/<id>_audit.yaml`, the data files not copied) | section 4 |
-| "This standard bundle never contains your original recipe or your raw data"; tick "Also include a reproducibility/reimport bundle" | section 2, section 4 and "Open for Eve" item 1; one tick or two: settled by D-0298 |
+| "This standard bundle never contains your original recipe or your raw data"; tick "Also include a reproducibility/reimport bundle" | section 2, section 4 and D-1267; one tick or two: settled by D-0298 |
 | `effective_run.yaml` content and sample; `seeds_per_plot`, `seed_source_per_plot`, `seeds_per_layer`, `seeds_added_to_recipe` | section 6 |
 | The fingerprint analogy and the explanation of SHA-256 | not about the format: stays in the user guide |
 | The contact (`contact`, `contact_source`, README `Contact` line) | section 6 |

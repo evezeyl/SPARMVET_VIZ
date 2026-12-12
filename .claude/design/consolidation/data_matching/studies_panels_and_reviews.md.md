@@ -12,5 +12,5 @@
 | `round2/scientist.md` | id checks on a set: information only (section 2) | D-1160; data_matching.md section 3 |
 | `round2/user.md` | the set check: what it reports | D-1160; data_matching.md section 3; screens belong to the TEST_LAB document |
 | `round2/review_sonnet.md` | merged function set (section 4) | D-1187; data_matching.md section 8 |
-| `round3/review_sonnet.md` | review of the data-matching study (flags, missed, 6 questions) | answers D-1177 to D-1181; data_matching.md sections 2 and 6, Open for Eve 5 |
+| `round3/review_sonnet.md` | review of the data-matching study (flags, missed, 6 questions) | answers D-1177 to D-1181; data_matching.md sections 2 and 6, Open for Eve 5 (PROVISIONAL reading: NFD counts) |
 | `round4/review_sonnet.md` | decision compliance of round 4, tests, 7 questions | D-1193 to D-1196; data_matching.md section 3 |

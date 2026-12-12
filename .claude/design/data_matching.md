@@ -87,7 +87,7 @@ Built on `dev` (modules `libs/test_lab/src/test_lab/{cleaning,assistant,reading,
 | Corrected copy | Written only when every group is decided; "keep separate" counts as a decision | D-1179 |
 | Id change table, revert and replay | Every id change is listed in a table that gives back the ids before (the rematch). Earlier choices are NOT reused automatically: the user is asked whether to reuse them. A decision can be reverted if it was a mistake. The user is expected to fix every item in one run | D-1179, D-1180 |
 | Weak kinds | "possible, check", with the risk sentence | D-1254 |
-| Batch stacking | Look-alikes are listed, never merged; weak ones "possible, check"; the check after stacking is optional (order E) | D-1239, D-1254 (D-1254 replaces D-1247 in part, already in the ledger), D-1228 |
+| Batch stacking | Look-alikes are listed, never merged; weak ones "possible, check"; order E (D-1254): convert, stack with the batch column, clean the combined files with the existing cleaning tool, then choose the repeated ids; after stacking the user runs TEST_LAB's file check on the combined files and the stacking tool does no cleaning itself (D-1228). PROPOSAL, not decided: whether the tool requires that check before the ids are chosen | D-1239, D-1254 (D-1254 replaces D-1247 in part, already in the ledger), D-1228 |
 | Anonymiser | Keyed hash of an id; personal columns can be merged | D-1194, D-1202 |
 | Excel items | Shown-against-stored values, dates written YYYY-MM-DD, headers shown at the trim, `.xls` converted, example-data file on request | D-1189, D-1195 |
 
@@ -218,12 +218,12 @@ Tests: `app/tests/test_file_check.py`. The refusal is of the FILE, never of the 
 
 | Piece | State | Source |
 |---|---|---|
-| `libs/utils/src/utils/id_patterns.py` (`detect_patterns`, `apply_pattern`, `suggest_regex`, `PatternSuggestion`) | Built. Imported only by `libs/id_reconciliation`; ADR-084 section 3 said BLUEPRINT's Join Designer would share it; no such importer exists | ADR-084; Built differs |
+| `libs/utils/src/utils/id_patterns.py` (`detect_patterns`, `apply_pattern`, `suggest_regex`, `PatternSuggestion`) | Built. Imported only by `libs/id_reconciliation`; ADR-084 section 3 said BLUEPRINT's Join Designer would share it; no such importer exists (the `@deps` line of the file that names `join_designer.py` is stale). It retires with `libs/id_reconciliation` (agent-only, a consequence of D-1187 and D-1175; task TL10-ID-PATTERNS-RETIRE: check the second user by grep before the retirement) | ADR-084; Built differs |
 | `libs/id_reconciliation` (`core.py`, `matcher.py`, `pattern_detector.py` shim, `recipe_steps.py`, `id_transformation.py`) | Still present and used by `app/handlers/test_lab_handlers.py` and `app/modules/test_lab_studio.py`. Decided: three duplicate pieces retire (D-1175); every function is kept with a named successor inside TEST_LAB and the old modules are removed after the successors' tests pass (D-1187; task TL10) | D-1175, D-1187 |
 | `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` of `libs/test_lab` | Still present; decided to retire the same way (extractor and the dummy-data command line also D-1175) | D-1175, D-1187 |
-| `libs/utils/src/utils/id_patterns.py` | NOT covered by any ledger line. D-1187 speaks of the old modules; the design (2.4, 10.2) says "the pattern code of id_reconciliation" retires, but this file is a utils file that ADR-084 section 3 shares with BLUEPRINT. Open for Eve 4 | none |
+| `libs/utils/src/utils/id_patterns.py` | No ledger line names it; it is a consequence of D-1187 (every old function has a named successor; the pattern suggestions go to the named kinds of `utils.value_variants`) and D-1175 (the step that changes all ids of a column at once is retired, which was the only consumer of `apply_pattern` and `suggest_regex`): when `libs/id_reconciliation` goes, this file has no importer and retires with it (agent-only; task TL10-ID-PATTERNS-RETIRE). The successor does not rebuild `suggest_regex`; if anyone wants a regex suggestion kept, that is a new request | D-1187, D-1175 |
 | The scaffolder | One scaffolder, in BLUEPRINT | D-1163 |
-| Scope of one run | ADR-084 section 5 says one key column per file and that composite keys and joins stay BLUEPRINT's. The pairwise matching is replaced by the set check (D-1147, D-1160). No ledger line confirms the single-key part (see Open for Eve) | ADR-084; D-1147, D-1160 |
+| Scope of one run | ADR-084 section 5 says one key column per file and that composite keys and joins stay BLUEPRINT's. The pairwise matching is replaced by the set check (D-1147, D-1160). The pairwise part is replaced (D-1147, D-1160, D-1175, D-1187). Composite join keys are BLUEPRINT's by her decisions (D-1163: one scaffolder, with its join-key question, in BLUEPRINT; D-1181: the join key is data-agnostic, no `sample_id` assumed) and ADR-082 Q5; the set check names one id column per file (round 4 design 5.10). A file with two id columns (the pair table) is deferred by her: D-0702 and D-1063 (a list of id columns for a relation table later), D-1169 (an isolate table so that the pair table joins on `isolate1` and `isolate2`). Agent-only, nothing to decide | ADR-084; D-1147, D-1160, D-1163, D-1181, D-0702, D-1169 |
 | Stateless toolbox | TEST_LAB keeps no state beyond a run; only named files the user saves persist | ADR-084 section 1 (kept) |
 
 Successors named by the design (round 4 design 10.1 to 10.3; PROVISIONAL forms; D-1175, D-1187). Nothing is dropped.
@@ -244,11 +244,11 @@ Successors named by the design (round 4 design 10.1 to 10.3; PROVISIONAL forms; 
 
 ## 9. Nordic letters (Norwegian, Swedish, Danish, Finnish names)
 
-Decided (D-1177): the app must handle names such as "Åse", "Ørsted", "Ærø" in data, ids and labels. HOME's part of how a non-UTF-8 file is met is replaced by D-1190 (section 6). In a UTF-8 file the letters are read as they are; a decomposed accent is a look-alike kind (section 2).
+D-1177 (2026-12-10) says Norwegian letters must be tested ("the app must handle names in data, ids and labels" was an agent's wording that overstated it: tests only). Decided by Eve on 2026-12-12 (D-1279, answer to question 161; refines D-1164 and D-1177): letters such as "Åse", "Ørsted", "Ærø" are allowed everywhere: in the ids (recipe, table, plot and group id), in the labels and in every file and folder name the app writes. Her reason: the options that keep ASCII names would lose compatibility with language-specific names. HOME's part of how a non-UTF-8 file is met is replaced by D-1190 (section 6). In a UTF-8 file the letters are read as they are; a decomposed accent is a look-alike kind (section 2).
 
 Tests, on branch `task/nordic-chars` (commit 2bbae0d3; not merged): `app/tests/test_nordic_chars.py`. 26 passed and 2 failed as expected before the encoding fix; after it 29 passed and 1 stays an expected failure, the table-id defect below (builder reports `tmpAI/reports/nordic_chars_builder.md`, `encoding_utf8_builder.md`). Three limit rows were added to `current_limits.md` on that branch. Not run: checks that need Windows or macOS (NTFS paths, upload names in decomposed form from macOS, real Excel Windows-1252 bytes).
 
-Two defects are not decided (see Open for Eve): a table id with a Nordic letter passes the recipe check but its default marker `<id>_not_in_original_data` must be ASCII (check E06); the export bundle label is cut to `[A-Za-z0-9_-]` (`app/handlers/export_handlers.py:1141, 2759`), so "Åse" and "Øse" both become `_se` and collide.
+**Built differs (D-1279; task NORDIC-NAMES-END-TO-END, branch `task/nordic-chars` not merged; also TABLE-FOLDER-COLLISION-GUARD):** a table id with a Nordic letter passes the recipe check but its default marker `<id>_not_in_original_data` must be ASCII (check E06, `recipe_spec.yaml:218`, `id_completion.py:146`); the recipe id and plot id forms are ASCII (`recipe_check.py:63, 65, 1246`, an agent reading, PROVISIONAL, overridden by D-1279); the export bundle label is cut to `[A-Za-z0-9_-]` (`export_handlers.py:1141, 2759`), so "Åse" and "Øse" both become `_se` and collide (the time stamp keeps the zips apart); the table folder of the bundle (`_safe_ds_name`, `export_handlers.py:1337`) and other filters (`export_copy.py:30`, `lineage_diagrams.py:83`, `home_theater.py:128-134`) are ASCII. What is not verified (needs Windows, macOS or a PDF): extended NTFS paths, upload names from macOS in decomposed form, real Windows-1252 bytes, the 260 path limit counted in UTF-16 units (code points are counted today), the PDF report with these letters, the download file-name header, old zip tools with UTF-8 member names.
 
 ## 10. Excel damage to ids
 
@@ -256,13 +256,14 @@ Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cu
 
 ## Open for Eve
 
-| # | Question | Records, side by side | Agent reading |
-|---|---|---|---|
-| 1 | Table ids with Nordic letters: are table ids ASCII only, or is the marker made from a transliteration? | `FOR_EVE/QUESTIONS.md` question 161 (options a table ids ASCII, b ASCII marker from transliteration); no ledger line, task or answer decides (searched: ledger, tasks, handoffs, channel, QUESTIONS.md history) | Recommendation a |
-| 2 | The export bundle label: keep the ASCII cut, transliterate, or keep the letters? | Question 162 (a keep, b transliterate, c keep letters); the rule is only in `ui_implementation_contract.md` section 7.2 and the code; D-0296 and D-1177 do not decide it | Recommendation b |
-| 3 | (agent reading only) ADR-084 section 5: one id column per file, composite keys stay BLUEPRINT's. Still decided? | ADR-084 text and ADR-082 Q5 only; D-1147 and D-1160 replace the pairwise matching with the set check but say nothing of keys | CONFIRM |
-| 4 | (open, agent reading only) Fate of `utils.id_patterns`: ADR-084 section 3 shares it with BLUEPRINT's Join Designer (not built); round 4 design 2.4 and 10.2 retire "the pattern code of id_reconciliation" | D-1187 names successors for functions but no line names `id_patterns.py` | CONFIRM: keep as the shared primitive, or retire |
-| 5 | (agent reading only) Does HOME's warning of "invisible look-alikes" (question 117, D-1178 option b) include a decomposed accent? | Question 117 names a zero-width space, a byte-order mark, a non-breaking space; the design (6.2) and task ID-LOOKALIKE-WARN-1 put NFD and NFC in `INVISIBLE_OR_FORM` | CONFIRM the agent reading |
+Nothing is open on this page (2026-12-12). The five points that stood here are answered, agent-only or PROVISIONAL with a stated reason:
+
+| # | Was | Now |
+|---|---|---|
+| 1 and 2 (questions 161 and 162, with 179) | Table ids and the export bundle label with Nordic letters | Settled by Eve: D-1279, letters are allowed everywhere (ids, labels, every file and folder name the app writes). Section 9 lists what is built differently (task NORDIC-NAMES-END-TO-END) |
+| 3 | ADR-084 section 5: one id column per file, composite keys stay BLUEPRINT's | Agent-only, settled by her other decisions (section 8, row "Scope of one run": D-1163, D-1181, D-0702, D-1169) |
+| 4 | Fate of `utils.id_patterns` | Agent-only: it retires with `libs/id_reconciliation` (section 8; task TL10-ID-PATTERNS-RETIRE) |
+| 5 | Does HOME's warning of "invisible look-alikes" include a decomposed accent (NFD)? | **PROVISIONAL reading: yes, it counts.** Reason: question 117 (answer b, confirmed by D-1178) was answered from the round 3 study (`round3/data_matching_study.md`), which lists the decomposed form (`Café` in NFD) among its "invisible variants: two samples that look identical" and whose question 3 reads "HOME's warning: capitals only, or invisible characters too? Rec: both". The text of question 117 named a zero-width space, a byte-order mark and a non-breaking space and did not name this case, and D-1177 gives Unicode forms to TEST_LAB; no ledger line says either way, so this stays PROVISIONAL (an agent reading, not a decision). The design and the task ID-LOOKALIKE-WARN-1 already count NFD and NFC in `INVISIBLE_OR_FORM`; not built in HOME yet. Eve may reverse it at any time |
 
 MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger by reference to question 133, whose text is only in the git history of `FOR_EVE/QUESTIONS.md`; that is a note, not a missing decision.
 
@@ -273,7 +274,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 | HOME's look-alike warning | D-1178, D-1205 | not built (`id_completion.py` does not use `value_variants`); task ID-LOOKALIKE-WARN-1 |
 | Data Import hint "Test Lab converts it to UTF-8" | D-1190, D-1185 | shown when `test_lab_enabled`, but no converter (TL9; task TL9-HINT-TRUE) |
 | Retired modules | D-1175, D-1187 | `libs/id_reconciliation`, `reformatter.py`, `extractor.py`, `aqua_synthesizer.py` still present (TL10 not built); `libs/id_reconciliation` still in root `pyproject.toml:56` |
-| `utils.id_patterns` | no ledger line retires or keeps it | still present, imported only by `libs/id_reconciliation` |
+| `utils.id_patterns` | retires with `libs/id_reconciliation` (agent-only: D-1187, D-1175; task TL10-ID-PATTERNS-RETIRE) | still present, imported only by `libs/id_reconciliation` |
 | `rules_test_lab.md`, ADR-084, `spaces/TEST_LAB.md`, docs pages `test_lab_rationale.qmd`, `test_lab_sdk.qmd`, `developer_workflow.qmd`, `debugging_pipelines.qmd`, `developer_how_to.qmd` | pairwise engine, id steps baked into tier 1 | stale: replaced by D-1147, D-1160, D-1175, D-1187; record work (task TL-D) |
 | `utils.id_patterns` shared with BLUEPRINT | ADR-084 section 3, `rules_test_lab.md` 2c | no importer in `blueprint_arch` |
 | Own text reads as UTF-8 | task ENCODING-UTF8-READS | built on `task/nordic-chars`, not on `dev` |
@@ -281,7 +282,7 @@ MISSING LEDGER LINE: none found. D-1189 points a to g are recorded in the ledger
 
 ## Proposed ledger marks (not made here)
 
-D-1177 "HOME warns" part replaced by D-1190 and D-0707 reconsidered in part by D-1176 and D-1186: both already stated in the relations of D-1190, D-1176 and D-1186. D-1247 is replaced in part by D-1254: already in the ledger. ADR-084: no "superseded" mark; the ADR log goes and its citations are repointed (D-1259): repoint ADR-084 to this page and to the ledger lines D-1147, D-1160, D-1175, D-1187 (sections 2 and 6), and for section 5 only its pairwise part (the single-key and composite-key part stays open, Open for Eve 3).
+D-1177 "HOME warns" part replaced by D-1190 and D-0707 reconsidered in part by D-1176 and D-1186: both already stated in the relations of D-1190, D-1176 and D-1186. D-1247 is replaced in part by D-1254: already in the ledger. ADR-084: no "superseded" mark; the ADR log goes and its citations are repointed (D-1259): repoint ADR-084 to this page and to the ledger lines D-1147, D-1160, D-1175, D-1187 (sections 2 and 6), and for section 5 only its pairwise part (the single-key and composite-key part is agent-only and settled by D-1163, D-1181, D-0702, D-1169, section 8).
 
 ## Sources consolidated
 

@@ -11,5 +11,5 @@
 | Draft ADR-108 (PROPOSED) | not about sessions content that is not already decided; ADR text is a job for the ADR log. Dropped here. |
 | Places that change by slice Z, W1 to W8, with file:line | history of the build; dropped (git history). Module names kept in section 15. |
 | The slices with BUILT notes | section 16 |
-| Questions 1 to 10 | q1 D-1062 and D-1061, q2 D-1006, q3 D-0978, q4 D-1022, q5 D-1000, q6 D-1007, q7 D-0981, q8 D-1001, q9 D-1002: answered, in Sessions. q10 (the delete confirmation words) is open: Open for Eve O7. |
+| Questions 1 to 10 | q1 D-1062 and D-1061, q2 D-1006, q3 D-0978, q4 D-1022, q5 D-1000, q6 D-1007, q7 D-0981, q8 D-1001, q9 D-1002: answered, in Sessions. q10 (the delete confirmation words) is decided by D-1008; the points of D-1036 are agent readings (session_register.md, "Agent readings that need no decision"). |
 | Line 85 (a stale statement, flagged by the inventory) | replaced by D-1034 and D-0960; not carried |

@@ -117,7 +117,7 @@ D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style pan
 | `theme` | replaces the L4 and L2 theme | resolver, tested |
 | `color`, `alpha`, `size`, `shape` | stored as `_l5_geom_overrides`; nothing reads them | see "Built differs" 2 |
 
-Nothing in HOME writes any L5 key except the seed pin since D-0665. Whether the unused keys stay is open (Open for Eve 3).
+Nothing in HOME writes any L5 key except the seed pin since D-0665. Aesthetic changes in the audit are a deferred later extension (D-0120, D-0145, D-0665(a)); how the unused keys are left in the code is agent housekeeping ("Planned and agent-only" below).
 
 ## 4. Seeds and reproducibility
 
@@ -133,11 +133,11 @@ Nothing in HOME writes any L5 key except the seed pin since D-0665. Whether the 
 | The Reshuffle button of a plot with a random layer is offered only in Audit mode. It is HOME's: see `spaces/HOME.md` | D-0341 |
 | A new random component is seeded in `_seed_random_components` and covered by `test_reproducible_render.py` | ADR-090 |
 
-Not decided (D-0341): how a reshuffle is written as an audit step at the right place, and whether registered components carry a field that marks a seed requirement. A study follows; it is not critical for now.
+Not decided and parked (D-0341: not critical for now; her words asked the agents to check what is possible): how a reshuffle is written as an audit step at the right place, and whether registered components carry a field that marks a seed requirement. A study was made (2026-11-20, in the archive: `.claude/outdated/design/studies/scratch_records_2026-11/panel/seed_step/TABLE_FOR_THE_OWNER.md`) and no answer of hers is recorded. Flags the study found, read again at `app/modules/plot_seeds.py:156-189` (`bake_plot_seeds`; not run): the export writes the chosen seed into the author's layer of the exported recipe, which conflicts with "the audit copy minus its additions equals the original" (D-0040, D-0332 in part replaced by D-1280); a reshuffle leaves no reason and no date; an audit pin can beat a seed the author wrote (D-0052). Nothing is asked of Eve now.
 
 ### 4.2 Order of the seed and how it is applied
 
-Precedence for one random layer (`resolve_layer_seeds(layers, audit_pin, *, default, recipe_default)`, `plot_config_resolver.py:271`, returns `LayerSeed(index, layer, seed, source)`): (1) the audit pin of that plot; (2) the layer's own `random_state`; (3) `plot_defaults.random_state` (PROVISIONAL, see Open for Eve 2); (4) the factory default `DEFAULT_RANDOM_STATE = 0` (`viz_factory.py:39`). `VizFactory(random_state=...)` changes the default for the whole factory (the way to vary the seed in tests). The seed is handed to plotnine as a numpy generator, never as a bare number, because plotnine treats `random_state=0` as "no seed" (`_generator`, `viz_factory.py:43`; `_seed_random_components`, `:62`). Which components are random: `utils.random_layers.is_random_layer`.
+Precedence for one random layer (`resolve_layer_seeds(layers, audit_pin, *, default, recipe_default)`, `plot_config_resolver.py:271`, returns `LayerSeed(index, layer, seed, source)`): (1) the audit pin of that plot; (2) the layer's own `random_state`; (3) `plot_defaults.random_state` (D-1275: the one seed of the whole recipe, written in the recipe and used in the export; the key NAME is an agent's choice, PROVISIONAL); (4) the factory default `DEFAULT_RANDOM_STATE = 0` (`viz_factory.py:39`). `VizFactory(random_state=...)` changes the default for the whole factory (the way to vary the seed in tests). The seed is handed to plotnine as a numpy generator, never as a bare number, because plotnine treats `random_state=0` as "no seed" (`_generator`, `viz_factory.py:43`; `_seed_random_components`, `:62`). Which components are random: `utils.random_layers.is_random_layer`.
 
 How the app carries the seed to a drawing: `app/modules/plot_seeds.py` (`audit_pin_of` reads `t3_plot_overrides["subtab_<plot>"]["random_state"]`, `render_seed_args`, `export_plot_seeds`, `export_seed_plan`); the export writes the seeds that were used into the exported recipe (`export_specification.md`). HOME's Reshuffle draws one number on a user click (`app/handlers/home_theater.py:1169`, `secrets.randbits(31)`) and stores it as the pin; that is the only place a random seed is drawn.
 
@@ -147,7 +147,7 @@ Tests: `test_plot_seed.py`, `test_reproducible_render.py`, `test_every_component
 
 ### 5.1 `plot_defaults` (behaviour)
 
-The key list, the values and the checker codes are in `recipe_format_spec.md` 7.8. The behaviour here: `plot_defaults` is tier L2, applied to every plot of the recipe, and a plot entry may override any key (L4 wins over L2). `palette` resolution: plot-level `palette` over `plot_defaults.palette` over none. A `theme` key of `plot_defaults` becomes an L2 theme layer named by the value. `layers` of `plot_defaults` are added to every plot. `random_state` is the seed of 4.2 (PROVISIONAL: no ledger line, see Open for Eve 2). Four keys that did nothing are removed and refused with a text naming the replacement (D-0220, D-0242): `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation`; font, legend position and panel spacing are set through a theme layer. An unknown key is refused by the checker (PD01; D-0033) and the removed ones with a text (PD02). The BLUEPRINT form for `plot_defaults` is not built (D-0246: fix the form bug first; task VIZFAC-BLUEPRINT-FORM-1).
+The key list, the values and the checker codes are in `recipe_format_spec.md` 7.8. The behaviour here: `plot_defaults` is tier L2, applied to every plot of the recipe, and a plot entry may override any key (L4 wins over L2). `palette` resolution: plot-level `palette` over `plot_defaults.palette` over none. A `theme` key of `plot_defaults` becomes an L2 theme layer named by the value. `layers` of `plot_defaults` are added to every plot. `random_state` is the seed of 4.2 (D-1275; the key name PROVISIONAL). Four keys that did nothing are removed and refused with a text naming the replacement (D-0220, D-0242): `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation`; font, legend position and panel spacing are set through a theme layer. An unknown key is refused by the checker (PD01; D-0033) and the removed ones with a text (PD02). The BLUEPRINT form for `plot_defaults` is not built (D-0246: fix the form bug first; task VIZFAC-BLUEPRINT-FORM-1).
 
 ### 5.2 Palettes
 
@@ -241,19 +241,31 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 |---|---|---|
 | Parity: the 30 plotnine objects that need no extra package are registered (D-0212) and both spellings of the 15 pairs (D-0213). The 35 known gaps of the audit test are the 30 objects plus `geom_map` and the 4 labellers, which stay listed gaps (`tasks.md:593`, task VIZ-PARITY-30-1; its "No ledger line yet" is stale, D-0212 exists) | D-0212, D-0213 | Build order only: its own task after the rename. The test comment "question Q3" is the question these lines answer |
 | V10 of ADR-106: the 194 old test recipes are dropped and the integrity suite is rewritten | D-0051 (V1 to V10 as recommended); `tasks.md:157`, `:434` (V10-B queued) | Build order only (Built differs 4) |
-| The rename and the names (D-0091, D-0210, D-0218, D-0254) are decided | D-0091 and the lines named | Timing is open: Open for Eve 1 |
+| The rename and the names (D-0091, D-0210, D-0218, D-0254) are decided | D-0091 and the lines named | Timing: the coordinator orders it before BLUEPRINT writes recipes (task VIZ-RENAME-BUILD-ORDER); see "Planned" |
 
 ## Open for Eve
 
-Real conflicts and unanswered points. Nothing is chosen here.
+Nothing is open on this page (2026-12-12). The five points that stood here were checked (verification `tmpAI/reports/verify_open_items_D.md`, A1 to A5) and are settled, planned, agent-only or parked; no decision of Eve is waiting.
 
-| # | Point | Records side by side |
+### Settled by Eve
+
+| # | Point | Settled by |
 |---|---|---|
-| 1 | Timing of the rename (task V1-B-RENAME). | `tasks.md:450`: it starts only after Eve has seen the impact list of V1-B-AUDIT; no ledger line, `FOR_EVE/QUESTIONS.md` entry or handoff shows she saw it. The registry holds 191 names with no prefix. Related open tasks: V1-B-AUDIT, VIZ-OWN-22-1, VIZ-NOT-ADDABLE-15-1 (waits for Eve, Q6), IMPORT-OLD-BUNDLE-MESSAGE-1. |
-| 2 | `plot_defaults.random_state` ("the one seed of the recipe", PROVISIONAL S3): agent only, no yes of Eve in any record. | Built (commit 6f9479e0, 2026-11-15; `resolve_layer_seeds` `recipe_default`) and listed in spec 7.8. The commit message says "Eve's rule of 2026-11-15", but that date is D-0056 (default seed 0), which does not name this key; D-0278 and D-0279 cover "randomness needs a seed", not this key. `tasks.md:378` says "S1 to S3 NOT ANSWERED"; the seed proposal and an agent-channel block list it as "Default: yes. P." Question: confirm it, so that it gets a ledger line. |
-| 3 | L5 keys `color`, `alpha`, `size`, `shape` are stored and never applied (Built differs 2). | D-0665(a) removed the Plot Style panel, their only author. `tasks.md:417` UX-PLOTSTYLE-1 still says "deferred, later decide whether to bring the panel back"; `tasks.md:120` and `:787` (EXPORT-AESTHETIC-OVERRIDE-LEFTOVER) leave the dead path. No record decides to remove or to keep it. |
-| 4 | Predicate pushdown (7.2): half decided. | The checker refuses `filters` in a plot entry (P06, spec DEC17, D-0343) and HOME passes none (D-0327), so only tests and direct callers reach it. Whether the library path stays is in no record; ADR-024 and `rules_viz_factory.md` section 4 still describe it as live. |
-| 5 | D-0341: how a reshuffle is written as an audit step, and whether components carry a field that marks a seed requirement. | Open by D-0341 itself (a study follows); no later line. |
+| 2 | `plot_defaults.random_state`: the one seed of the whole recipe | D-1275 (recorded 2026-12-12 from her turn of 2026-11-15; refines D-0056): a random layer that has no seed of its own uses the one seed of the whole recipe; the seed is written in the recipe (0 when none) and used in the export. The key `plot_defaults.random_state` holds it; **the key NAME is an agent's choice, PROVISIONAL**. The per-step seed field asked in the same turn stays open (D-0341, parked). The PROVISIONAL marks of the code and of `recipe_format_spec.md` 7.8 may name D-1275 (task DOC-FIXES-2026-12-12 point g) |
+| 3 | L5 keys `color`, `alpha`, `size`, `shape` stored and never applied | Settled in direction: aesthetic changes in the audit are a deferred later extension and the panel is gone (D-0120, D-0145, D-0665(a)); no new line. What is left is housekeeping of the dead path, agent-only: the store-and-ignore at `plot_config_resolver.py:742-743` goes against D-0050 (no silent failure), so either refuse such a key with a plain message until the feature is built, or remove the path and keep the seed pin only. Record fixes: `tasks.md` UX-PLOTSTYLE-1 (its "later decide" is answered: deferred) and the contradiction of `tasks.md:120` against `:787` |
+| 4 | Predicate pushdown | Settled in policy: filters belong to tier 3, the plot equals its table, nothing silent (DEC17 in D-0034, D-0343, D-0327, D-0050). The library path of `viz_factory.py:238-266` is code residue, agent-only: a raw `KeyError` for an unknown operator breaks D-0050 whatever happens to the path, so the plain error is owed; whether to keep the path is architecture (ADR-024) and may ride with point 3's clean-up. `rules_viz_factory.md` section 4 and `libs/viz_factory/README.md` still describe it as live (Built differs 3 and 6) |
+
+### Planned
+
+| # | Point | What |
+|---|---|---|
+| 1 | Timing of the rename (V1-B-RENAME) | The names are decided (D-0091, D-0210 to D-0214, D-0218, D-0254) and the gate in `tasks.md:450-451` ("after she has seen the impact list") is met in fact: she answered its questions on 2026-11-17 and 2026-11-18. The coordinator orders the build before BLUEPRINT writes recipes (D-1166): task VIZ-RENAME-BUILD-ORDER. Old names are refused with "did you mean"; an old bundle is refused, nothing converted (D-0207). Still unanswered inside the list: Q7, `guide_label` (the component is still registered). `tasks.md:596` (VIZ-NOT-ADDABLE-15-1, "waits for Eve (Q6)") looks answered by D-0254: a record fix. The renewal proposals lean to a curated surface instead of full parity (D-0212); that is a proposal, not a decision |
+
+### Parked
+
+| # | Point | State |
+|---|---|---|
+| 5 | D-0341: how a reshuffle is written as an audit step, and whether components carry a field that marks a seed requirement | Parked: Eve said it is not critical now (D-0341); no question is asked. The study and its flags are under "Not decided and parked" in section 4.2 |
 
 Parked (not a question now): other plot engines (R, maps, interactive plots) are exploration only (`.claude/design/feature_extension/`), nothing decided; storing the pictures of plots and drawing plots in the background, "consider later" (D-0335, D-0336); `modif_mean_se` waits for a design note (D-0279); the Polars way for `stat_function` is deferred (D-0275); the theme template page (D-0256) is not verified as written.
 

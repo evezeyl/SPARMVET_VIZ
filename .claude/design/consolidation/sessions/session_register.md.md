@@ -38,7 +38,7 @@
 | 9e S5 built (replaced in part by W4a) | sections 2.2, 5.3, 8, 11; the store is dropped (replaced by D-1034) |
 | 9f S6 (replaced by W2) | dropped: replaced by section 4 |
 | 9g S10 built (zip; replaced in part) | sections 10.1, 10.2 |
-| 10 What is left OPEN; 11 What I did not verify | the open items that still hold are in "Open for Eve" (O1 to O8); the unverified grep notes are dropped (history of S1) |
+| 10 What is left OPEN; 11 What I did not verify | nothing is open any more: items 170 to 172 are agent-only or built differently (session_register.md, "Open for Eve"); the unverified grep notes are dropped (history of S1) |
 | 9h S9 built (id log per session; open questions 1 to 3 are answered by D-0982, D-0983) | section 12 |
 | 9i S6b | dropped: replaced by W2 |
 | 9j S7 built (rules of ids; second round D-1017 to D-1021; open points) | section 6; open points in O6 |

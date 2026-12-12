@@ -13,7 +13,7 @@
 | Section 1g, 4B: export scope; Mode 2 forces global | replaced by D-0292 (no scope): section 2 |
 | Section 2: the modes table (Publication vs Reproducibility: for whom, scope, T3 content, recipe copy, data); the combined single zip | section 6 (paragraph "The modes are complements"), section 2 |
 | Section 3, 4C: sensitive data is a documentation matter; one non-blocking notice; user guide recommends anonymising first and keeping the key outside the app | section 4 (and D-0301) |
-| Section 4B open questions: Mode 2 copies the data or references it; Mode 1 keeps a recipe reference | section 4 and "Open for Eve" items 1 and 2 (the data is carried; decided D-0013) |
+| Section 4B open questions: Mode 2 copies the data or references it; Mode 1 keeps a recipe reference | section 4 and D-1267, D-1268 (the data is carried, decided D-0013; the original recipe always, one audit recipe file in `final_audited/`) |
 | Section 4E: verification part of import; legs; per leg result | section 13 |
 | Section 4G: session labels | not about export: sessions document |
 | Section 5: issue structure #44 to #50 | not about the format: records |

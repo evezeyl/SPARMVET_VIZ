@@ -98,7 +98,7 @@ Advice: logic that all plots of a source share is put in tier 1 as early as poss
 
 Advice to a recipe maker: while a recipe is tested, new steps may be put in tier 2, because an edit then recomputes only tier 2 and keeps the tier 1 table; when they are stable they move to tier 1 (the Bifurcation Point Rule), so they are computed once.
 
-Tier 2 and filtering. The older text and the rules differ. See "Open for Eve", O1.
+Tier 2 and filtering. The older text (`protocol_tiered_data.md` line 15, `rules_data_engine.md` line 65) says tier 2 does not filter; tier 2 may filter (D-0818, D-0022, D-0535, D-0541; agent-only, settled; the old texts are to be corrected, task DOC-FIXES-2026-12-12 point a).
 
 The published columns of a collection are the last `polars_select` (or `polars_drop`) of its tier 1; `output_fields` and `final_contract` are removed (D-0034). Identity columns (ids, original metadata keys) are kept through tiers 1 and 2 and are dropped only by that last step (rule `rules_data_engine.md` section 7, kept here as the engine rule; naming and renaming advice belongs to `recipe_format_spec.md`).
 
@@ -227,7 +227,7 @@ Invariants, each a property test: the same inputs give the same key; any upstrea
 
 ### 7.2 The identity hashes
 
-Three hashes say "the same project state" and are written in the export. They never decide what is rebuilt; the series keys decide that (D-0025, ADR-101 point 1). They are built under the names below. No ledger line decides them as three named values (ADR-101 note of 2026-11-26); that part is PROVISIONAL (O5).
+Three hashes say "the same project state" and are written in the export. They never decide what is rebuilt; the series keys decide that (D-0025, ADR-101 point 1). They are built under the names below. Eve decided the model on 2026-11-12 and D-1276 records it: `R` (recipe file set), `D` (data) and `E` (engine) are the identity hashes; the series of labelled parts (128 bits), the data hash as the full content once per session, the record hash `Rec` and the retirement of `decision_hash` with the plot input key are decided (D-1276 refines D-0025 and replaces in part D-0643 and D-0660, which say "not decided" for `R`, `D`, `E` and `Rec`; the ADR-101 note of 2026-11-26 is stale on this, task DOC-FIXES-2026-12-12 point d).
 
 | Hash | What it is | Where |
 |---|---|---|
@@ -247,12 +247,12 @@ Verify outside the app: `R` is the hash of the sorted `path:sha256(file)` pairs 
 
 The session key (`recipe hash` + `data hash`) is gone: a session has a stable id and a register (D-0716). What the export writes of these hashes and of the keys per table: `export_specification.md` section 6.
 
-Hashes of the audit. Decided: a hand-edited audit recipe is tampering and is detected at reopening by a hash of the audit recipe `AR`, which covers the exact bytes of its files and travels in the run file of the bundle with an audit record beside the recipe (D-0331, D-0333); not built (`export_specification.md`). Not decided, and shown as "not decided" (D-0643; ADR-101 note of 2026-11-26): a content hash `c` of a frame, a hash `A` of the ordered audit operations, and a hash `Rec` of the steps with reasons, initials and dates. Built and unrelated: `t3_audit_steps_sha256`, the hash of the audit steps of a session or an export.
+Hashes of the audit. Decided: a hand-edited audit recipe is tampering and is detected at reopening by a hash of the audit recipe `AR`, which covers the exact bytes of its files and travels in the run file of the bundle with an audit record beside the recipe (D-0331, D-0333); not built (`export_specification.md`). Decided by D-1276, **not built**: the record hash `Rec` (the steps with their reasons, initials and dates, for tamper evidence; task HASH-REC-BUILD, with `AR`, inside the export design). Not decided, and shown as "not decided" (D-1276 keeps the "not decided" of D-0643 and D-0660 for them): a content hash `c` of a frame and a hash `A` of the ordered audit operations; they were not asked on their own. Built and unrelated: `t3_audit_steps_sha256`, the hash of the audit steps of a session or an export.
 
 ### 7.3 Built differs and not decided
 
 - The `comment` of an author's step enters the table key although a comment is not data (`recipe_format_spec.md` 7.5 and "Known gaps"; task COMMENT-KEY-ENTERS-THE-TABLE-KEY). Verified by reading the code (not run): `table_definition_for_key` (`table_keys.py:190-206`, used at :280) removes only the tier 2 list, the tier 1 `data_engine` and `audit_steps`, so a `comment` inside an ordinary step stays in the definition; the line `table_keys.py:161` named by the spec is the docstring of `tier1_material`, not the place. The audit parts `a1` to `a3` do leave `comment` out (:226).
-- Labels and descriptions stay in the definition of a table, so a change of a label rebuilds the table (`table_keys.py:190-206`). This is the owner's open point (O2).
+- Labels and descriptions stay in the definition of a table, so a change of a label rebuilds the table (`table_keys.py:190-206`). This is an efficiency choice with no effect on any result, so it is agent-only (section "Agent readings that need no decision", item 2): the display labels were decided later (D-0406: a display text never changes a row of any table; D-0468: the field `label` becomes `ui_label`), so the condition in the ledger note at line 699 (Q-A1 waits for the display-label decision) is met. Leave as built until a real recipe shows a cost; the change would be `table_definition_for_key` only.
 
 ## 8. The shared build
 
@@ -295,9 +295,9 @@ Also shared, in `app/shared/`: `engines.py` (the choice of the engine), `failure
 | Polars panics | A Polars `PanicException` is caught and explained | ADR-104 |
 | A step that cannot run | An error that names the step; never skipped. No join is skipped without a word | D-0102, ADR-102 point 4 |
 | A self-join | Allowed and warned about (no error in Polars, then none here) | D-0183 |
-| The file and line of a failure | One function turns the place of a problem (table or join, tier, step) into the file and line where it is written, also inside an included file, and every error that names a place uses it. DECIDED, not built; the form of the sentence is not decided | D-0342; see O3 |
+| The file and line of a failure | One function turns the place of a problem (table or join, tier, step) into the file and line where it is written, also inside an included file, and every error that names a place uses it. DECIDED, not built; the form of the sentence is built as an agent's proposal, PROVISIONAL, and Eve judges the text on screen (D-0330); task RECIPE-FAIL-PLACE-SENTENCE-1 | D-0342, D-0338 |
 
-Open: a recipe bug and a file problem cannot yet be told apart in every case; a step that cannot run on the data is told as a problem of the file (D-0765, ADR-107; O8).
+Limit: a recipe bug and a file problem cannot yet be told apart in every case; a step that cannot run on the data is told as a problem of the file. D-0765 decided the need; the way to tell them apart is the task RECIPE-PRODUCTION-TESTING-STUDY (D-0761) and the limit is in `current_limits.md` (agent-only, already recorded).
 
 The opening and HOME use `failure_kind` to tell a recipe or data fault (the recipe stays listed; a notice) from a machine failure (the opening stops; section 11).
 
@@ -317,10 +317,10 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | The metadata is not a place | No audit step is written at the metadata, and a step stored there is refused at its first read with one plain line | D-0632 |
 | Where a step is written | At the end of the list of its tier: a tier-1 audit step comes after the table's last `polars_select` (the published columns), and a step is written only at tier 1, tier 2 or tier 3 of a table or plot (DEC23; stage 2 spec, historical). A filter is `modif_filter` (`column`, `op`, `value`, `na`), a drop is `polars_drop` | D-0034 (DEC37, DEC39) |
 | A step on a join with no tier 2 steps | May create its tier 2 (the step is written in that tier 2): her reason is that a filter may need to be in tier 2 while it is not possible in tier 1 | D-0818 |
-| An empty tier is not a place | A join without tier 2 steps is the same table as its tier 1, a plot without tier 3 steps reads the same table as its tier 2; the place is the lowest level of the lineage that really has steps | D-0346 |
+| An empty tier is not a place, with one exception | A join without tier 2 steps is the same table as its tier 1, a plot without tier 3 steps reads the same table as its tier 2; the place is the lowest level of the lineage that really has steps (D-0346, for the dialog tick lines; the dialog is gone, D-0675). **Exception decided later (D-0818, 2026-11-29, later than D-0346, replaces it in part): the T2 of a JOIN with no tier-2 steps is a place, and a step there writes its tier 2.** **Built differs:** the lineage draws a T2 node only when the table has tier-2 steps and the trial refuses a table with no tier 2 (`lineage_data.py:10-12`, `audit_try.py`; test `test_audit_drop_at_tables.py:79`); task HOME-EMPTY-T2-PLACE-1 | D-0346, D-0818 |
 | Keys of the copy | The audit parts `a1`, `a2`, `a3` of the series key (section 7.1) | D-0332 |
 | Every step after a place is recalculated | A stale table is never served | D-0545, D-0560 |
-| The form of the audit recipe an export writes | Decided: two lists; built: plain steps with the reason in `comment`. Open | O4 |
+| The form of the audit recipe | One form: plain steps at their place with the reason in `comment` and the audit id (D-1280; replaces D-0332 and D-0329). Built differs: the checker and the audit copy still hold the two-list form (task AUDIT-ONE-FORM) | D-1280 |
 
 ### 10.2 The audit tables
 
@@ -387,19 +387,25 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 
 ## Open for Eve
 
-None of these is chosen here. O1 and O4 are already asked in `FOR_EVE/QUESTIONS.md`; they are pointers, not new questions. The others were checked by the review of 2026-12-12 against the ledger and the questions file: no line decides them and no question exists.
+Nothing is open on this page (2026-12-12). The items O1 to O8 that stood here were checked against the ledger, the tasks, the transcripts and the code (verification `tmpAI/reports/verify_questions_E.md` and `verify_questions_F.md`, questions 181 to 185 and 176): each is settled, revised, a build task or an agent choice that needs no decision.
 
-| No. | Question | Options and recommendation | Evidence |
-|---|---|---|---|
-| O1 | May tier 2 filter rows? Asked as question 176 (recipe format O5): do not ask twice. New evidence for 176: audit filters are written at tier 2 places (D-0818: a step on a join with no tier 2 steps may create its tier 2, "it might need to have filters in T2"; D-0346), so option (b) "no, checked" would collide with built audit behaviour for audit steps. Recommendation (c) still fits | (a) yes; (b) no, checked; (c) advice only | `protocol_tiered_data.md:15`; `rules_data_engine.md:30,65`; question 176; D-0818, D-0346 |
-| O2 | Do labels and descriptions of a table stay in its key? | (a) yes, as now: safe, a label edit rebuilds the table; (b) take them out (change `table_definition_for_key` only; the property test then learns it). Recommend (a) until the display labels are final (ledger note at line 699 (Q-A1) says they are not decided), reconsider after | `libs/utils/src/utils/table_keys.py:190-206` |
-| O3 | How does the sentence that says where a recipe fails read? D-0342 decided the function; she did not read the table | (a) plain words first, then "File <name>, line <n>" and "(included from <file>)" (the coordinator's proposal in D-0342); (b) the path of keys too. Recommend (a) | D-0342; `rules_data_analysis_recipe_structure.md` 11b |
-| O4 | The form of the audit recipe an export writes. Asked as question 175 (recipe format O4): do not repeat it here | See question 175 (recommends (b), keep plain steps and retire the two-list form by a ledger line that replaces D-0332) | question 175; D-0329, D-0332, D-0354 |
-| O5 | Are the identity hashes `R`, `D`, `E` (built) and `c`, `A`, `Rec` (not built) decided as named values? `AR` is decided (D-0331, D-0333), only not built | (a) record `R`, `D`, `E` in a ledger line and keep `c`, `A`, `Rec` "not decided" (D-0643); (b) leave all as they are. Recommend (a): they are built and in every export | D-0643, D-0331, D-0333; ADR-101 note at `architecture_decisions.md:5276` |
-| O7 | The Result data (T3) of an audit copy is recomputed at every read (PROVISIONAL). Not an Eve decision unless it is slow | (a) keep (lazy, few steps, no stale risk); (b) store it by the key `a3` in `audit_tables`. Recommend (a); revisit if a real recipe is slow | `app/modules/orchestrator.py:849` |
-| O8 | A recipe bug and a file problem are not always told apart: a step that cannot run on the data is told as a problem of the file. She decided the need (D-0765); ADR-107 lists it open. More a build task than a question | (a) accept for the demo and list it as a known limit (`current_limits.md`); (b) later, a check "does this step fail on the recipe's own example data" at recipe check time. Recommend (a) now, (b) later | D-0765; `rules_data_analysis_recipe_structure.md:335`; ADR-107 |
+### Settled or agent-only
+
+| No. | Was | Now |
+|---|---|---|
+| O1 (176) | May tier 2 filter rows? | Agent-only, settled by D-0818, D-0022, D-0535, D-0541: yes, tier 2 may filter. The checker restricts only the joins to tier 1 (ST05). The old texts are to be corrected (task DOC-FIXES-2026-12-12 point a) |
+| O2 (181) | Do labels and descriptions stay in the key of a table? | Agent-only, a premise gone stale: D-0406 (a display text never changes a row of any table) and D-0468 (`ui_label`) are the display-label decision that the ledger note at line 699 waited for. It is an efficiency choice with no effect on a result: leave as built (labels stay in the key, `table_keys.py:190-206`, test `test_table_keys.py:320`); take them out in `table_definition_for_key` only if a real recipe shows a cost. NOTE: the earlier citation "D-0699" was wrong: line 699 is a note of the ledger, not a decision line (D-0699 is the upload record) |
+| O3 (182) | How does the sentence that says where a recipe fails read? | Agent-only (low stakes, no later record): build the one function and the form proposed in D-0342 (plain words first, then "File <name>, line <n>" and "(included from <file>)"), marked PROVISIONAL; Eve judges the text on screen (D-0330). Task RECIPE-FAIL-PLACE-SENTENCE-1 |
+| O4 (175) | The form of the audit recipe an export writes | Settled by Eve: D-1280, one form (replaces D-0329 and D-0332). Built differs, task AUDIT-ONE-FORM |
+| O5 (183) | Which identity hashes are named values? | Settled by Eve on 2026-11-12, recorded as D-1276: `R`, `D`, `E` and the record hash `Rec` are decided (`Rec` is decided and not built); D-0643 and D-0660 are wrong on these four. `AR` is decided (D-0331, D-0333), not built. `c` and `A` stay not decided as values of their own. Section 7.2 is fixed |
+| O7 (184) | The Result data (T3) of an audit copy is recomputed at every read | Agent-only: efficiency, no effect on a result; it is the safest form of D-0560 (a stale stored table is never served). Keep (PROVISIONAL, `orchestrator.py:849`); if a measurement shows it slow, store it by the key `a3` with the footer check as the other tiers do. D-0343 covers only the recipe's own T3 |
+| O8 (185) | A recipe bug and a file problem are not always told apart | Agent-only and already recorded: D-0765 decides the need; the way to tell them apart is the task RECIPE-PRODUCTION-TESTING-STUDY (D-0761); the limit is in `current_limits.md`. Nothing for her to choose |
 
 Parked (not a question now): whether the pictures of plots are stored and whether plots are drawn in the background, "consider later" (D-0335, D-0336). This was O6.
+
+### Agent readings that need no decision
+
+1. Tier 2 may filter (O1). 2. Labels in the key stay as built until a cost is shown (O2). 3. The T3 table of an audit copy is recomputed (O7). 4. The sentence of "where a recipe fails" (O3) is built as proposed and judged on screen.
 
 ## Built differs
 

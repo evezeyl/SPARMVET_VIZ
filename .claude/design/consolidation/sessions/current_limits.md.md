@@ -36,7 +36,7 @@
 | 91 | a session saved before W4a refused | section 3.2 |
 | 101 | "who" is the initials typed once per session | section 3.1 |
 | 103 | left sidebar without Filters | not about sessions |
-| 113 | two tabs share one audit folder | section 2.2 (now stated; Q-B touches the audit folder) |
+| 113 | two tabs share one audit folder | section 2.2 (now stated; the audit folder `audit/` is decided and not built, task AUDIT-FOLDER-WARNING-AND-DOCS) |
 | 125 | PDF/Word report browser | not about sessions |
 | 134 | folders of before 2026-11-28 not read | section 17 |
 | 135 | logs in the app folder; delete removes the id log | sections 11, 12 |
