@@ -67,7 +67,7 @@
 |---|---|---|---|
 | 70 | "makes ANOTHER session by itself, without asking" | The row itself says the dialog is built (S8); a session is chosen from the list, never opened by itself | D-1057, D-1058, D-1062 |
 | 102 | "The owner's choice among three options ... the owner's choice" | Decided: the form stays in the Filters panel; the form in the bar is not to be built | D-0893 |
-| 115 | A typed value of the add-row form is lost after a visit to another user space | Kept now (a text box and a number box; the other controls under the same rule) | D-0993, D-1251 |
+| 115 | A typed value of the add-row form is lost after a visit to another user space | Kept now for a text box and a number box (D-0993, built); the other boxes (a list, the ends of "between", the date boxes) are D-1251, built on the branch `task/typed-value-all`, not merged | D-0993, D-1251 |
 | 58 | "the rule is not yet adapted in code" | Still true for X5; D-1168 adds that plots can be reused between recipes | D-0771, D-1168 |
 | 62 | A plot title from the mapped column "built on branch task/gallery-review and NOT merged to dev" | Not verified here; the state of the branch is not checked | none (not verified) |
 | 5 | "Last check ... the other rows not re-checked" | The page itself says most rows were not re-checked since 2026-11-27 and 2026-12-06 | none |
