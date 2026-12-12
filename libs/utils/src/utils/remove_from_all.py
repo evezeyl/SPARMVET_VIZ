@@ -22,7 +22,7 @@ What this module answers, for a recipe and a column (`describe`):
    plots that read the table (none for a table no plot reads), in graph order (the order of `RecipeGraph.collections`: sources, then joins, as in the recipe).
 4. `apply` writes the removal in an audit copy (`utils.audit_copy`), ONLY at the places the user left ticked (`ticked`: a list of `KeyPlace.place` texts; D-0499, D-0531): at tier 1 of
    each ticked table one `modif_filter` step, `op: not_in` on the key with the values given, `na: keep` (a row with no key is not the entity removed: the rule of the filter dialog for
-   "none of", `utils.na_choice.default_na`), in the second list `audit_steps`. Nothing is written at a place that is not ticked. Without a list (`ticked=None`) every reached place is written, as
+   "none of", `utils.na_choice.default_na`), as a plain audit step at the end of its steps. Nothing is written at a place that is not ticked. Without a list (`ticked=None`) every reached place is written, as
    before this change (PROVISIONAL P8: the default is not decided by the owner; it is kept as it was and `Applied.ticked_given` says which case happened). An empty list writes nothing and is refused
    with a plain error; a ticked place that the option did not reach is refused with a plain error (never ignored). It is all or nothing: a value that does not fit the type of the key at one ticked
    table refuses the whole apply and names that table. `describe` never applies anything: the option is off until an explicit call of `apply`.

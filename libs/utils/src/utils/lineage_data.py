@@ -169,7 +169,7 @@ def step_line(step: Any) -> str:
         return f"{action}: keeps {_names(step.get('exprs'))}"
     if action == action_names.DROP:
         return f"{action}: removes {_names(step.get('columns'))}"
-    shown = [f"{k}={_names(v)}" for k, v in step.items() if k not in ("action", "comment", "id", "audit_comment") and isinstance(v, (str, int, float, bool, list))][:2]
+    shown = [f"{k}={_names(v)}" for k, v in step.items() if k not in ("action", "comment", "id") and isinstance(v, (str, int, float, bool, list))][:2]
     return f"{action}" + (f": {', '.join(shown)}" if shown else "")
 
 

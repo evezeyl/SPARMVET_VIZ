@@ -65,9 +65,9 @@ def shape_problem(param_def: dict, value: Any) -> Optional[str]:
 
 # ---- the one rule set that judges a step against its action's schema -------------------------------------------
 
-# Keys every step may carry besides the action's own parameters (spec 7.5): the author's note, and the audit id and reason (the two audit keys are legal only
-# in an audit recipe, in `audit_steps`: the checker judges where they stand, the engine reads steps that were already checked). One source: `utils.recipe_tiers`.
-STEP_KEYS = ("action", "id", "comment", recipe_tiers.AUDIT_COMMENT)
+# Keys every step may carry besides the action's own parameters (spec 7.5): the note (`comment`, which is also the reason of an audit step) and the `id` (the audit id,
+# legal only on an audit step in an audit recipe: the checker judges where it stands, the engine reads steps that were already checked, D-1280).
+STEP_KEYS = ("action", "id", "comment")
 
 # Old spellings of the column selector that the wrangler used to guess (spec 7.5, decision DEC14).
 _COLUMN_ALIASES = ("column", "source", "source_column", "target_column")
@@ -229,6 +229,8 @@ def step_problems(action: str, spec: dict, schema: Optional[dict]) -> List[StepP
         if _is_reserved(key):
             problems.append(StepProblem(
                 "ST09", str(key), f"{key} is an engine key and cannot be written in a recipe", f"remove {key}"))
+        elif key == recipe_tiers.OLD_AUDIT_REASON:   # the reason key of the removed two-list form (D-1280): refused with the new form named
+            problems.append(StepProblem("ST03", str(key), f"{key} is not a key of a step any more", recipe_tiers.TWO_LIST_REMOVED))
         elif key not in params and key not in STEP_KEYS and key not in extra:
             fix = _unknown_fix(str(key), params, spec)
             problems.append(StepProblem("ST03", str(key), f"{key} is not a parameter of {action}", fix))

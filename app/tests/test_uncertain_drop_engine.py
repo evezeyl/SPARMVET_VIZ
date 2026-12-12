@@ -41,7 +41,6 @@ from app.tests.uncertain_drop_world import World, author_version, build_all, cha
 from utils import key_drop
 from utils.lineage_records import PLOT_USES_COLUMN
 from utils.audit_copy import AuditCopyError, AuditStep, add_step, remove_step, start_audit, with_audit_steps
-from utils.recipe_tiers import AUDIT_COMMENT
 
 T = tsv_frame(sample_id=["s1", "s2", "s3"], a=["a1", "a2", "a3"], b=["b1", "b2", "b3"], c=["c1", "c2", "c3"])
 B = tsv_frame(sample_id=["s1", "s2", "s3"], lab=["X", "Y", "Z"])
@@ -415,7 +414,7 @@ def test_the_places_of_the_shipped_recipes_that_the_walk_cannot_follow_without_t
             add_step(audit, place, step_drop(column), "because")
         assert audit.created == 0
         held = start_audit(loaded.raw, "1a2b3c4d")
-        held.recipe = with_audit_steps(loaded.raw, [AuditStep(place, "audit_1a2b3c4d_1", {**step_drop(column), "id": "audit_1a2b3c4d_1", AUDIT_COMMENT: "because"})])
+        held.recipe = with_audit_steps(loaded.raw, [AuditStep(place, "audit_1a2b3c4d_1", {**step_drop(column), "id": "audit_1a2b3c4d_1", "comment": "because"})])
         with pytest.raises(AuditRunError) as raised:
             run_audit(orch, recipe_id, held.recipe, tmp_path / recipe_id / "orig", tmp_path / recipe_id / f"aud{index}")
         text = str(raised.value)

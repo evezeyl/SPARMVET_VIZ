@@ -30,7 +30,7 @@ import pytest
 import lineage_fixtures as fx
 import lineage_oracle as oracle
 
-from utils import audit_copy, remove_from_all as rfa
+from utils import audit_copy, recipe_tiers, remove_from_all as rfa
 from utils.audit_copy import AuditCopyError, add_step, start_audit
 from utils.recipe_graph import build_graph
 from utils.recipe_loader import load_recipe
@@ -41,20 +41,6 @@ AUD = "1a2b3c4d"
 
 def describe(recipe, tables, column="sample_id", place: Optional[str] = None) -> rfa.RemoveFromAll:
     return rfa.describe(recipe, column, plans=oracle.replay(recipe, tables).plans, place=place)
-
-
-def folded(recipe: Dict[str, Any]) -> Dict[str, Any]:
-    """The recipe with each `audit_steps` list appended to its `steps` (what the engine runs, in that order): the oracle runs `steps` only."""
-    out = copy.deepcopy(recipe)
-    holders: List[dict] = list((out.get("data_schemas") or {}).values()) + list((out.get("joins") or {}).values())
-    for group in (out.get("analysis_groups") or {}).values():
-        holders.extend((group.get("plots") or {}).values())
-    for body in holders:
-        for tier in ("tier1", "tier2", "tier3"):
-            held = body.get(tier)
-            if isinstance(held, dict) and "audit_steps" in held:
-                held["steps"] = list(held.get("steps") or []) + held.pop("audit_steps")
-    return out
 
 
 def places_of(option: rfa.RemoveFromAll) -> List[str]:
@@ -293,7 +279,7 @@ def test_a_copied_key_table_is_data_in_not_reached_and_no_step_is_written_there(
     audit = start_audit(recipe, AUD)
     applied = rfa.apply(audit, option, ["S2"], "r", plans=oracle.replay(recipe, tables).plans)
     assert applied.written == ("T1:E",) and applied.not_written == ()
-    after = oracle.replay(folded(audit.recipe), tables)
+    after = oracle.replay(audit.recipe, tables)
     assert "S2" not in after.end("T1:E")["sample_id"].to_list()
 
 
@@ -360,7 +346,7 @@ def test_a_resequenced_sample_is_gone_from_every_reached_table_and_every_table_b
     recipe, tables = fx.tiers(u_declares_key=True)
     option, audit, written = _resequenced(recipe, tables)
     assert written.step_ids == tuple(f"audit_{AUD}_{k}" for k in range(1, len(option.places) + 1))
-    before, after = oracle.replay(recipe, tables), oracle.replay(folded(audit.recipe), tables)
+    before, after = oracle.replay(recipe, tables), oracle.replay(audit.recipe, tables)
     nodes = sorted({n for (n, _) in before.frames if not n.startswith("DS:")})
     assert nodes, "the oracle replayed tables"
     for node in nodes:
@@ -376,7 +362,7 @@ def test_a_resequenced_sample_is_gone_from_every_reached_table_and_every_table_b
     assert before.end("T1:S").height == 4 and after.end("T1:S").height == 3, "the source frames of the oracle are untouched by the audit"
 
 
-def test_every_step_is_written_at_tier_1_of_its_table_with_the_name_there_and_the_audit_list_form():
+def test_every_step_is_written_at_tier_1_of_its_table_with_the_name_there_as_a_plain_step_with_an_audit_id():
     recipe, tables = fx.tiers(u_declares_key=True)
     option, audit, written = _resequenced(recipe, tables, ("S2", "S3"))
     steps = {s.place: s for s in audit_copy.all_audit_steps(audit.recipe)}
@@ -385,8 +371,8 @@ def test_every_step_is_written_at_tier_1_of_its_table_with_the_name_there_and_th
         step = steps[place.place].step
         assert step["action"] == "modif_filter" and step["column"] == place.column and step["op"] == "not_in" and step["value"] == ["S2", "S3"]
         assert step["na"] == "keep", "a row with no key is not the sample removed (the rule of the filter dialog for not-in)"
-        assert step["audit_comment"] == "resequenced: results come later"
-    assert audit.recipe["data_schemas"]["S"]["tier1"]["steps"] == recipe["data_schemas"]["S"]["tier1"]["steps"], "the author's list is untouched"
+        assert step["comment"] == "resequenced: results come later" and "audit_comment" not in step and step["id"].startswith("audit_")
+    assert recipe_tiers.author_steps(audit.recipe["data_schemas"]["S"], "tier1") == recipe["data_schemas"]["S"]["tier1"]["steps"], "the author's steps are untouched"
     assert audit_copy.integrity_errors(audit.recipe, recipe) == []
 
 
@@ -395,7 +381,7 @@ def test_a_row_with_no_key_is_kept():
     recipe = fx.recipe({"A": fx.schema(["sample_id", "v"], keys=["sample_id"])}, {}, {"P": fx.plot("A")})
     audit = start_audit(recipe, AUD)
     rfa.apply(audit, describe(recipe, tables), ["S2"], "r", plans=oracle.replay(recipe, tables).plans)
-    assert oracle.replay(folded(audit.recipe), tables).end("T1:A")["v"].to_list() == [1, 2]
+    assert oracle.replay(audit.recipe, tables).end("T1:A")["v"].to_list() == [1, 2]
 
 
 def test_the_key_under_another_name_is_removed_by_the_name_it_has_there():
@@ -403,7 +389,7 @@ def test_the_key_under_another_name_is_removed_by_the_name_it_has_there():
     recipe = fx.recipe({"A": fx.schema(["sample_id", "v"], [fx.rename(sample_id="isolate")], keys=["sample_id"]), "B": fx.schema(["sample_id", "w"], keys=["sample_id"])},
                        {"J": fx.join(["A", "B"], [fx.join_step("B", on=("isolate", "sample_id"))])}, {"P": fx.plot("J")})
     _, audit, _ = _resequenced(recipe, tables)
-    after = oracle.replay(folded(audit.recipe), tables)
+    after = oracle.replay(audit.recipe, tables)
     assert after.end("T1:A")["isolate"].to_list() == ["S1", "S3"] and after.end("T1:B")["sample_id"].to_list() == ["S1", "S3"] and after.end("T1:J")["isolate"].to_list() == ["S1", "S3"]
 
 
@@ -498,7 +484,7 @@ def test_a_single_table_recipe():
     recipe = fx.recipe({"A": fx.schema(["sample_id", "v"], keys=["sample_id"])}, {}, {"P": fx.plot("A")})
     option, audit, written = _resequenced(recipe, tables, ("S1",))
     assert places_of(option) == ["T1:A"] and len(written.step_ids) == 1
-    assert oracle.replay(folded(audit.recipe), tables).end("T1:A")["sample_id"].to_list() == ["S2"]
+    assert oracle.replay(audit.recipe, tables).end("T1:A")["sample_id"].to_list() == ["S2"]
 
 
 # =====================================================================================================================

@@ -1,6 +1,6 @@
 """The right panel of Audit mode per tier (`app/modules/audit_tiers.py`; ledger D-0779): which tiers the item shown has, and the recipe's own steps of each, on the real demo recipe.
 
-Mutation index (each seen failing): MUTATION K1 `tiers_of` gives a table shown at T1 the tier 2 too; MUTATION K2 `recipe_lines` reads the tier 1 for the tier 2.
+Mutation index (each seen failing): MUTATION K3 `recipe_lines` lists every step of the tier, the audit steps too (D-1280: told apart by the audit id); MUTATION K1 `tiers_of` gives a table shown at T1 the tier 2 too; MUTATION K2 `recipe_lines` reads the tier 1 for the tier 2.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_tiers.py -q
 
@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.audit_tiers import recipe_lines, tier_title, tier_value, tiers_of, tiers_open
+import copy
+
+from app.modules.audit_tiers import file_audit_lines, recipe_lines, tier_title, tier_value, tiers_of, tiers_open
 from utils.table_keys import load_data_analysis_recipe
 
 
@@ -77,3 +79,45 @@ def test_the_accordion_is_drawn_with_the_tiers_the_callback_names_open(raw):
     t2 = html.split('data-value="audit_tier_T2"')[1]
     assert "show" not in t1.split("accordion-body")[0].split("accordion-collapse")[-1] and "show" in t2.split("accordion-body")[0].split("accordion-collapse")[-1], html[:2000]
     assert "audit_tier_T1" in str(_tier_accordion(raw, "ResFinder", "", ("T1",), {})), "no callback: every tier open, as before"
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# D-1280: the right panel tells an audit step from the recipe's own step by the audit id, in the ONE list of the tier
+# ---------------------------------------------------------------------------------------------------------------------
+
+AUDIT_FILTER = {"action": "modif_filter", "column": "identity", "op": "lt", "value": 99, "na": "remove", "id": "audit_1a2b3c4d_1", "comment": "low identity"}
+
+
+def _with_audit_steps(raw):
+    out = copy.deepcopy(raw)
+    out["data_schemas"]["ResFinder"]["tier1"]["steps"].append(dict(AUDIT_FILTER))
+    out["data_schemas"]["ResFinder"]["tier2"]["steps"].append({**AUDIT_FILTER, "id": "audit_1a2b3c4d_2", "comment": "again"})
+    plot = next(e for g in out["analysis_groups"].values() for p, e in g["plots"].items() if p == "amr_heatmap")
+    plot.setdefault("tier3", {"steps": []}).setdefault("steps", []).append({**AUDIT_FILTER, "id": "audit_1a2b3c4d_3", "comment": "plot level"})
+    return out
+
+
+@pytest.mark.parametrize("tier, table, plot_id, reason", [("T1", "ResFinder", "", "low identity"), ("T2", "ResFinder", "", "again"), ("T3", None, "amr_heatmap", "plot level")])
+def test_an_audit_step_is_in_the_audit_lines_and_never_in_the_recipe_lines_at_every_tier(raw, tier, table, plot_id, reason):
+    """MUTATION K3 (`recipe_lines` reads every step of the tier) fails here: the audit step would be listed as the recipe's own."""
+    audited = _with_audit_steps(raw)
+    own_before = recipe_lines(raw, tier, table, plot_id)
+    assert recipe_lines(audited, tier, table, plot_id) == own_before, "the recipe's own lines do not change when an audit step is written"
+    held = file_audit_lines(audited, tier, table, plot_id)
+    assert len(held) == 1 and f"(reason: {reason})" in held[0]
+    assert file_audit_lines(raw, tier, table, plot_id) == [], "a recipe with no audit step has none"
+
+
+def test_a_step_without_an_audit_id_is_the_recipes_own_even_when_it_has_a_comment(raw):
+    """The id is the mark (D-1280): a step with a comment but no audit id is the author's, a step whose id is not the audit form too."""
+    audited = copy.deepcopy(raw)
+    steps = audited["data_schemas"]["ResFinder"]["tier1"]["steps"]
+    steps.append({**AUDIT_FILTER, "id": None})
+    steps.append({k: v for k, v in AUDIT_FILTER.items() if k != "id"})
+    assert len(recipe_lines(audited, "T1", "ResFinder", "")) == len(recipe_lines(raw, "T1", "ResFinder", "")) + 2
+    assert file_audit_lines(audited, "T1", "ResFinder", "") == []
+
+
+def test_the_audit_lines_of_a_tier_the_item_does_not_have_are_empty(raw):
+    audited = _with_audit_steps(raw)
+    assert file_audit_lines(audited, "T1", "NoSuchTable", "") == [] and file_audit_lines(audited, "T3", None, "") == [] and file_audit_lines(audited, "T1", None, "") == []

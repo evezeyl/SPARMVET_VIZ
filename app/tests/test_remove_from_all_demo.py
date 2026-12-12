@@ -25,7 +25,7 @@ from app.modules.audit_run import run_audit
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
-from utils import audit_copy, remove_from_all as rfa
+from utils import audit_copy, recipe_tiers, remove_from_all as rfa
 from utils.audit_copy import start_audit
 from utils.recipe_graph import build_graph
 
@@ -145,7 +145,8 @@ def test_the_steps_are_one_per_reached_table_at_tier_1_in_the_audit_list_and_the
     assert [s.place for s in steps] == [p.place for p in demo.option.places] and list(demo.applied.step_ids) == [s.step_id for s in steps]
     assert all(s.step["op"] == "not_in" and s.step["value"] == demo.victims and s.step["na"] == "keep" for s in steps)
     assert audit_copy.integrity_errors(demo.audit.recipe, demo.loaded.raw, demo.plans) == []
-    assert demo.audit.recipe["data_schemas"]["Summary"]["tier1"]["steps"] == demo.loaded.raw["data_schemas"]["Summary"]["tier1"]["steps"]
+    assert recipe_tiers.author_steps(demo.audit.recipe["data_schemas"]["Summary"], "tier1") == demo.loaded.raw["data_schemas"]["Summary"]["tier1"]["steps"], "the recipe's own steps are untouched"
+    assert all(recipe_tiers.is_audit_step(held) for held in recipe_tiers.audit_steps_of(demo.audit.recipe["data_schemas"]["Summary"], "tier1")) and recipe_tiers.audit_steps_of(demo.audit.recipe["data_schemas"]["Summary"], "tier1")
 
 
 def test_every_plot_that_reads_a_table_that_held_the_sample_is_affected(demo):

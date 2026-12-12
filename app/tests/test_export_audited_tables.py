@@ -152,6 +152,7 @@ def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table
 def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alone_gives_the_exported_tables(tmp_path, monkeypatch):
     """The recipe in `audit_recipe/`, written to a folder of its own and run by a fresh orchestrator, builds the audited tables and the table of the plot that the bundle holds."""
     import yaml
+    from utils import recipe_tiers
     from utils.table_keys import load_data_analysis_recipe
     from app.modules.orchestrator import DataOrchestrator
     nodes = [step("T1:T", column="group", value="A", reason="keep group A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"),
@@ -164,7 +165,9 @@ def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alon
     recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
     assert recipe["id"] == "tiny_audit" and "audit recipe of 'tiny'" in recipe["info"]["description"]
     for node, words in zip(nodes, ("keep group A", "s1 failed", "s2 failed")):
-        assert any(node["id"] in str(s.get("comment", "")) and words in str(s.get("comment", "")) for s in _all_steps(recipe)), f"the step {node['id']} is visible with its reason"
+        # D-1280: the step is a plain step with its audit id and its reason as its own comment; the node id of audit_steps.yaml is named in the comment of its table or plot
+        assert any(recipe_tiers.is_audit_step(s) and s.get("comment") == words for s in _all_steps(recipe)), f"the step of '{words}' is visible with its audit id and its reason"
+        assert node["id"] in yaml.safe_dump(recipe), f"the step {node['id']} of audit_steps.yaml is named in the recipe"
     # W5 (D-0967): the audit recipe names no data file; its data is listed next to it (here the world's own files) to run it alone
     copy_listing(world.data_analysis_recipes_dir / "tiny.data.yaml", folder / "tiny_audit.data.yaml", "tiny_audit")
     clear_data_analysis_recipe_cache()

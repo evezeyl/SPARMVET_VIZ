@@ -15,7 +15,6 @@ import pytest
 from utils import recipe_edit
 from utils.recipe_check import Problem, actions_at, check_recipe, spec, step_place_problems
 from utils.recipe_forms import choices, form_of, layer_form, place_actions, place_engine, step_form, value_fits
-from utils.recipe_tiers import AUDIT_COMMENT
 from utils.ui_schema import STEP_KEYS, WIDGETS, schema_declaration_problems
 
 DATA, PLOT = spec()["engines"]["data_engine"][0], spec()["engines"]["plot_engine"][0]
@@ -85,7 +84,7 @@ def test_every_source_and_kind_is_used_or_resolvable():
 
 
 def test_step_keys_are_the_keys_a_step_may_carry():
-    assert set(spec()["step_keys"]) == set(STEP_KEYS) - {"id", AUDIT_COMMENT}
+    assert set(spec()["step_keys"]) == set(STEP_KEYS) - {"id"}
 
 
 # -- the form of an element ---------------------------------------------------------------------------------------------
