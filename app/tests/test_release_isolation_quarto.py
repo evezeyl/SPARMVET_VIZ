@@ -201,6 +201,13 @@ def test_package_names_are_compared_in_their_pep503_form():
     assert {report.normalise(n) for n in ("jaraco.classes", "zope.interface", "numpy_x")} == set(locked)
 
 
+def test_the_two_copies_of_the_name_rule_agree():
+    report = _load("isolation_report_copy", ROOT / "release" / "isolation_report.py")
+    third = _load("third_party_copy", ROOT / "release" / "third_party.py")
+    for name in ("jaraco.classes", "Jaraco_Classes", "A.b__c--d", "zope.interface", "NumPy_x", "a-_.b", "PyYAML", "ruamel.yaml.clib", "x"):
+        assert report.normalise(name) == third.normalise(name), name
+
+
 def test_a_decoy_quarto_is_first_on_the_path_and_leaves_its_mark_when_run(tmp_path):
     decoy = smoke.make_decoy_quarto(tmp_path)
     assert (decoy["folder"] / "quarto").is_file() and os.access(decoy["folder"] / "quarto", os.X_OK) and not decoy["marker"].exists()
