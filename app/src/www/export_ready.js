@@ -19,7 +19,8 @@
 //   - the page reports each change the USER makes with the input "export_field_change": {key: pageKey, field, value, n}. The
 //     server remembers it under that key, never under the key that is current when the report arrives.
 //   - the server answers a ping with the custom message "export_ready_echo": {ping, key, values: {field id: value it holds}}.
-//     The button opens only when the key of the echo is pageKey and the values equal the screen (the recipe selector included).
+//     The button opens only when the key of the echo is pageKey, the key is not empty (no session is confirmed by nothing: see
+//     onEcho) and the values equal the screen (the recipe selector included).
 //   - the page sends "export_page_ready" once its handlers exist, so that the server tells it the session it missed at load.
 (function () {
   "use strict";
@@ -227,6 +228,12 @@
     if (!message || typeof message.ping !== "number" || message.ping < pingCount) return;
     // the server must be showing the session the page was told about last: another key means a newer message is on its way
     if ((message.key || "") !== pageKey) return;
+    // An echo for NO session (an empty key) confirms nothing. During every recipe switch the server shows the new recipe in the
+    // selector and has no session for it for a moment (the session is registered when its data is read); the empty key it announces
+    // equals the empty key the page took, and the values on the screen are still the old session's, so the echo would match and a
+    // press would export the new recipe with the old session's fields (found 2026-12-12). The button opens when a real session key
+    // has been announced and echoed; with no session at all it opens by the fallback below, with its plain notice (D-0270, D-0050).
+    if (!pageKey) return;
     var list = fields();
     for (var i = 0; i < list.length; i++) {
       var id = list[i];
