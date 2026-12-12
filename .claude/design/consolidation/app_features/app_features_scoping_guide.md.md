@@ -1,0 +1,23 @@
+# Checklist: `.claude/design/app_features_scoping_guide.md` (the old text, before the rewrite of 2026-12-12; 191 lines)
+
+**Complete: yes.** Method: the whole old file read line by line (headings at lines 1, 18, 31, 46, 148, 170, 187). The file is rewritten in place as "Deployment and app features" (D-0605); the page is `.claude/design/app_features_scoping_guide.md`, cited below as "the page". The old text is in git history.
+
+| Line(s) | Element | Disposition |
+|---|---|---|
+| 1 | Title "Deployment Configuration Guide" | the page, title "Deployment and app features" |
+| 3 | Historical note: `audit_report_enabled` removed (LEGACY-AUDIT-FLAG-1) | dropped: the flag does not exist; the page section 3.1 says the old names are not keys of any shipped file |
+| 5 | Historical note: `tier_toggle_*` are not flags; mode switch and data choice (D-0016, D-0310, D-0350) | the page section 3.1 (old names); the screen: HOME.md section 22 |
+| 7-14 | Last updated; companion files; the app features folder | the page "Sources consolidated"; section 2.1 (folder) |
+| 18-27 | Core concept: app features are named sets of flags; "what do I want my users to be able to do"; reusable starting points; compose within the cascade rules | the page section 1 (ADR-070) and section 3.2 |
+| 31-42 | Group abbreviations (VIEW, FILTER, T3, SESS, EXP, ING, DEV, UI) | dropped: abbreviations of an older grouping; the current groups A to D are section 3.1 |
+| 48-56 | VIEW flags: `default_tier`, `tier_toggle_t1t2_enabled`, `tier_toggle_t3_enabled`; "T3_SAND requires both toggles" | dropped: these keys do not exist (D-0350, D-0016); the mode switch and data choice are `interactivity_enabled` and `t3_sandbox_enabled` (section 3.1) |
+| 60-70 | FILTER: `passive_filter_enabled`; passive filter not recorded in the audit | replaced: exploration is gated by `interactivity_enabled`; exploration filters are never exported (D-0327; HOME.md section 4, section 22) |
+| 74-82 | T3 group: `t3_sandbox_enabled`, `comparison_mode_enabled`, `audit_report_enabled`; cascade list incl. `AUTOSAVE` and tier toggles; `AppFeaturesConfigError` | replaced in part by D-0018: the audit requires comparison, sessions and export; comparison requires the audit; fatal in `AppFeaturesValidator` Rule 6 (section 3.1); `audit_report_enabled`, tier toggles and `ghost_save` are not in the cascade (the validator list, `app_features_validator.py:15`); the error class is `DeploymentError` (section 5) |
+| 86-93 | SESS: `session_management_enabled`, `ghost_save.enabled`; the Parquet cache is always written, `AUTOSAVE` only controls the session JSON | section 3.1 (other keys: `ghost_save`, no cascade); the tables are stored by key: data_engine.md; the ghost save: session_register.md |
+| 97-105 | EXP: one flag `export_enabled`; scope toggle (all plots / group / plot); ADR-069 hashes always on | section 3.1 Group A; the scope toggle is removed (D-0292): export_specification.md; hashes: export_specification.md section 6 |
+| 109-118 | ING: `metadata_ingestion_enabled`, `import_helper_enabled`; "import helper implies metadata ingestion"; overwrite not merge | section 3.1 Group C (the two are independent: `metadata_ingestion_enabled` is semi-independent; the "implies" line is wrong: yaml `pipeline-exploration-advanced` has metadata on and import helper off); the import behaviour: HOME.md section 16 |
+| 122-130 | DEV: `gallery_enabled` (34 examples), `blueprint_enabled`, `test_lab_enabled`; sub-flags deferred | section 3.1 Group D; the "34" belongs to the Gallery document; sub-flags: not decided, not built |
+| 134-144 | UI group: `show_app_features_badge`, `data_analysis_recipe_selector_visible` (MAN_SEL/MAN_FIX), `ui_title`, `ui_subtitle`, `show_navigation` derived, `sidebar_deployment` placeholder | section 3.1 other keys (`show_app_features_badge`, `data_analysis_recipe_selector.visible`); `ui_title`/`ui_subtitle` dropped (`renamed_keys.py:67`, D-0410); `show_navigation` and `sidebar_deployment` dropped: not read by any code (text search of `app/`, `config/`) |
+| 148-166 | Cascade summary (the tree) and `AppFeaturesConfigError` | the page section 3.1 (current cascades); old names dropped |
+| 170-183 | Example configurations table: eight files plus two proposed (`web-showcase`, `lightweight-exploration`) | the page section 3.2 (the eight files as built, and the ninth release file in section 8); the two proposals dropped: never created, no decision |
+| 187-191 | Open design questions: `INTERACT` decomposition; `TEST_LAB` separate flag (done); `SDB_PROF` modularization | the page Open for Eve 1 (`interactivity_enabled`); `test_lab_enabled` is its own flag (section 3.1); `sidebar_deployment` dropped (the slot registry, ADR-073, made it moot; section 4) |
