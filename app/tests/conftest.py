@@ -61,6 +61,19 @@ def _own_state_deployment() -> None:
 _own_state_deployment()
 
 
+@pytest.fixture(autouse=True)
+def _bootloader_caches_start_empty():
+    """The Bootloader keeps settings in class-level caches keyed by the file's path. pytest cuts a test folder name to 30 characters
+    and, since it deletes the folders of passed tests (D-1249), two tests whose names share those 30 characters get the SAME folder
+    and so the same path: the second would read the first one's settings. Each test starts with empty caches."""
+    from app.src.bootloader import Bootloader
+
+    Bootloader._deployment_cache.clear()
+    Bootloader._resolved_locations_cache.clear()
+    Bootloader._app_features_cache.clear()
+    yield
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _staged_recipes_do_not_leak():
     """Remove staged recipes of earlier runs that were killed, and fail when this process leaves one in the tracked folder."""
