@@ -37,4 +37,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12: open items 3 (161, 162, 163). Items 154, 157, 158, 159 and 160 are answered and in the ledger (D-1250 to D-1256). Ledger total 1256: EVE 1233, AGENT 16, NOT STATED 3, REVIEW SESSION 4 (the same split as the header of the ledger).
+2026-12-12: open items 3 (161, 162, 163). Items 154, 157, 158, 159 and 160 are answered and in the ledger (D-1250 to D-1256). Ledger total 1258: EVE 1235, AGENT 16, NOT STATED 3, REVIEW SESSION 4 (the same split as the header of the ledger). D-1257 and D-1258 come from the coordinator chat of 2026-12-12, not from an item of this file.
