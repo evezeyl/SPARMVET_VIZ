@@ -20,6 +20,7 @@ from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
 from app.tests.test_shiny_session_restore import _load_data_analysis_recipe, _seed, _show_card
 from app.tests.test_shiny_smoke import _INTERACTIVE_APP_FEATURES, _wait_shiny
 
+ANSWERS_THE_SESSION_LIST = True      # D-1058: HOME lists the sessions of the template and opens none by itself; `_load_data_analysis_recipe` starts a new session by hand. Without this flag the page fixture clicks "Continue this session" on the seeded session first (example_data_page.py), the list disappears and the click on #session_list_new times out
 _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 LABEL = "delete_confirm_card"
 
