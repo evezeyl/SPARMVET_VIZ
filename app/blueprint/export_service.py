@@ -43,6 +43,8 @@ from utils.recipe_check import RECIPE_ID_FORM
 from utils.recipe_edit import EditRefused, include_places
 
 DATA_DIR = "data"
+STAGE_PREFIX = ".export-"          # the hidden folder an export is built in: `.export-<process id>-<random>`
+_STAGE_NAME = re.compile(r"^\.export-(\d+)-[^/\\]+$")
 _ID_LINE = re.compile(r"^id:[ \t]*(\S[^\r\n]*?)[ \t]*$", re.M)
 
 
@@ -149,8 +151,9 @@ def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path],
         warnings.append(f"A recipe with the id {new_id} is already in this folder: {clash}. HOME would refuse two recipes with one id.")
 
     made_target = not target_dir.exists()
+    remove_stale_stages(target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix=".export-", dir=target_dir))
+    stage = Path(tempfile.mkdtemp(prefix=f"{STAGE_PREFIX}{os.getpid()}-", dir=target_dir))
     try:
         built = stage / new_id
         data_files, notes = _build(source, old_id, new_id, includes, built)
@@ -166,6 +169,33 @@ def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path],
         if made_target and not any(target_dir.iterdir()):
             target_dir.rmdir()
     return Exported(final, final / f"{new_id}.yaml", new_id, f"The recipe id becomes {new_id}", tuple(warnings), tuple(data_files))
+
+
+def _process_runs(pid: int) -> bool:
+    """True unless the process is known not to run. POSIX only (`os.kill(pid, 0)` would end the process on Windows): elsewhere it answers True, so nothing is removed."""
+    if os.name != "posix":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:          # PermissionError: it runs, as another user
+        return True
+    return True
+
+
+def remove_stale_stages(target_dir: Path) -> List[str]:
+    """Remove the staging folders of exports whose process is gone (a kill in the middle of a build leaves one). Only a real folder named `.export-<pid>-...` is
+    touched, and never one whose process runs (this one included). Returns the names removed."""
+    removed: List[str] = []
+    if not target_dir.is_dir():
+        return removed
+    for folder in target_dir.iterdir():
+        match = _STAGE_NAME.match(folder.name)
+        if match and folder.is_dir() and not folder.is_symlink() and not _process_runs(int(match.group(1))):
+            shutil.rmtree(folder, ignore_errors=True)
+            removed.append(folder.name)
+    return removed
 
 
 def _refused_by_home(verdict) -> Refused:

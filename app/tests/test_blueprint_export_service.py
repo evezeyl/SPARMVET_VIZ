@@ -164,11 +164,12 @@ def test_an_id_clash_in_the_target_folder_warns_with_the_name_of_the_file(tmp_pa
     clashing = write_recipe(target / "d_2026-12-12.yaml", minimal_recipe("d_2026-12-12"))
     other = target / "other_name.yaml"
     other.write_text("id: d_2026-12-12\n", encoding="utf-8")
+    before = (clashing.read_bytes(), other.read_bytes())
     result = ex.export_for_home(draft, target, DAY, check=check)
     assert isinstance(result, ex.Exported)
     clash = [w for w in result.warnings if w.startswith("A recipe with the id d_2026-12-12 is already in this folder")]
     assert len(clash) == 1 and ("d_2026-12-12.yaml" in clash[0] or "other_name.yaml" in clash[0])
-    assert clashing.read_bytes() == clashing.read_bytes() and (result.folder / "d_2026-12-12.yaml").is_file()
+    assert (clashing.read_bytes(), other.read_bytes()) == before and (result.folder / "d_2026-12-12.yaml").is_file()
 
 
 def test_no_clash_no_warning_about_ids(tmp_path, check):
@@ -264,3 +265,29 @@ def test_an_include_outside_the_recipes_folder_refuses_and_writes_nothing(tmp_pa
     result = ex.export_for_home(folder / "d.yaml", target, DAY, check=check)
     assert isinstance(result, ex.Refused) and "outside its own folder" in result.text and result.text.endswith("Nothing was written.")
     assert not target.exists()
+
+
+def _dead_pid() -> int:
+    import subprocess
+    import sys
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()
+    return proc.pid
+
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="the check of a running process is POSIX only")
+def test_a_stale_staging_folder_of_a_dead_process_is_removed_and_nothing_else(tmp_path, check):
+    import os
+    draft = _draft(tmp_path)
+    target = tmp_path / "exports"
+    target.mkdir()
+    stale = target / f".export-{_dead_pid()}-abc"
+    (stale / "x").mkdir(parents=True)
+    alive = target / f".export-{os.getpid()}-abc"
+    alive.mkdir()
+    others = [target / ".export-notapid-abc", target / ".hidden_other", target / "visible"]
+    for o in others:
+        o.mkdir()
+    assert isinstance(ex.export_for_home(draft, target, DAY, check=check), ex.Exported)
+    assert not stale.exists(), "a leftover of a dead process is removed when it is detected"
+    assert alive.exists() and all(o.exists() for o in others)
