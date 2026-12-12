@@ -6,6 +6,8 @@
 # Its stored tables and sessions live in tmp/RETEST/, apart from your normal tmp/UI_TEST/.
 deployment_type: filesystem
 default_app_features: "developer"
+# One person uses this deployment: the Claude helper may use the Claude login and the system keyring (D-1157; a missing line counts as many).
+users: one
 
 locations:
   # Location 2: Pipeline Data Analysis Recipe definitions

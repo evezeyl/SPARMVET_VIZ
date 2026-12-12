@@ -58,7 +58,8 @@ def server(input, output, session):
     _all_errors: list[DeploymentError] = []
     _all_errors.extend(AppFeaturesValidator().validate_file(
         str(bootloader.app_features_path),
-        flag_overrides=bootloader.deployment_config.get("app_features_override") or {}))
+        flag_overrides=bootloader.deployment_config.get("app_features_override") or {},
+        deployment_config=bootloader.deployment_config))
 
     _all_errors.extend(SidebarValidator().validate_file(str(bootloader.app_features_path)))
 

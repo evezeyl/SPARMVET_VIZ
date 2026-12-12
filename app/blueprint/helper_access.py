@@ -16,9 +16,11 @@ remembered in the system keyring (only when the deployment is for one user: the 
 environment variable (only when the caller names it: the deployment says so, design 7.3). `keyring` is imported only where it is offered (D-1152). A failing keyring
 is told in a plain sentence that never holds the key.
 
-NOT HERE, on purpose: the deployment keys `users`, `backends` and `key` and their validator rules (slice S16c, D-1157). Until S16c the allowed backend is the one
-the existing key `backend` names, `keyring_offered` and `deployment_variable` are arguments of the caller (default: not offered, not used; a missing `users` line
-counts as many, D-1157), and no file names the folder of the preferences file (the caller gives the path). The deployment's `instructions_file` is NOT read here:
+THE DEPLOYMENT KEYS (slice S16c, D-1157; read by `app/shared/helper_deployment.py`, refused at start by the validator): `users` (top level of the deployment file; a
+missing line counts as many) decides that the keyring is offered only on `one` and that the command line is refused on `many`; `backends` lists the allowed
+backends (absent: the one the older key `backend` names); `key: deployment` says that the deployment's own key is used. `deployment_helper` takes `users` from
+the caller (the deployment file) and `key_holder` makes the holder from them. No file names the folder of the preferences file (the caller gives the path).
+The deployment's `instructions_file` is NOT read here:
 the app's part of the instructions is not named by any deployment key (D-1150, `helper_request.APP_INSTRUCTIONS_FILE`), so it cannot be given twice.
 
 PROVISIONAL (the builder's; the owner has not seen them): the helper is OFF until the person switches it on; with both backends allowed nothing is chosen until the
@@ -29,9 +31,9 @@ Consumed by: the Claude panel (slice S20), `app/src/server.py` (the composition 
 is held; building recipes is unaffected.
 
 # @deps
-# provides: class:DeploymentHelper, class:HelperPreferences, class:HelperStatus, class:ApiKeyHolder, class:KeyStoreError, class:KeyringNotOffered, class:HelperOff, function:deployment_helper, function:status, function:load_preferences, function:save_preferences, function:make_adapter, constant:BACKEND_CLI, constant:BACKEND_API
-# consumes: app/blueprint/helper_adapters.py (CliAdapter, ApiAdapter; imported only inside make_adapter), keyring (imported only inside ApiKeyHolder when it is offered), anthropic (only through helper_adapters, when the API is used)
-# consumed_by: app/tests/test_blueprint_helper_access.py
+# provides: class:DeploymentHelper, class:HelperPreferences, class:HelperStatus, class:ApiKeyHolder, class:KeyStoreError, class:KeyringNotOffered, class:HelperOff, function:deployment_helper, function:key_holder, function:status, function:load_preferences, function:save_preferences, function:make_adapter, constant:BACKEND_CLI, constant:BACKEND_API
+# consumes: app/shared/helper_deployment.py (the three keys), app/blueprint/helper_adapters.py (CliAdapter, ApiAdapter; imported only inside make_adapter), keyring (imported only inside ApiKeyHolder when it is offered), anthropic (only through helper_adapters, when the API is used)
+# consumed_by: app/tests/test_blueprint_helper_access.py, app/tests/test_helper_deployment_keys.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7.3), .claude/knowledge/decision_ledger.md (D-1143, D-1146, D-1152, D-1157)
 # @end_deps
 """
@@ -43,9 +45,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Tuple
 
-# The two backends, named as the deployment key `backend` names them (ADR-076).
-BACKEND_CLI = "claude_cli"
-BACKEND_API = "claude_api"
+from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
+                                          key_problem, users_problem)
+
+# The two backends are named in app/shared/helper_deployment.py (as the deployment keys `backend` and `backends` name them, ADR-076, D-1157).
 _BACKEND_WORDS = {BACKEND_CLI: "the Claude login (the claude command)", BACKEND_API: "an API key"}
 _NOT_BUILT = {"local": "The 'local' backend is not built; the Claude helper is off."}
 
@@ -75,12 +78,26 @@ class DeploymentHelper:
     model: str = ""
     api_key_variable: str = "ANTHROPIC_API_KEY"
     reason: str = ""
+    users: str = "many"                  # `one` or `many` (a missing line counts as many, D-1157)
+    key_from_deployment: bool = False    # `key: deployment`: the deployment's own key may be used
+
+    @property
+    def keyring_offered(self) -> bool:
+        """The keyring belongs to the account that runs the app: offered only on a deployment for one user (D-1152)."""
+        return self.enabled and self.users == USERS_ONE
+
+    @property
+    def deployment_variable(self) -> Optional[str]:
+        """The name of the environment variable of the deployment's own key, or None when the deployment names no own key."""
+        return self.api_key_variable if self.enabled and self.key_from_deployment else None
 
 
-def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]], *, blueprint_enabled: bool = True) -> DeploymentHelper:
+def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]], *, blueprint_enabled: bool = True,
+                      users: Any = None) -> DeploymentHelper:
     """The deployment's side. `agent_flag`: `is_enabled("blueprint_agent_enabled")`; `agent_config`: the `blueprint_agent:` block; `blueprint_enabled`: the agent needs
-    BLUEPRINT (the validator refuses the other case at start, Rule 7; checked again here so that no adapter is made without it).
-    Today the allowed backend is the one the key `backend` names; S16c (D-1157) makes it a list."""
+    BLUEPRINT (the validator refuses the other case at start, Rule 7; checked again here so that no adapter is made without it); `users`: the `users` line of the
+    deployment file (None when it is missing: counts as many, D-1157). The allowed backends are the list `backends`, or the one the key `backend` names when
+    there is no list (S16c). The command line is never allowed on a deployment for many users (the validator refuses that at start; checked again here)."""
     if not agent_flag:
         return DeploymentHelper(False, reason="The Claude helper is not offered by this deployment.")
     if not blueprint_enabled:
@@ -88,19 +105,38 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
     config = dict(agent_config or {})
     if config.get("enabled") is False:
         return DeploymentHelper(False, reason="The Claude helper is switched off in the deployment's settings.")
-    backend = config.get("backend", "disabled")
-    if backend == "disabled":
-        return DeploymentHelper(False, reason="The Claude helper is switched off in the deployment's settings (backend: disabled).")
-    if backend in _NOT_BUILT:
-        return DeploymentHelper(False, reason=_NOT_BUILT[backend])
-    if backend not in (BACKEND_CLI, BACKEND_API):
-        return DeploymentHelper(False, reason=f"The deployment names a Claude backend that does not exist ('{backend}'); the Claude helper is off. "
-                                              f"The backends are {BACKEND_CLI} and {BACKEND_API}.")
+    for name, problem in (("users", users_problem(users) if users is not None else ""),
+                          ("backends", backends_problem(config["backends"]) if "backends" in config else ""),
+                          ("key", key_problem(config["key"]) if "key" in config else "")):
+        if problem:
+            return DeploymentHelper(False, reason=f"{problem} The Claude helper is off.")
+    who = effective_users(users)
+    if "backends" in config:
+        backends = allowed_backends(config)
+    else:
+        backend = config.get("backend", "disabled")
+        if backend == "disabled":
+            return DeploymentHelper(False, reason="The Claude helper is switched off in the deployment's settings (backend: disabled).")
+        if backend in _NOT_BUILT:
+            return DeploymentHelper(False, reason=_NOT_BUILT[backend])
+        if backend not in (BACKEND_CLI, BACKEND_API):
+            return DeploymentHelper(False, reason=f"The deployment names a Claude backend that does not exist ('{backend}'); the Claude helper is off. "
+                                                  f"The backends are {BACKEND_CLI} and {BACKEND_API}.")
+        backends = (backend,)
+    if BACKEND_CLI in backends and who != USERS_ONE:
+        return DeploymentHelper(False, reason="The Claude login (the claude command) belongs to the account that runs the app, so it is not allowed on a deployment "
+                                              "for several users. Write users: one in the deployment file, or allow only the API key; the Claude helper is off.")
     model = str(config.get("model") or "").strip()
     if not model:
         return DeploymentHelper(False, reason="The deployment does not name the model for the Claude helper (blueprint_agent.model); the Claude helper is off.")
     variable = str(config.get("api_key_env") or "").strip() or "ANTHROPIC_API_KEY"
-    return DeploymentHelper(True, (backend,), model, variable)
+    return DeploymentHelper(True, backends, model, variable, users=who, key_from_deployment=config.get("key") == KEY_DEPLOYMENT)
+
+
+def key_holder(deployment: DeploymentHelper, **options: Any) -> "ApiKeyHolder":
+    """The holder of the key for a deployment: the keyring only on a deployment for one user, the deployment's own variable only when the deployment says
+    `key: deployment`. `options` go to `ApiKeyHolder` (the tests give `keyring_module`, `environ`)."""
+    return ApiKeyHolder(keyring_offered=deployment.keyring_offered, deployment_variable=deployment.deployment_variable, **options)
 
 
 # -- level 2: the person ------------------------------------------------------------------------------------------------------------------------------------

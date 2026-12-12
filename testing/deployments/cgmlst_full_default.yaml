@@ -11,6 +11,8 @@
 #
 deployment_type: filesystem
 default_app_features: "developer"
+# One person uses this deployment: the Claude helper may use the Claude login and the system keyring (D-1157; a missing line counts as many).
+users: one
 default_data_analysis_recipe: "cgmlst_hamming"
 
 listed_data_analysis_recipes:

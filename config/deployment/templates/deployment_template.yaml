@@ -41,6 +41,11 @@ default_data_analysis_recipe: "pipeline_name"   # file name without .yaml in the
 #   If absent: app features selector is shown (or defaults to pipeline-static).
 default_app_features: pipeline-static
 
+# users: who uses this deployment (D-1157; PROVISIONAL words). `one`: one person (the keyring and the Claude login of the account that runs
+#   the app may serve BLUEPRINT's Claude helper). `many`: several people. A missing line counts as `many`. With `many` the app refuses to start when the
+#   app features file allows the Claude login (blueprint_agent.backends or backend: claude_cli) and the helper is on; the keyring is not offered.
+users: many
+
 # ─── Branding (ADR-094) ────────────────────────────────────────────────────────
 # branding.contact: shown to a HOME user when a data analysis recipe fails the automatic
 #   load gate (structure + data-vs-contract check) and its own info.contact is absent or

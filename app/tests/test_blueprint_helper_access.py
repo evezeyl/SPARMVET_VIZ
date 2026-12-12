@@ -74,7 +74,7 @@ def test_every_shipped_app_features_file_gives_the_answer_its_own_lines_say(file
     data = yaml.load(file.read_text(encoding="utf-8"), Loader=_Loader)
     flags = data.get("flags", {})
     block = data.get("blueprint_agent")
-    got = deployment_helper(bool(flags.get("blueprint_agent_enabled")), block, blueprint_enabled=bool(flags.get("blueprint_enabled")))
+    got = deployment_helper(bool(flags.get("blueprint_agent_enabled")), block, blueprint_enabled=bool(flags.get("blueprint_enabled")), users="one")
     expected = bool(flags.get("blueprint_agent_enabled")) and bool(flags.get("blueprint_enabled")) and (block or {}).get("backend") in (BACKEND_CLI, BACKEND_API)
     assert got.enabled is expected, (file.name, got)
     assert bool(got.reason) is (not expected), got                           # off always says why; on says nothing
@@ -85,7 +85,7 @@ def test_every_shipped_app_features_file_gives_the_answer_its_own_lines_say(file
 def test_the_shipped_developer_file_offers_the_command_line_and_qa_does_not():
     by = {f.stem: yaml.load(f.read_text(encoding="utf-8"), Loader=_Loader) for f in _shipped()}
     dev, qa = by["developer"], by["qa"]
-    assert deployment_helper(dev["flags"]["blueprint_agent_enabled"], dev["blueprint_agent"]).backends == (BACKEND_CLI,)
+    assert deployment_helper(dev["flags"]["blueprint_agent_enabled"], dev["blueprint_agent"], users="one").backends == (BACKEND_CLI,)
     assert not deployment_helper(qa["flags"]["blueprint_agent_enabled"], qa["blueprint_agent"]).enabled        # qa: backend disabled
 
 
@@ -355,7 +355,7 @@ def test_with_the_deployment_variable_named_the_message_names_it(monkeypatch):
 def test_the_instructions_file_of_the_deployment_is_not_read_so_the_apps_rules_are_given_once(session, tmp_path):
     from app.blueprint.helper_request import APP_INSTRUCTIONS_FILE, build_request
     block = dict(GOOD, backend=BACKEND_CLI, instructions_file="config/ui/agents/recipe_agent.md")      # the shipped value of developer.yaml
-    deployment = deployment_helper(True, block)
+    deployment = deployment_helper(True, block, users="one")
     assert not any("instruction" in field for field in deployment.__dataclass_fields__)
     adapter = make_adapter(deployment, ON, ApiKeyHolder())
     request = build_request(session, "Make the plot tab name clearer.")
@@ -382,7 +382,7 @@ CHILD = textwrap.dedent("""
     scenario, work = sys.argv[1], Path(sys.argv[2])
     GOOD = {'enabled': True, 'backend': 'claude_api', 'model': 'a-model', 'api_key_env': 'MY_KEY'}
     off_deployment = ha.deployment_helper(False, GOOD)
-    allowed = ha.deployment_helper(True, dict(GOOD, backend="claude_cli"))
+    allowed = ha.deployment_helper(True, dict(GOOD, backend="claude_cli"), users="one")
     prefs = ha.HelperPreferences(on=(scenario != "user_off"))
     deployment = off_deployment if scenario == "deployment_off" else allowed
     result = building_flow(work)
