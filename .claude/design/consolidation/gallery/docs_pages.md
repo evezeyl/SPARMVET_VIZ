@@ -1,0 +1,17 @@
+# Checklist: the user-book and help pages of the Gallery
+
+**Complete: yes.** Method: `docs/user_guide/viz_gallery.qmd` (72 lines), `app/src/help/gallery.md` (26 lines) and `libs/viz_gallery/README.md` were read in full; the other pages that name the Gallery (`docs/index.qmd`, `docs/appendix/FAQ.qmd`, `Terminology.qmd`, `viz_factory_rationale.qmd`, `viz_factory_components.qmd`, `docs/foundations/core_architecture*.qmd`, `docs/deployment/container.qmd`, `docs/reference/environment_variables.qmd`, `running_helper_scripts.qmd`) were searched for Gallery text and the lines read. The user book follows the design (D-1260); it is not edited here. GL = `.claude/design/spaces/GALLERY.md`.
+
+| Source | Element | Disposition and state |
+|---|---|---|
+| `viz_gallery.qmd` | the Gallery as a visual cookbook; browse and filter; the triplet "four files, exactly named" | follows GL sections 2 and 5; "four files": stale (the bundle holds six files, GL section 2): GL section 14 |
+| `viz_gallery.qmd` 33-36 | `info` holds "all six taxonomy fields" | stale: five typed axes on the plot entry and a derived `geom`; `info` holds five other keys: GL section 3 and 4, 14 |
+| `viz_gallery.qmd` 44-54 | steps to add an example: create the bundle, run `generate_previews.py` (in the library's own `assets` folder), then `refresh_gallery.py` (in the library's own `assets` folder) | stale: neither script is there; the scripts are `assets/scripts/gallery_previews.py` and `assets/scripts/refresh_gallery.py`: GL section 7 and 14 |
+| `viz_gallery.qmd` 61-72 | six axes with their meanings; "authors must populate all six fields in the `info` block" | meanings: the spec (D-0399, GL section 3); the `info` statement is stale |
+| `viz_gallery.qmd` | "open a pull request" to contribute | contribution flow: GL section 8 (the contact is the repository's issues, D-0937; `CONTRIBUTING.md` exists; no decision on a PR flow) |
+| `app/src/help/gallery.md` (26 lines) | the in-app help: the six filter groups with Select all each, "ticks act only after Apply", a group with nothing ticked does not filter, the three tabs, the guidance pane, no in-app handoff (ADR-093), the difficulty guide (Simple: single geom, no wrangling) | current; GL section 5.6 (the help text as built); the difficulty guide repeats the cheatsheet rule that the verification found wrong for some examples (GL section 12); the help that stays open beside the screen: a study with no task line (D-0404's second study): GL section 12 |
+| `libs/viz_gallery/README.md` | the library: modules, the bundle, scripts | stale paths (`libs/viz_gallery/assets/...`), "four files", "first geom": GL section 10 and 14 |
+| `docs/index.qmd`, FAQ, Terminology, `core_architecture*.qmd`, `container.qmd`, `environment_variables.qmd` | name the Gallery as a space, the flag, the folder, `SPARMVET_GALLERY_DIR` | GL section 9 (D-1101, D-1118; the variable is `SPARMVET_GALLERY_DIR`); no conflict found |
+| `viz_factory_components.qmd` 479-532 | section 7 "Gallery Taxonomy (6-Axis Classification)": six axes, "authors must populate all six fields in the `info` block", links the cheatsheet as the canonical source | stale in the same way as `viz_gallery.qmd` (the `info` statement, the cheatsheet as source); D-0399 asks for this page to be generated from the spec: GL section 3, 12 and 14 |
+
+Counts: 9 rows. Of `viz_factory_components.qmd` only its Gallery section (479-532) was read; the rest is the components catalogue, not Gallery.
