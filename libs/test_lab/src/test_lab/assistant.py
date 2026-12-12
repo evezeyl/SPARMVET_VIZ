@@ -31,14 +31,15 @@ Reuse (D-1180): `reuse_plan(record)` says, without changing anything, which file
 same item with the same values is found again and is open); `reuse(plan)` applies them only when the user says yes. The new record names the copies the earlier one wrote.
 
 PROVISIONAL (an agent's choices; the owner has not read them; listed in the report of the slice): the place of this module (the design names `test_lab.cleaning`); the
-choices of each kind of item (`CHOICES`); bulk per kind AND scope (ids, or the field columns); bulk refused when two of its groups share a value (open question 144);
+choices of each kind of item (`CHOICES`); bulk per kind AND scope (ids, or the field columns); bulk refused when two of its groups share a value (a design detail of this module, not a decision of the owner: D-1205 answers question 144 for HOME's warning only);
 a header that equals another after the trim offers only "rename"; a typed value is refused when it is empty, starts or ends with a space, holds a character of 5.8 or a
 line break; the `.xls` choice "I will save it as .xlsx and add it again" is not a decision here (the user removes the file from the set); the column `by` of
 `changes.tsv` has a third value "reader" (an Excel cell written as text by the reader of TL4) and a column `column_number`; a row of another width is written as it
 is; the words of the messages and of `report.txt` (read by the owner in TL-W).
 
-Open questions, not decided here (`FOR_EVE/QUESTIONS.md`): overlapping groups (question 144; D-1205 decides only HOME's warning: both are items here; deciding one
-changes the values of the other, which then is a new item or is gone) and 146 (the anonymiser). The capitals kind uses lower() after NFC (D-1201, answer to 143).
+Open question, not decided here (`FOR_EVE/QUESTIONS.md`): 146 (the anonymiser). Overlapping groups: D-1205 decides HOME's warning (one line per kind, even when one group holds
+the other); here both are items, and deciding one changes the values of the other, which then is a new item or is gone; the refusal of a bulk over groups that share a
+value is a design detail of this module, listed as PROVISIONAL above. The capitals kind uses lower() after NFC (D-1201, answer to 143).
 
 Consumed by: `app/testlab` (TL9). If deleted: TEST_LAB cannot write a corrected copy.
 """

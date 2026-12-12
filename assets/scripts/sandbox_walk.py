@@ -698,7 +698,7 @@ def upload_part(w: Walk) -> None:
         w.page.locator("#nav_accordion").get_by_text("Data Import").first.click()
         w.idle()
         w.page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=30_000)
-        lines = table.read_text().splitlines(keepends=True)
+        lines = table.read_text(encoding="utf-8").splitlines(keepends=True)
         w.page.set_input_files("#data_import_multi_upload", {"name": "ResFinder_one_row_less.tsv", "mimeType": "text/tab-separated-values", "buffer": "".join(lines[:-1]).encode()})
         w.page.wait_for_selector("#data_import_assign_0", timeout=60_000)
         w.page.select_option("#data_import_assign_0", "ResFinder")

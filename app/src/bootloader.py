@@ -1,5 +1,5 @@
 # @deps
-# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_imports_dir (IMPORT-PATH-1), method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
+# provides: Bootloader (class), bootloader (global singleton instance), SidebarConfig (dataclass), method:get_agent_config, method:get_agent_adapter, method:get_palettes, method:get_contact, method:get_session_import_limits (D-0283), method:get_session_growth_limits, attr:available_data_analysis_recipes, attr:rejected_data_analysis_recipes (ADR-094 HOME load gate, structure check only since D1), method:data_status (the data check of one chosen recipe, D-0760/D-0768), method:named_recipe_failure (D-0767), property:recipe_named, method:recipe_selector_choices (D2), attr:data_analysis_recipe_advices (J12/J13, never reject), method:recheck_changed_data_analysis_recipes + attr:data_analysis_recipe_gate_version + attr:discovered_data_analysis_recipes (GATE-GAP-1), method:get_default_data_analysis_recipe (None = no recipe chosen, D2), attr:has_usable_data_analysis_recipe (issue #38 empty-state gate), attr:rejected_gallery_examples, attr:stale_gallery_pictures (D-0400), attr:gallery_index_status (gallery check at start, DEC48), method:take_stored_tables_notice (the one notice of the cache version sweep)
 # consumes: app/modules/app_root.py (build_app_root, app_root, app_folder), yaml, os, pathlib, typing, dataclasses, connector (get_connector), utils.table_keys (CACHE_VERSION_META, ENGINE_CACHE_VERSION, STORED_TABLES_REBUILT_NOTICE: the sweep of stored tables of another cache version at start, D-0240), libs/transformer/src/transformer/anchor.py (remove_tables_of_other_version, deferred import), app.modules.audit_trial (clean_trials: the trial folders of tried audit steps are removed at start, deferred import), app.modules.deployment_error, blueprint_arch.agent_adapter (deferred import), app.shared.gate (validate_data_analysis_recipe, checker_advices — HOME's gate, with name_check=name_problem of app.modules.name_budget), app.modules.home_data_check (check_data_analysis_recipe_data, data_paths_of), app.modules.data_analysis_recipe_validator (read_data_analysis_recipe_header, resolve_contact, DataStatus — ADR-094), app.modules.gallery_examples (check_gallery_at_start, deferred import), app.modules.renamed_keys, app.modules.session_manager (session_import_limits_from, deferred import), utils.path_expansion, app/shared/build.py (STORED_SEPARATOR)
 # consumed_by: app.src.server, app.src.ui, app.handlers.home_theater, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.modules.sidebar_registry
 # doc: ADR-031, ADR-026, ADR-048, ADR-073, ADR-076, ADR-078, ADR-087, ADR-094 (issue #38 closure note), project_conventions.md §"Deployment Resolution"
@@ -653,7 +653,7 @@ class Bootloader:
         if held is not None and held[0] == signature:
             return held[1]
         try:
-            check = check_data_analysis_recipe_data(path, imports_dir=self.get_imports_dir(), with_ids=False, session_files=session_files or None,
+            check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
                                                     session_only=bool(session_only))
             status = data_status_of(check)
         except Exception as e:
@@ -672,7 +672,7 @@ class Bootloader:
             return files[1], files[2], files[3]
         recipe_files = self._recipe_files(path)
         recipe_signature = files_signature(recipe_files)
-        data_files = [str(p) for p in data_paths_of(path, imports_dir=self.get_imports_dir())] if data else []
+        data_files = [str(p) for p in data_paths_of(path)] if data else []
         key = self._stat_key(recipe_files, self._recipe_dirs(path, recipe_files))
         self._recipe_scan_cache = {**self._recipe_scan_cache, name: (key, recipe_files, recipe_signature, data_files)}
         return recipe_files, recipe_signature, data_files
@@ -873,10 +873,11 @@ class Bootloader:
         """True when the run (`SPARMVET_DATA_ANALYSIS_RECIPE`) or the deployment (`default_data_analysis_recipe`) names the recipe HOME opens."""
         return bool(os.environ.get("SPARMVET_DATA_ANALYSIS_RECIPE") or self.default_data_analysis_recipe)
 
-    def recipe_selector_choices(self, names) -> dict:
+    def recipe_selector_choices(self, names, copy_only=()) -> dict:
         """The choices of the recipe selector: the empty choice first, always (D-0765: the user can go back to it from any recipe and choose another),
-        then the recipes."""
-        return {"": NO_RECIPE_PROMPT, **{name: name for name in names}}
+        then the recipes. `copy_only` (D-1252): the recipes of this view that run only on a session's own copy (no template in this deployment); their label says so (PROVISIONAL words)."""
+        copy_only = set(copy_only)
+        return {"": NO_RECIPE_PROMPT, **{name: (f"{name} (session copy, no template here)" if name in copy_only else name) for name in names}}
 
     def named_recipe_failure(self) -> tuple[str, dict] | None:
         """(name, record of its rejection) when the run or the deployment names the recipe HOME opens and that recipe has a bug (D-0767), else None.
@@ -914,7 +915,7 @@ class Bootloader:
             return {}  # unreachable
 
         try:
-            with open(self.deployment_path, "r") as f:
+            with open(self.deployment_path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             # ~ and ${VAR} in the folders of the deployment (ADR-091); an unset variable stops the app
             exit_if_errors(expand_deployment_paths(data, str(self.deployment_path)))
@@ -982,7 +983,7 @@ class Bootloader:
                 rel = loader.construct_scalar(node)
                 abs_inc = path.parent / rel
                 try:
-                    with open(abs_inc) as inc_f:
+                    with open(abs_inc, encoding="utf-8") as inc_f:
                         return yaml.safe_load(inc_f) or {}
                 except FileNotFoundError:
                     print(f"[Bootloader] WARNING: !include target not found: {abs_inc}")
@@ -990,7 +991,7 @@ class Bootloader:
 
             _TemplateLoader.add_constructor("!include", _include_constructor)
 
-            with open(path, "r") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 config = yaml.load(f, Loader=_TemplateLoader) or {}
             exit_if_errors(renamed_app_features_key_errors(config, str(path)))
         except Exception as e:
@@ -1074,13 +1075,6 @@ class Bootloader:
     def get_app_folder(self, key: str) -> Path:
         """One named folder of the app's own folder (`app_root.FOLDERS`): the ONE place every writer asks for its folder."""
         return app_folder(self.get_location("user_data"), key)
-
-    def get_imports_dir(self) -> Path:
-        """The folder of the recipes imported from reproducibility bundles: `<app folder>/imports/<recipe id>/data/`.
-
-        One folder per import (bundle_importer.py); the orchestrator finds the data of an imported recipe there.
-        """
-        return self.get_app_folder("imports")
 
     # Features that default TRUE when not declared in an app features file.
     # Everything else defaults False (opt-in).
@@ -1192,7 +1186,7 @@ class Bootloader:
             )
         else:
             try:
-                with open(palette_path) as f:
+                with open(palette_path, encoding="utf-8") as f:
                     raw = yaml.safe_load(f)
                 if not isinstance(raw, dict):
                     raise ValueError(

@@ -2204,7 +2204,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": true, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_quality_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary_quality\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quality_metrics_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quality_metrics\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"FastP_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"FastP\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quast_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quast\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Bracken_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Bracken\"}, {\"added\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"after_difference\": [], \"distinct_ids\": 38, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"ResFinder_not_in_original_data\", \"meaning\": \"The tool ran and found no resistance gene for this entity: no hit, counted as 0.\", \"missing_from_table\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 70, \"table\": \"ResFinder\"}, {\"added\": [\"52676003\"], \"after_difference\": [], \"distinct_ids\": 41, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"PlasmidFinder_not_in_original_data\", \"meaning\": \"no plasmid hit\", \"missing_from_table\": [\"52676003\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 163, \"table\": \"PlasmidFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"MLST\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"VirulenceFinder_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 984, \"table\": \"VirulenceFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_year_types_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_year_types\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_aggregated_no_key_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_aggregated_no_key\"}], \"union_count\": 42}",
+    "ids": "{\"completed\": true, \"has_metadata\": true, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Summary_quality_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Summary_quality\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quality_metrics_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quality_metrics\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"FastP_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"FastP\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Quast_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Quast\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Bracken_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"Bracken\"}, {\"added\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"after_difference\": [], \"distinct_ids\": 38, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"ResFinder_not_in_original_data\", \"meaning\": \"The tool ran and found no resistance gene for this entity: no hit, counted as 0.\", \"missing_from_table\": [\"40503315\", \"52676003\", \"75442817\", \"87836481\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 70, \"table\": \"ResFinder\"}, {\"added\": [\"52676003\"], \"after_difference\": [], \"distinct_ids\": 41, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"PlasmidFinder_not_in_original_data\", \"meaning\": \"no plasmid hit\", \"missing_from_table\": [\"52676003\"], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 163, \"table\": \"PlasmidFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"MLST\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"VirulenceFinder_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 984, \"table\": \"VirulenceFinder\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_year_types_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_year_types\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"QA_aggregated_no_key_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 42, \"table\": \"QA_aggregated_no_key\"}], \"union_count\": 42}",
     "ids_error": null,
     "problems": [],
     "status": {
@@ -2263,7 +2263,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"MLST\"}], \"union_count\": 42}",
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 42, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"MLST_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 42, \"table\": \"MLST\"}], \"union_count\": 42}",
     "ids_error": null,
     "problems": [],
     "status": {
@@ -2280,74 +2280,74 @@
    "validate_home": []
   },
   "testing/recipes/cgmlst_hamming.yaml": {
+   "checker_advices": [],
+   "checker_problems_build": [],
    "checker_problems_run": [],
    "checker_problems_run_home": [],
-   "checker_problems_build": [],
-   "checker_advices": [],
-   "engine_load": [],
-   "validate": [],
-   "validate_home": [],
-   "data_with_ids": {
-    "problems": [],
-    "warnings": [],
-    "ids": "null",
-    "ids_error": null,
-    "status": {
-     "missing": [],
-     "wrong": [],
-     "other": [],
-     "warnings": []
-    }
-   },
    "data_no_ids": {
-    "problems": [],
-    "warnings": [],
     "ids": "null",
     "ids_error": null,
+    "problems": [],
     "status": {
      "missing": [],
-     "wrong": [],
      "other": [],
-     "warnings": []
-    }
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
    },
    "data_session_only": {
-    "problems": [
-     {
-      "recipe": "cgmlst_hamming.yaml",
-      "location": "data_schemas.hamming",
-      "problem": "dataset cannot be loaded: The table 'hamming' has no data file in this session yet.",
-      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.",
-      "kind": "missing_file",
-      "table": "hamming",
-      "file": null,
-      "in_session": true
-     },
-     {
-      "recipe": "cgmlst_hamming.yaml",
-      "location": "additional_datasets_schemas.additional_information",
-      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file in this session yet.",
-      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data.",
-      "kind": "missing_file",
-      "table": "additional_information",
-      "file": null,
-      "in_session": true
-     }
-    ],
-    "warnings": [],
     "ids": "null",
     "ids_error": null,
+    "problems": [
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "data_schemas.hamming",
+      "problem": "dataset cannot be loaded: The table 'hamming' has no data file in this session yet.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "hamming",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     },
+     {
+      "file": null,
+      "in_session": true,
+      "kind": "missing_file",
+      "location": "additional_datasets_schemas.additional_information",
+      "problem": "dataset cannot be loaded: The table 'additional_information' has no data file in this session yet.",
+      "recipe": "cgmlst_hamming.yaml",
+      "table": "additional_information",
+      "tip": "Upload a file for it in the Data Import panel; or choose the template again and continue on its example data."
+     }
+    ],
     "status": {
      "missing": [
       "The table 'hamming' has no data file in this session yet.",
       "The table 'additional_information' has no data file in this session yet."
      ],
-     "wrong": [],
      "other": [],
-     "warnings": []
-    }
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
    },
-   "validate_data": []
+   "data_with_ids": {
+    "ids": "null",
+    "ids_error": null,
+    "problems": [],
+    "status": {
+     "missing": [],
+     "other": [],
+     "warnings": [],
+     "wrong": []
+    },
+    "warnings": []
+   },
+   "engine_load": [],
+   "validate": [],
+   "validate_data": [],
+   "validate_home": []
   },
   "testing/recipes/figshare_integration.yaml": {
    "checker_advices": [],
@@ -2414,7 +2414,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": true, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 980, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_phenotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 18437, \"table\": \"fg_phenotypes\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_genotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 10839, \"table\": \"fg_genotypes\"}], \"union_count\": 980}",
+    "ids": "{\"completed\": true, \"has_metadata\": true, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"metadata\", \"marker\": \"metadata_schema_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 980, \"table\": \"metadata_schema\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_phenotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 18437, \"table\": \"fg_phenotypes\"}, {\"added\": [], \"after_difference\": [], \"distinct_ids\": 980, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"fg_genotypes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": [], \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": [], \"rows\": 10839, \"table\": \"fg_genotypes\"}], \"union_count\": 980}",
     "ids_error": null,
     "problems": [],
     "status": {
@@ -2486,7 +2486,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 3, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Genes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 3, \"table\": \"Genes\"}], \"union_count\": 3}",
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 3, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Genes_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 3, \"table\": \"Genes\"}], \"union_count\": 3}",
     "ids_error": null,
     "problems": [
      {
@@ -2665,7 +2665,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 12, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Samples_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 12, \"table\": \"Samples\"}], \"union_count\": 12}",
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 12, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Samples_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 12, \"table\": \"Samples\"}], \"union_count\": 12}",
     "ids_error": null,
     "problems": [],
     "status": {
@@ -2724,7 +2724,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 18, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Variants_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 21, \"table\": \"Variants\"}], \"union_count\": 18}",
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 18, \"id_column\": \"sample_id\", \"kind\": \"data\", \"marker\": \"Variants_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 21, \"table\": \"Variants\"}], \"union_count\": 18}",
     "ids_error": null,
     "problems": [],
     "status": {
@@ -2783,7 +2783,7 @@
     "warnings": []
    },
    "data_with_ids": {
-    "ids": "{\"completed\": true, \"has_metadata\": false, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 10000, \"id_column\": \"id\", \"kind\": \"data\", \"marker\": \"Stress_Source_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 10000, \"table\": \"Stress_Source\"}], \"union_count\": 10000}",
+    "ids": "{\"completed\": true, \"has_metadata\": false, \"lookalikes\": [], \"lookalikes_skipped\": null, \"tables\": [{\"added\": [], \"after_difference\": [], \"distinct_ids\": 10000, \"id_column\": \"id\", \"kind\": \"data\", \"marker\": \"Stress_Source_not_in_original_data\", \"meaning\": \"Not yet stated by the recipe maker: an added line only says that this entity has no line in this table.\", \"missing_from_table\": null, \"no_id_line_numbers\": [], \"no_id_lines\": 0, \"not_in_metadata\": null, \"rows\": 10000, \"table\": \"Stress_Source\"}], \"union_count\": 10000}",
     "ids_error": null,
     "problems": [],
     "status": {

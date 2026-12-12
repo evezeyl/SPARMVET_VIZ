@@ -32,8 +32,10 @@ If deleted: a session cannot keep its template, and every view runs the template
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import os
+import shutil
 import uuid
 import tempfile
 from dataclasses import dataclass, field
@@ -244,6 +246,13 @@ def _write(target: Path, data: bytes) -> None:
 _FALLBACK_ROOT: dict = {}
 
 
+def _remove_fallback_root() -> None:
+    """Removes the process's fallback folder at exit: /tmp may be a RAM disk (D-1249), nothing is left there."""
+    root = _FALLBACK_ROOT.pop("root", None)
+    if root is not None:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _run_root(intake_dir: Path | None) -> Path:
     """The folder of the intake runs: the view's intake folder, or a folder of this process when there is none or the user folder cannot be written (D-0581: no session is saved then;
     the view still runs on its flat copy, never on the template)."""
@@ -252,13 +261,14 @@ def _run_root(intake_dir: Path | None) -> Path:
         try:
             root.mkdir(parents=True, exist_ok=True)
             probe = root / f".probe.{os.getpid()}"
-            probe.write_text("x")
+            probe.write_text("x", encoding="utf-8")
             probe.unlink()
             return root
         except OSError:
             pass
     if "root" not in _FALLBACK_ROOT:
         _FALLBACK_ROOT["root"] = Path(tempfile.mkdtemp(prefix="sparmvet_template_copies_"))
+        atexit.register(_remove_fallback_root)
     return _FALLBACK_ROOT["root"]
 
 
@@ -321,6 +331,11 @@ def run_banner_words(run: RecipeRun) -> str:
     """The plain sentence HOME shows above the theater: the session runs on its copy of the template (PROVISIONAL words, from the design page)."""
     return (f"This session runs on its copy of the template '{run.label}' (taken {run.taken_at[:10] or 'on an unknown day'}). "
             "An edit of the template file does not change this session's tables, plots or export.")
+
+
+def template_absent_words(recipe_id: str) -> str:
+    """The one plain line that says a session runs on its own copy because the deployment has no template of that id (D-1252; PROVISIONAL words)."""
+    return f"The template '{recipe_id}' itself is not in this deployment: this session runs on its own copy only."
 
 
 def run_record(run: RecipeRun | None, recipe_id: str, view_sha256: str) -> dict:

@@ -22,6 +22,9 @@ class Orch:
     def example_offer(self, recipe_id):      # W4b: no example data in these tests
         return False
 
+    def is_copy_only(self, recipe_id):       # the real orchestrator (orchestrator.py is_copy_only): "r" is a template of the deployment, not a recipe that runs only on a session's copy
+        return False
+
 
 BOOT = SimpleNamespace(available_data_analysis_recipes={"r": object()})
 

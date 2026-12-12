@@ -234,7 +234,7 @@ def define_server(input, output, session, *,
             return "Select an example"
         recipe_path = _example_dir() / "data_analysis_recipe.yaml"
         if recipe_path.exists():
-            with open(recipe_path, "r") as f:
+            with open(recipe_path, "r", encoding="utf-8") as f:
                 return f.read()
         return "Source YAML not found"
 
@@ -247,7 +247,7 @@ def define_server(input, output, session, *,
 
         md_path = _example_dir() / "example_meta.md"
         if md_path.exists():
-            with open(md_path, "r") as f:
+            with open(md_path, "r", encoding="utf-8") as f:
                 return ui.div(ui.HTML(external_links_new_tab(str(ui.markdown(f.read())))), class_="gallery-guidance-styled")
         return ui.div("Educational metadata (example_meta.md) missing.", class_="alert alert-warning")
 

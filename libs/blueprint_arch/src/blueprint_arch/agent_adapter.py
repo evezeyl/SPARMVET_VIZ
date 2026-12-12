@@ -216,7 +216,8 @@ class ClaudeCliAdapter:
             "context": context,
         }
         (session_dir / "session_meta.json").write_text(
-            json.dumps(meta, ensure_ascii=False, indent=2)
+            json.dumps(meta, ensure_ascii=False, indent=2),
+            encoding="utf-8",
         )
 
         self._sessions[session_id] = {

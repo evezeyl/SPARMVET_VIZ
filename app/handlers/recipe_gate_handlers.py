@@ -152,7 +152,7 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     of the view (its per-session mapping, S5). Made at every opening (D-1002; kept by the bootloader while the files keep their size and date). A copy that cannot be used (gone or changed
     outside the app, D-0960; more than one session of this template on this data) is a problem of its own, never replaced by the template. The ONE place HOME asks it."""
     from app.modules.data_analysis_recipe_validator import DataStatus
-    if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+    if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
         return bootloader.data_status(recipe_id, orchestrator.session_files(recipe_id))
     if orchestrator.example_offer(recipe_id):
         # W4b (D-0967): nothing runs on the example data before the user answers; HOME's theater shows the question (`example_data_handlers`), nothing is built or read
@@ -165,7 +165,7 @@ def view_data_status(bootloader, orchestrator, recipe_id):
     from app.modules.recipe_copy import TemplateUnreadable
     # Eve, 2026-12-06: a template that changed since the session took its copy is neither run nor drawn before the user answers the notice ("Keep my copy" / "Start a new session")
     _sessions = getattr(getattr(orchestrator, "copy_opener", None), "session_manager", None)
-    changed = tn.pending(_sessions, orchestrator, recipe_id, lambda path: bootloader.copy_gate(path))      # the gate is asked only when a session exists
+    changed = None if orchestrator.is_copy_only(recipe_id) else tn.pending(_sessions, orchestrator, recipe_id, lambda path: bootloader.copy_gate(path))      # the gate is asked only when a session exists; no template, no change (D-1252)
     if changed is not None:
         return DataStatus(other=(f"{tn.CHANGED_WAITING} 'Keep my copy' (the session goes on with its own copy) or 'Start a new session on the new template'.",))
     try:
@@ -183,7 +183,7 @@ def usable_config(bootloader, recipe_id, load, orchestrator):
     Not usable: the template failed the load gate (structure), the session's copy does not pass its own checks or cannot be used, or its data is not usable (missing or refused file, told
     by HOME for the chosen recipe). Nothing is computed from a failing recipe: every reader of `active_cfg` only reads `.raw_config` and shows its own empty state. The template on disk is
     never read here: the copy is (`orchestrator.recipe_file`)."""
-    if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+    if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
         return SimpleNamespace(raw_config={})
     if not view_data_status(bootloader, orchestrator, recipe_id).usable:
         return SimpleNamespace(raw_config={})   # HOME says what is missing or wrong; nothing is read or built from it
@@ -230,13 +230,17 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         """Runs once when the session starts: it reads no input."""
         tell_tables_rebuilt(bootloader, _notify)
 
+    def _listed() -> dict:
+        """The recipes this view may show: the deployment's usable templates and the recipes it runs only on a session's copy (D-1252)."""
+        return orchestrator.listed_recipes(bootloader.available_data_analysis_recipes) if orchestrator is not None else bootloader.available_data_analysis_recipes
+
     _remembered = shown_recipe if shown_recipe is not None else reactive.Value(None)   # the last recipe HOME showed (the selector is off the page while Blueprint is open)
     _switched = reactive.Value(None)     # (recipe that was open, recipe shown instead) after the gate dropped the open one
 
     @reactive.Effect
     def _remember_choice():
         v = safe_input(input, "data_analysis_recipe_id", None)
-        if v is not None and v in bootloader.available_data_analysis_recipes:
+        if v is not None and v in _listed():
             _remembered.set(v)
         elif v == "":
             with reactive.isolate():
@@ -252,13 +256,13 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         with reactive.isolate():
             remembered = _remembered.get()
             notice = _switched.get()
-        choices, selected, new_notice, announce = follow_step(bootloader.available_data_analysis_recipes, current, remembered,
+        choices, selected, new_notice, announce = follow_step(_listed(), current, remembered,
                                                               notice, keep_empty=True)
         if new_notice != notice:
             _switched.set(new_notice)
         if announce:
             _notify(gate_notes_text(new_notice), type="warning", duration=10)
-        ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(choices),
+        ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(choices, copy_only=(orchestrator.copy_only if orchestrator is not None else ())),
                          selected=selected if selected is not None else "")
 
     @reactive.Effect
@@ -272,9 +276,13 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
             # is the selector leaving the page (another user space), not a choice.
             with reactive.isolate():
                 orchestrator.set_session_files(previous, None)
+                if orchestrator.is_copy_only(previous):
+                    # D-1252: a recipe that runs only on a session's copy leaves the selector with the choice of another; the session is still in the Session Management panel
+                    orchestrator.remove_copy_only(previous)
+                    ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(_listed(), copy_only=orchestrator.copy_only), selected=value)
         with reactive.isolate():
             notice = _switched.get()
-        after, announce = notice_after_pick(notice, previous, value, bootloader.available_data_analysis_recipes)
+        after, announce = notice_after_pick(notice, previous, value, _listed())
         if after != notice:
             _switched.set(after)
         if announce:
@@ -287,7 +295,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
         recipe_gate_version.get()
         shown = _remembered.get()
         warnings = {}
-        if shown and shown in bootloader.available_data_analysis_recipes:
+        if shown and shown in _listed():
             texts = list((view_data_status(bootloader, orchestrator, shown) if orchestrator is not None else bootloader.data_status(shown)).warnings)
             if texts:
                 warnings = {shown: texts}

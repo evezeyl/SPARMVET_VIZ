@@ -19,9 +19,6 @@ def data_identity(recipe_id: str) -> tuple[str, dict[str, str]]:
     from app.src.bootloader import bootloader
     orchestrator = DataOrchestrator(
         data_analysis_recipes_dir=bootloader.get_location("data_analysis_recipes"),
-        
-        
-        imports_dir=bootloader.get_imports_dir(),
     )
     files = orchestrator.get_source_files(recipe_id)
     return batch_hash_of(dataset_file_hashes(files)), {k: str(Path(v)) for k, v in files.items()}

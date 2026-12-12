@@ -101,7 +101,7 @@ def _fresh_cache():
 
 
 class World:
-    def __init__(self, root: Path, imported: bool = False, w_parquet: bool = False, shared: bool = False):
+    def __init__(self, root: Path, w_parquet: bool = False, shared: bool = False):
         self.root = root
         self.recipes, self.raw, self.up = root / "recipes", root / "raw_data", root / "uploads"
         self.data = root / "data"
@@ -117,13 +117,7 @@ class World:
         (self.recipes / "tiny.yaml").write_text(RECIPE.format(t_path=self.t, u_path=self.u, w_path=self.w,
                                                               w_type="local_parquet" if w_parquet else "local_tsv", extra=extra))
         list_data(self.recipes / "tiny.yaml", base=self.data)      # W5 (D-0967): the files are listed in the example-data file, not in the recipe
-        self.imports = root / "imports"
-        if imported:
-            (self.imports / "tiny" / "data").mkdir(parents=True)
-            (self.imports / "tiny" / "data" / "T.tsv").write_text(T_OWN)
-            (self.imports / "tiny" / "data" / "U.tsv").write_text(U_OK)
-            (self.imports / "tiny" / "data" / "W.tsv").write_text("id\nw1\n")
-        self.orch = DataOrchestrator(self.recipes, imports_dir=self.imports, example_base=self.data)
+        self.orch = DataOrchestrator(self.recipes, example_base=self.data)
         self.store = root / "user" / "SPARMVET-VIZ_APP" / "session_intake" / "view"      # W4a: the intake folder of the view (the name `store` kept for the tests)
 
     def stored(self) -> list[Path]:
@@ -131,8 +125,8 @@ class World:
         return sorted(p for p in self.store.rglob("*") if p.is_file()) if self.store.exists() else []
 
     def own_files(self) -> dict:
-        """The bytes of every file of the user (the recipe's data, raw_data, the import folder): an upload must change none."""
-        return {p: p.read_bytes() for folder in (self.data, self.raw, self.imports) if folder.exists() for p in folder.rglob("*") if p.is_file()}
+        """The bytes of every file of the user (the recipe's data, raw_data): an upload must change none."""
+        return {p: p.read_bytes() for folder in (self.data, self.raw) if folder.exists() for p in folder.rglob("*") if p.is_file()}
 
     def upload(self, name: str, text: str | bytes, ds_id: str) -> Candidate:
         path = self.up / f"{len(list(self.up.iterdir()))}_{name}"
@@ -336,22 +330,6 @@ def test_keep_all_refuses_a_refused_verdict(world):
 
 # -- the place is the one the orchestrator reads ----------------------------------------------------------------------
 
-def test_a_recipe_imported_from_a_bundle_takes_an_upload_and_the_folder_of_the_import_is_unchanged(tmp_path):
-    # D-0746 lifted the refusal of before (IMPORTED_REFUSAL): the upload is kept in the app's store; the data the bundle carried is never written
-    w = World(tmp_path, imported=True)
-    own = w.own_files()
-    out = run(w, w.upload("T.tsv", "Sample ID\tCountry\tYear\nnew\tDK\t1\n", "T"))
-    assert out.ok and len(out.written) == 1 and out.tables_written == ["T"]
-    assert w.own_files() == own                                              # neither the import's folder nor the recipe's path is written
-    assert w.read("T")["sample_id"].to_list() == ["new"] and w.read("U")["id"].to_list() == ["u1", "u2"]     # the other tables still read the import
-
-
-def test_a_recipe_imported_from_a_bundle_still_refuses_a_file_it_cannot_read_and_keeps_nothing(tmp_path):
-    w = World(tmp_path, imported=True)
-    out = run(w, w.upload("T.tsv", T_SLUGS, "T"))
-    assert not out.ok and "expected file headers" in out.verdicts[0].error and w.stored() == [] and w.read("T")["sample_id"].to_list() == ["s1", "s2"]
-
-
 def test_a_file_named_after_the_table_in_a_data_folder_is_never_read_or_written_by_an_upload(tmp_path):
     """W5 (D-0968): the lookup by table name is removed; a `T.tsv` in a data folder is neither read in place of the table nor written by an upload."""
     w = World(tmp_path)
@@ -515,7 +493,7 @@ def test_a_damaged_file_is_an_ingestion_error_with_a_tip_on_every_read_and_a_ref
         assert raised.value.tip
         assert not isinstance(raised.value, pl.exceptions.PolarsError)
     with contextlib.redirect_stdout(io.StringIO()):
-        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", imports_dir=w.imports, with_ids=False)
+        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", with_ids=False)
     mine = [p for p in check.problems if p.table == ds_id]
     # the FILE is refused, never the recipe (rules_data_analysis_recipe_structure.md 11a)
     assert mine and all(p.kind == "wrong_file" and p.file == str({"T": w.t, "W": w.w}[ds_id]) for p in mine), check.problems

@@ -325,7 +325,7 @@ def main(argv=None):
         if not folder.is_dir():
             print(f"Missing folder: {folder}", file=sys.stderr)
             return 1
-        (folder / "example_data.tsv").write_text(MAKERS[name](), newline="")
+        (folder / "example_data.tsv").write_text(MAKERS[name](), newline="", encoding="utf-8")
         print(f"wrote {folder / 'example_data.tsv'}")
     return 0
 

@@ -210,7 +210,7 @@ def test_the_qa_amr_plot_table_has_42_entities_and_4_of_them_at_zero(tmp_path):
 
 
 def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
-    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", None)
+    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml")
     assert check.problems == [] and check.ids_error is None
     assert check.ids is not None and [t.table for t in check.ids.tables if t.added] == ["ResFinder", "PlasmidFinder"]
     assert any("ResFinder" in line and "4 line(s) were added" in line for line in report_lines(check.ids))
@@ -219,7 +219,7 @@ def test_the_data_check_returns_the_ids_as_warnings_and_never_as_a_problem():
 
 def test_the_plain_data_check_does_not_make_the_checks_of_the_ids():
     assert quiet(validate_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml") == []
-    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", None, False)
+    check = quiet(check_data_analysis_recipe_data, PIPELINES / f"{DEMO}.yaml", False)
     assert check.ids is None and check.problems == []
 
 

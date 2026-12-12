@@ -30,7 +30,6 @@ FOLDERS: Dict[str, str] = {
     "logs": "logs",                    # the logs of the app (D-0748); the audit log will sit beside `logs/id_logs` later
     "id_logs": "logs/id_logs",         # must come after "logs": the folders are made in this order, one level at a time
     "audit_logs": "logs/audit_logs",   # the audit log of each session (`app/modules/audit_log.py`, D-0679, D-0748)
-    "imports": "imports",
     "blueprint_drafts": "blueprint_drafts",
     "blueprint": "blueprint",          # must come before "blueprint_sessions"; BLUEPRINT's own place (D-1144)
     "blueprint_sessions": "blueprint/sessions",   # the sessions of BLUEPRINT: SPARMVET-VIZ_APP/blueprint/sessions/<session id>/ (D-1144)

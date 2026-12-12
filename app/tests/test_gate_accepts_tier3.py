@@ -31,7 +31,6 @@ def gate(tmp_path, raw):
     gate = Bootloader.__new__(Bootloader)
     gate.get_location = lambda key: str(tmp_path)
     gate.get_contact = lambda: None
-    gate.get_imports_dir = lambda: None
     gate.data_lookup = None
     return path, gate._gate_one(str(path))[0]
 

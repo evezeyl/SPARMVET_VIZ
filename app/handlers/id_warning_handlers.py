@@ -20,7 +20,7 @@ from __future__ import annotations
 from shiny import reactive, render, ui
 
 from app.modules.recipe_start import recipe_choice
-from app.modules.id_warning import ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
+from app.modules.id_warning import content_fingerprint, ids_differ, log_place_text, mark_read, quiet_line, read_status, warning_lines
 
 WARNING_ID = "id_warning_ui"
 EXPORT_SLOT_ID = "export_id_warning_ui"
@@ -54,7 +54,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
 
     def _status(state):
         read_version.get()
-        return read_status(state["folder"], state.get("session_id"), state["recipe_sha256"], state["data_batch_hash"])
+        return read_status(state["folder"], state.get("session_id"), state["recipe_sha256"], state["data_batch_hash"], content_fingerprint(state["run"]))
 
     @output
     @render.ui
@@ -66,7 +66,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         if state is None:
             return ui.div()
         run = state["run"]
-        lines = warning_lines(run)
+        lines = warning_lines(run, bootloader.is_enabled("test_lab_enabled"))
         if not lines:
             return ui.div()
         status = _status(state)
@@ -103,7 +103,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         state = _open_recipe_state()
         if state is None:
             return ui.div()
-        lines = warning_lines(state["run"])
+        lines = warning_lines(state["run"], bootloader.is_enabled("test_lab_enabled"))
         if not lines:
             return ui.div()
         status = _status(state)
@@ -121,7 +121,7 @@ def define_server(input, output, session, *, bootloader, safe_input, id_run_stat
         if not state.get("session_id"):
             click_problem.set((state["signature"], "No session is open for this recipe and data yet, so your click cannot be kept."))
             return
-        outcome = mark_read(state["folder"], state["session_id"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"])
+        outcome = mark_read(state["folder"], state["session_id"], state["recipe_id"], state["recipe_sha256"], state["data_batch_hash"], content=content_fingerprint(state["run"]))
         if outcome.written:
             click_problem.set(None)
             read_version.set(read_version.get() + 1)

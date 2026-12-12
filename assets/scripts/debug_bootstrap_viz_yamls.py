@@ -172,7 +172,7 @@ def main():
         if args.dry_run:
             print(f"[DRY RUN] Would create: {dest}")
         else:
-            with open(dest, "w") as f:
+            with open(dest, "w", encoding="utf-8") as f:
                 yaml.dump(data_analysis_recipe_data, f, default_flow_style=False)
             print(f"[CREATED] {dest}")
         created += 1

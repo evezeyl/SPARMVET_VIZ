@@ -85,7 +85,7 @@ class ConfigManager:
                 return {}
 
             try:
-                with open(filename, 'r') as f:
+                with open(filename, 'r', encoding="utf-8") as f:
                     content = yaml.load(f, Loader=yaml.SafeLoader)
                 if filename not in self.loaded_files:
                     self.loaded_files.append(filename)
@@ -133,7 +133,7 @@ class ConfigManager:
 
         # Stage 1: file existence + YAML parse
         try:
-            with open(yaml_path, 'r') as f:
+            with open(yaml_path, 'r', encoding="utf-8") as f:
                 self.raw_config = yaml.load(f, Loader=yaml.SafeLoader)
         except FileNotFoundError:
             exit_if_errors([DeploymentError(

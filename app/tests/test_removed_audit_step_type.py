@@ -197,13 +197,13 @@ def _full_bundle(record: dict) -> bytes:
 
 
 def test_a_complete_bundle_with_an_unknown_step_type_writes_nothing_to_the_recipes_or_the_import_folders(tmp_path):
-    """The whole `import_bundle` path with a real (not unreachable) bootloader: after the refusal both folders are empty.
+    """The whole `import_bundle` path with a real (not unreachable) bootloader: after the refusal the folder is empty.
     MUTATION B1: move the audit-record check in `import_bundle` below the writes and this fails (a file is found)."""
     from types import SimpleNamespace
-    recipes, imports = tmp_path / "recipes", tmp_path / "imports"
-    recipes.mkdir(); imports.mkdir()
-    bootloader = SimpleNamespace(data_analysis_recipes_dir=recipes, get_imports_dir=lambda: imports)
+    recipes = tmp_path / "recipes"
+    recipes.mkdir()
+    bootloader = SimpleNamespace(data_analysis_recipes_dir=recipes)
     record = _real_export_record([_node("filter_row", {"column": "a", "op": "ge", "value": 1}), _node("mystery", {"column": "a"})])
     with pytest.raises(BundleImportError, match=r"audit step 2 .*does not know"):
         import_bundle(_full_bundle(record), bootloader=bootloader)
-    assert list(recipes.rglob("*")) == [] and list(imports.rglob("*")) == [], "a refused bundle leaves nothing behind"
+    assert list(recipes.rglob("*")) == [], "a refused bundle leaves nothing behind"

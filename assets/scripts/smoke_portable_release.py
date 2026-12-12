@@ -539,7 +539,7 @@ def run(args: argparse.Namespace) -> None:
             if fake_quarto["tex_marker"].exists():
                 raise SmokeError("The app ran a TeX program of the computer (a decoy first on the PATH), not the LaTeX of the release.")
             if decoys["marker"].exists():
-                raise SmokeError(f"A decoy library of the computer was imported while the app ran: {decoys['marker'].read_text()}")
+                raise SmokeError(f"A decoy library of the computer was imported while the app ran: {decoys['marker'].read_text(encoding='utf-8')}")
             sessions = list((release / "my_data" / "SPARMVET-VIZ_APP" / "sessions").glob("s_*"))
             if not sessions:
                 raise SmokeError("No session was written inside the unzipped folder (my_data/SPARMVET-VIZ_APP/sessions).")

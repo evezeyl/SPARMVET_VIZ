@@ -184,9 +184,11 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
-def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None) -> dict:
+def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None, table_files: Mapping | None = None) -> dict:
     out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
            "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
+    if table_files:      # D-1056: each of those tables keeps the path (and name) its own file was listed under, though they share one copy
+        out["table_files"] = {t: {k: (table_files[t] or {}).get(k) for k in ("original_name", "original_path", "source")} for t in (tables or []) if t in table_files}
     if record.get("copy_path"):
         out["copy_path"] = record["copy_path"]      # W4a: the copy the session holds of this version, relative to its folder (`session_data`, D-1036 points 1 and 2)
     return out
@@ -240,7 +242,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "events": [],
     }
     if METADATA_ID in described:
-        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files)))
+        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files), described))
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
@@ -303,6 +305,7 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
         new = describe_files({METADATA_ID: files[METADATA_ID]}, source=source, intake=intake, now=now)[METADATA_ID]
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
+    sharing_files = describe_files({t: files[t] for t in sharing}, source=source, intake=intake, now=now) if sharing else {}      # D-1056
     versions = register.setdefault("metadata_versions", [])
     # S7: the same bytes are the same version. A view that reads a metadata the session already had (a reload reads the recipe's own file again, a Restore reads the copy of the
     # version its save was made on) makes that version current again, with an event, instead of a new version of the same file (PROVISIONAL, the builder's).
@@ -311,10 +314,11 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
         if new.get("copy_path") and not known.get("copy_path"):
             known["stored"], known["copy_path"] = True, new["copy_path"]
         known["tables"] = sharing
+        known["table_files"] = _metadata_record(known["id"], new, now, sharing, sharing_files).get("table_files", {})
         version_id = known["id"]
     else:
         version_id = f"m{len(versions) + 1}"
-        versions.append(_metadata_record(version_id, new, now, sharing))
+        versions.append(_metadata_record(version_id, new, now, sharing, sharing_files))
     register["current_metadata_version"] = version_id
     # D-1017: never silent: which version, why, and what it changes (the tables that read the metadata are built again; the steps are applied again by HOME, event `steps_reapplied`)
     where = source_words(new.get("source")) if new["sha256"] else "the metadata file is gone"
@@ -403,7 +407,7 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     if not path.exists():
         return None
     where = f"{label or 'Session ' + Path(session_dir).name} ({REGISTER_FILE})"
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"{where} is not a session file: it holds {type(data).__name__}, not the record of a session.")
     from app.modules.renamed_keys import legacy_session_problem      # a file with the current number and keys from before the rename names its fix (ADR-091)
@@ -431,7 +435,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     expected = int(register.get("revision") or 0)
     if path.exists():
         try:
-            on_disk = int(json.loads(path.read_text()).get("revision") or 0)
+            on_disk = int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 0)
         except Exception:
             on_disk = None
         if on_disk is not None and on_disk != expected:
@@ -441,7 +445,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     out = {**register, "revision": expected + 1, "last_used": now_iso()}      # `last_used`: when the register was last written (the panel of later slices sorts and warns by it)
     tmp = session_dir / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
     try:
-        tmp.write_text(json.dumps(out, indent=2))
+        tmp.write_text(json.dumps(out, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -561,7 +565,7 @@ def _index_entry(register: Mapping, folder: Path, size: int) -> dict:
 def read_index(root: Path) -> dict | None:
     """The index on disk, or None when it is missing, unreadable, not a mapping, of another format number or without its `sessions` mapping. No error: the caller rebuilds it."""
     try:
-        data = json.loads(index_path(root).read_text())
+        data = json.loads(index_path(root).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT or not isinstance(data.get("sessions"), dict):
@@ -605,7 +609,7 @@ def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True
     if write and previous != index:
         tmp = Path(root) / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
         try:
-            tmp.write_text(json.dumps(index, indent=2))
+            tmp.write_text(json.dumps(index, indent=2), encoding="utf-8")
             os.replace(tmp, index_path(root))
         except OSError as exc:
             problem = f"The index of the sessions could not be written ({exc.strerror or exc}); it is rebuilt from the sessions each time."

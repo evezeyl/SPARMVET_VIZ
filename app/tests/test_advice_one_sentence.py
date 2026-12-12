@@ -85,9 +85,6 @@ class _Gate:
     def get_location(self, key):
         return Path(".")
 
-    def get_imports_dir(self):
-        return None
-
 
 @pytest.mark.parametrize("code", sorted(RECIPES))
 def test_homes_gate_note_has_one_period_before_suggestion(tmp_path, monkeypatch, code):

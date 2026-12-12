@@ -337,8 +337,8 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
     # the data goes through a scratch folder into the session's own folder (`ensure_register`, the same way as an upload), and the scratch folder is removed.
     from app.modules.recipe_copy import import_template
     scratch = sm.new_intake_dir()
-    scratch.mkdir(parents=True)
     try:
+        scratch.mkdir(parents=True)
         frozen_recipe["id"] = original_recipe_id
         recipe_file = scratch / f"{original_recipe_id}.yaml"
         recipe_file.write_text(yaml.safe_dump(frozen_recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
@@ -369,11 +369,18 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
             raise BundleImportError(f"The bundle was not imported: its session could not be written ({exc}). Nothing was imported.") from exc
         created = bool(sm.created_register)
         if created:
-            # S10: the bundle says which session it was made from; the new register keeps that as an event (it is another session, never the exporter's)
+            # S10: the bundle says which session it was made from; the new register keeps that as an event (it is another session, never the exporter's).
+            # All or nothing: when the event cannot be written the session just made is removed, so no partial session is left.
             if exported.get("session_id"):
-                sm.add_event(register["session_id"], EVENT_BUNDLE_IMPORTED, exported_session_id=exported.get("session_id"), exported_audit_id=exported.get("audit_id"),
-                             exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
-                             detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
+                try:
+                    sm.add_event(register["session_id"], EVENT_BUNDLE_IMPORTED, exported_session_id=exported.get("session_id"), exported_audit_id=exported.get("audit_id"),
+                                 exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
+                                 detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
+                except Exception as exc:      # noqa: BLE001 - any failure of the record removes the half-made session
+                    shutil.rmtree(sm.folder_of(register["session_id"]), ignore_errors=True)
+                    raise BundleImportError(f"The bundle was not imported: the record of its origin could not be written ({exc}). Nothing was imported.") from exc
+    except OSError as exc:
+        raise BundleImportError(f"The bundle was not imported: a working folder could not be made or written ({exc}). Nothing was imported.") from exc
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     session_id = register["session_id"]

@@ -34,13 +34,12 @@ Consumed by: `test_lab.cleaning` decisions and writing (TL5b), `app/testlab` (TL
 """
 # @deps
 # provides: function:findings, function:fix_value, function:inside_keys, class:Findings, class:Table, class:Item, class:GroupItem, class:InsideValue, class:SimilarPair, class:Repeat, constant:INSIDE_KINDS, constant:CATEGORY_ORDER
-# consumes: test_lab.reading (the cells, the lines, the automatic tier), utils.value_variants (the groups, the suggested forms, the strip set), standard library (difflib)
+# consumes: test_lab.reading (the cells, the lines, the automatic tier), utils.value_variants (the groups, the similar spellings, the suggested forms, the strip set), standard library
 # consumed_by: libs/test_lab/src/test_lab/assistant.py, libs/test_lab/tests/test_cleaning.py, libs/test_lab/tests/test_assistant.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#5, .claude/design/studies/testlab_2026-12/round4/design.md#6.1, D-1160, D-1161, D-1176, D-1177, D-1186, D-1187, D-1192, D-1193
 # @end_deps
 from __future__ import annotations
 
-import difflib
 import functools
 import hashlib
 import json
@@ -85,8 +84,8 @@ _PLAIN_SCRIPTS = ("LATIN", "GREEK", "CYRILLIC")
 
 CATEGORY_ORDER = ("group_strong", "group_medium", "group_weak", "single", "column", "repeat", "header", "excel", "similar")
 FIELD_KINDS = (vv.INVISIBLE_OR_FORM, vv.CAPITALS, vv.DASH, vv.SEPARATOR_KIND)      # the strong and medium kinds; the weak ones are patterns of ids
-SIMILAR_THRESHOLD = 0.75
-SIMILAR_CAP = 2_000_000                                                           # candidate pairs looked at; more is not compared and the findings say so
+SIMILAR_THRESHOLD = vv.SIMILAR_THRESHOLD
+SIMILAR_CAP = vv.SIMILAR_CAP                                                           # candidate pairs looked at; more is not compared and the findings say so
 FEW_VALUES = 20
 MISSING_WORDS = ("na", "n/a", "nan", "null", "none", "-", "--", "?", ".")        # compared in lower case; an empty cell is not a word
 _DECIMAL_COMMA = re.compile(r"-?[0-9]+,[0-9]+")
@@ -633,55 +632,18 @@ def _single_items(scope: str, table: Optional[str], column: Optional[str], place
 
 
 def _similar(ids: Mapping[str, list], all_tables: Collection[str], group_of: Mapping[str, set]) -> Similar:
-    """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files; the measure is `difflib`'s ratio of the
-    cleaned forms and of the same forms with their words sorted, whichever is higher; 0.75 and above. A pair already in a group is not offered again."""
-    universe = frozenset(all_tables)
-    if len(universe) < 2:
-        return Similar()
+    """The similar spellings (5.9): ids that are missing from at least one file of the set, against the ids of the other files. The rule is the one function
+    `utils.value_variants.similar_pairs` (D-1287: HOME's id warning calls it too, so both find the same things); this wraps its answer with the files of each id."""
     found_in = {v: frozenset(p[0] for p in places) for v, places in ids.items()}
-    values = sorted(ids)
-    candidates = [v for v in values if found_in[v] != universe]
-    pairs_to_look = len(candidates) * len(values)
-    if pairs_to_look > SIMILAR_CAP:
-        return Similar(skipped=f"{len(candidates)} ids are missing from a file and there are {len(values)} ids in all, which is more than the {SIMILAR_CAP:,} pairs this check looks at: "
-                               "similar spellings were not looked for. Check that the id columns are the right ones.")
-    key1 = {v: vv.cleaned(v) for v in values}
-    key2 = {v: " ".join(sorted(k.split())) for v, k in key1.items()}
-    cand_set = set(candidates)
-    out, compared = [], 0
-    for c in candidates:
-        sm = difflib.SequenceMatcher(None, autojunk=False)
-        sm.set_seq2(key1[c])
-        tok: Optional[difflib.SequenceMatcher] = None
-        miss_c = universe - found_in[c]
-        for o in values:
-            if o == c or (o in cand_set and o < c):
-                continue                                     # a pair of two candidates is looked at once, from the smaller
-            if not (found_in[o] & miss_c or found_in[c] & (universe - found_in[o])):
-                continue                                     # neither is missing from a file that the other is in
-            if group_of.get(c, frozenset()) & group_of.get(o, frozenset()):
-                continue                                     # already offered as a group
-            compared += 1
-            ratio = 0.0
-            sm.set_seq1(key1[o])
-            if sm.real_quick_ratio() >= SIMILAR_THRESHOLD and sm.quick_ratio() >= SIMILAR_THRESHOLD:
-                ratio = sm.ratio()
-            if " " in key1[c] or " " in key1[o]:             # rearranged words: the same ratio on the words sorted (what the old token_set_ratio gave)
-                if tok is None:
-                    tok = difflib.SequenceMatcher(None, autojunk=False)
-                    tok.set_seq2(key2[c])
-                tok.set_seq1(key2[o])
-                ratio = max(ratio, tok.ratio())
-            if ratio >= SIMILAR_THRESHOLD:
-                first, second = sorted((c, o))
-                out.append((ratio, first, second))
-    pairs = []
-    for ratio, first, second in sorted(out, key=lambda x: (-x[0], x[1], x[2])):
-        def member(v):
-            return SimilarMember(v, vv.spelled(v), tuple(sorted(found_in[v])), tuple(sorted(universe - found_in[v])), tuple(sorted(ids[v])))
-        one = len(first) == len(second) and sum(1 for x, y in zip(first, second) if x != y) == 1
-        pairs.append(SimilarPair(_hash("similar", first, second), member(first), member(second), round(ratio, 4), one))
-    return Similar(tuple(pairs), compared)
+    result = vv.similar_pairs(found_in, all_tables, group_of, SIMILAR_THRESHOLD, SIMILAR_CAP)
+    if result.skipped:
+        return Similar(skipped=result.skipped)
+    universe = frozenset(all_tables)
+
+    def member(v):
+        return SimilarMember(v, vv.spelled(v), tuple(sorted(found_in[v])), tuple(sorted(universe - found_in[v])), tuple(sorted(ids[v])))
+    pairs = tuple(SimilarPair(_hash("similar", p.first, p.second), member(p.first), member(p.second), p.ratio, p.differ_by_one) for p in result.pairs)
+    return Similar(pairs, result.compared)
 
 
 def findings(tables: Sequence[Table], *, ticked: Optional[Iterable[str]] = None, similar: bool = True, what: str = "id") -> Findings:

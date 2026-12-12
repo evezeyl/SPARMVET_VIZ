@@ -78,7 +78,7 @@ def main():
         },
     }
 
-    with open(out_path, "w") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         for line in args.description.splitlines() or [""]:
             f.write(f"# {line}\n")
         yaml.dump(deployment, f, sort_keys=False, default_flow_style=False)

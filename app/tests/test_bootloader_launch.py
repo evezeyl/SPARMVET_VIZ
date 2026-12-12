@@ -410,7 +410,7 @@ def test_the_start_builds_the_app_folder_and_a_second_start_changes_nothing(tmp_
     first = Bootloader()
     app_dir = root / "user_data" / "SPARMVET-VIZ_APP"
     assert first.get_app_root() == app_dir and (app_dir / "README.txt").is_file() and (app_dir / "tables").is_dir()
-    assert first.get_app_folder("sessions") == app_dir / "sessions" and first.get_imports_dir() == app_dir / "imports"
+    assert first.get_app_folder("sessions") == app_dir / "sessions"
     (app_dir / "sessions" / "keep.txt").write_text("mine")
     Bootloader()
     assert (app_dir / "sessions" / "keep.txt").read_text() == "mine"

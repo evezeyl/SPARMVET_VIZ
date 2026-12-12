@@ -277,19 +277,6 @@ def test_an_unknown_table_in_a_pinned_recipe_gives_the_plain_error(tmp_path):
         world.orch.read_source("tiny", "T", loaded=pinned)
 
 
-def test_a_table_not_in_the_import_folder_fails_and_raw_data_is_never_read(tmp_path):
-    world = World(tmp_path)
-    imports = tmp_path / "imports"
-    (imports / "tiny" / "data").mkdir(parents=True)
-    orch = DataOrchestrator(world.data_analysis_recipes_dir, example_base=tmp_path, imports_dir=imports)
-    assert world.data_file.exists()   # the example-data file names a file for T that exists
-    with pytest.raises(IngestionError, match="has no file in the data folder of the import of 'tiny'") as caught:
-        orch.read_source("tiny", "T")
-    assert "Source table 'T' could not be read" in str(caught.value)
-    (imports / "tiny" / "data" / "T.tsv").write_text("sample_id\tgroup\nonly\tA\n")
-    assert orch.read_source("tiny", "T").collect().rows() == [("only", "A")]   # now the import's file, not the example data's
-
-
 # -- the source tables of a plot: the graph ------------------------------------------------------
 
 def _schema(cols):

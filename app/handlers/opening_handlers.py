@@ -135,7 +135,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, viz_facto
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return
         recipe_id = recipe_choice(safe_input(input, "data_analysis_recipe_id", None), bootloader.get_default_data_analysis_recipe())
-        if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+        if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
             return
         if not view_data_status(bootloader, orchestrator, recipe_id).usable:      # W2: the session's copy of the template and the data this view reads (D-1002)
             return   # a file is missing or refused (D-0760): HOME says which, nothing is built or read; the data is checked again when the user chooses the recipe again (D-0768)
