@@ -55,10 +55,10 @@ class DataAnalysisRecipeBootstrapper:
         df = read_sample(tsv_path)
         fields, pk_candidates = infer_fields(df, self.cardinality_threshold)
 
-        with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w') as f:
+        with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w', encoding="utf-8") as f:
             yaml.safe_dump(fields, f, sort_keys=False)
 
-        with open(fragments_dir / f"{table_id}_wrangling.yaml", 'w') as f:
+        with open(fragments_dir / f"{table_id}_wrangling.yaml", 'w', encoding="utf-8") as f:
             if pk_candidates:
                 f.write(f"# Candidate PK: {', '.join(pk_candidates)} (100% unique)\n")
             yaml.safe_dump({"steps": tier1_steps}, f, sort_keys=False)
@@ -181,7 +181,7 @@ class DataAnalysisRecipeBootstrapper:
         master_data_analysis_recipe["analysis_groups"] = {}
 
         master_file = data_analysis_recipe_dir / f"{data_analysis_recipe_id}.yaml"
-        with open(master_file, 'w') as f:
+        with open(master_file, 'w', encoding="utf-8") as f:
             yaml.safe_dump(master_data_analysis_recipe, f, sort_keys=False)
         # W5 (D-0967, D-1022): the files the recipe was bootstrapped from are its example data, named in `<id>.data.yaml` next to it
         example_data_file_of(master_file).write_text(example_data_text(data_analysis_recipe_id, listed), encoding="utf-8")

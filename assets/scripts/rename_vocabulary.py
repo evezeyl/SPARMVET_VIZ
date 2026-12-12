@@ -71,7 +71,7 @@ def resolve_ctx(text: str, noun: dict) -> str:
 
 
 def load_pairs():
-    rules = yaml.safe_load(RULES.read_text())
+    rules = yaml.safe_load(RULES.read_text(encoding="utf-8"))
     pairs = []
     for old, new in rules["pairs"]:
         pairs.extend(forms(old, new))
@@ -245,7 +245,7 @@ _CAMEL = re.compile(r"[a-z][A-Z]")
 
 
 PROTECT_PHRASES = []
-RULES_PROTECT = [str(p) for p in (yaml.safe_load(RULES.read_text()).get("protect_phrases") or [])]
+RULES_PROTECT = [str(p) for p in (yaml.safe_load(RULES.read_text(encoding="utf-8")).get("protect_phrases") or [])]
 
 
 def _plain_case(part: str):
@@ -656,7 +656,7 @@ def main() -> int:
     text = "\n".join(lines) + "\n"
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out}: {len(rows)} tokens, {len(unmapped)} unmapped, {len(path_rows)} paths")
     else:
         print(text)

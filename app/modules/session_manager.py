@@ -447,7 +447,7 @@ class SessionManager:
         try:
             self.root.mkdir(parents=True, exist_ok=True)   # the app folder is built at start; this keeps a SessionManager of its own (tests, scripts) working
             probe = self.root / ".write_probe"
-            probe.write_text("x")
+            probe.write_text("x", encoding="utf-8")
             probe.unlink()
             return True
         except OSError:
@@ -491,7 +491,7 @@ class SessionManager:
     def _read_current_json(path: Path, label: str) -> dict:
         """Read a stored session file; refuse one written before the rename, naming the fix."""
         from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError(_not_a_mapping_line(f"{label} ({path.name})", data))
         problem = (session_format_problem(data, f"{label} ({path.name})")
@@ -724,7 +724,7 @@ class SessionManager:
         }
         path = folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(ghost, indent=2))
+        path.write_text(json.dumps(ghost, indent=2), encoding="utf-8")
 
         def change(reg: dict) -> None:
             current = sr.current_audit(reg) or sr.start_audit(reg)
@@ -1032,7 +1032,7 @@ class SessionManager:
     def _note_import(self, staged: Path, zip_session_id: str) -> None:
         """S10: write the event `imported` into the register of the unpacked session (before it is moved into place). W4a: the zip is the session folder and carries every copy (checked
         before anything is written), so the event only says where the session came from. The register is otherwise as it was in the zip (events are append only)."""
-        register = json.loads((staged / sr.REGISTER_FILE).read_text())
+        register = json.loads((staged / sr.REGISTER_FILE).read_text(encoding="utf-8"))
         sr.add_event(register, sr.EVENT_IMPORTED, from_session_id=zip_session_id,
                      detail="imported from a session zip, which holds the whole session folder: the register, the saves, the copy of the template and the data files")
         sr.write_register(staged, register)
@@ -1397,7 +1397,7 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
     when = timestamps.now_iso()
     for path in folder.rglob("*.json"):
         try:
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
         except Exception:
             continue
         if not isinstance(data, dict) or "session_id" not in data:
@@ -1411,7 +1411,7 @@ def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
             for audit in data.get("audits") or []:
                 audit["audit_of"] = new_id
             sr.add_event(data, "imported", when, imported_from=original_id)
-        path.write_text(json.dumps(data, indent=2))
+        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def _reason(exc: BaseException) -> str:

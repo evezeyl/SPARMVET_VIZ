@@ -33,7 +33,7 @@ class XlsxExtractor:
         effective_out_dir.mkdir(parents=True, exist_ok=True)
 
         # Load config
-        with open(config_p, 'r') as f:
+        with open(config_p, 'r', encoding="utf-8") as f:
             config = yaml.safe_load(f)
 
         sheets_to_extract = config.get("extract_sheets", {})

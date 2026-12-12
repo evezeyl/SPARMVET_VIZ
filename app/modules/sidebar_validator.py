@@ -212,13 +212,13 @@ class SidebarValidator:
                 rel = loader.construct_scalar(node)
                 abs_path = path.parent / rel
                 try:
-                    with open(abs_path) as f:
+                    with open(abs_path, encoding="utf-8") as f:
                         return yaml.safe_load(f) or {}
                 except FileNotFoundError:
                     return f"__missing__: {abs_path}"
 
             _Loader.add_constructor("!include", _include)
-            with open(path) as f:
+            with open(path, encoding="utf-8") as f:
                 template = yaml.load(f, Loader=_Loader) or {}
         except Exception as e:
             return [DeploymentError(

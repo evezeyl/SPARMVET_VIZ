@@ -54,10 +54,10 @@ def build(source_dir: Path, output_dir: Path) -> list[Path]:
     broken = FASTP_HEADER_TO_BREAK[:-1] + "x"
     tsv(fastp.rename({FASTP_HEADER_TO_BREAK: broken}), "FastP_error_misspelled_header.tsv")
     path = output_dir / "FastP_error_wrong_delimiter.tsv"
-    path.write_text(fastp.write_csv(separator=","))
+    path.write_text(fastp.write_csv(separator=","), encoding="utf-8")
     written.append(path)
     path = output_dir / "FastP_error_no_header.tsv"
-    path.write_text(fastp.write_csv(separator="\t", include_header=False))
+    path.write_text(fastp.write_csv(separator="\t", include_header=False), encoding="utf-8")
     written.append(path)
 
     # --- rejected by the import: text in a numeric column (type check, issue #11) --------------

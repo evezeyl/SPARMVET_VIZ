@@ -252,7 +252,7 @@ def _run_root(intake_dir: Path | None) -> Path:
         try:
             root.mkdir(parents=True, exist_ok=True)
             probe = root / f".probe.{os.getpid()}"
-            probe.write_text("x")
+            probe.write_text("x", encoding="utf-8")
             probe.unlink()
             return root
         except OSError:
