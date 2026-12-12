@@ -115,6 +115,13 @@
 - **consumed_by:** `app/blueprint/check_service.py`, `app/tests/test_blueprint_problem_form.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`
 
+## `app/blueprint/scaffold.py`
+- **Role:** `info`
+- **provides:** `function:read_tables`, `function:scaffold`, `function:often_an_id`, `class:TableChoice`, `class:JoinChoice`, `class:TableInfo`, `class:ColumnInfo`, `class:ScaffoldResult`, `class:ScaffoldRefused`
+- **consumes:** `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
+- **consumed_by:** `app/tests/test_blueprint_scaffold.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
+
 ## `app/handlers/__init__.py`
 - **Role:** `ref`
 - **provides:** `Shiny handler package (ADR-045 Two-Category Law); exposes define_server() entry points for all handler modules`
@@ -964,6 +971,11 @@
 - **consumes:** `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/blueprint/problem_form.py`, `assets/scripts/gate_baseline.py`, `app/shared/gate.py`, `app/modules/home_data_check.py`, `app/modules/name_budget.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222)`
 
+## `app/tests/test_blueprint_scaffold.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/build.py`, `app/modules/name_budget.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225)`
+
 ## `app/tests/test_check_never_crashes_the_gate.py`
 - **Role:** `info`
 - **consumes:** `app/modules/data_analysis_recipe_validator.py (checker_problems`, `checker_advices`, `validate_data_analysis_recipe)`, `app/src/bootloader.py (Bootloader._gate_one)`, `libs/utils/src/utils/recipe_check.py (J05`, `ST01`, `PS04)`
@@ -1714,7 +1726,7 @@
 ## `libs/test_lab/src/test_lab/bootstrapper.py`
 - **Role:** `info`
 - **provides:** `DataAnalysisRecipeBootstrapper class (bootstrap`, `id_cleaning_steps) — infers TSV schemas`
-- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py`
+- **consumes:** `polars`, `pathlib`, `typing`, `yaml`, `re (stdlib/third-party)`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/field_suggest.py (infer_fields`, `read_text_table`, `sanitize_name)`
 - **consumed_by:** `libs/test_lab/tests/test_bootstrapper.py`
 
 ## `libs/test_lab/src/test_lab/change_tables.py`
@@ -1993,10 +2005,10 @@
 
 ## `libs/utils/src/utils/field_suggest.py`
 - **Role:** `ref`
-- **provides:** `function:sanitize_name`, `function:map_dtype`, `function:infer_fields`, `function:suggest_input_fields`, `function:read_sample`, `function:keeps_leading_zero`, `constant:LEADING_ZERO`, `function:columns_not_imported`, `function:not_imported_sentence`, `constant:ENTITY_ID_NAMES`, `constant:SAMPLE_ROWS`, `constant:CARDINALITY_THRESHOLD`
+- **provides:** `function:sanitize_name`, `function:read_text_table`, `function:suggest_type`, `function:suggest_columns`, `function:infer_fields`, `function:suggest_input_fields`, `function:columns_not_imported`, `function:not_imported_sentence`, `class:TypeSuggestion`, `class:ColumnSuggestion`
 - **consumes:** `polars (the engine)`
-- **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/tests/test_field_suggest.py`
-- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163`, `D-1188)`
+- **consumed_by:** `libs/test_lab/src/test_lab/bootstrapper.py`, `libs/test_lab/src/test_lab/scaffolder.py`, `libs/utils/src/utils/recipe_edit.py`, `app/blueprint/scaffold.py`, `libs/utils/tests/test_field_suggest.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 13`, `the rule of the type suggestion)`, `.claude/design/spaces/BLUEPRINT.md (sections 2.5`, `14.2)`, `.claude/knowledge/decision_ledger.md (D-1153`, `D-1163`, `D-1181`, `D-1188)`
 
 ## `libs/utils/src/utils/filter_values.py`
 - **Role:** `ref`
@@ -2342,7 +2354,7 @@
 ## `libs/utils/tests/test_field_suggest.py`
 - **Role:** `ref`
 - **consumes:** `libs/utils/src/utils/field_suggest.py`
-- **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`
+- **doc:** `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (2.5)`, `.claude/knowledge/decision_ledger.md (D-1181`, `D-1188)`
 
 ## `libs/utils/tests/test_key_candidates.py`
 - **Role:** `ref`
