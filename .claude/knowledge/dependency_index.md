@@ -2043,7 +2043,7 @@
 
 ## `libs/utils/src/utils/id_log.py`
 - **Role:** `ref`
-- **provides:** `function:build_entry`, `function:write_entry`, `function:record_read`, `function:read_log`, `function:entry_text`, `function:log_path`, `class:LogOutcome`
+- **provides:** `function:build_entry`, `function:write_entry`, `function:record_read`, `function:read_log`, `function:entry_text`, `function:log_path`, `function:lookalike_fingerprint`, `class:LogOutcome`
 - **consumes:** `libs/utils/src/utils/id_completion.py (IdReport)`
 - **consumed_by:** `app/modules/id_check_run.py`, `app/modules/id_warning.py`, `app/handlers/export_handlers.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0575`, `D-0576`, `D-0581`, `D-0582`, `D-0592)`, `.claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md`

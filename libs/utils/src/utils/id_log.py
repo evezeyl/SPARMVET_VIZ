@@ -17,7 +17,7 @@ warning can show it (the pattern of `SessionManager._probe_writable`, D-0581).
 Pure Python (YAML only), no Shiny, no Polars.
 
 # @deps
-# provides: function:build_entry, function:write_entry, function:record_read, function:read_log, function:entry_text, function:log_path, class:LogOutcome
+# provides: function:build_entry, function:write_entry, function:record_read, function:read_log, function:entry_text, function:log_path, function:lookalike_fingerprint, class:LogOutcome
 # consumes: libs/utils/src/utils/id_completion.py (IdReport)
 # consumed_by: app/modules/id_check_run.py, app/modules/id_warning.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0575, D-0576, D-0581, D-0582, D-0592), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -128,11 +128,17 @@ def _write_atomic(path: Path, data: Dict[str, Any]) -> None:
 
 def lookalike_fingerprint(ids: Dict[str, Any]) -> str:
     """A short fingerprint of what the log says about look-alike ids (the `ids` part of an entry, or `IdReport.as_dict()`); "" when it says nothing. A click "I have read
-    this" records it, so that a warning with other look-alike lines is shown again until it is read again (D-0582, PROVISIONAL, D-0613)."""
+    this" records it, so that a warning with other look-alike lines is shown again until it is read again (D-0582, PROVISIONAL, D-0613). It hashes only what the user saw
+    flagged: the kinds and their member ids (each with the tables that hold it), sorted so that the order of the tables does not matter, and whether similar spellings
+    were not looked for. The words of a line are not in it: a change of wording must not turn an earlier click back to unread."""
     groups, skipped = ids.get("lookalike_ids"), ids.get("lookalike_ids_not_looked_for")
     if not groups and not skipped:
         return ""
-    return hashlib.sha256(json.dumps([groups, skipped], sort_keys=True, ensure_ascii=True).encode("ascii")).hexdigest()[:16]
+    kinds = sorted(
+        (str(entry.get("kind")), sorted(sorted((str(m.get("id")), sorted(str(t) for t in m.get("tables") or [])) for m in group) for group in entry.get("members") or []))
+        for entry in groups or []
+    )
+    return hashlib.sha256(json.dumps([kinds, bool(skipped)], ensure_ascii=True).encode("ascii")).hexdigest()[:16]
 
 
 def _lookalikes(entry: Dict[str, Any]) -> Any:

@@ -239,3 +239,23 @@ def test_the_fingerprint_does_not_depend_on_the_order_the_tables_are_read(tmp_pa
     _, _, a = the_world(tmp_path / "a")
     _, _, b = the_world(tmp_path / "b")
     assert content_fingerprint(run_of(a)) == content_fingerprint(run_of(b)) != ""
+
+
+def test_other_words_for_the_same_kinds_and_members_still_count_as_read(tmp_path):
+    import copy
+    from app.modules.id_warning import content_fingerprint
+    from utils.id_log import lookalike_fingerprint
+    _, _, report = the_world(tmp_path / "w")
+    ids = report.as_dict()
+    reworded = copy.deepcopy(ids)
+    for entry in reworded["lookalike_ids"]:
+        entry["words"] = "another wording of the same finding"
+        entry["section"] = "another section label"
+    assert lookalike_fingerprint(reworded) == lookalike_fingerprint(ids) != ""
+    # the member ids are what counts: another id gives another fingerprint
+    changed = copy.deepcopy(ids)
+    changed["lookalike_ids"][0]["members"][0][0]["id"] += "X"
+    assert lookalike_fingerprint(changed) != lookalike_fingerprint(ids)
+    run = run_of(report)
+    read_once(tmp_path, run)
+    assert status(tmp_path, run).read and content_fingerprint(run) == lookalike_fingerprint(ids)

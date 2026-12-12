@@ -82,6 +82,7 @@ Built (TL2): HOME's id check (`libs/utils/src/utils/id_completion.py`) uses `val
 - Kind words: invisible or form "These look the same but are written differently (an invisible character, an unusual space or a separate accent mark)"; capitals "Only capitals differ"; dash "Only the kind of dash differs"; separator "Only the separator differs (a dash, an underscore, a dot or a space)"; separator missing, leading zeros, one id inside another "Possibly the same id, ..." with the sentence "This kind can also join different ids (...): check before you choose."
 - New: similar spelling "Similar spelling, a guess: `S001` (A; metadata_schema), `S011` (metadata_schema). They may be two different ids."; Excel date "Looks like a name that Excel turned into a date: `2-Sep` (metadata_schema). It cannot be recovered from the file: check it against the source."
 - Overflow: "...; and N more groups of this kind (the log of the ids lists them all)."
+- Reading of two decisions (PROVISIONAL): D-1287 asks for a pointer to TEST_LAB on each line, and D-1190 shows TEST_LAB only where `test_lab_enabled` is on. Where TEST_LAB is off, a line therefore ends with "Correct them at the source" instead of the TEST_LAB pointer. This is an agent reading of the two, not a ledger line; Eve may reverse it.
 
 ## 3. TEST_LAB: the set check and the cleaning
 
