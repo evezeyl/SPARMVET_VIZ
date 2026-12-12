@@ -391,6 +391,42 @@ def test_the_folder_is_emptied_when_the_recipe_text_or_the_data_change(tmp_path)
     assert isinstance(after, Preview) and all(v is None or v >= 3.0 or v != v for v in after.head["score"].to_list())
 
 
+def _count_listing_reads(monkeypatch):
+    import app.blueprint.draft_reader as reader_module
+    calls = []
+    real = reader_module.read_example_data
+
+    def counting(*args, **kwargs):
+        calls.append(args)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(reader_module, "read_example_data", counting)
+    return calls
+
+
+def test_one_look_reads_the_example_data_file_once_and_a_changed_file_is_read_again(tmp_path, monkeypatch):
+    # the cause of the 67 reads of one look (review of BP-S13, point 5): the reader read the file at every table asked
+    session = session_of(tmp_path, CLEAN)
+    service = PreviewService(session)
+    calls = _count_listing_reads(monkeypatch)
+    assert isinstance(quiet(service.preview, Place("C", 2)), Preview)
+    assert len(calls) == 1
+    quiet(service.draw, "P")
+    assert len(calls) == 2                      # the next look reads again: nothing is served from an earlier look
+    # the listing changes between two looks: the next look sees it (a table loses its file)
+    listing = session.recipe_folder / f"{session.recipe_id}.data.yaml"
+    listing.write_text(listing.read_text().replace("M.tsv", "missing_M.tsv"))
+    failed = quiet(service.preview, Place("C", 1))
+    assert isinstance(failed, PreviewFailed) and len(calls) > 2      # read again (the failure path reads once more to say why)
+
+
+def test_the_data_check_of_a_draft_reads_the_example_data_file_once(tmp_path, monkeypatch):
+    from app.blueprint.check_service import CheckService
+    session = session_of(tmp_path, CLEAN)
+    calls = _count_listing_reads(monkeypatch)
+    quiet(CheckService(name_check=None).data_check, session.recipe_file)
+    assert len(calls) == 1
+
+
 # -- 5. the words ----------------------------------------------------------------------------------------------------------------------------------------
 
 def test_a_table_with_no_data_file_says_so_in_plain_words(tmp_path):

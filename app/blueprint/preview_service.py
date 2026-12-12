@@ -52,7 +52,7 @@ from typing import Any, Callable, Optional
 import polars as pl
 
 from app.blueprint.draft_reader import DraftTableReader
-from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, SourceFile, explain_join_failure, explain_table_failure, explain_tier2_failure,
+from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
                               explain_tier3_failure, draw_plot, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
                               tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
@@ -184,7 +184,6 @@ class PreviewService:
         self.reader = DraftTableReader(session.recipe_file)
         self.plot_engines = plot_engines if plot_engines is not None else PlotEngines()
         self._signature: Optional[tuple] = None
-        self._entries: dict = {}
         self.empty()
 
     # -- the folder ---------------------------------------------------------------------------------------------------------------------------------------
@@ -204,29 +203,21 @@ class PreviewService:
         shutil.rmtree(self.folder, ignore_errors=True)
         self.folder.mkdir(parents=True, exist_ok=True)
 
-    def _compute(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys, dict]:
-        """The draft as it is now, its keys (`utils.table_keys`, over the files the draft's example data lists) and those entries. No side effect."""
+    def _compute(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys]:
+        """The draft as it is now and its keys (`utils.table_keys`, over the files the draft's example data lists). No side effect."""
         loaded = load_data_analysis_recipe(self.session.recipe_file)
         entries = self.reader.entries()
         files = {table: entry.path for table, entry in entries.items() if entry.usable and table in schemas_of(loaded.raw)}
-        return loaded, data_analysis_recipe_keys(loaded, dataset_file_hashes(files)), entries
+        return loaded, data_analysis_recipe_keys(loaded, dataset_file_hashes(files))
 
     def _state(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys]:
         """`_compute`, and the folder is emptied when the file set of the recipe or the content of the data changed since the last look."""
-        loaded, keys, self._entries = self._compute()
+        loaded, keys = self._compute()
         signature = (keys.data_analysis_recipe_sha256, keys.data_batch_hash)
         if self._signature is not None and signature != self._signature:
             self.empty()
         self._signature = signature
         return loaded, keys
-
-    def _locate(self, table: str, schema: dict) -> SourceFile:
-        """`DraftTableReader.locate` over the example data read once for this look (the build asks for a file many times per table); a table with no usable
-        file is handed to the reader, which says why in its words (D-0968)."""
-        entry = self._entries.get(table)
-        if entry is None or not entry.usable:
-            return self.reader.locate(table, schema)
-        return SourceFile(entry.path, Path(entry.path).name)
 
     # -- the tiers of a place, from the shared parts --------------------------------------------------------------------------------------------------------
     def _tier(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, name: str, tier: int) -> _Tier:
@@ -243,7 +234,7 @@ class PreviewService:
         """Tier 1 of a join (its ingredients first, each through its own tier 1) or of a source table: HOME's order (`DataOrchestrator._materialize_tier1`)."""
         schemas = schemas_of(raw)
         spec = (raw.get("joins") or {}).get(name)
-        locate, memo = self._locate, self.reader.memo
+        locate, memo = self.reader.locate, self.reader.memo
         path = tier1_path_for(self.folder, rid, name)
         if spec is None and name not in schemas:
             raise _Refused(f"The recipe has no table or join '{name}'.", "Choose a table or a join of the recipe, or add it first.")
@@ -386,6 +377,10 @@ class PreviewService:
     # -- what the screen asks -------------------------------------------------------------------------------------------------------------------------------
     def preview(self, place: Place) -> Preview | PreviewFailed:
         """The table at `place` (the first rows, the row count, the columns), or why it cannot be shown. Never raises for a fault of the draft or of its data."""
+        with self.reader.look():
+            return self._preview(place)
+
+    def _preview(self, place: Place) -> Preview | PreviewFailed:
         try:
             loaded, keys = self._state()
             tier = self._tier(loaded, keys, place.name, place.tier)
@@ -403,6 +398,10 @@ class PreviewService:
 
     def step_rows(self, place: Place) -> StepRows:
         """The rows after each step of the tier of `place` (step 0: before the first), up to the first step that fails."""
+        with self.reader.look():
+            return self._step_rows(place)
+
+    def _step_rows(self, place: Place) -> StepRows:
         rows: list = []
         try:
             loaded, keys = self._state()
@@ -422,6 +421,10 @@ class PreviewService:
 
     def draw(self, plot_id: str) -> Drawn | PreviewFailed:
         """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure."""
+        with self.reader.look():
+            return self._draw(plot_id)
+
+    def _draw(self, plot_id: str) -> Drawn | PreviewFailed:
         place = Place(plot_id, 3)
         try:
             loaded, keys = self._state()

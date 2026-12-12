@@ -150,7 +150,9 @@ class CheckService:
         """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
         raises: the caller says that the check could not run."""
         path = Path(recipe_file)
-        return check_data(path, DraftTableReader(path), with_ids=False)
+        reader = DraftTableReader(path)
+        with reader.look():
+            return check_data(path, reader, with_ids=False)
 
 
 def advice_warnings(path: Path) -> tuple:
