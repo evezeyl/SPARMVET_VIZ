@@ -23,7 +23,7 @@ from __future__ import annotations
 # provides: effects:_handle_new_data_analysis_recipe_btn/_handle_new_data_analysis_recipe_submit (BP-NEW-1 — create data analysis recipe from scratch)
 # provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — two checks: validate_data_analysis_recipe (the shared gate: recipe check and engine load, D-1222) + CheckService.data_check (data vs contract))
 # provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
-# consumes: libs/utils/src/utils/portable_names.py (ascii_token: the node id of a schema, slug_problem: the id of a new recipe, D-1279, D-1286), app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
+# consumes: libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py (node_id_of: the clicked node finds its schema by the id the graph gave it), libs/utils/src/utils/portable_names.py (slug_problem: the id of a new recipe, D-1279, D-1286), app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
 # consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/blueprint/check_service.py (CheckService.data_check: the shared data check on the recipe's own example data, D-1136, D-1222), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
 # consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
 # consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
@@ -70,7 +70,7 @@ from blueprint_arch.data_analysis_recipe_navigator import (
     load_fields_file,
     resolve_fields_for_schema,
 )
-from blueprint_arch.blueprint_mapper import BlueprintMapper
+from blueprint_arch.blueprint_mapper import BlueprintMapper, node_id_of
 from utils import portable_names
 from utils.recipe_structure import recipe_structure_of_file
 from utils.action_names import JOIN
@@ -1054,7 +1054,7 @@ def define_server(input, output, session, *,
             best_rel: str | None = None
             best_pri: int = 999
             for rel, entry in ctx_map.items():
-                safe_sid = portable_names.ascii_token(entry.get("schema_id", ""), keep_case=True)
+                safe_sid = node_id_of(entry.get("schema_id", ""))
                 if safe_sid != node_id:
                     continue
                 pri = _PRIORITY.get(entry.get("role", ""), 99)

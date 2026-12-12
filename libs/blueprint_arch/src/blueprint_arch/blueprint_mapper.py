@@ -1,7 +1,7 @@
 # libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py
 
 # @deps
-# provides: class:BlueprintMapper, constant:_CY_COLOURS
+# provides: class:BlueprintMapper, function:node_id_of, constant:_CY_COLOURS
 # consumes: libs/utils/src/utils/portable_names.py (ascii_token: a node id is one to one with the schema id), libs/utils/src/utils/recipe_structure.py (recipe_structure), libs/utils/src/utils/recipe_graph.py
 # consumed_by: app/handlers/blueprint_handlers.py
 # doc: .claude/rules/rules_ui_dashboard.md
@@ -13,6 +13,12 @@ from typing import Dict, List, Optional
 
 from utils import portable_names
 from utils.recipe_structure import recipe_structure
+
+
+def node_id_of(schema_id: str) -> str:
+    """The id of the graph node of a schema, join or plot id: ONE function for the graph (Mermaid text and Cytoscape elements) and for the click on a node (`blueprint_handlers`, which finds the
+    schema of a clicked node by this id). An ASCII token, one to one, capitals kept (a join and a plot may differ only by capitals; D-1279, D-1286)."""
+    return portable_names.ascii_token(schema_id, keep_case=True)
 
 
 # ── Cytoscape node/edge colours ───────────────────────────────────────────────
@@ -81,7 +87,7 @@ class BlueprintMapper:
 
     def _safe_node_id(self, raw_id: str) -> str:
         """Sanitize node IDs for Mermaid compatibility."""
-        return portable_names.ascii_token(raw_id, keep_case=True)
+        return node_id_of(raw_id)
 
     def _n(self, sid: str, suffix: str) -> str:
         """Build a composite Mermaid node ID: <safe_schema_id>__<suffix>"""
@@ -310,7 +316,7 @@ class BlueprintMapper:
             return {"data": {"id": f"e_{src}__{tgt}", "source": src, "target": tgt}}
 
         def _safe(raw: str) -> str:
-            return portable_names.ascii_token(raw, keep_case=True)
+            return node_id_of(raw)
 
         def _wrn_id(sid: str) -> str:
             return f"{_safe(sid)}__wrn"

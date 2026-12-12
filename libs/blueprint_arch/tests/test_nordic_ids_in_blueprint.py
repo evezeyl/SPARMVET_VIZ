@@ -62,7 +62,7 @@ def test_the_one_definition_refuses_what_the_check_refuses(kind, good, bad):
         assert portable_names.slug_problem(value, kind) is None, (kind, value)
     for value in bad:
         problem = portable_names.slug_problem(value, kind)
-        assert problem and "snake_case" in problem, (kind, value, problem)
+        assert problem and ("snake_case" in problem if kind == "plot" else "may hold Latin letters" in problem), (kind, value, problem)
 
 
 def test_the_plot_rule_is_the_check_rule_p03():
@@ -107,17 +107,32 @@ def test_create_plot_and_create_group_accept_the_nordic_letters(tmp_path):
 def test_create_plot_and_create_group_refuse_what_the_check_refuses(tmp_path, bad):
     path = _recipe(tmp_path)
     ok, message = create_plot(path, "GroupA", bad, "x")
-    assert not ok and "snake_case" in message
+    assert not ok and ("snake_case" in message or "may hold Latin letters" in message)
     if bad != "Big":
         ok, message = create_group(path, bad, "x")
-        assert not ok and "snake_case" in message
+        assert not ok and "may hold Latin letters" in message
 
 
 def test_a_branch_with_a_nordic_letter_in_the_new_id_is_planned_and_a_bad_one_refused(tmp_path):
     path = _recipe(tmp_path)
     ok = generate_branch_plan(path, "sample", "wrangling", "sample_" + AE)
-    assert "snake_case" not in ok.get("error", ""), ok.get("error")
+    assert "may hold Latin letters" not in ok.get("error", ""), ok.get("error")
     refused = generate_branch_plan(path, "sample", "wrangling", "not an id")
-    assert refused["ok"] is False and "snake_case" in refused["error"]
+    assert refused["ok"] is False and "may hold Latin letters" in refused["error"]
     refused = generate_branch_plan(path, "sample", "plot_spec", "Big")
     assert refused["ok"] is False and "snake_case" in refused["error"]
+    assert portable_names.slug_problem("Tab", "table") is None and portable_names.slug_problem("my-recipe", "recipe") is None, "capitals and a hyphen are accepted where the check accepts them"
+
+
+@pytest.mark.parametrize("schema_id", ["amr_heatmap", "T" + AE + "b", "t" + AA + "b", "Quality Control", "QA_Table", "X", "a-b"])
+def test_the_click_on_a_node_finds_the_schema_the_graph_gave_the_node(schema_id):
+    """The handler (`blueprint_handlers`) finds the schema of a clicked node by `node_id_of`, the same function the graph names its nodes with: for an ASCII id, a Nordic id and a group id with a space the two agree,
+    and the handler holds no copy of the rule (a copy that drifts would make a click find no schema, with no message)."""
+    from pathlib import Path
+    import blueprint_arch.blueprint_mapper as mapper_module
+    mapper = BlueprintMapper(_config([schema_id]))
+    assert mapper._safe_node_id(schema_id) == mapper_module.node_id_of(schema_id)
+    node_ids = [e["data"]["id"] for e in __import__("json").loads(mapper.generate_cy_elements()) if "source" not in e.get("data", {})]
+    assert any(n.startswith(mapper_module.node_id_of(schema_id)) for n in node_ids), (schema_id, node_ids)
+    handler = (Path(__file__).resolve().parents[3] / "app" / "handlers" / "blueprint_handlers.py").read_text(encoding="utf-8")
+    assert "node_id_of(entry.get(\"schema_id\", \"\"))" in handler and "ascii_token" not in handler and "BlueprintMapper, node_id_of" in handler

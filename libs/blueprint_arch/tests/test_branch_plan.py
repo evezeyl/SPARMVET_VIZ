@@ -246,8 +246,8 @@ def test_a_label_with_a_quote_and_a_colon_stays_valid_text(tmp_path):
     ("C", "join", "C", "already exists"),
     ("per_year", "plot_spec", "per_year", "already exists"),
     ("nothing", "wrangling", "x", "not found"),
-    ("samples", "wrangling", "not an id", "snake_case"),
-    ("samples", "wrangling", "", "snake_case"),
+    ("samples", "wrangling", "not an id", "may hold Latin letters"),
+    ("samples", "wrangling", "", "may hold Latin letters"),
     ("samples", "something_else", "x", "not branchable"),
     ("samples", "output_fields", "x", "not branchable"),
 ])
