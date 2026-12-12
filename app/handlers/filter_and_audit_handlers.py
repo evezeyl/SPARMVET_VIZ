@@ -85,7 +85,7 @@ def _date_picker(id_: str, value, empty: bool = False):
     PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), point 8: keep the calendar and read the typed text strictly (option: a plain text box with the calendar only as a helper).
     """
     # `empty` (an end of between): value "" writes an empty initial date; with None the widget fills in today, a date the user did not choose (D-0504)
-    tag = ui.input_date(id_, label=None, value="" if empty else value, format="yyyy-mm-dd")
+    tag = ui.input_date(id_, label=None, value="" if (empty and value is None) else value, format="yyyy-mm-dd")
     for child in tag.children:
         if getattr(child, "name", None) == "input":
             child.attrs["data-date-keyboard-navigation"] = "false"
@@ -484,18 +484,47 @@ def define_filter_audit_server(input, output, session, *,
             widget = value_box_kind(dtype, col in disc, safe_input(input, "fb_op", None))
         if widget is None:
             return ui.div()  # the operator slot says why (filter_op_ui)
+        def _kept_value(id_: str):
+            """What the user left in the box `id_`, read isolated, only after a return from another user space (D-1251); None otherwise."""
+            if not returned:
+                return None
+            with reactive.isolate():
+                return safe_input(input, id_, None)
+
+        def _kept_parts(suffix: str, d: dict) -> dict:
+            """`d` (the default of a control) with the parts the user left in the boxes of `suffix` after a return (D-1251)."""
+            if not returned:
+                return d
+            out = dict(d)
+            raw = _kept_value(f"fb_value{suffix}_raw")
+            date = raw if isinstance(raw, str) else _kept_value(f"fb_value{suffix}")
+            if isinstance(date, str) or hasattr(date, "isoformat"):
+                out["date"] = date
+            for key in ("h", "min", "s"):
+                v = _kept_value(f"fb_{key}{suffix}")
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    out[key] = v
+            n = _kept_value(f"fb_value{suffix}")
+            if isinstance(n, (int, float)) and not isinstance(n, bool):
+                out["number"] = n
+            unit = _kept_value(f"fb_unit{suffix}")
+            if isinstance(unit, str) and unit in UNIT_NS:
+                out["unit"] = unit
+            return out
+
         if widget == "list":
             try:
                 labels = list(value_choices(lf, col))
+                kept_list = [v for v in (_kept_value("fb_value") or []) if v in labels] if isinstance(_kept_value("fb_value"), (list, tuple)) else []
                 options = {"placeholder": "Select value(s)…", "plugins": ["remove_button"], "dropdownParent": "body"}
                 if len(labels) <= LIST_ON_DEMAND_FROM:
-                    return ui.input_selectize("fb_value", label=None, choices=labels, selected=[], multiple=True, options=options)
+                    return ui.input_selectize("fb_value", label=None, choices=labels, selected=kept_list, multiple=True, options=options)
                 # PROVISIONAL (L10): a long list is served on demand while typing (at most 1000 matches of a search); the
                 # whole list in the page froze the dialog (10000 values 6.6 s, 30000 values 87 s). The note says that more values match.
                 # The choices are sent after the page has the box (on_flushed): the update of an input made in the same flush is lost.
                 # An input message queued in on_flushed leaves only at the NEXT reactive flush: `flush_now` asks for that flush (D-0768).
                 def _send_choices():
-                    ui.update_selectize("fb_value", choices=labels, selected=None, server=True, session=session)
+                    ui.update_selectize("fb_value", choices=labels, selected=kept_list or None, server=True, session=session)
 
                 after_flush_then_flush(session, _send_choices)
                 return ui.div(
@@ -507,7 +536,9 @@ def define_filter_audit_server(input, output, session, *,
                 _log.exception("filter dialog: the values of column %r could not be listed", col)
                 return ui.tags.small("The values of this column could not be listed.", class_="text-danger d-block")
         if widget == "bool":
-            return ui.input_radio_buttons("fb_value", label=None, choices={"true": "true", "false": "false"}, selected="true", inline=True)
+            kept_bool = _kept_value("fb_value")
+            return ui.input_radio_buttons("fb_value", label=None, choices={"true": "true", "false": "false"},
+                                          selected=kept_bool if kept_bool in ("true", "false") else "true", inline=True)
         if widget.removesuffix("_range") in ("date", "datetime", "time", "duration"):
             kind = widget.removesuffix("_range")
             try:
@@ -521,14 +552,17 @@ def define_filter_audit_server(input, output, session, *,
                 lo = hi = _EMPTY_END   # D-0504: the two ends of between start empty; the user gives both
             hint_ui = ui.tags.small(hint, class_="text-muted fst-italic d-block spv-text-meta") if hint else ui.div()
             if not widget.endswith("_range"):
-                return ui.div(_control(kind, "", lo), hint_ui)
+                return ui.div(_control(kind, "", _kept_parts("", lo)), hint_ui)
+            lo, hi = _kept_parts("_lo", lo), _kept_parts("_hi", hi)
+            kept_closed = _kept_value("fb_closed")
+            kept_closed = kept_closed if kept_closed in CLOSED_CHOICES else "both"
             return ui.div(
                 ui.div(
                     ui.div(ui.tags.small("min", class_="text-muted"), _control(kind, "_lo", lo), class_="spv-flex-1"),
                     ui.div(ui.tags.small("max", class_="text-muted"), _control(kind, "_hi", hi), class_="spv-flex-1"),
                     class_="d-flex gap-1 flex-wrap",
                 ),
-                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected=kept_closed),
                 ui.output_ui("filter_closed_text_ui"),
                 hint_ui,
             )
@@ -536,28 +570,23 @@ def define_filter_audit_server(input, output, session, *,
             # widget limits only for the boxes; the sentence below is built from the data (D-0915)
             w_min, w_max, step = number_widget_limits(lf, col)
             if widget == "number":
-                typed = None
-                if returned:
-                    with reactive.isolate():
-                        typed = safe_input(input, "fb_value", None)
-                return ui.input_numeric("fb_value", label=None, value=typed, min=w_min, max=w_max, step=step)
+                return ui.input_numeric("fb_value", label=None, value=_kept_value("fb_value"), min=w_min, max=w_max, step=step)
+            kept_closed = _kept_value("fb_closed")
+            kept_closed = kept_closed if kept_closed in CLOSED_CHOICES else "both"
             return ui.div(
                 ui.div(
                     ui.div(ui.tags.small("min", class_="text-muted"),
-                           ui.input_numeric("fb_value_lo", label=None, value=None, step=step), class_="spv-flex-1"),
+                           ui.input_numeric("fb_value_lo", label=None, value=_kept_value("fb_value_lo"), step=step), class_="spv-flex-1"),
                     ui.div(ui.tags.small("max", class_="text-muted"),
-                           ui.input_numeric("fb_value_hi", label=None, value=None, step=step), class_="spv-flex-1"),
+                           ui.input_numeric("fb_value_hi", label=None, value=_kept_value("fb_value_hi"), step=step), class_="spv-flex-1"),
                     class_="d-flex gap-1",
                 ),
                 # D-0504: the ends start empty; the range of the column is information beside them, never a value in them
                 ui.tags.small(range_line_text(lf, col), class_="text-muted fst-italic d-block spv-text-meta"),
-                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
+                ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected=kept_closed),
                 ui.output_ui("filter_closed_text_ui"),
             )
-        typed = ""
-        if returned:
-            with reactive.isolate():
-                typed = safe_input(input, "fb_value", "") or ""
+        typed = _kept_value("fb_value") or ""
         return ui.input_text("fb_value", label=None, value=typed, placeholder="Value…")
 
     @output
