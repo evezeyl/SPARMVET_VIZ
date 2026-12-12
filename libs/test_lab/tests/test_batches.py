@@ -160,6 +160,13 @@ def test_the_id_column_is_not_compared_for_kinds(tmp_path):
     stack(bs, ["a.tsv"], "sample_id")
 
 
+def test_a_type_ticked_missing_in_every_batch_is_skipped_with_the_notes_only(tmp_path):
+    bs = make(tmp_path, {"r1": {"a.tsv": AMR1}, "r2": {"a.tsv": AMR2}})
+    s = stack(bs, ["a.tsv", "gone.tsv"], "sample_id", missing_ok=[("gone.tsv", "r1"), ("gone.tsv", "r2")])
+    assert [t.name for t in s.types] == ["a.tsv"]
+    assert sorted(n.batch for n in s.notes if n.kind == "missing_file") == ["r1", "r2"]
+
+
 # ---- file names, Excel, missing files -------------------------------------------------------------------------------------------
 
 def test_the_same_file_name_gives_the_type_and_a_different_name_gives_none(tmp_path):

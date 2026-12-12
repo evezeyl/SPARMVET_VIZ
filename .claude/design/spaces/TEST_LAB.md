@@ -401,6 +401,17 @@ The entry "Stack batches" of the top bar comes after "Prepare and check files" (
 | TB3 | the screen | in `app/testlab` after "Prepare and check files": file boxes, grid to confirm, step A result, step B input, the choice, summary, Write; entry and help text | a few browser tests; the gating test | [sonnet/medium] | TB-W, TL9 |
 | TB-D | records | this section kept current, `current_limits.md` (no look-up tables, D-1231), `@deps`, the documentation with the order of work (D-1224) and the guideline for the user's own metadata (D-1219) | the document audits | [sonnet/low] | TB3 |
 
+**Choices of TB1 that Eve reads in TB-W (PROVISIONAL, no decision covers them; built in `libs/test_lab/src/test_lab/batches.py`):**
+
+- Kinds of values (D-1217, D-1235): number (whole or decimal with a point, optional exponent), date (YYYY-MM-DD with an optional time) and text; an empty cell and the missing-value words of `test_lab.cleaning` count as no value; a column mixing kinds is text; the id column is not compared for kinds (an id is text everywhere, D-1181).
+- The `batch` column is the last column.
+- The step A log file is called `batch_stack_log.txt`.
+- Every Excel file given to a run is refused, also one that is not a confirmed output type.
+- A header with a stray space or an invisible character counts as another column name (step A trims nothing; messages spell the invisible characters).
+- Output through `change_tables.tsv_bytes`: a cell that holds a quote or a tab is quoted again (a cell with a tab was quoted in the input too), and an input in another encoding (the caller names it) is written as UTF-8 with LF. D-1235 says the output "keeps the format of the input files (nothing is reformatted)"; the written file keeps the cell values as read, but not the encoding or the line ends of the input. This follows D-1283 (one encoding, UTF-8, inside the app; TEST_LAB is the place that converts), and the combined file goes on to TEST_LAB's cleaning tool and HOME, which read UTF-8. Eve confirms that reading of D-1235 (or asks for the input encoding to be kept).
+- A type ticked as missing in every batch is skipped: nothing is stacked for it and only the per-batch notes say so.
+- Also: batch name unique, 1 to 40 characters, no tab or line break (D-1229); an empty row is one whose cells are all empty after the trim, which only decides and changes no cell.
+
 ### What this design cannot show
 
 How many repeated ids a real run has, whether the screen is easy to use (TB-W, after TB3), and the real output types of the pipeline (same names in every batch is assumed from D-1230). The order E numbers come from one synthetic data set and a simulated user.
@@ -618,7 +629,7 @@ What this design cannot show: whether the screen is easy to use (TL-W and after 
 | 2 | TL2: HOME's look-alike warning, widened by D-1287 (one line for each kind; the similar-spelling and Excel-date kinds added to `value_variants`; the task line names the widening and the new effort `[sonnet/high]`, `.claude/tasks/tasks.md:139`) | the work on overlapping groups; the task text still says it waits for the merge of BP-S8a, which is done (`tasks.md`, BP-S8a) | task ID-LOOKALIKE-WARN-1; D-1287, D-1178, D-1205 |
 | 3 | TL9, TL7, TL12, TL10, TL-G, TL-D | TL-W, then the order of section 16 | round4 sections 14, 15 |
 | 4 | The hint "Test Lab converts it to UTF-8" is shown when `test_lab_enabled` is on (developer, qa) although the converter is not on the screen until TL9; TL9 must land before any release with the flag on | TL9 | task TL9-HINT-TRUE; `app/shared/file_check.py:47` |
-| 5 | The stack tool, slices TB1, TB2, TB-W, TB3, TB-D; the PROPOSAL points of section 10 (batch name, folder boxes, hand-over of the files between the steps, weak-kind wording, other-script listing, step A log, whether step B requires the file check before) are read by Eve in TB-W | TL4 (done), TL5b (done), TL9 for the screen | task TL-BATCH-CONCAT-BUILD; D-1254 |
+| 5 | The stack tool, slices TB1, TB2, TB-W, TB3, TB-D; the TB1 choices listed under the slice table of section 10 and the PROPOSAL points of section 10 (batch name, folder boxes, hand-over of the files between the steps, weak-kind wording, other-script listing, step A log, whether step B requires the file check before) are read by Eve in TB-W | TL4 (done), TL5b (done), TL9 for the screen | task TL-BATCH-CONCAT-BUILD; D-1254 |
 | 6 | The user picks the personal value for each id on the anonymiser screen | the anonymiser screen | D-1212; task TL-ANON-CONFLICT-PICK |
 | 7 | Tests of the Nordic letters through HOME (reading, ids, filters, plots, export, session copies, Windows paths) | a builder; nine cases in `data_matching.md` section 9 | D-1177; task NORWEGIAN-CHARS-TEST-1; the end-to-end work on names (D-1279, D-1283 to D-1286): task NORDIC-NAMES-END-TO-END |
 | 8 | The pattern module `libs/utils/src/utils/id_patterns.py` retires with TL10; no importer in `libs/blueprint_arch` or `app` was found on `dev` (the earlier rule that BLUEPRINT's Join Designer would use it did not happen) | TL10 | task TL10-ID-PATTERNS-RETIRE |
