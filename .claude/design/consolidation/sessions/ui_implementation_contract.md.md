@@ -40,7 +40,7 @@
 | 578, 580 | the notice of a changed template (W7) | section 4.1 |
 | 582, 584 | Restore and its refusals; metadata notice; session's own data; recipe refusal | section 8 |
 | 586-595 | Session Management panel, list, cards, growth line | section 9, 11 |
-| 597-602 | actions: Restore, Export, Import a zip, Import a bundle (D-1053), Delete | sections 8, 10, 11 |
+| 597-602 | actions: Restore, Export, Import a zip, Import a bundle (D-1053), Delete | sections 8, 10, 11. Line 602 STALE: "a view that read a deleted copy reads the recipe's own data again" (D-0968: the table waits and is named, section 11). I did not find that phrase in current_limits.md (row 84 says a plain error) |
 | 604 | "Restoring a T3 ghost triggers the T1/T2 restore logic first (steps 1 to 6 above)" | STALE: `restore_t1t2` was removed in S1 (section 8). Not carried |
 | 624 | `report.qmd` in the bundle ZIP | export document |
 | 652, 661, 731, 733 | 12g storage and ghost save of steps | section 7; step shape in the audit document |
