@@ -377,7 +377,7 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
                                  exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
                                  detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
                 except Exception as exc:      # noqa: BLE001 - any failure of the record removes the half-made session
-                    shutil.rmtree(sm.root / register["session_id"], ignore_errors=True)
+                    shutil.rmtree(sm.folder_of(register["session_id"]), ignore_errors=True)
                     raise BundleImportError(f"The bundle was not imported: the record of its origin could not be written ({exc}). Nothing was imported.") from exc
     except OSError as exc:
         raise BundleImportError(f"The bundle was not imported: a working folder could not be made or written ({exc}). Nothing was imported.") from exc
