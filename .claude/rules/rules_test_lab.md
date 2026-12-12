@@ -37,16 +37,7 @@ TEST_LAB is a **toolbox**, not a workspace with session continuity.
 
 A Tier 1 domain library — independently installable, headless, Shiny-free.
 
-### 2a. Allowed dependencies
-
-```toml
-[project.dependencies]
-polars = ">=1.0"
-utils = "*"      # Tier 1 base — package name, not path form
-rapidfuzz = "*"  # fuzzy matching — token-set ratio for rearranged ID segments
-```
-
-Dev only: `pytest`, `pytest-cov`. No other runtime dependencies.
+Design (dependencies of `libs/test_lab`): `.claude/design/spaces/TEST_LAB.md` section 3.2.
 
 ### 2b. Forbidden imports (unconditional)
 
@@ -57,24 +48,7 @@ Dev only: `pytest`, `pytest-cov`. No other runtime dependencies.
 
 `TYPE_CHECKING` guards allowed per ADR-016 `consumes_typeonly:` pattern, but only for stdlib types. Do not annotate types from other domain libs even under `TYPE_CHECKING`.
 
-### 2c. Pattern helper placement
-
-All ID pattern primitives live in **`libs/utils/src/utils/id_patterns.py`**, not inside `libs/id_reconciliation/`. This includes `PatternSuggestion`, `detect_patterns`, `apply_pattern`, and `suggest_regex`. This allows `libs/blueprint_arch/` (Join Designer) to use the same helpers without a peer import. Any new shared primitive follows this rule: if two domain libs need it, it goes in `libs/utils/`.
-
-`libs/id_reconciliation/src/id_reconciliation/pattern_detector.py` is a thin re-export shim — it re-exports all four names from `utils.id_patterns` so internal call sites within the library need not change.
-
-### 2d. Public API surface
-
-Only these names constitute the public API (exported from `__init__.py`):
-
-- Classes: `IDReconciliationEngine`, `IDPair`, `MatchResult`, `IdTransformation`
-- Classes (from `utils.id_patterns`, re-exported): `PatternSuggestion`
-- Functions: `detect_many_to_many`, `format_match_table`, `apply_recode_step`
-
-**Canonical import for `PatternSuggestion`:** `from utils.id_patterns import PatternSuggestion`
-It is also available via `from id_reconciliation import PatternSuggestion` (re-exported for convenience), but code outside `libs/id_reconciliation/` should prefer the canonical utils path.
-
-Internal sub-modules (`core.py`, `matcher.py`, `pattern_detector.py`, `steps.py`, `data_structures.py`) are implementation details. External callers MUST import from the public API only.
+Design (the pattern helpers and the public names of the successors): `.claude/design/spaces/TEST_LAB.md` section 3.4 and `.claude/design/data_matching.md` section 8; the old public names of `id_reconciliation` retire with it (D-1175, D-1187).
 
 ---
 
@@ -113,9 +87,7 @@ These two comment lines must appear before any YAML content. Removing them is a 
 
 `AquaSynthesizer` uses its own YAML reader. It MUST NOT call `ConfigManager.load()`, `ingestion.IngestorFactory`, or any data pipeline component. The synthetic config schema is intentionally different from the data analysis recipe schema.
 
-### 3d. Named scenarios
-
-Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synthetic_data_config:` with a `scenario:` sub-key. Loaded by `AquaSynthesizer.load_scenario()` only.
+Named scenarios are replaced by `dummy_data.yaml`, a file the user holds (D-1187): `.claude/design/spaces/TEST_LAB.md` section 12.2.
 
 ---
 
@@ -123,36 +95,7 @@ Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synt
 
 The Data analysis recipe Bootstrapper generates **boilerplate only**.
 
-### 4a. What the Bootstrapper generates
-
-| Output element | Generated? | Notes |
-|---|---|---|
-| `id:` / `info:` block | Yes | `id:` equals the file name (ADR-092); no `type:` key |
-| `data_schemas:` entries | Yes | One per uploaded file |
-| `source: type:` | Yes | The recipe names no data file (W5, D-0967): the uploaded files are listed in the example-data file `<id>.data.yaml` next to the recipe (D-1022) |
-| `input_fields:` with inferred types | Yes | From TSV headers + sampling |
-| `tier1:` (an `!include` of a file that holds `steps`; a tier is its own key) | Yes | Empty `steps` stub only; no `tier2` (an absent tier 2 means T2 equals T1) (D-0250; built, `bootstrapper.py:93, 115`) |
-| `output_fields` | No | Removed from the format (D-0034); the published columns are a last `polars_select` step |
-| PK candidate hints as YAML comments | Yes | e.g. `# Candidate PK: sample_id (100% unique)` |
-| Single-key cleaning steps | Yes | Only if `id_cleaning_steps` param provided |
-| `joins: {}` stub | Yes | Empty stub |
-| `metadata_schema:` stub | Conditional | Only if a metadata file was actually uploaded |
-| `analysis_groups:` | No | User's responsibility |
-| Analysis wrangling | No | User's responsibility |
-| Plot specs | No | User's responsibility |
-| `final_contract:` | No | Removed from the format (D-0034) |
-
-### 4b. Known bugs — fix in TL-BOOTSTRAP-FIX-1 before any TEST_LAB integration
-
-1. Writes `"plotting"` key instead of `"analysis_groups"` — produces silently broken data analysis recipes.
-2. Hardcodes `metadata_schema:` entry regardless of what was uploaded.
-3. Missing `joins: {}` stub — BLUEPRINT validation fails without it.
-
-Do not add new Bootstrapper features until TL-BOOTSTRAP-FIX-1 is complete.
-
-### 4c. ID cleaning id transformation injection
-
-When called with `id_cleaning_steps` param, the Bootstrapper may inject steps into `tier1:` wrangling. Valid actions (written by `id_reconciliation.recipe_steps`, with the prefixed names of D-0036): `polars_str_strip_chars`, `polars_cast` (String only), `polars_str_replace_all`, and `polars_with_columns` for lower case. No other wrangling is injected by the Bootstrapper.
+Design (what the scaffold generates; it moves to BLUEPRINT, D-1163, D-1181, D-1188): `.claude/design/spaces/TEST_LAB.md` section 12.4 and `.claude/design/spaces/BLUEPRINT.md` section 14.2. Old wording (the table of generated elements, the three known bugs, the id cleaning injection): `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
 
 ---
 
@@ -160,16 +103,7 @@ When called with `id_cleaning_steps` param, the Bootstrapper may inject steps in
 
 TEST_LAB's ID Reconciliation tool handles **one key column per pairwise matching run**. This is the scope boundary between TEST_LAB and BLUEPRINT.
 
-**What TEST_LAB handles:** two files, one key column each; exact match detection; pattern-based transformation suggestion (prefix/suffix removal, case normalization, delimiter extraction); fuzzy matching for remaining unmatched IDs; `IdTransformation` YAML generation.
-
-**What TEST_LAB does NOT handle:**
-
-| Out of scope | Belongs in |
-|---|---|
-| Composite join keys (`on: [col1, col2]`) | BLUEPRINT Join Designer |
-| Three-way or n-way matching | Run pairwise in TEST_LAB, combine in BLUEPRINT |
-| Join strategy (inner/left/outer) | BLUEPRINT Join Designer |
-| Post-join wrangling | BLUEPRINT / data analysis recipe `tier2:` |
+Design (what TEST_LAB handles in one run and what belongs to BLUEPRINT): `.claude/design/spaces/TEST_LAB.md` section 6.8; a set of files with one id column per file (D-1147, D-1160). Old wording: `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
 
 Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a scope violation. File an Enhancement Request task instead.
 
@@ -192,7 +126,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 
 TEST_LAB is a developer-app features feature gated by `test_lab_enabled`.
 
-**Flag values:** pipeline-static=false, pipeline-exploration-simple=false, pipeline-exploration-advanced=false, standalone=false, **developer=true**, **qa=true**.
+**Flag values:** the values per app features file are in `.claude/rules/rules_app_features_flags.md`; the decided state of the gate (on in the release for scientists and developers, off in web-demo and the pipeline deployments) is `.claude/design/spaces/TEST_LAB.md` section 14 (D-1158, D-1185).
 
 The TEST_LAB nav pill and all panel DOM nodes MUST be conditionally created:
 
@@ -211,53 +145,7 @@ Code MUST NOT check `app features in ("developer", "qa")`. Standard anti-pattern
 
 ## 8. File Layout
 
-```
-libs/utils/
-  src/utils/
-    id_patterns.py            # PatternSuggestion, detect_patterns, apply_pattern, suggest_regex
-
-libs/id_reconciliation/
-  pyproject.toml              # polars, utils, rapidfuzz
-  README.md
-  src/id_reconciliation/
-    __init__.py               # public API exports
-    core.py                   # IDReconciliationEngine orchestrator
-    matcher.py                # exact / fuzzy / pattern matching engines
-    pattern_detector.py       # thin re-export shim → utils.id_patterns
-    id_transformation.py      # IdTransformation YAML persistence
-    data_structures.py        # IDPair, MatchResult, IdTransformation
-  tests/
-    conftest.py
-    test_core.py
-    test_matcher.py
-    test_pattern_detector.py
-    test_transformation.py
-    id_reconciliation_integrity_suite.py
-
-libs/test_lab/
-  pyproject.toml              # polars, numpy, openpyxl, pyyaml (id_reconciliation/ingestion permitted, rules_runtime_environment.md Tier 2 exception — not currently used)
-  README.md
-  scenarios/                  # named scenario YAMLs (user-created, git-ignored)
-  src/test_lab/
-    __init__.py
-    bootstrapper.py           # DataAnalysisRecipeBootstrapper
-    aqua_synthesizer.py       # AquaSynthesizer
-    anonymiser.py             # Anonymiser
-    reformatter.py            # DataReformatter
-    scaffolder.py             # DataAnalysisRecipeScaffolder
-    extractor.py               # XlsxExtractor
-  tests/
-    test_bootstrapper.py
-    test_synthesizer.py
-    test_anonymiser.py
-    test_reformatter.py
-    test_scaffolder.py
-    test_extractor.py
-```
-
-There is no `TestLabSession` class and no `conftest.py` in `libs/test_lab/tests/` today — see §6 for the coordinator role actually in place (`TestLabStudio`, Tier 3).
-
-`libs/test_lab/` may depend on `libs/id_reconciliation/` and `libs/ingestion/` (named exception to the Clear Lines policy, `rules_runtime_environment.md` Tier 2) but as of 2026-11-07 uses neither at runtime. MUST NOT depend on transformer, viz_factory, blueprint_arch, or connector.
+Design: the layers, where each piece lives and the names of the new libraries: `.claude/design/spaces/TEST_LAB.md` section 3.1 and 3.2. The old layout of `libs/id_reconciliation/` and `libs/test_lab/` (retires with the cleaning assistant, D-1175, D-1187) is archived in `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
 
 ---
 
