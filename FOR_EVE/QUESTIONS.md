@@ -11,47 +11,30 @@ Owner: the coordinator.
 
 ## HOME, not blocking
 
-### 158. Export button when there is no session at all (asked 2026-12-12)
+### 161. Table ids with Nordic letters (asked 2026-12-12)
 
-After the export race fix of 2026-12-12, the Export button waits for the session. With no session at all (the user folder is not writable, or a recipe with no data), the button opens only after the 5-second idle fallback, with the notice "may not have been received", and not at once.
-Recommendation: accept. Export without a session is the rare case and the notice tells it. Alternative: open the button at once when there is no session.
+A table id with æ, ø or å passes the recipe check. But the default marker column `<table id>_not_in_original_data` must be ASCII (check E06), so the refusal's suggested example is refused again. Source: `tmpAI/reports/nordic_chars_builder.md`, defect 2.
+Options: (a) table ids must be ASCII, refused at the recipe check with a plain message; (b) the default marker is built from an ASCII form of the id (å to aa, ø to oe, æ to ae).
+Recommendation: (a). Table ids reach file names, stored tables and Windows paths; the visible name (`ui_label`) keeps the letters. Alternative: (b).
 Your answer:
 
-### 159. The typed value in the add-row filter form: which boxes (asked 2026-12-12)
+### 162. Export bundle name with Nordic letters (asked 2026-12-12)
 
-D-0993 (the value typed in the add-row filter form stays after a visit to another user space) is built for text and number boxes. Should it also cover a value picked from a list, the two ends of "between" and the date boxes?
-Recommendation: yes for all, the same rule. Alternative: only typed boxes.
+The bundle label keeps only A-Z, 0-9, `_` and `-`. So "Åse" and "Øse" both become "_se". The time stamp keeps the bundles apart, but the label does not tell them apart. Source: `tmpAI/reports/nordic_chars_builder.md`, defect 3.
+Options: (a) keep the rule; (b) transliterate (Åse to Aase); (c) keep the letters (UTF-8 zip names, a risk with old Windows tools).
+Recommendation: (b) transliterate. Alternative: (a) or (c).
 Your answer:
-
-### 160. Restore of an imported session whose template is not in this deployment (asked 2026-12-12)
-
-A reproducibility bundle becomes its own session of the template it was made from (D-1053). When that template is absent from the deployment, no recipe can be opened, and Restore refuses with "no recipe is open. Open that recipe first", which the user cannot do. The session's own copy and data stay intact.
-Recommendation: Restore runs the session on its own copy of the template (the copy is the session's record, D-0954) and says that the template itself is not in this deployment. Alternative: keep the refusal, with a clear sentence (the template X is not in this deployment; ask the person who runs it to add it).
-Your answer:
-
-## TEST_LAB
-
-### 154. Batch stacking tool: what is still open (asked 2026-12-11, reduced 2026-12-12)
-
-All 22 points are answered and in the ledger (D-1227 to D-1248). Three things are open.
-
-1. The log file per run (D-1246). The record of the choices is written with the output. Proposal: also one log file per run (summary per file, rows dropped, ids left with no rows, the file of rows not kept). Recommendation: yes. Alternative: only the record of the choices.
-   Your answer:
-2. Cleaning before stacking, and the check after it (D-1228 against D-1247). D-1247 says cleaning comes before stacking, advised to the user; D-1228 says the user runs the file check on the combined files. Recommendation: keep both, the check after stacking is optional and TEST_LAB says so. Alternative: no check after stacking, only before.
-   Your answer:
-3. The order of work (study `tmpAI/study/batch_order/report.md`, order E). Convert, stack with the batch column, clean the combined files with the existing cleaning tool, then choose the repeated ids; look-alike ids that are only weak matches are listed as "possible, check". It reverses D-1247 and D-1216 in part (cleaning moves from before stacking to after it). Recommendation: order E, because the cleaning tool then sees all batches at once and the choice of repeated ids works on clean ids. Alternative: keep the current order (clean each batch, then stack).
-   Your answer:
-
-Building (slices TB1 to TB-D) waits for these three answers.
 
 ## Other (records, documents, process)
 
-### 157. Should the link checker skip the studies folder? (asked 2026-12-12)
+### 163. The archive folder `.claude/outdated/` and the rule that git history is the record (asked 2026-12-12)
 
-`assets/scripts/check_doc_links.py` reports about 400 dead paths; 309 of them are old paths inside dated studies in `.claude/design/studies`.
-Recommendation: yes, skip `.claude/design/studies`. Studies are dated records, like the archives the script already skips. Alternative: keep checking them and fix the old paths.
+D-0769 and D-0770 move the old wording of an overwritten rule into `.claude/outdated/` (in the repository; `rules_legacy_management.md` section 2b). The answer to item 157 (ledger D-1255, D-1256) says obsolete documents are removed from the repository and kept only in the git history.
+Question: does `.claude/outdated/` stay, or is its content removed too (after checking that it is pushed), so that old wording is found through git history only?
+Recommendation: remove `.claude/outdated/` the same way after checking it is pushed, and change rule 2b so that the old wording is simply deleted (the commit message names what replaced it). Agents then cannot read old rules by mistake.
+Alternative: keep the archive folder as it is.
 Your answer:
 
 ## Counts
 
-2026-12-12: open items 5 (154, 157, 158, 159, 160). Ledger total 1249 (EVE 1226, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
+2026-12-12: open items 3 (161, 162, 163). Items 154, 157, 158, 159 and 160 are answered and in the ledger (D-1250 to D-1256). Ledger total 1256: EVE 1233, AGENT 16, NOT STATED 3, REVIEW SESSION 4 (the same split as the header of the ledger).
