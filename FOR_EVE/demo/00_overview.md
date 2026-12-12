@@ -114,10 +114,10 @@ Source: architect review, section A (claim check, file references as the reviewe
 | Deployments and app features | Done | `config/deployment/` (4-level resolution); `config/app_features/*.yaml` (8 files) |
 | Branding (logo, colours, CSS) | Done | `config/deployment/` template (branding block); `app/src/ui.py` |
 | Recipe states what a missing id means | Done for ids; not for every value | `.claude/rules/rules_data_analysis_recipe_structure.md` section 13 (completion block); `recipe_spec.yaml:24` (`null_values`, `strip` required per table) |
-| Refusals, join guidance, lineage warnings | Partly: anti, right, full and cross joins are not followed in the lineage yet | `app/modules/recipe_check.py`; `libs/utils/src/utils/step_effects.py:30-31` (D-0452) |
+| Refusals, join guidance, lineage warnings | Partly: anti, right, full and cross joins are not followed in the lineage yet | `libs/utils/src/utils/recipe_check.py`; `libs/utils/src/utils/step_effects.py:30-31` (D-0452) |
 | Hash chain of cache keys | Done | `libs/utils/src/utils/table_keys.py`; ADR-089, ADR-101 |
 | Prevention of changes and data corruption | Partly: a table is served only under its key. The upload hash is taken once, not checked at each read | `.claude/design/session_register.md` (decision 5, D-0744); `.claude/design/home_guardrails.md` section 1. Not tamper-proof (no signature) |
-| Audit export; original recipe never changed | Partly: audit recipe built. The original beside it and an audit log are not built | `app/modules/audit_copy.py`; `.claude/rules/ui_implementation_contract.md` section 7.2 rule 10 |
+| Audit export; original recipe never changed | Partly: audit recipe built. The original beside it and an audit log are not built | `libs/utils/src/utils/audit_copy.py`; `.claude/rules/ui_implementation_contract.md` section 7.2 rule 10 |
 | Sessions, unfinished work | Partly: register, save and restore built. Not built: recipe snapshot, metadata update, per-session id log | `.claude/design/session_register.md`; ghost save is off in the qa app features (`current_limits.md`) |
 | Static page | Partly: the same app with interactivity off. Not a static HTML file | `config/app_features/pipeline-static.yaml` |
 | Gallery | Done | `config/app_features/developer.yaml` and `standalone.yaml` (`gallery_enabled`); ADR-093 (no handoff, by design) |

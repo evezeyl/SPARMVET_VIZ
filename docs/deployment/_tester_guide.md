@@ -26,7 +26,7 @@ You can start it in three ways. Use way A unless you have a reason not to; way C
 
 A container runs the same app, with its own Python and libraries, in a sealed box. **Docker Desktop on Windows needs administrator rights to install**, so on a company PC this way usually is not possible without your IT department; on Linux, Podman or Docker Engine is installed by your system's package manager. If you do not already use containers, use way A.
 
-**More about containers** is in the page "Run SPARMVET-VIZ in a container" of the documentation (the link "Full Documentation" in the app, or `docs/_site/deployment/container.html`): Podman or Docker without administrator rights, macOS and Windows, Apptainer for computer clusters, and where the published images are.
+**More about containers** is in the page "Run SPARMVET-VIZ in a container" of the documentation (the link "Full Documentation" in the app, built into `docs/_site/` by Quarto): Podman or Docker without administrator rights, macOS and Windows, Apptainer for computer clusters, and where the published images are.
 
 1. **Get the image** (once). Use the address you were given: `docker pull ADDRESS` (`podman pull ADDRESS`). If you were given a file `sparmvet-demo-...-image.tar` instead: `docker load -i sparmvet-demo-...-image.tar`. Below, `IMAGE` is the name you now have, for example `sparmvet-demo:0.1.0`.
 2. **Make two folders** where you want to keep your files, for example `mkdir my_data recipes` (Windows PowerShell: the same).
@@ -140,7 +140,7 @@ Close the black window (or press Ctrl+C in it). The app stops. Start it again th
 - The black window shows only the start text and errors. What the app does while it runs (a line for each table and plot, and the `[WARN]` notes about your data) is written to `my_data/SPARMVET-VIZ_APP/logs/console.log`; start with `--verbose-console` to see it in the window.
 - The recipes folder is empty or wrong: the window says so and what to do (copy your recipes from the old copy into the folder it names).
 - A PDF or Word report cannot be made on Linux: the zip brings the system libraries that its report browser needs; a Linux older than Ubuntu 22.04 (glibc 2.35) may still lack some, and the window names them.
-- The documentation is part of the app: use the "Full Documentation" link in the app, or open `docs/_site/index.html` in your browser.
+- The documentation is part of the app: use the "Full Documentation" link in the app, or open the built documentation (`docs/_site/`, made by Quarto) in your browser.
 
 ## Licences
 
