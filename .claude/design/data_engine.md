@@ -404,6 +404,17 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 - Applying (FLOW-2) (rules line 43): `AuditRun.audited_table_lazy`, `app/tests/test_audit_shared_folder.py`, `audit_trial.clean_trials`, `home_theater._the_trial`, `session.on_ended`, `trial_handlers._add`, `trial_state`
 - At the opening of a recipe the app builds and stores by key every tier (rules line 47): `opening_problems_ui`
 
+**From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- check_data_analysis_recipe_data, through Bootloader.data_status) when (rules line 352): `Bootloader.data_status`
+- the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate (rules line 354): `CheckService.data_check`
+- app/tests/test_data_analysis_recipe_data_check.py runs it on every shi (rules line 355): `app/tests/test_data_analysis_recipe_data_check.py`
+- recipe; app/tests/test_data_analysis_recipe_load_gate.py and app/tests (rules line 356): `app/tests/test_data_analysis_recipe_load_gate.py`
+- Before anything else the app makes the ids equal. When it reads the fi (rules line 373): `app.shared.build.read_table`
+- Who takes part (rules line 375): D-0610
+- The one exception: a metadata file does not repeat an entity id (D-077 (rules line 378): `duplicate_ids_refusal`, `libs/utils/tests/test_duplicate_ids.py`, `utils.id_completion.duplicate_ids`, `wrong_file`
+- Nothing blocks (D-0581) (rules line 379): `<user_data>/SPARMVET-VIZ_APP/logs/id_logs/<recipe id>.id_log.yaml`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The items O1 to O8 that stood here were checked against the ledger, the tasks, the transcripts and the code (verification `tmpAI/reports/verify_questions_E.md` and `verify_questions_F.md`, questions 181 to 185 and 176): each is settled, revised, a build task or an agent choice that needs no decision.

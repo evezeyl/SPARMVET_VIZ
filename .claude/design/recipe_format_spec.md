@@ -1077,3 +1077,6 @@ The checklists are in `.claude/design/consolidation/recipe_format/`, one file pe
 
 - The Pipeline Builder Scope (rules line 70): `build_polars_pipeline`, `libs/utils/src/utils/t3_translator.py`
 
+**From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- sparmvet_brand | #345beb, #10a395, #ffc107, #d62828, #6c757d, #6a4c93 (rules line 246): `#6a4c93`
