@@ -20,7 +20,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
 # provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM
-# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: AU04, the drop of a key by place, audit steps only, D-0358)
+# consumes: libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
 # @end_deps
@@ -36,14 +36,14 @@ import polars as pl
 import yaml
 
 from utils import action_names, recipe_tiers
-from utils.action_names import AUDIT_ACTIONS, TIER1_ONLY
+from utils.action_names import TIER1_ONLY
 from utils.random_layers import is_random_layer, is_seed_value
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
 from utils.fix_text import split_fix, with_fix
 from utils.formula_check import formula_problems
 from utils.plot_text_check import facet_variable_problems, layer_text_problems
-from utils import id_completion, join_keys, key_drop
+from utils import id_completion, join_keys
 from utils.polars_types import PARAMETER_KEYS, dtype_with_parameters, text_dtype_names
 from utils.ui_schema import STEP_KEYS, step_problems
 
@@ -59,7 +59,6 @@ _ORDER_STEPS = frozenset({action_names.SORT, action_names.UNIQUE, action_names.G
 _SUM_OF_COLUMN = re.compile(r"pl\.col\(\s*['\"]([^'\"]+)['\"]\s*\)\.sum\(\)")
 
 PROFILES = ("run", "build", "gallery", "audit")
-_AUDIT_ID = recipe_tiers.AUDIT_ID   # one form, one place (`utils.recipe_tiers`)
 _SNAKE = re.compile(r"^[a-z][a-z0-9_]*$")
 # PROVISIONAL (an agent's reading): what a recipe id may be. Shipped ids start with a letter or a digit and hold letters, digits, underscore, hyphen (file names).
 _RECIPE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
@@ -213,10 +212,9 @@ class Result:
 
 
 class _Check:
-    def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, plans=None, home_gate=False) -> None:
+    def __init__(self, raw, profile, file_stem, catalogs, graph, bundle_dir, home_gate=False) -> None:
         self.raw = raw
         self.home_gate = home_gate   # the rules of HOME's gate only (S11); the generic check, BLUEPRINT and the writers leave it off
-        self.plans = plans   # the engine's plan book of the recipe without its audit steps, for AU04 (None: the names the recipe declares)
         self.profile = profile
         self.file_stem = file_stem
         self.catalogs = catalogs
@@ -229,9 +227,13 @@ class _Check:
         self.data_schema_ids: Set[str] = set()
         self.schema_bodies: Dict[str, Any] = {}
         self.audit_ids: Dict[str, str] = {}   # {audit id: where it stands}: an audit id is used once in the whole recipe
-        self._drop_gate: Optional[key_drop.DropGate] = None   # the rule of a key drop (AU04), built on the first audit drop
 
     # -- helpers
+    def is_audit_recipe(self) -> bool:
+        """True in the profile `audit`, and for a recipe of `run` or `build` that names its original in `info.audit_of` (D-0354): the app writes both, and only such a recipe may hold audit steps."""
+        info = self.raw.get("info") if isinstance(self.raw, dict) else None
+        return self.profile == "audit" or (self.profile in ("run", "build") and isinstance(info, dict) and isinstance(info.get("audit_of"), str))
+
     def add(self, code: str, path: str, message: str, fix: str = "", severity: str = "E") -> None:
         self.result.problems.append(Problem(code, severity, path, message, fix))
 
@@ -469,7 +471,7 @@ class _Check:
         if isinstance(fields_, dict):
             self.sum_advices(lists, path, fields_)
         if isinstance(fields_, dict) and fields_:
-            self.filter_value_problems(lists, path, [(path.rsplit(".", 1)[-1], fields_)], joins=False, body=schema)
+            self.filter_value_problems(lists, path, [(path.rsplit(".", 1)[-1], fields_)], joins=False)
         if tier2_unapplied:
             self.add("S07", f"{path}.tier2", "tier2 of a schema applies only when the schema is plotted directly: "
                      "no plot reads this schema, so these steps would run nowhere (a join reads the tier 1 of its ingredients)",
@@ -597,17 +599,17 @@ class _Check:
         wanted = self.spec["elements"]["tier"]
         known = set(wanted["required"]) | set(wanted["optional"])
         for key in body:
-            if key in known or key == recipe_tiers.AUDIT_STEPS:   # the audit list is judged below, by the profile
+            if key in known:
                 continue
-            if key in ("tier1", "tier2", "tier3"):
+            if key == recipe_tiers.OLD_AUDIT_LIST:   # the second list of the removed two-list form (D-1280): refused with the new form named
+                self.add(code, f"{path}.{key}", f"{key} is not a key of a tier any more", recipe_tiers.TWO_LIST_REMOVED)
+            elif key in ("tier1", "tier2", "tier3"):
                 self.add(code, f"{path}.{key}", f"{key} is written inside {name}: each tier is a key of its own table, join or plot entry, not of another tier",
                          f"write {key} next to {name}, and keep only data_engine and steps inside it. Rewrite tool: {tool}")
             else:
                 self.add(code, f"{path}.{key}", f"{key} is not a key of a tier", "a tier holds data_engine and steps only")
         if "data_engine" in body:
             self.engine_value(body["data_engine"], "data_engine", f"{path}.data_engine")
-        if recipe_tiers.AUDIT_STEPS in body:
-            self.audit_list(body[recipe_tiers.AUDIT_STEPS], f"{path}.{recipe_tiers.AUDIT_STEPS}", name, self.effective_engine("data_engine", body))
         if "steps" not in body:
             self.add(code, path, f"{name} has no steps", f"write {name}: {{steps: []}} (steps is the list of steps, empty when there are none)")
             return None
@@ -617,33 +619,6 @@ class _Check:
             return None
         self.steps(steps, f"{path}.steps", name, self.effective_engine("data_engine", body))
         return steps
-
-    # PROVISIONAL wording: the texts of AU01, AU02, AU03 and of the ST08 line for an audit id among the author's steps are the builder's (piece C-1); the owner reads
-    # them in the app and may keep or change them (D-0330). The codes AU01 to AU03 are new and are not yet in spec section 11.
-    def audit_step_keys(self, step: dict, where: str) -> None:
-        """What an item of `audit_steps` must have (D-0322, D-0329, D-0321): an allowed action, an audit id used once in the recipe, a reason."""
-        action = step.get("action")
-        if isinstance(action, str) and action not in AUDIT_ACTIONS:
-            self.add("AU02", f"{where}.action", f"the audit step is '{action}'; an audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)} "
-                     "(a removal by key is the filter on the key column)", f"use one of {', '.join(AUDIT_ACTIONS)}")
-        if action == action_names.DROP:
-            if self._drop_gate is None:
-                self._drop_gate = key_drop.DropGate(self.raw, self.plans)
-            place = self._drop_gate.place_of_steps_path(where.rsplit(f".{recipe_tiers.AUDIT_STEPS}[", 1)[0] + ".steps")
-            problem = self._drop_gate.problem(place, step.get("columns")) if place else None   # D-0358, D-0297: ONE rule, BY PLACE, shared with the audit copy
-            if problem:
-                self.add("AU04", f"{where}.columns", problem, "use a row filter or a removal by key instead")
-        step_id = step.get("id")
-        if not isinstance(step_id, str) or not _AUDIT_ID.match(step_id):
-            self.add("AU03", f"{where}.id", f"the audit step has no audit id ({step_id!r})", "write id: audit_<8 hex>_<k>")
-        elif step_id in self.audit_ids:
-            self.add("AU03", f"{where}.id", f"the audit id {step_id} is used twice (also at {self.audit_ids[step_id]})", "ids are unique in the recipe")
-        else:
-            self.audit_ids[step_id] = where
-        reason = step.get(recipe_tiers.AUDIT_COMMENT)
-        if not isinstance(reason, str) or not reason.strip():
-            self.add("AU03", f"{where}.{recipe_tiers.AUDIT_COMMENT}", "the audit step has no reason (audit_comment is a text that is not empty)",
-                     f"write {recipe_tiers.AUDIT_COMMENT}: <why the step was added>")
 
     def sum_advices(self, wrangling: Dict[str, list], path: str, fields: dict) -> None:
         """ST15 (advice, never blocks): a sum on a column declared Int32 or UInt32 (D43, PROVISIONAL).
@@ -729,41 +704,27 @@ class _Check:
                              "Suggestion: write a polars_sort step with maintain_order: true before this one.",
                              "A")
 
-    def audit_list(self, audit_steps: Any, path: str, tier: str, engine: Any) -> None:
-        """The `audit_steps` list of a tier (D-0332). Legal only in an audit recipe (profile `audit`); anywhere else it is refused with one plain line and its
-        content is not read. In an audit recipe each item is a step of an allowed audit action (`action_names.AUDIT_ACTIONS`, D-0322) with an audit id and a
-        reason (`audit_comment`, a text that is not empty), and passes the same checks as any step (the action's parameters, the engine of the tier)."""
-        if self.profile != "audit":
-            self.add("AU01", path, "only an audit recipe has audit steps (an audit recipe is the copy the audit made of a recipe; the app writes it, an author never does)",
-                     f"remove {recipe_tiers.AUDIT_STEPS}; a step of the author goes in steps")
-            return
-        if not isinstance(audit_steps, list):
-            self.add("AU03", path, f"{recipe_tiers.AUDIT_STEPS} is a list of steps", f"write {recipe_tiers.AUDIT_STEPS}: [...]")
-            return
-        self.steps(audit_steps, path, tier, engine, audit=True)
-
-    def steps(self, steps: list, path: str, tier: str, engine: Any = None, audit: bool = False) -> None:
-        """The steps of one list. `audit` is True for an `audit_steps` list of an audit recipe, False for the author's `steps` (where an audit id or an
-        `audit_comment` is refused in every profile)."""
+    def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
+        """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, or a recipe
+        that names its original in `info.audit_of`, the audit recipe of an export; D-1280); any other `id` is refused (the app writes ids, an author never does)."""
         actions = (self.catalogs or {}).get("actions")
         for index, step in enumerate(steps, start=1):
             where = f"{path}[{index}]"
             if not isinstance(step, dict) or "action" not in step:
                 self.add("ST01", where, "a step is a mapping with an action", "write - {action: <name>, ...}")
                 continue
-            if audit:
-                self.audit_step_keys(step, where)
-            else:
-                if "id" in step:
-                    if self.profile == "audit" and isinstance(step["id"], str) and _AUDIT_ID.match(step["id"]):
-                        self.add("ST08", f"{where}.id", f"the audit id {step['id']} is on a step of the author's list: an audit step belongs in {recipe_tiers.AUDIT_STEPS}",
-                                 f"move the step to {recipe_tiers.AUDIT_STEPS}, or remove id")
+            if "id" in step:
+                step_id = step["id"]
+                if recipe_tiers.is_audit_step(step) and self.is_audit_recipe():
+                    if step_id in self.audit_ids:
+                        self.add("ST08", f"{where}.id", f"the audit id {step_id} is used twice (also at {self.audit_ids[step_id]})", "ids are unique in the recipe")
                     else:
-                        self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
-                if recipe_tiers.AUDIT_COMMENT in step:
-                    self.add("AU01", f"{where}.{recipe_tiers.AUDIT_COMMENT}",
-                             f"{recipe_tiers.AUDIT_COMMENT} is the reason of an audit step: it is written only on a step of {recipe_tiers.AUDIT_STEPS} in an audit recipe",
-                             f"remove {recipe_tiers.AUDIT_COMMENT}; the author's note is comment")
+                        self.audit_ids[step_id] = where
+                elif recipe_tiers.is_audit_step(step):
+                    self.add("ST08", f"{where}.id", f"the audit id {step_id} is on a step of a recipe that is not an audit recipe (an audit recipe names its original in info.audit_of)",
+                             "remove id, or open the audit recipe the app wrote")
+                else:
+                    self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
             for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`
@@ -818,22 +779,21 @@ class _Check:
                     what, fix = split_fix(message)
                     self.add("ST06", f"{where}.{name}", what, fix)
 
-    def filter_value_problems(self, steps: Dict[str, list], path: str, tables: List[Tuple[str, Dict[str, Any]]], *, joins: bool, body: Any = None) -> None:
+    def filter_value_problems(self, steps: Dict[str, list], path: str, tables: List[Tuple[str, Dict[str, Any]]], *, joins: bool) -> None:
         """ST12: a `modif_filter` value does not have the declared type of its column (ADR-104 point 7).
 
         Walks tier1 then tier2 with the tables known at each step: a step that only removes or reorders rows keeps them,
         a join (in a join) adds the declared columns of its right table, any other step may change a column and ends the
         check (silent: the engine is the judge there). A column absent from every known table is not judged either.
 
-        In the audit profile each tier is walked as the engine runs it: the author's steps, then the `audit_steps` of `body` (D-0332). A wrong-typed filter value
-        of an audit step is reported here, before the run, naming the audit step by its id and its place; an audit drop of plain column names takes those columns
-        out of the known tables (a later filter on one of them is not judged: the engine is the judge there).
+        Each tier is walked as the engine runs it, in the order written. A wrong-typed filter value of an audit step (a step with an audit id) is reported here, before the
+        run, naming the audit step by its id and its place; an audit drop of plain column names takes those columns out of the known tables (a later filter on one of them
+        is not judged: the engine is the judge there).
         """
         for tier in ("tier1", "tier2"):
-            author = [(f"{path}.{tier}.steps[{index}]", step, None) for index, step in enumerate(steps.get(tier) or [], start=1)]
-            audit = [(f"{path}.{tier}.{recipe_tiers.AUDIT_STEPS}[{index}]", step, f"T{tier[-1]}:{path.rsplit('.', 1)[-1]}")
-                     for index, step in enumerate(recipe_tiers.audit_steps_of(body, tier), start=1)] if self.profile == "audit" else []
-            for where, step, place in author + audit:
+            for index, step in enumerate(steps.get(tier) or [], start=1):
+                where = f"{path}.{tier}.steps[{index}]"
+                place = f"T{tier[-1]}:{path.rsplit('.', 1)[-1]}" if recipe_tiers.is_audit_step(step) else None
                 if not isinstance(step, dict):
                     return
                 action = step.get("action")
@@ -900,7 +860,7 @@ class _Check:
             self.metadata_listed_not_joined_rule(lists, path, ingredient_ids)
             first = self.declared_fields(ingredient_ids[0]) if ingredient_ids else None
             if first is not None:
-                self.filter_value_problems(lists, path, [(ingredient_ids[0], first)], joins=True, body=join)
+                self.filter_value_problems(lists, path, [(ingredient_ids[0], first)], joins=True)
             labels = join.get("labels")
             if labels is not None and not (isinstance(labels, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items())):
                 self.add("J06", f"{path}.labels", "labels maps a column to a display text", "write labels: {column: text}")
@@ -1079,21 +1039,19 @@ class _Check:
         if tier1 is not None:
             if not isinstance(tier1, dict) or not isinstance(tier1.get("steps") or [], list):
                 return None
-            for step in tier1.get("steps") or []:
-                if not isinstance(step, dict) or not isinstance(step.get("action"), str) or step.get("action") not in JOIN_KEEPS_COLUMNS:
-                    return None
         fields = schema["input_fields"]
-        if self.profile == "audit":
-            # the engine runs the audit steps of tier 1 after the author's (D-0332): a step that only removes rows keeps the columns, a drop of plain column
-            # names takes them out, anything else makes them unknown. The author's own drop stays "unknown" above, as before.
-            for step in recipe_tiers.audit_steps_of(schema, "tier1"):
-                action = step.get("action") if isinstance(step, dict) else None
-                if isinstance(action, str) and action in JOIN_KEEPS_COLUMNS:
-                    continue
-                if action == action_names.DROP and isinstance(step.get("columns"), list) and all(isinstance(c, str) for c in step["columns"]):
-                    fields = {k: v for k, v in fields.items() if k not in step["columns"]}
-                    continue
+        # the steps run in the order written: a step that only removes rows keeps the columns; an AUDIT step (an audit id) that drops plain column names takes them out;
+        # anything else makes them unknown (the author's own drop stays "unknown", as before)
+        for step in (tier1.get("steps") or []) if tier1 is not None else []:
+            action = step.get("action") if isinstance(step, dict) else None
+            if not isinstance(action, str):
                 return None
+            if action in JOIN_KEEPS_COLUMNS:
+                continue
+            if recipe_tiers.is_audit_step(step) and action == action_names.DROP and isinstance(step.get("columns"), list) and all(isinstance(c, str) for c in step["columns"]):
+                fields = {k: v for k, v in fields.items() if k not in step["columns"]}
+                continue
+            return None
         return fields
 
     def join_key_problems(self, tier1: list, position: int, where: str, ingredient_ids: List[str]) -> None:
@@ -1423,14 +1381,11 @@ def _as_list(value: Any) -> list:
 
 
 def check_recipe(raw: Any, profile: str = "run", *, file_stem: Optional[str] = None, catalogs: Optional[dict] = None,
-                 graph: Any = None, bundle_dir: Any = None, plans: Any = None, home_gate: bool = False) -> Result:
+                 graph: Any = None, bundle_dir: Any = None, home_gate: bool = False) -> Result:
     """Judge one recipe (a dictionary) in a profile; see the module text for the arguments and the spec for the checks.
-
-    `plans`: the engine's plan book of the recipe WITHOUT its audit steps (a `utils.plan_book.PlanBook`), for AU04, the rule of a key drop (`utils.key_drop`); the audit
-    profile is the only one that reads it. Without it the rule reads only the names the recipe declares.
 
     `home_gate`: also run the rules that only HOME's gate applies (S11, D-0773: a metadata table that no joined table uses is refused in HOME and allowed in BLUEPRINT while a recipe
     is built). Off for every other caller: the Bootstrapper and the writers produce such a recipe on purpose, BLUEPRINT's Validate holds it."""
     if profile not in PROFILES:
         raise ValueError(f"profile {profile!r} is not one of {PROFILES}")
-    return _Check(raw, profile, file_stem, catalogs, graph, bundle_dir, plans, home_gate).run()
+    return _Check(raw, profile, file_stem, catalogs, graph, bundle_dir, home_gate).run()

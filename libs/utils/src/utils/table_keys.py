@@ -1,8 +1,8 @@
 # engine: python-polars (puts the installed polars version into every key of a stored table)
 """
 @deps
-provides: function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part
-consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (audit_steps_of, tier2_parts, tier3_parts, without_audit_steps: the audit_steps lists of a copy are the audit parts of a key, not its definition)
+provides: function:load_data_analysis_recipe, function:load_error_text, function:tier1_material, function:tier1_engines, function:tier2_engine, function:collection_tier2_key, function:plot_tier3_key, function:tier3_key, function:tier3_engine, function:tier2_steps (from utils.recipe_tiers), function:tier3_steps (from utils.recipe_tiers), function:tier1_key, function:tier2_key, function:table_key_parts, function:table_definition_for_key, function:dataset_file_hashes, function:batch_hash_of, constant:ENGINE_CACHE_VERSION, constant:CACHE_VERSION_META, constant:STORED_TABLES_REBUILT_NOTICE, function:data_analysis_recipe_fileset_hash, function:fileset_hash_of, function:data_analysis_recipe_keys, class:LoadedDataAnalysisRecipe, class:DataAnalysisRecipeKeys, class:TableKeyParts, class:ResolvedRecipe, function:loaded_from_resolved, function:tier1_audit_part, function:audit_part, function:audit_operations
+consumes: libs/utils/src/utils/id_completion.py (plan_material: what the completion of the ids reads of the recipe, part of the key of a table that reads a table that takes part), libs/utils/src/utils/config_loader.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/engines.py (tier_engine: the one reading of the engine of a tier), libs/utils/src/utils/recipe_graph.py (build_graph: lineage_back, source_tables, parents: which definitions and which data files a table depends on, ADR-101), libs/utils/src/utils/audit_copy.py (audit_operation), libs/utils/src/utils/recipe_tiers.py (audit_after, tier2_parts, tier3_parts, without_audit_steps, is_audit_step: the audit steps of a copy are the audit parts of a key, not its definition)
 consumed_by: app/modules/data_analysis_recipe_validator.py, app/handlers/blueprint_handlers.py, app/modules/orchestrator.py, app/modules/session_manager.py, app/src/server.py, app/src/bootloader.py, app/handlers/export_handlers.py, app/tests/test_cache_keys.py, app/tests/test_engine_keys.py, app/tests/test_table_keys.py, app/tests/test_tier3_reader.py, app/tests/test_audit_keys.py, app/modules/audit_run.py
 doc: .claude/knowledge/architecture_decisions.md#adr-089, .claude/knowledge/architecture_decisions.md#adr-101, docs/foundations/reproducibility_hash_schema.qmd
 @end_deps
@@ -20,15 +20,16 @@ Each part is 128 bits (32 hex characters); a part that is empty is left out:
     dC  the content of the data files THIS table reads (the source tables of the graph), not those of the whole recipe
     s2  the tier-2 steps of the table and the data engine that runs them
     s3  the tier-3 steps of a plot entry and the data engine that runs them (PROVISIONAL name of the label `s3`: ADR-101 names the part, not the spelling)
-    a1 a2 a3  the AUDIT steps of a copy of the recipe (`utils.audit_copy`): the items of the second list `audit_steps` (D-0332), of the tier-1 list of the
-        table and of everything upstream of it (a1), of the tier-2 list of the table (a2) and of the tier-3 list of the plot (a3), as the operations
-        without their `id`, `audit_comment` and `comment` ("without reasons, dates or initials"), in list order; a2 and a3 also hold the engine that
-        runs the tier. The `audit_steps` lists are NOT part of rC, s2 and s3 (those hold the author's lists only), so a copy with no audit step, or with an
-        EMPTY `audit_steps`, has exactly the keys of its original, and an audit step reaches the keys downstream of it the way an upstream definition does
-        (a1 is the audit part of the whole lineage, like rC is its definition). No position is in a part: an audit step always runs after every author's
-        step of its tier (the engine runs `steps`, then `audit_steps`), so the author's list (in rC, s2, s3) and the audit list (in a1, a2, a3) together
-        say what runs in which order, and two audits that differ in an operation, in the order of the operations or in the tier give two keys. The part is
-        left out when there is no audit step. PROVISIONAL: the spelling of the labels a1 a2 a3 is ADR-101's.
+    a1 a2 a3  the AUDIT steps of a copy of the recipe (`utils.audit_copy`): the steps of a tier that carry an audit id (D-1280: they stand in `steps` like any step),
+        of the tier-1 list of the table and of everything upstream of it (a1), of the tier-2 list of the table (a2) and of the tier-3 list of the plot (a3), as the
+        operations without their `id` and `comment` ("without reasons, dates or initials"), in list order; a2 and a3 also hold the engine that runs the tier. The audit
+        steps are NOT part of rC, s2 and s3 (those hold the recipe's own steps only), so a copy with no audit step has exactly the keys of its original, and an
+        audit step reaches the keys downstream of it the way an upstream definition does (a1 is the audit part of the whole lineage, like rC is its definition).
+        No position is in a part while every audit step stands after every one of the recipe's own steps of its tier (what the app writes): the own list (in rC, s2,
+        s3) and the audit list (in a1, a2, a3) together say what runs in which order, and two audits that differ in an operation, in the order of the operations or
+        in the tier give two keys. A recipe that holds an audit step BEFORE one of its own steps (written by hand) puts, for each audit step, the number of own steps
+        before it in the part (`audit_operations`), so that the order the engine runs is in the key. The part is left out when there is no audit step.
+        PROVISIONAL: the spelling of the labels a1 a2 a3 is ADR-101's.
 
 A change in one table therefore moves the key of that table and of the tables built from it, and no other (the fail-safe is below).
 The first part that differs between two keys says where two builds diverge.
@@ -74,7 +75,7 @@ from utils.id_completion import plan_material
 from utils.recipe_graph import RecipeGraphError, build_graph
 # The one reading of a collection's tier-2 list (issue #77); `tier2_steps` is used from here by the app.
 from utils.recipe_tiers import (  # noqa: F401 - tier2_steps and tier3_steps are part of this module's interface
-    AUDIT_STEPS, METADATA_SCHEMA, SCHEMA_SECTIONS, audit_steps_of, collection_bodies, collection_body, plot_entries, plot_entry, tier2_parts, tier2_steps,
+    is_audit_step,    METADATA_SCHEMA, SCHEMA_SECTIONS, audit_after, author_steps, collection_bodies, collection_body, plot_entries, plot_entry, tier2_parts, tier2_steps,
     tier3_parts, tier3_steps, without_audit_steps, without_data_engines, without_tier2)
 
 # Bump when an action's behaviour or these key rules change: it invalidates every stored stage.
@@ -164,7 +165,7 @@ def tier1_material(raw: dict) -> dict:
     This is the COARSE definition of a table (the fallback when the graph cannot say what a table depends on).
     The tier-2 list of every collection (a join's `tier2.steps`, a schema's `tier2.steps`) is downstream of
     Tier 1: it goes into the `s2` part instead (`utils.recipe_tiers`, issue #77). The written data engines are
-    left out too: their effect on Tier 1 is `tier1_engines`, an argument of the key (D-0240). The `audit_steps` lists of a copy are left out as well:
+    left out too: their effect on Tier 1 is `tier1_engines`, an argument of the key (D-0240). The audit steps of a copy (the steps with an audit id) are left out as well:
     they are the audit part `a1` (`tier1_audit_part`), never the definition."""
     return without_data_engines(without_tier2(without_audit_steps({k: v for k, v in raw.items() if k not in _DOWNSTREAM_TOP_LEVEL})))
 
@@ -191,8 +192,8 @@ def table_definition_for_key(body: Any) -> Any:
     """What of the definition of one table or join enters the key of every table that is built from it.
 
     Today: everything written under it, except its tier-2 list (it is the `s2` part of the T2 key, never of T1) and the data
-    engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the `audit_steps` list of its tier 1
-    (the audit part `a1`, never the definition: a copy with no audit step, or with an empty list, has the keys of its original). The `labels` and descriptions of a table
+    engine written on its tier 1 (the effective engine is an argument of the key, D-0240), and the audit steps of its tier 1
+    (the audit part `a1`, never the definition: a copy with no audit step has the keys of its original). The `labels` and descriptions of a table
     or join stay IN: this is the owner's open point (a label change rebuilds the table, which is safe and wasteful). To take labels
     out, remove them HERE and nowhere else; the property test of `app/tests/test_table_keys.py` then has to learn that they are
     not an input. It waits for the owner's decision."""
@@ -201,7 +202,8 @@ def table_definition_for_key(body: Any) -> Any:
     kept = {k: v for k, v in body.items() if k != "tier2"}
     tier1 = kept.get("tier1")
     if isinstance(tier1, dict):
-        kept["tier1"] = {k: v for k, v in tier1.items() if k not in ("data_engine", AUDIT_STEPS)}
+        kept["tier1"] = {k: (v if k != "steps" or not isinstance(v, list) else [step for step in v if not is_audit_step(step)])
+                         for k, v in tier1.items() if k != "data_engine"}
     return kept
 
 
@@ -221,20 +223,29 @@ class TableKeyParts:
     audit: str = ""
 
 
+def audit_operations(body: Any, tier: str) -> list:
+    """The audit steps of one tier of a table, a join or a plot as the key reads them, in list order: each step without its `id` and its `comment`. While every audit step stands
+    after every one of the recipe's own steps (what the app writes) the list holds the operations alone. A recipe with an audit step before an own step adds to each operation the
+    number of own steps before it, so that the order the engine runs is in the key (two such recipes of different order never give one key)."""
+    placed = audit_after(body, tier)
+    own_steps = len(author_steps(body, tier))
+    if all(own == own_steps for own, _ in placed):
+        return [audit_operation(step) for _, step in placed if isinstance(step, dict)]
+    return [[own, audit_operation(step)] for own, step in placed if isinstance(step, dict)]
+
+
 def tier1_audit_part(bodies: dict, names) -> str:
     """The finished `a1` part of the tables `names` (a table and everything upstream of it; the whole recipe when coarse), or "" when none of them has an
-    audit step in its tier 1. Per table the operations of its `audit_steps` list, in list order: the step without `id`, `audit_comment` and `comment`. No
-    position: the audit list runs after the whole author's list, which is in `rC`. A table with an empty or absent list is not in the part, so a copy with
-    nothing to add has the part left out."""
-    held = {name: [audit_operation(step) for step in audit_steps_of(bodies[name], "tier1") if isinstance(step, dict)] for name in names}
+    audit step in its tier 1. Per table the operations of its audit steps (`audit_operations`), in list order: the step without `id` and `comment`. A table with no audit step
+    is not in the part, so a copy with nothing to add has the part left out."""
+    held = {name: audit_operations(bodies[name], "tier1") for name in names}
     held = {name: operations for name, operations in held.items() if operations}
     return key_part("a1", canonical_hash(held)) if held else ""
 
 
-def audit_part(label: str, audit_steps: list, engine) -> str:
-    """The finished `a2` or `a3` part of the audit list `audit_steps` of a tier (`label` says which), with the data engine that runs the tier, or "" when the
-    list holds no step. Each audit operation enters in list order, without its id, its reason and any note (see `tier1_audit_part`)."""
-    operations = [audit_operation(step) for step in audit_steps if isinstance(step, dict)]
+def audit_part(label: str, operations: list, engine) -> str:
+    """The finished `a2` or `a3` part of the audit operations of a tier (`label` says which; `audit_operations` makes the list), with the data engine that runs the tier, or ""
+    when the list holds no step. Each audit operation enters in list order, without its id and its reason."""
     if not operations:
         return ""
     return key_part(label, canonical_hash(operations), canonical_hash(engine))
@@ -322,10 +333,11 @@ def collection_tier2_key(raw: dict, collection_id: str, tier1_key_value: str) ->
     A collection with tier-2 steps: the Tier 1 key and the `s2` part. A collection with none: T2 IS T1, the empty part is left out and
     the key is the Tier 1 key itself (ADR-101 point 2). Nothing is stored for it. (Before the tier-3 reader this returned an empty
     string for that case and each caller read "" as "no key"; a caller that needs to know whether T2 has steps asks `tier2_steps`.)
-    The audit steps (the `audit_steps` list of the tier 2) are not in `s2`: they are the part `a2`, after it (and alone when the author wrote no tier-2 step)."""
-    plain, audit = tier2_parts(raw, collection_id)
-    if not (plain or audit):
+    The audit steps (the steps of the tier 2 with an audit id) are not in `s2`: they are the part `a2`, after it (and alone when the author wrote no tier-2 step)."""
+    plain, audit_steps = tier2_parts(raw, collection_id)
+    if not (plain or audit_steps):
         return tier1_key_value
+    audit = audit_operations(collection_body(raw, collection_id), "tier2")
     engine = tier2_engine(raw, collection_id)
     key = tier2_key(tier1_key_value, plain, engine) if plain else tier1_key_value
     return f"{key}.{audit_part('a2', audit, engine)}" if audit else key
@@ -340,11 +352,12 @@ def tier3_key(tier2_key_value: str, steps: list, engine) -> str:
 def plot_tier3_key(raw: dict, plot_id: str, tier2_key_value: str) -> str:
     """The key of the table one plot reads, under the key of the Tier 2 table of its target. A plot with tier-3 steps: that key and
     the `s3` part. A plot with none reads its table as it is: the empty part is left out, the key IS the key of its table, and
-    nothing is built or stored twice. The audit steps (the `audit_steps` list of the tier 3) are not in `s3`: they are the part `a3`, after it (and alone when the
+    nothing is built or stored twice. The audit steps (the steps of the tier 3 with an audit id) are not in `s3`: they are the part `a3`, after it (and alone when the
     plot has no tier-3 step of its own). The one place that makes a tier-3 key from a recipe."""
-    plain, audit = tier3_parts(raw, plot_id)
-    if not (plain or audit):
+    plain, audit_steps = tier3_parts(raw, plot_id)
+    if not (plain or audit_steps):
         return tier2_key_value
+    audit = audit_operations(plot_entry(raw, plot_id), "tier3")
     engine = tier3_engine(raw, plot_id)
     key = tier3_key(tier2_key_value, plain, engine) if plain else tier2_key_value
     return f"{key}.{audit_part('a3', audit, engine)}" if audit else key
@@ -409,8 +422,8 @@ class LoadedDataAnalysisRecipe:
 
     @property
     def is_audit_copy(self) -> bool:
-        """True for a recipe that is an audit copy handed in by the caller (`loaded_from_resolved`), not read from a file: the one kind of recipe whose tiers may hold
-        an `audit_steps` list. The engine refuses that list in any other recipe."""
+        """True for a recipe that is an audit copy handed in by the caller (`loaded_from_resolved`), not read from a file: the engine judges it against its original
+        (`integrity_problems`) before it builds from it."""
         return isinstance(self.config, ResolvedRecipe)
 
 
@@ -420,7 +433,7 @@ class ResolvedRecipe:
     the `ConfigManager` of a loaded file stands, for an audit copy (`loaded_from_resolved`)."""
     raw_config: dict
     loaded_files: tuple = ()
-    # the recipe the copy was made from: the engine checks the copy against it before it runs one (D-0332, `refuse_audit_steps_outside_an_audit`);
+    # the recipe the copy was made from: the engine checks the copy against it before it runs one (`refuse_an_unsound_audit_form`);
     # None for a copy built without its original, which the engine refuses
     original_raw: Optional[dict] = None
     verdict: dict = field(default_factory=dict, compare=False, repr=False)   # the answer of `integrity_errors` and the content it judged
