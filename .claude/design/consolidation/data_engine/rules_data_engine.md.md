@@ -12,11 +12,11 @@ Every line range of the file is listed once (header, sections 1 to 7). The recip
 | 13-16 section 1: the 3-tier lifecycle, 22-minute render bottleneck | DE section 4 ("Why tiers"). The 22-minute figure is kept as history in one clause |
 | 17-19 Before Tier 1: the read of the files, the completion of the ids, no T0 (D-0572 to D-0599, D-0613) | DE sections 2 and 3 |
 | 21-23 Tier 1 definition (Trunk, shared by all plots of a source) | DE section 4 |
-| 24 Tier 1 persistence: one Parquet per table, `<recipe id>@<table>.parquet`, the one folder, helper asks, older naming removed at start and opening, `@` refused, orphan tier 3 removed at opening (D-0771, D-0739) | DE section 6 (names, folders, clean-up table) |
+| 24 Tier 1 persistence (older naming removed at start, in `tables` and `audit_tables`, and at the opening of a recipe): one Parquet per table, `<recipe id>@<table>.parquet`, the one folder, helper asks, older naming removed at start and opening, `@` refused, orphan tier 3 removed at opening (D-0771, D-0739) | DE section 6 (names, folders, clean-up table) |
 | 25 Tier 1 cache key: footer key, series of labelled parts, version 6, never reuse an anchor by file name (ADR-089, ADR-101, D-0025, D-0240) | DE section 7.1 and section 6 (read back only on equal key) |
 | 26 Instruction: shared transformations as early as possible in tier 1 | DE section 4 (Advice) |
 | 28-30 Tier 2 definition ("e.g. all heatmaps using the same filtered subset") | DE section 4; the filtering wording is O1 (Open for Eve) |
-| 31 Tier 2 persistence: one Parquet per join with non-empty tier2, `tier2_key`, `materialize_tier2` (fork issue #10) | DE sections 4 and 6; "per join" is Built differs (per collection, DE Built differs table) |
+| 31 Tier 2 persistence: one Parquet per join with non-empty tier2, `tier2_key`, `materialize_tier2` read back on a matching key, else recomputed from the valid Tier 1 (fork issue #10) | DE sections 4 and 6; "per join" is Built differs (per collection, DE Built differs table) |
 | 32 Where the build lives: parts, store, explanations, draw in `app/shared/build.py`; HOME keeps files, keys, cache, audit copies; test `test_shared_build_parts.py` | DE section 8 (table of parts, "What stays HOME's") |
 | 33 Bifurcation Point Rule | DE section 4 |
 | 35-37 Tier 3 definition (T1 feeds T2 feeds T3 feeds the plot; D-0024, D-0179, D-0343) | DE section 4 |

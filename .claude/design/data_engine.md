@@ -92,7 +92,7 @@ Only tier 1 joins. The join actions are tier-1 only (check ST05; `utils.action_n
 
 Who reads tier 3. `DataOrchestrator.materialize_tier3` (`app/modules/orchestrator.py:803-890`) is the one reader of the data of a plot. HOME's plot, its Result data, the export and the pictures read through it, so a plot equals the table it reads (D-0343). It returns a lazy frame. Only the leaf is collected into memory before it goes to the plot engine.
 
-Persistence by tier. Tier 1: one Parquet per table. Tier 2: one Parquet per collection with a non-empty `tier2`; with none, T2 equals T1 and nothing extra is stored. Tier 3: one Parquet per plot that has its own tier 3 steps; a plot without them reads its Tier 2 and adds no file; the stored file of a plot that lost its steps is removed when found (D-0343; `orchestrator.py:839`, `if not steps`). The T3 table of an audit copy handed in as a recipe is stored nowhere (`orchestrator.py:849`, `store = handed is None`; PROVISIONAL).
+Persistence by tier. Tier 1: one Parquet per table. Tier 2: one Parquet per collection with a non-empty `tier2`, read back while its key matches and otherwise recomputed from the valid Tier 1 (`materialize_tier2`; ADR-089 point 6); with no tier 2 steps, T2 equals T1 and nothing extra is stored. Tier 3: one Parquet per plot that has its own tier 3 steps; a plot without them reads its Tier 2 and adds no file; the stored file of a plot that lost its steps is removed when found (D-0343; `orchestrator.py:839`, `if not steps`). The T3 table of an audit copy handed in as a recipe is stored nowhere (`orchestrator.py:849`, `store = handed is None`; PROVISIONAL).
 
 Advice: logic that all plots of a source share is put in tier 1 as early as possible, so that recalculation is minimal (`rules_data_engine.md` section 1, Instruction; the advice to recipe makers on names and identity columns is `recipe_format_spec.md` 13.1).
 
@@ -170,8 +170,9 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 
 | When | What is removed | Where |
 |---|---|---|
-| App start | Tables of another cache version; tables of the older naming (no `@`) | `app/src/bootloader.py:264-301` (`remove_tables_of_other_version`, `remove_tables_without_separator`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
+| App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
+| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` line 24 |
 | Opening of a recipe | Tier 3 files of THIS recipe whose plot no longer has own tier 3 steps | `opening_build.py:150-178` (`sweep_orphan_tier3`) |
 | Read of a plot | The stored tier 3 file of a plot that lost its steps | D-0343 |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
@@ -184,7 +185,7 @@ Code: `libs/utils/src/utils/table_keys.py`. Decided in D-0025 (ADR-101 supersede
 
 ### 7.1 The series key
 
-A key is a series of labelled parts joined with dots, never hashed again. An empty part is left out. Each part is 32 hex characters (`KEY_PART_LENGTH`, 128 bits).
+A key is a series of labelled parts joined with dots, never hashed again. An empty part is left out. Each part is 32 hex characters (`KEY_PART_LENGTH`, 128 bits). The hash behind a part and behind `R` and `D` is SHA-256 (64 hex characters); lists keep their order and dictionary keys are sorted before hashing (hash model of 2026-11-12, verified there by running).
 
 ```
 T1 key = E . rC . dC . [a1]
@@ -239,7 +240,7 @@ Which hash decides what:
 | Question | Answer from |
 |---|---|
 | Is this stored node valid, can it be reused? | the series keys, in every deployment mode, at every read |
-| Is this the same recipe, data and engine as before or as in a bundle? | `R`, `D`, `E`: sessions, the key check of the export, the verification of an import |
+| Is this the same recipe, data and engine as before or as in a bundle? | `R`, `D`, `E`: sessions, the key check of the export, the verification of an import. Each part of a key is a leg of the import verification (engine, data, recipe, steps); the result of a leg is match, mismatch or not checked, and it never blocks (ADR-101, ADR-097 point 7; the import: `export_specification.md`) |
 | Where did the audit change things? | the first differing part of the keys; a content hash `c` of the frame would verify it (not decided) |
 
 Verify outside the app: `R` is the hash of the sorted `path:sha256(file)` pairs of the recipe file set (checkable with `sha256sum`); `D` is the hash of the sorted `dataset_id:sha256(file)`; the keys of a stored table are read from the Parquet footer (`sparmvet_tier1_key` and the others). The commands are in `docs/foundations/reproducibility_hash_schema.qmd` ("How to verify independently").
@@ -250,7 +251,7 @@ Hashes of the audit. Decided: a hand-edited audit recipe is tampering and is det
 
 ### 7.3 Built differs and not decided
 
-- The `comment` of an author's step enters the table key although a comment is not data (`recipe_format_spec.md` "Known gaps": `table_keys.py:161`, task COMMENT-KEY-ENTERS-THE-TABLE-KEY). Not re-verified here.
+- The `comment` of an author's step enters the table key although a comment is not data (`recipe_format_spec.md` 7.5 and "Known gaps"; task COMMENT-KEY-ENTERS-THE-TABLE-KEY). Verified by reading the code (not run): `table_definition_for_key` (`table_keys.py:190-206`, used at :280) removes only the tier 2 list, the tier 1 `data_engine` and `audit_steps`, so a `comment` inside an ordinary step stays in the definition; the line `table_keys.py:161` named by the spec is the docstring of `tier1_material`, not the place. The audit parts `a1` to `a3` do leave `comment` out (:226).
 - Labels and descriptions stay in the definition of a table, so a change of a label rebuilds the table (`table_keys.py:190-206`). This is the owner's open point (O2).
 
 ## 8. The shared build
@@ -288,8 +289,9 @@ Also shared, in `app/shared/`: `engines.py` (the choice of the engine), `failure
 |---|---|---|
 | Plain message | A failure says which table or plot, which tier, which step, which column, and a way out, in words; never a raw engine error | D-0176, ADR-104 point 1 |
 | Where | `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure` (`build.py:401-435`); `utils/build_failure.py` | D-0326 |
-| Whose fault | `failure_kind` returns RECIPE (a fault of the recipe or its data), MACHINE (not the recipe) or UNKNOWN; the recipe's own faults are listed in `RECIPE_FAULT_TYPES` | `app/shared/failure_kind.py` |
+| Whose fault | `failure_kind` returns RECIPE (a fault of the recipe or its data), MACHINE (not the recipe) or UNKNOWN (neither: the opening says it could not finish); the recipe's own faults are listed in `RECIPE_FAULT_TYPES` | `app/shared/failure_kind.py` |
 | The error class | A library raises a SPARMVET error that carries a `tip`; a missing column suggests the closest name in the schema (ADR-034) | ADR-034 |
+| A recipe error never exits the app | `ConfigManager` still ends the process (`exit_if_errors`) on a broken recipe, but HOME and the gate never hand it one: the shape problems (missing `analysis_groups`, a missing include, a YAML error) raise `DeploymentFailure`, which `validate_data_analysis_recipe` catches and turns into a reported problem; command-line scripts and audits print the block and exit themselves. A dataset the collection needs that cannot be loaded makes `materialize_tier1` raise `IngestionError` naming it | ADR-087, ADR-107; `rules_data_analysis_recipe_structure.md` 11, 11b |
 | Polars panics | A Polars `PanicException` is caught and explained | ADR-104 |
 | A step that cannot run | An error that names the step; never skipped. No join is skipped without a word | D-0102, ADR-102 point 4 |
 | A self-join | Allowed and warned about (no error in Polars, then none here) | D-0183 |
@@ -314,6 +316,8 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | Key drops | A drop of a column that a later join still uses as a key is refused by place; a recipe's own steps are never refused (`libs/utils/src/utils/key_drop.py`) | D-0297, D-0358, D-0371 |
 | The metadata is not a place | No audit step is written at the metadata, and a step stored there is refused at its first read with one plain line | D-0632 |
 | Where a step is written | At the end of the list of its tier: a tier-1 audit step comes after the table's last `polars_select` (the published columns), and a step is written only at tier 1, tier 2 or tier 3 of a table or plot (DEC23; stage 2 spec, historical). A filter is `modif_filter` (`column`, `op`, `value`, `na`), a drop is `polars_drop` | D-0034 (DEC37, DEC39) |
+| A step on a join with no tier 2 steps | May create its tier 2 (the step is written in that tier 2): her reason is that a filter may need to be in tier 2 while it is not possible in tier 1 | D-0818 |
+| An empty tier is not a place | A join without tier 2 steps is the same table as its tier 1, a plot without tier 3 steps reads the same table as its tier 2; the place is the lowest level of the lineage that really has steps | D-0346 |
 | Keys of the copy | The audit parts `a1`, `a2`, `a3` of the series key (section 7.1) | D-0332 |
 | Every step after a place is recalculated | A stale table is never served | D-0545, D-0560 |
 | The form of the audit recipe an export writes | Decided: two lists; built: plain steps with the reason in `comment`. Open | O4 |
@@ -350,6 +354,7 @@ Code: `app/modules/opening_build.py` (`collections_of` line 65, `plan_places` 75
 | Large plots | A warning in plain words when a plot receives more than 1,000,000 rows (`LARGE_PLOT_ROWS`, line 45; `large_plot_warning`); nothing is refused | D-0336, D-0363 |
 | A table or plot that fails because of the recipe or its data | Does NOT refuse the recipe: the opening goes on with the others; `OpeningResult.problems` names the plot or table and the reason and says it may be a problem of the data file; the plot shows its own error | D-0766, ADR-107 |
 | A machine failure | STOPS the opening and refuses nothing (`stopped_text`, `check_store`) | `failure_kind` |
+| An error that is neither a recipe fault nor the machine's (`failure_kind` UNKNOWN, a type not in `RECIPE_FAULT_TYPES`) | The opening says it could not finish and refuses nothing (`app/shared/failure_kind.py:33`; the list of fault types is PROVISIONAL, no ledger line states it) | `failure_kind` |
 | Data not usable | A recipe whose data file is missing or refused is not opened; HOME says which file (the gate and its words: `spaces/HOME.md`; the gate itself: `app/shared/gate.py`) | D-0763, D-0764, ADR-107 |
 | Words | The wording of the messages is PROVISIONAL | |
 
@@ -382,18 +387,19 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 
 ## Open for Eve
 
-None of these is chosen here. Each lists what the sources say and where.
+None of these is chosen here. O1 and O4 are already asked in `FOR_EVE/QUESTIONS.md`; they are pointers, not new questions. The others were checked by the review of 2026-12-12 against the ledger and the questions file: no line decides them and no question exists.
 
-| No. | Point | What the sources say | Evidence |
+| No. | Question | Options and recommendation | Evidence |
 |---|---|---|---|
-| O1 | May tier 2 filter or select rows? | The ADR-024 text says tier 2 holds transformations for the plot (long format, aggregation) but NOT filtering or selection, and asks for defensive programming to enforce it. `rules_data_engine.md` says tier 2 holds "specific subsetting". The checker restricts only the join to tier 1. No ledger line decides. Options: (a) yes; (b) no, checked; (c) advice only (the recipe document recommends (c)) | `.claude/knowledge/protocol_tiered_data.md:15`; `.claude/rules/rules_data_engine.md:30,65`; `recipe_format_spec.md` section 21 O5; ADR-024 |
-| O2 | Do labels and descriptions stay in the definition of a table (so a label change rebuilds it)? | Built so, as the owner's open point: a label is not data, but it is in the definition from which `rC` is made | `libs/utils/src/utils/table_keys.py:190-206`; D-0025 |
-| O3 | Form of the sentence that says where a recipe fails (file, line, path of keys, a change between the check and the message, a problem met only when the data is read) | DECIDED that one function does it; NOT decided how the sentence reads | D-0342; `rules_data_analysis_recipe_structure.md` section 11b |
-| O4 | Form of the audit recipe an export writes | Decided and accepted by the checker: the author's `steps` plus a second list `audit_steps`, the reason in `audit_comment`. Built: plain steps at the end of the tier with the reason in `comment`, and these run alone and are tested. Options: (a) build the two-list form; (b) keep plain steps and retire the two-list form by a ledger line that replaces D-0332; (c) both | D-0329, D-0332, D-0354; `recipe_format_spec.md` section 21 O4; `export_specification.md` |
-| O5 | The hashes `c`, `A`, `Rec`, and `R`, `D`, `E` as three named values | No ledger line decides them; the owner has not answered whether they were decided (shown as "not decided", D-0643). `AR` is decided (D-0331, D-0333) and not built | D-0643, D-0331, D-0333; ADR-101 note at `architecture_decisions.md:5276`; `export_specification.md` |
-| O6 | Pictures of plots: stored, or drawn in the background? | Parked "consider later" | D-0335, D-0336 |
-| O7 | The Result data (T3) of an audit copy | Stored nowhere and computed when read (PROVISIONAL) | `app/modules/orchestrator.py:849`; `rules_data_engine.md` |
-| O8 | A recipe bug and a file problem cannot yet be told apart in every case: a step that cannot run on the data is told as a problem of the file | Open in ADR-107 | D-0765; `rules_data_analysis_recipe_structure.md:335`; ADR-107 |
+| O1 | May tier 2 filter rows? Asked as question 176 (recipe format O5): do not ask twice. New evidence for 176: audit filters are written at tier 2 places (D-0818: a step on a join with no tier 2 steps may create its tier 2, "it might need to have filters in T2"; D-0346), so option (b) "no, checked" would collide with built audit behaviour for audit steps. Recommendation (c) still fits | (a) yes; (b) no, checked; (c) advice only | `protocol_tiered_data.md:15`; `rules_data_engine.md:30,65`; question 176; D-0818, D-0346 |
+| O2 | Do labels and descriptions of a table stay in its key? | (a) yes, as now: safe, a label edit rebuilds the table; (b) take them out (change `table_definition_for_key` only; the property test then learns it). Recommend (a) until the display labels are final (D-0699, Q-A1 say they are not decided), reconsider after | `libs/utils/src/utils/table_keys.py:190-206` |
+| O3 | How does the sentence that says where a recipe fails read? D-0342 decided the function; she did not read the table | (a) plain words first, then "File <name>, line <n>" and "(included from <file>)" (the coordinator's proposal in D-0342); (b) the path of keys too. Recommend (a) | D-0342; `rules_data_analysis_recipe_structure.md` 11b |
+| O4 | The form of the audit recipe an export writes. Asked as question 175 (recipe format O4): do not repeat it here | See question 175 (recommends (b), keep plain steps and retire the two-list form by a ledger line that replaces D-0332) | question 175; D-0329, D-0332, D-0354 |
+| O5 | Are the identity hashes `R`, `D`, `E` (built) and `c`, `A`, `Rec` (not built) decided as named values? `AR` is decided (D-0331, D-0333), only not built | (a) record `R`, `D`, `E` in a ledger line and keep `c`, `A`, `Rec` "not decided" (D-0643); (b) leave all as they are. Recommend (a): they are built and in every export | D-0643, D-0331, D-0333; ADR-101 note at `architecture_decisions.md:5276` |
+| O7 | The Result data (T3) of an audit copy is recomputed at every read (PROVISIONAL). Not an Eve decision unless it is slow | (a) keep (lazy, few steps, no stale risk); (b) store it by the key `a3` in `audit_tables`. Recommend (a); revisit if a real recipe is slow | `app/modules/orchestrator.py:849` |
+| O8 | A recipe bug and a file problem are not always told apart: a step that cannot run on the data is told as a problem of the file. She decided the need (D-0765); ADR-107 lists it open. More a build task than a question | (a) accept for the demo and list it as a known limit (`current_limits.md`); (b) later, a check "does this step fail on the recipe's own example data" at recipe check time. Recommend (a) now, (b) later | D-0765; `rules_data_analysis_recipe_structure.md:335`; ADR-107 |
+
+Parked (not a question now): whether the pictures of plots are stored and whether plots are drawn in the background, "consider later" (D-0335, D-0336). This was O6.
 
 ## Built differs
 
@@ -403,7 +409,7 @@ None of these is chosen here. Each lists what the sources say and where.
 | Tier 2 stored "per join" | `rules_data_engine.md` section 1 | Per collection: a join or a table a plot reads directly | `orchestrator.py:709-715`; `opening_build.py:65-72` |
 | Log path with `<recipe id>` | `rules_data_analysis_recipe_structure.md` section 13 | Per session | `recipe_format_spec.md` section 21 O6; D-0894 |
 | Hash schema page: the T3 table is "not stored: provisional" | `docs/foundations/reproducibility_hash_schema.qmd` | Stored when the plot has own tier 3 steps | D-0343; `orchestrator.py:839` |
-| The `comment` of a step enters the key | `recipe_format_spec.md` 7.5 | Built so | `table_keys.py:161` (per the spec; not re-verified here); task COMMENT-KEY-ENTERS-THE-TABLE-KEY |
+| The `comment` of a step enters the key | `recipe_format_spec.md` 7.5 (a note must not rebuild a table) | Built so: `table_definition_for_key` keeps it | `table_keys.py:190-206` (read, not run); task COMMENT-KEY-ENTERS-THE-TABLE-KEY |
 
 ## Sources consolidated
 

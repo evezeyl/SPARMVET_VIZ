@@ -12,7 +12,7 @@ Read in full for the engine parts: sections 5, 8 (stored-name line), 9 (types), 
 | 42-46 section 5: published columns are the last `polars_select`; `output_fields`, `final_contract` removed | DE section 4 (published columns) |
 | 144-145 (section 8) plot ids unique within a recipe; stored files carry the recipe id (D-0771) | DE section 6 (names); the plot-id rule: spec |
 | 202-208 (section 9) declared type read strictly; sample id never a number (E03) | DE section 2 (declared type); E03 check: spec |
-| 252-262 section 11 intro and status: HOME checks structure at start and data when chosen; `ConfigManager` still `sys.exit` on a broken recipe, never handed one | Belongs to HOME (gate) and spec (loader). DE section 11 names the gate |
+| 252-262 section 11 intro and status: HOME checks structure at start and data when chosen; `ConfigManager` still `sys.exit` on a broken recipe, never handed one | `ConfigManager` still calls `exit_if_errors` and HOME never hands it a recipe with a bug: DE section 9. The gate on screen: HOME; the loader: spec. DE section 11 names the gate |
 | 269-276 the structure check once at start, `validate_data_analysis_recipe`, `rejected_data_analysis_recipes` | Belongs to HOME (what HOME lists and says); code `app/shared/gate.py`: DE section 8 |
 | 277-281 the data check when the recipe is chosen, never at start, kept while file size/time unchanged (D-0768) | Belongs to HOME. The data check is `check_data` in `app/shared/gate.py`: DE section 8 |
 | 282-284 a missing file waits and is named (D-0764) | DE section 2 (table row "The file is refused, not the recipe"; "A table with no rows") and section 11 (data not usable); words: HOME |
@@ -25,10 +25,10 @@ Read in full for the engine parts: sections 5, 8 (stored-name line), 9 (types), 
 | 317-332 contact resolution; no recipe open (issue #38) | Belongs to HOME |
 | 333-334 pre-release testing a separate line of defence (D-0761) | Dropped from the engine page: a study task of D-0761, not an engine fact |
 | 335 open: a recipe bug and a file problem cannot yet be told apart (D-0765) | DE section 9 and Open for Eve O8 |
-| 338-347 section 11b: shape problems raise `DeploymentFailure` inside `validate_data_analysis_recipe`; scripts catch load problems directly | Belongs to spec (checks) and `app/shared/gate.py`: DE section 8 lists the file |
+| 338-347 section 11b: shape problems raise `DeploymentFailure` inside `validate_data_analysis_recipe`; scripts catch load problems directly | DE section 9 (row "A recipe error never exits the app": `DeploymentFailure` caught in the gate, scripts exit themselves; `ConfigManager` still exits but HOME never hands it a broken recipe); checks: spec; the gate file: DE section 8 |
 | 348-357 the data check `validate_data_analysis_recipe_data` reads the data files and reports a dataset that cannot be loaded; HOME runs it at choice; BLUEPRINT's Validate runs `check_data` through `CheckService`; tests | DE section 8 (`gate.py`); tests named in DE sections 2 and 11; HOME/BLUEPRINT use: their documents |
 | 358 where a recipe fails: one function, not built, form not decided (D-0338, D-0342) | DE section 9 and Open for Eve O3 |
-| 359-363 a dataset the collection needs that cannot be loaded makes `materialize_tier1` raise `IngestionError` naming the dataset (issue #18) | DE section 2 (damaged file raises `IngestionError` naming table and file) and section 9 |
+| 359-363 a dataset the collection needs that cannot be loaded makes `materialize_tier1` raise `IngestionError` naming the dataset (issue #18) | DE section 8 ("How tier 1 of a collection is built": the `IngestionError` naming the dataset) and section 9 (the same, in the row "A recipe error never exits the app") |
 | 365-369 section 12: the `id:` key equals the file name (ADR-092) | Belongs to spec (recipe format) |
 | 371-374 section 13 head: before anything else the app makes the ids equal; code files | DE section 3 |
 | 375 who takes part; look-ups never; `cgmlst_hamming` declares no entity id (D-1063, D-0702) | DE section 3 |
