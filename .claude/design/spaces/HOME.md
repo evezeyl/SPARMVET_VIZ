@@ -559,6 +559,8 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | A way for several people (beyond initials) | Later (D-0677) |
 | A maintenance panel that removes sessions | Deferred (D-0944; task SESSION-REGISTER-S11) |
 | Typed value of a list, between ends and date boxes kept on return | Decided (D-1251); built state not checked |
+| Switching an audit step off without removing it (a "power" toggle, a struck-through card, an export warning that lists the steps switched off) | Design intent of contract sections 1 and 12c, not built (task STM-NODE); the bin removes a step for real today |
+| User preferences saved in the user folder | Deferred (contract, "User Preferences") |
 | Steps written between other steps or at the start of a list | Not decided; steps go at the end of the tier list for now (D-0146) |
 | A small help button in the audit dialog | Asked, not decided (D-0149) |
 | A help section beside the screen | Studied, no decision (task HELP-BESIDE) |
