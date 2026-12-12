@@ -32,8 +32,10 @@ If deleted: a session cannot keep its template, and every view runs the template
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import os
+import shutil
 import uuid
 import tempfile
 from dataclasses import dataclass, field
@@ -244,6 +246,13 @@ def _write(target: Path, data: bytes) -> None:
 _FALLBACK_ROOT: dict = {}
 
 
+def _remove_fallback_root() -> None:
+    """Removes the process's fallback folder at exit: /tmp may be a RAM disk (D-1249), nothing is left there."""
+    root = _FALLBACK_ROOT.pop("root", None)
+    if root is not None:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _run_root(intake_dir: Path | None) -> Path:
     """The folder of the intake runs: the view's intake folder, or a folder of this process when there is none or the user folder cannot be written (D-0581: no session is saved then;
     the view still runs on its flat copy, never on the template)."""
@@ -259,6 +268,7 @@ def _run_root(intake_dir: Path | None) -> Path:
             pass
     if "root" not in _FALLBACK_ROOT:
         _FALLBACK_ROOT["root"] = Path(tempfile.mkdtemp(prefix="sparmvet_template_copies_"))
+        atexit.register(_remove_fallback_root)
     return _FALLBACK_ROOT["root"]
 
 
