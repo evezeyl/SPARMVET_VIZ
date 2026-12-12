@@ -762,6 +762,11 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 - Filters accordion absent (rules line 53): `bootloader.is_enabled("interactivity_enabled")`
 - Column selector absent (rules line 55): `home_col_selector_ui`, `ui.div()`
 
+**From `rules_app_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- export_bundle_download | @render.download (async) | Generates and yiel (rules line 249): `@render.download`
+- _export_bundle_filename() | helper | Reactive-safe filename: YYYYMMDD_ (rules line 250): `YYYYMMDD_HHMMSS_<name>_results.zip`, `_export_bundle_filename()`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The six points that stood here were checked under D-1262 (verifications `tmpAI/reports/verify_open_items_C_home.md` and `verify_questions_F.md`, items 186 to 191) and are answered by Eve's lines, by a later line of hers, or deferred by her:
