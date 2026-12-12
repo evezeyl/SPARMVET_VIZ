@@ -42,7 +42,7 @@ All five come from the build of AUDIT-ONE-FORM (D-1280, branch `task/audit-one-f
 - (b) Allow a new audit on an exported audit recipe: its existing audit steps stay as they are, and the new ids continue the numbering of D-0321.
 - (c) Other.
 - Related: D-0690 (HOME reading an audit recipe, parked after the demo).
-- Recommendation: (a) until D-0690; then decide (b) with it.
+- Recommendation: (a) until D-0690; then decide (b) with it. When the refusal is shown, `integrity_errors` also gives a second line, "An original step was removed (17 in the original, 16 in the copy)", which is confusing because no step was removed; it is worth fixing together with option (b) (code not changed now).
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal.
 
