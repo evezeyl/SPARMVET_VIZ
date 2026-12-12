@@ -16,11 +16,13 @@
 | 7.2 rule 5 Traceability: hashes and keys in README, `report.qmd`, PNG/SVG metadata | section 6, section 5 (picture metadata) |
 | 7.2 rule 6 Tests | section 14 |
 | 7.2 rule 7 Tables no plot reads (D-0457) | section 5 |
-| 7.2 rule 8 Audit steps at any tier: `T3_data`, `audit_steps.yaml` `steps_by_place`, the "N of M user verified" sentence, baked steps, checksum `t3_audit_steps_sha256`, no fork | section 5, section 4 (no fork), section 6 (checksum name), section 7 |
+| 7.2 rule 8 Audit steps at any tier: `T3_data`, `audit_steps.yaml` `steps_by_place`, baked steps, checksum `t3_audit_steps_sha256`, no fork; the "N of M places user verified" sentence in README and report, and "the audit recipe does not carry the mark" | section 5, section 4 (no fork; the sentence and the mark: paragraph "N of M places user verified"), section 6 (checksum name), section 7 |
 | 7.2 rule 9 Audited table files `T1_data_audited.tsv`, `T2_data_audited.tsv` (D-0619) | section 3, section 5 |
 | 7.2 rule 10 The audit recipe; ERROR.txt; running it alone; "Not built" list (hash in run file, audit log beside it, original recipe baseline) | section 4 (the audit log is built since 2026-12-01: section 8) |
 | 7.2 rule 11 Audit log and coverage of each decision | section 8, section 7 |
-| 7.2 "Scope (as built)", "Filename", "Bundle contents" table | section 2, section 1, section 3 (the table lists `data_analysis_recipes/<proj>/`: "Open for Eve" item 1) |
+| 7.2 "Scope (as built)", "Filename", "Bundle contents" table | section 2, section 1, section 3. The table is partly stale: it lists `data_analysis_recipes/<proj>/` (the code writes no such folder), `audit_steps.yaml` under `data_analysis_recipes/` (the code writes it at the root: C1) and `T3_data` for audited plots only (the code also writes it for own tier-3 steps): documentation fixes D1, D2 and Open for Eve item 3 |
+| 7.2 rules 3 and 4 name `audited_frame` and `plot_content_rules` | stale: both are gone (design_t3); documentation fix D2 |
+| 12d "The data a pipeline hands to the app (W6)": the export names such a table "delivered by the pipeline" with the path it was copied from (`read_from` `app_copy_of_pipeline_data`); the lookup `data_lookup: by_dataset_id` removed | section 6 ("Which file a table was read from"); the hand-off itself is not about the export: HOME / deployment document |
 | 7.2 "Audit steps in report.qmd" and the `audit_steps.yaml` format | section 11, section 7 |
 | 7.2 "No separate Export Audit Report button"; "Single Graph Export accordion removed" | section 2 |
 | 7.2 "Metadata provenance in bundle" | section 10 |

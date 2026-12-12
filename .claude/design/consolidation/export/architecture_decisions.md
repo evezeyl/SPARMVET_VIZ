@@ -12,7 +12,7 @@
 | ADR-047 §6 Implementation location | section 14 |
 | ADR-047 §7 Scope toggle 3-way | replaced by D-0292: section 2 |
 | ADR-069 Rule 1: all provenance fields in every export, no flag, no opt-out | section 6 (with its own note that the rule was not re-checked for both modes) |
-| ADR-069 Rule 2: the provenance fields table (`data_batch_hash`, `manifest_sha256`, `decision_hash`, `git_commit`, `release_version`, `created_at`, `manifest_name`, `persona_id`, `active_tier`, `software_versions`, `data_source_paths`, `t3_recipe`, `plot_id` + `group_id`) | section 6 (the fields of `effective_run.yaml` as built; `decision_hash` retired by D-0345; `persona_id` and `manifest_*` are old names: built state of the field names not checked) |
+| ADR-069 Rule 2: the provenance fields table (`data_batch_hash`, `manifest_sha256`, `decision_hash`, `git_commit`, `release_version`, `created_at`, `manifest_name`, `persona_id`, `active_tier`, `software_versions`, `data_source_paths`, `t3_recipe`, `plot_id` + `group_id`) | section 6, paragraph "The full provenance set in README and report" (every field named; `decision_hash` retired by D-0345; `persona_id` and `manifest_*` are old names: built field names not checked) and the run-file table |
 | ADR-069 note: passive (exploration) filter state is not in the audit trail | section 1 |
 | ADR-069 Rule 3: image and binary metadata (PNG iTXt, SVG metadata, PDF XMP, prefix `sparmvet:`, eight minimum fields) | section 5 |
 | ADR-069 export surfaces table; implementation tasks EXPORT-HASH-2, EXPORT-VERSION-1, EXPORT-IMG-META-1, EXPORT-AUDIT-COMPLETE-1; `build_export_provenance()` | section 6 and section 14 (tasks are records, not format) |
@@ -23,13 +23,13 @@
 | ADR-097 status notes (D-0350: decision 2 replaced, decision 4 to be replaced) | section 4 (the fork is gone), section 1 (rule 3) |
 | ADR-097 decision 1: two export modes, combinable into one zip | section 2 (D-0298) |
 | ADR-097 decision 2: the seed per plot via `aesthetic_override` and `last_drawn_seeds` | replaced by D-0056: section 6 (seeds) |
-| ADR-097 decision 3: four hash legs (recipe, data, engine, T3 steps) in a consolidated record; RO-Crate vocabulary where it overlaps | section 6 and section 13 |
+| ADR-097 decision 3: four hash legs (recipe, data, engine, T3 steps) in a consolidated record; the engine leg branches (container: image name, tag, digest; source: git commit, `uv.lock`, Python version); RO-Crate Provenance Run Crate vocabulary where it overlaps; the steps check also at ordinary session Restore | section 6 (paragraph "The engine leg") and section 13 (the legs); the Restore check: the sessions document |
 | ADR-097 decision 4: T3 steps reach the engine only through a forked export-time copy of the join | replaced by D-0324 (audit recipe) and contract 7.2 rule 8: section 4 |
 | ADR-097 decision 5: no crossing of ADR-082 §4 and ADR-093 | not about export format: stays as architecture (cross-space rule) |
 | ADR-097 decision 6: import is file-based only | section 13 |
 | ADR-097 decision 7: verification warns, it never blocks | section 13 |
 | ADR-097 decision 8: sensitive data is a documentation concern; one non-blocking notice | section 4 |
-| ADR-097 "#45" correction: Mode 1 never holds the recipe or raw data; `effective_run.yaml` identical in both modes; Mode 2 adds the frozen recipe and the data files, never plots or report | section 3, section 6; the recipe in Mode 1: "Open for Eve" item 1 |
+| ADR-097 "#45" correction: Mode 1 never holds the recipe or raw data; the two modes are complements, repeats minimised; `effective_run.yaml` identical in both modes; Mode 2 adds the frozen recipe and the data files, never plots or report | section 6 (paragraph "The modes are complements") and section 3; the recipe in Mode 1: "Open for Eve" item 1 |
 | ADR-097 Open items: option A vs B for #47 (a per-plot tier 3); the marker convention `_t3_origin`; the consolidated record's filename and fields; data copied or referenced; import UI placement | option A became the way (steps baked at their place, D-0324); `_t3_origin` is gone with the fork; filename `effective_run.yaml`: section 6; data copied: section 4; import placement: section 13 |
 | ADR-099 point 8 and point 15: the export carries steps with reasons, original and audit data, an attrition table, the coverage check, the audit keys, the forked recipe; `exclusions.tsv` | section 6 (attrition and exclusion tables: target only), section 7 (the coverage check, built); the forked recipe: replaced (section 4) |
 | ADR-099 point 11 (flags): audit requires export, comparison and sessions | section 2 (D-0018) |
