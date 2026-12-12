@@ -3,6 +3,12 @@
 **Workspace ID:** SPARMVET_VIZ  
 **Last sorted:** 2026-11-13. Only open and current tasks are here. Done tasks are in `.claude/tasks/tasks_archive_<unit>.md` (rule: `rules_verification_testing.md` section 4); superseded tasks, session notes and the old completed-phases table are in `outdated/tasks_before_sort_2026-11-13.md`; the original text of the backlog tasks that were shortened or merged on 2026-11-13 is in `outdated/tasks_backlog_details_2026-11-13.md`. The map of the whole `.claude` folder is `.claude/INDEX.md`.
 
+## Added 2026-12-12 (Eve's answers, FOR_EVE items 158 to 160)
+
+- [ ] **ENCODING-UTF8-READS** `[sonnet/medium]`: 25 text reads in `app/` and `libs/` open files without `encoding='utf-8'` (session_manager 6, bootloader 4, gallery_handlers 2, the two validators, config_loader.py:88,136, recipe_copy, excel_handler; session_register is JSON and safe). On a non-UTF-8 locale `config_loader.py` gives a misleading YAML syntax error for a recipe with a letter. Found by NORWEGIAN-CHARS-TEST-1 (`tmpAI/reports/nordic_chars_builder.md`; the xfail test in `app/tests/test_nordic_chars.py` turns to a pass). In progress on branch `task/nordic-chars`.
+- [ ] **TYPED-VALUE-ALL-BOXES** `[sonnet/medium]`: extend D-0993 (typed value kept after a visit to another user space) to a value picked from a list, the two ends of `between` and the date boxes, same rule. Decision D-1251. Test: the return-state tests (`app/tests/test_home_return_state*.py`).
+- [ ] **RESTORE-IMPORTED-OWN-COPY** `[sonnet/medium]`: when the template of an imported session is not in the deployment, Restore runs the session on its own copy of the template and says that the template itself is not in this deployment (no refusal "no recipe is open"). Decision D-1252 (refines D-1053, D-0954). Blocked by nothing.
+
 ## Order (2026-12-10; the demo is past, D-1166)
 
 > Part moved: done items of this section are in `.claude/tasks/tasks_archive_2026_12.md` (2026-12-11).
