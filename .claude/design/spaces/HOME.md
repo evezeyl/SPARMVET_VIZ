@@ -735,6 +735,12 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 - Wiring (rules line 879): `Shiny.setInputValue(..., {priority: 'event'})`, `app/tests/test_id_warning.py`, `app/tests/test_id_warning_browser.py`, `id_run_state`
 - The banners (names pass, D-0410, D-0411, D-0470, D-0474, D-0482) (rules line 889): `app/modules/recipe_banner.py`, `branding.banner`
 
+**From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Two kinds of file in a session (rules line 15): `audits/<audit id>/audit_{timestamp}.json`
+- The Gatekeeper (rules line 36): `home_theater.py:2948`
+- Mode and data choice (D-0016, D-0019, D-0310, D-0327; built 2026-11-20 (rules line 72): `ui_implementation_contract.md §2/§5`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The six points that stood here were checked under D-1262 (verifications `tmpAI/reports/verify_open_items_C_home.md` and `verify_questions_F.md`, items 186 to 191) and are answered by Eve's lines, by a later line of hers, or deferred by her:

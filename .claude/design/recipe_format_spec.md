@@ -1070,3 +1070,10 @@ The checklists are in `.claude/design/consolidation/recipe_format/`, one file pe
 | `docs/appendix/Standards_yaml.qmd`, `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd`, `docs/user_guide/good_practice_recipes.qmd`, `docs/foundations/data_contracts_adr.qmd`, `docs/reference/wrangling_guide.qmd` | `docs_recipe_pages.md` | user documentation, not consolidated: it points here |
 | `.claude/design/studies/blueprint_2026-12/round2/design.md` (sections 1.3, 2.2 to 2.5, 6.2, 6.3) | `blueprint_round2_design.md.md` | complete for its format part |
 | `.claude/design/studies/testlab_2026-12/round4/design.md` (sections 10.3, 11, 11.1) | `testlab_round4_design.md.md` | complete for its format part |
+
+## Code names and carried statements from the rules files (D-1260)
+
+**From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The Pipeline Builder Scope (rules line 70): `build_polars_pipeline`, `libs/utils/src/utils/t3_translator.py`
+

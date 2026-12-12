@@ -278,6 +278,14 @@ The deployment launch model (the launch command decides what runs; a way to test
 - Gatekeeper rule (rules line 520): `audit_add.can_add`
 - Defined in app features files: config/app_features/<app_features_id>.y (rules line 910): `Web Demo (web-demo)`, `config/app_features/<app_features_id>.yaml`
 
+**From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Left Sidebar (rules line 24): `workspaces.<ws>.left_sidebar.panels`
+- Filter behavior unchanged (rules line 28): `workspaces.home.left_sidebar.panels`
+- Right Sidebar (rules line 30): `workspaces.<ws>.right_sidebar.visible`
+- App features file flags (rules line 54): `config/app_features/<app features>.yaml`
+- Pipeline app features files are always production-mode (rules line 63): `data_analysis_recipe_selector.visible=false`, `testing_mode=false`
+
 ## Open for Eve
 
 Checked under D-1262: for each point, the ledger (relation fields and the superseded section), `tasks.md`, the archive files, the commit messages of the design files, the handoffs, `tmpAI/agent_channel.md` and the design and study files. Only a real conflict between records that no ledger line answers is listed here; what waits for a study, a task or an order of work is under "Planned or waiting".
