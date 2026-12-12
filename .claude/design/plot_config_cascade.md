@@ -1,350 +1,278 @@
-# Design: Plot Configuration Priority Cascade
-# Tracks: VIZFAC-PLOT-CASCADE-1
-# Status: DESIGN — accepted 2026-05-10. Implementation split into concrete tasks (see §10).
-# Authority: @dasharch
-# Companion ADRs: ADR-024 (3-Tier Lifecycle), ADR-049 (T3 Audit Scoping), ADR-079 (Runtime Errors)
+# Plot engine
 
----
+Status: consolidated 2026-12-12 (task CONSOL-PLOT-ENGINE; ledger D-0605, D-1255 to D-1262). This is the ONE page of the plot engine: how a plot is drawn from a recipe's plot entry and a table, which components exist and how they are named, how the plot configuration is resolved (the cascade), how colours, themes, labels and seeds are decided, and how a plot that cannot be drawn says so. The file name `plot_config_cascade.md` is kept because code comments and records point to it (D-0605); the page is the plot engine as a whole, not only the cascade. Where it differs from an older text, this page wins; the older texts and the place each element went are listed in "Sources consolidated" (`.claude/design/consolidation/plot_engine/`).
 
-## 0. TL;DR
+How to read it. "Decided" means a ledger line taken by Eve (the D-number is given). "Built" and "not built" are stated only where there is file:line evidence or a run. PROVISIONAL is kept where the sources keep it. "Built differs" marks a place where the code is not what the decision says. "Open for Eve" lists real conflicts and unanswered points; nothing in them is chosen here.
 
-Today, plot configuration is merged in two places (`_standardize_config()` for `plot_defaults` → spec; `_apply_palette()` ad-hoc) and one optimisation pass (`compute_optimisation_layer`, which sets only the rotation and size of axis text) runs at the end. The method `_auto_adjust_axis_labels()` named here at the time was removed later; its logic is in `compute_optimisation_layer`. T3 `aesthetic_override` nodes are recorded and exported but **never applied to the rendered plot** — they are silently dropped on the way to plotnine.
+## Not in this page
 
-This document defines a single five-tier priority cascade resolved at one merge point inside `VizFactory.render()`. The cascade is data-driven (a flat dict of resolved keys produced by `resolve_plot_config()`) so the render path becomes "merge then build" rather than "build while merging". This change unlocks T3 aesthetic overrides, makes `plot_defaults` schema explicit, and creates the seam Blueprint IDE can mount a `plot_defaults` editor onto.
+| Topic | Where it is |
+|---|---|
+| The keys of a plot entry and of `plot_defaults`, their values, the checker codes (P, PD, PS) | `recipe_format_spec.md` sections 7.7 and 7.8 |
+| The build of the tables a plot reads, the tiers, the keys, the opening, the large-plot warning (1,000,000 rows) | `data_engine.md` (sections 8 and 11) |
+| What HOME shows: the Reshuffle button, the seed shown beside the plot, the Audit mode plot area, the plot notices | `spaces/HOME.md` |
+| What an export holds of a plot: pictures, the seeds written, the plot warnings in the record | `export_specification.md` |
+| The Gallery picture, its key and its tag checks (`preview_plot.png`, `preview_plot.picture_key.json`) | the GALLERY document (planned) |
+| The user book pages on plots (`docs/`) | follow later (D-1260) |
 
----
+## 1. Purpose and rules that hold everywhere
 
-## 1. Current State (as of 2026-05-10)
+The plot engine takes one plot entry of a recipe and the table that plot reads, and returns a drawn figure. The same recipe and the same data give the same picture; a plot that cannot be drawn says why in plain words and never draws something else.
 
-### 1a. Where merging happens today
+| Rule | Source |
+|---|---|
+| The same data and the same recipe give the same picture: every random layer has a seed written in the recipe or in the audit | D-0052, D-0056, ADR-090 |
+| No silent error: a part that cannot be applied is an error or a warning that reaches the user, never skipped | D-0050 |
+| An exploration filter never changes a plot | D-0327 |
+| No code is executed from recipe text; a `stat_function` written as text is refused | D-0273, D-0274 |
+| The figure text (axis names, legend names, title) is written only in the `labs` layer; names of tabs are `ui_label` | D-0253 |
+| The recipe is the scientific document: a seed or an option fixed in the recipe holds; the app does not overwrite it | D-0052 |
+| What is registered is exact plotnine; what plotnine has and the registry lacks is listed, not hidden | ADR-106 point V9, D-0212, D-0213 (see 3.3 and Open for Eve) |
 
-| Location | Function | What it merges | Order |
-|---|---|---|---|
-| `viz_factory.py:79–80` | `_standardize_config(raw_plot_config, data_analysis_recipe_defaults)` | `plot_defaults` keys not present in spec | spec wins; defaults fill gaps |
-| `viz_factory.py:282–287` (at 2026-05-10; the method was removed later) | `_auto_adjust_axis_labels(p, ...)`, now `compute_optimisation_layer` in `plot_config_resolver.py` | Auto-rotation + auto-size for axis text | runs unless an `element_text` layer for that axis is in the data analysis recipe |
-| `viz_factory.py:289–302` | Palette injection | `plot_config["palette"]` resolved against built-in + deployment palette registry | only if the corresponding scale layer is absent |
+Words. Plot entry = the mapping under `analysis_groups.<group>.plots.<plot id>` (there is no `spec:` key, D-0237). Component = a registered plot part (a geom, stat, scale, theme, facet, coord, position, guide, element or label). Layer = one component call in the `layers:` list. Cascade = the five tiers L1 to L5 that decide the one resolved configuration of a plot. Plot engine = the library that draws (today `python-plotnine`).
 
-There is **no separate optimisation layer**; the axis text pass (`compute_optimisation_layer`, the L3 layer of section 3, which sets only rotation and size) is the sole optimisation. The name `_auto_adjust_axis_labels` in this 2026-05-10 text is the former name.
+## 2. Engines and the registry of components
 
-### 1b. T3 `aesthetic_override` state
+### 2.1 The plot engine
 
-- Node type is registered (`session_manager.py:46`, `audit_stack.py:40, 94`).
-- Audit panel renders the node with the 🎨 icon.
-- Export bundle's `report.qmd` includes `"Plot aesthetics were adjusted: {keys}"` in Methods.
-- Export bundle's `t3_steps.yaml` records the params.
-- **Never read by `VizFactory.render()`.** No code path threads `t3_plot_overrides[plot_id]` into the plot config.
+The engine that draws a plot is chosen by the `plot_engine` key of the plot entry, else of the recipe; a recipe states it (D-0029, D-0219, D-0236). The engine names are an open list: a new name ships with an app release, and an app without its library refuses the value with "no library for this engine in this app" and lists the engines it has (D-0239). The plot engine is in no table key (D-0240). What a drawn plot records for the export (engine, applied theme) is `PlotEngines.record_of` (D-0248).
 
-This is the load-bearing gap that motivates this design — without the cascade, threading T3 overrides means duct-tape merging in three places.
+Built: `app/shared/engines.py` holds `REGISTRY` (line 36), `plot_entry` (53) and `PlotEngines` (65); the one entry of the only plot engine is `libs/viz_factory/src/viz_factory/engine_python_plotnine.py:23` (`ENTRY = PlotEngineEntry(engine, factory=VizFactory, applied_theme)`). The data side of the same registry is in `data_engine.md` 5.1.
 
-### 1c. `plot_defaults` schema today
+### 2.2 Components and the registration
 
-Sole use across data analysis recipes and gallery data analysis recipes (grep confirmed):
+A component is registered with `@register_plot_component(name, ui_schema, engine=)` (`registry.py:50`). Three parallel registries hold the callable, its `ui_schema` and its engine (`PLOT_COMPONENTS`, `COMPONENT_SCHEMAS`, `COMPONENT_ENGINES`; D-0238: every entry carries the field `engine`, and a `modif_` or `step_` name carries no engine in the name). A component named in a recipe but not registered raises `VisualizationError` with "did you mean" suggestions (D-0091, ADR-079). `get_component` (`registry.py:119`) wraps each component with the text check of 7.1.
 
-```yaml
-plot_defaults:
-  default_font_family: "Liberation Sans"    # (HISTORICAL: removed 2026-11-17, D-0242: nothing applied it)
-```
+Each entry carries the field `plotnine`: `exact` (the plotnine object, nothing changed), `modified` (a documented change) or `own` (no plotnine equivalent). A test checks that the field and the facts agree, and that the parameters of an `exact` component are read from plotnine itself (`parameters.exact_parameters`) (ADR-106 V1, V3; D-0092). Every component carries `description` and `yaml_example` in its `ui_schema` (ADR-075).
 
-The `palette:` key was specified in `rules_viz_factory.md §6b` and `rules_data_analysis_recipe_structure.md §10` as a supported `plot_defaults` key but is not currently used in any committed data analysis recipe. The block is essentially undocumented and unenforced — data analysis recipe authors guess.
+Built, by a run of the registry on 2026-12-12 (plotnine 0.15.4): 191 components, 191 schemas; `plotnine` field: exact 123, modified 46, own 22; every one has the engine `python-plotnine`.
 
----
+### 2.3 Names
 
-## 2. The Cascade — Five Layers, One Resolution
+DECIDED, NOT BUILT (see "Built differs"):
 
-Resolution order (highest wins):
-
-| Tier | Source | Authority over | Modifiable by |
-|---|---|---|---|
-| **L5** | T3 `aesthetic_override` for the active plot | All visual aesthetics (fill, colour, alpha, shape, size, palette) | Analyst (T3 sandbox) |
-| **L4** | The plot entry — `analysis_groups.<grp>.plots.<id>` (its content keys; the entry has no `spec:` since 2026-11-17) | Aesthetics, mapping, layers, scales, theme, facet | Data analysis recipe author |
-| **L3** | Optimisation layer (computed from data + spec at render time) | Visual-only (axis text rotation, font sizing, density-aware layout) | None — emitted by VizFactory |
-| **L2** | Data analysis recipe `plot_defaults:` block | Cross-plot defaults (palette, theme, font_family) | Data analysis recipe author |
-| **L1** | VizFactory built-in defaults | Last-resort fallbacks (`coord_cartesian`, `facet_null`; no theme) | Developer |
-
-> **DECIDED 2026-11-18 (D-0258), BUILT on branch `task/engine-keys`:** without a theme in the data analysis recipe the figure uses plotnine's own default (`theme_gray`). The built-in `theme_bw` is removed (`_L1_LAYERS` in `plot_config_resolver.py` holds `coord_cartesian` and `facet_null` only; the resolved theme name of a plot with no theme is `PLOTNINE_DEFAULT_THEME`). The migration wrote `theme_bw` once in the `plot_defaults` of every data analysis recipe and bundle that had a plot with no theme, so the pictures are identical. Source: channel M270.
-
-**Conflict rule:** every key resolves to exactly one source. When two tiers compete for the same key (e.g. L5 sets `palette: foo`, L4 sets `palette: bar`), the higher tier wins silently — there is no merge-of-values, only winner-takes-all per key. The exception is the `layers:` list, which is **append-then-deduplicate** (see §4).
-
-**Why optimisation is L3 (between spec and defaults), not L0:**
-The optimisation layer is a *computed default* — it should fill in what the spec didn't say, but should never override what the spec did say. Putting it above `plot_defaults` ensures auto axis rotation only fires when neither the spec nor the data analysis recipe defaults have addressed axis text. Putting it below the spec ensures a data analysis recipe author's explicit `element_text` always wins.
-
----
-
-## 3. Resolution Function — `resolve_plot_config()`
-
-The cascade is implemented as a pure function with one merge point. No partial merges anywhere else in the render path.
-
-```python
-# libs/viz_factory/src/viz_factory/plot_config_resolver.py
-def resolve_plot_config(
-    raw_spec: dict,
-    plot_defaults: dict,
-    df_collected: "pd.DataFrame",      # post-filter, post-Tier3 frame
-    *,
-    aesthetic_override: dict | None = None,   # T3 override for THIS plot_id
-) -> dict:
-    """Resolve the five-tier cascade to a single flat dict.
-
-    Returns a dict with these keys (always present, may be empty/None):
-      - mapping:        dict[str, str]   aesthetic → column
-      - layers:         list[dict]       ordered layer specs (append-then-dedupe)
-      - theme:          str | None       resolved theme name
-      - facet_by:       str | None
-      - palette:        str | None
-      - palette_scope:  set[str]         {"fill", "color"} subset
-      - labels:         dict             {title, x, y, fill, ...}
-      - guides:         dict
-      - filters:        list[dict]       UI predicate-pushdown filters
-      - title:          str | None       (legacy flat key)
-      - element_text:   dict             explicit per-axis overrides from spec layers
-      - factory_id:     str | None
-      - _provenance:    dict[str, str]   key → source tier ("L1".."L5") for debugging
-    """
-```
-
-Resolution algorithm (order matters):
-
-1. **Seed with L1 built-ins.** Constants from `_BUILTIN_DEFAULTS` dict at module top.
-2. **Layer L2 over the seed.** Walk `plot_defaults`; for each key not in the seed (or in the seed as a built-in), copy in. Mark provenance `L2`.
-3. **Compute L3 optimisation.** Run `compute_optimisation_layer(seed, raw_spec, df_collected)` — see §5. Layer over the seed; mark provenance `L3`.
-4. **Layer L4 spec.** Walk `raw_spec`; for each key, override the seed unconditionally. Mark provenance `L4`. Special case: `layers:` is append-and-dedupe (§4).
-5. **Layer L5 T3 override.** If `aesthetic_override` is non-None, walk it; for each key, override the seed unconditionally. Mark provenance `L5`. The override has a fixed schema (§6).
-
-Output is a flat dict consumed by `VizFactory.render()` after the resolver returns. The render code then walks the dict and emits plotnine objects — no further merging.
-
----
-
-## 4. The `layers:` List Is Special — Append-Then-Dedupe
-
-Layers do not behave like scalar keys. A spec that adds a `geom_text` annotation must not displace `plot_defaults`'s `theme_dashboard` theme. The rule:
-
-```
-final_layers = (
-    L2.layers (if any)             # rare — most plot_defaults blocks omit layers
-    + L3.layers (optimisation)     # currently empty list; reserved for future
-    + L4.layers                    # the spec's layer list
-    + L5.layers (if any)           # T3 may inject a scale_*_manual when palette overridden
-)
-# Then: deduplicate by `(layer_kind, target)` keeping LAST occurrence
-```
-
-Where `layer_kind` is the prefix family (`theme_*`, `coord_*`, `facet_*`, `scale_fill_*`, `scale_color_*`, `element_text` with same `target` param). This ensures L5 → L4 → L3 → L2 dedup order: a higher-tier layer of the same kind suppresses lower ones.
-
-`geom_*` and `stat_*` layers are **never deduplicated** — they accumulate. A spec adding `geom_text` on top of a `geom_bar` keeps both.
-
-> **DECIDED 2026-11-18 (D-0258), BUILT:** the L1 theme `theme_bw` named below is removed; without a theme in the data analysis recipe the figure uses plotnine's own default (`theme_gray`). Source: channel M270.
-
-**Default injection** (currently inline at end of `render()`) is moved into L1: if no `theme_*` layer survives dedup, L1 contributes no theme (see the note above; it contributed `theme_bw` before 2026-11-18); `coord_cartesian` and `facet_null` are contributed when none is written. The injection becomes part of resolution rather than a render-time afterthought.
-
----
-
-## 5. The Optimisation Layer (L3)
-
-Optimisation is the only layer that reads the materialised data frame. It is computed by `compute_optimisation_layer(seed, raw_spec, df_collected) -> dict` and returns a partial dict to layer over the seed.
-
-### 5a. Scope (locked)
-
-The optimisation layer is **purely visual / aesthetic**. It MUST NOT:
-- Change the `mapping:` (aesthetic → column).
-- Change `factory_id:` or any `geom_*` layer.
-- Change `filters:` (those are L4 explicit).
-- Change `palette:` (that's an aesthetic-data choice the analyst owns).
-
-It MAY:
-- Emit `element_text` layers targeting axis text (size, rotation, ha).
-- Emit `theme(panel_spacing=...)` adjustments for facet density.
-- Emit `position_jitter(width=...)` or analogous spacing-only positions when overplotting is detected.
-
-Anything outside that envelope requires extending the locked scope here first — agents do not invent new optimisation behaviours ad hoc.
-
-### 5b. Current behaviour preserved
-
-The axis text heuristic (rotation + size based on `n_unique` and `max_len` of the column; formerly `_auto_adjust_axis_labels()`) is the entire L3 implementation today. It is now in `compute_optimisation_layer` (`plot_config_resolver.py`, lines 438 to 522, verified 2026-12-01). The per-axis guard logic ("skip if data analysis recipe already addressed it") becomes implicit: L4 wins by virtue of being a higher tier, so the L3 emission for that axis is overridden during dedup.
-
-### 5c. Future extensions (deferred — non-blocking)
-
-Reserved hooks for future optimisation work, **not implemented in the initial cascade** but designed so they can plug into L3 without further architecture changes:
-
-| Heuristic | Trigger | L3 emission |
+| Name | Means | Source |
 |---|---|---|
-| Density-aware jitter | scatter with `n_rows / unique(x*y) > 5` | `position_jitter(width=0.2, height=0.0)` |
-| Facet panel spacing | `facet_wrap` with `n_facets > 6` | `theme(panel_spacing=0.4)` |
-| Legend ncol auto | discrete fill/color with `n_levels > 8` | `guides(fill=guide_legend(ncol=2))` |
+| `plotnine_<name>` | exactly the plotnine object `<name>`, nothing changed | D-0091, D-0210 |
+| `modif_<name>` | the plotnine object with a documented change; the exact one is always registered next to it | D-0091, D-0210 |
+| `step_<name>` | a composite of several components | D-0091, D-0210 |
 
-Each would be opt-in, disabled by default to keep current visual behaviour stable. The `optimisation:` block of `plot_defaults` that this paragraph used to name was removed on 2026-11-17 (D-0242: it did nothing); a switch would need a new decision and a new key. The cascade design accommodates this; the heuristics themselves are out of scope for VIZFAC-PLOT-CASCADE-1.
+Further decided points: a shortcut component that an exact plotnine component already does is deleted, and a recipe writes the exact component with its arguments (D-0211); a `modif_` exists only when it does more than change argument values, so as few as possible (D-0254, which amends D-0210); both spellings of the 15 name pairs (`colour` and `color`, `theme_grey` and `theme_gray`, `geom_bin2d` and `geom_bin_2d`) are registered, each exact (D-0213); names written as values stay plotnine's own (`geom: geom_area`, `stat: stat_bin`, `position: position_identity`) while the `theme:` key becomes a component call, and this must be tested thoroughly (D-0214); old names without a prefix are refused with "did you mean" (D-0091); a bundle whose recipe uses old component names is refused at import with a plain message, and the app converts nothing (D-0207); the prefix rule is written into the rule file (D-0218); the registering decorator keeps the field that says exact, modified or own, and a test checks that prefix and field agree (D-0092). A typed value (a library object with parameters in the slot where plotnine takes it) is written `{name: ..., params: {...}}` (D-0277). How arguments and nested objects are passed in general is not decided (D-0218 leaves it open). Today the registered names carry no prefix and the old names are accepted; the rename is open as tasks V1-B, V1-B-AUDIT, VIZ-OWN-22-1 and IMPORT-OLD-BUNDLE-MESSAGE-1 (`tasks.md`).
 
-### 5d. Path B (two-pass render) — accepted long-term direction
+### 2.4 Parity with plotnine
 
-The decision recorded in the original task ("Path B (two-pass render) correct long-term; current `_auto_adjust_axis_labels()` stays as-is until designed"; that method was later removed and its logic is `compute_optimisation_layer`) is honoured: the cascade implementation is single-pass (build the resolved config dict, then build plotnine once). A genuine two-pass render — render once at low quality, measure tick label widths from the rendered figure, then re-render with informed sizes — is a future evolution of L3 that this design does not preclude. The key compatibility constraint is that L3 must remain a pure function of `(seed, raw_spec, df_collected)` and may not depend on a partial render result. Two-pass would relax that to `(seed, raw_spec, df_collected, low_quality_figure)` — additive, not breaking.
+Decided: full parity, meaning the 30 plotnine objects that need no extra package are registered (D-0212); both spellings of the 15 pairs (D-0213); `theme_get`, `theme_set` and `theme_update` are not registered, because they read or change plotnine's global default and do not draw a theme (D-0245). ADR-106 V9 replaced the old "Artist Parity Mandate" wording (the MUST of `rules_viz_factory.md` section 1 cited ADR-036, which is not about plotnine; the parity rule is ADR-106 V9): what is registered is exact or marked, and what plotnine has and the registry lacks is listed and tested, not claimed.
 
----
+Built: `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` runs plotnine and classifies every public plotnine object: a registered component, a named non-component (13), a spelling of a registered one that is not registered (15) or a known gap (35). It pins the numbers (232 plotnine names, 169 registered by plotnine name) and the 22 own names, so a new plotnine object at an upgrade fails until somebody classifies it. D-0212 and D-0213 are not met today: see "Open for Eve" 1 and "Built differs".
 
-## 6. T3 `aesthetic_override` — Fixed Schema for L5
+## 3. The cascade
 
-T3 nodes have free-shape `params` today. For L5 to be reliable, `aesthetic_override` nodes get a fixed sub-schema that the resolver knows how to merge.
+### 3.1 The five tiers
 
-> **HISTORICAL (FLOW-3, 2026-11-27; D-0665):** the AUTHORING of `aesthetic_override` nodes in HOME (the Plot Style panel and its colour, shape and fill pop-up with its three plot choices) is removed; the tier L5 of the cascade stays and so does the dict `t3_plot_overrides` {plot sub-tab id: overrides} that holds the Reshuffle pin of a plot's seed: one entry per plot, no `plot_scope` field and no cross-plot propagation. Current rules: `ui_implementation_contract.md` section 12g.9.
+One plot has one resolved configuration. It is the result of five tiers merged by one pure function, `resolve_plot_config(raw_spec, plot_defaults, df_collected, *, aesthetic_override=None)` (`plot_config_resolver.py:558`), called once inside `VizFactory.render` (`viz_factory.py:177`). The function imports no plotnine.
 
-```yaml
-- node_type: aesthetic_override
-  id: "t3_node_xxx"
-  plot_scope: "amr_heatmap"      # exact plot_id (NOT __all__ — overrides are per-plot)
-  params:
-    # All keys optional; only supplied keys are applied
-    fill_color:    "#ff5733"     # solid fill (single colour)
-    fill_palette:  "viridis"     # OR a palette name from registry — mutex with fill_color
-    color:         "#222222"     # outline / point colour
-    alpha:         0.7           # 0.0–1.0
-    shape:         "circle"      # plotnine shape name
-    size:          3             # numeric — geom default size
-    theme:         "theme_void"  # named theme — overrides plot_defaults.theme
-  reason: "Switched to viridis to align with publication colour scheme."
-```
-
-Resolution rules:
-
-- `fill_color` and `fill_palette` are **mutually exclusive**. If both are present, `fill_palette` wins (palette is the higher-information signal) and a notification is emitted (`PipelineError` with `severity: warning`, `who: analyst`, `surface: notification`).
-- `theme:` from L5 fully replaces L4 / L2 theme.
-- `fill_palette` translates to `palette:` in the resolved dict and triggers the existing `_apply_palette()` path.
-- `fill_color` (solid) translates to a `scale_fill_manual(values=[colour])` layer injected by L5.
-- `color`, `alpha`, `size`, `shape` from L5 translate to layer params on the **first geom layer** in the resolved layer list (the geom is what consumes these aesthetics statically — non-mapped values).
-- `aesthetic_override` nodes target exactly one plot (the key of `t3_plot_overrides` is a plot id). There is no cross-plot propagation (FLOW-3 removed the pop-up that created one node per plot).
-
-> **HISTORICAL (FLOW-3, 2026-11-27; D-0665):** the AUTHORING of `aesthetic_override` nodes in HOME (the Plot Style panel and its colour, shape and fill pop-up with its three plot choices) is removed; the tier L5 of the cascade stays and so does the dict `t3_plot_overrides` {plot sub-tab id: overrides} that holds the Reshuffle pin of a plot's seed: one entry per plot, no `plot_scope` field and no cross-plot propagation. Current rules: `ui_implementation_contract.md` section 12g.9.
-
-**Why a fixed schema for L5 only:** other T3 node types (`filter_row`, `drop_column`, etc.) operate on the data frame, not on visual config; they have their own application path and don't go through the cascade. Only `aesthetic_override` flows through the visual config layer.
-
----
-
-## 7. `plot_defaults:` Schema — Explicit Documented Keys
-
-Today's situation ("guess what's allowed") becomes a documented set. Data analysis recipe authors get autocomplete; Blueprint IDE gets a form to mount.
-
-### 7a. Allowed keys (initial set — extend by ADR amendment)
-
-```yaml
-plot_defaults:
-  # Visual style
-  palette:             string        # name from palette registry; default for fill+color
-  theme:               string        # registered theme component name (e.g. theme_bw)
-  layers:              list          # layers added to every plot (a theme_custom layer sets font, legend, spacing)
-  random_state:        integer       # the one seed of the data analysis recipe's random layers
-
-  # REMOVED 2026-11-17 (D-0220, D-0242), refused by the checker (PD02): default_font_family, facet_panel_spacing,
-  # legend_position, optimisation. They did nothing. Font, legend position and panel spacing are set through a theme layer;
-  # the automatic axis-text adjustment (§5) has no switch of its own: an `element_text` layer for an axis overrides it.
-  # The optimisation toggles below (§5c) stay reserved hooks and are not data analysis recipe keys.
-```
-
-Unknown keys in `plot_defaults` emit a `PipelineError` (`severity: warning`, `who: data_analysis_recipe_author`, `surface: notification`). They do not crash — data analysis recipe authors can layer experimental keys without breakage — but the warning prevents typos from going silent.
-
-### 7b. Per-plot override
-
-The plot entry accepts the keys of `plot_defaults` that apply to one plot (`palette`, `theme`). A plot that wants a different palette or theme declares it locally; resolution rules from §2 apply.
-
----
-
-## 8. Render Path After Cascade
-
-```python
-def render(self, df, data analysis recipe, plot_id, *, aesthetic_override=None):
-    # 1. Pull raw config
-    raw_spec = data_analysis_recipe.get("plots", {}).get(plot_id) or _raise_missing_plot(plot_id)
-    plot_defaults = data_analysis_recipe.get("plot_defaults", {}) or {}
-
-    # 2. Apply UI filters (Tier 3 predicate pushdown — unchanged)
-    df = self._apply_ui_filters(df, raw_spec.get("filters", []))
-
-    # 3. Materialise — needed by the optimisation layer
-    df_collected = df.collect().to_pandas()
-
-    # 4. ─── ONE MERGE POINT ───
-    config = resolve_plot_config(
-        raw_spec=raw_spec,
-        plot_defaults=plot_defaults,
-        df_collected=df_collected,
-        aesthetic_override=aesthetic_override,
-    )
-
-    # 5. Build plotnine from the resolved dict
-    p = ggplot(df_collected, aes(**config["mapping"]))
-    for layer in config["layers"]:
-        p = get_component(layer["name"])(p, layer.get("params", {}))
-    if config.get("labels"):
-        p = p + labs(**config["labels"])
-    if config.get("guides"):
-        p = p + _build_guides(config["guides"])
-    if config.get("palette"):
-        p = self._apply_palette(p, config["palette"], config["mapping"], config["palette_scope"])
-
-    return p
-```
-
-The render path becomes ~30 lines of "walk the resolved dict and emit". All merge logic is in `resolve_plot_config()`.
-
----
-
-## 9. Backward Compatibility
-
-- **No data analysis recipe changes required for existing plots.** A spec with no `plot_defaults` and no `aesthetic_override` resolves to the same plotnine output as today (modulo dedup tie-breaks, which are tested in §11).
-- **The `factory_id` translation** (`bar_logic` → `geom_bar` injection) moves into the resolver as a normalisation step on `raw_spec` before tier merging. Behaviour preserved.
-- **The flat aesthetic promotion** (`x:`, `y:`, `fill:` at spec top level → `mapping:`) also moves into the resolver. Behaviour preserved.
-- **The auto axis label heuristic** moves to L3. Behaviour preserved (per-axis guard becomes implicit via tier dedup).
-- **`single_graph_export_handlers.py` and `export_handlers.py`** continue to call `VizFactory.render()` — the new optional `aesthetic_override=` kwarg defaults to None, so existing callers are unaffected. Threading T3 overrides into export is a follow-up task (see §10).
-
----
-
-## 10. Implementation Tasks (concrete, derived from this design)
-
-| Task | Effort | Delivers |
+| Tier | Source | Who writes it |
 |---|---|---|
-| **VIZFAC-RESOLVER-1** `[sonnet/high]` | Create `libs/viz_factory/src/viz_factory/plot_config_resolver.py` with `resolve_plot_config()`, `compute_optimisation_layer()`, `_dedupe_layers()`, `_BUILTIN_DEFAULTS`. Pure functions, no plotnine import. Unit tests assert provenance per key for all five tiers and dedup order on `theme_*`/`coord_*`/`facet_*`/`scale_*_*`/`element_text`. |
-| **VIZFAC-RENDER-WIRE-1** `[sonnet/medium]` | Refactor `VizFactory.render()` to use `resolve_plot_config()`. Move `factory_id` normalisation, flat-aesthetic promotion, and auto-axis-label heuristic into the resolver. Existing `viz_factory_integrity_suite` MUST pass unchanged. |
-| **VIZFAC-T3-OVERRIDE-1** `[sonnet/medium]` | Wire `aesthetic_override` into the call site: `home_theater.py` plot renders extract `home_state["t3_plot_overrides"].get(plot_id)`, pass as `aesthetic_override=` kwarg to `VizFactory.render()`. Schema validation per §6 (mutex check, key whitelist) emits `PipelineError` (depends on DIAG-RUNTIME-BASE-1). |
-| **VIZFAC-T3-EXPORT-1** `[sonnet/medium]` | Same wiring in `export_handlers.py` so exported plots reflect T3 overrides. Updates `TECH-T3-THREAD-1` scope. |
-| **VIZFAC-DEFAULTS-DOCS-1** `[sonnet/low]` | Document `plot_defaults:` allowed keys (§7a) in `rules_data_analysis_recipe_structure.md §10`, `rules_viz_factory.md §6`, and `docs/appendix/data_analysis_recipe_structure.yaml`. Unknown-key warning machinery: emit `PipelineError` with `who: data_analysis_recipe_author` per §7a. |
-| **VIZFAC-BLUEPRINT-FORM-1** `[sonnet/medium]` `[blocked: VIZFAC-DEFAULTS-DOCS-1]` | Blueprint IDE: mount a `plot_defaults` editor form in the BLUEPRINT logic sidebar when the active node is the data analysis recipe root. Form fields driven by §7a allowed keys + their `ui_schema` (mirror the action picker pattern). |
+| L5 | the pin of the plot's seed and, in the code, `aesthetic_override` (3.4) | the analyst in Audit mode (the pin only) |
+| L4 | the plot entry | the recipe author |
+| L3 | the optimisation layer: computed from data and entry, visual only (6.1) | nobody: emitted by the factory |
+| L2 | the recipe's `plot_defaults` block | the recipe author |
+| L1 | the factory's built-in defaults: `coord_cartesian`, `facet_null`. No theme (D-0258) | the developer |
 
-Tasks are independently testable. VIZFAC-RESOLVER-1 is the foundation; VIZFAC-RENDER-WIRE-1 makes the system use it without behavioural change; the remaining four are independent feature deliveries that build on the new seam.
+Resolution rule: a higher tier wins per key (winner takes all, no merging of values). The `layers:` list is the exception (3.2). Every resolved key carries its provenance (`_provenance`), so a test and a report can say which tier set it. Built: `plot_config_resolver.py:558` (resolver), `:56` (`PLOTNINE_DEFAULT_THEME = "theme_gray"`, only the NAME reported for a plot with no theme written; no theme is injected). D-0258 decided this: a plot with no theme written is drawn with plotnine's own default, and the earlier built-in `theme_bw` was removed.
 
----
+### 3.2 The `layers:` list: append, then deduplicate
 
-## 11. Testing — Cascade Truth Table
+Layers of all tiers are appended in the order L1, L2, L3, L4, L5 and then deduplicated by a key; the LAST layer of a key wins (`_dedupe_layers`, `plot_config_resolver.py:297`; key `_layer_dedup_key`, `:128`).
 
-Each tier-conflict combination is asserted in `libs/viz_factory/tests/test_plot_config_resolver.py`. Truth-table excerpt:
+| Layer | Key | Result |
+|---|---|---|
+| `geom_*`, `stat_*` | none | never deduplicated: they accumulate |
+| complete theme (`theme_bw`, `theme_void`, ...) | ("theme") | the later complete theme replaces the earlier (rule A, D-0244) |
+| partial theme (a setting such as `theme_legend_position`; it wraps `plotnine.theme`) | none | added to the theme, never replaces a complete theme |
+| `coord_*` | ("coord") | the last wins |
+| `facet_*` | ("facet") | the last wins; the settings `facet_scales`, `facet_space`, `facet_margins`, `facet_labeller` each have their own key and do not replace the facet |
+| `scale_fill_*`, `scale_color_*` and `scale_colour_*`, `scale_x_*`, `scale_y_*`, other `scale_*` | one slot per family | the last wins |
+| `element_text` | per target (`axis_text_x`, ...) | the last wins per target |
+| anything else | its exact name | the last wins |
 
-| Test | L5 | L4 | L3 | L2 | L1 | Expected |
-|---|---|---|---|---|---|---|
-| `theme_only_l1` | — | — | — | — | (no theme) | none written: plotnine's own default (`theme_gray`), provenance `plotnine` |
-| `theme_l2_overrides_l1` | — | — | — | `theme_dashboard` | — | `theme_dashboard`, L2 |
-| `theme_l4_overrides_l2` | — | `theme_void` | — | `theme_dashboard` | — | `theme_void`, L4 |
-| `theme_l5_overrides_l4` | `theme_minimal` | `theme_void` | — | `theme_dashboard` | — | `theme_minimal`, L5 |
-| `axis_text_l3_when_no_l4` | — | mapping only | rotation 45 | — | — | rotation 45, L3 |
-| `axis_text_l4_suppresses_l3` | — | `element_text(rotation=0)` | rotation 45 | — | — | rotation 0, L4 |
-| `palette_l5_mutex_warns` | `fill_color="#ff0", fill_palette="viridis"` | — | — | — | — | palette `viridis`, warning emitted |
-| `layers_dedup_keeps_last` | — | `theme_void` then `theme_bw` | — | — | — | `theme_bw` (last in dedup order) |
-| `layers_dedup_geoms_accumulate` | — | `geom_bar` + `geom_text` | — | — | — | both layers present |
+A complete theme is moved before the first partial one, so a partial setting is never lost. Rule A (D-0244): a plot that writes its own complete theme loses the font and legend settings of a default theme; the docs and BLUEPRINT tell the author, the checker gives a one-line note when a complete plot theme replaces a default that has settings (not silent), and a copy-and-edit custom theme template is part of the design (D-0244, D-0256; the template page is not verified as built).
 
-The truth table prevents regressions; it is the contract document of the cascade.
+Built differs: none found for these rules; `libs/viz_factory/tests/test_plot_config_resolver.py` pins them (the truth table: a tier and its winner for each theme, axis-text, palette and dedup case).
 
----
+### 3.3 The canonical plot model
 
-## 12. Out of Scope (Explicit)
+A plot entry is read into one canonical model (`normalise_plot_spec`, `plot_config_resolver.py:331`) and written back (`serialise_plot_spec`, `:383`), so that BLUEPRINT and the factory read the same shape (ADR-083). The keys are the plot entry keys of the spec (`utils.recipe_check.plot_keys`); `_meta` passes through unchanged. A removed key (`factory_id`) or a flat aesthetic (`x:`, `y:` at the top of the entry) raises `VisualizationError` and is not translated (`:348`); an unknown plot key is refused by the factory (`unknown_spec_keys`, `:84`). `facet_by` inside `mapping` is moved to the entry level and a `facet_wrap` is added when the entry has no facet layer (issue #65). The authoring side (how BLUEPRINT loads, edits and commits a plot entry, `_meta` round trip, the commit bug of tier 3) is in `plot_authoring_model.md`.
 
-- **Two-pass render** — designed for compatibility (§5d) but not implemented.
-- **New optimisation heuristics** — designed-for hooks (§5c) but not implemented.
-- **per app features file plot defaults** — a `app_features_plot_defaults` template field could layer between L2 and L1 in the future. Not in this design.
-- **Data analysis recipe-level theme inheritance from a parent data analysis recipe** — `!include` resolution is structural, not config-cascading. Out of scope.
-- **Aesthetic propagation across plots** — handled by §12g of `ui_implementation_contract.md` via per-plot node duplication. The cascade resolver sees only the per-plot override slice; cross-plot propagation is upstream of the resolver.
+### 3.4 What remains of L5
 
----
+D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style panel and its colour, shape and fill pop-up). What stays: tier L5 of the cascade, and the dict `t3_plot_overrides` {plot sub-tab id: overrides} in the session, which holds the pin of a plot's seed (the Reshuffle): one entry per plot, no cross-plot propagation. The meaning of the keys the resolver still reads:
 
-## 13. References
+| L5 key | Effect | Evidence |
+|---|---|---|
+| `random_state` | the pin of the seed of the random layers of that plot (4.2) | `apply_pin_to_layers` `plot_config_resolver.py:249`; `app/modules/plot_seeds.py:34` |
+| `fill_palette` | becomes the plot's `palette` | resolver, tested |
+| `fill_color` | a `scale_fill_manual` layer with one colour | resolver, tested |
+| `fill_color` and `fill_palette` together | `fill_palette` wins and a warning is emitted (`_l5_mutex_warn`, `viz_factory.py`) | tested |
+| `theme` | replaces the L4 and L2 theme | resolver, tested |
+| `color`, `alpha`, `size`, `shape` | stored as `_l5_geom_overrides`; nothing reads them | see "Built differs" 2 |
 
-- ADR-024 — 3-Tier Lifecycle (T1/T2/T3 data flow)
-- ADR-049 — Per-Plot T3 Audit Scoping (where `aesthetic_override` lives)
-- ADR-079 — Runtime Error Discipline (where unknown-key warnings flow)
-- `rules_viz_factory.md §6` — palette resolution (existing rule, refined here)
-- `rules_data_analysis_recipe_structure.md §10` — `plot_defaults` block (existing rule, expanded here)
-- `ui_implementation_contract.md §12g` — aesthetic_override propagation
-- `.claude/design/design_t3_export_threading.md` — companion gap analysis (T3 → export bundle)
+Nothing in HOME writes any L5 key except the seed pin since D-0665. Whether the unused keys stay is open (Open for Eve 4).
+
+## 4. Seeds and reproducibility
+
+### 4.1 The rules
+
+| Rule | Source |
+|---|---|
+| The same data and recipe give the same picture, so every random component is seeded | ADR-090 point 2, D-0056 |
+| The seed is 0 by default and written in the recipe; every seed that is used is written in the recipe or the audit recipe; HOME draws no seed per session | D-0056 |
+| A seed fixed in the recipe holds; the app warns and does not overwrite it. Reshuffle is hidden when the recipe fixes a seed | D-0052 |
+| A seed is a number. `random_state: null` or the word `random` on a random layer or in `plot_defaults` is refused (checker PS04, PD01; the render `_refuse_unseeded_layer`). `VizFactory(random_state=None)` stays only as the handle of a test | D-0056 (replaces D-0004 on this point), D-0278, D-0279 |
+| The seed rule covers jitter in all its forms and the random summary layer (`stat_summary` without `fun_data`); "anything that depends on randomness needs a seed" | D-0278, D-0279 |
+| The Reshuffle button of a plot with a random layer is offered only in Audit mode. It is HOME's: see `spaces/HOME.md` | D-0341 |
+| A new random component is seeded in `_seed_random_components` and covered by `test_reproducible_render.py` | ADR-090 |
+
+Not decided (D-0341): how a reshuffle is written as an audit step at the right place, and whether registered components carry a field that marks a seed requirement. A study follows; it is not critical for now.
+
+### 4.2 Order of the seed and how it is applied
+
+Precedence for one random layer (`resolve_layer_seeds(layers, audit_pin, *, default, recipe_default)`, `plot_config_resolver.py:271`, returns `LayerSeed(index, layer, seed, source)`): (1) the audit pin of that plot; (2) the layer's own `random_state`; (3) `plot_defaults.random_state` (PROVISIONAL, see Open for Eve 3); (4) the factory default `DEFAULT_RANDOM_STATE = 0` (`viz_factory.py:39`). `VizFactory(random_state=...)` changes the default for the whole factory (the way to vary the seed in tests). The seed is handed to plotnine as a numpy generator, never as a bare number, because plotnine treats `random_state=0` as "no seed" (`_generator`, `viz_factory.py:43`; `_seed_random_components`, `:62`). Which components are random: `utils.random_layers.is_random_layer`.
+
+How the app carries the seed to a drawing: `app/modules/plot_seeds.py` (`audit_pin_of` reads `t3_plot_overrides["subtab_<plot>"]["random_state"]`, `render_seed_args`, `export_plot_seeds`, `export_seed_plan`); the export writes the seeds that were used into the exported recipe (`export_specification.md`). HOME's Reshuffle draws one number on a user click (`app/handlers/home_theater.py:1169`, `secrets.randbits(31)`) and stores it as the pin; that is the only place a random seed is drawn.
+
+Tests: `test_plot_seed.py`, `test_reproducible_render.py`, `test_every_component_randomness.py`.
+
+## 5. `plot_defaults` and palettes
+
+### 5.1 `plot_defaults` (behaviour)
+
+The key list, the values and the checker codes are in `recipe_format_spec.md` 7.8. The behaviour here: `plot_defaults` is tier L2, applied to every plot of the recipe, and a plot entry may override any key (L4 wins over L2). `palette` resolution: plot-level `palette` over `plot_defaults.palette` over none. A `theme` key of `plot_defaults` becomes an L2 theme layer named by the value. `layers` of `plot_defaults` are added to every plot. `random_state` is the seed of 4.2. Four keys that did nothing are removed and refused with a text naming the replacement (D-0220, D-0242): `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation`; font, legend position and panel spacing are set through a theme layer. An unknown key is refused by the checker (PD01; D-0033) and the removed ones with a text (PD02). The BLUEPRINT form for `plot_defaults` is not built (D-0246: fix the form bug first; task VIZFAC-BLUEPRINT-FORM-1).
+
+### 5.2 Palettes
+
+Palette names come from `_BUILTIN_PALETTES` (`viz_factory.py:154`: `sparmvet_brand`, always present) and from the registry the app injects into `VizFactory(palette_registry=)`: the Bootloader reads `config/palettes.yaml` (`app/src/bootloader.py:1165`) and the library never reads that file itself (ADR-011, ADR-081). `_apply_palette` (`viz_factory.py:445`):
+
+| Palette name | Scale injected |
+|---|---|
+| a deployment or built-in palette (the registry) | `scale_fill_manual` / `scale_color_manual` with its list |
+| `viridis`, `plasma`, `magma`, `inferno`, `cividis` | `scale_*_cmap_d` for a discrete column or `scale_*_cmap` for a numeric one, chosen from the dtype of the mapped column (plotnine has no `scale_*_viridis_*`: `viz_factory.py:494-509`) |
+| any other name | `scale_*_brewer` (plotnine wraps ColorBrewer) |
+| a name unknown to all three | a warning that lists the valid deployment palette names |
+
+Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the plot mapping, or when a `scale_fill_*` or `scale_color_*` layer is already in the layers. An agent must not assume a deployment palette exists until `config/palettes.yaml` has been read. The built-in colours are in `rules_css_style_spec.md` and `config/palettes.yaml`; a continuous brewer (`distiller`) is only a fallback idea in the code comment, not a rule.
+
+## 6. Themes, axis text, titles
+
+### 6.1 The optimisation layer L3 (visual only)
+
+L3 is computed from data and the entry by `compute_optimisation_layer(seed, raw_spec, df_collected)` (`plot_config_resolver.py:468`), returns a list of `element_text` layer dicts, and is overridden by any L4 or L5 `element_text` for the same axis (dedup, 3.2). Its scope is locked: it changes only how things look (axis text size, rotation and alignment); it never changes `mapping`, `layers` content, `geom_*`, `filters` or `palette`. A new optimisation behaviour needs this scope extended first. Today the only behaviour is the axis-text rule below (the old `_auto_adjust_axis_labels` logic):
+
+| Axis and column | Condition | Result |
+|---|---|---|
+| X, text or category | longest value over 12 characters | rotation 45, size 8, right-aligned |
+| X, text or category | longest value over 6 characters | rotation 35, size 9, right-aligned |
+| X, text or category | more than 12 distinct values | size 8 |
+| X, text or category | more than 6 distinct values | size 9 |
+| Y, text or category | more than 20 distinct values or longest over 20 | size 7 |
+| Y, text or category | more than 12 distinct values or longest over 12 | size 8 |
+| Y, number | more than 20 distinct values | size 7 |
+| Y, number | more than 12 distinct values | size 8 |
+
+Numeric and date X axes are never changed. A recipe overrides it with an `element_text` layer for that axis. There is no switch: the `optimisation` key was removed (D-0242). Ideas not built and not decided: density-aware jitter, facet panel spacing, legend columns, and a two-pass render that measures the drawn tick labels (L3 must stay a pure function of its inputs). These need a new decision first.
+
+### 6.2 Themes
+
+Themes are code (D-0256): a named theme is a registered component added by a commit and shipped with a release; there is no theme folder or theme file format; a recipe maker who wants an unshipped look writes `theme_custom`, and `theme_dashboard` and the Publication theme stay as code. `theme_dashboard` is the app's own style; the Seaborn, 538 and Tufte themes are registered and supported. A plot with no theme written is drawn with plotnine's own default (D-0258). `theme_matplotlib` refuses `rc` and `fname` with a plain message (D-0280). The rule A of complete and partial themes is in 3.2. What a drawn plot reports as its theme: `applied_theme` (`checked_plot.py:351`; D-0248).
+
+### 6.3 Default titles
+
+A mapped column with no title in the recipe gets its name as title, with underscores written as spaces; an explicit `labs` title always wins (`default_titles`, `plot_config_resolver.py:442`; D-0892 for the human-readable labels). Test: `test_default_titles.py`.
+
+## 7. Safety, one error form, the draw
+
+### 7.1 Text in a plot is data, never code
+
+PS06 and `utils/plot_text_check.py`: a `stat_function` whose function is written as text is refused with a plain message (D-0273, D-0274; the question of a safe replacement, the Polars way, stays open and is deferred by D-0275); a smoother formula is checked against an allow-list; a facet variable must be a plain column name; `get_component` runs the check on every component call (`registry.py:33`, `refuse_unsafe_texts`). The plot environment offers math names only (`checked_plot.plot_environment`). Evidence of the study: `.claude/design/evidence/plot_text_code_execution_2026-11-16.md` (cited by the code). Test: `test_plot_text_runs_no_code.py`.
+
+### 7.2 Predicate pushdown
+
+`VizFactory.render` reads `raw_spec.get('filters')` (`viz_factory.py:238-266`) and applies the filters to the Polars LazyFrame before the hand-off to pandas, with `utils.filter_values.filter_condition`: the values are typed in the type of the column, with `na` (keep or remove missing) and `closed` for `between`. The operators are `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in`, `not_in`, `between` (a list for `in` and `not_in`; `[lo, hi]` for `between`, a number or date column). An unknown column raises the plain plot error. The checker refuses `filters` in a plot entry (P06), and HOME passes none because an exploration filter never changes a plot (D-0327), so today the path is reached only by direct library callers and tests. Adding an operator needs a change of `filter_condition` and this section. Built differs: an unknown operator gives a raw `KeyError`, not a plain error (see "Built differs" 3).
+
+### 7.3 The checked draw and the one error form
+
+A plot is drawn by `draw_checked` (`checked_plot.py:325`): the factory builds a `CheckedPlot` (`:297`) whose build is tried part by part (`PlotContext`, `Step`), so that a failure names the plot, the part and what to do, in the same words in HOME and in the export (one error form, `errors.plot_failure`; ADR-106 V7, D-0050). A warning of the draw (a missing font, points left out of a curve) is collected (`plot_warnings`, `:340`) and shown to the user; the export collects the warnings of the pictures it draws into its record, shown in HOME or not (D-0269). A figure that cannot be drawn shows its error in its own place and never another picture. Tests: `test_one_error_form.py`, `test_no_silent_error.py`, `test_warnings_reach_the_user.py`.
+
+### 7.4 The draw in the shared build
+
+HOME and BLUEPRINT draw through `app/shared/build.py`: `draw_plot` (line 465) returns the checked figure and `draw_plot_proof` (line 475) draws once and closes it (HOME's opening). At the opening of a recipe every plot is drawn once as the proof that it draws, no picture is stored, and a plot is drawn again when selected (D-0335). A plot that cannot be drawn does not refuse the recipe; the opening goes on and a notice names the plot (ADR-107). A plot receiving more than 1,000,000 rows gets a plain warning and nothing is refused (D-0336, D-0363; `opening_build.py:45`, `:115`). The build is described in `data_engine.md` sections 8 and 11.
+
+## 8. Evidence and tests
+
+The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts as verified without a YAML recipe that uses it, a TSV with the columns it needs and a rendered PNG. Today the loop is run by pytest: `test_every_yaml_example_renders.py` renders the `yaml_example` of every component, `test_registry_audit_vs_plotnine.py` (2.4), `test_exact_parameters_equal_plotnine.py`, `test_component_*`, `test_plot_config_resolver.py` (3), `test_plot_engine.py` (2.1), `test_theme_slots.py`, `test_applied_theme.py`, `test_palette_viridis_family.py`, `test_plot_defaults_keys.py`. The library integrity suite `libs/viz_factory/tests/viz_factory_integrity_suite.py` and `debug_gallery.py` exist as command-line runners; the suite cannot pass today because 194 old test recipes remain in the old form (see "Built differs" 4).
+
+## 9. Where it lives
+
+| What | Where |
+|---|---|
+| The factory, `render`, seeds, palettes, pushdown | `libs/viz_factory/src/viz_factory/viz_factory.py` |
+| The cascade, dedup, canonical model, default titles, L3 | `libs/viz_factory/src/viz_factory/plot_config_resolver.py` |
+| The registry and the text check | `libs/viz_factory/src/viz_factory/registry.py` |
+| The checked draw and the one error form | `checked_plot.py`, `errors.py` |
+| The components | `geoms/`, `scales/`, `themes/`, `coords/`, `facets/`, `positions/`, `guides/`, `summaries.py` |
+| The parameters read from plotnine, the arguments | `parameters.py`, `arguments.py` |
+| The engine entry | `engine_python_plotnine.py`; the app-side registry `app/shared/engines.py` |
+| The recipe a plot is drawn from | `libs/utils/src/utils/plot_render_recipe.py` (`{"plots": {plot_id: entry}, "plot_defaults": ..., engine}`) |
+| The seeds of the app | `app/modules/plot_seeds.py`, `libs/utils/src/utils/random_layers.py` |
+| The plot text check | `libs/utils/src/utils/plot_text_check.py` |
+| The shared draw | `app/shared/build.py` |
+| The library page for developers | `libs/viz_factory/README.md` (to be reduced to a pointer to this page and to the component list) |
+
+## Open for Eve
+
+Real conflicts and unanswered points. Nothing is chosen here.
+
+| # | Point | Records side by side |
+|---|---|---|
+| 1 | Parity. D-0212 says the 30 plotnine objects that need no extra package are registered and D-0213 says both spellings of the 15 pairs are registered. | The audit test pins 35 named known gaps and 15 spellings not registered (`test_registry_audit_vs_plotnine.py`, `test_the_numbers_of_the_audit`) and asks "question Q3" of Eve. The task VIZ-PARITY-30-1 says "No ledger line yet", but D-0212 and D-0213 exist. Question: are the 35 known gaps the 30 objects of D-0212 (to be built), or a smaller set Eve accepted? |
+| 2 | The rename (D-0091, D-0210, D-0218, D-0254) is decided and not built. | The registry holds 191 names with no prefix. Question: when, and is the big rename still wanted before or after the demo-era changes? Tasks V1-B, V1-B-AUDIT, VIZ-OWN-22-1, IMPORT-OLD-BUNDLE-MESSAGE-1 are open. |
+| 3 | `plot_defaults.random_state` ("the one seed of the recipe", PROVISIONAL S3). | It is built (commit 6f9479e0, 2026-11-15; `resolve_layer_seeds` `recipe_default`) and the spec lists it as an allowed key. The commit message calls it Eve's rule of 2026-11-15. The only records of the question are the seed proposal (`.claude/design/decisions_2026-11-14/rule_file_proposals/rules_viz_factory_seed.proposal.md`, S3 "PROVISIONAL") and an agent-channel block that lists it as "Default: yes. P." No ledger line and no recorded answer of Eve were found in the ledger, tasks, handoffs, `FOR_EVE/QUESTIONS.md` history or the agent-channel archive. Question: confirm it so that it gets a ledger line. |
+| 4 | L5 keys `color`, `alpha`, `size`, `shape` are stored and never applied (see Built differs 2). | The design said they apply to the first geom; D-0665 removed their only author. Question: remove the dead path, or keep the keys for a later feature? |
+| 5 | Predicate pushdown (7.2) is reachable only by tests and direct callers, because P06 refuses `filters` in a plot entry and HOME passes none. | No ledger line decides whether the path stays. ADR-024 still calls it the Tier 3 interface. Question: keep it as a library feature, or remove it. |
+| 6 | D-0341: how a reshuffle is written as an audit step, and whether components carry a field that marks a seed requirement. | Open by D-0341 itself (a study follows). |
+| 7 | V10 of ADR-106: drop the 194 old test recipes and rewrite the integrity suite. | The first half is not built (218 files still in `libs/viz_factory/tests/test_data`). No ledger line sets the order. |
+| 8 | The Gallery pictures and their key (`preview_plot.picture_key.json`, D-0400, D-0402, D-0732) use this engine but belong to the GALLERY document. | Planned; nothing is lost, each element is in the checklist of `rules_gallery_standards.md`. |
+
+Parked (not a question now): other plot engines (R, maps, interactive plots) are exploration only (`.claude/design/feature_extension/`), nothing decided; storing the pictures of plots and drawing plots in the background, "consider later" (D-0335, D-0336); `modif_mean_se` waits for a design note (D-0279); the Polars way for `stat_function` is deferred (D-0275); the theme template page (D-0256) is not verified as written.
+
+## Built differs
+
+| # | Where | Text says | Code or other source says | Evidence |
+|---|---|---|---|---|
+| 1 | Names | `plotnine_`, `modif_`, `step_` prefixes; both spellings; the 30 objects (D-0091, D-0210, D-0212, D-0213) | No component name has a prefix; 15 spellings and 35 objects are not registered | run of the registry 2026-12-12; `test_registry_audit_vs_plotnine.py` |
+| 2 | L5 | `color`, `alpha`, `size`, `shape` apply to the first geom (old design section 6) | Stored as `_l5_geom_overrides`; nothing in `viz_factory.py` reads it | `plot_config_resolver.py:742-743`; grep over libs, app, assets finds only the resolver and its tests (`test_plot_config_resolver.py:640-650`) |
+| 3 | Pushdown | "an unknown operator is ignored" (`libs/viz_factory/README.md`) | An unknown operator raises a raw `KeyError` | `filter_values.py:411-412` (run) |
+| 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text) | 218 old test files; the suite cannot pass | `libs/viz_factory/tests/test_data`; README "library integrity status" |
+| 5 | `plot_defaults` unknown key | Refused by the checker (PD01) | The factory only warns | `plot_config_resolver.py:611-629`; `viz_factory.py` step 4 |
+| 6 | HOME passes `filters` | README says `filters` are injected by `home_theater.py` | HOME passes none (D-0327) | grep in `app/handlers` finds no injection |
+| 7 | Viridis | ADR-081 says `scale_*_viridis_d` | The code uses `scale_*_cmap` and `scale_*_cmap_d` | `viz_factory.py:494-509` |
+| 8 | Theme as a call | `theme:` is a component call (D-0214) | The value is still a plain name such as `theme_bw` | `plot_config_resolver.py` theme layer from the value |
+| 9 | ADR-106 status | "BUILT: V5 only" | V3, V5, V7, V8 are built | `parameters.py`, `checked_plot.py`, `registry.py` |
+| 10 | The old cascade page | resolver signatures, a task table, "current state 2026-05-10", the render pseudo-code | Replaced by this page; the signature is in 3.1 | `plot_config_resolver.py:558` |
+| 11 | ADR citations | `rules_viz_factory.md` section 1 and `plot_authoring_model.md` cite ADR-035 and ADR-036 for parity | ADR-035 is the Gallery taxonomy and ADR-036 is the id sanitation; the parity rule is ADR-106 V9 | `architecture_decisions.md` |
+
+## Sources consolidated
+
+The checklists are in `.claude/design/consolidation/plot_engine/`. Each says whether the source is complete here. The sources are left unchanged (D-1258); the rule files are rewritten later by their own tasks.
+
+| Source | Checklist |
+|---|---|
+| `.claude/design/plot_config_cascade.md` (the old cascade design, 350 lines; replaced by this page) | `plot_config_cascade.md.md` |
+| `.claude/rules/rules_viz_factory.md` | `rules_viz_factory.md.md` |
+| `.claude/rules/rules_data_analysis_recipe_structure.md` (section 10, behaviour parts) | `rules_data_analysis_recipe_structure.md.md` |
+| `.claude/rules/rules_gallery_standards.md` (section 6, draw path) | `rules_gallery_standards.md.md` |
+| `libs/viz_factory/README.md` | `README.md.md` |
+| `.claude/design/plot_authoring_model.md` | `plot_authoring_model.md.md` |
+| `.claude/knowledge/architecture_decisions.md` (plot, viz, palette, theme, cascade and seed entries) | `architecture_decisions.md.md` |
+| `docs/workflows/visualisation_factory.qmd`, `docs/appendix/viz_factory_rationale.qmd`, `docs/appendix/viz_factory_components.qmd`, `docs/user_guide/reproducible_plots.qmd` | `docs_viz_pages.md` |
+| Plot-engine items that earlier consolidations sent to this page | `carried_from_earlier_checklists.md` |
