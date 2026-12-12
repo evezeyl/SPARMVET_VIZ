@@ -408,7 +408,7 @@ The entry "Stack batches" of the top bar comes after "Prepare and check files" (
 - The step A log file is called `batch_stack_log.txt`.
 - Every Excel file given to a run is refused, also one that is not a confirmed output type.
 - A header with a stray space or an invisible character counts as another column name (step A trims nothing; messages spell the invisible characters).
-- Output through `change_tables.tsv_bytes`: a cell that holds a quote or a tab is quoted again (a cell with a tab was quoted in the input too), and an input in another encoding (the caller names it) is written as UTF-8 with LF. D-1235 says the output "keeps the format of the input files (nothing is reformatted)"; the written file keeps the cell values as read, but not the encoding or the line ends of the input. This follows D-1283 (one encoding, UTF-8, inside the app; TEST_LAB is the place that converts), and the combined file goes on to TEST_LAB's cleaning tool and HOME, which read UTF-8. Eve confirms that reading of D-1235 (or asks for the input encoding to be kept).
+- Output through `change_tables.tsv_bytes`: a cell that holds a quote or a tab is quoted again, which a valid tab-separated file needs and which leaves the value unchanged; an input in another encoding (the caller names it) is written as UTF-8 with LF. This follows D-1235 (the values are not reformatted) and D-1283 (UTF-8 inside the app; TEST_LAB converts other encodings and saves the copy as UTF-8, D-1289).
 - A type ticked as missing in every batch is skipped: nothing is stacked for it and only the per-batch notes say so.
 - Also: batch name unique, 1 to 40 characters, no tab or line break (D-1229); an empty row is one whose cells are all empty after the trim, which only decides and changes no cell.
 
