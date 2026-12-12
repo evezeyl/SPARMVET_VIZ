@@ -10,12 +10,18 @@ import importlib
 import importlib.metadata
 import json
 import os
+import re
 import shutil
 import sys
 
 # The libraries the app imports at start or to draw: where each is loaded from is the question. The release's own packages are the first five.
 MODULES = ["app", "utils", "transformer", "viz_factory", "blueprint_arch", "ingestion", "connector", "viz_gallery",
            "shiny", "starlette", "uvicorn", "polars", "plotnine", "matplotlib", "pandas", "numpy", "PIL", "yaml", "mizani", "scipy", "statsmodels"]
+
+
+def normalise(name: str) -> str:
+    """The PEP 503 form of a distribution name (runs of - _ . become one -, lower case): the one form every comparison with uv.lock uses."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def collect() -> dict:
@@ -31,7 +37,7 @@ def collect() -> dict:
     for dist in importlib.metadata.distributions():
         name = dist.metadata["Name"]
         if name:
-            distributions[name.lower().replace("_", "-")] = dist.version
+            distributions[normalise(name)] = dist.version
     return {
         "executable": sys.executable,
         "prefix": sys.prefix,
