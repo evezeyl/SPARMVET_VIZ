@@ -57,7 +57,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:include_paths (every !include target of a recipe text, quoted or not), function:build_sibling_map (optional structure argument: the caller loads the recipe once for several calls; entry keys: role; tier = tier1 or tier2 for a tier file (new); schema_id; schema_type; siblings = input_fields/tier1/tier2 with no wrangling and no output_fields; ingredients; a plot entry is the plot itself, D-0250 D-0252), function:build_lineage_chain, function:build_schema_registry, function:load_fields_file, function:resolve_fields_for_schema, function:get_plot_ids_in_group, function:generate_branch_plan (BP-BRANCH-NODE-1 — replaces generate_fork_yaml)
-# consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_structure.py (RecipeStructure, recipe_structure_of_file, sibling_map)
+# consumes: libs/utils/src/utils/portable_names.py (slug_problem: the id of a new branch is what the recipe check accepts), libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_structure.py (RecipeStructure, recipe_structure_of_file, sibling_map)
 # consumed_by: app/handlers/blueprint_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-074
 # @end_deps
@@ -68,6 +68,7 @@ from typing import Optional
 
 import yaml
 
+from utils import portable_names
 from utils.example_data import example_data_file_of, with_table_added
 from utils.recipe_structure import RecipeStructure, recipe_structure_of_file, sibling_map
 from utils.recipe_tiers import SCHEMA_SECTIONS
@@ -575,8 +576,9 @@ def generate_branch_plan(
     references survive as strings, then performs a text-level insertion that
     preserves all existing !include tags untouched.
     """
-    if not re.match(r"^[a-zA-Z_][a-zA-Z0-9_]*$", new_id or ""):
-        return _branch_error("New ID must be snake_case (letters, digits, underscores only).")
+    id_problem = portable_names.slug_problem(new_id, "plot" if role == "plot_spec" else "table")
+    if id_problem:
+        return _branch_error("New " + id_problem[0].lower() + id_problem[1:])
 
     mp = Path(master_path)
     if not master_path or not mp.exists():

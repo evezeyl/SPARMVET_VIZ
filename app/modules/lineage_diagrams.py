@@ -14,13 +14,14 @@ from __future__ import annotations
 
 # @deps
 # provides: function:diagrams_for, function:cell_lines, function:estimated_width_px, function:fig_width_inches, constant:FIG_WIDTH_INCHES, constant:PLOTS_PER_DIAGRAM, constant:INIT_LINE, class:LineageDiagram
-# consumes: app/modules/qmd_text.py (mermaid_label)
+# consumes: app/modules/qmd_text.py (mermaid_label), libs/utils/src/utils/portable_names.py (ascii_token: the id of a node)
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_lineage_diagrams.py
 # @end_deps
 
-import re
 from dataclasses import dataclass
 from typing import Callable, Iterable, Mapping, Sequence
+
+from utils import portable_names
 
 # The width of a diagram on the page, in inches. Quarto draws a Mermaid diagram as a picture 3,136 pixels wide whatever its content, and places it at that size in the PDF (10 inches on a page whose text
 # is 6.9 inches wide: the right of every diagram was cut off, found by the Windows retest and reproduced with the release's own Quarto, Chromium and TinyTeX); `fig-width` sets the size it is placed at
@@ -80,7 +81,8 @@ class LineageDiagram:
 
 
 def _mmd_id(node_id: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_]", "_", node_id)
+    """The id of a node in the diagram source: an ASCII token of the node id, one to one (two table ids that differ only in letters are two nodes, D-1279); the user reads the label, never this."""
+    return portable_names.ascii_token(node_id)
 
 
 def _node_text(node: Mapping, label: Callable[[str], str]) -> str:

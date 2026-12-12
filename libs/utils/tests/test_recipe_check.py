@@ -268,6 +268,10 @@ CASES = [
     ("PD02", "E", lambda r: r.update(plot_defaults={"optimisation": {"auto_axis_text": True}}), "run"),
     ("CM01", "E", lambda r: r["data_schemas"]["A"].update(comment=3), "run"),
     ("CM01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(comment=["x"]), "run"),
+    ("N01", "E", lambda r: r["data_schemas"].update({"CON": r["data_schemas"].pop("B")}), "run"),
+    ("N01", "E", lambda r: r["data_schemas"].update({"tab le": r["data_schemas"].pop("B")}), "run"),
+    ("N01", "E", lambda r: r["analysis_groups"].update({"a/b": r["analysis_groups"].pop("g")}), "run"),
+    ("N02", "E", lambda r: r["data_schemas"].update({"a": copy.deepcopy(r["data_schemas"]["A"])}), "run"),
 ]
 
 
@@ -755,3 +759,68 @@ def test_p07_the_loader_refuses_a_plot_id_twice_in_one_group(tmp_path):
     text = "plots:\n  p: {a: 1}\n  p: {a: 2}\n"
     with pytest.raises(DuplicateKeyError):
         load_strict(text)
+
+
+# ---------------------------------------------------------------- letters in ids (D-1279, D-1286)
+
+AE, OE, AA, UAE = "\u00e6", "\u00f8", "\u00e5", "\u00c6"
+
+
+def _codes(change, **kw):
+    kw.setdefault("file_stem", "r")
+    return check(mutated(change), **kw).codes()
+
+
+def test_a_plot_id_with_the_nordic_letters_is_not_refused_for_its_letters():
+    def change(r):
+        r["analysis_groups"]["g"]["plots"] = {"pl" + AE + OE + AA + "t": r["analysis_groups"]["g"]["plots"]["p"]}
+    assert _codes(change) == [] or all(c not in ("P03", "N01") for c in _codes(change))
+
+
+def test_a_plot_id_with_a_capital_or_a_space_is_still_p03_and_the_capital_nordic_letter_too():
+    for bad in ("P", "a b", "pl" + UAE + "t"):
+        def change(r, bad=bad):
+            r["analysis_groups"]["g"]["plots"] = {bad: r["analysis_groups"]["g"]["plots"]["p"]}
+        assert "P03" in _codes(change), bad
+
+
+def test_a_table_id_with_a_letter_passes_and_its_default_marker_passes_e06():
+    def change(r):
+        r["data_schemas"]["t" + AE + "b"] = r["data_schemas"].pop("B")
+        r["data_schemas"]["t" + AE + "b"]["completion"]["marker"] = "t" + AE + "b_not_in_original_data"
+    codes = _codes(change)
+    assert "E06" not in codes and "N01" not in codes
+
+
+def test_a_group_id_may_be_free_text_but_not_hold_a_character_no_file_name_may_hold():
+    for ok in ("Quality Control", "Cat \U0001f431", "Gr" + OE + "n"):
+        assert "N01" not in _codes(lambda r, ok=ok: r["analysis_groups"].update({ok: r["analysis_groups"].pop("g")})), ok
+    for bad in ("a:b", "a|b", "a?", "end.", "end "):
+        assert "N01" in _codes(lambda r, bad=bad: r["analysis_groups"].update({bad: r["analysis_groups"].pop("g")})), bad
+
+
+def test_two_group_ids_that_are_one_letter_in_two_unicode_forms_are_n02_and_the_capital_pair_too():
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", AA)
+    def forms(r):
+        r["analysis_groups"]["g" + AA] = copy.deepcopy(r["analysis_groups"]["g"])
+        r["analysis_groups"]["g" + nfd] = copy.deepcopy(r["analysis_groups"]["g"])
+    found = [p for p in check(mutated(forms), file_stem="r").problems if p.code == "N02"]
+    assert found and "Unicode form" in found[0].message
+    def capitals(r):
+        r["analysis_groups"]["G"] = copy.deepcopy(r["analysis_groups"]["g"])
+    assert "N02" in _codes(capitals)
+
+
+def test_the_file_name_in_the_other_unicode_form_is_the_same_recipe_id_t05_and_gp04_compare_in_nfc():
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", "r" + AA)
+    assert "T05" not in _codes(lambda r: r.update(id="r" + AA), file_stem=nfd)
+    assert "T05" in _codes(lambda r: r.update(id="r" + AA), file_stem="r" + OE)
+
+
+def test_a_windows_reserved_name_and_a_too_long_name_are_n01_in_every_kind_of_id():
+    assert "N01" in _codes(lambda r: r.update(id="nul"), file_stem="nul")
+    assert "N01" in _codes(lambda r: r.update(id="lpt1"), file_stem="lpt1")
+    long_id = "a" + OE * 200                                 # 401 bytes: over what a Linux file name takes, under the 255 characters
+    assert "N01" in _codes(lambda r: r.update(id=long_id), file_stem=long_id)

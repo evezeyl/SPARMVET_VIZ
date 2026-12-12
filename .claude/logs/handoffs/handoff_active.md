@@ -1,6 +1,18 @@
-# Handoff: active state (last update 2026-12-11)
+# Handoff: active state (last update 2026-12-12)
 
-## OPEN STATE 2026-12-11 evening (read this first; newest)
+## OPEN STATE 2026-12-12 (read this first; newest)
+
+- `dev` = 22de70da (merge `task/combined-4`), pushed to the fork. Merged in it: register-own-path, restore-own-copy, nordic-chars, recipe-copy-fallback, typed-value-all, tb1-stack-batches (TB1), tl2-lookalike-warn (ID-LOOKALIKE-WARN-1), bp-s15 (BP-S15), bp-s12d (BP-S12d), the export race fix; and 2bcf2655 (the Restore test adapted to D-0317 and D-1252). Tasks ticked in `tasks.md`. Reports: `tmpAI/reports/combined-4_check.md`.
+- **combined-5** (`.claude/worktrees/combined-5`): BP-S13, BP-S16, BP-S16b, BP-S16c, TB2. Headless clean (18561 passed). Running now: the smoke release and the whole browser list, one file at a time, about 6 to 7 hours. NOT on dev; the five tasks stay unticked until it lands.
+- **Waiting for Eve (2 questions):**
+  1. Missing values in plots, options A to D (the panel recommends an explicit level, last, grey, told in the legend, report and export). Task PLOT-ORDER-MISSING-GROUP-1 (tasks.md); evidence `VIZAPP_RENEWAL/WORKBENCH/STUDIES/B_engine/MISSING_LEVEL_REPRODUCIBILITY.md`; panel `tmpAI/panel/missing_level/`.
+  2. The Claude helper on a deployment without `users: one`: refuse to start, or helper off. Task BP-S16c; `tmpAI/reports/bp-s16b_builder.md`.
+- **Also waiting for Eve (not new):** BP-S17, TL-W and TB-W.
+- **Next, after combined-5 lands:** records for those five (tick BP-S13, BP-S16, BP-S16b, BP-S16c, TB2 with the merge hash and date); then the next plan B slices (after BP-S16b/BP-S16c: BP-S18 and BP-S20 by their order in tasks.md; BP-S17, TL-W and TB-W wait for Eve).
+- **New follow-up tasks (2026-12-12):** BP-S20 notes (helper command length, `DataNotSent` texts); RELEASE-PROFILE-AGENTS-CONFIG; EXPORT-READY-BUSY-WAIT-ROBUST (a load flake); BLUEPRINT-AGENT-BACKEND-KEY-REMOVE (depends on BP-S21).
+- **Older blocks below are history.** The block "2026-12-11 evening" is superseded by this one.
+
+## OPEN STATE 2026-12-11 evening (superseded by the block above)
 
 - Date 2026-12-11 evening. `dev` = fc9ed239 (session id-log delete, D-0982, D-0983), pushed to the fork.
 - Waiting to merge: task/growth-limits (0a693258) and task/typed-value (d8059bce). Both reviewed and headless-green; the full browser run on the check branch task/merge-check is in progress.

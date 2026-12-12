@@ -13,7 +13,7 @@ from __future__ import annotations
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
-# consumes: app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
+# consumes: app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -30,6 +30,7 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
+from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, render_name
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.table_keys import tier2_steps, tier3_steps
@@ -515,10 +516,10 @@ def plot_report_lines(p_id: str, label: str, caption: str, fig_id: str, plot_ext
 
     A failed plot has no picture in the bundle, so a figure link would be a broken one (VIZ-STANDARD-1)."""
     if failure is None:
-        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(p_id)}.{plot_ext}){{#{fig_id} width=95%}}", ""]
+        return [f"### {_qp(label)}", "", f"![{caption}](_render/{_quote(render_name(p_id))}.{plot_ext}){{#{fig_id} width=95%}}", ""]
     reason = " ".join(str(failure).split())
     return [f"### {_qp(label)}", "", f"> **This plot was not drawn.** {_qp(reason)}  ",
-            f"> The same text is in {_qc(f'plots/{p_id}_ERROR.txt')} of its dataset folder.", ""]
+            f"> The same text is in {_qc(f'plots/{plot_file(p_id)}_ERROR.txt')} of its dataset folder.", ""]
 
 
 def _embed_png_provenance(
@@ -1137,9 +1138,8 @@ def define_export_server(input, output, session, *,
         now = datetime.datetime.now()
         ts = now.strftime("%Y%m%d_%H%M%S")
         raw_name = safe_input(input, "export_user_name", "user").strip() or "user"
-        # Sanitize: replace spaces/special chars with underscore, lowercase
-        import re
-        safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", raw_name)[:40]
+        # The label as a name: letters kept (the Nordic ones too, D-1279), any other character `_`, NFC (D-1283)
+        safe_name = bundle_label(raw_name)
         preset = safe_input(input, "export_preset", _FIELD_DEFAULTS["export_preset"])
         plot_fmt = safe_input(input, "export_plot_format", _FIELD_DEFAULTS["export_plot_format"])
         report_fmt = safe_input(input, "export_report_format", _FIELD_DEFAULTS["export_report_format"])
@@ -1334,14 +1334,16 @@ def define_export_server(input, output, session, *,
             return
 
         # Dataset → plots mapping (used for folder structure + README + report)
-        import re as _re
-        def _safe_ds_name(ds_key: str) -> str:
-            return _re.sub(r"[^A-Za-z0-9_-]", "_", ds_key)
-
         ds_to_plots: dict[str, list[str]] = {}
         for p_id, spec in all_plots:
             ds_key = spec.get("target_dataset") or "__anchor__"
             ds_to_plots.setdefault(ds_key, []).append(p_id)
+
+        # ONE folder name for each table key, decided once for the whole export: letters are kept, and two tables never share a folder (TABLE-FOLDER-COLLISION-GUARD, D-1286)
+        _folder_of = folder_names([*ds_to_plots, "__tier1_anchor__", *_unread_tables])
+
+        def _safe_ds_name(ds_key: str) -> str:
+            return _folder_of.get(ds_key) or folder_names([ds_key])[ds_key]
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -1523,7 +1525,7 @@ def define_export_server(input, output, session, *,
                                  "component": w.component, "location": w.location} for w in _found]
 
                         # Save user-chosen format → zip under {dataset}/plots/
-                        plot_path = tmpdir_path / f"{p_id}.{plot_fmt}"
+                        plot_path = tmpdir_path / f"{render_name(p_id)}.{plot_fmt}"
                         fig.save(str(plot_path), verbose=False,
                                  format=plot_fmt, dpi=dpi,
                                  width=plot_width, height=plot_height)
@@ -1537,12 +1539,12 @@ def define_export_server(input, output, session, *,
                         elif plot_fmt == "svg":
                             raw = _embed_svg_provenance(raw, prov, p_id, _ds_key, on_problem=_no_keys)
                         plot_bytes[p_id] = raw
-                        zf.writestr(f"{bundle_dir}/{_safe_ds}/plots/{p_id}.{plot_fmt}", raw)
+                        zf.writestr(f"{bundle_dir}/{_safe_ds}/plots/{plot_file(p_id)}.{plot_fmt}", raw)
 
                         # When SVG plots + PDF report: also render PNG for Quarto
                         # (LuaLaTeX cannot embed SVGs without rsvg-convert)
                         if qmd_plot_fmt != plot_fmt:
-                            qmd_path = tmpdir_path / f"{p_id}.{qmd_plot_fmt}"
+                            qmd_path = tmpdir_path / f"{render_name(p_id)}.{qmd_plot_fmt}"
                             fig.save(str(qmd_path), verbose=False,
                                      format=qmd_plot_fmt, dpi=dpi,
                                      width=plot_width, height=plot_height)
@@ -1561,7 +1563,7 @@ def define_export_server(input, output, session, *,
                         drawn_records[p_id] = failed_plot_record(cfg.raw_config, spec, e)
                         _lost(f"the plot '{p_id}'", e)
                         zf.writestr(
-                            f"{bundle_dir}/{_safe_ds}/plots/{p_id}_ERROR.txt",
+                            f"{bundle_dir}/{_safe_ds}/plots/{plot_file(p_id)}_ERROR.txt",
                             failed_plot_stub(e),
                         )
 
@@ -1662,15 +1664,15 @@ def define_export_server(input, output, session, *,
                                     lf_t3 = _read_plot_table(_t3_pid)
                                 else:
                                     lf_t3 = tier1_anchor()
-                                tsv_path = tmpdir_path / f"{safe_ds}_T3_{_t3_pid}.tsv"
+                                tsv_path = tmpdir_path / f"{safe_ds}_T3_{render_name(_t3_pid)}.tsv"
                                 lf_t3.collect().write_csv(str(tsv_path), separator="\t")
                                 with open(tsv_path, "rb") as f:
-                                    zf.writestr(f"{bundle_dir}/{safe_ds}/T3_data_{_t3_pid}.tsv", f.read())
+                                    zf.writestr(f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}.tsv", f.read())
                                 _t3_written.add((ds_key, _t3_pid))
                             except Exception as e:
                                 _lost(f"the audited data of the plot '{_t3_pid}'", e)
                                 zf.writestr(
-                                    f"{bundle_dir}/{safe_ds}/T3_data_{_t3_pid}_ERROR.txt",
+                                    f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}_ERROR.txt",
                                     f"T3 data export failed:\n{e}"
                                 )
 
@@ -1679,14 +1681,8 @@ def define_export_server(input, output, session, *,
                 # written at such a table here (HOME writes audit steps only at a plot's table), exploration is never exported (D-0327).
                 # PROVISIONAL (not decided, D-0457 reading to be confirmed): which tables these are is `tables_no_plot_reads`.
                 unread_rows: dict[str, dict] = {}          # table -> {"folder", "rows", "columns", "error"} for README and report
-                _folders_used = {_safe_ds_name(_k) for _k in exported_datasets}
                 for ds_key in _unread_tables:
-                    safe_ds = _safe_ds_name(ds_key)
-                    _n = 2
-                    while safe_ds in _folders_used:       # two table ids that give one folder name stay two folders
-                        safe_ds = f"{_safe_ds_name(ds_key)}_{_n}"
-                        _n += 1
-                    _folders_used.add(safe_ds)
+                    safe_ds = _safe_ds_name(ds_key)       # its own folder: `folder_names` gave two tables with one folder name two folders
                     try:
                         lf_t1 = orchestrator.materialize_tier1(
                             data_analysis_recipe_id=data_analysis_recipe_id,
@@ -2245,7 +2241,7 @@ def define_export_server(input, output, session, *,
                 for p_id, spec in _group_plots:
                     label = plot_report_name(spec, p_id)
                     ds_note = spec.get("target_dataset") or "—"
-                    fig_id = f"fig-{_re.sub(r'[^A-Za-z0-9]', '-', p_id)}"
+                    fig_id = figure_id(p_id)
                     caption = f"{_qp(label)} — dataset: {_qc(ds_note)}"
                     qmd_lines += plot_report_lines(p_id, label, caption, fig_id, plot_ext, failed_plots.get(p_id))
 
@@ -2290,7 +2286,7 @@ def define_export_server(input, output, session, *,
                 for _plot in plot_list:
                     if (_data_key, _plot) in _t3_written:
                         _t3_label = "Data of the plot after the audit steps (T3)" if _plot in audited_plots else "Data of the plot (T3)"
-                        qmd_lines.append(f"[{_t3_label} of {_qp(_plot)}]({_data_folder}/T3_data_{_quote(_plot)}.tsv)  ")
+                        qmd_lines.append(f"[{_t3_label} of {_qp(_plot)}]({_data_folder}/T3_data_{_quote(plot_file(_plot))}.tsv)  ")
                         qmd_lines.append(f"*{_qp(t3_file_sentence(_data_folder, _plot, _plot in audited_plots, _plot in recipe_t3_plots))}*  ")
                 qmd_lines.append("")
 
@@ -2445,7 +2441,7 @@ def define_export_server(input, output, session, *,
                 render_tmp = report_tmp_path / "_render"
                 render_tmp.mkdir()
                 for p_id, raw in qmd_plot_bytes.items():
-                    (render_tmp / f"{p_id}.{qmd_plot_fmt}").write_bytes(raw)
+                    (render_tmp / f"{render_name(p_id)}.{qmd_plot_fmt}").write_bytes(raw)
                 try:
                     result = _sp.run(
                         render_command(str(qmd_tmp), out_ext, os.environ),
@@ -2493,10 +2489,10 @@ def define_export_server(input, output, session, *,
             # Dataset → plots mapping block for README
             mapping_block = ["Dataset → Plots", "-" * 20]
             for ds_key, safe_ds, plot_list in mapping_rows:
-                mapping_block.append(f"  {ds_key}/")
+                mapping_block.append(f"  {safe_ds}/" if safe_ds == ds_key else f"  {safe_ds}/   (the table '{ds_key}'; another table has the same name on a system that ignores capitals)")
                 tier_files = ["T1_data.tsv"] \
                     + (["T2_data.tsv"] if ds_key in exported_t2 else []) \
-                    + ([f"T3_data_{_p}.tsv" for _p in plot_list if _p in t3_table_plots])
+                    + ([f"T3_data_{plot_file(_p)}.tsv" for _p in plot_list if _p in t3_table_plots])
                 mapping_block.append(f"    data : {', '.join(tier_files)}")
                 mapping_block.append(f"    plots: {', '.join(plot_list)}")
                 for _p in plot_list:
@@ -2755,9 +2751,9 @@ def define_export_server(input, output, session, *,
 
     def _export_bundle_filename() -> str:
         """Generate timestamped zip filename for the export bundle."""
-        import datetime, re
+        import datetime
         now = datetime.datetime.now()
         ts = now.strftime("%Y%m%d_%H%M%S")
         raw_name = safe_input(input, "export_user_name", "user").strip() or "user"
-        safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", raw_name)[:40]
-        return f"{ts}_{safe_name}_results.zip"
+        # a name with letters: Shiny sends it as `filename*=utf-8''<percent-encoded>` (RFC 5987, shiny/session/_session.py), so the browser saves it with its letters
+        return f"{ts}_{bundle_label(raw_name)}_results.zip"

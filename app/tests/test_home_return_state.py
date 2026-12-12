@@ -37,7 +37,7 @@ def _body_of(source: str, marker: str) -> str:
 @pytest.mark.parametrize("output_id", home_return.RETURN_OUTPUTS)
 def test_every_output_the_page_forgets_reads_the_counter_of_returns(output_id):
     source = _sources()
-    marker = f'output(id=f"{output_id}{{p_id}}")' if output_id.endswith("_") else f"def {output_id}("
+    marker = f'output(id=f"{output_id}{{_bid(p_id)}}")' if output_id.endswith("_") else f"def {output_id}("
     assert marker in source, f"no handler defines {output_id}: remove it from RETURN_OUTPUTS or write it"
     body = _body_of(source, marker)
     assert "_home_visits.get()" in body or "home_visits()" in body, f"{output_id} is forgotten by the page when HOME is left and does not read the counter of returns: it would stay empty"

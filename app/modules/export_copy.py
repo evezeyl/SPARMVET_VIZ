@@ -1,6 +1,6 @@
 # @deps
 # provides: function:write_export_copy, function:export_copy_notice, constant:EXPORTS_KEY
-# consumes: app/modules/app_root.py (FOLDERS: the folder `exports`), libs/utils/src/utils/durable_io.py
+# consumes: app/modules/app_root.py (FOLDERS: the folder `exports`), libs/utils/src/utils/durable_io.py, libs/utils/src/utils/portable_names.py (nfc, is_portable_char)
 # consumed_by: app/handlers/export_handlers.py, app/handlers/session_handlers.py, app/tests/test_export_copy.py
 # doc: .claude/knowledge/decision_ledger.md (D-1095, D-1100)
 # @end_deps
@@ -19,15 +19,14 @@ Pure: no Shiny. If deleted: exports reach only the browser.
 from __future__ import annotations
 
 import os
-import re
 import secrets
 from pathlib import Path
 from typing import Optional, Tuple
 
+from utils import portable_names
 from utils.durable_io import fsync_dir, fsync_file
 
 EXPORTS_KEY = "exports"                  # the key in `app_root.FOLDERS`
-_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 
 def _free_name(folder: Path, name: str) -> str:
@@ -42,7 +41,8 @@ def _free_name(folder: Path, name: str) -> str:
 
 def write_export_copy(folder: Path, name: str, data: bytes) -> Tuple[Optional[Path], Optional[str]]:
     """Write `data` as `name` in `folder` (made when missing). Returns (the path written, None), or (None, one plain sentence) when it cannot be written. Never raises."""
-    safe = _UNSAFE.sub("_", Path(str(name)).name).strip(".") or "export"
+    # letters stay (the Nordic ones too, D-1279); any other character but the dot becomes `_`; the name is written in NFC (D-1283)
+    safe = "".join(c if (portable_names.is_portable_char(c) or c == ".") else "_" for c in portable_names.nfc(Path(str(name)).name)).strip(".") or "export"
     temporary = None
     try:
         folder = Path(folder)

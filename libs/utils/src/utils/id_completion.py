@@ -99,9 +99,9 @@ def candidate_tables(raw: dict) -> List[Tuple[str, str, dict]]:
 
 
 def default_marker(table: str, spec: Optional[dict] = None) -> str:
-    """The conventional name of the marker of a table: `<table>_not_in_original_data` (the table's id, then the suffix of the specification). For the metadata
+    """The conventional name of the marker of a table: `<table>_not_in_original_data` (the table's id with a hyphen written as an underscore, then the suffix of the specification). For the metadata
     table the id is `metadata_schema`."""
-    return f"{table}_{_completion_spec(spec)['marker_suffix']}"
+    return f"{table.replace('-', '_')}_{_completion_spec(spec)['marker_suffix']}"        # a hyphen is not in a column name's pattern: the example the refusal gives must pass itself
 
 
 def added_line_words(spec: Optional[dict] = None) -> str:
@@ -149,7 +149,7 @@ def block_problems(table: str, kind: str, schema: dict, spec: dict, path: str) -
     if MARKER in block:
         if not isinstance(marker, str) or not re.fullmatch(cspec["marker_pattern"], marker):
             out.append(("E06", f"{place}.{MARKER}", f"the marker {marker!r} is not a column name",
-                        f"write a name of letters, digits and underscores that starts with a letter, for example {default_marker(table, spec)}"))
+                        f"write a name of letters (the Nordic ones too), digits and underscores that starts with a letter, for example {default_marker(table, spec)}"))
         elif marker in (schema.get("input_fields") or {}):
             out.append(("E06", f"{place}.{MARKER}", f"the marker {marker!r} is already a field of the table {table!r}",
                         "write another name: the marker is a new column that the completion adds"))
