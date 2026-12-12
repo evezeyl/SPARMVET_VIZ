@@ -21,7 +21,7 @@
 | 3 The index; 8b S3 built | section 11, 9 |
 | 4 The audit link and the state table | sections 7, 8, 5.3, 9 |
 | 5 The session folder (D-1034) | section 2.2 |
-| 5b App root, layout, what moves, writes outside `user_data` | section 2.1; the survey of writes outside `user_data` is dropped: it is a history of S2 (the survey file keeps it) |
+| 5b App root, layout, what moves (incl. `blueprint_drafts/`, `session_intake/`), writes outside `user_data` | section 2.1 (the `blueprint_drafts/` row is there); the writes outside `user_data` are summarised in section 17 (the survey file `WHERE_THE_APP_WRITES.md` has the file:line detail) |
 | 5c Template copy | section 4 |
 | 5d Retention and growth, D-1172, D-1173 | section 11 |
 | 5e Label and reopening | section 9 |
@@ -31,9 +31,9 @@
 | 6 What stays unchanged | section 1 point 8 |
 | 7 Migration: none | section 3.2 |
 | 8 The slices table | section 16 |
-| 9 What S1 built (retry, damaged record, set-aside steps in memory, review points, refuse or adopt, keep-both history) | sections 3.3, 7, 9, 10.2; "adopt" question answered by D-0742 |
+| 9 What S1 built: retry; damaged record; unwritable register keeps the view (l.245); Add not refused when disk differs (l.247); first sync sets nothing aside, no-register session identified by hashes (l.248); set-aside steps in memory; review points; refuse or adopt; keep-both history | sections 3.3, 7, 9, 10.2 (all stated); "adopt" answered by D-0742 |
 | 9b S2 built | section 2.1 |
-| 9c S4 built (source, events, found on disk) | sections 3.1, 5.3 |
+| 9c S4 built: source and `recorded_at`; events restore/export/data_kept; `found_on_disk` and its notice; the small choice to write it also into the earlier session (not done) | section 3.1 (all stated, including `found_on_disk` with built state after W5 not checked) |
 | 9d Import of a stored session (D-0743) | section 10.2 |
 | 9e S5 built (replaced in part by W4a) | sections 2.2, 5.3, 8, 11; the store is dropped (replaced by D-1034) |
 | 9f S6 (replaced by W2) | dropped: replaced by section 4 |
@@ -44,9 +44,9 @@
 | 9j S7 built (rules of ids; second round D-1017 to D-1021; open points) | section 6; open points in O6 |
 | 9k W1 | section 13, 8 |
 | 9l W2 | section 4 |
-| 9m W7 | section 4.1 |
-| 9n W4a | sections 2.2, 2.3, 10, 11 |
-| 9o W4b | section 5.4 |
-| 9p W6 | section 5.5 |
+| 9m W7 (day = latest mtime; template_kept key; click acts on the notice as drawn; on screen) | section 4.1 (the on-screen wording belongs to HOME, section 18) |
+| 9n W4a (module, register, intake, run, delete, zip, growth; Restore of a session that holds no copy of its data, l.419) | sections 2.2, 2.3, 10, 11, 8 (the no-copy Restore row is there) |
+| 9o W4b (question, Replace it, first run, register fields, `original_path` and BP-S15a, no-copy Restore) | sections 5.4, 3.1, 8 |
+| 9p W6 (setting, file, read only from the session, handoff all or none, followed session, register, export wording, not watched, `data_lookup` refused) | section 5.5 |
 | 9q W5 | section 5.1 |
-| 9r 2026-12-05/06 changes | sections 4.1, 5.2, 9, 10.4 |
+| 9r 2026-12-05/06 changes (list on choice, identity, notice first, old session kept, bundle session, name saved; tables waiting for a template with no example-data file) | sections 4.1, 5.2, 9, 10.4 |

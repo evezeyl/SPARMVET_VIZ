@@ -1,11 +1,19 @@
-# Checklist: `.claude/design/spaces/HOME.md` (session lines)
+# Checklist: `.claude/design/spaces/HOME.md`
 
-**Complete: yes for the lines found** (6, 41, 57 to 62, 77, 99, 108, 113, 119 of my reading). HOME's own screen stays with HOME.
+**Complete: yes.** Method: `grep -n -i "session|register|restore|sandbox|zip"` (13 hits). The page is the HOME user space design and stays.
 
-| Element | Where it went |
-|---|---|
-| Line 6, 41: the Session Management panel exists | not about session content: HOME's screen (Sessions section 18) |
-| Line 57 to 60: sessions saved and restored | Sessions sections 7, 8 |
-| Line 61: "a session holds recipe and data references... warning on restore, kept only for the same recipe with another data batch" | STALE and conflicting: replaced by D-0711, D-0712 and D-1034 (a session holds its own copies; a Restore on other data is refused). See Open for Eve O1 for the D-0317 question. |
-| Line 62: "restore applies the last T3 ghost" | section 8 |
-| Lines 77, 99, 108, 113, 119: the session panel in the left sidebar and its gating | HOME's document |
+| Line | Element | Disposition |
+|---|---|---|
+| 6 | status: "sessions" built | section 16 |
+| 9 | where the detail is (reading guide) | not about sessions |
+| 41 | Audit mode switched on only by the "sandbox" flag; "requires export, Compare and sessions" | not about session content: HOME's gating (section 18). The flag fatal rule D-0018 stays in the flags document |
+| 49 | audit steps registered in a copy of the recipe | audit document; for the session's copy, section 4 |
+| 57 | heading "Export, import, sessions" | structure |
+| 60 | import: invalid recipe blocks | not about sessions |
+| 61 | "the session holds the recipe and data references ... a warning on restore, kept only for the same recipe with another data batch"; "restoring recomputes" | STALE and conflicting: replaced by D-0716, D-0711, D-0712 (refused, not warned) and D-1034 (a session holds its own copies, not references). The rest of the line (other recipe refused D-0317, older file refused D-0312, the log) is in sections 3.2, 8, 12 |
+| 62 | hashes per node; the data hash | not about sessions (keys document) |
+| 77 | table row: Session = save, restore, import, export, delete: built | section 16 |
+| 85 | HOME adds steps to a copy | audit document |
+| 99 | gating: audit mode needs sandbox flag plus export, comparison and sessions | HOME flags |
+| 108, 113 | code module map: `session_handlers.py`, `session_manager.py` | section 15 |
+| 119, 120 | built list and rebuild note | not about sessions |

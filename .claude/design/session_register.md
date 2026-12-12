@@ -43,9 +43,10 @@ The app writes everything it writes in the user's place inside one folder, `SPAR
 | `tables/` | stored Parquet tables | rebuilt by key when missing (ADR-089) |
 | `audit_tables/`, `audit_trial/` | tables of the audit copy; trial folders | derived by key; trial is scratch |
 | `logs/id_logs/`, `logs/audit_logs/` | one id log and one audit log per session | section 12 (D-0748, D-0894) |
-| `imports/` | bundles imported before 2026-12-06 | still read; new bundle imports write none (D-1053) |
+| `blueprint_drafts/` | the user's unsaved BLUEPRINT drafts (only with ghost save on) | still made at start (`app_root.py`); BLUEPRINT's own document owns what goes in it |
+| `imports/` | bundles imported before 2026-12-06 | new bundle imports write none (D-1053); whether old imports remain is not verified |
 | `blueprint/sessions/` | BLUEPRINT sessions | section 14 (D-1144) |
-| `recipes/` | the user's own recipes | decided, designed elsewhere (section 17) |
+| `recipes/` | the user's own recipes | decided, designed elsewhere (section 17); made and empty |
 | `session_intake/` | copies of a view that has no session yet | scratch (section 2.3) |
 | `exports/` | exports | inside the user data folder (D-1100) |
 
@@ -64,12 +65,16 @@ The `cache` location key and the `raw_data` key are removed (D-0731, D-1102). A 
 
 Rules for the copies:
 
-- A copy is made at upload, hashed once, and not checked at every read. A Restore checks the copies once (D-0744, D-1036 point 5).
-- The register names a copy by a path **relative to the session folder** (`copy_path`). A moved folder, or one unpacked from a zip on another machine, is the same session (D-1036 point 2, PROVISIONAL because D-1036 is an agent line, see Open for Eve).
+- A copy is made at upload, hashed once, and not checked at every read. A Restore checks the copies once (D-0744; D-1036 point 5 repeats it).
+- The register names a copy by a path **relative to the session folder** (`copy_path`). A moved folder, or one unpacked from a zip on another machine, is the same session (D-1036 point 2; PROVISIONAL, D-1036 is an agent line, see Open for Eve).
 - The copy name is the first 12 hex characters of the content hash, so paths stay under the Windows limit. The full hash is in the register. Two different files that start alike get a longer name (D-1115).
-- The same file used by two sessions is kept once in each. There is no shared store, no reference count and no index of copies. A file read by two tables of one session is copied once (D-1034, D-1036 point 3).
+- The same file used by two sessions is kept once in each. There is no shared store, no reference count and no index of copies. A file read by two tables of one session is copied once (D-1036 point 3; PROVISIONAL, agent line).
 - The user's own files are never replaced or deleted, and no permission is changed (D-0720, D-0729, D-0744 in part).
-- A copy deleted or changed outside the app makes Restore refuse plainly, naming the file and its date (D-0744, D-0724).
+- A copy deleted or changed outside the app makes Restore refuse plainly, naming the file and its date (D-0744, D-0724). A view that reads a copy deleted by hand gets a plain error where the table is read, and the copy is never replaced by another file (D-0968, D-0764).
+- An upload is read at once only by the browser page that made it (the per-session mapping lives in that page). A reload or another tab loads nothing by itself (D-1057); the data comes back by restoring or continuing its session. An upload made in a page that is closed before its session was made (the register could not be written) is lost (current limits).
+- When the user folder cannot be written, the view still runs a flat copy of the template from a folder of the process, but no session is saved and the copy is kept nowhere (D-0581). A session cannot be saved then and the app says so.
+- With ghost save off (the `qa` setup) nothing is saved at all: no session file at Add or at removal of a step (current limits).
+- Two browser tabs on one recipe and one set of data share one audit folder (`audit_tables`); the trial folders are one per page. Not decided; one tab per recipe is the advice (current limits, `audit_trial.py:8-12`).
 
 ### 2.3 The intake folder (PROVISIONAL, no decision names it)
 
@@ -99,9 +104,11 @@ The register is JSON, format number **10** (D-1024). Field names and the form of
 | `versions` | app, polars, plotnine versions and the git commit | D-0956, D-0961 |
 | `events[]` | append only | below |
 
-`source` of a file is `uploaded`, `example`, `pipeline`, `bundle` or recipe path in older registers. `date` is the file's modification day as found. `who` is "not recorded" until initials are typed once per session, "typed in the app, not checked" (D-0677, D-0727).
+`source` of a file is `uploaded`, `example`, `pipeline`, `bundle` or recipe path in older registers. `date` is the file's modification day as found. Every file record carries `original_path`: for an example or pipeline file, the path of the file from the project root when it lies inside it, else its full path (BP-S15a, D-1148, D-1156, D-1225; for example `testing/data/x.tsv`, no leading `./`); for a file found at a place, the path read; none for an upload (the browser gives only the name). A session made before BP-S15a recorded the old form `./testing/data/x.tsv`; it stays as it is (nothing rewrites a register; a session is found by the hashes of its files, never by a path), so the field has one meaning in old and new records. `who` is "not recorded" until initials are typed once per session, "typed in the app, not checked" (D-0677, D-0727).
 
-**Events.** created, audit_started, metadata_update, steps_reapplied, restore (restored or refused, with a plain detail), export, data_kept, imported, bundle_imported, template_kept (PROVISIONAL which events). The recipe-change event is gone (W2).
+**Events.** created, audit_started, metadata_update, steps_reapplied, restore (restored or refused, with a plain detail), export (bundle name and hashes, written after the checks and before the bundle is handed over), data_kept, imported, bundle_imported, template_kept, found_on_disk (PROVISIONAL which events). The recipe-change event is gone (W2). A record that cannot be written is told in a notice and never stops a Restore or an export (S4).
+
+**found_on_disk (S4).** When a NEW register is made, the files now at the recipe's place are compared with the earlier registers of the same recipe (the open one first, then the one used last). A file that differs and was not written by an upload is told once, by file name and date first and the short hash after, and the event `found_on_disk` goes into the NEW register, naming the earlier one. The earlier session is not touched (M722, M727; its `revision` and audits stay). The same data opened again says nothing. Only the first earlier session that differs is named. Built state after W5 is not checked: a recipe holds no data path since W5, so the file at "the recipe's place" no longer exists for a template read from a session; current limits still lists the row.
 
 **Not in the register:** exploration filters (D-0327), a trial and a staged step (D-0302), the mode and the shown item, parquet paths.
 
@@ -120,6 +127,9 @@ An older file is refused as a whole, listed with a Delete button, and never conv
 
 - A stale write is retried up to three times; two processes writing in the same instant are not covered (PROVISIONAL).
 - A damaged register of the open session raises and is told. It is never rewritten from nothing, and it is listed as unreadable in the panel.
+- A register that cannot be written keeps the view on its session while data and recipe stay the same; the steps are not taken away because of a disk error. A session with no register (the user folder cannot be written) is identified by the recipe and the main data hash (S1).
+- Add is not refused when the files on disk differ at the moment of Add (S1): the save goes to the session the view is on, and the sync, which runs at every change of the state, moves the view when the disk differs. A file replaced by hand while the screen shows the old tables is a new session at once; the screen keeps the old tables until F5 (the existing notice).
+- The first sync of a page sets no steps aside (nothing to leave) (S1).
 - A folder whose recorded id is not its folder name (copied or renamed by hand) is refused like an unreadable session and listed with Delete. Hand-touched folders are documented, not adopted (D-0742, D-0729).
 
 ## 4. The session's copy of its template
@@ -142,7 +152,7 @@ When the template flattened now has another content hash than the session's copy
 | Keep my copy | the session continues on its own copy; the register gets the event `template_kept`; the notice stays away until the template changes again | D-0954 |
 | Start a new session on the new template | asks first (names the old session and its audit steps); the old session is KEPT unchanged; the template is run as it is now in a new session with no steps; no data is carried over; the user chooses data | D-1028 (delete part replaced), D-1061, D-1057, D-1058 |
 
-A template that no longer passes its gate or cannot be read says so and offers only "Keep my copy". The app does not watch the file; the check runs when a template is chosen, after a return from another recipe, and when HOME is drawn again. Template versioning (`info.version` in the identity) is decided but after the demo and not built (D-1029).
+"Keep my copy" is recorded as ONE event; the notice is hidden while the key of the latest `template_kept` equals the template's content hash now, and a second edit brings it back (an edit back to earlier content too, unless that is the content kept last). Choosing it twice adds no second event. The click acts on the notice as drawn: if the template changed again since, nothing is recorded and the user is told, so a choice is never recorded against a template the user has not seen (PROVISIONAL). The "day" in the notice is the latest modification time of the files the template is made of (the file and every file it includes), as `YYYY-MM-DD` in local time; nothing in the app records when it saw the change (PROVISIONAL). A template that no longer passes its gate or cannot be read says so and offers only "Keep my copy" (recorded against a key made of its problem text and its file bytes). The app does not watch the file; the check runs when a template is chosen, after a return from another recipe, and when HOME is drawn again. Template versioning (`info.version` in the identity) is decided but after the demo and not built (D-1029).
 
 ## 5. Data in a session
 
@@ -152,22 +162,23 @@ A recipe names no data file (D-0967). `source.type` stays and gives the format (
 
 ### 5.2 Choosing a template loads nothing (D-1057, D-1058)
 
-Choosing a template never opens a session and loads no data. The sessions of the template are listed, each with "Continue this session", and one button "Start a new session with data I choose". HOME never reopens a session by itself (D-0950; D-0735 and D-0723 are overtaken). See section 9.
+Choosing a template never opens a session and loads no data. The sessions of the template are listed, each with "Continue this session", and one button "Start a new session with data I choose". HOME never reopens a session by itself (D-0950; D-0735 and D-0723 are overtaken). See section 9. A template with no example-data file (the cgMLST pair template `cgmlst_hamming`) shows its tables waiting for their files until the user uploads or chooses data (D-0764; D-1057).
 
 ### 5.3 Uploads (Data Import)
 
 - An accepted Apply copies every file into the intake folder (all or none), then into the session folder. The user's own file and the recipe's data file are never written (D-0720, D-0746).
 - The check is the ingestion's own read of the whole file; the format comes from `source.type`; tables that read one file are told by content (D-0969, D-1000).
 - Upload of other main data is a new session on the original recipe, with a dialog before Apply (S8; the dialog words are PROVISIONAL and no decision names a dialog). A metadata-only Apply is an update of the same session (section 6).
+- After the copies are kept, the panel drops what the app kept for every table that now reads a copy (its stored anchor and cached table) and raises a refresh trigger, so that HOME reads the copy and its sync records the upload in the session (`stored`, `copy_path`, the uploaded name, event `data_kept`). The stored tables are keyed on content (ADR-089), so the same bytes give the same key wherever they are read from.
 - A refused file shows its own reasons and writes nothing. HOME's rules on top of the shared file check are in HOME's document.
 
 ### 5.4 Example data (W4b)
 
-A template may have an example-data file `<template id>.data.yaml`: `recipe_id` and per table a file path with an optional comment (D-1022). Its paths start at the recipe's own folder, may go up with `..`, be absolute or start with `~` (D-1148, D-1225). In HOME a template is read only from the session. Before the first run on the example data HOME asks "Replace it or continue" (D-0967, D-1022): "Continue" copies each listed file into the session (`source: example`, the listed path recorded); a listed file that is missing is named and nothing is imported for its table (D-0764). A listed path is recorded per table (D-1056); the built state shows the metadata's path for files shared by tables (current limits; task REGISTER-OWN-LISTED-PATH). The question is asked when the user starts a new session (D-1058). A pipeline deployment and a bundle import are not offered example data.
+A template may have an example-data file `<template id>.data.yaml`: `recipe_id` and per table a file path with an optional comment (D-1022). Its paths start at the recipe's own folder, may go up with `..`, be absolute or start with `~` (D-1148, D-1225). In HOME a template is read only from the session. Before the first run on the example data HOME asks "Replace it or continue" (D-0967, D-1022): "Continue" copies each listed file into the session (`source: example`, the listed path recorded); a listed file that is missing is named and nothing is imported for its table (D-0764). A listed path is recorded per table (D-1056, DECIDED option b); the recorded path is `original_path` (section 3.1). The built state shows the metadata's path for a table that reads the metadata's file (a build gap, task REGISTER-OWN-LISTED-PATH, after the demo). After "Replace it", or after a partial upload, the example data is not offered again for the tables still without a file while the template stays chosen; another template chosen clears that (PROVISIONAL). The question is not asked while sessions of the template are listed (D-1058); a session found that read its files at their place (made before W4b) is not followed: "Continue" copies the same bytes in and the session records them as its own. A new page never reads a session's copies by itself. The question is asked when the user starts a new session (D-1058). A pipeline deployment and a bundle import are not offered example data.
 
 ### 5.5 Pipeline data (W6)
 
-A pipeline writes one file of the same form as an example-data file, and the deployment names it in the setting `pipeline_data`. The variable `SPARMVET_PIPELINE_DATA` overrides it for one run (D-0974, D-0976, D-1007). In such a deployment HOME reads every recipe only from the session (D-0968) and asks no question (D-1049). When HOME shows the recipe the file is for and the view holds no file of it, the listed files are copied into the session, **all or none**. If the file is not there, names another recipe, a listed file is missing, or a table has no file in it, nothing is imported and the theater says why. The export names such a table "delivered by the pipeline". The lookup by table name (`data_lookup`) is removed (D-0968). The base folder of a pipeline file's relative paths is the project root for the demo (D-1048); see Open for Eve.
+A pipeline writes one file of the same form as an example-data file, and the deployment names it in the setting `pipeline_data`. The variable `SPARMVET_PIPELINE_DATA` overrides it for one run (D-0974, D-0976, D-1007). In such a deployment HOME reads every recipe only from the session (D-0968). It asks no question (the builder's reading of D-0974, "without user interaction", PROVISIONAL). When HOME shows the recipe the file is for and the view holds no file of it, the listed files are copied into the session, **all or none** (D-1049). A session already made on exactly these files is followed and not duplicated; the file is read when HOME opens the recipe and is not watched, so a pipeline that writes it later needs a reload of the page. The setting together with `data_lookup` is refused at start (PROVISIONAL). If the file is not there, names another recipe, a listed file is missing, or a table has no file in it, nothing is imported and the theater says why. The export names such a table "delivered by the pipeline". The lookup by table name (`data_lookup`) is removed (D-0968). The base folder of a pipeline file's relative paths is the project root for the demo (D-1048); see Open for Eve.
 
 ### 5.6 Bundle data
 
@@ -200,12 +211,13 @@ Restore reads the register and its newest save. The user always presses Restore 
 
 | Case | Result | Source |
 |---|---|---|
-| A session of another recipe | refused | D-0317 (first half) |
-| A session made on other main data (the hash the register recorded, recomputed from its recorded per-file hashes, against the data now on disk) | refused; the message names each table that differs, file name and date first, short hash after | D-0711, D-0712 (built in S1) |
+| A session of another recipe | refused | D-0317 |
+| A session made on other main data (a warning that lets the user go on is not kept: D-0716; the hash the register recorded, recomputed from its recorded per-file hashes, against the data now on disk) | refused; the message names each table that differs, file name and date first, short hash after | D-0711, D-0712 (built in S1) |
 | The newest save made with another app, polars or plotnine version, or no versions recorded | refused; the user deletes the session | D-0956, D-0961, D-0962, D-0963, D-1026 (built in W1) |
 | The session's copy is gone, changed outside the app, not carried by a zip, or the newest save was not made on it | refused | D-0960, D-1032, D-0980 |
 | A data copy gone or changed outside the app | refused, naming the uploaded file and its date | D-0744 |
 | A save with another main data hash or none | refused | D-0711 (S1 review) |
+| A session that holds no copy of its data (made before W4b, or seeded by a test) | refused with "its data could not be compared with the data now loaded"; nothing applied. "Made on other data" is told only for tables read at their usual place (a deployment with no sessions per table) | built W4b/W4a; state after W5 not checked |
 | A different metadata file | allowed with a notice; steps applied again | D-0713, D-0715 |
 | A session whose template is not in this deployment (imported) | decided: Restore runs on the session's own copy and says the template is not in this deployment; built state not checked | D-1252 (refines D-1053, D-0954); task RESTORE-IMPORTED-OWN-COPY |
 
@@ -227,7 +239,7 @@ The zip IS the session folder (D-0981, D-1023, D-1034). It carries the register,
 
 ### 10.2 The import of a zip
 
-The import checks, before anything is written, that every copy the register names is in the zip with its recorded content. A register that names a copy outside the folder is refused. The version refusal of section 8 applies. Limits: the zip size and the unpacked size (500 MB and 2 GB as decided, D-0971 to D-0973); the export warns when a limit is near (D-1004). A zip with the same recipe and main data as a stored session is refused with a plain line naming the stored session: use it, or delete it and import again (D-0743, replaces D-0281 in part). A zip of the same key but other data asks replace, keep both or cancel. The event `imported` is written; an imported session restores with no upload (W4a).
+The import checks, before anything is written, that every copy the register names is in the zip with its recorded content. A register that names a copy outside the folder is refused. The version refusal of section 8 applies. Limits: the zip size and the unpacked size (500 MB and 2 GB as decided, D-0971 to D-0973); the export warns, and never blocks, when the zip it made is over 500 MB (D-1004). A zip with the same recipe and main data as a stored session is refused with a plain line naming the stored session: use it, or delete it and import again (D-0743, replaces D-0281 in part). A zip of the same key but other data asks replace, keep both or cancel. The event `imported` is written; an imported session restores with no upload (W4a).
 
 ### 10.3 The export bundle and the session
 
@@ -239,10 +251,10 @@ An imported reproducibility bundle becomes its OWN session of the template it wa
 
 ## 11. Deletion, retention, growth, the index
 
-- **Deletion.** Deleting a session deletes its folder: register, saves, copy of the template and data copies. It also deletes its audit log and its id log. Exports made before keep their own copy (D-0683, D-0982, D-1034). The confirmation names how many data files and their size, and says the template file itself is not touched (D-1036 point 6, PROVISIONAL words). No other session loses a file. A view that read a deleted copy reads the recipe's own data again, with a notice. When the deleted session is the one the view is on, its steps are cleared with it and one notice says so.
-- **Growth warning.** One level only (D-1015, D-1172). The app warns when the app folder passes **10 GB** or there are more than **20 sessions**. Both limits are set in the deployment file block `session_growth:` (`folder_limit_gb`, `sessions_limit`; names PROVISIONAL); a wrong value or an unknown key stops the app at start. The folder is measured as it is on disk, duplicates included (D-1036 point 7). It warns only: nothing is blocked or deleted (D-0722, D-0994, D-0997, D-1172). A sentence "N sessions not used for 6 months use Y" shows above 100 MB and never raises the warning. It is built in the session panel; the line at start and in the Export panel is not built.
+- **Deletion.** Deleting a session deletes its folder: register, saves, copy of the template and data copies. It also deletes its audit log and its id log. Exports made before keep their own copy (D-0683, D-0982, D-1034). The confirmation names how many data files and their size, and says the template file itself is not touched (D-1036 point 6; PROVISIONAL, agent line). No other session loses a file. A view that read a deleted copy has no file for that table: the table waits and is named, with a notice (D-0968, D-0764); the recipe's own data is not read in its place. The delete asks for a confirmation (D-0378). When the deleted session is the one the view is on, its steps are cleared with it and one notice says so.
+- **Growth warning.** One level only (D-1015, D-1172). The app warns when the app folder passes **10 GB** or there are more than **20 sessions**. Both limits are set in the deployment file block `session_growth:` (`folder_limit_gb`, `sessions_limit`; names PROVISIONAL); a wrong value or an unknown key stops the app at start. The folder is measured as it is on disk, duplicates included (D-1036 point 7; PROVISIONAL, agent line). It warns only: nothing is blocked or deleted (D-0722, D-0994, D-0997, D-1172). A sentence "N sessions not used for 6 months use Y" shows above 100 MB and never raises the warning. It is built in the session panel; the line at start and in the Export panel is not built.
 - **No tag on an earlier session whose data was changed by hand** (D-0825, D-0826, D-1173). The user's own hand-made changes are the user's responsibility.
-- **The index.** `sessions/index.json` maps a recipe and main data hash to the session id and holds a summary per session. It is never the truth: the registers are. A missing, corrupt or other-format index is rebuilt from the registers; an entry is reused only when its revision matches (D-0949).
+- **The index.** `sessions/index.json` holds a summary per session (revision, recipe id, main data hash, label, last used, metadata version, size) for the cards and the growth warning. It is never the truth: the registers are, and the lookup of a session by recipe and data reads the registers, not the index (D-0949). A missing, corrupt, not-a-mapping or other-format index is rebuilt from the registers; an entry is reused only when its revision matches the register's (built in S3). An index that cannot be written gives one plain line and the in-memory answer is still right.
 - **The maintenance panel** (a sortable list, multi-select delete) is later (S11, D-0944).
 
 ## 12. The id log and the audit log per session
@@ -257,7 +269,7 @@ The app records its version (read from `pyproject.toml`), the polars and plotnin
 
 ## 14. BLUEPRINT sessions
 
-BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, delete (D-1025, D-1142). Its sessions live in `SPARMVET-VIZ_APP/blueprint/sessions/<id>/`, separate from HOME's recipe folder. The app refuses to start when the BLUEPRINT folder is inside HOME's recipe folder (D-1144; built, BP-S12c). BLUEPRINT's own code writes them. A session zip import goes to a new session with SHA-256 checks. Each change is written on commit. A measured cost of about 210 ms per write is in the round-2 design; the choice of writing on commit and not per keystroke is the design's reading, see Open for Eve. The edit journal, undo and text-edit details belong to the BLUEPRINT document. Development of BLUEPRINT is deferred (D-0896, D-1104).
+BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, delete (D-1025, D-1142). Its sessions live in `SPARMVET-VIZ_APP/blueprint/sessions/<id>/`, separate from HOME's recipe folder. The app refuses to start when the BLUEPRINT folder is inside HOME's recipe folder (D-1144; built, BP-S12c). BLUEPRINT's own code writes them. A session zip import goes to a new session with SHA-256 checks. D-1144 (DECIDED) says each change can be written at once and that the cost is to be evaluated. The round-2 design measured about 210 ms per write and proposes writing when a field is committed, not on every key; that choice is the design's own reading (marked MINE there), see Open for Eve, Q-C. The edit journal, undo and text-edit details belong to the BLUEPRINT document. Development of BLUEPRINT is deferred (D-0896, D-1104).
 
 ## 15. Who writes what
 
@@ -303,11 +315,13 @@ A reader never builds a session folder path itself: it asks `SessionManager.fold
 | W8 | version refusal at import and reopen | built |
 | (D-1053) | bundle as a session | built 2026-12-06 |
 
-Not built, stated by the sources: the audit folder with a warning file inside the session (D-0340, D-0423); the data growth lines at start and in Export; template versioning (D-1029); the export writing `<id>_audit.data.yaml` (D-1051, after the demo; it belongs to the export document); the maintenance panel; the per-table listed path of shared files (D-1056, task REGISTER-OWN-LISTED-PATH). D-1252 is decided and its build state was not checked.
+Not built, stated by the sources: the audit folder with a warning file inside the session (D-0340, D-0423); the data growth lines at start and in Export; template versioning (D-1029); the export writing `<id>_audit.data.yaml` (D-1051, after the demo; it belongs to the export document); the maintenance panel; the per-table listed path of tables that read the metadata's file (D-1056 decided; build gap, task REGISTER-OWN-LISTED-PATH, after the demo). D-1252 is decided and its build state was not checked.
 
 ## 17. Other things the app writes in its folder
 
 Kept here until a deployment document exists. Recipes written by the app (a bundle import before 2026-12-06, a recipe upload, BLUEPRINT edits and "new recipe", later the audit recipe) go into `recipes/` inside the app folder. The deployment's recipe folder is only read. The app reads recipes from two places (common and the user's own, marked); on a clash the user's own wins and is marked (register decision 13, relayed 2026-11-28; designed in task OWN-RECIPES-TWO-PLACES, not here). The unused `cache` key was removed (D-0731).
+
+Facts listed in the S2 survey, not designed here: writes outside the user data folder exist (Data Import before W4a, the recipe upload, BLUEPRINT edits and its "new recipe" at a path relative to the working directory, the agent sessions under the project root, the Gallery index). They are open for the study of the deployment document and the BLUEPRINT document; the survey is `WHERE_THE_APP_WRITES.md` in the S2 records (git history). The folders a user's directory held before 2026-11-28 (`anchors/`, `_sessions/`, `audit_anchors/`, `_id_logs/`, `_imports/`, `_blueprint_drafts/`) are not read, moved or deleted (no migration).
 
 ## 18. What HOME shows (pointer)
 
@@ -315,34 +329,23 @@ HOME's screen is in the HOME document and in `home_audit_what_is_true_now.md`: t
 
 ## Open for Eve
 
-Each item lists both sides. I did not choose.
+Three questions are still open. Each lists the options. I did not choose.
 
-**O1. Restore on other data: D-0317 (second half) or D-0711, D-0712.**
-- D-0317 (2026-11-20, `decision_ledger.md`): a warning that lets the user continue stays only for the same recipe with another data batch.
-- D-0711 and D-0712 (2026-11-28): a Restore uses the data that were used; steps are never carried to other data. D-0711 names only D-0701, not D-0317.
-- Built (S1): refuse. I wrote "refused". Please confirm that D-0317's second half is replaced.
+**Q-A. The nine points an agent added to D-1034 (D-1036).** D-1036 is taken by the agent, status PROVISIONAL. Only points that an Eve line backs are stated here as decided: point 5 (no check at every read, D-0744), point 8 (format number, D-1024) and the deletion of the folder (D-1034). The others are tagged PROVISIONAL in the text: 1) the paths in the register are relative to the session folder, so a copied or unzipped session still works; 2) one file read by two tables is copied once; 3) the growth warning counts every copy, duplicates included; 4) the delete question names how many data files and their size (D-0378 only asks for a confirmation; the words "Delete this session? It cannot be undone." are a suggestion there). Do you confirm them? Options: a) confirm all; b) confirm, and change the delete words; c) change a point (say which). The ledger relation text of D-1036 says point 5 conflicts with D-0744; point 5 repeats D-0744, so the note is wrong and needs a correction.
 
-**O2. D-1036 is an agent line, not taken by Eve.** Its nine points are used above as PROVISIONAL: relative paths in the register, a hash once and no check at read, one copy per session, the delete confirmation words, the growth counting duplicates. The relation text on point 5 says it conflicts with D-0744, but the text of point 5 agrees with D-0744. D-1059 is PROVISIONAL too. Please read D-1036 and confirm or change it.
+**Q-B. The `audit/` folder inside the session folder.** D-0340 and D-0423 (decided, not built) put an `audit/` folder with a "do not edit" text file inside the session folder, holding the audit recipe and its record (the contract 12d still says "decided, not built"). Built today: the saves are in `audits/` inside the session folder and the audit tables are in `audit_tables/` and `audit_trial/` in the app folder (D-1034 keeps the Parquet tables outside the session). Options: a) the saves in `audits/` are enough; drop the extra folder and text file (the export holds the audit recipe and its hash); b) build `audit/` as decided; c) keep both.
 
-**O3. Base folder for a pipeline data file's relative paths.**
-- D-1048: the project root, for the demo, and a Galaxy study later.
-- D-1148 and D-1225: the base for the example-data file is the recipe's own folder.
-- The pipeline file's base is not settled after the study; waiting.
+**Q-C. BLUEPRINT writes a change when a field is committed (about 0.2 s), not on every key.** Only when BLUEPRINT comes back (D-0896, D-1104). D-1144 says each change can be written at once and the cost is to be evaluated. Options: a) on commit; b) on every key; c) on commit, plus a timed save. The undo scope is open too (BLUEPRINT document).
 
-**O4. The audit folder inside the session.**
-- D-0340 and D-0423 (2026-11-20, 2026-11-21): the audit recipe and its audit record live in an `audit/` folder inside the session folder, with a warning text file. `ui_implementation_contract.md` 12d still says "decided, not built".
-- Built: the audit tables are in `audit_tables/` and `audit_trial/` in the app folder, and the saves are in `audits/` inside the session folder. D-1034 keeps the Parquet tables outside the session.
-- Please say which wins, or that D-0340 and D-0423 are replaced.
+### Settled, so not open (what settles each)
 
-**O5. BLUEPRINT writes on commit.** D-1144 asked for an evaluation of writing every change at once. The round-2 design measured about 210 ms and chose to write on commit, not per keystroke. That reading is not confirmed by Eve. The undo scope is open (BLUEPRINT document). The cost of S12 is measured and the choice is the builder's.
-
-**O6. Metadata update: open points of S7.**
-- A register made before D-1018 for a recipe whose data table reads the metadata file (the demo) is found as another session. It is not converted and not refused by a format number. Delete it, or raise the format number.
-- With strict declared types, a step can fail only through a recipe step on the new values (a cast). Then every step whose table needs it is set aside. Data Import does not run the recipe's steps on an upload.
-
-**O7. The delete confirmation words.** `session_workspace.md` question 10 (words about "the only copy of a template or file") is open.
-
-**O8. Per-table listed path.** D-1056 records the path listed for each table. Built, the record for tables that share a file shows the metadata's path (current limits). Decide whether this is accepted until the task REGISTER-OWN-LISTED-PATH.
+| Earlier question | Settled by |
+|---|---|
+| Restore on other data: warn and go on, or refuse (D-0317 second half) | D-0716 (that option is not kept), with D-0711 and D-0712: refused. The mark on D-0317 is owed. |
+| Base folder of the pipeline data file's relative paths | D-1048 (the project root, for the demo; the Galaxy study later) and D-1225 (no change needed for the pipeline data file now). D-1148 and D-1225 give the base of the example-data file, a different file. Waits for the study. |
+| A register made before D-1018 for the demo recipe; a step that cannot run on new values | Registers older than W4a are refused and deleted (D-1024, D-0962). A step that cannot run is set aside by design (D-0715, D-0763). |
+| The delete confirmation words, "the only copy" of a template or file | The question was about the shared store, replaced in full by D-1034. What is left (the words) is in Q-A. |
+| Per-table listed path of shared files | D-1056 decided option b. The built state differs: a build gap, task REGISTER-OWN-LISTED-PATH, after the demo (section 16). |
 
 ## Sources consolidated
 
