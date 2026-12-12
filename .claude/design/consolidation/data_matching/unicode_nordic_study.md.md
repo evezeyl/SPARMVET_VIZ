@@ -19,4 +19,5 @@
 | 26 | Standard-library codecs suffice | data_matching.md section 6 |
 | 27-28 | Caveat: real Excel bytes not tested | data_matching.md section 6 and section 9 |
 | 29-38 | Five proposed rows for `current_limits.md` (Mac Roman, cp1252 against Latin-1, characters lost at the source, byte 81, NFD against NFC) | data_matching.md section 6 (named, not applied on `dev`); `current_limits.md` stays its own page |
+| 15 and 43 | Source inconsistency: the findings table (line 15) says Mac Roman `æøå` read as Windows-1252 gives `¾¿Œ`; test case 4 (line 43) writes `¾¿å`. The bytes BE BF 8C give `¾¿Œ`, so the table is right | data_matching.md section 6 follows the table (`¾¿Œ`); the test case line is wrong in the source |
 | 39-49 | Nine test cases of NORWEGIAN-CHARS-TEST-1 (conversion part) | data_matching.md section 6 (summarised); the tests wait for TL9 |

@@ -189,7 +189,7 @@ What the conversions do to symbols (UNICODE-NORDIC-STUDY, run 2026-12-10, `dev` 
 | Windows-1252 | "Windows-1252 or Latin-1" | `æøå ÆØÅ éüß µ°±`, dashes, curly quotes, no-break space survive; Greek letters and any combining mark have no form in it and are already lost at the source (`?`) |
 | Latin-1 | same text as Windows-1252 | the two differ only at bytes 80 to 9F (32 bytes); a file with none is the same in both; Latin-1 has no dashes or curly quotes |
 | Windows-1252 with byte 81, 8D, 8F, 90 or 9D | refused | undefined in Windows-1252; strict decode stops with line and byte; the user names Latin-1 |
-| Mac Roman | read as Windows-1252 | silently wrong (`æøå` becomes `¾¿Å`), because every byte is valid; the detector cannot see it (D-1199) |
+| Mac Roman | read as Windows-1252 | silently wrong (`æøå` becomes `¾¿Œ`), because every byte is valid; the detector cannot see it (D-1199) |
 | `.xlsx`, `.xls` | not text | all symbols incl. NFD and Greek survive through openpyxl and calamine (`fastexcel`); `xlrd` is not installed and not needed |
 | Excel save formats | reasoned only: "CSV" and "Text (tab delimited)" are Windows-1252 (Mac: Mac Roman); "CSV UTF-8" is UTF-8 with a mark; "Unicode Text" is UTF-16 LE with a mark | not tested with real Excel bytes (96 97 91 92 93 94) |
 
