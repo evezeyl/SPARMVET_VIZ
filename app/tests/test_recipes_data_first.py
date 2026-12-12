@@ -212,7 +212,7 @@ def test_every_shipped_recipe_passes_the_recipe_check(path):
 
 @pytest.mark.parametrize("path", [p for p in SHIPPED if has_example_data(p)], ids=lambda p: p.stem)      # no example data, no data to check (D-1022)
 def test_every_shipped_pipeline_recipe_passes_the_data_check(path):
-    check = quiet(check_data_analysis_recipe_data, path, None)
+    check = quiet(check_data_analysis_recipe_data, path)
     assert check.problems == [] and check.ids_error is None
 
 
