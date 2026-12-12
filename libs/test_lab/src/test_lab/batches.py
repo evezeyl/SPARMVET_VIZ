@@ -864,7 +864,9 @@ class Choices:
         files = tuple((t.name, "new" if t.name not in digests else ("same" if digests[t.name] == t.sha256 else "changed")) for t in self._combined.types)
         note = None
         if data["id_column"] != self._combined.id_column:
-            note = f"The record used the id column `{data['id_column']}`, these files use `{self._combined.id_column}`."
+            note = (f"The record used the id column `{data['id_column']}`, these files use `{self._combined.id_column}`. "
+                    f"No earlier choice is applied: choose by hand.")
+            entries = [ReuseEntry(e.id, e.kept, False, "the record used another id column") for e in entries]
         return ReusePlan(tuple(entries), files, note)
 
     def reuse(self, plan: ReusePlan) -> tuple[str, ...]:

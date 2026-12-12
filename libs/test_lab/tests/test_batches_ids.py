@@ -443,8 +443,10 @@ def test_an_id_that_is_no_longer_repeated_and_another_id_column_are_told(tmp_pat
     ch = Choices(combined_of(tmp_path / "second", {"amr.tsv": amr(("S1", "a", "r1"))}))
     plan = ch.reuse_plan(record)
     assert plan.applies == 0 and all(e.reason == "the id is not a repeated id in these files" for e in plan.entries)
-    other = Choices(combined_of(tmp_path / "third", {"amr.tsv": tsv(("isolate", "gene", "batch"), ("S1", "a", "r1"))}, id_column="isolate"))
-    assert "id column" in other.reuse_plan(record).note
+    other = Choices(combined_of(tmp_path / "third", {"amr.tsv": REP.replace("sample_id", "isolate")}, id_column="isolate"))      # the same ids and rows, another id column
+    plan = other.reuse_plan(record)
+    assert "id column" in plan.note and plan.applies == 0
+    assert other.reuse(plan) == () and other.choices == {}
 
 
 # ---- order E, end to end with the existing cleaning tool ----------------------------------------------------------------------------
