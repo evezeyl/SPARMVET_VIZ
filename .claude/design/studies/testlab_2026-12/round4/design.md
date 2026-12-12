@@ -97,7 +97,7 @@ app/src/server.py   builds TestLabSettings (the recipes this app offers, the fla
 3. HOME's files import nothing of `test_lab` or `app.testlab`; the composition root (`server.py`) may import `app.testlab`.
 4. With the flag off, neither `test_lab` nor `app.testlab` is in `sys.modules` after a start (ADR-071, positive inclusion).
 
-Today's exceptions, removed by TL10: `test_lab_handlers.py:29` imports `app.modules.error_notice` (moves to utils in BLUEPRINT S7); `server.py:28` imports `app.modules.test_lab_studio`.
+Today's exception, removed by TL10: `server.py:28` imports `app.modules.test_lab_studio`.
 
 ### 2.4 One way for each thing (PROVISIONAL)
 

@@ -24,9 +24,6 @@ These flags are always meaningful regardless of any other flag.
 |---|---|---|
 | `export_enabled` | `true` | Export accordion panel: bundle zip (all plots; no scope choice, D-0292). Gates the full panel. (`demo-vetinst`/`web-demo`: `false`) |
 
-> **REMOVED (LEGACY-AUDIT-FLAG-1, Phase 34, 2026-05-22):** `audit_report_enabled` flag has been deleted from all app features files, `AppFeaturesValidator`, and `Bootloader`. The T3 audit trail is auto-included in `report.qmd` with no flag gating. Templates that still declare this key should remove it.
-> **Tombstone expires:** Phase 36 (delete this block after two phases)
-
 No dependencies. Safe to enable in any app features.
 
 ---
@@ -85,9 +82,6 @@ metadata_ingestion_enabled: true/false   ← SEMI-INDEPENDENT (see below)
 ### Group D — Developer Features
 
 `test_lab_enabled` is the gate for the **Test Lab** (renamed from "Dev Studio" in Phase 25-A).
-
-> **REMOVED (issue evezeyl/SPARMVET_VIZ#29, 2026-11-07):** the flags `developer_mode_enabled` and `wrangle_studio_enabled` are retired. They duplicated `blueprint_enabled` (the Blueprint Architect tab, panels and state) or were read by nothing. The loader refuses them with a message that names the replacement.
-> **Tombstone expires:** Phase 38 (delete this block after two phases)
 
 ```
 test_lab_enabled: true/false         ← GATE for Test Lab
