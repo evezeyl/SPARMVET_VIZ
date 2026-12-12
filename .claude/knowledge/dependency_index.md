@@ -115,6 +115,27 @@
 - **consumed_by:** `app/tests/test_blueprint_export_service.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (6.2)`, `.claude/knowledge/decision_ledger.md (D-1142`, `D-1148`, `D-1134`, `D-1022)`
 
+## `app/blueprint/helper_adapters.py`
+- **Role:** `info`
+- **provides:** `class:CliAdapter`, `class:ApiAdapter`, `class:Availability`, `class:AskFailed`, `constant:CLI_FLAGS`, `function:read_answer`
+- **consumes:** `app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA`, `parse_proposal`, `Proposal`, `ProposalRefused)`, `app/blueprint/helper_request.py (HelperRequest)`
+- **consumed_by:** `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1146)`
+
+## `app/blueprint/helper_proposal.py`
+- **Role:** `info`
+- **provides:** `constant:PROPOSAL_SCHEMA`, `class:Proposal`, `class:ProposedEdit`, `class:DataRequest`, `class:ProposalRefused`, `class:Reviewed`, `class:NotApplicable`, `function:parse_proposal`, `function:review`, `function:apply_reviewed`
+- **consumes:** `libs/utils/src/utils/recipe_edit.py (SetValue`, `AddKey`, `RemoveKey`, `InsertItem`, `RemoveItem`, `MoveItem`, `Compound`, `Change`, `EditRefused`, `SharedFragment)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession.change`, `DraftSession.commit)`
+- **consumed_by:** `app/blueprint/helper_request.py`, `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1139)`
+
+## `app/blueprint/helper_request.py`
+- **Role:** `info`
+- **provides:** `class:HelperRequest`, `class:Turn`, `class:DataOffer`, `class:DataConsent`, `class:DataNotSent`, `class:HelperUnavailable`, `function:build_request`, `function:offer_data`, `function:app_instructions_text`, `function:recipe_files_text`, `constant:APP_INSTRUCTIONS_FILE`
+- **consumes:** `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble)`, `app/shared/catalogues.py (checker_catalogs)`, `app/shared/build.py (read_plain`, `schemas_of)`, `app/blueprint/check_service.py (CheckService.build_check)`, `app/blueprint/draft_reader.py (DraftTableReader)`, `app/blueprint/helper_proposal.py (DataRequest)`, `libs/utils/src/utils/recipe_edit.py (include_places`, `EditRefused)`
+- **consumed_by:** `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.1`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1153)`
+
 ## `app/blueprint/preview_service.py`
 - **Role:** `info`
 - **provides:** `class:PreviewService`, `class:Place`, `class:Preview`, `class:PreviewFailed`, `class:StepRows`, `class:Drawn`, `constant:HEAD_ROWS`
