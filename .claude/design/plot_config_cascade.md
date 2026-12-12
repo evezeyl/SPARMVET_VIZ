@@ -249,6 +249,16 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 
 - VizFactory predicate pushdown (rules line 330): `plot_config["filters"]`
 
+**From `rules_viz_factory.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- 3rd-Party Parity (rules line 69): `themes/core.py`
+- palette_registry injected by app/src/server.py via bootloader.get_pale (rules line 79): `bootloader.get_palettes()`
+- palette_name in self._palette_registry | scale_fill_manual / scale_col (rules line 103): `palette_name`, `self._palette_registry`
+- palette_name in viridis family (viridis, plasma, magma, inferno, civid (rules line 104): `palette_name`
+- palette_name unknown to all three | WARNING with list of valid deploym (rules line 106): `palette_name`
+- L4 | The plot entry (analysis_groups.<grp>.plots.<id>; the entry has n (rules line 119): `analysis_groups.<grp>.plots.<id>`
+- The engine (D-0238, D-0239, D-0240; built) (rules line 134): `registry.py:49`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The five points that stood here were checked (verification `tmpAI/reports/verify_open_items_D.md`, A1 to A5) and are settled, planned, agent-only or parked; no decision of Eve is waiting.
