@@ -102,6 +102,65 @@ Options: (a) on commit; (b) on every key; (c) on commit, plus a timed save.
 Recommendation: decide when BLUEPRINT returns (D-0896, D-1104). Keep (a) on commit as the design's reading until then; it is not decided.
 Your answer:
 
+## Design consolidation: recipe format (asked 2026-12-12)
+
+### 173. `column` or `columns` for one input column (O1, asked 2026-12-12)
+
+The ledger says the input column of a `modif_` or `step_` action is `columns`, a list (D-0034, DEC15). D-0036 (DEC39) gives `modif_filter` the parameter `column`, and the code uses `column` (`libs/transformer/src/transformer/actions/composite.py:46`). The two lines contradict each other. Source: `.claude/design/recipe_format_spec.md` section 21, O1.
+Options: (a) `column` for one column, `columns` for several (as built, the least change); (b) always `columns`; (c) the action's own schema says which.
+Recommendation: (a), because it changes no code. Alternative: (b).
+Your answer:
+
+### 174. `derive_categories`: confirm its removal (O2, asked 2026-12-12)
+
+An agent removed `derive_categories` from the code as dead. A lookup is now done with a `polars_join`. Nothing uses the action, and your decision is not written in the ledger (D-0038 is AGENT, PROVISIONAL). Source: `.claude/design/recipe_format_spec.md` section 21, O2; `libs/utils/src/utils/step_migration.py`.
+Options: (a) confirm the removal; (b) bring back a lookup action.
+Recommendation: (a), a lookup is a `polars_join`. Alternative: (b).
+Your answer:
+
+### 175. The form of the audit recipe an export writes (O4, asked 2026-12-12)
+
+The ledger and the checker accept a second list `audit_steps` with the key `audit_comment` (D-0329, D-0332, D-0354; the checks AU01 to AU04 are built). The built export writes each audit step as a plain step with the reason in `comment` (`audit_places.py:253-265`). The export document marks the two-list form as decided, not built. The plain form runs alone and is tested (`test_audit_recipe_runs_alone`). Source: `.claude/design/recipe_format_spec.md` section 21, O4; `.claude/design/export_specification.md`. Item 165 (one file or two) is the same question for the export.
+Options: (a) build the two-list form; the engine must run `audit_steps`; (b) keep plain steps, and retire the two-list form and AU01 to AU04 by a ledger line that replaces D-0332; (c) both.
+Recommendation: (b). The two-list form is more work and gives the user nothing new. Decide it together with item 165. Alternative: (a).
+Your answer:
+
+### 176. May tier 2 filter rows? (O5, asked 2026-12-12)
+
+The protocol text (ADR-024, April 2026) says tier 2 is not filtering or selection. The rules file for the data engine says tier 2 holds "specific subsetting". No ledger line decides it. The checker only restricts a join to tier 1 (`utils.action_names.TIER1_ONLY`, check ST05). Source: `.claude/design/recipe_format_spec.md` section 21, O5.
+Options: (a) yes, tier 2 may filter; (b) no, and the checker enforces it; (c) advice only: the checker warns, the recipe maker decides.
+Recommendation: (c). A hard rule needs a ledger line first. Alternative: (a) or (b).
+Your answer:
+
+### 177. Recommendations R2, R3, R7 and R10 of the form design (O9, asked 2026-12-12)
+
+Section 2.3 of the recipe format document holds four recommendations that no ledger line decides: R2 (`modif_over`), R3 (conditional parameters), R7 (examine every `step_` action) and R10 (a column dry run). Source: `.claude/design/recipe_format_spec.md` section 21, O9.
+Options: for each, keep it as a later task, or drop it.
+Recommendation: drop R2 and R10 (not built, no need seen); keep R3 as a later task only if a form needs it; show all four as "not decided" in section 2.3. Alternative: keep all four open.
+Your answer:
+
+### 178. Is `NA` a missing value in the shipped test data? (O10, asked 2026-12-12)
+
+Measured on 2026-11-13: 2856 of 176162 cells in 33 test files match one of 14 texts that count as missing. Almost all are `NA` in `metadata_isolation_method` of the VirulenceFinder files. Only the owner of the data knows what `NA` means there. This is not a question of the format. Source: `.claude/design/recipe_format_spec.md` section 21, O10.
+Options: (a) `NA` is a missing value, as the recipe reads it now; (b) `NA` is a text value (the recipe then says so for that column).
+Recommendation: check it with the data owner before results use those files. The format does not need to change.
+Your answer:
+
+### 179. The group id: free text or snake_case? (O11, asked 2026-12-12)
+
+The rules file for the data analysis recipe (section 8) and the code (`_safe_id`, `app/handlers/home_theater.py:131`) say a group id is free text: spaces and emoji are allowed, the internal id is sanitised, and the emoji stays in `ui_label`. The bioscientist rules (3-D) and the appendix yaml say snake_case, no spaces, no emoji. The checker judges only plot ids (P03). No ledger line records the conflict. Source: `.claude/design/recipe_format_spec.md` section 21, O11.
+Options: (a) free text, sanitised (as built): fix the role file and the appendix; (b) snake_case, with a new check for group ids.
+Recommendation: (a), because it is what is built. Alternative: (b).
+Your answer:
+
+### 180. The change of DEC41 on 2026-11-14 (O12, asked 2026-12-12)
+
+The ledger has no line for a change you made on 2026-11-14 to DEC41 ("other Polars methods deferred"). The sources say what happened, but no ledger line holds it. The note in the ledger line D-0036 says DEC41 was replaced by you on 2026-11-14, citing the ADR-100 note and meeting M77, point 4: "start now". The text of DEC41 in the recipe format document rests on that note. Source: `.claude/knowledge/decision_ledger.md` D-0036; ADR-100 (note); `.claude/design/recipe_format_spec.md` section 21, O12.
+Question: what was the change? The sources read it as: the other Polars methods start now and are no longer deferred. Is that right?
+Options: (a) yes, that is the change; (b) it was something else (please say what).
+Recommendation: confirm (a), and then the coordinator writes a ledger line from your answer. The D-0036 mark waits for that line.
+Your answer:
+
 ## Other (records, documents, process)
 
 ### 163. The archive folder `.claude/outdated/` and the rule that git history is the record (asked 2026-12-12)
@@ -114,4 +173,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12: open items 12 (161 to 172; 164 to 169 are the export questions of the design consolidation, 170 to 172 the sessions questions). Items 154, 157, 158, 159 and 160 are answered and in the ledger (D-1250 to D-1256). Ledger total 1260: EVE 1237, AGENT 16, NOT STATED 3, REVIEW SESSION 4 (the same split as the header of the ledger). D-1257 and D-1258 come from the coordinator chat of 2026-12-12, not from an item of this file. D-1259 and D-1260 (the ADR log folded into the design documents; the structure of the design consolidation) come from her chat answer of 2026-12-12, not from an item of this file.
+2026-12-12: open items 20 (161 to 180; 164 to 169 are the export questions of the design consolidation, 170 to 172 the sessions questions, 173 to 180 the recipe format questions). Items 154, 157, 158, 159 and 160 are answered and in the ledger (D-1250 to D-1256). Ledger total 1260: EVE 1237, AGENT 16, NOT STATED 3, REVIEW SESSION 4 (the same split as the header of the ledger). D-1257 and D-1258 come from the coordinator chat of 2026-12-12, not from an item of this file. D-1259 and D-1260 (the ADR log folded into the design documents; the structure of the design consolidation) come from her chat answer of 2026-12-12, not from an item of this file.
