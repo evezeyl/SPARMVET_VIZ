@@ -7,7 +7,7 @@
 | 1-9 | Title, authority, status ("ACTIVE 2026-05-21", companion ADR-084, design spec) | agent rule: stays, with the pointers repointed to TL |
 | 12 | Prohibition 1: no Shiny in `libs/test_lab/` or `libs/id_reconciliation/` | design: copied to TL section 3.3 (rule 1); agent rule: stays (the library name `id_reconciliation` goes with TL10) |
 | 13 | Prohibition 2: a synthetic config is never loaded by `ConfigManager.load()` | design: copied to TL section 2 (the firewall); agent rule: stays; the loader name `AquaSynthesizer` becomes `test_lab.dummy` |
-| 14 | Prohibition 3: no composite-key join logic from TEST_LAB, single key `on: sample_id` | replaced: single key and `sample_id` by D-1163, D-1181 (the scaffold left; no `sample_id` assumed); composite keys stay BLUEPRINT's: TL section 13; agent rule: stays in the form "TEST_LAB writes no join" |
+| 14 | Prohibition 3: no composite-key join logic from TEST_LAB, single key `on: sample_id` | replaced: single key and `sample_id` by D-1163, D-1181 (the scaffold left; no `sample_id` assumed); composite keys stay BLUEPRINT's: TL section 6.8; agent rule: stays in the form "TEST_LAB writes no join" |
 | 15 | Prohibition 4: no `analysis_groups`, plot specs or analysis wrangling from the bootstrapper | design: TL section 12.4 (the scaffold moved to BLUEPRINT); the rule goes with the scaffold |
 | 16 | Prohibition 5: no peer-domain import in `libs/id_reconciliation/` | goes with the library (TL section 12.3) |
 | 17 | Prohibition 6: no T3-style ghost state; only named YAML files persist | design: copied to TL section 2 (stateless, with the records the user holds, D-1179, D-1180); agent rule: stays, reworded |
@@ -26,7 +26,7 @@
 | 122-144 | Section 4, 4a: what the bootstrapper generates | design: TL section 12.4 (moved to BLUEPRINT); BLUEPRINT's document owns the scope |
 | 145-152 | 4b: three known bugs, fix before integration | replaced by D-1163, D-1181, D-1188 (the scaffold left; its four defects are fixed in the move); TL section 20 (Built differs 7) |
 | 153-158 | 4c: id cleaning steps injected into `tier1:` | replaced by D-1175 (ids corrected in copies, not as recipe steps) |
-| 159-177 | Section 5: single-key reconciliation boundary, pairwise | replaced by D-1147, D-1160 (a set of files, one id column per file); composite keys stay BLUEPRINT's; the table of what is out of scope (composite keys, n-way, join strategy, post-join wrangling) goes with the scaffold: TL section 13 |
+| 159-177 | Section 5: single-key reconciliation boundary, pairwise | replaced by D-1147, D-1160 (a set of files, one id column per file); composite keys stay BLUEPRINT's; the table of what is out of scope (composite keys, n-way, join strategy, post-join wrangling) is TL section 6.8 (the scope of one run) |
 | 178-190 | Section 6: Two-Category Law for TEST_LAB; `TestLabStudio` as the coordinator | design: TL section 3.1 and 3.3; `TestLabStudio` and the handler retire with TL10 (TL section 12.4); agent rule: stays in the form of the import rules |
 | 191-211 | Section 7: gate `test_lab_enabled`, flag values by app features | replaced: the flag values by D-1158, D-1185 (TL section 14); the rule that code never checks an app features name: agent rule: stays |
 | 212-263 | Section 8: file layout (`id_reconciliation`, `test_lab`, tests) | replaced by TL section 3.1 |

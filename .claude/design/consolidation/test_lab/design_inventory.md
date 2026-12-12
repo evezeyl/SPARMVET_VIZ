@@ -10,7 +10,7 @@
 | 2 | Hash mode: keyed (D-1194); F14 still says OPEN Q2 | settled by Eve (D-1194) | TL sections 9, 17 point 15 |
 | 3 | How the tool shows the lost display format of an `.xls` | settled by Eve (D-1195: the id columns and the marked columns are items); the inventory's "OPEN Q3" is stale | TL section 5 |
 | 4 | Packaging of `fastexcel` and `utils` | settled by Eve (D-1196, D-1182); built (`libs/test_lab/pyproject.toml:14-15`) | TL sections 3.2, 17 point 16 |
-| 5 | Name-guessed dummy columns | the function is kept (D-1187), the form is the design's PROVISIONAL reading, no later decision | TL section 19 point 1 (Open for Eve) |
+| 5 | Name-guessed dummy columns | the function is kept (D-1187), the form is the design's PROVISIONAL reading, no later decision | TL section 8 and section 19 (agent design, PROVISIONAL) |
 | 6 | Scenario folder or a user-held file for dummy configs | resolved by the design: the user-held `dummy_data.yaml` (ADR-084 point 1: named files the user saves; D-1187), PROVISIONAL; the old rule text names the folder | TL sections 8, 12.2 |
 | 7 | Anonymiser access control: `mapping_access_level` against "no access control" in the same old page | the old page was inconsistent; D-0632 says anonymisation is done before the data enters the app; not built, not decided | TL section 18 point 10 (Planned or waiting) |
 | 8 | Anonymiser, several files: pick the value per id later (D-1212 option c) | scheduled: the screen (TL9) | TL section 18 point 6; task TL-ANON-CONFLICT-PICK |

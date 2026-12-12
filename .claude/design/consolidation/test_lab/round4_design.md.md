@@ -28,7 +28,7 @@
 | 102-116 | 2.4 one way for each thing | where it went: TL section 3.4 |
 | 120-145 | 3.1 layout sketch | where it went: TL section 4.1 (PROVISIONAL, TL-W) |
 | 147-159 | 3.2 the steps | where it went: TL section 4.2 |
-| 161-184 | 3.3 words at the key moments | where it went: TL section 4.3, PROVISIONAL "being read by Eve (TL-W)" |
+| 161-184 | 3.3 words at the key moments | where it went: TL section 4.3; texts 1 to 11 approved by Eve on 2026-12-12 (TL-W parts 1 and 2), the others PROVISIONAL |
 | 188-211 | Section 4 reading files and encodings | data_matching.md section 6 (rules); TL section 5 (the tool: separators incl. comma and semicolon, sheets, the `.xls` items, line numbers) |
 | 215-238 | 5.1 table of what is automatic | data_matching.md section 3.1 |
 | 240-261 | 5.2 items, groups, kinds, suggestions, bulk, order, re-check | data_matching.md section 2 (kinds); TL section 6.1 (suggestions, bulk, order, re-check) |
@@ -36,13 +36,13 @@
 | 278-280 | 5.4 when the copy is written | where it went: TL section 6.3 |
 | 282-295 | 5.5 what is written (copy, `changes.tsv`, `id_changes.tsv`, `decisions.yaml`, `report.txt`, `<recipe id>.data.yaml`) | where it went: TL section 6.4 |
 | 297-303 | 5.6 revert and replay | where it went: TL section 6.5 |
-| 305-311 | 5.7 headers, decimal commas, repeats, Excel, groups across files | where it went: TL section 6.6; data_matching.md section 3.1 |
+| 305-311 | 5.7 headers, decimal commas, repeats, Excel, groups across files | where it went: TL section 6.6 (identical whole rows listed with their lines: 6.6); data_matching.md section 3.1 |
 | 313-327 | 5.8 kinds inside a value | data_matching.md section 3.2 |
 | 329-334 | 5.9 similar spellings | data_matching.md section 3.4; TL section 6.7 |
 | 336-340 | 5.10 id column and join key | data_matching.md section 3.5; TL sections 2 and 4.2 |
 | 342-375 | Section 6 `value_variants`, HOME's warning, HOME and a non-UTF-8 file | data_matching.md sections 2, 2.1, 6; the `RULES_VERSION` line is stale (TL section 20, Built differs 3) |
 | 377-392 | Section 7 usable in HOME | data_matching.md section 7; TL section 7 (the TEST_LAB step) |
-| 396-408 | Section 8 dummy data (three entries, name-guessed columns, the user's choices, errors, written files, checks) | where it went: TL section 8; the form for name-guessed columns: TL section 19 point 1 (Open for Eve) |
+| 396-408 | Section 8 dummy data (three entries, name-guessed columns, the user's choices, errors, written files, checks) | where it went: TL section 8; the form for name-guessed columns: TL section 8 (PROVISIONAL; the seed and the pool are the design's, not D-1159) and TL section 19 |
 | 412-422 | Section 9 anonymise | where it went: TL section 9 |
 | 426-436 | 10.1 retired by D-1175 | where it went: TL section 12.1 |
 | 438-449 | 10.2 replaced inside TEST_LAB | data_matching.md section 8 (matching ones); TL section 12.2 (the rest) |
@@ -52,7 +52,7 @@
 | 481-491 | 11.1 the type suggestion rule | belongs to the BLUEPRINT document; copied in TL section 13 until `spaces/BLUEPRINT.md` holds it (it does not today) |
 | 495-499 | Section 12 gating | where it went: TL section 14 |
 | 503-548 | Section 13 tests that can fail, fixtures, what the tests do not catch | where it went: TL section 15 (the table copied, F-numbers dropped) |
-| 552-580 | Section 14 slices (TL0 to TL-D, BP-S12d) and "before the build" | where it went: TL section 16, with the state of each slice |
-| 584-608 | Section 15 build plan B, points of no return | where it went: TL section 16 (summary of the steps; the full table is in git and the BLUEPRINT plan) |
-| 612-624 | Section 16 questions Q1 to Q4 answered; CONFIRM list; what the design cannot show | where it went: TL section 17 (answers), TL section 19 point 3 (CONFIRM list), TL section 16 (cannot show) |
+| 552-580 | Section 14 slices (TL0 to TL-D, BP-S12d) and "before the build" | where it went: TL section 16 (state of each slice) and 16.1 (tests that can fail, proof that HOME is unchanged, size, model, After of each slice not built; the notes "before the build") |
+| 584-608 | Section 15 build plan B, points of no return | where it went: TL section 16.2 (the 12-step table, what slips in BLUEPRINT, if TL5a is late, the points of no return) |
+| 612-624 | Section 16 questions Q1 to Q4 answered; CONFIRM list; what the design cannot show | where it went: TL section 17 (answers), TL section 19 (the CONFIRM list: agent design, PROVISIONAL, or TL-W), TL section 16 (cannot show) |
 | 628-632 | Section 17 stack batches, moved | where it went: TL section 10 |
