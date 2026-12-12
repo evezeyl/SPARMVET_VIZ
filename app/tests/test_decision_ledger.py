@@ -143,7 +143,15 @@ BASELINE_COMMIT = "77b663f1"
 # Third move (Eve, D-1122, option a, as D-0922, 2026-12-09): the walk starts at the commit that restored D-1088. Commit
 # a104c224 rewrote D-1088 in place instead of recording the confirmation as a new line (now D-1121).
 # History is not rewritten.
-HISTORY_START = "5edbbc6717606e2b46680643dfa7706334c690aa"
+# Fourth move (Eve, practice of D-0922, D-1042 and D-1122, option a each; her decision to be recorded, D-number to be
+# recorded): the walk starts at 6c79b0f3, the commit that holds the corrected lines D-1263, D-1264, D-1265, D-1266 and
+# D-1278. Older commits hold lines with a free text in the status field (DECIDED IN PART, DECIDED with its condition)
+# and the pair 2f3644f9 / 79510022, where one scribe rewrote D-1216 and D-1247 and the next commit restored them.
+# Cause: scribes wrote ledger lines with a free text in the status field, and one rewrote two lines; the coordinator
+# committed the ledger without this test running, because the coordinator cannot run tests. Fix of the process: a worker
+# runs this test before every ledger commit. The "in part" or conditional meaning stays in the decision text of each line.
+# History is not rewritten.
+HISTORY_START = "6c79b0f355bf840f75b8f4dce93e9270e166465c"
 BASELINE_LAST = 142
 LEDGER_REL = ".claude/knowledge/decision_ledger.md"
 STATUS_OF = {"EVE": "DECIDED", "AGENT": "PROVISIONAL", "NOT STATED": "NOT-STATED", "REVIEW SESSION": "RELAYED"}
