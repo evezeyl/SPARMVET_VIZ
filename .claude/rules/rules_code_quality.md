@@ -175,7 +175,7 @@ When Eve is ready to begin pre-deployment review:
 
 Each library is a standalone session: annotate, verify, commit, move on.
 
-The audit script (`scripts/audit_code_quality.py`, not yet written) will:
+The audit script (scripts/audit_code_quality.py (planned, not yet a file), not yet written) will:
 - Flag all `.py` files missing Tier A module docstrings
 - Flag all public functions missing Tier B docstrings
 - Flag all `@register_action` / `@register_plot_component` missing Tier C docstrings
@@ -186,7 +186,7 @@ The audit script (`scripts/audit_code_quality.py`, not yet written) will:
 
 ## 5. Audit Script (Deferred — write before implementation sprint)
 
-The script will be `scripts/audit_code_quality.py` with flags:
+The script will be scripts/audit_code_quality.py (planned, not yet a file) with flags:
 - `--lib <name>` — single library
 - `--tier <A|B|C|D>` — check only one tier
 - `--emoji-only` — fast scan for emoji violations (active now)

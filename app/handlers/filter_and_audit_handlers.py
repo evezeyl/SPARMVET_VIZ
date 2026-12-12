@@ -325,6 +325,7 @@ def define_filter_audit_server(input, output, session, *,
     # outputs mount again; each output that keeps a choice of the user (`fb_col`, `fb_op`) ignores it once for every new count (`_form_is_fresh`).
     _form_reset = reactive.Value(0)
     _form_seen: dict = {}
+    _value_visit_seen: dict = {}   # the count of returns of HOME at the last draw of the value box (D-0993)
 
     def _form_is_fresh(output_name: str) -> bool:
         gen = _form_reset.get()
@@ -470,6 +471,12 @@ def define_filter_audit_server(input, output, session, *,
         _dialog_rows_signal.get()
         _form_reset.get()
         _value_kind_signal.get()   # the dependency: the box is mounted again when its kind changes, not when the operator does
+        # HOME-RETURN-STATE (D-0993): on a return from another user space the box is drawn again and keeps the value the user had typed (not yet added)
+        returned = False
+        if home_visits is not None:
+            visits = home_visits()
+            returned = _value_visit_seen.get("n") not in (None, visits)
+            _value_visit_seen["n"] = visits
         lf, types, disc = _dialog_table_now()
         col = _selected_column(types)
         dtype = types.get(col)
@@ -529,7 +536,11 @@ def define_filter_audit_server(input, output, session, *,
             # widget limits only for the boxes; the sentence below is built from the data (D-0915)
             w_min, w_max, step = number_widget_limits(lf, col)
             if widget == "number":
-                return ui.input_numeric("fb_value", label=None, value=None, min=w_min, max=w_max, step=step)
+                typed = None
+                if returned:
+                    with reactive.isolate():
+                        typed = safe_input(input, "fb_value", None)
+                return ui.input_numeric("fb_value", label=None, value=typed, min=w_min, max=w_max, step=step)
             return ui.div(
                 ui.div(
                     ui.div(ui.tags.small("min", class_="text-muted"),
@@ -543,7 +554,11 @@ def define_filter_audit_server(input, output, session, *,
                 ui.input_radio_buttons("fb_closed", label=None, choices=CLOSED_CHOICES, selected="both"),
                 ui.output_ui("filter_closed_text_ui"),
             )
-        return ui.input_text("fb_value", label=None, placeholder="Value…")
+        typed = ""
+        if returned:
+            with reactive.isolate():
+                typed = safe_input(input, "fb_value", "") or ""
+        return ui.input_text("fb_value", label=None, value=typed, placeholder="Value…")
 
     @output
     @render.ui

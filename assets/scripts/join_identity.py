@@ -110,7 +110,7 @@ def template_record(recipe_id: str, folder: Path) -> dict:
     except BaseException as exc:  # noqa: BLE001 - a template that cannot load is part of the record
         return {"load": gb.error_record(exc)}
     record["joins"] = joins_of(raw)
-    orchestrator = DataOrchestrator(folder, example_base=ROOT)
+    orchestrator = DataOrchestrator(folder)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             hashes = dataset_file_hashes(orchestrator.get_source_files(recipe_id))
@@ -120,7 +120,7 @@ def template_record(recipe_id: str, folder: Path) -> dict:
         record["keys"] = keys_record(keys)
     except BaseException as exc:  # noqa: BLE001
         record["keys"] = gb.error_record(exc)
-    record["rows"] = gb.build_recipe(recipe_id, folder, ROOT, with_plots=True)
+    record["rows"] = gb.build_recipe(recipe_id, folder, with_plots=True)
     return record
 
 

@@ -515,7 +515,7 @@ def test_a_damaged_file_is_an_ingestion_error_with_a_tip_on_every_read_and_a_ref
         assert raised.value.tip
         assert not isinstance(raised.value, pl.exceptions.PolarsError)
     with contextlib.redirect_stdout(io.StringIO()):
-        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", imports_dir=w.imports, with_ids=False, example_base=w.data.parent)
+        check = check_data_analysis_recipe_data(w.recipes / "tiny.yaml", imports_dir=w.imports, with_ids=False)
     mine = [p for p in check.problems if p.table == ds_id]
     # the FILE is refused, never the recipe (rules_data_analysis_recipe_structure.md 11a)
     assert mine and all(p.kind == "wrong_file" and p.file == str({"T": w.t, "W": w.w}[ds_id]) for p in mine), check.problems

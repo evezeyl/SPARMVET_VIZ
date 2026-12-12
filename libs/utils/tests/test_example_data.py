@@ -1,4 +1,4 @@
-"""The example-data file of a template (`utils.example_data`; D-1022, D-0967): its name, its pairing by id, its paths checked as a recipe's development path (PA01, PA02),
+"""The example-data file of a template (`utils.example_data`; D-1022, D-0967): its name, its pairing by id, its paths checked for their shape only (PA01, D-1225),
 and its writer. Every problem is a plain sentence; reading never raises for the content of the file."""
 import pytest
 from pathlib import Path
@@ -40,59 +40,50 @@ def test_paired_by_the_id_it_holds_not_by_its_name(tmp_path):
     assert example.found and not example.entries and "for the template 'other', not 'tpl'" in example.problems[0]
 
 
-def test_a_path_that_leaves_the_project_or_is_absolute_is_refused_for_its_table_only(tmp_path):
+def test_a_url_is_refused_for_its_table_only(tmp_path):
     (tmp_path / "ok.tsv").write_text("id\n", encoding="utf-8")
-    path = _write(tmp_path, "recipe_id: tpl\ntables:\n  a:\n    path: ../secret.tsv\n  b:\n    path: /etc/passwd\n  c:\n    path: https://x.org/a.tsv\n  d:\n    path: ok.tsv\n")
-    example = read_example_data(path, "tpl", ["a", "b", "c", "d"], base=tmp_path)
-    assert [t for t, e in example.entries.items() if not e.usable] == ["a", "b", "c"]
-    assert "outside the project" in example.entries["a"].problem and "absolute" in example.entries["b"].problem and "URL" in example.entries["c"].problem
-    assert example.entries["d"].usable
+    path = _write(tmp_path, "recipe_id: tpl\ntables:\n  c:\n    path: https://x.org/a.tsv\n  d:\n    path: ok.tsv\n")
+    example = read_example_data(path, "tpl", ["c", "d"], base=tmp_path)
+    assert [t for t, e in example.entries.items() if not e.usable] == ["c"]
+    assert "does not download" in example.entries["c"].problem and example.entries["d"].usable
 
 
-def test_paths_start_at_the_folder_of_the_file_and_may_go_up_inside_the_project(tmp_path):
-    """D-1148, D-1156: the base is the folder of the example-data file; `../data/a.tsv` reaches a sibling folder as long as it stays inside the project (here: the folder
-    that holds pyproject.toml); `from_project` is the same file from the project root."""
-    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
-    (tmp_path / "recipes").mkdir()
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
-    path = _write(tmp_path / "recipes", "recipe_id: tpl\ntables:\n  a:\n    path: ../data/a.tsv\n  b:\n    path: ../../outside.tsv\n")
-    example = read_example_data(path, "tpl", ["a", "b"])
-    assert example.entries["a"].usable and example.entries["a"].path.resolve() == (tmp_path / "data" / "a.tsv").resolve()
-    assert example.entries["a"].from_project == "data/a.tsv" and example.entries["a"].text == "../data/a.tsv"
-    assert not example.entries["b"].usable and "outside the project" in example.entries["b"].problem and example.entries["b"].from_project == ""
+def test_a_path_may_go_up_outside_any_project_and_may_be_absolute(tmp_path, monkeypatch):
+    """D-1225: nothing checks where a path leads. `..` out of the folder (with or without a pyproject.toml) and an absolute path are used as written; the origin record is the
+    full path when the file is not inside the folder the app runs from."""
+    (tmp_path / "outside").mkdir()
+    (tmp_path / "outside" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
+    project = tmp_path / "proj"
+    (project / "recipes").mkdir(parents=True)
+    monkeypatch.chdir(project)
+    absolute = (tmp_path / "outside" / "a.tsv").resolve()
+    path = _write(project / "recipes", f"recipe_id: tpl\ntables:\n  up:\n    path: ../../outside/a.tsv\n  abs:\n    path: {absolute}\n")
+    example = read_example_data(path, "tpl", ["up", "abs"])
+    for table in ("up", "abs"):
+        entry = example.entries[table]
+        assert entry.usable and entry.path.resolve() == absolute and entry.from_project == str(absolute), table
 
 
-def test_with_no_pyproject_the_project_is_the_folder_of_the_file_and_a_parent_is_refused(tmp_path):
+def test_a_home_folder_path_is_expanded(tmp_path, monkeypatch):
+    """PROVISIONAL (D-1225, the coordinator's addition): `~` is the user's home folder."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "a.tsv").write_text("id\n1\n", encoding="utf-8")
+    (tmp_path / "x").mkdir()
+    path = _write(tmp_path / "x", "recipe_id: tpl\ntables:\n  a:\n    path: ~/a.tsv\n")
+    example = read_example_data(path, "tpl", ["a"])
+    assert example.entries["a"].usable and example.entries["a"].path.resolve() == (tmp_path / "a.tsv").resolve()
+
+
+def test_paths_start_at_the_folder_of_the_file_and_from_project_is_relative_inside_the_project(tmp_path, monkeypatch):
+    """D-1148: the base is the folder of the example-data file; `from_project` is the same file from the folder the app runs from (the project root)."""
+    monkeypatch.chdir(tmp_path)
     (tmp_path / "recipes").mkdir()
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
     path = _write(tmp_path / "recipes", "recipe_id: tpl\ntables:\n  a:\n    path: ../data/a.tsv\n")
     example = read_example_data(path, "tpl", ["a"])
-    assert not example.entries["a"].usable and "outside the project" in example.entries["a"].problem
-    # a caller that names the project (a staged world, a test) widens it
-    assert read_example_data(path, "tpl", ["a"], project=tmp_path).entries["a"].usable
-
-
-def test_a_link_inside_the_project_that_leaves_it_is_refused(tmp_path):
-    import os
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    (outside / "a.tsv").write_text("id\n", encoding="utf-8")
-    project = tmp_path / "proj"
-    project.mkdir()
-    os.symlink(outside, project / "link")
-    path = _write(project, "recipe_id: tpl\ntables:\n  a:\n    path: link/a.tsv\n")
-    assert "outside the project" in read_example_data(path, "tpl", ["a"], project=project).entries["a"].problem
-
-
-def test_a_containment_root_is_checked_when_given(tmp_path):
-    (tmp_path / "in").mkdir()
-    (tmp_path / "out").mkdir()
-    (tmp_path / "out" / "a.tsv").write_text("id\n", encoding="utf-8")
-    path = _write(tmp_path, "recipe_id: tpl\ntables:\n  a:\n    path: out/a.tsv\n")
-    example = read_example_data(path, "tpl", ["a"], base=tmp_path, roots=[tmp_path / "in"])
-    assert not example.entries["a"].usable and "outside the folders" in example.entries["a"].problem
+    assert example.entries["a"].usable and example.entries["a"].path.resolve() == (tmp_path / "data" / "a.tsv").resolve()
+    assert example.entries["a"].from_project == "data/a.tsv" and example.entries["a"].text == "../data/a.tsv"
 
 
 def test_a_missing_file_a_table_the_template_lacks_and_a_broken_file_are_named(tmp_path):

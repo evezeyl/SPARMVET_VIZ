@@ -14,8 +14,8 @@ Timings are suggestions.
 | Goal | Mechanism | Where |
 |---|---|---|
 | Same data and recipe give the same result | Recipe steps only from a list of registered actions; cache keys | `libs/transformer`; `libs/utils/src/utils/table_keys.py` |
-| Nothing changes silently | Id warnings, recipe checks with permanent codes, the id log | `app/modules/recipe_check.py`; `libs/utils/src/utils/id_log.py` |
-| Adjustments are documented | Adjustment copy of the recipe; each step has a reason | `app/modules/audit_copy.py`; `app/modules/audit_places.py` |
+| Nothing changes silently | Id warnings, recipe checks with permanent codes, the id log | `libs/utils/src/utils/recipe_check.py`; `libs/utils/src/utils/id_log.py` |
+| Adjustments are documented | Adjustment copy of the recipe; each step has a reason | `libs/utils/src/utils/audit_copy.py`; `app/modules/audit_places.py` |
 | The app does not choose for the user | Informs and warns; the user writes the reason and decides | `.claude/rules/ui_implementation_contract.md` section 3 |
 | The original is never changed | Input files are read only; the adjusted copy is a separate file | `.claude/design/home_guardrails.md` |
 | Unfinished work can be resumed | Session register and saves | `.claude/design/session_register.md` |

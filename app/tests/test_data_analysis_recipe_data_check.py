@@ -52,7 +52,7 @@ def validate_data_analysis_recipe_data(path):
 
 def _validate_listed(recipe: Path):
     """The data check of a test recipe whose paths moved into its example-data file, relative to its folder."""
-    return _validate(recipe, example_base=recipe.parent)
+    return _validate(recipe)
 
 
 def _listed(recipe: Path) -> Path:

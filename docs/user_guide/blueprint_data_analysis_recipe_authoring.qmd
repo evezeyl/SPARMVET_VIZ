@@ -446,7 +446,7 @@ goes through the YAML escape hatch panel:
 2. Open the **3. YAML (Raw Source)** panel and add a new entry under `data_schemas:`
    (this panel is editable only under `data_analysis_recipe_edit_enabled` app features files —
    `developer` and `qa`; otherwise it is read-only and you'll need a developer to make the edit)
-3. Set `source: {type: local_tsv}` and list your TSV file in the example-data file of the recipe (`<recipe id>.data.yaml`: `recipe_id` and, under `tables`, the table with its `path` relative to the folder of the recipe; it may go up to a parent folder, for example `../data/a.tsv`, as long as the file stays inside the project)
+3. Set `source: {type: local_tsv}` and list your TSV file in the example-data file of the recipe (`<recipe id>.data.yaml`: `recipe_id` and, under `tables`, the table with its `path` relative to the folder of the recipe; it may go up with `..`, for example `../data/a.tsv`, and may also be an absolute path or start with `~`; nothing checks where the file is, but a web address is refused)
 4. Add `input_fields` matching your TSV column headers exactly
 5. Add any `tier1` cleaning steps needed
 6. Click **Save**

@@ -337,12 +337,14 @@ def test_what_the_script_refuses_is_said_and_nothing_is_written(project, capsys,
     assert written_files(project / "recipes") == []
 
 
-def test_a_data_file_outside_the_project_is_refused(project, tmp_path_factory, capsys):
+def test_a_data_file_outside_the_project_is_listed_by_a_path_that_goes_up(project, tmp_path_factory):
+    """D-1225: nothing checks where the data file is; the example-data file lists it relative to the recipe's folder."""
     outside = tmp_path_factory.mktemp("elsewhere") / "far.tsv"
     outside.write_text("sample_id\ns1\n", encoding="utf-8")
     code = run_script("--data_files", str(outside), "--primary_key_data", "sample_id", "--out_file", "recipes/scaffold.yaml")
-    assert code != 0 and "inside the project" in capsys.readouterr().out
-    assert written_files(project / "recipes") == []
+    assert code == 0
+    listing = (project / "recipes" / "scaffold.data.yaml").read_text(encoding="utf-8")
+    assert "../" in listing and "far.tsv" in listing
 
 
 def test_the_script_does_not_replace_a_recipe_that_exists(project, capsys):

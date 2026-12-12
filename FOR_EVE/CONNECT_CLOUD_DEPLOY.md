@@ -78,12 +78,12 @@ relative to the root. A root-level entrypoint gives both. Do not name the shim
 4. Repository: `evezeyl/SPARMVET_VIZ`. Branch: `dev`. Primary file: `connect_app.py`.
 5. **Advanced settings**
    - Python version: **3.12** (or 3.11; not lower).
-   - Secret variable: `SPARMVET_DEPLOYMENT` = `config/deployment/demo/web-demo.yaml`
+   - Secret variable: `SPARMVET_DEPLOYMENT` = `testing/deployments/web-demo.yaml`
 6. Leave "automatically publish on push" on or off as preferred, then **Publish**.
 
 ### Why `SPARMVET_DEPLOYMENT` must be set
 
-Without it the bootloader falls back to `config/deployment/local/local.yaml`,
+Without it the bootloader falls back to `testing/deployments/local.yaml`,
 which loads the `developer` app features. `web-demo.yaml` loads the `web-demo`
 features: no ingestion, no export, and `blueprint_agent_enabled: false`, so the
 startup `claude -p ok` probe in `bootloader.get_agent_adapter()` never runs.
@@ -95,7 +95,7 @@ Run from a fresh clone of `dev` with the two files above added:
 ```bash
 uv venv -p 3.11 .venv
 uv pip install -p .venv/bin/python -r requirements.txt
-SPARMVET_DEPLOYMENT=config/deployment/demo/web-demo.yaml \
+SPARMVET_DEPLOYMENT=testing/deployments/web-demo.yaml \
   .venv/bin/python -m shiny run connect_app.py --port 8765
 ```
 

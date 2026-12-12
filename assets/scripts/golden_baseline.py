@@ -28,7 +28,6 @@ from pathlib import Path
 import polars as pl
 
 DEFAULT_RECIPES_DIR = "testing/recipes"
-DEFAULT_DATA_BASE = "."      # the folder the paths of the example-data files are relative to: the project root
 SECTION_KEYS = ("t1", "t2", "plots")
 
 
@@ -71,9 +70,9 @@ def plots_of(raw: dict) -> list[tuple[str, str]]:
     return sorted(found)
 
 
-def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots: bool) -> dict:
+def build_recipe(recipe_id: str, recipes_dir: Path, with_plots: bool) -> dict:
     """The record of one recipe: T1 and T2 per collection, and the table of every plot. The data files are those the example-data file of the recipe lists
-    (W5: a recipe names no data file, D-0967, D-1022), relative to `data_base` (the project root for the shipped recipes)."""
+    (W5: a recipe names no data file, D-0967, D-1022), relative to the recipe's own folder (D-1148)."""
     from utils.table_keys import clear_data_analysis_recipe_cache
     from app.modules.orchestrator import DataOrchestrator
     from app.shared.build import tier1_path_for
@@ -89,7 +88,7 @@ def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots:
                 raw = ConfigManager(str(recipes_dir / f"{recipe_id}.yaml")).raw_config
         except BaseException as exc:  # noqa: BLE001 - a recipe that cannot load is part of the baseline
             return {"load": error_record(exc)}
-        orchestrator = DataOrchestrator(recipes_dir, example_base=data_base)
+        orchestrator = DataOrchestrator(recipes_dir)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 keys = orchestrator.compute_data_analysis_recipe_keys(recipe_id)
@@ -130,11 +129,11 @@ def build_recipe(recipe_id: str, recipes_dir: Path, data_base: Path, with_plots:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def build(recipes_dir: Path, data_base: Path, ids: list[str], with_plots: bool) -> dict:
+def build(recipes_dir: Path, ids: list[str], with_plots: bool) -> dict:
     return {
         "polars": pl.__version__,
         "recipes_dir": str(recipes_dir),
-        "recipes": {rid: build_recipe(rid, recipes_dir, data_base, with_plots) for rid in ids},
+        "recipes": {rid: build_recipe(rid, recipes_dir, with_plots) for rid in ids},
     }
 
 
@@ -192,7 +191,6 @@ def main() -> int:
         epilog="Without --check the baseline is written to --out. With --check the tables are rebuilt and compared; the exit code is 1 on any difference.",
     )
     parser.add_argument("--recipes-dir", default=DEFAULT_RECIPES_DIR, help=f"folder of the recipe files (default {DEFAULT_RECIPES_DIR})")
-    parser.add_argument("--data-base", default=DEFAULT_DATA_BASE, help="the folder the paths of the example-data files are relative to (default: the project root)")
     parser.add_argument("--recipe-ids", nargs="*", help="recipe ids (file names without .yaml); default every recipe of the folder")
     parser.add_argument("--no-plots", action="store_true", help="skip the table of each plot (faster)")
     parser.add_argument("--out", help="write the baseline to this JSON file")
@@ -200,9 +198,9 @@ def main() -> int:
     args = parser.parse_args()
     if not args.out and not args.check:
         parser.error("give --out to record a baseline or --check to compare with one")
-    recipes_dir, data_base = Path(args.recipes_dir), Path(args.data_base)
+    recipes_dir = Path(args.recipes_dir)
     ids = args.recipe_ids or recipe_ids(recipes_dir)
-    found = build(recipes_dir, data_base, ids, with_plots=not args.no_plots)
+    found = build(recipes_dir, ids, with_plots=not args.no_plots)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(found, indent=1, sort_keys=True) + "\n", encoding="utf-8")

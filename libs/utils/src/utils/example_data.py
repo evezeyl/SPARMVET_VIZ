@@ -2,7 +2,7 @@
 
 What a HOME user needs: a template is method only; the data a template can be tried on is named in a separate file next to it, `<template id>.data.yaml`, paired with
 the template by the id it holds (`recipe_id`), never by the file name alone (D-0967). It lists, for each table of the template, the data file (a path relative to the
-recipe's own folder, D-1148: the folder of this file; it may go up to a parent folder inside the project, D-1156) and an optional comment that says where the file came from.
+recipe's own folder, D-1148: the folder of this file; it may go up with `..`, may be absolute or start with `~`, D-1225) and an optional comment that says where the file came from.
 A pipeline writes the same kind of file (D-0976, slice W6); its paths stay relative to the project root, the one place D-1148 does not name. Since slice W5 the recipe itself
 names no data file (D-0967): this file is the only place a template's data is named. When a session is made on this example data, every listed file is COPIED into the
 session's own folder and the session reads only its copies (D-0966, D-1034); where there are no sessions (a script, a test of the engine) the engine reads the listed
@@ -16,17 +16,16 @@ The file:
         path: ../data/1_test_data_ST22_dummy/test_data_Summary_20260307_105756.tsv
         comment: optional, where the file came from
 
-The path checks (PA01: no absolute path, no home folder, no URL, and the file it resolves to must lie inside the project, a parent folder `..` being allowed, D-1156;
-PA02 containment when the caller gives roots) apply to every path listed here (D-1022: they moved to this file; a recipe that names a path is refused, S05, slice W5). The
-project is the folder that holds `pyproject.toml` above the file (the same boundary as an `!include`, `utils.config_loader.project_root_of`), else the folder of the file; a
-caller may name one more project (`project`: HOME names the folder the app runs from, which also holds the shipped `testing/data`).
+The path check (PA01, only the shape: not empty, no web address, D-1225) applies to every path listed here (D-1022: it moved to this file; a recipe that names a path is
+refused, S05, slice W5). There is no check that the file stays inside a project or a folder (D-1225). PROVISIONAL (Eve's additions of D-1225): `~` is the user's home folder; a
+web address is refused for its table, the app does not download files.
 
 PROVISIONAL (the builder's, the owner has not seen them): the key `tables`, the per-table keys `path` and `comment`, every sentence below. A listed table the template does
 not have, a path that fails its check, or a file that is not there is named and nothing is imported for that table (D-0764); the rest of the file is used.
 
 # @deps
 # provides: constant:EXAMPLE_DATA_SUFFIX, function:example_data_file_of, function:is_example_data_file, class:ExampleEntry, class:ExampleData, function:read_example_data, function:example_data_text, function:rebased_text
-# consumes: libs/utils/src/utils/recipe_paths.py (shape_problems, project_problems, containment_problems), libs/utils/src/utils/config_loader.py (project_root_of)
+# consumes: libs/utils/src/utils/recipe_paths.py (shape_problems)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py, app/modules/orchestrator.py, app/modules/example_data_use.py, app/modules/pipeline_data.py (W6, the same kind of file), app/modules/data_analysis_recipe_validator.py (find_data_analysis_recipes), app/src/bootloader.py, assets/scripts/move_data_paths.py, assets/scripts/check_recipe_ids.py, assets/scripts/gate_baseline.py (rebased_text)
 # doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (section 9o), .claude/knowledge/decision_ledger.md (D-1022, D-0967, D-0966)
 # @end_deps
@@ -40,8 +39,7 @@ from typing import Iterable, Optional, Union
 
 import yaml
 
-from utils.config_loader import project_root_of
-from utils.recipe_paths import containment_problems, project_problems, shape_problems
+from utils.recipe_paths import shape_problems
 
 EXAMPLE_DATA_SUFFIX = ".data.yaml"      # D-1022: `<template id>.data.yaml`, next to the template
 
@@ -60,8 +58,9 @@ def is_example_data_file(path: Union[str, Path]) -> bool:
 @dataclass(frozen=True)
 class ExampleEntry:
     """One table of an example-data file: the path as written (`text`, relative to the base the file is read with), the file it names (`path`), the optional comment, and why
-    it cannot be used (`problem`, None when it can: the path passes its check and the file is there). `from_project` is the same file as a path relative to the project
-    root (what a record of the origin of a copy holds: it does not depend on the folder of the recipe); empty when the path was refused."""
+    it cannot be used (`problem`, None when it can: the path passes its check and the file is there). `from_project` is the same file as a path relative to the folder the app
+    runs from (the project root) when it lies inside it, else the full path (what a record of the origin of a copy holds: it does not
+    depend on the folder of the recipe); empty when the path was refused."""
     table: str
     text: str
     path: Optional[Path]
@@ -95,18 +94,15 @@ def _plain(value) -> str:
 
 
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Optional[Union[str, Path]] = None,
-                      project: Optional[Union[str, Path]] = None, roots: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file",
+                      what: str = "example-data file",
                       none_offered: str = "no example data is offered") -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
-    does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder the paths are relative to (default: the folder of `file`,
-    that is the recipe's own folder, D-1148; a pipeline's file passes the project root). `project`: a project folder every resolved path may lie inside (PA01, D-1156), besides
-    the project of `file` itself (`project_root_of`: the folder that holds pyproject.toml above it, else its own folder), which is always allowed. `roots`: PA02, the folders the deployment allows (None: no containment asked). Never raises for the content of the file: every problem is a
+    does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder a relative path starts at (default: the folder of `file`,
+    that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225). Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
     base = file.parent if base is None else Path(base)
-    own_project = Path(project_root_of(file))
-    projects = [own_project] if project is None else [Path(project), own_project]
     wanted = list(tables) if tables is not None else None
     if not file.is_file():
         return ExampleData(recipe_id, file, False, unlisted=tuple(wanted or ()))
@@ -144,11 +140,9 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         if shape:
             entries[table] = ExampleEntry(table, text, None, comment, f"its path is refused: {shape[0]}")
             continue
-        inside = project_problems(text, base=base, project=projects) or containment_problems(text, roots, base=base)
-        if inside:
-            entries[table] = ExampleEntry(table, text, None, comment, f"its path is refused: {inside[0]}")
-            continue
-        path = base / text
+        path = Path(os.path.expanduser(text))
+        if not path.is_absolute():
+            path = base / path
         real = os.path.realpath(path)
         here = os.path.realpath(os.getcwd())
         if ".." in Path(text).parts or path.is_absolute():
@@ -159,8 +153,8 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
             elif ".." in Path(text).parts:
                 shorter = os.path.normpath(path)
                 path = Path(shorter) if os.path.realpath(shorter) == real else Path(real)
-        root = next((r for r in map(os.path.realpath, projects) if Path(real) == Path(r) or Path(r) in Path(real).parents), os.path.realpath(projects[0]))
-        from_project = os.path.relpath(real, root)
+        # the record of the origin of a copy: from the folder the app runs from (the project root) when the file lies inside it, else the full path
+        from_project = os.path.relpath(real, here) if real == here or real.startswith(here + os.sep) else real
         if not path.is_file():
             entries[table] = ExampleEntry(table, text, path, comment, f"the file '{text}' is not there", from_project)
             continue

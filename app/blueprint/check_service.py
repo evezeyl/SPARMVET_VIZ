@@ -100,11 +100,10 @@ class HomeVerdict:
 
 class CheckService:
     """The checks of one draft recipe. `name_check` is HOME's rule of the length of the stored names (`app.modules.name_budget.name_problem`), handed in by the
-    caller; `None` means no judgement of the names, written at the call. `project` is a folder the example-data paths may also lie inside (D-1156)."""
+    caller; `None` means no judgement of the names, written at the call."""
 
-    def __init__(self, *, name_check: Optional[NameCheck], project: Optional[Union[str, Path]] = None) -> None:
+    def __init__(self, *, name_check: Optional[NameCheck]) -> None:
         self.name_check = name_check
-        self.project = project
 
     # -- after each change --------------------------------------------------------------------------------------------------------------------------------
     def build_check(self, recipe_file: Union[str, Path]) -> BuildReport:
@@ -151,7 +150,7 @@ class CheckService:
         """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
         raises: the caller says that the check could not run."""
         path = Path(recipe_file)
-        return check_data(path, DraftTableReader(path, project=self.project), with_ids=False)
+        return check_data(path, DraftTableReader(path), with_ids=False)
 
 
 def advice_warnings(path: Path) -> tuple:

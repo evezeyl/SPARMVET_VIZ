@@ -276,15 +276,15 @@ def test_the_data_check_of_a_view_follows_its_mapping(tmp_path):
     w = World(tmp_path)
     assert not w.w.exists()                                    # the file of W is missing: the recipe waits for an upload
     path = w.recipes / "tiny.yaml"
-    without = check_data_analysis_recipe_data(path, with_ids=False, example_base=w.data.parent)
+    without = check_data_analysis_recipe_data(path, with_ids=False)
     assert any(p.table == "W" and p.kind == "missing_file" for p in without.problems)
     with contextlib.redirect_stdout(io.StringIO()):
         out = apply_import(w.orch, "tiny", [w.upload("W.tsv", "id\nw1\n", "W")], w.store)
     assert out.ok
-    with_upload = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"), example_base=w.data.parent)
+    with_upload = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"))
     assert not [p for p in with_upload.problems if p.table == "W"], with_upload.problems
     out.kept[0].path.unlink()                                  # the copy deleted by hand: told as a missing file, at the copy
-    gone = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"), example_base=w.data.parent)
+    gone = check_data_analysis_recipe_data(path, with_ids=False, session_files=w.orch.session_files("tiny"))
     assert any(p.table == "W" and p.kind == "missing_file" and p.file == str(out.kept[0].path) for p in gone.problems), gone.problems
 
 

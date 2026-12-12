@@ -93,8 +93,7 @@ analysis_groups:
         (self.recipes / "tiny.data.yaml").write_text("recipe_id: tiny\ntables:\n  T:\n    path: ../data/T.tsv\n")
 
     def args(self, mode: str, folder: Path, *more) -> list:
-        return [mode, str(folder), "--recipe-dir", str(self.recipes), "--data-base", str(self.root),
-                "--palettes", str(self.root / "no_palettes.yaml"), *more]
+        return [mode, str(folder), "--recipe-dir", str(self.recipes), "--palettes", str(self.root / "no_palettes.yaml"), *more]
 
     def write(self) -> int:
         return rp.main(self.args("--write", self.stored))

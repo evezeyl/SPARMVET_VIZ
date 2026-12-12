@@ -400,11 +400,11 @@ def test_a_wrong_form_names_the_old_action_replacement():
     assert "polars_filter_demo" in st02.fix
 
 
-# ---- paths (PA02), the recipe graph (J08), the gallery profile, the set -----------------------------------------
+# ---- paths (PA01), the recipe graph (J08), the gallery profile, the set -----------------------------------------
 
 def test_a_recipe_that_names_a_data_file_is_refused_with_a_plain_line_and_one_without_passes():
     """W5 (D-0967, D-1022): the source says how a file is read (its type); the file itself is named in the example-data file of the template. The path
-    checks PA01 and PA02 apply to that file (`utils.example_data`, test_example_data.py), never to a recipe."""
+    check PA01 applies to that file (`utils.example_data`, test_example_data.py), never to a recipe."""
     raw = valid()
     assert check(raw).problems == []
     raw["data_schemas"]["A"]["source"]["path"] = "assets/test_data/a.tsv"

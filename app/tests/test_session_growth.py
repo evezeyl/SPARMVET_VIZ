@@ -1,7 +1,7 @@
 """The warning that the stored sessions and data are growing (S3, D-0722): it tells, it never blocks or deletes.
 
 Mutation index (each seen failing):
-  MUTATION G1  the strong limit uses the notice limit
+  MUTATION G1  the warning limit is off by one (>= instead of >)
   MUTATION G2  an unreadable `last_used` counts as old
   MUTATION G3  the panel does not show the warning
 
@@ -27,17 +27,23 @@ def test_nothing_to_say_below_every_limit():
     assert growth_report({"sessions": {}}, 0, NOW) == {"level": None, "lines": []}
 
 
-def test_the_folder_size_has_a_notice_and_a_strong_level():
-    notice = growth_report(_index(1), LIMITS.folder_notice + 1, NOW)
-    strong = growth_report(_index(1), LIMITS.folder_strong + 1, NOW)
-    assert notice["level"] == "notice" and strong["level"] == "strong"      # MUTATION G1 fails here
-    assert growth_report(_index(1), LIMITS.folder_notice, NOW)["level"] is None      # the limit itself is not over it
+def test_the_folder_size_has_one_warning_level():
+    over = growth_report(_index(1), LIMITS.folder_limit + 1, NOW)
+    assert over["level"] == "warning" and "10.0 GB" in over["lines"][0]      # MUTATION G1 fails at the exact limit below
+    assert growth_report(_index(1), LIMITS.folder_limit, NOW)["level"] is None      # the limit itself is not over it
+    assert growth_report(_index(1), 3 * GB + 1, NOW)["level"] is None      # the old strong level is gone
 
 
-def test_the_number_of_sessions_has_two_levels():
-    assert growth_report(_index(LIMITS.sessions_notice), 0, NOW)["level"] is None
-    assert growth_report(_index(LIMITS.sessions_notice + 1), 0, NOW)["level"] == "notice"
-    assert growth_report(_index(LIMITS.sessions_strong + 1), 0, NOW)["level"] == "strong"
+def test_the_number_of_sessions_has_one_warning_level():
+    assert growth_report(_index(LIMITS.sessions_limit), 0, NOW)["level"] is None
+    over = growth_report(_index(LIMITS.sessions_limit + 1), 0, NOW)
+    assert over["level"] == "warning" and over["lines"] == ["There are 21 stored sessions, more than the 20 set for this app. Delete the ones you no longer need."]
+    assert growth_report(_index(11), 0, NOW)["lines"] == []      # the old levels (5, 10) are gone
+
+
+def test_both_over_gives_two_lines_and_one_level():
+    r = growth_report(_index(25), 11 * GB, NOW)
+    assert r["level"] == "warning" and len(r["lines"]) == 2
 
 
 def test_idle_sessions_are_named_with_their_size_only_above_the_limit_and_never_raise_the_level():
@@ -55,9 +61,9 @@ def test_an_unknown_last_used_is_not_old():
 
 
 def test_limits_are_one_named_place_and_can_be_changed():
-    tiny = GrowthLimits(folder_notice=1, folder_strong=2)
-    assert growth_report(_index(1), 3, NOW, tiny)["level"] == "strong"
-    assert LIMITS.folder_strong == 3 * GB
+    tiny = GrowthLimits(folder_limit=1, sessions_limit=1)
+    assert growth_report(_index(1), 3, NOW, tiny)["level"] == "warning"
+    assert LIMITS.folder_limit == 10 * GB and LIMITS.sessions_limit == 20
 
 
 def test_app_folder_bytes_counts_files_and_an_empty_folder_is_zero(tmp_path):
@@ -71,59 +77,42 @@ def test_app_folder_bytes_counts_files_and_an_empty_folder_is_zero(tmp_path):
 
 def test_the_panel_shows_the_warning_and_nothing_is_deleted(tmp_path, monkeypatch):
     import app.modules.session_growth as sg
-    monkeypatch.setattr(sg, "LIMITS", GrowthLimits(folder_notice=1))
+    monkeypatch.setattr(sg, "LIMITS", GrowthLimits(folder_limit=1))
     screen = Screen(tmp_path, monkeypatch, {})
     text = str(screen.run("session_management_ui"))
-    assert "spv-growth-warning" in text and "growing" in text, text      # MUTATION G3 fails here
+    assert "spv-growth-warning" in text and "set for this app" in text, text      # MUTATION G3 fails here
     assert len(screen.manager.scan_sessions()[0]) == 1, "the warning deletes nothing"
 
 
-def test_the_defaults_are_eves_of_2026_12_02():
-    assert (LIMITS.folder_notice, LIMITS.folder_strong) == (1 * GB, 3 * GB)
-    assert (LIMITS.sessions_notice, LIMITS.sessions_strong) == (5, 10)      # "10 G" read as 10 sessions: PROVISIONAL
+def test_the_defaults_are_10_gb_and_20_sessions():
+    assert (LIMITS.folder_limit, LIMITS.sessions_limit) == (10 * GB, 20)
     assert growth_limits_from({}) == LIMITS and growth_limits_from({"session_growth": None}) == LIMITS
 
 
-def test_the_notice_text_at_and_around_each_limit():
-    assert growth_report(_index(1), 1 * GB, NOW)["level"] is None
-    n = growth_report(_index(1), 1 * GB + 1, NOW)
-    assert n["level"] == "notice" and "1.0 GB" in n["lines"][0]
-    assert growth_report(_index(1), 3 * GB, NOW)["level"] == "notice"
-    s = growth_report(_index(1), 3 * GB + 1, NOW)
-    assert s["level"] == "strong" and "3.0 GB" in s["lines"][0]
-    assert growth_report(_index(5), 0, NOW)["lines"] == []
-    assert growth_report(_index(6), 0, NOW)["lines"] == ["There are 6 stored sessions. Delete the ones you no longer need."]
-    assert growth_report(_index(10), 0, NOW)["level"] == "notice"
-    assert "There are 11 stored sessions: the list is hard to read" in growth_report(_index(11), 0, NOW)["lines"][0]
-
-
 def test_a_deployment_can_set_each_key():
-    for key, field, value, expected in (("folder_notice_gb", "folder_notice", 0.5, GB // 2), ("folder_strong_gb", "folder_strong", 8, 8 * GB),
-                                        ("sessions_notice", "sessions_notice", 2, 2), ("sessions_strong", "sessions_strong", 50, 50)):
-        got = growth_limits_from({"session_growth": {key: value}}, "/x/dep.yaml")
-        assert getattr(got, field) == expected, key
-        assert {f: getattr(got, f) for f in ("folder_notice", "folder_strong", "sessions_notice", "sessions_strong") if f != field} == \
-            {f: getattr(LIMITS, f) for f in ("folder_notice", "folder_strong", "sessions_notice", "sessions_strong") if f != field}, "other keys keep their default"
-    custom = growth_limits_from({"session_growth": {"sessions_notice": 2, "sessions_strong": 3}})
-    assert growth_report(_index(3), 0, NOW, custom)["level"] == "notice" and growth_report(_index(4), 0, NOW, custom)["level"] == "strong"
-    assert growth_limits_from({"session_growth": {"sessions_notice": 7, "sessions_strong": 7}}).sessions_strong == 7      # equal is allowed
+    got = growth_limits_from({"session_growth": {"folder_limit_gb": 0.5}}, "/x/dep.yaml")
+    assert got.folder_limit == GB // 2 and got.sessions_limit == 20
+    got = growth_limits_from({"session_growth": {"sessions_limit": 2}})
+    assert got.sessions_limit == 2 and got.folder_limit == 10 * GB
+    assert growth_report(_index(3), 0, NOW, got)["level"] == "warning" and growth_report(_index(2), 0, NOW, got)["level"] is None
 
 
 @pytest.mark.parametrize("block, key", [
-    ({"folder_notice_gb": 0}, "session_growth.folder_notice_gb"),
-    ({"folder_strong_gb": -1}, "session_growth.folder_strong_gb"),
-    ({"sessions_notice": "many"}, "session_growth.sessions_notice"),
-    ({"sessions_strong": True}, "session_growth.sessions_strong"),
-    ({"sessions_notice": 2.5}, "session_growth.sessions_notice"),
-    ({"folder_notice_gb": 4}, "session_growth.folder_strong_gb"),          # notice above the default strong (3)
-    ({"sessions_strong": 3}, "session_growth.sessions_strong"),            # strong below the default notice (5)
-    ({"folder_notice_gb": 5, "folder_strong_gb": 4}, "session_growth.folder_strong_gb"),
+    ({"folder_limit_gb": 0}, "session_growth.folder_limit_gb"),
+    ({"folder_limit_gb": -1}, "session_growth.folder_limit_gb"),
+    ({"folder_limit_gb": "big"}, "session_growth.folder_limit_gb"),
+    ({"sessions_limit": "many"}, "session_growth.sessions_limit"),
+    ({"sessions_limit": True}, "session_growth.sessions_limit"),
+    ({"sessions_limit": 2.5}, "session_growth.sessions_limit"),
+    ({"sessions_limit": 0}, "session_growth.sessions_limit"),
+    ({"folder_strong_gb": 4}, "session_growth.folder_strong_gb"),          # the replaced two-level keys are refused, not ignored
+    ({"sessions_notice": 4}, "session_growth.sessions_notice"),
     ({"idle_days": 3}, "session_growth.idle_days"),
 ])
 def test_wrong_values_are_refused_naming_the_key(block, key):
     with pytest.raises(ValueError) as e:
         growth_limits_from({"session_growth": block}, "/x/dep.yaml")
-    assert key in str(e.value) and "/x/dep.yaml" in str(e.value)      # MUTATION G4: dropping the strong-below-notice check fails here
+    assert key in str(e.value) and "/x/dep.yaml" in str(e.value)      # MUTATION G4: dropping the value check fails here
 
 
 def test_a_block_that_is_not_a_mapping_is_refused():
@@ -134,16 +123,16 @@ def test_a_block_that_is_not_a_mapping_is_refused():
 def test_the_bootloader_refuses_a_bad_deployment_at_start(tmp_path):
     from app.src.bootloader import Bootloader
     b = Bootloader.__new__(Bootloader)
-    b.deployment_config, b.deployment_path = {"session_growth": {"sessions_strong": 1}}, tmp_path / "dep.yaml"
-    with pytest.raises(ValueError, match="session_growth.sessions_strong"):
+    b.deployment_config, b.deployment_path = {"session_growth": {"sessions_limit": 0}}, tmp_path / "dep.yaml"
+    with pytest.raises(ValueError, match="session_growth.sessions_limit"):
         b.get_session_growth_limits()
-    b.deployment_config = {"session_growth": {"sessions_notice": 2, "sessions_strong": 4}}
-    assert b.get_session_growth_limits().sessions_strong == 4
+    b.deployment_config = {"session_growth": {"sessions_limit": 4}}
+    assert b.get_session_growth_limits().sessions_limit == 4
 
 
 def test_the_session_manager_uses_the_deployment_limits(tmp_path):
     from app.modules.session_manager import SessionManager
-    sm = SessionManager(tmp_path, growth_limits=GrowthLimits(folder_notice=1))
+    sm = SessionManager(tmp_path, growth_limits=GrowthLimits(folder_limit=1))
     seed_session(sm, tmp_path)
-    assert sm.growth()["level"] == "notice"
+    assert sm.growth()["level"] == "warning"
     assert SessionManager(tmp_path).growth()["level"] is None

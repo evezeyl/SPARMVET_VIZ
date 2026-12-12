@@ -44,7 +44,7 @@ def edited_check(tmp_path, edit):
     Journal(tmp_path, tmp_path / "journal").commit(change_for(recipe, edit, change_shared=True))
     with contextlib.redirect_stdout(io.StringIO()):
         # the paths of the example-data file are relative to the recipe's folder, and name files inside the project
-        return check_data_analysis_recipe_data(recipe, with_ids=False, example_base=ROOT)
+        return check_data_analysis_recipe_data(recipe, with_ids=False)
 
 
 def test_the_demo_copy_passes_before_any_edit(tmp_path):
@@ -52,7 +52,7 @@ def test_the_demo_copy_passes_before_any_edit(tmp_path):
     shutil.copy(SOURCE / f"{NAME}.yaml", tmp_path / f"{NAME}.yaml")
     copy_listing(SOURCE / f"{NAME}.data.yaml", tmp_path / f"{NAME}.data.yaml")
     with contextlib.redirect_stdout(io.StringIO()):
-        assert check_data_analysis_recipe_data(tmp_path / f"{NAME}.yaml", with_ids=False, example_base=ROOT).problems == []
+        assert check_data_analysis_recipe_data(tmp_path / f"{NAME}.yaml", with_ids=False).problems == []
 
 
 def test_a_type_the_data_allows_passes_the_full_check(tmp_path):

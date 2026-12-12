@@ -53,7 +53,7 @@ def make(tmp_path, meta_text, data_text="sample_id\tyear\ns1\t1\n", strip=False,
 
 def check(path):
     with contextlib.redirect_stdout(io.StringIO()):
-        return check_data_analysis_recipe_data(path, with_ids=False, example_base=Path(path).parent / "data")
+        return check_data_analysis_recipe_data(path, with_ids=False)
 
 
 def test_a_repeated_id_refuses_the_metadata_file_not_the_recipe(tmp_path):

@@ -253,7 +253,8 @@ def test_a_pipeline_file_that_is_not_there_or_is_for_another_template_is_named(w
 
 # -- the origin kind, the register and the export -----------------------------------------------------------------------------
 
-def test_the_origin_kind_is_pipeline_in_the_register_and_the_export(world):
+def test_the_origin_kind_is_pipeline_in_the_register_and_the_export(world, monkeypatch):
+    monkeypatch.chdir(world.base)      # the folder the app runs from: the origin of a copy is recorded from it
     view = _view(world)
     before = {t: _stamp(world.base / e.text) for t, e in world.entries.items()}
     taken = pd.take_pipeline_data(view, world.manager, DEMO)

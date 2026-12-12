@@ -43,7 +43,7 @@ def found(tmp_path_factory):
     import os
     clear_data_analysis_recipe_cache()
     here = os.getcwd()
-    os.chdir(ROOT)      # the project is the current folder: the listed paths may lead anywhere inside it (D-1156)
+    os.chdir(ROOT)      # the folder the app runs from is the project root (the origin record of a copy is from it)
     try:
         return _script().build()
     finally:

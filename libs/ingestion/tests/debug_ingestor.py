@@ -39,7 +39,7 @@ def test_ingestion(data_analysis_recipe_path: str, base: str | None = None):
         print("❌ No 'data_schemas' found in the configuration.")
         sys.exit(1)
 
-    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(config.raw_config.get("id")), None, base=base, project=Path.cwd())
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(config.raw_config.get("id")), None, base=base)
     for problem in listing.problems:
         print(f"⚠️ {problem}")
 

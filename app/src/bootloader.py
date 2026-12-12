@@ -462,7 +462,7 @@ class Bootloader:
                 component="Bootloader",
                 problem=str(exc),
                 location=f"session_growth in {self.deployment_path}",
-                fix="Write session_growth.folder_notice_gb and folder_strong_gb as numbers of gigabytes above 0, and session_growth.sessions_notice and sessions_strong as whole numbers above 0; each strong limit must be the same as or higher than its notice limit. Remove a key to use its default.",
+                fix="Write session_growth.folder_limit_gb as a number of gigabytes above 0 and session_growth.sessions_limit as a whole number above 0. Remove a key to use its default (10 GB, 20 sessions).",
                 who="operator",
                 reference=_BOOT_REF,
             ))

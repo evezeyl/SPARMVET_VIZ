@@ -1,20 +1,20 @@
 """HOME reads the paths of an example-data file from the recipe's own folder (slice BP-S15a; D-1148, D-1156; spec check PA01).
 
 What the design expects (each point is a test below; stated before the run, D-0561):
-- the paths of a template's example-data file start at the folder of the recipe (D-1148) and may go up to a parent folder inside the project (D-1156); the shipped data stays
-  in `testing/data`;
+- the paths of a template's example-data file start at the folder of the recipe (D-1148) and may go up with `..`, be absolute or start with `~`; nothing checks where they lead (D-1225); the
+  shipped data stays in `testing/data`;
 - the shipped example-data files were rewritten to recipe-relative paths that point to the SAME files: the absolute path of every listed file is the one it had before the
   change (`app/tests/golden/example_data_resolved.json`, recorded from the project-root-relative files before the change; compared through the reader and through HOME's
   orchestrator);
 - a recipe folder that moves together with its data (a copy of the project tree somewhere else) still finds its data through its `../` paths; moved alone it names the
   missing file and waits (D-0764);
-- a path that leaves the project, an absolute path, a home folder, a URL and a link that leaves the project are refused for their table only, in plain words;
-- the origin recorded for a copy of an example file is a path from the PROJECT ROOT (`original_path`), so it names the file whatever folder the recipe is in;
+- a path that goes up outside the project, an absolute path and a `~` path are used; a web address is refused for its table only, in plain words (D-1225);
+- the origin recorded for a copy of an example file is a path from the PROJECT ROOT (`original_path`) when the file is inside it, so it names the file whatever folder the recipe is in;
 - a pipeline's data file (D-1148 does not name it) keeps its paths relative to the project root.
 
 Mutation index (each was made once and the named test failed; the report of BP-S15a lists the runs, tmpAI/reports/bp_s15a_builder.md):
   R1 `read_example_data` resolves a path against the project root, as before D-1148      -> test_every_shipped_example_data_file_resolves_to_the_same_files_as_before
-  R2 `project_problems` is not asked (a `..` path is read wherever it goes)               -> test_a_path_that_leaves_the_project_is_refused_for_its_table_only
+  R2 the URL check is removed from `shape_problems`                                       -> test_a_url_is_refused_and_a_path_outside_the_project_is_used
   R3 `copy_listed` records the path as written (`../data/...`) instead of from the root   -> test_a_copy_records_its_original_path_from_the_project_root
   R4 the pipeline data file is read from its own folder                                    -> test_the_pipeline_data_file_keeps_its_paths_relative_to_the_project_root
 
@@ -56,14 +56,15 @@ def test_the_golden_record_lists_every_example_data_file_of_the_project():
     assert sorted(golden) == sorted(_project_relative(p) for p in _example_data_files())
 
 
-def test_every_shipped_example_data_file_resolves_to_the_same_files_as_before():
+def test_every_shipped_example_data_file_resolves_to_the_same_files_as_before(monkeypatch):
     """The record was made from the files as they were before D-1148 (paths relative to the project root, resolved against it): every table of every file still resolves to
     the same file, now through the folder of the recipe."""
+    monkeypatch.chdir(ROOT)      # `from_project` is from the folder the app runs from
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     checked = 0
     for rel, record in golden.items():
         file = ROOT / rel
-        read = read_example_data(file, record["recipe_id"], None, project=ROOT)
+        read = read_example_data(file, record["recipe_id"], None)
         assert not read.problems, (rel, read.problems)
         assert set(read.entries) == set(record["tables"]), rel
         for table, expected in record["tables"].items():
@@ -125,32 +126,59 @@ def test_a_recipe_folder_moved_alone_names_the_file_that_is_not_there(tmp_path):
     assert "../data/a.tsv" in view.no_file_reason("tpl", "A") and "is not there" in view.no_file_reason("tpl", "A")
 
 
-def test_a_project_with_no_pyproject_keeps_the_data_inside_the_recipe_folder(tmp_path):
-    """With nothing that marks the project, the project is the recipe's own folder: a path to a sibling folder is refused, in plain words (D-1156)."""
+def test_a_project_with_no_pyproject_reads_a_sibling_folder_too(tmp_path):
+    """D-1225: with nothing that marks the project, a path to a sibling folder is read like any other (no containment)."""
     project = _world(tmp_path / "bare", with_pyproject=False)
     view = DataOrchestrator(project / "recipes")
-    assert view.locate_dataset_file("tpl", "A", {}) is None
-    assert "outside the project" in view.no_file_reason("tpl", "A")
-    # the caller that knows the project names it
-    assert DataOrchestrator(project / "recipes", example_base=project).locate_dataset_file("tpl", "A", {}) is not None
+    assert view.locate_dataset_file("tpl", "A", {}) is not None
 
 
-def test_a_path_that_leaves_the_project_is_refused_for_its_table_only(tmp_path):
+def test_a_url_is_refused_and_a_path_outside_the_project_is_used(tmp_path):
     project = _world(tmp_path / "proj")
     (tmp_path / "secret.tsv").write_text("x\n", encoding="utf-8")
     os.symlink(tmp_path, project / "data" / "up")
+    absolute = (project / "data" / "a.tsv").resolve()
     listing = example_data_file_of(project / "recipes" / "tpl.yaml")
-    listing.write_text("recipe_id: tpl\ntables:\n  A:\n    path: ../data/a.tsv\n  B:\n    path: ../../secret.tsv\n  C:\n    path: /etc/passwd\n  D:\n    path: ~/x.tsv\n"
+    listing.write_text("recipe_id: tpl\ntables:\n  A:\n    path: ../data/a.tsv\n  B:\n    path: ../../secret.tsv\n  C:\n    path: " + str(absolute) + "\n  D:\n    path: ~/x.tsv\n"
                        "  E:\n    path: https://example.org/a.tsv\n  F:\n    path: ../data/up/secret.tsv\n  G:\n    path: ../data/../data/a.tsv\n", encoding="utf-8")
     entries = read_example_data(listing, "tpl").entries
-    assert [t for t, e in entries.items() if e.usable] == ["A", "G"]
-    assert "outside the project" in entries["B"].problem and "outside the project" in entries["F"].problem
-    assert "absolute" in entries["C"].problem and "home folder" in entries["D"].problem and "URL" in entries["E"].problem
+    assert [t for t, e in entries.items() if e.usable] == ["A", "B", "C", "F", "G"]
+    assert "does not download" in entries["E"].problem
+    assert "is not there" in entries["D"].problem        # `~/x.tsv` is read from the home folder: there is no such file
+    assert os.path.realpath(entries["B"].path) == os.path.realpath(tmp_path / "secret.tsv")
 
 
-def test_a_copy_records_its_original_path_from_the_project_root(tmp_path):
-    """The register's `original_path` names the file from the project root, not as the recipe wrote it (`../data/a.tsv` says nothing without the recipe's folder)."""
+def test_an_absolute_path_is_read_through_home_orchestrator(tmp_path):
     project = _world(tmp_path / "proj")
+    listing = example_data_file_of(project / "recipes" / "tpl.yaml")
+    listing.write_text(f"recipe_id: tpl\ntables:\n  A:\n    path: {(project / 'data' / 'a.tsv').resolve()}\n", encoding="utf-8")
+    found = DataOrchestrator(project / "recipes").locate_dataset_file("tpl", "A", {})
+    assert found is not None and os.path.realpath(found) == os.path.realpath(project / "data" / "a.tsv")
+
+
+def test_a_home_folder_path_is_read_through_home_orchestrator(tmp_path, monkeypatch):
+    """PROVISIONAL (D-1225): `~` is the user's home folder."""
+    project = _world(tmp_path / "proj")
+    monkeypatch.setenv("HOME", str(tmp_path / "proj" / "data"))
+    listing = example_data_file_of(project / "recipes" / "tpl.yaml")
+    listing.write_text("recipe_id: tpl\ntables:\n  A:\n    path: ~/a.tsv\n", encoding="utf-8")
+    found = DataOrchestrator(project / "recipes").locate_dataset_file("tpl", "A", {})
+    assert found is not None and os.path.realpath(found) == os.path.realpath(project / "data" / "a.tsv")
+
+
+def test_a_url_waits_with_one_plain_sentence_and_is_not_downloaded(tmp_path):
+    project = _world(tmp_path / "proj")
+    listing = example_data_file_of(project / "recipes" / "tpl.yaml")
+    listing.write_text("recipe_id: tpl\ntables:\n  A:\n    path: https://example.org/a.tsv\n", encoding="utf-8")
+    view = DataOrchestrator(project / "recipes")
+    assert view.locate_dataset_file("tpl", "A", {}) is None
+    assert "does not download" in view.no_file_reason("tpl", "A")
+
+
+def test_a_copy_records_its_original_path_from_the_project_root(tmp_path, monkeypatch):
+    """The register's `original_path` names the file from the project root (when it is inside), not as the recipe wrote it (`../data/a.tsv` says nothing without the recipe's folder)."""
+    project = _world(tmp_path / "proj")
+    monkeypatch.chdir(project)      # the folder the app runs from
     view = DataOrchestrator(project / "recipes", intake_dir=tmp_path / "intake")
     taken = edu.take_example_data(view, "tpl")
     assert not taken.not_imported and set(taken.imported) == {"A"}

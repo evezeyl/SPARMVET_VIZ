@@ -66,8 +66,7 @@ class DataAnalysisRecipeBootstrapper:
     @staticmethod
     def source_path(path, recipe_folder) -> str:
         """The path the example-data file names a data file by (W5: never the recipe, D-0967, D-1022): relative to the recipe's own folder `recipe_folder` (D-1148; it may
-        go up to a parent folder, D-1156, and HOME refuses a path that leaves the project), else absolute when there is no relative path (another drive; the example-data file
-        refuses an absolute path, PA01, so the author must move the file into the project)."""
+        go up with `..`; nothing checks where the file is, D-1225), else absolute when there is no relative path (another drive; an absolute path is allowed in the example-data file)."""
         resolved = Path(path).resolve()
         try:
             return os.path.relpath(resolved, Path(recipe_folder).resolve())

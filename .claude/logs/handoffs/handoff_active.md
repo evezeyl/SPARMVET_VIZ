@@ -1,6 +1,15 @@
-# Handoff: active state (last update 2026-12-10)
+# Handoff: active state (last update 2026-12-11)
 
-## OPEN STATE 2026-12-11 midday (coordinator 79e13298) (read this first; newest)
+## OPEN STATE 2026-12-11 evening (read this first; newest)
+
+- Date 2026-12-11 evening. `dev` = fc9ed239 (session id-log delete, D-0982, D-0983), pushed to the fork.
+- Waiting to merge: task/growth-limits (0a693258) and task/typed-value (d8059bce). Both reviewed and headless-green; the full browser run on the check branch task/merge-check is in progress.
+- Being built: task/tmp-retention (test runs must not fill /tmp, a RAM disk; D-1249).
+- Waits for Eve: task/tl-batch-design2 (batch tool design) needs her choice of order E and three confirmations (`tmpAI/study/batch_order/report.md`).
+- Full browser run of dev 2bb9e800: 4 reds, all rechecked as flakes or passes (`tmpAI/reports/reds_recheck_2026-12-11.md`).
+- Records: tasks BP-S12a and BP-S14 done; new open tasks BP-ID-LENGTH-CHECK, CHECKER-GAP-EMPTY-MAPPING (waits for Eve), EXPORT-RACE-FLAKE. Not found in tasks.md: SESSION-DELETE-ID-LOG (id-log delete) and the paths-open task (BP-S15b); not added.
+
+## OPEN STATE 2026-12-11 midday (coordinator 79e13298) (superseded by the block above)
 
 - Merged today into dev and pushed to the fork (D-1208: the coordinator pushes dev after a reviewed merge): variants-nfc 037e5536, dev-reds 1377653f (ledger header counts, D-1206 allowlist, ruff B023), cgmlst-example 975b3046 (D-1203), bp-s16a 9f277564.
 - Records: b64ccaf6 (D-1204, D-1205), 730f6519, 7c068afc and 280c8a44 (tasks archive and triage), cfa87402 (decisions consolidated into rule and design files), 960cad4e (D-1207 to D-1210).

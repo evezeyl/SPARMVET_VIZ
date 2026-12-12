@@ -66,7 +66,7 @@ def run_assembler_debug(data_analysis_recipe_path: str, base_override: str = Non
 
     # 2. The data files: those the example-data file of the recipe lists (W5: the recipe names no data file, D-0967, D-1022), relative to the base (default: the recipe's own folder, D-1148)
     base = base_override
-    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(data_analysis_recipe.get("id") or Path(data_analysis_recipe_path).stem), None, base=base, project=Path.cwd())
+    listing = read_example_data(example_data_file_of(data_analysis_recipe_path), str(data_analysis_recipe.get("id") or Path(data_analysis_recipe_path).stem), None, base=base)
     print(f"  └── 📥 Data files: {listing.file.name} (paths relative to {base or 'the folder of the recipe'})")
 
     # 3. Identify all available schemas in data analysis recipe

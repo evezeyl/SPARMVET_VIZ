@@ -254,7 +254,7 @@ def stage_recipe(repo: Path, out_dir: Path, new_id: str, data_folder: str, null_
     staged["analysis_groups"] = {name: copy.deepcopy(raw["analysis_groups"][name]) for name in KEEP_GROUPS}
     # W5 (D-0967, D-1022): a recipe names no data file; the files are listed in the example-data file next to it. The staged copy lists the staged data
     from utils.example_data import example_data_file_of, example_data_text, read_example_data
-    shipped_files = {t: e.from_project for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None, project=repo).entries.items()}      # from the project root
+    shipped_files = {t: e.from_project for t, e in read_example_data(example_data_file_of(shipped), RECIPE_ID, None).entries.items()}      # from the project root
     target = out_dir / "recipes"
     listed = {}      # D-1148: relative to the folder of the staged recipe
     for name, table in (*staged["data_schemas"].items(), ("metadata_schema", staged["metadata_schema"])):
