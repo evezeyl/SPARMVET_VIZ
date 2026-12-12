@@ -6,6 +6,7 @@ Part 2 (the Import control of the Export panel): the effect tells the user, in t
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_bundle_import_failures.py -q
 """
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +16,8 @@ from app.handlers import export_handlers
 from app.modules import bundle_importer
 from app.modules.bundle_importer import BundleImportError, import_bundle
 from utils.table_keys import clear_data_analysis_recipe_cache
+from app.modules import session_register as sr
+from app.modules.recipe_copy import CopyOpener, TemplateUnreadable
 from app.modules.session_manager import SessionManager
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _tree
 
@@ -56,6 +59,51 @@ def test_a_session_record_that_cannot_be_made_leaves_nothing_and_says_so(tmp_pat
     _nothing_left(tmp_path)
     leftovers = [p for p in tmp_path.rglob("*") if p.is_file() and "imports" in p.parts and p.suffix in (".tsv", ".parquet", ".yaml")]
     assert leftovers == [], leftovers
+
+
+def test_a_failed_bundle_event_leaves_no_session_and_says_so(tmp_path, monkeypatch):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    zb = _with_session_block(zb)
+
+    def broken(self, *a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(SessionManager, "add_event", broken)
+    with pytest.raises(BundleImportError, match="disk full"):
+        import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
+    _nothing_left(tmp_path)
+    sessions = tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "sessions"
+    assert not sessions.exists() or list(sessions.iterdir()) == []
+
+
+def test_a_scratch_folder_that_cannot_be_made_is_told_plainly_and_leaves_nothing(tmp_path, monkeypatch):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    from pathlib import Path
+    real = Path.mkdir
+
+    def broken(self, *a, **k):
+        if "intake" in str(self) or self.parent.name.startswith("intake"):
+            raise OSError("no space left")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "mkdir", broken)
+    with pytest.raises(BundleImportError, match="no space left"):
+        import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
+    _nothing_left(tmp_path)
+
+
+def _with_session_block(zb: bytes) -> bytes:
+    import io
+    import zipfile
+    import yaml
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zb)) as zin, zipfile.ZipFile(out, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename.endswith("effective_run.yaml"):
+                run = yaml.safe_load(data)
+                run["session"] = {"session_id": "s_other", "audit_id": None, "metadata_version": None, "events": []}
+                data = yaml.safe_dump(run).encode()
+            zout.writestr(info, data)
+    return out.getvalue()
 
 
 # -- the Import control of the Export panel ----------------------------------------------------------------------------------------------
@@ -107,3 +155,42 @@ def test_an_import_that_fails_for_another_reason_says_so_too_and_claims_nothing(
     ((kind, text),) = panel.told
     assert kind == "error" and text == "❌ Import failed unexpectedly: something unexpected"
     assert "Import failed" in panel.report() and "Imported as" not in panel.report()
+
+
+def test_an_imported_session_whose_template_is_absent_runs_on_its_own_copy_in_a_view_that_lists_it_only_as_a_copy(tmp_path):
+    """D-1252: with no template of that id in the deployment the session is not refused for "no recipe is open": its recipe is listed in the view that restores it, as
+    running only on the session's own copy, and the session's copy is the file that runs. The template is never run instead (D-0960)."""
+    from app.handlers.recipe_gate_handlers import usable_config, view_data_status
+    from app.modules.orchestrator import DataOrchestrator
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    assert "tiny" not in bl.available_data_analysis_recipes
+    result = import_bundle(zb, bootloader=bl)
+    assert result.template_listed is False
+    sm = SessionManager(tmp_path / "user_data")
+    copy = sm.folder_of(result.session_id) / "tiny.yaml"
+    assert copy.is_file()
+    orch = DataOrchestrator(tmp_path / "no_templates", copy_opener=CopyOpener(sm))
+    assert "tiny" not in orch.listed_recipes(bl.available_data_analysis_recipes)
+    assert usable_config(bl, "tiny", lambda f: None, orch).raw_config == {}      # not listed in this view: nothing runs
+    from app.modules import recipe_copy
+    run, refusal = None, None
+    try:
+        kept = recipe_copy.read_kept(sm.folder_of(result.session_id), sr.copy_record(sm.read_register(result.session_id)))
+        run = recipe_copy.run_on_session(sm.folder_of(result.session_id), kept, sr.copy_record(sm.read_register(result.session_id)), result.session_id)
+    except recipe_copy.CopyError as exc:      # pragma: no cover - the copy is intact in this test
+        refusal = exc
+    assert refusal is None
+    orch.add_copy_only("tiny")
+    orch.set_recipe_run("tiny", run)
+    assert "tiny" in orch.listed_recipes(bl.available_data_analysis_recipes)
+    assert orch.is_copy_only("tiny")
+    assert orch.recipe_file("tiny") == run.ensure() and Path(orch.recipe_file("tiny")).parent == sm.folder_of(result.session_id)
+    seen = {}
+    bl.data_status = lambda name, files, path=None, **kw: seen.update(path=path) or "checked"      # the real check is the bootloader's; what matters here is the file it is asked about
+    assert view_data_status(bl, orch, "tiny") == "checked"
+    assert Path(seen["path"]) == sm.folder_of(result.session_id) / "tiny.yaml", "the data check must run on the session's own copy"
+    orch.remove_copy_only("tiny")
+    assert not orch.is_copy_only("tiny") and "tiny" not in orch.listed_recipes(bl.available_data_analysis_recipes)
+    with pytest.raises(TemplateUnreadable):      # forgotten: there is no template to import it from, and the template is never run in its place
+        orch.recipe_run("tiny")

@@ -48,29 +48,6 @@ def test_the_join_preview_names_come_from_join_designer():
     assert {"check_join_keys", "compute_key_match", "build_join_step", "parse_join_step"} <= imported
 
 
-CHECK_NAMES = ("validate_data_analysis_recipe_data", "check_data_analysis_recipe_data", "data_paths_of")
-
-
-def test_every_app_caller_of_the_data_check_passes_imports_dir():
-    """An imported recipe keeps its data in its own import folder (IMPORT-PATH-1, 2026-11-14). A caller of
-    validate_data_analysis_recipe_data in app/handlers or app/src that omits imports_dir checks another file
-    (or reports a false "file not found") for an imported recipe, silently."""
-    app_dir = Path(__file__).resolve().parents[1]
-    found = 0
-    for sub in ("handlers", "src"):
-        for source in (app_dir / sub).glob("*.py"):
-            for node in ast.walk(ast.parse(source.read_text())):
-                if not isinstance(node, ast.Call):
-                    continue
-                func = node.func
-                name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", None)
-                if name in CHECK_NAMES:
-                    found += 1
-                    assert any(k.arg == "imports_dir" for k in node.keywords) or name == "data_paths_of" and len(node.args) >= 4, (
-                        f"{source.name}:{node.lineno} calls {name} without imports_dir")
-    assert found >= 2  # HOME's gate (BLUEPRINT's Validate no longer calls the data check of HOME: BP-S14, D-1136)
-
-
 def test_the_new_recipe_dialog_asks_for_the_ui_label_and_reads_the_same_input():
     """The name of a new recipe is its `ui_label` (D-0409): the dialog input is `bp_new_ui_label`, the old `bp_new_display_name` is gone,
     and the input that is created is the input that is read (a renamed id on one side only would silently give the file name as the name)."""

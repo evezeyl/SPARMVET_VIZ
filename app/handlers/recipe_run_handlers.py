@@ -36,7 +36,7 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
         if safe_input(input, "sidebar_nav", "Home") != "Home":
             return ui.div()
         recipe_id = _recipe_id()
-        if not recipe_id or recipe_id not in bootloader.available_data_analysis_recipes:
+        if not recipe_id or (recipe_id not in bootloader.available_data_analysis_recipes and not orchestrator.is_copy_only(recipe_id)):
             return ui.div()
         if orchestrator.example_offer(recipe_id):
             return ui.div()      # W4b: no session yet; the question about the example data stands there (example_data_handlers)
@@ -48,4 +48,5 @@ def define_server(input, output, session, *, bootloader, orchestrator, safe_inpu
             return ui.div()
         return ui.div(
             ui.tags.div(recipe_copy.run_banner_words(run), id="home_recipe_run_words"),
+            (ui.tags.div(recipe_copy.template_absent_words(recipe_id), id="home_recipe_template_absent") if orchestrator.is_copy_only(recipe_id) else None),
             class_="alert alert-info m-2 p-2", role="status", style="font-size: 0.8rem;")

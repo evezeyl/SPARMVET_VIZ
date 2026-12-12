@@ -6,7 +6,7 @@ from app.handlers.recipe_gate_handlers import follow_gate, follow_step, gate_not
 
 # W2: a view's orchestrator, as `usable_config` asks it: the session's copy of the template is the file loaded (`recipe_file`), checked on its run path
 VIEW = SimpleNamespace(run_path=lambda r: f"/copies/{r}.yaml", recipe_file=lambda r: f"/copies/{r}.yaml", session_files=lambda r: {},
-                       example_offer=lambda r: False, reads_only_session=lambda r: False)      # W4b: no example data in these tests
+                       example_offer=lambda r: False, reads_only_session=lambda r: False, is_copy_only=lambda r: False)      # W4b: no example data in these tests
 
 
 def test_the_selector_keeps_the_recipe_that_is_still_available():
@@ -262,3 +262,14 @@ def test_unusable_heading_pins_each_heading():
     assert unusable_heading(("some other problem",)) == "This data analysis recipe has no usable data yet"
     # the template problem wins when both are present
     assert unusable_heading((f"{COPY_PROBLEM} y", f"{TEMPLATE_PROBLEM} x")).startswith("This data analysis recipe is not available")
+
+
+def test_a_recipe_that_runs_only_on_a_session_copy_is_read_through_the_session_copy_not_the_deployments_list():
+    """D-1252: a recipe that is not in the deployment's list but that this view runs on a session's own copy is usable and read from the copy; without that mark it stays an empty stand-in."""
+    boot = SimpleNamespace(available_data_analysis_recipes={}, get_location=lambda k: __import__("pathlib").Path("/x"),
+                           data_status=lambda name, session_files=None, recipe_path=None, session_only=False: DataStatus())
+    view = SimpleNamespace(**{**VIEW.__dict__, "is_copy_only": lambda r: r == "gone"})
+    loaded = []
+    cfg = usable_config(boot, "gone", lambda f: loaded.append(f) or SimpleNamespace(config=SimpleNamespace(raw_config={"x": 1})), view)
+    assert cfg.raw_config == {"x": 1} and loaded == ["/copies/gone.yaml"]
+    assert usable_config(boot, "other", lambda f: None, view).raw_config == {}      # not listed and not a session copy: nothing is read

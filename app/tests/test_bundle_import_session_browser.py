@@ -104,7 +104,6 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
         report = page.locator("#import_bundle_report").inner_text()
         assert RECIPE in report and "Imported as a session" in report and "eload" not in report and "F5" not in report, report
         assert _tree(recipes) == before, "the import wrote into the templates folder"
-        assert _tree(user_b / "SPARMVET-VIZ_APP" / "imports") == [] if (user_b / "SPARMVET-VIZ_APP" / "imports").exists() else True
         app_b.user = user_b
         regs = _registers(app_b)
         assert len(regs) == 1

@@ -90,9 +90,6 @@ class _FakeBootloader:
     def get_app_folder(self, key: str) -> Path:
         return app_folder(self._user_data_dir, key)
 
-    def get_imports_dir(self) -> Path:
-        return self.get_app_folder("imports")
-
 
 def _build_bundle(tmp_path: Path, *, recipe_id="tiny", tamper_data=False,
                    ) -> tuple[bytes, dict, Path]:

@@ -64,18 +64,13 @@ def test_a_new_register_records_name_date_size_hash_source_and_the_moment(tmp_pa
 
 
 def test_the_source_is_read_from_how_the_orchestrator_finds_the_data():
-    """W5 (D-0967, D-0968): a recipe names no data file and nothing finds a file by the table id, so the source is a bundle, a pipeline's handoff (W6) or the
+    """W5 (D-0967, D-0968): a recipe names no data file and nothing finds a file by the table id, so the source is a pipeline's handoff (W6) or the
     example data of the template; "recipe_path" is never recorded any more."""
     class Orch:
-        def __init__(self, imported, pipeline):
-            self._imported, self.pipeline_data = imported, (Path("/handoff.data.yaml") if pipeline else None)
-
-        def import_data_dir(self, rid):
-            return Path("/x") if self._imported else None
-    assert data_source_of(Orch(True, False), "r") == "bundle"
-    assert data_source_of(Orch(True, True), "r") == "bundle"
-    assert data_source_of(Orch(False, True), "r") == "pipeline"
-    assert data_source_of(Orch(False, False), "r") == "example"
+        def __init__(self, pipeline):
+            self.pipeline_data = Path("/handoff.data.yaml") if pipeline else None
+    assert data_source_of(Orch(True), "r") == "pipeline"
+    assert data_source_of(Orch(False), "r") == "example"
 
 
 def test_an_s1_register_without_the_new_fields_still_opens_and_is_not_rewritten(tmp_path, sm):

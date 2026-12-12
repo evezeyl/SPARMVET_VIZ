@@ -44,7 +44,7 @@ The app writes everything it writes in the user's place inside one folder, `SPAR
 | `audit_tables/`, `audit_trial/` | tables of the audit copy; trial folders | derived by key; trial is scratch |
 | `logs/id_logs/`, `logs/audit_logs/` | one id log and one audit log per session | section 12 (D-0748, D-0894) |
 | `blueprint_drafts/` | the user's unsaved BLUEPRINT drafts (only with ghost save on) | still made at start (`app_root.py`); BLUEPRINT's own document owns what goes in it |
-| `imports/` | bundles imported before 2026-12-06 | new bundle imports write none (D-1053); whether old imports remain is not verified |
+| `imports/` (no longer made) | bundles imported before 2026-12-06 | new bundle imports write none (D-1053); the folder and the `imports_dir` reading were removed (BUNDLE-IMPORT-GAPS), so an `imports/` folder of an earlier version is not read, not moved and not deleted |
 | `blueprint/sessions/` | BLUEPRINT sessions | section 14 (D-1144) |
 | `recipes/` | the user's own recipes | decided, designed elsewhere (section 17); made and empty |
 | `session_intake/` | copies of a view that has no session yet | scratch (section 2.3) |
@@ -220,7 +220,7 @@ Restore reads the register and its newest save. The user always presses Restore 
 | A save with another main data hash or none | refused | D-0711 (S1 review) |
 | A session that holds no copy of its data (made before W4b, or seeded by a test) | refused with "its data could not be compared with the data now loaded"; nothing applied. "Made on other data" is told only for tables read at their usual place (a deployment with no sessions per table) | built W4b/W4a; state after W5 not checked |
 | A different metadata file | allowed with a notice; steps applied again | D-0713, D-0715 |
-| A session whose template is not in this deployment (imported) | decided: Restore runs on the session's own copy and says the template is not in this deployment; built state not checked | D-1252 (refines D-1053, D-0954); task RESTORE-IMPORTED-OWN-COPY |
+| A session whose template is not in this deployment (imported) | Restore runs on the session's own copy and says the template is not in this deployment (built 2026-12-12; the view lists the recipe as running only on the session's copy; not refused for the missing template, every other check still refuses; PROVISIONAL words) | D-1252 (refines D-1053, D-0954); task RESTORE-IMPORTED-OWN-COPY |
 
 After a Restore the view is on the restored session, so the next save goes there. The view is switched to the session's data only when the Restore goes through. Versions are recorded in the register and in every save, and the git commit is recorded and never compared (D-0961). The refusal is one plain line that names both versions (`session_version_refusal`); the same version refusal holds when a zip is imported and when a stored session of another version would be reopened (W8).
 
@@ -248,7 +248,7 @@ The bundle's `effective_run.yaml` carries a block `session` (session id, audit i
 
 ### 10.4 A bundle as a session (D-1053, built 2026-12-06)
 
-An imported reproducibility bundle becomes its OWN session of the template it was made from. The bundle's recipe becomes the session's flat copy and its data files the session's own copies (source `bundle`, event `bundle_imported`). Nothing is written into the templates folder. A bundle of another app, polars or plotnine version is refused as a zip is. A bundle with no recipe or data is refused with a plain line. The same bundle imported twice finds the session that already holds it and makes none. Whether a bundle's data left over from earlier imports in `imports/` remains is not verified.
+An imported reproducibility bundle becomes its OWN session of the template it was made from. The bundle's recipe becomes the session's flat copy and its data files the session's own copies (source `bundle`, event `bundle_imported`). Nothing is written into the templates folder. A bundle of another app, polars or plotnine version is refused as a zip is. A bundle with no recipe or data is refused with a plain line. The same bundle imported twice finds the session that already holds it and makes none. The import is all or nothing, and the `imports` folder and the `imports_dir` reading of the orchestrator are removed: the bundle's data are the session's own copies (BUNDLE-IMPORT-GAPS, built 2026-12-12); data left in an `imports/` folder by earlier imports is not read.
 
 ## 11. Deletion, retention, growth, the index
 

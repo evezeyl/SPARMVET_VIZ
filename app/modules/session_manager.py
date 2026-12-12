@@ -386,8 +386,6 @@ def data_source_of(orchestrator, recipe_id: str) -> str:
     """Where the data files of `recipe_id` come from in this deployment (the source recorded for a file that carries no origin of its own): a recipe imported from a
     bundle, a deployment whose pipeline hands its data in, else the example data of the template (W5: a recipe names no data file, D-0967; a session's copy always
     carries its own origin, so this is said only of a file read where the view holds no copy). One value for every table of the recipe."""
-    if orchestrator.import_data_dir(recipe_id) is not None:
-        return sr.SOURCE_BUNDLE
     if getattr(orchestrator, "pipeline_data", None) is not None:
         return sr.SOURCE_PIPELINE
     return sr.SOURCE_EXAMPLE

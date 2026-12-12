@@ -896,6 +896,45 @@ def define_session_server(input, output, session, *,
             _notify("⚠️ " + notice(f"The record of this Restore could not be written in session {session_id[:24]}",
                                    "check that the user data folder can be written; the Restore itself is not affected", exc), type="warning", duration=10)
 
+    _pending_own_copy: reactive.Value = reactive.Value(None)      # (session id, recipe id) of a Restore waiting for the selector to reach the session's own copy (D-1252)
+
+    def _open_on_own_copy(ghost: dict, session_id: str, saved_id: str) -> None:
+        """D-1252: the deployment has no template of the session's recipe. The Restore runs the session on its own copy (the checks that decide whether it may run are the same ones, D-0960):
+        a version or a copy that is refused refuses here and the view is not touched; otherwise the recipe is listed in this view as running only on the session's copy, the selector
+        moves to it, and the Restore goes on when the selector has reached it (`_continue_own_copy_restore`)."""
+        from app.modules.session_manager import LegacySessionError
+        try:
+            t3_ghosts, _skipped = session_manager.scan_t3_ghosts(session_id)
+        except LegacySessionError as exc:
+            _notify(f"❌ {exc}", type="error", duration=12)
+            return
+        version_refusal = session_version_refusal(ghost, t3_ghosts[0] if t3_ghosts else None)
+        if version_refusal:
+            _record_restore(session_id, "refused", "refused: the session was made with another app, polars or plotnine version (nothing was applied)")
+            _notify("❌ " + version_refusal, type="error", duration=25)
+            return
+        run, run_refusal = _copy_run_for(ghost, t3_ghosts, session_id)
+        if run_refusal:
+            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, or the save was not made on it (nothing was applied)")
+            _notify("❌ " + run_refusal, type="error", duration=25)
+            return
+        orchestrator.add_copy_only(saved_id)
+        orchestrator.set_recipe_run(saved_id, run)
+        _pending_own_copy.set((session_id, saved_id))
+        ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(orchestrator.listed_recipes(bootloader.available_data_analysis_recipes), copy_only=orchestrator.copy_only),
+                         selected=saved_id)
+
+    @reactive.Effect
+    def _continue_own_copy_restore():
+        """Goes on with a Restore that moved the view to the session's own copy, once the selector holds that recipe (the readers of the recipe then read it)."""
+        open_id = _open_recipe_id()
+        with reactive.isolate():
+            pending = _pending_own_copy.get()
+            if not pending or open_id != pending[1]:
+                return
+            _pending_own_copy.set(None)
+            _restore_session(pending[0])
+
     @_notify.as_one_result
     def _restore_session(session_id: str) -> None:
         """Run T1/T2 restore + open T3 ghost picker notification."""
@@ -910,6 +949,12 @@ def define_session_server(input, output, session, *,
             return
         if ghost is None:
             _notify("❌ Session assembly record not found.", type="error", duration=6)
+            return
+
+        # D-1252: a session whose template is not in this deployment (an imported bundle) runs on its own copy: the view is moved to it first, then this Restore goes on.
+        saved_id = ghost.get("data_analysis_recipe_id") or ""
+        if (orchestrator is not None and saved_id and saved_id != _open_recipe_id() and saved_id not in bootloader.discovered_data_analysis_recipes):
+            _open_on_own_copy(ghost, session_id, saved_id)
             return
 
         # D-0317: a session of another recipe is refused: nothing is applied and nothing is changed. Compared: the recipe id
@@ -1103,6 +1148,8 @@ def define_session_server(input, output, session, *,
             log_warning = record_restored(session_manager.location_4, new_state, _open_recipe_id(), len(steps))       # the audit log says that the session was restored (D-0679)
             if log_warning:
                 _notify(log_warning, type="warning", duration=10)
+            if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
+                _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(
                 f"✅ Session restored ({latest.get('saved_at','')[:16]}). "
                 f"{len(t3_ghosts)} save(s) available for this batch.",
@@ -1113,6 +1160,8 @@ def define_session_server(input, output, session, *,
             _switch_data()      # S5: no steps to put into the view, but its data is the session's: HOME's sync moves the view to it
             _record_restore(session_id, "restored", "restored: the session has no saved audit steps, nothing was put into the view", steps=0,
                             recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))
+            if orchestrator is not None and orchestrator.is_copy_only(recipe_id):
+                _notify(recipe_copy.template_absent_words(recipe_id), type="warning", duration=15)      # D-1252
             _notify(
                 "✅ Assembly session found. It has no saved audit steps, so nothing was restored and the audit steps in this "
                 "view are unchanged.",
