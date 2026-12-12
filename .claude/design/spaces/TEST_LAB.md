@@ -73,7 +73,7 @@ libs/test_lab (Tier 2: utils only of the repository's libraries)
   change_tables    the columns of changes.tsv and id_changes.tsv   (built)
   anonymiser       pseudonymisation codes, the mapping, putting the ids back   (built, TL8)
   dummy            replaces aqua_synthesizer   (not built, TL7)
-  batches          the stack tool, headless   (not built, TB1, TB2)
+  batches          the stack tool, headless   (step A built, TB1; step B not built, TB2)
 app/shared (Tier 3, D-1137)
   file_check       HOME's Data Import check of one file for one or more tables, without session code   (built, TL6)
 app/testlab (Tier 3, Shiny)   imports libs and app.shared only   (not built, TL9)
@@ -539,7 +539,8 @@ Order rule (as BLUEPRINT's plan): the shared pieces and HOME's small changes fir
 | TL10 | Retire the old code | section 12 | not built | `libs/id_reconciliation/`, `reformatter.py`, `extractor.py`, the scaffold, the old handler all present; task TL10-ID-PATTERNS-RETIRE |
 | TL-G | Gating | the release turns TEST_LAB on | not built | `release/app_features_release.yaml:13` is `test_lab_enabled: false` |
 | TL-D | Records | section 12 last paragraph | not built | this page is the first step; the ADR, the rules and the user book follow |
-| TB1, TB2, TB-W, TB3, TB-D | the stack tool | section 10 | not built | `libs/test_lab/src/test_lab/batches.py` absent; tasks TB1 to TB-D open |
+| TB1 | the stack tool, step A (headless) | section 10 | built on branch `task/tb1-stack-batches`, not merged | `libs/test_lab/src/test_lab/batches.py` (`propose_types`, `stack`, `log_text`, `write_stacked`); `libs/test_lab/tests/test_batches.py` |
+| TB2, TB-W, TB3, TB-D | the stack tool, step B, words, screen, documentation | section 10 | not built | no step B in `batches.py`; tasks TB2 to TB-D open |
 
 ### 16.1 What each slice that is not built must prove (from design revision 3, section 14)
 
