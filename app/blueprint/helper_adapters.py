@@ -16,13 +16,12 @@ nothing) and `--strict-mcp-config` with no config loads no tool server. The old 
 environment, so the command line uses the Claude login and never an API key of the environment (the API backend is the other choice of the toggle, D-1143).
 Whether personal memory stays out is proved by the canary probe (`app/tests/test_blueprint_helper_canary.py`, run on request only).
 
-THE API (`ApiAdapter`). The `anthropic` package is imported only when the API backend is used (a fake client is handed in by the tests; S16b adds the package
-to the requirements). The instructions are the `system` text (cached: the same text for the calls at one place), the message is one user message, and the
+THE API (`ApiAdapter`). The `anthropic` package is imported only when the API backend is used (a fake client is handed in by the tests; `anthropic` is in the app's requirements and `uv.lock` since S16b). The instructions are the `system` text (cached: the same text for the calls at one place), the message is one user message, and the
 answer is asked in the Proposal form with structured output (`output_config.format`, a JSON schema). The key comes from the caller (default: the environment
-variable `ANTHROPIC_API_KEY`; the keyring and the key typed in the panel are slice S16b); it is read at each call, never kept by the adapter, and never put in
+variable `ANTHROPIC_API_KEY`; the key typed in the panel and the keyring are held by `helper_access.ApiKeyHolder`, slice S16b); it is read at each call, never kept by the adapter, and never put in
 an error text.
 
-Consumed by: the Claude panel (slice S20) and the switch and key of S16b. If deleted: BLUEPRINT has no Claude helper; building recipes is unaffected.
+Consumed by: the Claude panel (slice S20) through `app/blueprint/helper_access.py` (the switch and the key, S16b). If deleted: BLUEPRINT has no Claude helper; building recipes is unaffected.
 
 PROVISIONAL (the builder's; the owner has not seen them): `--system-prompt` rather than the design's `--system-prompt-file` (that flag is in the program but not
 in `claude --help`); the time limit (300 s); the empty folder made new for each call; taking the two API variables out of the command's environment;
@@ -32,7 +31,7 @@ checks it); no server-side fallback to another model (a refusal is told, nothing
 # @deps
 # provides: class:CliAdapter, class:ApiAdapter, class:Availability, class:AskFailed, constant:CLI_FLAGS, function:read_answer
 # consumes: app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA, parse_proposal, Proposal, ProposalRefused), app/blueprint/helper_request.py (HelperRequest)
-# consumed_by: app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py
+# consumed_by: app/blueprint/helper_access.py (make_adapter, imported inside it only), app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_access.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1146)
 # @end_deps
 """
@@ -194,7 +193,7 @@ class ApiAdapter:
     makes the client from the key (default: `anthropic.Anthropic`, imported here only)."""
 
     def __init__(self, model: str, *, key: Optional[Callable[[], Optional[str]]] = None, client_factory: Optional[Callable[[str], Any]] = None,
-                 max_tokens: int = 16000, key_name: str = "ANTHROPIC_API_KEY") -> None:
+                 max_tokens: int = 16000, key_name: Optional[str] = "ANTHROPIC_API_KEY") -> None:
         if not str(model or "").strip():
             raise ValueError("the API needs the model to use (the deployment names it)")
         self.model = str(model)
@@ -212,9 +211,13 @@ class ApiAdapter:
             raise RuntimeError("The anthropic package is not installed in this app; the Claude helper (API) is off.")
         return _anthropic_client
 
+    def _no_key_text(self) -> str:
+        """`key_name`: the environment variable the key may come from; None when the key comes from the person (typed or kept in the keyring, `helper_access`)."""
+        return f"No API key: the variable {self.key_name} is not set." if self.key_name else "No API key has been given."
+
     def available(self) -> Availability:
         if not self._key():
-            return Availability(False, f"No API key: the variable {self.key_name} is not set; the Claude helper (API) is off.")
+            return Availability(False, self._no_key_text() + " The Claude helper (API) is off.")
         try:
             self._factory()
         except RuntimeError as error:
@@ -234,7 +237,7 @@ class ApiAdapter:
     def ask(self, request: HelperRequest) -> Answer:
         key = self._key()
         if not key:
-            return AskFailed(f"No API key: the variable {self.key_name} is not set. Nothing was sent.")
+            return AskFailed(self._no_key_text() + " Nothing was sent.")
         try:
             client = self._factory()(key)
         except RuntimeError as error:
