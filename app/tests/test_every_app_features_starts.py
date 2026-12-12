@@ -35,6 +35,25 @@ WITH_BLUEPRINT = {"developer", "qa", "standalone"}
 SERVER_ERRORS = ("Unhandled error", "Traceback", "ReactiveWarning")
 
 
+def _wait_opening_done(page: Page, timeout_s: int = 180) -> None:
+    """Waits until the recipe opening has ended: the page is not busy and no progress notification is shown, for 3 checks in a row.
+
+    Why: the opening runs on the event-loop thread of the app, which answers a stop signal only after it ends. The opening
+    shows a Shiny progress notification while it works and the page is `shiny-busy` until its answer arrives; this holds for
+    every app features file, also the non-interactive ones that have no `#data_view` to wait for.
+    """
+    idle_js = """() => !document.documentElement.classList.contains('shiny-busy')
+        && document.querySelectorAll('#shiny-notification-panel .shiny-progress, #shiny-notification-panel .shiny-notification-progress').length === 0"""
+    stable = 0
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        stable = stable + 1 if page.evaluate(idle_js) else 0
+        if stable >= 3:
+            return
+        time.sleep(1)
+    raise AssertionError(f"the recipe opening did not end within {timeout_s} s")
+
+
 class _PlainLoader(yaml.SafeLoader):
     """Reads an app features file as it is: the `!include` of the sidebar files is not followed, the flags do not need it."""
 
@@ -100,6 +119,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             assert page.locator("#home_mode").count() == (1 if interactive and audit else 0), "the mode switch follows the audit flag"
             assert page.locator("#audit_compare").count() == 0, "Compare is not shown in Exploration"
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")
+            _wait_opening_done(page)
             time.sleep(4)
             tab = page.get_by_text("Blueprint Architect", exact=True)
             if app_features in WITH_BLUEPRINT:
@@ -110,6 +130,11 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
                 assert tab.count() == 0, "the Blueprint Architect tab is shown although blueprint_enabled is off"
         finally:
             proc.terminate()
-            proc.wait(timeout=20)
+            try:
+                proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+                pytest.fail("the app did not stop within 60 s after the stop signal (it was killed)")
     text = log.read_text()
     assert not any(marker in text for marker in SERVER_ERRORS), text[-1500:]
