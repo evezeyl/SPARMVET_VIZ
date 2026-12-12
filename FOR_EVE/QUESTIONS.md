@@ -23,6 +23,12 @@ D-0993 (the value typed in the add-row filter form stays after a visit to anothe
 Recommendation: yes for all, the same rule. Alternative: only typed boxes.
 Your answer:
 
+### 160. Restore of an imported session whose template is not in this deployment (asked 2026-12-12)
+
+A reproducibility bundle becomes its own session of the template it was made from (D-1053). When that template is absent from the deployment, no recipe can be opened, and Restore refuses with "no recipe is open. Open that recipe first", which the user cannot do. The session's own copy and data stay intact.
+Recommendation: Restore runs the session on its own copy of the template (the copy is the session's record, D-0954) and says that the template itself is not in this deployment. Alternative: keep the refusal, with a clear sentence (the template X is not in this deployment; ask the person who runs it to add it).
+Your answer:
+
 ## TEST_LAB
 
 ### 154. Batch stacking tool: what is still open (asked 2026-12-11, reduced 2026-12-12)
@@ -48,4 +54,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12: open items 4 (154, 157, 158, 159). Ledger total 1249 (EVE 1226, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
+2026-12-12: open items 5 (154, 157, 158, 159, 160). Ledger total 1249 (EVE 1226, AGENT 16, NOT STATED 3, REVIEW SESSION 4).
