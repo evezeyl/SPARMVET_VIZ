@@ -10,28 +10,7 @@ Owner: the coordinator.
 - Her answers go to the ledger. They never stay only here. An answered item is removed from this file once the ledger has it.
 - Sections with no open question are not listed.
 
-**Checked 2026-12-12:** questions 162 to 191 were checked against all records on 2026-12-12. The ones that were revised, settled or need no decision were recorded and removed (see the ledger lines D-1267 to D-1279 and the marks in the "Superseded lines" section of the ledger). Question 161 (Nordic letters, with former 162 and 179) was answered on 2026-12-12 (option A, ledger D-1279) and removed. Two open questions remain: 175 and 187.
-
-## Design consolidation: export (asked 2026-12-12)
-
-### 175. The form of the audit recipe an export writes (asked 2026-12-12; rewritten)
-
-Today there are two forms of the audit recipe:
-- **In memory** (the copy HOME runs): the recipe's own steps per tier, then a second list of audit steps with their reason (`audit_steps` and `audit_comment`). Decided on 2026-11-20 (D-0329, D-0332: "easier to see what has been modified"). Built: `audit_copy.py`, `recipe_tiers.py:42-44`, checks AU01 to AU04.
-- **Exported** (the audit recipe in the bundle): the audit steps are plain steps at their place, with the reason as `comment` and the audit id. Decided later (D-0780, D-0782, D-0790, D-0977). Built: `audit_places.py:253-265`; tested alone.
-
-History, so you see why this comes back: on 2026-11-29 you chose the plain-step form (D-0790, "yes to the proposal") on a note that said the two-list form was "never merged". That note was wrong: the two-list form was merged on 2026-11-20 (merge 40d391f6) and is still the form of the checker and of the audit copy. Your answer to question 165 (today: one recipe with the steps in it) fits the exported form.
-
-Question: one form or two?
-
-Options:
-- **(a) Keep both forms, as built.** Pro: the screen keeps the two lists, so the difference from the recipe's own steps is shown. Con: two forms of one thing; the export and the screen can differ in layout.
-- **(b) One form everywhere: plain steps with the reason in `comment` and the audit id.** Pro: one form, one file; what was added stays visible through the audit id and the comment. Con: the copy in memory no longer lists the audit steps apart from the recipe's own steps.
-- **(c) Two lists in the export too (D-0332 as decided).** Pro: the export shows the same two lists as the screen. Con: it reverses D-0790 and D-0977 in part, and question 165 must be read again.
-
-Recommendation: **(b).** It matches D-0780, D-0790, D-0977 and question 165 (all later than D-0332), and the audit id plus the comment keep "what was modified" visible. If you choose (b), a ledger line replaces D-0329 and D-0332 in part.
-
-Your answer:
+**Checked 2026-12-12:** questions 162 to 191 were checked against all records on 2026-12-12. The ones that were revised, settled or need no decision were recorded and removed (see the ledger lines D-1267 to D-1279 and the marks in the "Superseded lines" section of the ledger). Question 161 (Nordic letters, with former 162 and 179) was answered on 2026-12-12 (option A, ledger D-1279) and removed. Question 175 (the form of the audit recipe) was answered on 2026-12-12 (option b, ledger D-1280) and removed. One open question remains: 187.
 
 ## Design consolidation: HOME (asked 2026-12-12)
 
