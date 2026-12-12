@@ -117,9 +117,9 @@
 
 ## `app/blueprint/helper_access.py`
 - **Role:** `info`
-- **provides:** `class:DeploymentHelper`, `class:HelperPreferences`, `class:HelperStatus`, `class:ApiKeyHolder`, `class:KeyStoreError`, `class:KeyringNotOffered`, `class:HelperOff`, `function:deployment_helper`, `function:status`, `function:load_preferences`, `function:save_preferences`, `function:make_adapter`, `constant:BACKEND_CLI`, `constant:BACKEND_API`
-- **consumes:** `app/blueprint/helper_adapters.py (CliAdapter`, `ApiAdapter; imported only inside make_adapter)`, `keyring (imported only inside ApiKeyHolder when it is offered)`, `anthropic (only through helper_adapters`, `when the API is used)`
-- **consumed_by:** `app/tests/test_blueprint_helper_access.py`
+- **provides:** `class:DeploymentHelper`, `class:HelperPreferences`, `class:HelperStatus`, `class:ApiKeyHolder`, `class:KeyStoreError`, `class:KeyringNotOffered`, `class:HelperOff`, `function:deployment_helper`, `function:key_holder`, `function:status`, `function:load_preferences`, `function:save_preferences`, `function:make_adapter`, `constant:BACKEND_CLI`, `constant:BACKEND_API`
+- **consumes:** `app/shared/helper_deployment.py (the three keys)`, `app/blueprint/helper_adapters.py (CliAdapter`, `ApiAdapter; imported only inside make_adapter)`, `keyring (imported only inside ApiKeyHolder when it is offered)`, `anthropic (only through helper_adapters`, `when the API is used)`
+- **consumed_by:** `app/tests/test_blueprint_helper_access.py`, `app/tests/test_helper_deployment_keys.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152`, `D-1157)`
 
 ## `app/blueprint/helper_adapters.py`
@@ -874,6 +874,13 @@
 - **consumes:** `app/shared/catalogues.py (checker_catalogs)`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `check_recipe_file)`, `libs/utils/src/utils/recipe_graph.py (build_graph)`, `libs/utils/src/utils/recipe_tiers.py (tier3_steps)`, `libs/utils/src/utils/id_completion.py (METADATA_ID`, `declared_id_columns`, `duplicate_ids_refusal)`, `libs/utils/src/utils/config_loader.py (ConfigManager)`, `libs/utils/src/utils/table_keys.py (load_error_text)`, `libs/transformer/src/transformer/data_wrangler.py (tier_steps)`
 - **consumed_by:** `app/src/bootloader.py`, `app/modules/home_data_check.py`, `app/modules/data_analysis_recipe_validator.py`, `app/modules/bundle_importer.py`, `app/handlers/blueprint_handlers.py`, `app/handlers/recipe_gate_handlers.py`, `assets/scripts/recipe_pictures.py`, `app/tests/test_gate_equality.py`
 - **doc:** `.claude/rules/rules_data_analysis_recipe_structure.md#11`, `.claude/knowledge/decision_ledger.md (D-1137`, `D-0760`, `D-0763`, `D-0773`, `D-1117)`, `.claude/knowledge/architecture_decisions.md#ADR-107`
+
+## `app/shared/helper_deployment.py`
+- **Role:** `info`
+- **provides:** `function:users_problem`, `function:backends_problem`, `function:key_problem`, `function:effective_users`, `function:allowed_backends`, `constant:BACKEND_CLI`, `constant:BACKEND_API`, `constant:USERS_ONE`, `constant:USERS_MANY`, `constant:KEY_DEPLOYMENT`
+- **consumes:** `none`
+- **consumed_by:** `app/modules/app_features_validator.py`, `app/blueprint/helper_access.py`, `app/tests/test_helper_deployment_keys.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1146`, `D-1152`, `D-1157)`
 
 ## `app/shared/notices.py`
 - **Role:** `info`
