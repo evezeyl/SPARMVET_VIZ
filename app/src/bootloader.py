@@ -914,7 +914,7 @@ class Bootloader:
             return {}  # unreachable
 
         try:
-            with open(self.deployment_path, "r") as f:
+            with open(self.deployment_path, "r", encoding="utf-8") as f:
                 data = yaml.safe_load(f) or {}
             # ~ and ${VAR} in the folders of the deployment (ADR-091); an unset variable stops the app
             exit_if_errors(expand_deployment_paths(data, str(self.deployment_path)))
@@ -982,7 +982,7 @@ class Bootloader:
                 rel = loader.construct_scalar(node)
                 abs_inc = path.parent / rel
                 try:
-                    with open(abs_inc) as inc_f:
+                    with open(abs_inc, encoding="utf-8") as inc_f:
                         return yaml.safe_load(inc_f) or {}
                 except FileNotFoundError:
                     print(f"[Bootloader] WARNING: !include target not found: {abs_inc}")
@@ -990,7 +990,7 @@ class Bootloader:
 
             _TemplateLoader.add_constructor("!include", _include_constructor)
 
-            with open(path, "r") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 config = yaml.load(f, Loader=_TemplateLoader) or {}
             exit_if_errors(renamed_app_features_key_errors(config, str(path)))
         except Exception as e:
@@ -1192,7 +1192,7 @@ class Bootloader:
             )
         else:
             try:
-                with open(palette_path) as f:
+                with open(palette_path, encoding="utf-8") as f:
                     raw = yaml.safe_load(f)
                 if not isinstance(raw, dict):
                     raise ValueError(

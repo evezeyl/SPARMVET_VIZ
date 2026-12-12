@@ -52,7 +52,7 @@ def audit_palette_file(palette_path: Path) -> tuple[list[str], list[str], list[s
 
     # Parse YAML
     try:
-        raw = yaml.safe_load(palette_path.read_text())
+        raw = yaml.safe_load(palette_path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         violations.append(f"PARSE_ERROR — {palette_path.resolve()} is not valid YAML: {exc}")
         return violations, warnings, infos
@@ -207,7 +207,7 @@ def main() -> None:
     if args.output:
         out = Path(args.output)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(report)
+        out.write_text(report, encoding="utf-8")
         print(f"\nReport written to: {out}", file=sys.stderr)
 
     sys.exit(exit_code)

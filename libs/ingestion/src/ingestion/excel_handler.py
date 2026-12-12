@@ -32,7 +32,7 @@ def main():
         print(f"Error: Config file '{config_path}' not found.")
         return
 
-    with open(config_path, 'r') as f:
+    with open(config_path, 'r', encoding="utf-8") as f:
         try:
             config = yaml.safe_load(f)
         except yaml.YAMLError as exc:

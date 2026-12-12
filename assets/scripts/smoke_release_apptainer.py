@@ -254,7 +254,7 @@ def run(args: argparse.Namespace) -> None:
         wait_for_page(url + "/", process, log, args.timeout)
         check_maps(find_app_pid(), forbidden)
         if decoys["marker"].exists():
-            raise SmokeError(f"A decoy library of the computer was imported: {decoys['marker'].read_text()}")
+            raise SmokeError(f"A decoy library of the computer was imported: {decoys['marker'].read_text(encoding='utf-8')}")
         print("[4] the careless command: the app runs and has loaded nothing of the hostile computer")
     finally:
         stop_app(process)

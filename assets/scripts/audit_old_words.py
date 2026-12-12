@@ -214,7 +214,7 @@ def main() -> int:
     if args.json:
         out = {f"{w}|{wh}|{a}": n for (w, wh, a), n in sorted(counts.items())}
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json).write_text(json.dumps(out, indent=2) + "\n")
+        Path(args.json).write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
     if args.check and counts:
         print("\nCHECK FAILED: retired words remain outside the exclusions.", file=sys.stderr)
         return 1

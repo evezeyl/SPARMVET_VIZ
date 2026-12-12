@@ -62,15 +62,15 @@ def probe(browser: Path) -> dict:
                                 capture_output=True, text=True, timeout=1800)
         if not (out / "finished").is_file():
             sys.exit("The probe did not finish:\n" + (result.stderr or result.stdout)[-1500:])
-        missing = [line for line in (out / "ldd.txt").read_text().splitlines() if "not found" in line]
+        missing = [line for line in (out / "ldd.txt").read_text(encoding="utf-8").splitlines() if "not found" in line]
         if missing:
             sys.exit("Libraries are still missing after the install: " + "; ".join(m.strip() for m in missing) + "\nAdd their packages to PACKAGES.")
         used: dict[str, list[str]] = {}
-        for line in (out / "used.txt").read_text().splitlines():
+        for line in (out / "used.txt").read_text(encoding="utf-8").splitlines():
             name, package = line.split("|")
             used.setdefault(package, []).append(name)
         packages = []
-        for line in (out / "info.txt").read_text().splitlines():
+        for line in (out / "info.txt").read_text(encoding="utf-8").splitlines():
             name, version, filename, sha = line.split("|")
             if not filename or not sha:
                 sys.exit(f"The archive has no file or hash for {name} {version}.")

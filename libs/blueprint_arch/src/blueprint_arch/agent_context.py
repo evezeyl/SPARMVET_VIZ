@@ -126,7 +126,7 @@ def _build_data_analysis_recipe_context(data_analysis_recipe_path: Path) -> str:
         return f"## Active Data Analysis Recipe\nPath: {data_analysis_recipe_path}\n(file not found)"
 
     try:
-        with open(data_analysis_recipe_path, "r") as f:
+        with open(data_analysis_recipe_path, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
     except Exception as exc:
         return f"## Active Data Analysis Recipe\nPath: {data_analysis_recipe_path}\n(parse error: {exc})"

@@ -111,13 +111,13 @@ class AquaSynthesizer:
         path = scenarios_dir / f"{name}.yaml"
         wrapped = {"synthetic_data_config": {**config, "scenario": {"name": name}}}
         content = self.MANDATORY_HEADER + yaml.safe_dump(wrapped, sort_keys=False, allow_unicode=True)
-        path.write_text(content)
+        path.write_text(content, encoding="utf-8")
         return path
 
     def load_config(self, name: str, scenarios_dir: Path) -> dict:
         """Load a named scenario YAML. Returns the config dict (scenario metadata stripped)."""
         path = Path(scenarios_dir) / f"{name}.yaml"
-        data = yaml.safe_load(path.read_text())
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
         inner = dict(data["synthetic_data_config"])
         inner.pop("scenario", None)
         return inner
@@ -391,7 +391,7 @@ def main():
         headers = args.generate_only
         n = args.n_rows
         target_file = out_dir / f"synthetic_gen_{timestamp}.tsv"
-        with open(target_file, "w") as f:
+        with open(target_file, "w", encoding="utf-8") as f:
             f.write("\t".join(headers) + "\n")
             for i in range(n):
                 row_vals = []

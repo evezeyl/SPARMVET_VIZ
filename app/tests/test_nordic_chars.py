@@ -368,7 +368,7 @@ def _label_read_under(tmp_path, locale_name, utf8_mode):
     code = ("import sys\nfrom utils.config_loader import ConfigManager\n"
             "cfg = ConfigManager(sys.argv[1])\n"
             "sys.stdout.buffer.write(cfg.raw_config['info']['ui_label'].encode('utf-8'))\n")
-    env = {**os.environ, "LC_ALL": locale_name, "LANG": locale_name, "PYTHONUTF8": "1" if utf8_mode else "0", "PYTHONPATH": str(ROOT)}
+    env = {**os.environ, "LC_ALL": locale_name, "LANG": locale_name, "PYTHONUTF8": "1" if utf8_mode else "0", "PYTHONPATH": os.pathsep.join(filter(None, [str(ROOT), os.environ.get("PYTHONPATH", "")]))}
     done = subprocess.run([sys.executable, "-X", "utf8=1" if utf8_mode else "utf8=0", "-c", code, str(entry)], env=env, capture_output=True, timeout=120)
     return done.stdout.decode("utf-8", "replace")
 
@@ -381,10 +381,6 @@ def test_the_recipe_is_read_right_in_utf_8_mode_on_a_non_utf_8_system(tmp_path):
     assert _label_read_under(tmp_path, "af_ZA.iso88591", True) == LABEL
 
 
-@pytest.mark.xfail(reason="DEFECT: libs/utils/src/utils/config_loader.py opens the recipe with open(path, 'r') and no encoding (lines 88 and 136): a recipe with a letter is read in the system "
-                          "encoding, so a start of the app without UTF-8 mode on a non-UTF-8 system (a developer run on Windows) refuses the recipe with a misleading \"YAML syntax error\" (seen on Linux with an ISO-8859-1 locale). The release launchers "
-                          "set UTF-8 mode, so a user of the release is not affected. 25 reads in app/ and libs/ have no encoding (config_loader, recipe_copy, session_manager, gallery_handlers). "
-                          "Reported, not fixed in this task.", strict=True)
 def test_a_recipe_with_the_letters_is_read_right_without_utf_8_mode_on_a_non_utf_8_system(tmp_path):
     assert _label_read_under(tmp_path, "af_ZA.iso88591", False) == LABEL
 

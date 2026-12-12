@@ -121,7 +121,7 @@ def alive(pid: int) -> bool:
     except PermissionError:
         return True
     try:                                        # a zombie (ended, not yet collected by its parent) is not running
-        return Path(f"/proc/{pid}/stat").read_text().split(")")[-1].split()[0] != "Z"
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split(")")[-1].split()[0] != "Z"
     except OSError:
         return True
 

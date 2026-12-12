@@ -403,7 +403,7 @@ def read_register(session_dir: Path, label: str = "") -> dict | None:
     if not path.exists():
         return None
     where = f"{label or 'Session ' + Path(session_dir).name} ({REGISTER_FILE})"
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"{where} is not a session file: it holds {type(data).__name__}, not the record of a session.")
     from app.modules.renamed_keys import legacy_session_problem      # a file with the current number and keys from before the rename names its fix (ADR-091)
@@ -431,7 +431,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     expected = int(register.get("revision") or 0)
     if path.exists():
         try:
-            on_disk = int(json.loads(path.read_text()).get("revision") or 0)
+            on_disk = int(json.loads(path.read_text(encoding="utf-8")).get("revision") or 0)
         except Exception:
             on_disk = None
         if on_disk is not None and on_disk != expected:
@@ -441,7 +441,7 @@ def write_register(session_dir: Path, register: dict) -> dict:
     out = {**register, "revision": expected + 1, "last_used": now_iso()}      # `last_used`: when the register was last written (the panel of later slices sorts and warns by it)
     tmp = session_dir / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
     try:
-        tmp.write_text(json.dumps(out, indent=2))
+        tmp.write_text(json.dumps(out, indent=2), encoding="utf-8")
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -561,7 +561,7 @@ def _index_entry(register: Mapping, folder: Path, size: int) -> dict:
 def read_index(root: Path) -> dict | None:
     """The index on disk, or None when it is missing, unreadable, not a mapping, of another format number or without its `sessions` mapping. No error: the caller rebuilds it."""
     try:
-        data = json.loads(index_path(root).read_text())
+        data = json.loads(index_path(root).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("format") != INDEX_FORMAT or not isinstance(data.get("sessions"), dict):
@@ -605,7 +605,7 @@ def refresh_index(root: Path, skipped: list | None = None, *, write: bool = True
     if write and previous != index:
         tmp = Path(root) / f".{uuid.uuid4().hex[:8]}.tmp"      # short (D-1115)
         try:
-            tmp.write_text(json.dumps(index, indent=2))
+            tmp.write_text(json.dumps(index, indent=2), encoding="utf-8")
             os.replace(tmp, index_path(root))
         except OSError as exc:
             problem = f"The index of the sessions could not be written ({exc.strerror or exc}); it is rebuilt from the sessions each time."
