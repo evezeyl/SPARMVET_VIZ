@@ -282,3 +282,22 @@ def test_the_column_and_operator_of_an_unfinished_filter_row_stay(home: Page):
     wait_shiny(page)
     after = page.evaluate("() => [document.getElementById('fb_col').value, document.getElementById('fb_op').value]")
     assert after == before, (before, after)
+
+
+def test_the_value_typed_in_an_unfinished_filter_row_stays(home: Page):
+    """The value the user typed in the add-row form, not yet added, is as she left it after a visit to another user space (D-0993, refines D-0938)."""
+    from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
+    from app.tests.test_shiny_smoke import _choose_fb_op
+    page = home
+    _choose_column_firmly(page, "identity")
+    _choose_fb_op(page, "lt")
+    wait_shiny(page)
+    page.wait_for_function("() => document.getElementById('fb_value') !== null", timeout=15_000)
+    page.locator("#fb_value").fill("77")
+    page.locator("#fb_value").blur()
+    wait_shiny(page)
+    assert page.evaluate("() => document.getElementById('fb_value').value") == "77"
+    _round_trip(page, "Gallery")
+    page.wait_for_function("() => document.getElementById('fb_value') !== null", timeout=30_000)
+    wait_shiny(page)
+    assert page.evaluate("() => document.getElementById('fb_value').value") == "77"
