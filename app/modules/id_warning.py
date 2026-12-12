@@ -10,8 +10,8 @@ is kept per recipe and data batch (the same fingerprints read before: the quiet 
 kept in the log file itself, so a new session on the same data finds it; that a click that could not be written is said in the warning, never hidden.
 
 # @deps
-# provides: function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
-# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words), libs/utils/src/utils/id_log.py (read_log, record_read, log_path)
+# provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
+# consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
 # doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/rules/ui_implementation_contract.md#7.2
 # @end_deps
@@ -23,10 +23,14 @@ from typing import List, Optional
 import yaml
 
 from app.modules.id_check_run import IdCheckRun
-from utils.id_completion import added_line_words
-from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, read_log, record_read
+from utils.id_completion import added_line_words, lookalike_lines
+from utils.id_log import AUTOMATIC, READ, LogOutcome, log_path, lookalike_fingerprint, read_log, record_read
 
 READ_IN_APP = "read in the app"
+
+# What each line about look-alike ids ends with (D-1287, D-1190; PROVISIONAL words): HOME changes no id, and the way to the fix. TEST_LAB is named only where the deployment offers it.
+POINTER_TEST_LAB = "HOME changes no id. Test Lab's set check lists these and writes corrected copies."
+POINTER_SOURCE = "HOME changes no id. Correct them at the source."
 
 
 @dataclass(frozen=True)
@@ -37,14 +41,20 @@ class ReadStatus:
     who: Optional[str] = None
 
 
-def warning_lines(run: Optional[IdCheckRun]) -> List[str]:
+def pointer(test_lab_offered: bool) -> str:
+    """The end of a look-alike line: the pointer to TEST_LAB where the deployment offers it (`test_lab_enabled`, D-1190), else "Correct them at the source"."""
+    return POINTER_TEST_LAB if test_lab_offered else POINTER_SOURCE
+
+
+def warning_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> List[str]:
     """What the user must know, one plain line per finding; empty when the ids are equal everywhere (then there is no warning).
 
     A line per table for: lines added ("missing in original table", with the sentence of the recipe maker), ids of a table that are not in the metadata, lines with
-    no usable id and a difference after the completion (a bug of the app). Then the faults of the checks and of the log itself."""
+    no usable id and a difference after the completion (a bug of the app), then one line per kind of look-alike ids (D-1287) with the pointer to TEST_LAB where it is
+    offered (`test_lab_offered`). Then the faults of the checks and of the log itself."""
     if run is None:
         return []
-    lines: List[str] = difference_lines(run)
+    lines: List[str] = difference_lines(run, test_lab_offered)
     if run.error:
         lines.append(f"The checks of the ids could not be made: {run.error}")
     if run.log_warning:
@@ -52,9 +62,9 @@ def warning_lines(run: Optional[IdCheckRun]) -> List[str]:
     return lines
 
 
-def difference_lines(run: Optional[IdCheckRun]) -> List[str]:
-    """The lines about ids that really differ (added lines, ids not in the metadata, lines with no usable id, a difference after the completion); no line for a fault of
-    the checks or of the log."""
+def difference_lines(run: Optional[IdCheckRun], test_lab_offered: bool = False) -> List[str]:
+    """The lines about ids that really differ (added lines, ids not in the metadata, lines with no usable id, a difference after the completion, ids that look alike);
+    no line for a fault of the checks or of the log."""
     if run is None:
         return []
     lines: List[str] = []
@@ -69,6 +79,7 @@ def difference_lines(run: Optional[IdCheckRun]) -> List[str]:
                 lines.append(f"{t.table}: {t.no_id_lines} line(s) have no usable id; they stay as they are and are not completed.")
             if t.after_difference:
                 lines.append(f"{t.table}: after the completion this table does not hold the same ids as the others. This is a fault of the app: report it.")
+        lines += lookalike_lines(run.report, pointer(test_lab_offered))
     return lines
 
 
@@ -91,8 +102,15 @@ def log_place_text(run: Optional[IdCheckRun]) -> str:
     return f"{place} Every export holds it (id_log.yaml)."
 
 
-def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str) -> ReadStatus:
-    """The last click "I have read this" of this session on these data, found in the log file of the session. A log that is missing or cannot be read, or no session yet, says "not read"."""
+def content_fingerprint(run: Optional[IdCheckRun]) -> str:
+    """What the user is asked to have read, besides the recipe and the data: the look-alike lines ("" when there are none). A click is valid only for the content it saw."""
+    return lookalike_fingerprint(run.report.as_dict()) if run is not None and run.report is not None else ""
+
+
+def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, data_batch_hash: str, content: str = "") -> ReadStatus:
+    """The last click "I have read this" of this session on these data AND on this content (`content`, `content_fingerprint`), found in the log file of the session. A click made
+    before the look-alike lines existed has no fingerprint and counts for a warning without them only: HOME never hides a warning the user has not seen (PROVISIONAL, D-0613).
+    A log that is missing or cannot be read, or no session yet, says "not read"."""
     if not session_id:
         return ReadStatus(False)
     try:
@@ -100,15 +118,16 @@ def read_status(folder: Path, session_id: Optional[str], recipe_sha256: str, dat
     except (OSError, ValueError, yaml.YAMLError):
         return ReadStatus(False)
     mine = [e for e in log["entries"] if isinstance(e, dict) and e.get("kind") == READ
-            and e.get("recipe_sha256") == recipe_sha256 and e.get("data_batch_hash") == data_batch_hash]
+            and e.get("recipe_sha256") == recipe_sha256 and e.get("data_batch_hash") == data_batch_hash
+            and e.get("lookalike_fingerprint", "") == content]
     if not mine:
         return ReadStatus(False)
     return ReadStatus(True, str(mine[-1].get("when")), str(mine[-1].get("who")))
 
 
-def mark_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None) -> LogOutcome:
+def mark_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, when: Optional[str] = None, content: str = "") -> LogOutcome:
     """The click "I have read this": one entry of kind `read` in the log. It never blocks anything; when the folder cannot be written the outcome says so."""
-    return record_read(folder, session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when)
+    return record_read(folder, session_id, recipe_id, recipe_sha256, data_batch_hash, READ_IN_APP, when, content)
 
 
 def date_of(when: Optional[str]) -> str:
@@ -120,13 +139,13 @@ def quiet_line(status: ReadStatus) -> str:
     return f"Id warnings read on {date_of(status.when)}."
 
 
-def export_sentences(run: Optional[IdCheckRun], status: ReadStatus) -> List[str]:
+def export_sentences(run: Optional[IdCheckRun], status: ReadStatus, test_lab_offered: bool = False) -> List[str]:
     """The sentences of README.txt and report.qmd about the ids: what was found (the app's words and the recipe maker's sentence per table) and whether the
     warning was read in the app or the log is "automatic, no user". Empty when no table of the recipe takes part. Never refuses the export."""
     if run is None or (run.report is None and not run.error):
         return []
     out: List[str] = []
-    findings = warning_lines(run)
+    findings = warning_lines(run, test_lab_offered)
     if findings:
         if ids_differ(run):
             out.append("The ids of the tables were not equal; the log of the ids (id_log.yaml) lists them:")

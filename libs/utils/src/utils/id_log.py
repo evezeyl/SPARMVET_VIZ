@@ -17,12 +17,14 @@ warning can show it (the pattern of `SessionManager._probe_writable`, D-0581).
 Pure Python (YAML only), no Shiny, no Polars.
 
 # @deps
-# provides: function:build_entry, function:write_entry, function:record_read, function:read_log, function:entry_text, function:log_path, class:LogOutcome
+# provides: function:build_entry, function:write_entry, function:record_read, function:read_log, function:entry_text, function:log_path, function:lookalike_fingerprint, class:LogOutcome
 # consumes: libs/utils/src/utils/id_completion.py (IdReport)
 # consumed_by: app/modules/id_check_run.py, app/modules/id_warning.py, app/handlers/export_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0575, D-0576, D-0581, D-0582, D-0592), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
 # @end_deps
 """
+import hashlib
+import json
 import os
 import tempfile
 from dataclasses import dataclass
@@ -89,6 +91,10 @@ def entry_text(entry: Dict[str, Any]) -> str:
         if c3 and c3["count"]:
             parts.append(f"BUG OF THE APP: {c3['count']} id(s) differ after the completion: {', '.join(c3['ids'])}")
         head.append("  " + "; ".join(parts) + ".")
+    for kind in ids.get("lookalike_ids", []):
+        head.append(f"  Look-alike ids, {kind['section']}: {kind['words']}")
+    if ids.get("lookalike_ids_not_looked_for"):
+        head.append(f"  Look-alike ids, similar spelling: {ids['lookalike_ids_not_looked_for']}")
     return "\n".join(head)
 
 
@@ -120,8 +126,31 @@ def _write_atomic(path: Path, data: Dict[str, Any]) -> None:
         raise
 
 
+def lookalike_fingerprint(ids: Dict[str, Any]) -> str:
+    """A short fingerprint of what the log says about look-alike ids (the `ids` part of an entry, or `IdReport.as_dict()`); "" when it says nothing. A click "I have read
+    this" records it, so that a warning with other look-alike lines is shown again until it is read again (D-0582, PROVISIONAL, D-0613). It hashes only what the user saw
+    flagged: the kinds and their member ids (each with the tables that hold it), sorted so that the order of the tables does not matter, and whether similar spellings
+    were not looked for. The words of a line are not in it: a change of wording must not turn an earlier click back to unread."""
+    groups, skipped = ids.get("lookalike_ids"), ids.get("lookalike_ids_not_looked_for")
+    if not groups and not skipped:
+        return ""
+    kinds = sorted(
+        (str(entry.get("kind")), sorted(sorted((str(m.get("id")), sorted(str(t) for t in m.get("tables") or [])) for m in group) for group in entry.get("members") or []))
+        for entry in groups or []
+    )
+    return hashlib.sha256(json.dumps([kinds, bool(skipped)], ensure_ascii=True).encode("ascii")).hexdigest()[:16]
+
+
+def _lookalikes(entry: Dict[str, Any]) -> Any:
+    """What the entry says about ids that look alike (D-1287): the groups and the sentence that they were not looked for; None when it says nothing (an old entry, or none found)."""
+    ids = entry.get("ids") or {}
+    return ids.get("lookalike_ids"), ids.get("lookalike_ids_not_looked_for")
+
+
 def _same_state(entry: Dict[str, Any], last: Optional[Dict[str, Any]]) -> bool:
-    return bool(last) and last.get("recipe_sha256") == entry["recipe_sha256"] and last.get("data_batch_hash") == entry["data_batch_hash"]
+    """Same recipe, same data AND the same look-alike result: the log records what HOME warns, so an entry made before the look-alike lines existed (or under other rules) gets a new entry."""
+    return (bool(last) and last.get("recipe_sha256") == entry["recipe_sha256"] and last.get("data_batch_hash") == entry["data_batch_hash"]
+            and _lookalikes(last) == _lookalikes(entry))
 
 
 def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
@@ -148,12 +177,16 @@ def write_entry(folder: Path, entry: Dict[str, Any]) -> LogOutcome:
         return LogOutcome(False, False, None, text, problem)
 
 
-def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None) -> LogOutcome:
+def record_read(folder: Path, session_id: str, recipe_id: str, recipe_sha256: str, data_batch_hash: str, who: str, when: Optional[str] = None,
+                lookalikes: str = "") -> LogOutcome:
     """Record that a person has read the log of the ids of this session (its recipe and data) ("I have read this"). The button in HOME calls it. `who`
-    is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries."""
+    is what the person gave (initials or a name); it must not be empty or be the word of the automatic entries. `lookalikes` is the fingerprint of the look-alike lines the
+    person saw (`lookalike_fingerprint`); it is written only when there were some, so a read of a warning without them looks as it always did."""
     if not who or not who.strip() or who.strip() == AUTOMATIC:
         raise ValueError("A record that the log was read needs the name or the initials of the person who read it.")
     entry = {"kind": READ, "when": when or now_iso(), "who": who.strip(), "session": session_id, "recipe": recipe_id, "recipe_sha256": recipe_sha256, "data_batch_hash": data_batch_hash}
+    if lookalikes:
+        entry["lookalike_fingerprint"] = lookalikes
     text = entry_text(entry)
     try:
         path = log_path(folder, session_id)
