@@ -350,7 +350,7 @@ def test_a_bundle_with_a_session_block_records_where_it_came_from(tmp_path):
 
 
 def test_the_import_does_not_change_the_templates_folder(tmp_path):
-    """Restart safety: the folder the app lists is as it was, so a start sees the same recipes (the old `<id>_imported_<time>.yaml` repeated the plot ids: X5)."""
+    """Restart safety: the folder the app lists is as it was, so a start sees the same recipes (the old import wrote `<id>_imported_<time>.yaml` into it; D-1053)."""
     zb, _run, _orig = _build_bundle(tmp_path)
     bl = _fresh_bootloader(tmp_path, available={"tiny": _orig})
     before = _tree(bl.data_analysis_recipes_dir)

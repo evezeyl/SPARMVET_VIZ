@@ -105,7 +105,7 @@ See `workspace_standard.md §5-B` for the format for YAML and Markdown files.
 
 ### `audit_recipe_check.py` — Recipe check over every recipe
 
-Runs the checks of the app over every recipe that ships: the recipe check, the full validate, the data check (for a recipe with example data) and the set check (a plot id is unique over the recipes shipped together). It covers every recipe folder (`testing/recipes` and its subfolders, the folders the deployments name) and the Gallery examples as the app opens them. The walk and the rules are those of `app/tests/test_every_recipe_follows_the_spec.py`; the script holds no rules of its own.
+Runs the checks of the app over every recipe that ships: the recipe check, the full validate, and the data check (for a recipe with example data). There is no check across recipes: a plot id is unique within its recipe, and two recipes may use the same one. It covers every recipe folder (`testing/recipes` and its subfolders, the folders the deployments name) and the Gallery examples as the app opens them. The walk and the rules are those of `app/tests/test_every_recipe_follows_the_spec.py`; the script holds no rules of its own.
 
 ```bash
 # Check every recipe (the repository root must be on PYTHONPATH; run_audits.sh sets it)

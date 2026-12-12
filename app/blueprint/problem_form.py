@@ -43,11 +43,9 @@ class FormNode:
 
 def parse_path(path: str) -> List[Part]:
     """The checker's path as parts: a key is text, an index is a 0-based int (the checker counts from 1). '' is the whole recipe. A key that holds a dot is not split
-    inside brackets; a path of the form `file:keys` (the set check, X5) has its file part dropped."""
+    inside brackets."""
     if not path:
         return []
-    if ":" in path.split(".")[0] and "[" not in path.split(":")[0]:
-        path = path.split(":", 1)[1]
     parts: List[Part] = []
     for chunk in path.split("."):
         if not chunk:

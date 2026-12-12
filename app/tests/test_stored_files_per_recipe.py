@@ -220,3 +220,27 @@ def test_the_audit_copies_of_two_recipes_with_the_same_table_id_share_one_audit_
     assert pl.read_parquet(run2.tables["A"].t1_path)["sample_id"].to_list() == ["s7"]
     run1_again = _audit(two, "r1", audit_dir)                          # the second recipe's run did not remove the first one's files
     assert run1_again.built_tables == [] or all(t.t1 != "built" for t in run1_again.tables.values())
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# HOME's reader of an audited plot (one `PlaceAudit`, one audit folder, as HOME has) on two recipes with the same plot id (D-0771, D-1168)
+# ---------------------------------------------------------------------------------------------------------------------
+
+
+def test_the_same_audit_step_at_the_shared_plot_id_of_two_recipes_gives_each_recipe_its_own_audited_plot_table(tmp_path):
+    """HOME keeps ONE `PlaceAudit` with one audit folder for every recipe (`home_theater.py`, `get_app_folder("audit_tables")`). The same step (same id, same place `T3:p`)
+    in two recipes that both have a plot `p` gives each recipe its own audited table, in turn and again: the memo of the run is keyed by the recipe too (MUTATION P1: the recipe id
+    left out of the signature of `PlaceAudit.run_of` makes the second recipe read the first one's run)."""
+    from app.modules.audit_view import PlaceAudit
+    from app.modules.session_manager import make_audit_step
+    two = Two(tmp_path)
+    two.opening("r1")
+    two.opening("r2")
+    audit = PlaceAudit(two.orch, two.anchors, tmp_path / "audit_tables")
+    node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "s1", "dtype": "String", "na": "keep"}, reason="resequenced", place="T3:p",
+                           started_from="subtab_p")
+    with contextlib.redirect_stdout(io.StringIO()):
+        for _ in range(2):
+            assert audit.plot_lazy("r1", "p", [node]).collect()["sample_id"].to_list() == ["s2"], "r1: its own step removes s1 from its own rows"
+            assert audit.plot_lazy("r2", "p", [node]).collect()["sample_id"].to_list() == R2_ROWS, "r2: the same step on its own rows (no s1 there)"
+    assert two.table("r1")["sample_id"].to_list() == R1_ROWS and two.table("r2")["sample_id"].to_list() == R2_ROWS, "the originals are untouched"

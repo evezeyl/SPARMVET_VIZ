@@ -44,12 +44,13 @@ from app.modules.session_manager import SessionImportLimits  # noqa: E402
 class _Bootloader:
     """What the export reads of the Bootloader."""
 
-    def __init__(self, world, flags=(), deployment_contact=None):
+    def __init__(self, world, flags=(), deployment_contact=None, recipe_id="tiny"):
         self.deployment_contact = deployment_contact
         self.world = world
         self.flags = set(flags)
+        self.recipe_id = recipe_id
         self.rejected_data_analysis_recipes = {}
-        self.available_data_analysis_recipes = {"tiny": world.data_analysis_recipes_dir / "tiny.yaml"}
+        self.available_data_analysis_recipes = {"tiny": world.data_analysis_recipes_dir / "tiny.yaml", recipe_id: world.data_analysis_recipes_dir / f"{recipe_id}.yaml"}
         self.session_import_limits = SessionImportLimits.default()
 
     def get_session_import_limits(self):
@@ -65,14 +66,16 @@ class _Bootloader:
         return self.deployment_contact
 
     def get_default_data_analysis_recipe(self):
-        return "tiny"
+        return self.recipe_id
 
     def is_enabled(self, flag):
         return flag in self.flags
 
 
-def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, extra_values=None, flags=(), info=None, deployment_contact=None, **handler_kwargs):
-    """`define_export_server` with the smallest set of real and fake parts; returns the generator function of the download."""
+def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, extra_values=None, flags=(), info=None, deployment_contact=None, recipe_id="tiny",
+                       **handler_kwargs):
+    """`define_export_server` with the smallest set of real and fake parts; returns the generator function of the download. `recipe_id`: the recipe of the
+    world's recipe folder that is exported (the open recipe of the view)."""
     captured = {}
 
     def download(filename=None, **kwargs):
@@ -89,7 +92,7 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
     real_run = subprocess.run
     monkeypatch.setattr(subprocess, "run", lambda args, *a, **k: subprocess.CompletedProcess(args, 1, "", "no render in this test")
                         if args and args[0] == "quarto" else real_run(args, *a, **k))
-    cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").config
+    cfg = load_data_analysis_recipe(world.data_analysis_recipes_dir / f"{recipe_id}.yaml").config
     if info is not None:
         cfg.raw_config["info"] = info
     # the pictures are read as PNG by most tests, so the harness chooses png; a value of None is "not touched" (the real
@@ -98,7 +101,7 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
               **(extra_values or {})}
     export_handlers.define_export_server(
         SimpleNamespace(import_bundle_upload=None, export_field_change=None), lambda fn: fn, None,
-        bootloader=_Bootloader(world, flags, deployment_contact), orchestrator=world.orch, viz_factory=PlotEngines(),
+        bootloader=_Bootloader(world, flags, deployment_contact, recipe_id), orchestrator=world.orch, viz_factory=PlotEngines(),
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: cfg,
         tier1_anchor=tier1_anchor or (lambda: pl.DataFrame().lazy()),
         **{"home_state": None, "screen_view": lambda: "Exploration mode, data view T3", **handler_kwargs},
