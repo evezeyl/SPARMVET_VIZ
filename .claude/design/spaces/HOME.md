@@ -50,7 +50,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 - HOME does not build or edit templates or plot specifications. In Audit mode it adds filter and drop steps to a copy of the recipe; the original is never touched (D-0102, D-0120, D-0143). Small aesthetic audit changes on the plot are deferred (D-0145).
 - An audit step changes data before the plot, never the plot's own steps (D-0120, D-0662).
-- HOME does not clean data. It never changes an id; the recipe's own `strip` may trim spaces at the ends of an id, and the app warns about ids that differ only by capitals or spaces (D-0593 to D-0596, D-0946, D-0996, D-1178). Cleaning lives in TEST_LAB (D-0596).
+- HOME does not clean data. It never changes an id; the recipe's own `strip` may trim spaces at the ends of an id, and the app is to warn about ids that differ only by capitals or invisible characters (D-0593 to D-0596, D-0946, D-0996, D-1178; that warning is not built, section 19). Cleaning lives in TEST_LAB (D-0596).
 - HOME does not generate test data (TEST_LAB) or browse examples (GALLERY). There is no in-app handoff between user spaces: what moves between them moves as a file (a template, an export, a session zip), and GALLERY hands nothing into HOME (D-0008, ADR-093; `developer_workflow.md` section 7).
 - HOME shows no raw code: an audit step is a named action, never formula text built from user values (D-0023).
 - Typing is kept to a minimum: the reason is the one thing the user must type; selectors built from the data are preferred (D-0116, D-0134).
@@ -134,7 +134,7 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 
 **Two modes, exclusive** (D-0016, D-0179, D-0180, D-0310). Exploration is for looking. Audit mode is the only way to change data, a plot or an export (D-0016). There is no "My view" any more (D-0179).
 
-**The mode row** (D-0652, D-0852; built, words PROVISIONAL). A row at the level of the recipe title: the title on the left, the control "Exploration | Audit" on the right, centred vertically, with two options of equal width and a tick in text on the open one. One caption line under it says what the open mode does. The control is a labelled radio group (keyboard arrows change it). Without the audit flag there is no control: the app is always in Exploration. Look: `rules_css_style_spec.md` section 13.
+**The mode row** (D-0852, D-0653, D-0655; D-0652 is the direction and is PROVISIONAL, to be confirmed as a whole; built, words PROVISIONAL). A row at the level of the recipe title: the title on the left, the control "Exploration | Audit" on the right, centred vertically, with two options of equal width and a tick in text on the open one. One caption line under it says what the open mode does. The control is a labelled radio group (keyboard arrows change it). Without the audit flag there is no control: the app is always in Exploration. Look: `rules_css_style_spec.md` section 13.
 
 **Defaults** (D-0365; built). HOME starts in Exploration with "Table to view" on T3. A restored session that holds audit steps opens in Audit mode.
 
@@ -148,7 +148,7 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 
 **The plots** (ADR-043; D-0019, D-0180, D-0327, D-0657, D-0802; built). Group tabs come from the template's `analysis_groups`; each group has plot tabs. No tab is hard-coded. Each plot shows one version only: the Result, drawn from its T3. There is no choice of plot version, and an exploration filter never changes a plot. Exploration keeps its own tab when the user comes back from Audit mode (D-0802).
 
-> Reading of D-0019 ("Exploration has ONE plot"): one plot VERSION, the Result (D-0180: no button to select a plot version). The tabs stay in Exploration (D-0657). The two lines agree; the relation mark is proposed in the report.
+> Reading of D-0019 ("Exploration has ONE plot"): one plot VERSION, the Result (D-0180: no button to select a plot version). The tabs stay in Exploration (D-0657). The two lines agree; recording the relation is Open for Eve 4.
 
 **"Table to view"** (D-0310, D-0311; built). The data choice of the open plot: Source, T1, T2 or T3.
 
@@ -175,6 +175,8 @@ Plots never show T1 (D-0001).
 A filter can be made only on a column of the table viewed (D-0175, D-0196).
 
 **Notices in Exploration** (built, words PROVISIONAL). Under the Filters buttons: "Exploration: filters change this table only, never a plot. Nothing here is exported." The Export panel repeats that exploration is not exported.
+
+**Built differs: the notice by configuration** (agreed with Eve 2026-11-12, `home_preview_filters.md` lines 84-86; no ledger number found). The agreed design has two texts and never names a function the configuration lacks: without Audit mode, "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."; with Audit mode available, the same text plus "To change a plot, use Audit mode." Built: one text for every configuration, and the sentence "To change a plot, use Audit mode." is not in `app/` (text search). See Open for Eve 6.
 
 **Reshuffle** is not offered in Exploration (D-0341).
 
@@ -206,7 +208,7 @@ One filter form, mounted once, in the left panel, in both modes (D-0893; built).
 
 **The value box is redrawn only when its kind changes** (D-0503, D-0505, D-0506; built). A change of operator within the same kind keeps what was typed. At a change of kind the box starts empty.
 
-**Whole numbers** (D-0812, D-0864, D-0869; built). In the Filters dialog a decimal column whose values are all whole is shown as whole numbers ("2024"). The stored and compared value does not change, and the data preview shows the true type.
+**Whole numbers** (D-0812, D-0869, which confirms the PROVISIONAL D-0864; built). In the Filters dialog a decimal column whose values are all whole is shown as whole numbers ("2024"). The stored and compared value does not change, and the data preview shows the true type.
 
 **Typed or pasted ids** (D-0134). Only where a selector cannot do it, with the report "n ids matched, m not found".
 
@@ -286,6 +288,9 @@ Each meaning is said once, in the legend above the list (D-0854, D-0916; built).
 
 **Whole recipe / Around my selection** (D-0627; built). One chosen place shows its lineage back and forward in a compact layout; several are shown at their places on the whole map.
 
+**How a column is followed through the lineage** (D-0351, D-0352, D-0353, refining D-0325 and D-0347). The engine's plan says where a column exists and its type. Beside it, the walk reads a short fixed list of what a step writes (a rename, the keys and suffix of a join, the columns of a drop or a select), checked against the plan. When the two disagree, the column is shown grey with the reason, never guessed, and a test on every shipped template fails (D-0351). A column is judged at the tier it is on; two renames inside one tier are the same column (D-0352; what holds across tiers is a coordinator's reading that Eve was asked to confirm). A column recomputed under its own name is the same column with a note, for example "one row per group after this step; a filter here removes groups, not rows", and the rows affected are shown before the user confirms (D-0353).
+Built: the walk and its notes exist as data (`libs/utils/src/utils/lineage_walk.py`, `step_effects.py`; tests `test_lineage_walk.py`, `test_step_effects.py`); a condition that does not fit a place is named at Try (section 11). Not built: the screen that showed the grey column and the note was the audit dialog, removed by D-0675; no screen of today shows the note (no use of the notes in `app/`, text search). The rows affected per place are shown by the trial (section 11).
+
 **Moving around** (D-0644; built). Pan by drag or arrow keys; zoom with buttons, + and -, or Ctrl and the wheel; reset with "Reset view" or 0. Drag handles resize the list, the map and the text area; the sizes are kept in the browser.
 
 **Decided, not built:**
@@ -323,9 +328,9 @@ D-0850 point 1 (a table shows a plot only when it is that plot's own target tabl
 
 ## 11. Creating a step: the step bar and Try
 
-**The one way** (D-0662, D-0663, D-0672, D-0782; built). A step is created in one way, one at a time: show an item (and choose the places), stage the step, Try it, give the reason, then "Confirm and add" at each place. There is no pop-up of plot choices, no "Send to Audit", no staged cards and no separate Apply (D-0672, D-0675).
+**The one way** (D-0662, D-0672, D-0782; D-0663 replaced in part by D-0782; built). A step is created in one way, one at a time: show an item (and choose the places), stage the step, Try it, give the reason, then "Confirm and add" at each place. There is no pop-up of plot choices, no "Send to Audit", no staged cards and no separate Apply (D-0672, D-0675).
 
-**The step bar** (D-0663, D-0893, D-0841; built, words and layout PROVISIONAL). A region "Create an audit step" with the data preview, in Audit mode only:
+**The step bar** (D-0663 as replaced in part by D-0782: the reason and the add moved to the entry of the right panel; D-0893, D-0841; built, words and layout PROVISIONAL). A region "Create an audit step" with the data preview, in Audit mode only:
 
 1. The band (section 10).
 2. The switch "Step to create": "Condition on rows" or "Drop columns". One kind at a time (D-0672).
@@ -342,10 +347,10 @@ The condition form stays in the Filters panel; the column drop is next to the ta
 - the item shown is a source file or not a place;
 - places are chosen and the place shown is not among them: "First clicked shown, N other places not shown. Select individually to show. Nothing was tried.";
 - the condition does not fit a place (the column is not there, or has another type), named;
-- a drop removes a join key that a later join still needs (D-0358, D-0371, D-0861: the refusal shows the reason and blocks nothing else);
+- a drop removes a join key that a later join still needs (D-0358, D-0861, which replaces D-0843; D-0371 is replaced in part by D-0927: the refusal shows the reason and blocks nothing else);
 - a drop removes a column a later step or a plot reads (D-0927). A drop that passes keeps a warning that the app cannot read formulas inside steps (D-0781).
 
-**The trial** (D-0650, D-0656, D-0837, D-0838; built). The engine computes the effect at every place tried. A line "Counting the rows each place loses..." shows from the click. The fold-out gives, for each place, the rows (or columns) the step removes there ("removes no row" said plainly) and what the places reach, as information. It says "Try is a test. To apply, press Add." (D-0837, D-0860). A Try needs no reason (D-0838).
+**The trial** (D-0656, D-0837, D-0838; the count per place is D-0650, PROVISIONAL; built). The engine computes the effect at every place tried. A line "Counting the rows each place loses..." shows from the click. The fold-out gives, for each place, the rows (or columns) the step removes there ("removes no row" said plainly) and what the places reach, as information. It says "Try is a test. To apply, press Add." (D-0837, D-0860). A Try needs no reason (D-0838).
 
 **Warnings of a trial** (block nothing; words PROVISIONAL):
 
@@ -356,6 +361,16 @@ The condition form stays in the Filters panel; the column drop is next to the ta
 | A value computed earlier in the tier (z-score, mean, rank) | One sentence: it still includes the removed rows (D-0820) |
 | A removal after head, sample or unique | One sentence: it does not bring other rows in (D-0821) |
 | A join with no tier 2 steps | The step may create its tier 2 (D-0818) |
+
+**Signals of the audit are warnings or information, never a block** (D-0095, refined by D-0149 and D-0501). Only a technical problem blocks (D-0015, D-0026). A long list of steps alone is not a signal, and a series of steps of one kind counts as one change (D-0095). There are no warnings about the natural consequences downstream: the difference is shown where the step is applied, and zero rows removed is the signal of a wrong place (D-0501).
+
+| Signal (D-0095) | State |
+|---|---|
+| Several places still pending | Built as the counter of the entry (section 12) |
+| A step that repeats an earlier one at the same place | Built (D-0819, the table above) |
+| A step that overlaps or contradicts an earlier one (other than a repeat) | Not built |
+| A step that leaves a table or a plot empty | Not built (no such warning in `app/modules/audit_try.py`) |
+| Many diverse steps at different places | Not built; the thresholds were asked and not decided (D-0095) |
 
 **What shows the trial** (D-0806, D-0671; built). The item shown shows the trial in words: the preview title "(TRIAL, not applied)", its badge, the band, the plot area's title, the figure drawn from the trial. An item the step does not change says "The step you are trying does not change this." The filter form and the column chooser read the table before the step. Compare beside a trial: section 14.
 
@@ -465,7 +480,7 @@ The session itself (what it holds, Restore and its refusals, the zip, growth, de
 The bundle's content and its checks are in `export_specification.md`. HOME shows (D-0288 to D-0301, D-0389, D-1250; built, words PROVISIONAL):
 
 - **Fields:** the bundle label, quality, plot format (default SVG), report format (default HTML), plot width and height (D-0294). There is no scope choice: every export holds all plots (D-0292).
-- **Two ticks**, "Publication" and "Reproducibility", and one Export button; at least one tick must be on, else the button is off with a reason (D-0298, which replaces in part D-0295 and D-0013). A short line beside "Reproducibility" warns about raw data; no confirmation box (D-0301). **Built differs:** the panel has ONE checkbox, "Also include a reproducibility/reimport bundle", and the publication part is always made (`app/handlers/export_handlers.py:801-804`, read at `:1205`); the raw-data line of D-0301 was not found in `app/handlers/` or `app/modules/` (text search). `export_specification.md` section 2 marks the same gap.
+- **Two ticks**, "Publication" and "Reproducibility", and one Export button; at least one tick must be on, else the button is off with a reason (D-0298, which replaces in part D-0295 and D-0013). A short line beside "Reproducibility" warns about raw data; no confirmation box (D-0301). **Built differs:** the panel has ONE checkbox, "Also include a reproducibility/reimport bundle", and the publication part is always made (`app/handlers/export_handlers.py:801-804`, read at `:1205`); a raw-data warning exists, but AFTER the export, as a 12-second notice ("This reproducibility bundle includes your actual raw data files ... anonymise it before sharing", `app/handlers/export_handlers.py:1840-1848`) and in the README; the short line BESIDE the tick that D-0301 asks for is not built. `export_specification.md` section 2 marks the same gap.
 - **Field memory:** the fields belong to the loaded template and session, are kept in memory only, survive a visit to BLUEPRINT, and go back to the defaults for new data; the label is never remembered (D-0288, D-0291, D-0296, D-0299, D-0300).
 - **The button waits** for the server to hold the values, with a plain state; with no session it opens after a short idle fallback with "may not have been received" (D-0270, D-1250).
 - **Reminders:** exploration is not exported; when steps exist the export is the Result plus the applied steps (D-0005, D-0327).
@@ -480,7 +495,7 @@ When a template opens, HOME runs the three checks of the ids and writes the id l
 - **Where:** a red block above the tabs, in every configuration, only when something was found: lines added to a table ("missing in original table", then the recipe maker's sentence), ids not in the metadata, lines with no usable id, a log that could not be written, failed checks.
 - **Content:** a title, one line per finding, the place of the log, "Show the log of the ids", and "I have read this".
 - **The button blocks nothing.** The click is written in the log ("read in the app", the date). Then the block is one quiet line ("Id warnings read on <date>. Show again"). A new template version or new data shows the red block again.
-- **Look-alike ids:** one line per kind of detection (invisible character, capitals), even when one group holds the other (D-1161, D-1205).
+- **Look-alike ids** (D-0951, D-1161, D-1178, D-1205; DECIDED, NOT built: task ID-LOOKALIKE-WARN-1, `tasks.md:119`; `current_limits.md` line 22 says HOME neither warns nor refuses today). When built: one line per kind of detection (invisible character, capitals), even when one group holds the other; the warning recommends TEST_LAB; no id is changed.
 - **Export:** a line in the Export panel; README and report say what was found and whether it was read (D-0582).
 
 The completion of the ids belongs to the data engine document; the id log file: `session_register.md` section 12.
@@ -549,7 +564,7 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 |---|---|
 | Palette override in HOME | Deferred; not in the UI |
 | Auto-label rules (when labels rotate, truncate or hide) | Needs a spec; the axis-text adjustment belongs to the plot engine document |
-| Recipe switch (original or audit recipe) | Direction, parked after the demo (D-0690, D-0694) |
+| Recipe switch (original or audit recipe) | Direction, parked after the demo (D-0694; D-0690 is PROVISIONAL) |
 | Plot as a lineage place | After the demo (D-0853) |
 | Several chosen places shown together | After the demo (D-0804) |
 | Navigation between templates when the selector is hidden | Not decided |
@@ -564,13 +579,14 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | Steps written between other steps or at the start of a list | Not decided; steps go at the end of the tier list for now (D-0146) |
 | A small help button in the audit dialog | Asked, not decided (D-0149) |
 | A help section beside the screen | Studied, no decision (task HELP-BESIDE) |
-| Import of a recipe or bundle only for an authorised person, by configuration; formulas only from an allowed list | Decided (D-0030; the allow-list as built accepted for now, D-0064); the per-person gate is not built (the app has no user identity) |
+| Import of a recipe or bundle only for an authorised person, by configuration; formulas only from an allowed list | Decided (D-0030; the allow-list as built accepted for now, D-0064, replaced in part by D-0283 for the size limit of the session zip); the per-person gate is not built (the app has no user identity) |
 
 **Decided, not built** (no code found; evidence in the checklists `consolidation/home/home_audit_steps.md` and `studies.md`):
 
 | Decision | What the user would see |
 |---|---|
 | D-0026: attrition per step and a count in the figure caption | For each audit step, how many rows (entities) it removes, and the figure caption gives the count drawn. Not built: no `attrition` or caption count in `app/` or `libs/` (text search) |
+| D-0026: the first list of checks (`home_audit_steps.md` section 19, lines 576-582 and 601-616) | Built or covered: I2 the tables and plots a step reaches (the trial, section 11); W4 a drop of a column used later (refused, D-0927); W5 a step with no effect (D-0816, D-0819); C1 a removal after population statistics (D-0820); B1 technical blocks (a column or key gone, a failed recomputation). Not built: I1 entities as well as rows before and after, and entities that lose all their rows; I3 the sample census per table; W1 a large removal (default more than 20 % of rows or entities, a setting); W2 a plot loses a whole level of its x, fill or facet; W3 a group left with fewer than 3 entities; C3 the condition still matches elsewhere (also look-alike values such as `' S2'`, `'s2'`); the tick "I understand" on a warning, recorded and exported. C2 was withdrawn by Eve on 2026-11-12. D-0501 (no warnings about natural downstream consequences) may cover W2, W3 and I3: see Open for Eve 7 |
 | D-0023: the affected plot is the one whose Result data (T3) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
 | ADR-099 (agreed 2026-11-11, `home_preview_filters.md` section 2): the Filters panel header names what it acts on, for example "Filters: T1 table of <name>" | Not built: no such header in `app/handlers/` (text search). The data badge says "N preview filter(s) on, not saved; they change this table only, never a plot" (`app/modules/view_badge.py:147`) |
 | D-0027: a read-only pop-up per node, in its own window, made by a pure function | The text area of "Path of the data" gives the node's facts (section 9); a pop-up in its own window is not built |
@@ -578,9 +594,20 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 
 ## Open for Eve
 
-1. **The right panel per tier and the per-table counts.** D-0097 (2026-11-15) asks each table's accordion to show the table name with its Raw and Result sample counts, its recipe steps, the audit steps that reach it with their status, and a check line. D-0779 (2026-11-29) replaces the layout with one accordion per tier that follows the place shown. D-0779 does not name D-0097, and it says nothing about the counts or the check line. D-0084 and D-0085 (the "recipe overview" as accordions in the right panel, one layout switch to move it to a pop-up) are the frame D-0097 filled; whether the overview name and the switch still apply is part of the same question. Built: per tier, no counts (contract section 12g.6). Question: are the sample counts and the check line still wanted, and where? Ledger lines checked: D-0084, D-0097, D-0779, D-0807.
-2. **Headings of the lineage map.** D-0859 (2026-11-30) asks for T1, T2, T3 instead of "Level 1, Level 2, Level 3". A map column is a level and can hold several tiers (contract section 2, the map paragraph: one column holds the tier 1 of joined tables, the tier 2 of original tables, result tables and plots). D-0891 (2026-12-01) withdrew the question of a column that mixes tiers and asked for a use case. Built: "Original tables" and "Level N" (D-0810). Question: keep "Level N" with the tiers in the hover text, or label by tier where a column holds one tier only? Ledger lines checked: D-0810, D-0859, D-0891.
-3. **A recheck drops the template that is open.** Built: the selector moves to the first available template with a notice (ADR-104 `follow_gate`). D-0767 covers only a named default at start, where HOME opens on the empty choice; D-0765 keeps the empty choice always offered. ADR-107 lists this case as open (`architecture_decisions.md` lines 5435-5438). Question: should HOME go to the empty choice here too? Ledger lines checked: D-0762, D-0765, D-0767, D-0768.
+Each point names the ledger lines checked. The records beyond the ledger (tasks, the questions history, archives, handoffs, commit messages) were not all searched for these points; the coordinator verifies them afterwards.
+
+1. **The right panel per tier and the per-table counts.** D-0097 (2026-11-15) asks each table's accordion to show the table name with its Raw and Result sample counts, its recipe steps, the audit steps that reach it with their status, and a check line. D-0779 (2026-11-29) replaces the layout with one accordion per tier that follows the place shown. D-0779 does not name D-0097, and it says nothing about the counts or the check line. D-0084 and D-0085 (the "recipe overview" as accordions in the right panel, one layout switch to move it to a pop-up) are the frame D-0097 filled. Built: per tier, no counts (contract section 12g.6). Question: are the sample counts and the check line still wanted, and where? Options: (a) add the counts and the check line to the tier panels of D-0779; (b) drop them: the trial and the counter of the entry already show the rows per place; (c) keep D-0097 for later. Recommendation: (b) for now, because the trial gives the counts where the step is applied (D-0501), and record that D-0779 replaces D-0097. Ledger lines checked: D-0084, D-0085, D-0097, D-0501, D-0779, D-0807.
+2. **Headings of the lineage map.** D-0859 (2026-11-30) asks for T1, T2, T3 instead of "Level 1, Level 2, Level 3". A map column is a level and can hold several tiers (contract section 2, the map paragraph: one column holds the tier 1 of joined tables, the tier 2 of original tables, result tables and plots). D-0891 (2026-12-01) withdrew the question of a column that mixes tiers and asked for a use case. Built: "Original tables" and "Level N" (D-0810). Question: keep "Level N" with the tiers in the hover text, or label by tier where a column holds one tier only? Options: (a) keep "Level N", tiers in the hover text (as built); (b) a tier label where the column holds one tier, "Level N" elsewhere; (c) tier labels everywhere, which needs a new layout by tier. Recommendation: (a), because the tag of every node already says its tier and a column is not a tier. Ledger lines checked: D-0810, D-0859, D-0891.
+3. **A recheck drops the template that is open.** Built: the selector moves to the first available template with a notice (`follow_gate`, `app/handlers/recipe_gate_handlers.py:40`; ADR-104). D-0767 covers only a named default at start, where HOME opens on the empty choice; D-0765 keeps the empty choice always offered. ADR-107 lists this case as open (`architecture_decisions.md` line 5437). Question: should HOME go to the empty choice here too? Options: (a) the empty choice, with a notice that names the template and its problem; (b) the first available template (as built). Recommendation: (a): HOME never opens a template the user did not choose (D-0762, D-0767). Ledger lines checked: D-0762, D-0765, D-0767, D-0768.
+4. **Relation marks of four early lines.** The only line that records some of these replacements is D-0667, which is PROVISIONAL (an agent's reading). Question: may we record that D-0672 and D-0782 replaced the Apply/Cancel part of D-0016; that D-0019 ("Exploration has one plot") is refined by D-0180 and D-0657 (one plot VERSION, the tabs stay; section 5); that D-0022 is replaced in part by D-0675 and D-0662 (the tick lines; the two step kinds stand); and that D-0045 is replaced in part by D-1034 (where the copy is kept; "the user's file is never touched" stands)? Options: (a) yes, all four as written; (b) only the ones you name. Recommendation: (a): the later DECIDED lines agree (D-0672, D-0782, D-0180, D-0657, D-0675, D-1034). Ledger lines checked: D-0016, D-0019, D-0022, D-0045, D-0180, D-0657, D-0662, D-0667, D-0672, D-0675, D-0782, D-1034.
+5. **An empty tier as a place (D-0346).** D-0346 (DECIDED for the old dialog): an empty tier is not a separate place; a join without tier 2 steps is the same table as its tier 1. The dialog is gone (D-0675) and the superseded list of the ledger says the principle is "not yet confirmed by Eve" for the new flow. Built: the lineage draws no node for an empty tier 2; the arrow goes from the tier 1 on (`libs/utils/src/utils/lineage_data.py` lines 10-12); a step on a join without tier 2 steps may create its tier 2 (D-0818, section 11). Question: is an empty tier shown as a place in "Path of the data", or hidden? Options: (a) hidden (as D-0346 says and as built); (b) shown greyed, "no steps in the template". Recommendation: (a), it matches D-0346 and the built lineage. Ledger lines checked: D-0346, D-0675, D-0818, the superseded list (the D-0346 entry).
+6. **The Exploration notice by configuration.** Agreed 2026-11-12 (`home_preview_filters.md` lines 84-86; no ledger number found), built differently (section 5). Question: should Exploration with Audit mode available also say "To change a plot, use Audit mode."? Options: (a) build the two texts as agreed; (b) keep the one sentence (as built). Recommendation: (a): it was agreed, it is small, and it points the user to the right tool. Ledger lines checked: D-0327, D-0361 (no line holds the two texts).
+7. **The first list of checks and the audit signals (D-0026, D-0095).** Both DECIDED; most items are not built (section 11 "Signals of the audit", section 25 "Decided, not built"). D-0501 (later) says no warnings about the natural consequences downstream, which may cover W2 (a plot loses a level), W3 (a group under 3 entities) and I3 (the sample census). Question: which checks do you want first, and do W2, W3 and I3 still stand after D-0501? Options: (a) all of D-0026's list in the order of the ledger; (b) only attrition and the caption count; (c) the checks where the step is applied (I1 entities, W1 large removal, C3 the condition still matches elsewhere) and drop W2, W3, I3 under D-0501. Recommendation: record all as decided, not built (done in section 25), and ask the order after the demo; (c) is our reading of D-0501. Ledger lines checked: D-0026, D-0095, D-0149, D-0501, D-0816, D-0819, D-0820, D-0927.
+
+**Not for Eve here: belongs to other documents.**
+
+- **D-0028, the step compiler** (NOT-STATED in the ledger: nobody is named as deciding it). It turns one user step into the registered actions of the audit recipe. It belongs to the data engine document (planned `.claude/design/data_engine.md`, task CONSOL-DATA-ENGINE; that branch did not exist when this was written).
+- **D-0088, re-base before an audit export.** Not resolved: the ledger says it waits for the owner (line 714) and also "replaced in part by D-0712 and D-0662" (superseded list). It belongs to `export_specification.md`, "Open for Eve" point 4.
 
 ## Sources consolidated
 
