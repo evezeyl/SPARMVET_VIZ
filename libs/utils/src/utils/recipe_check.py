@@ -718,7 +718,10 @@ class _Check:
         reason = step.get("comment")
         if not isinstance(reason, str) or not reason.strip():
             self.add("ST08", f"{where}.comment", "the audit step has no reason (comment is a text that is not empty)", "write comment: <why the step was added>")
-        if action == action_names.DROP:
+        # The lineage rule needs the engine's plan to be certain: AU04 ran in the profile `audit` only, and judged by the names the recipe declares when no plan was given (no app caller gives one).
+        # A recipe of `run` or `build` that names its original (the audit recipe of an export, opened in HOME's gate) is judged only when the plan is given: by names alone the rule is stricter
+        # than the engine's plan that accepted the drop when the app wrote the file, and the app's own export would be refused.
+        if action == action_names.DROP and (self.profile == "audit" or self.plans is not None):
             if self._drop_gate is None:
                 self._drop_gate = key_drop.DropGate(self.raw, self.plans)
             place = self._drop_gate.place_of_steps_path(steps_path)

@@ -210,3 +210,25 @@ def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
     assert bake_place_steps(raw, [drop], world["plans"])
     with pytest.raises(AuditCopyError):
         bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))
+
+
+def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_passes_the_run_check_and_homes_gate(world, tmp_path):
+    """D-1280: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows; the file must open in HOME. The key-drop part of ST08
+    judges a recipe of `run` or `build` only when the plan is given (by names alone it is stricter than the plan that accepted the drop at export). In the profile `audit` it judges by names, as AU04 did.
+    MUTATION K1 (seen failing): the part judges in every profile whatever the plan -> the run check and the gate refuse the app's own file."""
+    from app.modules.name_budget import name_problem
+    from app.shared.gate import validate_data_analysis_recipe
+    from utils.recipe_check import check_recipe
+    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    exported = audit_recipe_of(world["loaded"].raw, [drop], RECIPE_ID, "2026-12-12", world["plans"])
+    st08 = lambda result: [p for p in result.problems if p.code == "ST08"]          # noqa: E731
+    assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop without the plan"
+    assert st08(check_recipe(exported, "build")) == []
+    path = tmp_path / f"{exported['id']}.yaml"
+    path.write_text(yaml.safe_dump(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", tmp_path / f"{exported['id']}.data.yaml", RECIPE_ID)
+    problems = validate_data_analysis_recipe(path, name_check=name_problem)
+    assert [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)] == [], [str(p) for p in problems]
+    # the rule is still there: with a plan given it judges, and the profile `audit` judges by names, as AU04 did
+    assert st08(check_recipe(exported, "run", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
+    assert st08(check_recipe(exported, "audit")), "profile audit without a plan judges by names (AU04)"
