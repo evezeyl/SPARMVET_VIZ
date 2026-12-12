@@ -1,0 +1,27 @@
+# Checklist: the BLUEPRINT parts of the rules and the contract
+
+> **Heading-level for the passages not named in a row: not enough for deletion** of the rules and the contract on this checklist alone (their rewrite is task CONSOL-RULES-SPLIT).
+
+**Complete for the BLUEPRINT passages named below (read in the files as loaded at the start of the task).** The files are NOT edited here: their rewrite and split is task CONSOL-RULES-SPLIT, and the records follow this page (BP-D2). "Design" means the content is carried by a section of `.claude/design/spaces/BLUEPRINT.md`; "agent rule: stays" means it remains a rule for agents after the split.
+
+| File and place | Element | Disposition | State |
+|---|---|---|---|
+| `rules_ui_dashboard.md` section 7, heading and "Feature set lock (ADR-082)" | BLUEPRINT is four layers; the tier-3 point of ADR-082 superseded by D-0063; development deferred (D-0896, D-1104; study after deployment) | design: page 0.2, 0.3; the deferral sentence is replaced by D-1166 (the rule still says "deferred": Built differs row 11) | D-1166 replaces in part D-0896, D-1104 |
+| section 7, the layer table L1 to L4 | navigation, forms (action picker, 8-widget renderer, Joint Designer), data view (Live Data Glimpse on Apply), helpers (AI agent, YAML escape hatch, undo, branch) | design: page 0.2, 2, 3, 4, 7, 13, 16 row 20 | CONFIRM; D-1105 |
+| section 7, "Branching = lineage bifurcation at a node (ADR-082 Q3, LOCKED)" | shared upstream, divergent downstream, fragment-per-component, Bifurcation Point Rule | design: page 0.3, 3 (end of a tier, D-1149) | D-1145, D-1149 (narrows ADR-082 Q3) |
+| section 7, "BLUEPRINT never authors T3" | a stale sentence in the same paragraph | design: replaced (D-0063); rule text to be corrected by the rules task | superseded by D-0063 |
+| section 7, "The Central Vertical Stack (The Theater)": TubeMap header, live plot, live data glimpse | layout of the old screen | replaced by page 8.1 | superseded |
+| section 7, "The Joint Designer pane (BP-JOINT-1, ADR-082 Q5)" | real-data key-match preview, `on` and `left_on`/`right_on`, Apply gated on a justification, pure logic in `join_designer.py` | page 16 row 20 | PROVISIONAL |
+| section 7, "The Right Sidebar (The Logic)"; "Logic Sync" | the internal steps of the selected component; every change updates the centre | page 3, 4, 8.1 (the right panel holds the form of the part; the preview follows each change) | PROPOSAL |
+| section 7, "IDE Build Mode additions (ADR-075)": forms from `ui_schema`; action picker by tags, `context` and `category`; apply gate; edit and remove (edit in place, 20-step undo, escape hatch) | the form catalog and the picker | design: page 2, 2.3 (`context` replaced by `actions_at`, D-1140), 1.4 (whole-session undo), 13 (edit flag) | CONFIRM; D-1140 |
+| section 7, "A BLUEPRINT output reads HOME state only while BLUEPRINT is open" (`blueprint_is_open`, `app/tests/test_blueprint_computes_only_when_open.py`) | a rule for the old code: a hidden output must not recompute from HOME state | agent rule: stays; page 1.5 and 8.1: the new screen is built on its own draft state and reads no HOME state | built; CONFIRM |
+| `rules_app_structure.md` directory map: `app/blueprint/` (`check_service.py`, `problem_form.py`, `draft_reader.py`), `app/shared/`, the old `wrangle_studio.py` (~2360 lines), `blueprint_handlers.py` (~2800 lines), `data_analysis_recipe_navigator.py` | where BLUEPRINT's code lives | design: page 1.5, 9; agent rule: stays; the old files leave the map at S21 | D-1136, D-1137 |
+| `rules_app_structure.md` section 4 (the navigator's public API) | the five functions; two moved to `utils.recipe_structure` | page 9 (what stays and what retires) | built (S21a) |
+| `rules_app_structure.md` section 6 ownership matrix rows (Blueprint import, TubeMap, Lineage Rail) | where to change BLUEPRINT | agent rule: stays; rows updated at S21 | CONFIRM |
+| `rules_app_features_flags.md` Group D (`blueprint_enabled`, `data_analysis_recipe_edit_enabled`, `blueprint_agent_enabled`, the `blueprint_agent:` block, fatal cascades 4 and 5, 7a) | the flags and their cascades | design: page 13 and the scoping guide (section 3, 7); agent rule: stays | ADR-077 CONFIRM; D-1144 (7a) |
+| `rules_app_features_flags.md` last rows of the files table (`blueprint_handlers.py` gating; `config/ui/agents/*.md`: the recipe agent's instructions, BP-S16a) | which files read the flags | agent rule: stays | built (S16a) |
+| `ui_implementation_contract.md` section 11d rows: `blueprint_main` (freestanding), `blueprint_surgeon`, `blueprint_action_help`, `blueprint_plot_defaults`, `blueprint_branch_node`, `blueprint_agent_chat`; section 11e freestanding panels | the panel types of the old screen | design: page 13 (they retire at S18 and S21; the new panel types are PROPOSAL) | CONFIRM |
+| `ui_implementation_contract.md` section 1 "20-step undo" | the old undo | page 1.4 | superseded |
+| `rules_ui_dashboard.md` lines 200 and 203 (`@register_action`, `ui_schema`; 20-step undo) | how forms are generated; the undo | page 2, 1.4 | CONFIRM |
+| `rules_data_analysis_recipe_structure.md` section 11a (HOME's gate; BLUEPRINT manual and advisory; the "Validate" action; no exclusion) | BLUEPRINT is advisory | design: page 5; the rule is HOME's and stays | D-0009, D-0079 |
+| `rules_agent_role_bioscientist.md` | a role description that scans the registries; "never modify `.py`" | not BLUEPRINT's design (an agent role): stays | agent rule |
