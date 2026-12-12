@@ -172,7 +172,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 |---|---|---|
 | App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
-| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` line 24 |
+| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
 | Opening of a recipe | Tier 3 files of THIS recipe whose plot no longer has own tier 3 steps | `opening_build.py:150-178` (`sweep_orphan_tier3`) |
 | Read of a plot | The stored tier 3 file of a plot that lost its steps | D-0343 |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
@@ -384,6 +384,38 @@ Parked, not decided: whether pictures are stored and whether plots are drawn in 
 | HOME's build | `app/modules/orchestrator.py`, `opening_build.py`, `plan_composer.py` |
 | Audit | `libs/utils/src/utils/audit_copy.py`, `key_drop.py`; `app/modules/audit_run.py`, `audit_trial.py`, `audit_places.py`, `audit_view.py` |
 | Folders | `app/modules/app_root.py` (`FOLDERS`); start sweeps `app/src/bootloader.py:264-301` |
+
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The ids after a replacement (D-0572 to D-0599, D-0613; built 2026-11-2 (rules line 360): `<user_data>/SPARMVET-VIZ_APP/logs/id_logs`
+- Both true primary keys (sample_id) and secondary/accessory keys used i (rules line 684): `gene_id`
+- DECIDED, not built as described here (D-0313, D-0082) (rules line 686): D-0082, D-0313, `session_manager.extract_primary_keys`
+- "Remove from all the data": DECIDED, built as a library step; no scree (rules line 688): D-0499, `app/tests/test_remove_from_all_demo.py`, `utils.remove_from_all.apply(..., ticked=...)`
+
+**From `rules_data_engine.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Persistence (rules line 24): `<recipe id>@<table>__T3_<plot>.parquet`
+- Persistence (rules line 31): `<recipe id>@<name>__T2.parquet`, `DataOrchestrator.materialize_tier2()`
+- Where the build lives (BP-S8b, BP-S8c, D-1137) (rules line 32): `utils.plot_render_recipe`
+- Execution (built) (rules line 38): `DataAnalysisRecipeKeys.plot_key_of(plot_id)`, `DataOrchestrator.materialize_tier3()`, `app/modules/orchestrator.py:808-855`, `libs/utils/src/utils/table_keys.py:224-231`, `orchestrator.py:816-818`
+- The trial of an audit step (built 2026-11-26 as the engine, wired into (rules line 41): `trial_handlers._add`
+- Applying (FLOW-2) (rules line 43): `AuditRun.audited_table_lazy`, `app/tests/test_audit_shared_folder.py`, `audit_trial.clean_trials`, `home_theater._the_trial`, `session.on_ended`, `trial_handlers._add`, `trial_state`
+- At the opening of a recipe the app builds and stores by key every tier (rules line 47): `opening_problems_ui`
+
+**From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- check_data_analysis_recipe_data, through Bootloader.data_status) when (rules line 352): `Bootloader.data_status`
+- the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate (rules line 354): `CheckService.data_check`
+- app/tests/test_data_analysis_recipe_data_check.py runs it on every shi (rules line 355): `app/tests/test_data_analysis_recipe_data_check.py`
+- recipe; app/tests/test_data_analysis_recipe_load_gate.py and app/tests (rules line 356): `app/tests/test_data_analysis_recipe_load_gate.py`
+- Before anything else the app makes the ids equal. When it reads the fi (rules line 373): `app.shared.build.read_table`
+- Who takes part (rules line 375): D-0610
+- The one exception: a metadata file does not repeat an entity id (D-077 (rules line 378): `duplicate_ids_refusal`, `libs/utils/tests/test_duplicate_ids.py`, `utils.id_completion.duplicate_ids`, `wrong_file`
+- Nothing blocks (D-0581) (rules line 379): `<user_data>/SPARMVET-VIZ_APP/logs/id_logs/<recipe id>.id_log.yaml`
 
 ## Open for Eve
 

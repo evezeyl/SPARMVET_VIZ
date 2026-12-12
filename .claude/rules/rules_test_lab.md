@@ -37,6 +37,8 @@ TEST_LAB is a **toolbox**, not a workspace with session continuity.
 
 A Tier 1 domain library — independently installable, headless, Shiny-free.
 
+*Until D-1187's retirement is built (TL10) this part is live: the code exists. Successors: `.claude/design/spaces/TEST_LAB.md` sections 3 and 12.*
+
 ### 2a. Allowed dependencies
 
 ```toml
@@ -56,6 +58,8 @@ Dev only: `pytest`, `pytest-cov`. No other runtime dependencies.
 | `transformer`, `blueprint_arch`, `viz_factory`, `ingestion`, `connector` | Peer domain — violates Clear Lines policy |
 
 `TYPE_CHECKING` guards allowed per ADR-016 `consumes_typeonly:` pattern, but only for stdlib types. Do not annotate types from other domain libs even under `TYPE_CHECKING`.
+
+*Until D-1187's retirement is built (TL10) this part is live: the code exists. Successors: `.claude/design/spaces/TEST_LAB.md` sections 3 and 12.*
 
 ### 2c. Pattern helper placement
 
@@ -113,15 +117,21 @@ These two comment lines must appear before any YAML content. Removing them is a 
 
 `AquaSynthesizer` uses its own YAML reader. It MUST NOT call `ConfigManager.load()`, `ingestion.IngestorFactory`, or any data pipeline component. The synthetic config schema is intentionally different from the data analysis recipe schema.
 
+*Until D-1187's retirement is built (TL10) this part is live: the code exists. Successors: `.claude/design/spaces/TEST_LAB.md` sections 3 and 12.*
+
 ### 3d. Named scenarios
 
-Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synthetic_data_config:` with a `scenario:` sub-key. Loaded by `AquaSynthesizer.load_scenario()` only.
+Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synthetic_data_config:` with a `scenario:` sub-key. Loaded by `AquaSynthesizer.load_config()` only (the earlier text of this rule said `load_scenario()`; the code has `save_config`, `load_config` and a list method, `aqua_synthesizer.py:107` and following, so the rule names the real method).
+
+Replacement: `dummy_data.yaml`, a file the user holds (D-1187): `.claude/design/spaces/TEST_LAB.md` section 12.2.
 
 ---
 
 ## 4. Data analysis recipe Bootstrapper Output Scope (ADR-084 §6)
 
 The Data analysis recipe Bootstrapper generates **boilerplate only**.
+
+*Until D-1187's retirement is built (TL10) this part is live: the code exists. Successors: `.claude/design/spaces/TEST_LAB.md` sections 3 and 12.*
 
 ### 4a. What the Bootstrapper generates
 
@@ -154,22 +164,15 @@ Do not add new Bootstrapper features until TL-BOOTSTRAP-FIX-1 is complete.
 
 When called with `id_cleaning_steps` param, the Bootstrapper may inject steps into `tier1:` wrangling. Valid actions (written by `id_reconciliation.recipe_steps`, with the prefixed names of D-0036): `polars_str_strip_chars`, `polars_cast` (String only), `polars_str_replace_all`, and `polars_with_columns` for lower case. No other wrangling is injected by the Bootstrapper.
 
+The scaffold moves to BLUEPRINT (D-1163, D-1181, D-1188): `.claude/design/spaces/TEST_LAB.md` section 12.4, `.claude/design/spaces/BLUEPRINT.md` section 14.2.
+
 ---
 
 ## 5. Single-Key Reconciliation Boundary (ADR-084 §5)
 
 TEST_LAB's ID Reconciliation tool handles **one key column per pairwise matching run**. This is the scope boundary between TEST_LAB and BLUEPRINT.
 
-**What TEST_LAB handles:** two files, one key column each; exact match detection; pattern-based transformation suggestion (prefix/suffix removal, case normalization, delimiter extraction); fuzzy matching for remaining unmatched IDs; `IdTransformation` YAML generation.
-
-**What TEST_LAB does NOT handle:**
-
-| Out of scope | Belongs in |
-|---|---|
-| Composite join keys (`on: [col1, col2]`) | BLUEPRINT Join Designer |
-| Three-way or n-way matching | Run pairwise in TEST_LAB, combine in BLUEPRINT |
-| Join strategy (inner/left/outer) | BLUEPRINT Join Designer |
-| Post-join wrangling | BLUEPRINT / data analysis recipe `tier2:` |
+Design (what TEST_LAB handles in one run and what belongs to BLUEPRINT): `.claude/design/spaces/TEST_LAB.md` section 6.8; a set of files with one id column per file (D-1147, D-1160). Old wording: `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
 
 Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a scope violation. File an Enhancement Request task instead.
 
@@ -192,7 +195,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 
 TEST_LAB is a developer-app features feature gated by `test_lab_enabled`.
 
-**Flag values:** pipeline-static=false, pipeline-exploration-simple=false, pipeline-exploration-advanced=false, standalone=false, **developer=true**, **qa=true**.
+**Flag values:** the values per app features file are in `.claude/rules/rules_app_features_flags.md`; the decided state of the gate (on in the release for scientists and developers, off in web-demo and the pipeline deployments) is `.claude/design/spaces/TEST_LAB.md` section 14 (D-1158, D-1185).
 
 The TEST_LAB nav pill and all panel DOM nodes MUST be conditionally created:
 
@@ -211,53 +214,7 @@ Code MUST NOT check `app features in ("developer", "qa")`. Standard anti-pattern
 
 ## 8. File Layout
 
-```
-libs/utils/
-  src/utils/
-    id_patterns.py            # PatternSuggestion, detect_patterns, apply_pattern, suggest_regex
-
-libs/id_reconciliation/
-  pyproject.toml              # polars, utils, rapidfuzz
-  README.md
-  src/id_reconciliation/
-    __init__.py               # public API exports
-    core.py                   # IDReconciliationEngine orchestrator
-    matcher.py                # exact / fuzzy / pattern matching engines
-    pattern_detector.py       # thin re-export shim → utils.id_patterns
-    id_transformation.py      # IdTransformation YAML persistence
-    data_structures.py        # IDPair, MatchResult, IdTransformation
-  tests/
-    conftest.py
-    test_core.py
-    test_matcher.py
-    test_pattern_detector.py
-    test_transformation.py
-    id_reconciliation_integrity_suite.py
-
-libs/test_lab/
-  pyproject.toml              # polars, numpy, openpyxl, pyyaml (id_reconciliation/ingestion permitted, rules_runtime_environment.md Tier 2 exception — not currently used)
-  README.md
-  scenarios/                  # named scenario YAMLs (user-created, git-ignored)
-  src/test_lab/
-    __init__.py
-    bootstrapper.py           # DataAnalysisRecipeBootstrapper
-    aqua_synthesizer.py       # AquaSynthesizer
-    anonymiser.py             # Anonymiser
-    reformatter.py            # DataReformatter
-    scaffolder.py             # DataAnalysisRecipeScaffolder
-    extractor.py               # XlsxExtractor
-  tests/
-    test_bootstrapper.py
-    test_synthesizer.py
-    test_anonymiser.py
-    test_reformatter.py
-    test_scaffolder.py
-    test_extractor.py
-```
-
-There is no `TestLabSession` class and no `conftest.py` in `libs/test_lab/tests/` today — see §6 for the coordinator role actually in place (`TestLabStudio`, Tier 3).
-
-`libs/test_lab/` may depend on `libs/id_reconciliation/` and `libs/ingestion/` (named exception to the Clear Lines policy, `rules_runtime_environment.md` Tier 2) but as of 2026-11-07 uses neither at runtime. MUST NOT depend on transformer, viz_factory, blueprint_arch, or connector.
+Design: the layers, where each piece lives and the names of the new libraries: `.claude/design/spaces/TEST_LAB.md` section 3.1 and 3.2. The old layout of `libs/id_reconciliation/` and `libs/test_lab/` (retires with the cleaning assistant, D-1175, D-1187) is archived in `.claude/outdated/rules/rules_test_lab_old_design_2026-12-12.md`.
 
 ---
 
@@ -267,7 +224,7 @@ TEST_LAB libraries follow the standard protocol (rules_verification_testing.md �
 
 - Synthetic data test outputs go to `tmpAI/test_lab/` (agent scratch), never `tmp/test_lab/` (reserved for @verify).
 - Id transformation persistence tests use system `/tmp/` for intermediate files — not project tmp directories.
-- **Named scenario roundtrip test** is mandatory before TL-SYNTH-1 is marked done: save a scenario YAML, reload it, assert all fields match.
+- **Named scenario roundtrip test** is mandatory before TL-SYNTH-1 is marked done: save a scenario YAML, reload it, assert all fields match. Until D-1187's retirement is built (TL10) it is still required for the live code (section 3d; `AquaSynthesizer.save_config` and `load_config` exist, and `libs/test_lab/tests/test_synthesizer.py:165-181` tests the save, load and list workflow); with TL10 it goes: the same round trip is then asked of `dummy_data.yaml` (`.claude/design/spaces/TEST_LAB.md` section 15, dummy data row).
 - **Bootstrapper correctness gate:** generated boilerplate MUST pass `ConfigManager.load()` without errors. Required for TL-SCAFFOLD-1 to be done.
 
 ---

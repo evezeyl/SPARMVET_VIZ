@@ -10,11 +10,12 @@ deps:
 
 **Authority:** Defines the Artist Pillar standards and Plotnine parity requirements.
 
-## 1. The Artist Parity Mandate (ADR-036)
+## 1. The Artist Parity Mandate (ADR-106 V9; D-0211, D-0212)
 
-To ensure the SPARMVET visualization layer remains a competitive alternative to native Python plotting, the `viz_factory` MUST maintain **1:1 Functional Parity** with the Plotnine (ggplot2) API.
+The earlier citation "ADR-036" was wrong (ADR-036 is the ID sanitation); the rule "the `viz_factory` MUST maintain 1:1 functional parity" is replaced by ADR-106 V9, D-0211 and D-0212.
 
-- **Parity Rule**: Every Geometry (`geom_*`), Statistic (`stat_*`), Scale (`scale_*`), Coordinate (`coord_*`), and Theme (`theme_*`) available in the stable Plotnine release MUST have a corresponding registration in the Viz Factory.
+Design: parity with plotnine, what is registered and what is missing: `.claude/design/plot_config_cascade.md` section 2.4.
+
 - **Maintenance**: Upon Plotnine library updates, the agent MUST perform an integrity audit to identify new visual components or parameter changes.
 - **Verification**: All new components MUST pass the 1:1:1 evidence loop (Data analysis recipe -> Data -> Plot) before being marked as [DONE].
 
@@ -51,7 +52,7 @@ No visual component is considered verified without:
 
 ## 4. Predicate Pushdown — UI Filter Contract
 
-`VizFactory.render()` accepts a `filters` key in the plot config dict. This is the Tier 3 predicate pushdown interface (ADR-024). Filters are applied to the Polars LazyFrame before Pandas hand-off. HOME passes no exploration filter here: an exploration filter never changes a plot (D-0327; built, no such injection in `app/handlers/`).
+Design (the predicate pushdown interface, ADR-024): `.claude/design/plot_config_cascade.md` section 7.2; HOME passes no exploration filter to a plot (D-0327).
 
 **Authoritative op list:** `eq`, `ne`, `gt`, `ge`, `lt`, `le`, `in`, `not_in`, `between`.
 
@@ -60,81 +61,23 @@ No visual component is considered verified without:
 - Adding new ops requires updating `viz_factory.py:render()` **and** documenting here.
 - The `dtype` key from the filter builder is UI-layer metadata — strip it before injecting into `plot_config["filters"]`.
 
-**Auto axis label rule:** `compute_optimisation_layer` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py`) sets only the rotation and size of axis text on every `render()`; an `element_text` layer for that axis in the data analysis recipe overrides it. See `libs/viz_factory/README.md` for thresholds.
-**Default titles (built on branch `task/gallery-review`, not merged):** a mapped column with no title layer gets its name as title, with underscores written as spaces (`default_titles`, `plot_config_resolver.py`); an explicit `labs` title always wins.
+Design (the auto axis label rule of `compute_optimisation_layer`, default titles): `.claude/design/plot_config_cascade.md` sections 6.1 and 6.3.
 
 ## 5. Theme Sovereignty
 
-- **Custom Themes**: The `theme_dashboard` is the authoritative style for the SPARMVET UI.
-- **3rd-Party Parity**: Seaborn, 538, and Tufte themes are actively registered components (`theme_seaborn`, `theme_538`, `theme_tufte` in `themes/core.py`). They are fully supported and available to data analysis recipe authors — not deprecated.
+Design (the authoritative theme, third-party themes): `.claude/design/plot_config_cascade.md` section 6.2.
 
 ## 6. Palette Injection (ADR-081, BP-COLOR-3)
 
-VizFactory supports named palette injection via the `palette:` key in data analysis recipes (BP-COLOR-3).
+Design (construction, the recipe keys, the resolution order, the scale injection rules and guards): `.claude/design/plot_config_cascade.md` sections 5.1 and 5.2; the key values: `.claude/design/recipe_format_spec.md` section 7.8. Rule for agents that stays here:
 
-### 6a. Construction
-
-`VizFactory(palette_registry: dict | None = None)`:
-- `_BUILTIN_PALETTES` (class-level) always present — currently `sparmvet_brand`.
-- `palette_registry` injected by `app/src/server.py` via `bootloader.get_palettes()`.
 - Never reads `config/palettes.yaml` directly — library must remain file-system-independent (ADR-011).
-
-### 6b. Data analysis recipe keys
-
-```yaml
-plot_defaults:
-  palette: nvi_official      # applies to ALL plots in the data analysis recipe
-  # Full plot_defaults schema → rules_data_analysis_recipe_structure.md §10
-
-# Per-plot override (in the plot entry of analysis_groups):
-palette: sparmvet_brand      # overrides plot_defaults.palette for this plot
-```
-
-Resolution order: **plot-level `palette:` > `plot_defaults.palette` > none (matplotlib default)**.
-
-`palette` is one of several `plot_defaults` keys. The authoritative schema (palette, theme, layers, random_state) is documented at `rules_data_analysis_recipe_structure.md §10`. `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation` were removed (D-0220, D-0242). An unknown key is refused by the checker (PD01; D-0033); a removed key is refused with a tombstone text (PD02).
-
-### 6c. Scale injection rules
-
-`_apply_palette(p, palette_name, mapping_spec, has_fill_scale, has_color_scale)`:
-
-| Condition | Scale injected |
-|---|---|
-| `palette_name` in `self._palette_registry` | `scale_fill_manual` / `scale_color_manual` with hex list |
-| `palette_name` in viridis family (`viridis`, `plasma`, `magma`, `inferno`, `cividis`) | `scale_fill_viridis_d` / `scale_color_viridis_d` |
-| Other string | `scale_fill_brewer` / `scale_color_brewer` (plotnine wraps RColorBrewer) |
-| `palette_name` unknown to all three | WARNING with list of valid deployment palette names |
-
-**Guard rules (no injection when):**
-- Aesthetic (`fill`, `color`) not present in the plot mapping.
-- A `scale_fill_*` or `scale_color_*` layer already declared in the data analysis recipe layers list.
 
 ## 7. Plot Configuration Cascade (designed 2026-05-10, VIZFAC-PLOT-CASCADE-1)
 
-Plot configuration resolves through a **five-tier priority cascade** at one merge point inside `VizFactory.render()`. The cascade replaces today's three scattered merge sites (`_standardize_config`, `_apply_palette`, `_auto_adjust_axis_labels`) with a single pure function `resolve_plot_config()`.
+Design (the five tiers, the resolution rule, the `layers:` exception, the names in the cascade, the engine of a component, L5 and what remains of it): `.claude/design/plot_config_cascade.md` section 3 and section 2.1. Rule for agents that stays here:
 
-| Tier | Source | Modifiable by |
-|---|---|---|
-| **L5** | T3 `aesthetic_override` for the active plot | Analyst (T3 sandbox) |
-| **L4** | The plot entry (`analysis_groups.<grp>.plots.<id>`; the entry has no `spec:` key, D-0237) | Data analysis recipe author |
-| **L3** | Optimisation layer (computed from data + the plot entry) — **visual/aesthetic only** | None — emitted by VizFactory |
-| **L2** | Data analysis recipe `plot_defaults:` block | Data analysis recipe author |
-| **L1** | VizFactory built-in defaults (`coord_cartesian`, `facet_null`; no theme: a plot with no theme written is drawn with plotnine's own default, `theme_gray`, D-0258) | Developer |
-
-- **Names in the cascade (DECIDED, not built, D-0218)**: the `theme:` key of a plot entry and of `plot_defaults` changes, because it is a component call (D-0214). Names written as values stay plotnine's own (D-0214). It must be tested thoroughly; on an error, investigate and propose solutions (D-0214).
-
-**Resolution rule:** higher tier wins per key (winner-takes-all, no value merging). The `layers:` list is the exception — append-then-deduplicate by `(layer_kind, target)` keeping LAST occurrence (so L5 wins on theme/coord/facet/scale/element_text). `geom_*`/`stat_*` layers never deduplicated.
-
-**Key constraints from the design:**
 - L3 (optimisation) is **purely visual/aesthetic** — MUST NOT change `mapping`, `layers`, `geom_*`, `filters`, or `palette`. Allowed: axis text rotation/size, panel spacing, density-aware positions.
-- L5 `aesthetic_override` has a **fixed schema** (design §6): `fill_color` ⊕ `fill_palette` (mutex with warning), `color`, `alpha`, `shape`, `size`, `theme`. `plot_scope` MUST be a single plot_id (never `__all__`).
-
-> **HISTORICAL (FLOW-3, 2026-11-27; D-0665):** the AUTHORING of `aesthetic_override` nodes in HOME (the Plot Style panel and its colour, shape and fill pop-up with its three plot choices) is removed; the tier L5 of the cascade stays and so does the dict `t3_plot_overrides` {plot sub-tab id: overrides} that holds the Reshuffle pin of a plot's seed: one entry per plot, no `plot_scope` field and no cross-plot propagation. Current rules: `ui_implementation_contract.md` section 12g.9.
-- Unknown keys in `plot_defaults` are refused by the checker (PD01; D-0033, DEC02; built); the four removed keys are refused with a tombstone text (PD02).
-- **The engine (D-0238, D-0239, D-0240; built):** the engine of a component is a field of its registry entry (`python-plotnine` for every component today, `registry.py:49`); the plot library is chosen by the `plot_engine` of the plot entry, else of the data analysis recipe (`app/shared/engines.py`); an engine the app has no library for is refused with "no library for this engine in this app". The plot engine is in no table cache key.
-- §6 above describes today's `_apply_palette` behaviour — under the cascade it remains the renderer for the resolved `palette:` key (now produced by the cascade resolver, not read directly from the data analysis recipe dict). Behaviour rules in §6c are unchanged.
-
-**Full design specification:** [.claude/design/plot_config_cascade.md](../design/plot_config_cascade.md). Implementation tasks: ~~VIZFAC-RESOLVER-1~~ ✓, ~~VIZFAC-DEFAULTS-DOCS-1~~ ✓, ~~VIZFAC-RENDER-WIRE-1~~ ✓, VIZFAC-T3-OVERRIDE-1, VIZFAC-T3-EXPORT-1, VIZFAC-BLUEPRINT-FORM-1.
 
 ## 8. Reproducibility and the random seed (ADR-090)
 

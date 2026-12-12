@@ -1070,3 +1070,27 @@ The checklists are in `.claude/design/consolidation/recipe_format/`, one file pe
 | `docs/appendix/Standards_yaml.qmd`, `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd`, `docs/user_guide/good_practice_recipes.qmd`, `docs/foundations/data_contracts_adr.qmd`, `docs/reference/wrangling_guide.qmd` | `docs_recipe_pages.md` | user documentation, not consolidated: it points here |
 | `.claude/design/studies/blueprint_2026-12/round2/design.md` (sections 1.3, 2.2 to 2.5, 6.2, 6.3) | `blueprint_round2_design.md.md` | complete for its format part |
 | `.claude/design/studies/testlab_2026-12/round4/design.md` (sections 10.3, 11, 11.1) | `testlab_round4_design.md.md` | complete for its format part |
+
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- The Pipeline Builder Scope (rules line 70): `build_polars_pipeline`, `libs/utils/src/utils/t3_translator.py`
+
+**From `rules_data_analysis_recipe_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- sparmvet_brand | #345beb, #10a395, #ffc107, #d62828, #6c757d, #6a4c93 (rules line 246): `#6a4c93`
+- itself is unchanged: it still calls exit_if_errors (sys.exit) on a bro (rules line 258): `sys.exit`
+- process) runs validate_data_analysis_recipe() (app/shared/gate.py, sha (rules line 270): `name_check`, `validate_data_analysis_recipe()`
+- bootloader.available_data_analysis_recipes: it can never be selected a (rules line 273): `bootloader.available_data_analysis_recipes`
+- default. It is recorded in bootloader.rejected_data_analysis_recipes w (rules line 274): `bootloader.rejected_data_analysis_recipes`
+- The data, when the user chooses the recipe, never by itself (rules line 277): `Bootloader.data_status(name)`
+- BLUEPRINT: manual, advisory (rules line 314): `btn_bp_validate`
+- Contact resolution, two tiers, no fabrication (rules line 317): `resolve_contact()`
+- deployment's branding.contact (config/deployment/.../.yaml), else noth (rules line 319): `branding.contact`, `config/deployment/.../*.yaml`
+- read_data_analysis_recipe_header(path) reads info.contact via a bare y (rules line 323): `read_data_analysis_recipe_header(path)`, `yaml.safe_load`
+- No recipe open (issue #38, D2, D-0741) (rules line 326): `Bootloader.get_default_data_analysis_recipe()`
+- bootloader.has_usable_data_analysis_recipe says whether any recipe pas (rules line 328): `bootloader.has_usable_data_analysis_recipe`
+- validate_data_analysis_recipe() (caught internally — ConfigManager's o (rules line 342): `sys.exit`, `validate_data_analysis_recipe()`

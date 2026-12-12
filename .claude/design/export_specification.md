@@ -280,6 +280,32 @@ The mark of the user after import: "Imported as a session of '<template>': see S
 
 ---
 
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- export_bundle_label (text, sanitized — label is "Bundle label / name", (rules line 216): `export_bundle_label`, `re.sub(r"[^A-Za-z0-9_-]", "_", raw)[:40]`
+- plot_format selector: PNG / SVG / PDF (rules line 217): `plot_format`
+- No scope toggle (as built) (rules line 218): `:1091`, `app/tests/test_export_all_plots_and_defaults.py:80,110`, `export_handlers.py:744`
+- Key check (rules line 224): `_data_analysis_recipe_keys`
+- Data source (rules line 225): `DataOrchestrator.materialize_tier1/2/3`
+- Build rule T3 > T2 > T1 (rules line 226): `export_handlers.audited_frame`
+- The export is the Result plus the audited steps; exploration is never (rules line 227): `export_handlers.plot_content_rules(audited_rows, audited_drops)`
+- Tests (rules line 231): `app/tests/test_export_provenance.py`
+- Tables that no plot reads (D-0457; built, the reading is PROVISIONAL) (rules line 232): `DataOrchestrator.materialize_tier1`, `export_handlers.tables_no_plot_reads`
+- Audit steps, at any tier (built for the demo, 2026-11-24, PROVISIONAL) (rules line 234): `_audited_t3_lf`, `app/tests/test_audit_places_export.py`, `audit_places.bake_place_steps`, `audit_view.PlaceAudit`, `test_audit_places_browser.py`, `written_at_words`
+- 9. Audited table files of an export made in Audit mode (owner, 2026-11 (rules line 236): `<table>/T2_data_audited.tsv`, `AuditRun.audited_frames`
+- 10. The audit recipe of an export made in Audit mode (D-0622, D-0535, (rules line 238): `app/tests/test_audit_recipe_runs_alone.py`, `flat_recipe.recipe_text`
+- 11. The audit log and the coverage of each decision (AUDIT-LOG-DESIGN- (rules line 240): `coverage_sentences`
+- Scope (as built) (rules line 242): `:1091`, `export_handlers.py:744`
+- data/<ds>_T1.tsv | T1 (Assembled) — always. As built the file is <ds>/ (rules line 251): `<ds>/T1_data.tsv`
+- data/<ds>_T2.tsv | T2 (Analysis-ready) — only when the join has tier2 (rules line 252): `data/<ds>_T2.tsv`
+- <ds>/T3_data_<plot>.tsv | Audited data of a plot (T3): stored T2 (T1 w (rules line 253): `<ds>/T3_data_<plot>.tsv`
+- The earlier "Active plot" scope option (§7.2) is not built: there is n (rules line 301): `export_handlers.py:744`
+- generate_methods_text renders nodes with primary_key_warning: true wit (rules line 745): `generate_methods_text`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The six items that stood here (original recipe, one file or two, T3 file of every plot, re-base, acknowledgment at import, lineage file) were answered by Eve on 2026-12-12 and are written as rules above (D-1267 to D-1273).

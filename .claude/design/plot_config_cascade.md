@@ -243,6 +243,24 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 | V10 of ADR-106: the 194 old test recipes are dropped and the integrity suite is rewritten | D-0051 (V1 to V10 as recommended); `tasks.md:157`, `:434` (V10-B queued) | Build order only (Built differs 4) |
 | The rename and the names (D-0091, D-0210, D-0218, D-0254) are decided | D-0091 and the lines named | Timing: the coordinator orders it before BLUEPRINT writes recipes (task VIZ-RENAME-BUILD-ORDER); see "Planned" |
 
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- VizFactory predicate pushdown (rules line 330): `plot_config["filters"]`
+
+**From `rules_viz_factory.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- 3rd-Party Parity (rules line 69): `themes/core.py`
+- palette_registry injected by app/src/server.py via bootloader.get_pale (rules line 79): `bootloader.get_palettes()`
+- palette_name in self._palette_registry | scale_fill_manual / scale_col (rules line 103): `palette_name`, `self._palette_registry`
+- palette_name in viridis family (viridis, plasma, magma, inferno, civid (rules line 104): `palette_name`
+- palette_name unknown to all three | WARNING with list of valid deploym (rules line 106): `palette_name`
+- L4 | The plot entry (analysis_groups.<grp>.plots.<id>; the entry has n (rules line 119): `analysis_groups.<grp>.plots.<id>`
+- The engine (D-0238, D-0239, D-0240; built) (rules line 134): `registry.py:49`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The five points that stood here were checked (verification `tmpAI/reports/verify_open_items_D.md`, A1 to A5) and are settled, planned, agent-only or parked; no decision of Eve is waiting.

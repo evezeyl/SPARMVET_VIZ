@@ -2,7 +2,7 @@
 
 Status: consolidated 2026-12-12 (task CONSOL-APP-FEATURES; ledger D-1255 to D-1262). This is the ONE page of the configuration of the app: the deployment (where and how it runs), the app features (what the user may do), the startup checks, the sidebars, the gating of optional parts and what the release builds decide. The file keeps its old name `app_features_scoping_guide.md` (D-0605: the existing file of a topic is rewritten in place; this was the one whose scope was widest). Where it differs from an older text, this page wins (D-1259).
 
-How to read it. "Decided" means a ledger line taken by Eve (the D-number is given). "Built" and "not built" are stated only where file:line evidence from `dev` at 6e3dfa07 is given. PROVISIONAL is kept where the sources keep it. "Built differs" marks a place where the code, a shipped file or a text is not what is decided. A real conflict between records, with no ledger line that answers it, is under "Open for Eve" with its sources side by side (D-1262); an item that waits for a study, a task or an order of work is under "Planned or waiting". The agent rules that keep the flag matrix and the sidebars honest stay in `.claude/rules/rules_app_features_flags.md` (not edited here: the rules split is task CONSOL-RULES-SPLIT).
+How to read it. "Decided" means a ledger line taken by Eve (the D-number is given). "Built" and "not built" are stated only where file:line evidence from `dev` at 6e3dfa07 is given. PROVISIONAL is kept where the sources keep it. "Built differs" marks a place where the code, a shipped file or a text is not what is decided. A real conflict between records, with no ledger line that answers it, is under "Open for Eve" with its sources side by side (D-1262); an item that waits for a study, a task or an order of work is under "Planned or waiting". The agent rules that keep the flag matrix and the sidebars honest stay in `.claude/rules/rules_app_features_flags.md` (the rules split of D-1260 is done: the rule file keeps the rules, this page the design).
 
 ## Not in this page
 
@@ -131,6 +131,8 @@ The validator knows 13 flags (`app/modules/app_features_validator.py:15`); the s
 ## 4. Sidebars: the slot registry (ADR-073; built)
 
 - **Two layers.** The slot list of the app features file (`workspaces.<ws>.<side>_sidebar.{visible, panels}`) says which panels appear and in what order; each panel type has a gate flag, and a panel whose flag is off is skipped silently. The two layers are independent.
+- **One mechanism for every user space (SIDEBAR-UNIFY-1, issue #42, 2026-11-08).** Every user space, both sides, reaches its sidebar through the registry; the content of Gallery's and Blueprint's sidebars stays bespoke (`gallery_main` and `blueprint_main` are freestanding panels), only how it is reached is unified.
+- **The left sidebar follows the user space.** Switching user spaces physically replaces the left sidebar DOM (not CSS-hide); the panel content of each is declared in `workspaces.<ws>.left_sidebar.panels` (ADR-073; from the rules file `rules_ui_dashboard.md` before D-1260).
 - **Per workspace** (`home`, `blueprint`, `gallery`, `test_lab`, each left and right), shared fragments by `!include` from `config/ui/sidebars/` (eight files: `home_standard_left/right`, `blueprint_standard_left/right`, `gallery_focus_left/right`, `testlab_standard_left/right`). `visible: false` removes the sidebar from the DOM; with `visible` unset and every panel skipped it is treated as hidden; `visible: true` with no panel gives an empty container. `get_sidebar_config` defaults: left visible, right not (`bootloader.py:1117`). Right panel of HOME exists for `developer`, `pipeline-exploration-advanced`, `qa` and `standalone`; the other four set it `visible: false`.
 - **Every workspace goes through the registry**, both sides (D-0011; the Gallery's and Blueprint's own left blocks are "freestanding" panel types). Alerts (`notification_log`) sit in the left panel of every workspace.
 - **The panel types and their gate flags** are in `app/modules/sidebar_registry.py:22` (`PANEL_REGISTRY`; `is_panel_active` asks `bootloader.is_enabled(gate_flag)`): HOME: `data_analysis_recipe_info`, `deployment_info`, `data_analysis_recipe_choice` (`data_analysis_recipe_selector_visible`), `filters` (`interactivity_enabled`), `data_import` (`metadata_ingestion_enabled`), `export`, `session_management`, `processing_issues`, `audit_stack` (`t3_sandbox_enabled`); GALLERY: `gallery_info`, `gallery_main`, `gallery_right_info`; BLUEPRINT: `blueprint_main`, `blueprint_surgeon`, `blueprint_action_help`, `blueprint_plot_defaults`, `blueprint_branch_node`, `blueprint_agent_chat`; TEST_LAB: `test_lab_info`, `test_lab_right_info`; and the entry `test_lab`, which no slot list uses. A panel of HOME's left list reads by flag, not by name.
@@ -257,6 +259,44 @@ The deployment launch model (the launch command decides what runs; a way to test
 | 15 | Galaxy on its own sub-address | D-1099 | 9 |
 | 16 | Security in two layers | D-0064, D-0273 | 1 |
 
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Slot list (rules line 405): `workspaces.<ws>.<side>_sidebar.panels`
+- Right sidebar structural exclusion (rules line 455): `bootloader.get_sidebar_config("home", "right").visible`
+- audit_stack | t3_sandbox_enabled | home right | T3 audit trail panel + (rules line 469): `ui.TagList`
+- Freestanding (rules line 471): `gallery_viewer.build_sidebar_ui()`
+- Freestanding (rules line 473): `WrangleStudio.build_sidebar_ui()`
+- test_lab_right_info | test_lab_enabled | test_lab right | Static tool- (rules line 479): `panels: [{type: test_lab_right_info}]`
+- Superseded (2026-11-08, issue #42) (rules line 482): `_build_left_sidebar`, `_build_right_sidebar`
+- Bootloader: get_sidebar_config(workspace, side) reads workspaces.<ws> (rules line 487): `get_sidebar_config(workspace, side)`
+- home_theater.py: _build_left_sidebar(workspace_key, open_panels) and _ (rules line 488): `_build_left_sidebar(workspace_key, open_panels)`, `_build_right_sidebar(workspace_key)`, `right_sidebar_content_ui()`, `sidebar_tools_ui()`
+- Freestanding panels (left side only, issue #42) (rules line 489): `_build_left_sidebar`, `_left_freestanding_renderers`, `nav_accordion`, `sidebar_tools_ui()`, `ui.accordion_panel()`
+- The app's own redraw of the HOME left sidebar keeps what the user has (rules line 490): D-0502, `_active_space`, `_build_left_sidebar`, `_left_memory`, `app/modules/sidebar_open_panels.py`, `input.nav_accordion`, `open_panels_after_redraw`
+- Each workspace keeps its own outer wrapper class and empty-state fallb (rules line 491): `_build_right_sidebar`
+- ui.py: reads bootloader.get_sidebar_config("home", "right").visible fo (rules line 492): `bootloader.get_sidebar_config("home", "right").visible`
+- Mandatory (rules line 514): `{column, op, value}`
+- Gatekeeper rule (rules line 520): `audit_add.can_add`
+- Defined in app features files: config/app_features/<app_features_id>.y (rules line 910): `Web Demo (web-demo)`, `config/app_features/<app_features_id>.yaml`
+
+**From `rules_ui_dashboard.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Left Sidebar (rules line 24): `workspaces.<ws>.left_sidebar.panels`
+- Filter behavior unchanged (rules line 28): `workspaces.home.left_sidebar.panels`
+- Right Sidebar (rules line 30): `workspaces.<ws>.right_sidebar.visible`
+- App features file flags (rules line 54): `config/app_features/<app features>.yaml`
+- Pipeline app features files are always production-mode (rules line 63): `data_analysis_recipe_selector.visible=false`, `testing_mode=false`
+
+**From `rules_app_features_flags.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- no app code calls is_enabled("data_import_panel_visible") (rules line 152): `is_enabled("data_import_panel_visible")`
+- Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2 (rules line 45): `home_theater._applied_for_view`
+- Filters accordion absent (rules line 53): `bootloader.is_enabled("interactivity_enabled")`
+- Column selector absent (rules line 55): `home_col_selector_ui`, `ui.div()`
+
 ## Open for Eve
 
 Checked under D-1262: for each point, the ledger (relation fields and the superseded section), `tasks.md`, the archive files, the commit messages of the design files, the handoffs, `tmpAI/agent_channel.md` and the design and study files. Only a real conflict between records that no ledger line answers is listed here; what waits for a study, a task or an order of work is under "Planned or waiting".
@@ -293,7 +333,7 @@ Items that Eve has scheduled or that wait for a study; none of them is a decisio
 | 10 | Stale records | `CONFIG-CACHE-LOCATION-1` (tasks.md:280) asks to decide `cache`; D-0731 removed it | the task is open |
 | 11 | Docs that still say the older thing | `ui_app_features.qmd:86-92` the 3-way export scope (removed by D-0292); `:380, :386` "export individual graphs" and "cloning examples" (the Gallery clone is removed, ADR-093); `:453-460` sidebar file names (`home_static_left`, `home_advanced_left`, ... are not the files: the eight real names are in section 4); `:233-244` lists five files; `deployment_guide.qmd:17, 266` "four" contexts and locations; `:236-242` five sets; section 1.3 has the `irida` row after a paragraph | user-book text, updated by a docs task, not here |
 | 12 | IRIDA | `deployment_guide.qmd:80`, `connector.qmd:207-218` describe a download | `fetch_data()` raises `NotImplementedError` (stated in `deployment_guide.qmd:141-145`) |
-| 13 | The vestigial flag `data_import_panel_visible` | `rules_app_features_flags.md:150-154`: all eight files declare it and `_FEATURES_DEFAULT_TRUE` lists it; task `LEGACY-DATAIMPORT-FLAG-1` | no yaml file and no code holds it (text search of `config/`, `app/`, `libs/`); `_FEATURES_DEFAULT_TRUE` is `{"show_app_features_badge"}` (`bootloader.py:1087`): the rule text is stale |
+| 13 | The vestigial flag `data_import_panel_visible` | `rules_app_features_flags.md` at dev 4122f00f, lines 150-154 (the passage is moved to this page): all eight files declare it and `_FEATURES_DEFAULT_TRUE` lists it; task `LEGACY-DATAIMPORT-FLAG-1` | no yaml file and no code holds it (text search of `config/`, `app/`, `libs/`); `_FEATURES_DEFAULT_TRUE` is `{"show_app_features_badge"}` (`bootloader.py:1087`): the rule text was stale and is removed from the rule file (D-1260) |
 | 14 | Panel names in the rules and the docs | `rules_ui_dashboard.md:29` right panel types `notification_log`, `blueprint_logic`; `:33` `gallery_search`; `ui_app_features.qmd:476-490` also `blueprint_nav`, `export` "with scope toggle" | none of `blueprint_logic`, `blueprint_nav`, `gallery_search` is a key of `PANEL_REGISTRY` (`sidebar_registry.py:22-130`, text search); `notification_log` sits in the left list of every workspace (D-0011) |
 | 15 | IRIDA key | ADR-048 section 3 and the connector: `irida.project_id` | the template (`config/deployment/templates/deployment_template.yaml:92`), `deployment_guide.qmd:75`, `connector.qmd:104` and `docs/troubleshooting/index.qmd:497` write `data_analysis_recipe_id` (a blind word rename); nothing reads it. The text is stale; no choice for Eve unless she wants the other name |
 | 16 | Old export flags | ADR-091 point 7, `rules_legacy_management.md`, D-0407: an old name is refused with the new name; no shim without a removal plan | `bootloader.py:1015-1024` maps `export_bundle_enabled` and `export_graph_enabled` to `export_enabled` silently (`renamed_keys.py:70-73` refuses the other old flags) |

@@ -209,41 +209,7 @@ Common primary geoms: `geom_bar`, `geom_col` (needs `y`), `geom_point`, `geom_ti
 
 ## 10. `plot_defaults` Block (ADR-081, BP-COLOR-3, VIZFAC-PLOT-CASCADE-1)
 
-The optional `plot_defaults:` top-level key in a data analysis recipe sets defaults applied to every plot in that data analysis recipe. Individual plot specs may override any key. `plot_defaults` participates as **L2** in the five-tier resolution cascade (L5 T3 override > L4 plot entry > L3 optimisation > L2 plot_defaults > L1 built-ins). Full cascade spec: [.claude/design/plot_config_cascade.md §7a](../design/plot_config_cascade.md).
-
-### 10a. Allowed keys (authoritative — extend by ADR amendment only)
-
-```yaml
-plot_defaults:
-  # Visual style
-  palette:             nvi_official       # deployment palette name or matplotlib name (see §10b)
-  theme:               theme_light        # registered theme component name (e.g. theme_bw)
-  layers:              []                 # layers added to every plot (a theme layer sets font, legend position, panel spacing)
-  random_state:        0                  # the one seed of the random layers of the recipe
-```
-
-**Removed keys (D-0220, D-0242, 2026-11-17):** `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation` did nothing and are not keys of `plot_defaults`. Font, legend position and panel spacing are set through a theme layer in `layers:`; the automatic axis-text adjustment has no switch of its own: an `element_text` layer for an axis overrides it.
-
-**Unknown keys fail:** a key not in the list above is refused by the checker (PD01), as every unknown key of the format is (D-0033, DEC02; built, `recipe_check.py`). Each of the four removed keys is refused with a tombstone text (PD02).
-
-### 10b. `palette` key
-
-- Value must be either a deployment palette name (defined in `config/palettes.yaml`) or a matplotlib palette name (`Blues`, `viridis`, `Set1`, etc.).
-- VizFactory resolves the palette at render time via the cascade resolver.
-- Resolution order: **plot-level `palette:` > `plot_defaults.palette` > none**.
-- Scale injection is skipped when the plot mapping has no `fill` / `color` aesthetic, or when the data analysis recipe already declares a `scale_fill_*` / `scale_color_*` layer.
-
-### 10c. `theme` key
-
-- Value must be a registered theme component name. Examples: `theme_bw`, `theme_light`, `theme_minimal`, `theme_dashboard`.
-- Per-plot `theme:` in the plot entry overrides this default (L4 wins over L2).
-- With no theme in the data analysis recipe, a plot is drawn with plotnine's own default (`theme_gray`): the app injects no theme (D-0258; built, `plot_config_resolver.py:55`).
-
-### Built-in palettes (always available, no `config/palettes.yaml` required)
-
-| Name | Colors |
-|---|---|
-| `sparmvet_brand` | `#345beb`, `#10a395`, `#ffc107`, `#d62828`, `#6c757d`, `#6a4c93` |
+Design: the allowed keys, their values, the removed keys and the refusals PD01 and PD02: `.claude/design/recipe_format_spec.md` section 7.8; the palette, the theme, the cascade and the built-in palettes: `.claude/design/plot_config_cascade.md` sections 3, 5 and 6. The rule for agents that stays here:
 
 Deployment palettes are defined in `config/palettes.yaml` and loaded by `bootloader.get_palettes()` at startup. See that file's header for the format. Agents MUST NOT assume a deployment palette name exists unless `config/palettes.yaml` has been inspected.
 
@@ -251,116 +217,15 @@ Deployment palettes are defined in `config/palettes.yaml` and loaded by `bootloa
 
 ## 11. Data analysis recipe Load Errors (ADR-087; the HOME gate: ADR-107, which supersedes ADR-094 on it)
 
-> **Implementation status (2026-11-29, ADR-107; built on branch `task/d1-d2-checks-split`, words PROVISIONAL):**
-> HOME checks the STRUCTURE of every recipe at start and the DATA of a recipe when the user
-> chooses it. A recipe with a bug is not in HOME's list; a problem of the data never removes a
-> recipe from the list: the file is refused, not the recipe (D-0760, D-0763). `ConfigManager`
-> itself is unchanged: it still calls `exit_if_errors` (`sys.exit`) on a broken recipe, and HOME
-> never hands it one. BLUEPRINT's own recipe-load path is intentionally untouched: BLUEPRINT is
-> meant to show you the error, not hide it (see section 11a). The old wording of this section:
-> `.claude/outdated/rules/rules_data_analysis_recipe_structure_section11_2026-11-29.md` (archive, not a rule).
+Design: HOME's recipe gate (the structure checked once at start, the data checked when the user chooses a recipe, a missing file waits and is named, a wrong file is refused as a FILE, an empty table is valid, names too long for Windows, a plot that cannot be drawn, the empty choice, a named default with a bug, the two recheck paths, BLUEPRINT's Validate, the contact, no recipe open): `.claude/design/spaces/HOME.md` section 3; the loader and the shared build: `.claude/design/data_engine.md` sections 8, 9 and 11; the check codes: `.claude/design/recipe_format_spec.md` sections 11 and 14. Rules for agents that stay here (section 11b):
 
-### 11a. HOME's recipe gate (ADR-107): the structure at start, the data when the recipe is chosen
-
-HOME and BLUEPRINT need opposite failure behaviour: HOME runs an already-built recipe for a user
-who may not be able to fix it; BLUEPRINT is where errors are the expected, normal state while
-building one.
-
-- **The structure, once at start.** `Bootloader` (module-level singleton, created once per app
-  process) runs `validate_data_analysis_recipe()` (`app/shared/gate.py`, shared with BLUEPRINT since BP-S9: the recipe checker, then the engine's own load, then HOME's rule of the length of the stored names, which HOME hands in as `name_check`)
-  on every recipe file found at start (`Bootloader._apply_gate`). A recipe with a bug (its
-  structure check fails, an included file is missing, a YAML error) is not in
-  `bootloader.available_data_analysis_recipes`: it can never be selected and never opens by
-  default. It is recorded in `bootloader.rejected_data_analysis_recipes` with its problems and a
-  resolved contact, and HOME shows it beneath the selector (D-0766). The set of recipe files is
-  the one found at start: a new recipe file needs a restart.
-- **The data, when the user chooses the recipe, never by itself.** `Bootloader.data_status(name)`
-  runs the data check (`check_data_analysis_recipe_data` of `app/modules/home_data_check.py`, which makes HOME's reader of the tables and runs `check_data` of `app/shared/gate.py` with it) when the recipe is chosen; there is no
-  check of the data at start and no periodic check (D-0768). The result is kept while the recipe
-  files and the data files keep their size and modification time. A recipe is never removed from
-  the list because of its data (D-0760).
-  - **A missing file waits, and is named** (D-0764). HOME shows the recipe as chosen, names each
-    missing file and its table, builds and reads nothing, and says to provide the file (upload it
-    in Data Import, or put it where the recipe expects it) and to choose the recipe again.
-  - **A wrong file is refused as a FILE** (D-0763): a file that is there and does not meet the
-    recipe (an input column missing, a value that does not take its declared type, a step that
-    cannot run on it) is named with its table, the engine's reason and pointers (check it against
-    the columns and types the recipe declares; a file made by hand often has a misspelt header or
-    a stray value; if the file is right, ask the contact). Missing or wrong is decided by whether
-    the file the app reads for the table exists (`_file_problem_kind`), not by the type of the error.
-  - **A table with no rows is valid**, with a plain warning beneath the selector (D-0745).
-  - The checks of the ids never block (section 13).
-- **Names too long for Windows are a structure problem (D-1117; built, words PROVISIONAL).** On every system (D-1120), the structure check refuses a recipe whose recipe id, table ids or plot ids would make a stored path longer than the budget of D-1115 (`utils.path_length.USER_DATA_RELATIVE_BUDGET`): the sentence names the stored name that is too long, its length and by how many characters it exceeds the budget. It is a structure problem and not an opening problem because it depends on the recipe's text and the system only, is the same at every opening and fails at the first write; a problem of the opening (a plot that does not draw) may be a problem of the data file and keeps the recipe in the list. Code `app/modules/name_budget.py`, called by `engine_load_problems`; test `app/tests/test_name_budget.py` (every shipped recipe and Gallery example passes). **Room for the audit suffix (D-1126, 2026-12-09):** the check accepts a recipe only when its stored names fit the budget with room for the audit suffix, so that the audit recipe the export writes (`<recipe id>_audit`) also fits and can be opened; an audit recipe itself is measured as it is. **Guidelines (D-1165, 2026-12-10, refines D-1115 and D-1117):** names made in BLUEPRINT and elsewhere must not be too long, and there are guidelines for them because of the Windows path-length problems met at deployment; the current limits in general are part of these guidelines. Whether the audit-suffix room is built is not checked here (the ledger line D-1126 describes the test `test_audit_recipe_runs_alone`); the guidelines for BLUEPRINT are DECIDED, not checked as built.
-- **A plot that cannot be drawn at opening** keeps the recipe in the list (D-0766): the opening
-  goes on with the other tables and plots, a notice names the plot and the reason and says it may
-  be a problem of the data file, and the plot shows its own error in its place
-  (`rules_data_engine.md`, "The opening of a recipe").
-- **The empty choice is always offered.** The first entry of the selector is "Choose a data
-  analysis recipe"; the user can go back to it from any recipe and choose another (D-0765). With
-  the selector visible and no recipe named, HOME opens on it (D-0741).
-- **The user chooses a recipe, then its data** (D-0762). When the recipe names its data and the
-  files are there, it opens on that data ("for now because of development/demo needs"). HOME never
-  opens a recipe by itself when its data appears.
-- **A named default** (`default_data_analysis_recipe`, or `SPARMVET_DATA_ANALYSIS_RECIPE` for one
-  run) **that has a bug**: selector visible: HOME opens on the empty choice and shows the error of
-  the named recipe; no other recipe is opened for the user (D-0767). Selector hidden: the app does
-  not start, and the message names the problems and the contact instead of suggesting a spelling
-  fix. A name that matches no recipe file stops the app, as before.
-- **Two recheck paths, both explicit** (`Bootloader.recheck_changed_data_analysis_recipes`, the
-  STRUCTURE of the recipes whose files changed): after a save in BLUEPRINT, and when the user
-  chooses a recipe or changes user space. A recipe a recheck finds broken leaves the list (shown
-  beneath the selector); a repaired one comes back. The data is read again when the recipe is
-  chosen.
-- **BLUEPRINT: manual, advisory.** The "Validate" action (`btn_bp_validate`, BP-VALIDATE-1 /
-  VALIDATE-UI-1) runs the structure check and the data check on demand. Nothing is excluded or
-  blocked: BLUEPRINT's job is to help you see and fix the problem.
-- **Contact resolution, two tiers, no fabrication.** `resolve_contact()`
-  (`data_analysis_recipe_validator.py`): the recipe's own `info.contact` first, else the
-  deployment's `branding.contact` (`config/deployment/.../*.yaml`), else nothing shown.
-  `info.contact` is a recommended (not required) field in a recipe's `info:` block: the only way a
-  HOME user can reach a real contact when BLUEPRINT is not part of that deployment
-  (`blueprint_enabled: false`, e.g. `pipeline-static`, `pipeline-exploration-simple`).
-  `read_data_analysis_recipe_header(path)` reads `info.contact` via a bare `yaml.safe_load` (no
-  `ConfigManager`, no engine), so it survives a recipe broken badly enough to fail every other
-  check. The same contact is shown with a missing or refused data file.
-- **No recipe open (issue #38, D2, D-0741):** `Bootloader.get_default_data_analysis_recipe()`
-  does not raise: it returns the recipe HOME opens with, or None when none is chosen.
-  `bootloader.has_usable_data_analysis_recipe` says whether any recipe passed the structure check.
-  `active_cfg()` (`app/src/server.py`) returns an empty stand-in when no recipe is open, and HOME
-  shows a plain line instead of tabs: "No data analysis template is chosen yet. Choose one in the
-  list \"Data analysis template\" on the left." when recipes exist, and "No data analysis recipes
-  yet" (pointing at Blueprint/Test Lab, whichever this deployment enables) when none passed.
-- **Pre-release testing is a separate, earlier line of defence**, not replaced by this gate. How
-  a recipe is tested before production (edge cases) is a task to study (D-0761).
-- **Open (for the owner, ADR-107):** a recipe bug and a file problem cannot yet be told apart in
-  every case (D-0765): a step that cannot run on the data is told as a problem of the file.
-
-### 11b. The underlying checks
-
-- A problem in a data analysis recipe's own shape (missing `analysis_groups:`, missing
-  `!include` file, bad step list shape) raises `DeploymentFailure` inside
-  `validate_data_analysis_recipe()` (caught internally — `ConfigManager`'s own `sys.exit` on
-  this path is intercepted and turned into a reported problem, never propagates).
 - Command-line scripts and audits catch load problems directly, print the block and exit
   non-zero themselves — unchanged.
 - To check a data analysis recipe without loading it into the app, use
   `validate_data_analysis_recipe()` (`app/shared/gate.py`; pass `name_check=name_problem` of `app/modules/name_budget.py` to judge the length of the stored names as HOME does: `app/tests/test_gate_equality.py` finds a caller in `app/` or `assets/` that forgets it).
-- `validate_data_analysis_recipe_data(path, imports_dir)` (`app/modules/home_data_check.py`; the check itself is `check_data` of `app/shared/gate.py`) also reads the data
-  files and reports a dataset that cannot be loaded (missing file, missing input column, a value
-  that does not fit its type) and a wrangling step that cannot run on the declared types (issue #18).
-  `output_fields` no longer exists (D-0034; section 5). HOME runs this check (as
-  `check_data_analysis_recipe_data`, through `Bootloader.data_status`) when the user chooses a
-  recipe, never at start; its problems are told as a missing or a refused FILE and never remove
-  the recipe from the list (section 11a, ADR-107). BLUEPRINT's Validate runs the shared data check (`check_data`) on demand through `CheckService.data_check` (`app/blueprint/check_service.py`, reading the recipe's own example data), not through HOME's check (BP-S14, D-1136).
-  `app/tests/test_data_analysis_recipe_data_check.py` runs it on every shipped data analysis
-  recipe; `app/tests/test_data_analysis_recipe_load_gate.py` and `app/tests/test_gate_split_d1.py`
-  run the gate.
-- **Where a recipe fails (DECIDED, not built; D-0338, D-0342):** one function turns the place of a problem (the table or join, the tier, the step) into the file and the line where it is written, also inside an included file, and every error that names a place uses it: the recipe check, the load gate, the build at opening, the writing of the audit file. Not decided (D-0342): the form of the sentence, whether the path of keys stays in the message, the guard when a file changed between the check and the message, and how a problem met only when the data is read names its place. The line shown when the check itself fails is kept as built, provisional (D-0338).
-- A dataset that the requested collection needs and that cannot be loaded makes
-  `materialize_tier1` raise `IngestionError` naming the dataset and the reason. Before issue #18
-  it was dropped and the join steps that used it were skipped with a console line.
 
----
+Design (the data check `validate_data_analysis_recipe_data` and its tests, where a recipe fails, a dataset that cannot be loaded raises `IngestionError`): `.claude/design/data_engine.md` sections 8, 9 and 11.
+
 
 ## 12. The `id:` key equals the file name (ADR-092)
 
@@ -369,16 +234,10 @@ The file name without `.yaml` is the data analysis recipe id (selector, cache ke
 ---
 
 ## 13. The completion of the ids and its `completion` block (D-0572 to D-0599, D-0613; built 2026-11-24, PROVISIONAL form)
+Design: the completion of the ids, who takes part, the log, what is never done, the exception of a repeated metadata id: `.claude/design/data_engine.md` section 3; `.claude/design/data_matching.md` sections 1 and 7. The rules for recipe authors stay here:
 
-Before anything else the app makes the ids equal. When it reads the files of a recipe, before the steps of tier 1, every table that takes part gets a line for each entity id of the union that it lacks, and a yes/no marker column (true on an added line). Code: `libs/utils/src/utils/id_completion.py`; the reading is `app.shared.build.read_table` (HOME's `DataOrchestrator` hands it the file of each table, BP-S8a); the plan of every place, the data check and the build read the same function.
-
-- **Who takes part:** the table `metadata_schema` and every table of `data_schemas` that declares an `is_entity_id` (the first one written); the cgMLST pair table (`cgmlst_hamming`) declares none on purpose, because an id key on a table with two id columns would give incorrect results (D-1063, confirms D-0702), so it takes no part. A table of `additional_datasets_schemas` (look-ups, databases: "not the ones concerning our results", D-0610) never takes part. The union is the set of the usable ids of these tables as read from their files (strip, missing-value words and declared type applied, no step). With no metadata the data tables complete each other.
 - **The block (required, E04 to E07):** every table that takes part states `completion: {marker: <column name>, meaning: <a sentence>}` (D-0574, D-0586: "A : required meaning"; the owner's words of 2026-11-24: one marker pattern for every table, `<table>_not_in_original_data`, the metadata included; `meaning` is a free sentence of the recipe maker about the table, refused when missing or blank (E05) and never judged; the app's own words for an added line are `missing in original table`). The recipe never records how many lines were added. The marker is not a zero: a count, a sum or a stamp of the recipe sees an added line, so the recipe says what it means; the marker column is kept (D-0586), and a `polars_select` that lists a fixed set of columns drops it unless it lists it.
-- **What is never done:** nothing is removed or changed in the data (D-0597); a line with no usable id (missing, empty, only spaces) stays, is not completed and is listed; the app does no data cleaning in HOME (D-0593 to D-0596): the meaning of "-" and the trimming are the recipe's (`null_values`, `strip`, a visible step); Data Import is unchanged. **The app never changes an id** (D-0946, D-0951, D-0996): ids may be trimmed of spaces at the left and right and nothing more, and that trim is the recipe's own `strip`; the app warns, also about ids that differ only by capitals or spaces. The user checks the consistency of the ids with the TEST_LAB id tools (D-0946); where a corrected copy of a file is made, TEST_LAB makes it (D-1176); HOME never changes an id (D-1178, D-0996).
-- **The one exception: a metadata file does not repeat an entity id (D-0775, D-0828; built 2026-12-01, the words PROVISIONAL).** The data check (`check_data_analysis_recipe_data`, and the Data Import check) refuses the metadata FILE, never the recipe (D-0763; kind `wrong_file`), when an entity id appears on more than one line, judged on the id as read (strip, missing-value words, declared type; compared as text, as written; a missing or blank id is no id and is not a repeat). It names each repeated id with its lines in the file (the header is line 1), says whether the rows are identical (delete one) or in which columns they differ, and says that real repeats belong in a data table with its own id. The file is never changed; the user corrects it and uploads it again. Why: a left join of a metadata with a repeated id multiplies the rows of a data table (3 rows became 5). Code: `utils.id_completion.duplicate_ids`, `duplicate_ids_refusal`; tests: `app/tests/test_metadata_duplicate_ids.py`, `libs/utils/tests/test_duplicate_ids.py`.
-- **Nothing blocks (D-0581).** The three checks (ids of a result table not in the metadata, ids of the metadata not in a result table, equality of all the sets after the completion) are warnings, written to the log of the ids (`<user_data>/SPARMVET-VIZ_APP/logs/id_logs/<recipe id>.id_log.yaml`, automatic, "automatic, no user") and to the `id_log.yaml` of every export. A static deployment needs a person who reads those logs (D-0585). A difference at check 3 is a bug of the app.
 - **Recipes do not start from the metadata (D-0586, D-0633; built 2026-11-25, check J16, the message wording PROVISIONAL):** a joined table that brings in the metadata (`metadata_schema`) has the data table first (the first ingredient) and joins the metadata onto it with `polars_join`, `how: left`, in tier 1. The recipe check refuses (J16) a join whose first ingredient is the metadata while a data table is joined onto it, and a join step with the metadata that is not `polars_join` with `how: left` (an inner, full, right, semi, anti or cross join, no `how`, the as-of join, the join on conditions). Not affected: a look-up join (a table of `additional_datasets_schemas`) and a table made from the metadata alone or with a look-up only (no data table). A metadata join outside tier 1 is refused by ST05. The audit copy is a recipe and inherits the rule. The shipped recipes, the Gallery bundles and the templates pass it (`app/tests/test_metadata_join_rule.py`).
-- **The cache key** of a table that reads a table that takes part holds the id declarations and the data files of ALL of them (`libs/utils/src/utils/table_keys.py`); the cache version did not change.
 
 ## 14. The metadata is declared only when the recipe has another table (D-0636; built 2026-11-25, PROVISIONAL wording)
 

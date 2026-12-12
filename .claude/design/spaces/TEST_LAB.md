@@ -658,7 +658,7 @@ Where the earlier open points stand (each is a design choice inside decisions of
 | 9 | The anonymiser on the screen | the new anonymiser on the prepared copies | the old screen calls `Anonymiser` for one file (`app/handlers/test_lab_handlers.py:790`) |
 | 10 | The reformatter | replaced by `reading` | `reformatter.py` stays and the old screen calls it (`app/handlers/test_lab_handlers.py:970`) |
 | 11 | The records | ADR-084 sections 2 and 6 superseded (section 5 kept, 6.8); `rules_test_lab.md` sections 2, 4, 5 rewritten | `rules_test_lab.md` and ADR-084 still describe the pairwise engine, the scaffold in TEST_LAB and `sample_id`; the user book pages `test_lab_sdk.qmd` and `test_lab_rationale.qmd` still name the retired extractor, the scaffold and the "developer or qa only" gate |
-| 12 | The contract | "Test Lab (developer app features only)" | `.claude/rules/ui_implementation_contract.md` section 10 line 391 contradicts D-1158 |
+| 12 | The contract | "Test Lab (developer app features only)" | the sentence in `ui_implementation_contract.md` section 10 contradicted D-1158; the contract was reduced to rules on 2026-12-12 (D-1260) and the sentence is gone |
 | 13 | The code pointers to the study | `@deps` and docstrings name `.claude/design/studies/testlab_2026-12/round4/design.md` sections | 19 lines in `libs/` and `app/` name the study; they follow this page when the study is deleted (D-1255) |
 | 14 | The handoff | TL2 waits for Eve | `.claude/logs/handoffs/handoff_active.md:32` lists TL2 under "item 144", which D-1205 answered |
 | 15 | Old page text | six tools built and wired, 94 tests | replaced by this page |

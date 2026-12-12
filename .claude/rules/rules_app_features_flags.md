@@ -42,19 +42,13 @@ interactivity_enabled: true/false   ← MASTER GATE for all below
   └─ session_management_enabled     ← Session Save/Import + ghost save
 ```
 
-**Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2026-11-20, slice B).** There is no "My view" any more. With `interactivity_enabled` the header strip shows the data choice "Table to view: Source | T1 | T2 | T3" and the Filters panel: this is Exploration, one plot (the Result), filters that change only the table viewed and never a plot. `t3_sandbox_enabled` adds the mode switch "Mode: Exploration | Audit": Audit mode holds Try and "Add to audit pipeline" (FLOW-3), the right sidebar Pipeline Audit panel and the audited plot; `comparison_mode_enabled` adds its Compare switch. Without `t3_sandbox_enabled` the app is always in Exploration and nothing can be written to an audit trail. Source, T1 and T2 always show the originals: neither exploration filters on another view nor audit-committed filters/drops ever render there (`home_theater._applied_for_view`, `_in_audit`).
+Design (Exploration and Audit, what each flag shows, D-0016, D-0019, D-0179, D-0310, D-0327): `.claude/design/spaces/HOME.md` sections 4, 5 and 22.
 
 **Dependency rule:** `bootloader` ignores `t3_sandbox_enabled`, `comparison_mode_enabled` and `session_management_enabled` when `interactivity_enabled: false` (`bootloader.py:760-769`). Setting them to `true` in a static app features produces no UI effect and logs a warning.
 
 **`export_enabled` is NOT in this group.** Export is independent of interactivity — even a static (read-only) app features can produce an export bundle. It belongs in Group A.
 
-**Structural consequence:** When `interactivity_enabled: false`, the header strip is absent entirely (no mode switch, no "Table to view"); the plots show the Result and the table shows T3. When `interactivity_enabled: true` and `t3_sandbox_enabled: false` (the simple and web-demo setups), the strip has the data choice but no mode switch (built 2026-11-20).
-
-**Filters accordion absent:** When `interactivity_enabled: false`, the Filters accordion panel is **not created** in the left sidebar — it is absent entirely. Previously it showed a static message; as of 2026-05-02 `home_theater.py` gates the accordion on `bootloader.is_enabled("interactivity_enabled")`.
-
-**Column selector absent:** When `interactivity_enabled: false`, `home_col_selector_ui` returns an empty `ui.div()` immediately — the "Visible columns (preview only)" and "Columns (drop unselected via audit)" controls are not rendered.
-
-**Right sidebar:** Controlled by `workspaces.home.right_sidebar.visible` in the app features file (ADR-073). Set to `false` for `pipeline-static` and `pipeline-exploration-simple`; `true` for all others. Resolved at layout build time via `bootloader.get_sidebar_config("home", "right").visible` — not by app features name comparison (that ADR-053 violation is fixed by SIDEBAR-REGISTRY-1). The `audit_stack` panel within the right sidebar is separately gated by `t3_sandbox_enabled`.
+Design (what the user sees with `interactivity_enabled` off: no strip, no Filters panel, no column chooser; the right sidebar and `workspaces.home.right_sidebar.visible`): `.claude/design/spaces/HOME.md` sections 2 and 22; `.claude/design/app_features_scoping_guide.md` section 4.
 
 ---
 
@@ -71,9 +65,7 @@ metadata_ingestion_enabled: true/false   ← SEMI-INDEPENDENT (see below)
 ```
 
 **`metadata_ingestion_enabled` semi-independence:**
-- When `import_helper_enabled: false` AND `metadata_ingestion_enabled: true`: metadata upload appears as a **standalone control** in the **Data Import** panel (Phase 25-E split).
-- When `import_helper_enabled: true` AND `metadata_ingestion_enabled: true`: metadata upload is nested above the multi-file ingestion control inside the Data Import panel.
-- When both are `false`: no ingestion controls shown.
+Design (where the metadata upload appears in the Data Import panel, by flag): `.claude/design/spaces/HOME.md` section 16.
 
 **Deployment override:** The deployment can lock a flag in its `app_features_override:` block, for example `app_features_override: {data_ingestion_enabled: false}`, to suppress the entire data ingestion section regardless of app features flags. This is for automated-pipeline deployments where data is always pushed by the pipeline. `metadata_ingestion_enabled` is **not** overridden by the deployment — correcting metadata is always a legitimate user action.
 
@@ -94,11 +86,7 @@ blueprint_enabled: true/false        ← GATE for Blueprint Architect
   └─ blueprint_agent_enabled         ← BLUEPRINT AI Agent helper (ADR-076)
 ```
 
-`gallery_enabled` can be set independently — a `standalone` app features has Gallery access without the Test Lab (Phase 25-A flipped this to `true` for standalone). It remains a policy choice rather than a technical constraint, so other app features files can enable Gallery without enabling `test_lab_enabled`.
-
-`data_analysis_recipe_edit_enabled` (ADR-075): enables the YAML escape hatch in the BLUEPRINT IDE in **editable** mode. When `false` (all non-developer app features files), the escape hatch is **read-only** (visible but not editable, so the user can inspect the data analysis recipe fragment). When `true`, the YAML panel becomes an editable textarea; on save it updates the BLUEPRINT recipe (`BP-ESCAPE-1`), and writes no audit step (`developer_raw_yaml` is removed). **Dependency:** `data_analysis_recipe_edit_enabled: true` with `blueprint_enabled: false` is a **fatal** cascade (ADR-077) — the validator refuses to start, it is never silently rewritten to `false`. See Cascade Enforcement §4 below.
-
-`blueprint_agent_enabled` (ADR-076): enables the conversational AI agent panel in the BLUEPRINT right sidebar. The app features file also declares a `blueprint_agent:` config block (`backend`, `model`, `instructions_file`, etc.) which is read by the bootloader to instantiate the appropriate `AgentAdapter`. **Dependency:** `blueprint_agent_enabled: true` with `blueprint_enabled: false` is a **fatal** cascade (ADR-077) — the validator refuses to start, it is never silently rewritten to `false`. See Cascade Enforcement §5 below. Default is `false` for all scientist app features files (static, simple, advanced, standalone, demo-vetinst, web-demo) and `true` for `developer` and `qa` — Phase 1 rollout per ADR-076 §6.
+Design (`gallery_enabled` independent; the escape hatch editable only with `data_analysis_recipe_edit_enabled`; the agent panel and the `blueprint_agent:` block): `.claude/design/app_features_scoping_guide.md` sections 3.1 and 7. The rules stay in the cascades 4 and 5 below.
 
 ---
 
@@ -125,31 +113,7 @@ Eight app features files exist (`config/app_features/`):
 | `data_analysis_recipe_edit_enabled` | false | false | false | false | false | false | true | true |
 | `blueprint_agent_enabled` | false | false | false | false | false | false | true | true |
 
-**Phase 25 additions** (per ADR-052; not feature flags but app features template fields):
-
-| Field | static | demo-vetinst | simple | web-demo | advanced | standalone | developer | qa |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `data_analysis_recipe_selector.visible` | false | false | false | false | true | true | true | true |
-| `testing_mode` | false | false | false | false | true | true | true | true |
-
-**Phase 31 additions** (per ADR-075):
-
-| Field | static | demo-vetinst | simple | web-demo | advanced | standalone | developer | qa |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `data_analysis_recipe_edit_enabled` | false | false | false | false | false | false | true | true |
-
-**Phase 31 additions** (per ADR-076 — BLUEPRINT AI Agent Helper):
-
-| Field | static | demo-vetinst | simple | web-demo | advanced | standalone | developer | qa |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| `blueprint_agent_enabled` | false | false | false | false | false | false | true | true |
-| `blueprint_agent.backend` | — | — | — | — | — | — | `claude_cli` | `disabled` |
-
-The full `blueprint_agent:` block (`backend`, `model`, `api_key_env`, `endpoint`, `instructions_file`, `gallery_awareness`) is present in `developer.yaml` and `qa.yaml` only. Other templates omit the block entirely; the bootloader treats this as `backend: disabled`.
-
-**Vestigial template field — `data_import_panel_visible` (superseded by ADR-073):**
-
-All 8 app features files declare `data_import_panel_visible: true` (6 app features files) or `false` (demo-vetinst, web-demo). The bootloader lists it in `_FEATURES_DEFAULT_TRUE` so `is_enabled("data_import_panel_visible")` does not raise. However, **no app code calls `is_enabled("data_import_panel_visible")`** — panel visibility for the Data Import panel is controlled entirely by the ADR-073 sidebar slot registry (`workspaces.home.left_sidebar.panels` in each app features file). The flag is vestigial. Do not add new code that reads it; the slot registry is the authoritative gate. Removal is tracked in task **LEGACY-DATAIMPORT-FLAG-1** (file when ready to prune all 8 templates + bootloader `_FEATURES_DEFAULT_TRUE`).
+Design (the other keys of an app features file: `data_analysis_recipe_selector.visible`, `testing_mode`, the `blueprint_agent` block per file): `.claude/design/app_features_scoping_guide.md` sections 3.1 and 3.2. The vestigial `data_import_panel_visible` is in no file and no code now (page "Built differs").
 
 ---
 
@@ -191,7 +155,7 @@ All 8 app features files declare `data_import_panel_visible: true` (6 app featur
 
 **Soft cascades vs fatal cascades.** §1–3 above are **soft cascades**: the bootloader silently forces the child flag to false and prints a warning. They cover Group B (interactivity) and Group C (import_helper) where many existing templates have inherited inconsistencies; converting them to fatal would break legacy configurations. §4–6 are **fatal cascades**: §4–5 for Group D (advanced/IDE features added in Phase 31): the principle "if off it's off, if on it's on" is enforced at validation time so the YAML state and runtime state never diverge silently; §6 for the audit of Group B (D-0018). See ADR-077 for the full rationale and the migration path for converting more cascades to fatal in future.
 
-**The Claude helper of BLUEPRINT and the users of a deployment (D-1146, D-1151, D-1152, D-1157; DECIDED 2026-12-10, whether each is built is not checked).** The deployment and its app features decide whether the helper exists at all and which backends (API or CLI) are allowed; when the deployment turns it off, nothing of the helper is created (ADR-071, ADR-076); inside a deployment that allows it, the user's own on/off and the API/CLI toggle apply (D-1143); off at either level never affects building recipes through the screens (D-1146). A deployment declares `users: one` or `users: many`; a missing line counts as `many`; the allowed backends are listed in `backends`; the `keyring` package for the helper's key is offered only on one-user deployments (D-1152). A study of multi-user deployments starts when there is capacity (D-1157). **TEST_LAB:** one switch, `test_lab_enabled`, covers all TEST_LAB tools: on in the release for scientists and developers, off in web-demo and in the pipeline deployments (D-1185, D-1158); a deployment may decide not to offer TEST_LAB.
+Design (the Claude helper of BLUEPRINT and the users of a deployment, D-1146, D-1151, D-1152, D-1157; TEST_LAB one switch, D-1185, D-1158): `.claude/design/app_features_scoping_guide.md` section 7.
 
 **All effective (resolved) flags are accessible via `bootloader.is_enabled(flag_name: str) -> bool`.**
 
@@ -224,21 +188,7 @@ Should return zero hits (only docstrings/comments allowed).
 
 ---
 
-## Consequences of Misconfiguration
-
-| Misconfiguration | Symptom | Fix |
-|---|---|---|
-| `comparison_mode_enabled: true` with `interactivity_enabled: false` | **FATAL** when `t3_sandbox_enabled` is false (comparison requires the audit, D-0018); otherwise the Compare switch is absent (silently suppressed) and the bootloader logs a warning. | Fix the template. |
-| `t3_sandbox_enabled: true` with `comparison_mode_enabled`, `session_management_enabled` or `export_enabled` false | **FATAL** — startup blocked; `AppFeaturesValidator` Rule 6 names the two flags (D-0018). | Set the companion flag true, or the audit flag false. |
-| `data_ingestion_enabled: true` with `import_helper_enabled: false` | Data ingestion UI absent. No Excel converter. | Bootloader resolves and logs warning. Fix the template. |
-| `blueprint_agent_enabled: true` with `blueprint_enabled: false` | **FATAL** — startup blocked. `AppFeaturesValidator` Rule 7 raises a clear error. The flag is NOT silently rewritten. | Fix the template — set `blueprint_agent_enabled: false` or enable `blueprint_enabled`. (ADR-077.) |
-| `data_analysis_recipe_edit_enabled: true` with `blueprint_enabled: false` | **FATAL** — startup blocked. Same as above. | Fix the template. (ADR-077.) |
-| `blueprint_agent_enabled: true` but `blueprint_agent.backend` absent or `disabled` | Chat panel renders an "agent unavailable" banner (or hides entirely). | Add a `blueprint_agent:` block to the template, or accept that the app features is intentionally agent-free. |
-| `blueprint_agent.backend: claude_cli` with `claude` not installed / not logged in | Adapter init fails; bootloader falls back to `DisabledAdapter` and logs the cause. | Install Claude Code CLI and run `claude --status` to verify auth. |
-| `blueprint_agent.backend: claude_api` with `ANTHROPIC_API_KEY` env var unset | Adapter init fails; fall back to `DisabledAdapter`. | Set the env var, or switch backend to `claude_cli`. |
-| `default_data_analysis_recipe` absent in deployment AND app features hides selector | App fails to start with ConfigurationError: "No data analysis recipe source available." | Add `default_data_analysis_recipe` to deployment, or use an app features that shows the selector. |
-| `app_features_override: {data_ingestion_enabled: false}` in deployment with `standalone` app features | Multi-file ingestion section suppressed inside the Data Import panel. Metadata upload still available (not overridden). | Expected behaviour for auto-pipeline deployments. |
-| `SPARMVET_IRIDA_TOKEN` not set with `deployment_type: irida` | IridaConnector raises AuthenticationError at startup. | Ensure IRIDA injects the token at container launch. |
+Design (the table of misconfigurations, symptom and fix): `.claude/design/app_features_scoping_guide.md` sections 2.2, 3.1, 5 and 7. The fatal cascades are the rules 4 to 6 above.
 
 ---
 

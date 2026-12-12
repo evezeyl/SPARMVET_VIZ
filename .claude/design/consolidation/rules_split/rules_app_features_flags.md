@@ -1,0 +1,21 @@
+# Checklist: `.claude/rules/rules_app_features_flags.md` (CONSOL-RULES-SPLIT, D-1260)
+
+Method. The file (258 lines) was read in full with the earlier checklist `consolidation/app_features/rules_app_features_flags.md`. The page `app_features_scoping_guide.md` says this file stays the rule file. Kept (rules for agents): the dependency trees of the groups and the dependency rule, the flag matrix (a test reads it), the cascade enforcement (soft and fatal), the anti-pattern (no name comparison), the files governed. Moved (design): what the user sees per flag (to HOME.md), the Group D prose, the other-keys tables (Phase 25 and 31 additions), the vestigial field, the Claude helper paragraph and the misconfiguration table (to the page). Names carried to the appendix of the page.
+
+| Lines | Starts with | Class | Destination | Where / why |
+|---|---|---|---|---|
+| 1-44 | --- | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 45-45 | Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2026-11-20, | B | .claude/design/spaces/HOME.md | Design (Exploration and Audit, what each flag shows, D-0016, D-0019, D-0179, D-0310, D-0327): `.claude/design/spaces/HOME.md` sections 4, 5 and 22.  |
+| 46-50 | Dependency rule: bootloader ignores t3_sandbox_enabled, comparison_mode_enabled  | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 51-57 | Structural consequence: When interactivity_enabled: false, the header strip is a | B | .claude/design/spaces/HOME.md | Design (what the user sees with `interactivity_enabled` off: no strip, no Filters panel, no column chooser; the right sidebar and `workspaces.home.right_sidebar.visible`): `.claude/design/spaces/HOME.md` sections 2 and 22; `.claude/design/app_features_scoping_ |
+| 58-73 | --- | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 74-76 | - When import_helper_enabled: false AND metadata_ingestion_enabled: true: metada | B | .claude/design/spaces/HOME.md | Design (where the metadata upload appears in the Data Import panel, by flag): `.claude/design/spaces/HOME.md` section 16.  |
+| 77-96 | Deployment override: The deployment can lock a flag in its app_features_override | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 97-101 | gallery_enabled can be set independently — a standalone app features has Gallery | B | .claude/design/app_features_scoping_guide.md | Design (`gallery_enabled` independent; the escape hatch editable only with `data_analysis_recipe_edit_enabled`; the agent panel and the `blueprint_agent:` block): `.claude/design/app_features_scoping_guide.md` sections 3.1 and 7. The rules stay in the cascades |
+| 102-127 | --- | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 128-152 | Phase 25 additions (per ADR-052; not feature flags but app features template fie | B | .claude/design/app_features_scoping_guide.md | Design (the other keys of an app features file: `data_analysis_recipe_selector.visible`, `testing_mode`, the `blueprint_agent` block per file): `.claude/design/app_features_scoping_guide.md` sections 3.1 and 3.2. The vestigial `data_import_panel_visible` is in |
+| 153-193 | --- | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 194-194 | The Claude helper of BLUEPRINT and the users of a deployment (D-1146, D-1151, D- | B | .claude/design/app_features_scoping_guide.md | Design (the Claude helper of BLUEPRINT and the users of a deployment, D-1146, D-1151, D-1152, D-1157; TEST_LAB one switch, D-1185, D-1158): `.claude/design/app_features_scoping_guide.md` section 7.  |
+| 195-226 | All effective (resolved) flags are accessible via bootloader.is_enabled(flag_nam | A | rules file | stays in the rules file (a rule for agents or a marker that must stay) |
+| 227-241 | Consequences of Misconfiguration | B | .claude/design/app_features_scoping_guide.md | Design (the table of misconfigurations, symptom and fix): `.claude/design/app_features_scoping_guide.md` sections 2.2, 3.1, 5 and 7. The fatal cascades are the rules 4 to 6 above.  |
+| 242-259 | --- | A | rules file | stays in the rules file |

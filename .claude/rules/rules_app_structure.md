@@ -214,49 +214,17 @@ def define_server(input, output, session, *,
 
 ---
 
-## 8. Home Theater Handler — Key Reactive Components (Phase 21, 2026-04-23)
+## 8. Home Theater Handler: the shell stability rule
 
-`app/handlers/home_theater.py` implements the unified Home Theater (ADR-043/ADR-044/ADR-047).
-
-### Filter builder (Phase 21-F)
-
-| Reactive | Type | Purpose |
-|---|---|---|
-| `_pending_filters` | `reactive.Value[list]` | Staging area — rows added but not yet applied |
-| `applied_filters` | `reactive.Value[list]` | Exploration filters applied to the table viewed — consumed by the data preview only, never by a plot (D-0327); emptied when the viewed table changes (D-0311) |
-
-Each filter row: `{column: str, op: str, value: str|list, dtype: str}`.
+Design (the reactive values of the filter builder, the data preview outputs, the export controls and the bundle contents): `.claude/design/spaces/HOME.md` sections 8, 22 and 24; `.claude/design/export_specification.md`.
 
 **Shell stability pattern** (mandatory — see `project_conventions.md §3a`):
 - `sidebar_filters` (shell): reads only `current_app_features.get()`. Mounts `output_ui` slots for sub-outputs.
 - `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, `filter_t3_btn_ui`: independent `@output @render.ui` functions reading only what they need.
 - Reason: re-rendering the shell destroys child `output_ui` DOM nodes — Shiny cannot rebind destroyed IDs.
 
-**Type coercion** (`_apply_filter_rows`): auto-promotes `eq`→`in` / `ne`→`not_in` when value is a list; casts column to Utf8 for set ops; coerces scalar value to column dtype for numeric comparisons.
-
-### Data Preview (Phase 21-D/F)
-
-| Output | Purpose |
-|---|---|
-| `home_data_preview` | 100-row DataGrid — active plot dataset, with `applied_filters` + column selector applied |
-| `home_col_selector_ui` | Selectize multi-select for column visibility (preview-only, does not affect plots) |
-
-### Export Bundle (Phase 21-I / ADR-047)
-
-| Symbol | Type | Purpose |
-|---|---|---|
-| `system_tools_ui` | `@output @render.ui` | Export controls: user-name input, preset radio, download button |
-| `export_bundle_download` | `@render.download` (async) | Generates and yields zip bundle bytes |
-| `_export_bundle_filename()` | helper | Reactive-safe filename: `YYYYMMDD_HHMMSS_<name>_results.zip` |
-
-**Bundle contents**: `plots/` (SVG or PNG), `data/` (T1; T2 when the join has tier2 steps; `T3_data_<plot>.tsv` per plot with audited steps), `data_analysis_recipes/` (data analysis recipe YAMLs), `report.qmd` (Quarto source), `README.txt`. Exploration filters are never exported (no `FILTERS.txt` since 2026-11-06).
-
----
+Design (type coercion of `_apply_filter_rows`, the data preview outputs, the export bundle symbols): `.claude/design/spaces/HOME.md` sections 8 and 24, `.claude/design/export_specification.md`.
 
 ## 7. Verification Protocol
 
-The decomposition refactor (Phase 22) is **behaviour-neutral** — no logic changes, only structural relocation. Verification complete (2026-04-23):
-
-1. **Import check**: `python -c "from app.src.server import server"` — ✅ passed.
-2. **Navigator unit check**: `python -c "from blueprint_arch.data_analysis_recipe_navigator import build_sibling_map; print('OK')"` — ✅ passed (import path updated Phase 29, ADR-067).
-3. **Live UI check**: UI smoke test by user — no major regressions detected. ✅
+The record of the behaviour-neutral refactor of 2026-04-23 (three checks passed) is archived in `.claude/outdated/rules/rules_app_structure_refactor_verification_2026-04-23.md`. A change of `app/` is verified by the tests named in `rules_verification_testing.md` section 8.

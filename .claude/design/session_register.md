@@ -221,7 +221,7 @@ Restore reads the register and its newest save. The user always presses Restore 
 | A different metadata file | allowed with a notice; steps applied again | D-0713, D-0715 |
 | A session whose template is not in this deployment (imported) | decided: Restore runs on the session's own copy and says the template is not in this deployment; built state not checked | D-1252 (refines D-1053, D-0954); task RESTORE-IMPORTED-OWN-COPY |
 
-After a Restore the view is on the restored session, so the next save goes there. The view is switched to the session's data only when the Restore goes through. Versions are recorded in the register and in every save, and the git commit is recorded and never compared (D-0961). The same version refusal holds when a zip is imported and when a stored session of another version would be reopened (W8).
+After a Restore the view is on the restored session, so the next save goes there. The view is switched to the session's data only when the Restore goes through. Versions are recorded in the register and in every save, and the git commit is recorded and never compared (D-0961). The refusal is one plain line that names both versions (`session_version_refusal`); the same version refusal holds when a zip is imported and when a stored session of another version would be reopened (W8).
 
 ## 9. The session list per template, the panel, the label
 
@@ -251,7 +251,7 @@ An imported reproducibility bundle becomes its OWN session of the template it wa
 
 ## 11. Deletion, retention, growth, the index
 
-- **Deletion.** Deleting a session deletes its folder: register, saves, copy of the template and data copies. It also deletes its audit log and its id log. Exports made before keep their own copy (D-0683, D-0982, D-1034). The confirmation names how many data files and their size, and says the template file itself is not touched (D-1036 point 6; PROVISIONAL, agent line). No other session loses a file. A view that read a deleted copy has no file for that table: the table waits and is named, with a notice (D-0968, D-0764); the recipe's own data is not read in its place. The delete asks for a confirmation (D-0378). When the deleted session is the one the view is on, its steps are cleared with it and one notice says so.
+- **Deletion.** "Delete All" does the same for every session. Deleting a session deletes its folder: register, saves, copy of the template and data copies. It also deletes its audit log and its id log. Exports made before keep their own copy (D-0683, D-0982, D-1034). The confirmation names how many data files and their size, and says the template file itself is not touched (D-1036 point 6; PROVISIONAL, agent line). No other session loses a file. A view that read a deleted copy has no file for that table: the table waits and is named, with a notice (D-0968, D-0764); the recipe's own data is not read in its place. The delete asks for a confirmation (D-0378). When the deleted session is the one the view is on, its steps are cleared with it and one notice says so.
 - **Growth warning.** One level only (D-1015, D-1172). The app warns when the app folder passes **10 GB** or there are more than **20 sessions**. Both limits are set in the deployment file block `session_growth:` (`folder_limit_gb`, `sessions_limit`; names PROVISIONAL); a wrong value or an unknown key stops the app at start. The folder is measured as it is on disk, duplicates included (D-1036 point 7; PROVISIONAL, agent line). It warns only: nothing is blocked or deleted (D-0722, D-0994, D-0997, D-1172). A sentence "N sessions not used for 6 months use Y" shows above 100 MB and never raises the warning. It is built in the session panel; the line at start and in the Export panel is not built.
 - **No tag on an earlier session whose data was changed by hand** (D-0825, D-0826, D-1173). The user's own hand-made changes are the user's responsibility.
 - **The index.** `sessions/index.json` holds a summary per session (revision, recipe id, main data hash, label, last used, metadata version, size) for the cards and the growth warning. It is never the truth: the registers are, and the lookup of a session by recipe and data reads the registers, not the index (D-0949). A missing, corrupt, not-a-mapping or other-format index is rebuilt from the registers; an entry is reused only when its revision matches the register's (built in S3). An index that cannot be written gives one plain line and the in-memory answer is still right.
@@ -326,6 +326,34 @@ Facts listed in the S2 survey, not designed here: writes outside the user data f
 ## 18. What HOME shows (pointer)
 
 HOME's screen is in the HOME document and in `home_audit_what_is_true_now.md`: the Session Management panel and cards, the list "Sessions of this template", the notice of a changed template, the notice of example data, the line "This session runs on its copy of the template", the Data Import result block, the id warning, and the result lines of the panels. This document does not copy their words.
+
+## Code names and carried statements from the rules files (D-1260)
+
+The numbers "(rules line N)" below are the line numbers of the rules files as they were at dev 4122f00f, before the split; they do not match the files now.
+
+**From `ui_implementation_contract.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Each session lives under {app folder}/sessions/{session_id}/ (session_ (rules line 192): `{app folder}/sessions/{session_id}/`
+- T3 Ghost (audit_{timestamp}.json) — written on every Add to audit pipe (rules line 198): `audit_{timestamp}.json`
+- Export Active Session (.zip) (rules line 204): `sessions/{session_id}/`
+- All files or none (rules line 346): `SessionManager.ensure_register`, `data/<hash of its content><suffix>`, `data_import_check.same_file_tables`
+- 7. After the copies are kept (as built; there is no "Recalculating..." (rules line 349): `data_refresh_trigger`
+- "Continue" (rules line 354): `app/tests/test_example_data_session.py`, `example_data_notice_ui`
+- All or none (PROVISIONAL) (rules line 356): `app/modules/pipeline_data.resolve_pipeline_data`, `example_data_use.copy_listed`
+- The ids (rules line 358): `app/modules/metadata_update.check_id_set`, `data_import_result_ui`, `orchestrator.ids_as_read`, `task/session-s7`
+- Optional fields of a node (FLOW-2, 2026-11-27; PROVISIONAL names) (rules line 542): `2026-12-01T09:57:10+01:00`, `libs/utils/src/utils/timestamps.py`
+- stable id (rules line 562): `SessionManager.compute_session_key`, `recipe hash[:12] + ":" + data hash[:12]`, `{app folder}/sessions/<session_id>/session.json`
+- The register holds (format number 10 since W4a, D-1024: the sandbox fo (rules line 566): `audits/<audit id>/t3_<timestamp>.json`, `saved_at`
+- Every file carries the format number and every reader compares it: a f (rules line 568): `SessionManager.root`
+- HOME keeps home_state["session_id"]: the session the view is on. _sync (rules line 572): `SessionManager.ensure_register`, `audit_session_save.save_audit_session`, `home_state["session_id"]`
+- The recipes HOME lists are templates. Choosing one lists its sessions (rules line 576): `recipe_copy.copy_path`
+- When the template flattened now has another CONTENT hash than the sess (rules line 580): `#home_template_notice`, `app/tests/test_template_notice.py`, `app/tests/test_template_notice_browser.py`, `template_notice_ui`
+- Refused, nothing applied (rules line 584): `scan_t3_ghosts`, `session_metadata_change`
+- Session list view (rules line 590): `saved_at`
+- Export session (rules line 599): `SPARMVET-VIZ_APP/sessions/{session_id}/`
+- Nothing is written into the templates folder (rules line 601): `app/tests/test_bundle_importer.py`, `test_bundle_import_failures.py`, `test_bundle_import_session_browser.py`, `test_bundle_reimport.py`
+- Delete session (rules line 602): `app/tests/test_delete_open_session_steps.py`, `session_handlers.view_after_delete`
+- T3 ghost format stores audit_pipeline: [nodes] (written by audit_sessi (rules line 733): `__legacy__`, `audit_pipeline: [nodes]`, `audit_session_save.save_audit_session`
 
 ## Open for Eve
 
