@@ -45,7 +45,7 @@ def local(tmp_path_factory):
 
     boot = Bootloader()
     # an orchestrator with no sessions (no copy opener): the files the example-data files list are read, as a script or a test of the engine reads them
-    orchestrator = DataOrchestrator(data_analysis_recipes_dir=boot.get_location("data_analysis_recipes"), imports_dir=boot.get_imports_dir())
+    orchestrator = DataOrchestrator(data_analysis_recipes_dir=boot.get_location("data_analysis_recipes"))
     yield boot, orchestrator
     mp.undo()
 
@@ -241,14 +241,6 @@ def test_with_no_session_the_listed_file_is_read_and_a_file_of_the_same_name_in_
     orchestrator = _orch(recipes, tmp_path)
     assert Path(orchestrator.locate_dataset_file("proj", "A", orchestrator.dataset_schemas("proj")["A"])) == declared
     assert _ids(orchestrator) == ["s1", "s2"]
-
-
-def test_a_recipe_imported_from_a_bundle_reads_the_folder_of_its_import_not_its_listing(tmp_path):
-    recipes, raw, declared = _world(tmp_path)
-    imports = tmp_path / "imports"
-    (imports / "proj" / "data").mkdir(parents=True)
-    (imports / "proj" / "data" / "A.tsv").write_text("sample_id\tcountry\nb1\tIS\n")
-    assert _ids(_orch(recipes, tmp_path, imports_dir=imports)) == ["b1"]
 
 
 def test_a_table_the_example_data_file_does_not_list_has_no_file_even_with_a_file_of_its_name_in_a_data_folder(tmp_path):

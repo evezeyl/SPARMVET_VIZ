@@ -345,7 +345,7 @@ building one.
   non-zero themselves — unchanged.
 - To check a data analysis recipe without loading it into the app, use
   `validate_data_analysis_recipe()` (`app/shared/gate.py`; pass `name_check=name_problem` of `app/modules/name_budget.py` to judge the length of the stored names as HOME does: `app/tests/test_gate_equality.py` finds a caller in `app/` or `assets/` that forgets it).
-- `validate_data_analysis_recipe_data(path, imports_dir)` (`app/modules/home_data_check.py`; the check itself is `check_data` of `app/shared/gate.py`) also reads the data
+- `validate_data_analysis_recipe_data(path)` (`app/modules/home_data_check.py`; the check itself is `check_data` of `app/shared/gate.py`) also reads the data
   files and reports a dataset that cannot be loaded (missing file, missing input column, a value
   that does not fit its type) and a wrangling step that cannot run on the declared types (issue #18).
   `output_fields` no longer exists (D-0034; section 5). HOME runs this check (as

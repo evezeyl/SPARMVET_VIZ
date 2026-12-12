@@ -58,6 +58,51 @@ def test_a_session_record_that_cannot_be_made_leaves_nothing_and_says_so(tmp_pat
     assert leftovers == [], leftovers
 
 
+def test_a_failed_bundle_event_leaves_no_session_and_says_so(tmp_path, monkeypatch):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    zb = _with_session_block(zb)
+
+    def broken(self, *a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(SessionManager, "add_event", broken)
+    with pytest.raises(BundleImportError, match="disk full"):
+        import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
+    _nothing_left(tmp_path)
+    sessions = tmp_path / "user_data" / "SPARMVET-VIZ_APP" / "sessions"
+    assert not sessions.exists() or list(sessions.iterdir()) == []
+
+
+def test_a_scratch_folder_that_cannot_be_made_is_told_plainly_and_leaves_nothing(tmp_path, monkeypatch):
+    zb, _run, _orig = _build_bundle(tmp_path)
+    from pathlib import Path
+    real = Path.mkdir
+
+    def broken(self, *a, **k):
+        if "intake" in str(self) or self.parent.name.startswith("intake"):
+            raise OSError("no space left")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "mkdir", broken)
+    with pytest.raises(BundleImportError, match="no space left"):
+        import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
+    _nothing_left(tmp_path)
+
+
+def _with_session_block(zb: bytes) -> bytes:
+    import io
+    import zipfile
+    import yaml
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(zb)) as zin, zipfile.ZipFile(out, "w") as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.filename.endswith("effective_run.yaml"):
+                run = yaml.safe_load(data)
+                run["session"] = {"session_id": "s_other", "audit_id": None, "metadata_version": None, "events": []}
+                data = yaml.safe_dump(run).encode()
+            zout.writestr(info, data)
+    return out.getvalue()
+
+
 # -- the Import control of the Export panel ----------------------------------------------------------------------------------------------
 
 class _Panel:
@@ -107,3 +152,20 @@ def test_an_import_that_fails_for_another_reason_says_so_too_and_claims_nothing(
     ((kind, text),) = panel.told
     assert kind == "error" and text == "❌ Import failed unexpectedly: something unexpected"
     assert "Import failed" in panel.report() and "Imported as" not in panel.report()
+
+
+def test_restore_of_an_imported_session_whose_template_is_absent_is_refused_in_plain_words_and_the_copy_stays_usable(tmp_path):
+    """Finding, not a design: with no template of that id in the deployment no recipe can be open, so Restore (D-0317) refuses with the plain line "no recipe is open;
+    open that recipe first", which cannot be followed. The session's own copy and data are intact (it runs when its recipe is open). What the user should see is not decided."""
+    from app.modules.session_manager import session_recipe_refusal
+    zb, _run, _orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path)
+    assert "tiny" not in bl.available_data_analysis_recipes
+    result = import_bundle(zb, bootloader=bl)
+    assert result.template_listed is False
+    sm = SessionManager(tmp_path / "user_data")
+    register = sm.read_register(result.session_id)
+    line = session_recipe_refusal(register, "", result.session_id)
+    assert line and "tiny" in line and "no recipe is open" in line
+    copy = sm.folder_of(result.session_id) / "tiny.yaml"
+    assert copy.is_file()

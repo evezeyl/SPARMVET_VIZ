@@ -61,14 +61,13 @@ class HomeTableReader:
         return "missing_file", (str(entry.path) if entry is not None and entry.path is not None else None)
 
 
-def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = None) -> list[Path]:
-    """The files the data of a recipe is read from where there are no sessions (the files its example-data file lists, `DataOrchestrator.locate_dataset_file`; the
-    folder of an import), and the example-data file itself, for the bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768:
+def data_paths_of(path: Union[str, Path]) -> list[Path]:
+    """The files the data of a recipe is read from where there are no sessions (the files its example-data file lists, `DataOrchestrator.locate_dataset_file`), and the example-data file itself, for the bootloader to tell whether they changed since the last data check of a chosen recipe (D-0768:
     no periodic check). The recipe names no data file (D-0967). Empty when the recipe cannot be read."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
     try:
-        orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir)
+        orchestrator = DataOrchestrator(path.parent)
         found = [Path(p) for p in orchestrator.get_source_files(path.stem).values()]
         # the files the example-data file lists that are not there yet: their appearance must be seen too (D-0764: a missing file waits)
         found += [e.path for e in orchestrator._example_entries(path.stem).values() if e.path is not None and e.path not in found]
@@ -78,13 +77,13 @@ def data_paths_of(path: Union[str, Path], imports_dir: Union[str, Path, None] = 
         return []
 
 
-def validate_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None) -> list:
+def validate_data_analysis_recipe_data(path: Union[str, Path]) -> list:
     """The problems of `check_data_analysis_recipe_data`, alone: the problems of the data of a recipe, read as HOME reads (HOME's gate checks the structure, and the data when the recipe is chosen, `Bootloader.data_status`; BLUEPRINT's Validate does not call this: it checks the data of a draft through `app/blueprint/check_service.py`, D-1136). The checks of the ids are
     not made here: they are warnings, and the opening of a recipe in HOME makes them once (`app/modules/id_check_run.py`)."""
-    return check_data_analysis_recipe_data(path, imports_dir, with_ids=False).problems
+    return check_data_analysis_recipe_data(path, with_ids=False).problems
 
 
-def check_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[str, Path, None] = None, with_ids: bool = True,
+def check_data_analysis_recipe_data(path: Union[str, Path], with_ids: bool = True,
                                     session_files: Optional[dict] = None, session_only: bool = False) -> DataCheck:
     """`app.shared.gate.check_data` with HOME's reader: every table read as the view that asks reads it.
 
@@ -94,7 +93,7 @@ def check_data_analysis_recipe_data(path: Union[str, Path], imports_dir: Union[s
     in `session_files` has no file and is named as such (D-0968, D-0970)."""
     from app.modules.orchestrator import DataOrchestrator
     path = Path(path)
-    orchestrator = DataOrchestrator(path.parent, imports_dir=imports_dir)
+    orchestrator = DataOrchestrator(path.parent)
     if session_files:
         orchestrator.set_session_files(path.stem, session_files)
     if session_only:

@@ -229,7 +229,6 @@ def _boot(world):
     boot._all_data_analysis_recipes = {DEMO: str(template)}
     boot.available_data_analysis_recipes = {DEMO: str(template)}
     boot.get_location = lambda key: template.parent
-    boot.get_imports_dir = lambda: None
     return boot
 
 
