@@ -756,6 +756,12 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 - bootloader.has_usable_data_analysis_recipe says whether any recipe pas (rules line 328): `bootloader.has_usable_data_analysis_recipe`
 - validate_data_analysis_recipe() (caught internally — ConfigManager's o (rules line 342): `sys.exit`, `validate_data_analysis_recipe()`
 
+**From `rules_app_features_flags.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
+
+- Exploration and Audit (D-0016, D-0019, D-0179, D-0310, D-0327; built 2 (rules line 45): `home_theater._applied_for_view`
+- Filters accordion absent (rules line 53): `bootloader.is_enabled("interactivity_enabled")`
+- Column selector absent (rules line 55): `home_col_selector_ui`, `ui.div()`
+
 ## Open for Eve
 
 Nothing is open on this page (2026-12-12). The six points that stood here were checked under D-1262 (verifications `tmpAI/reports/verify_open_items_C_home.md` and `verify_questions_F.md`, items 186 to 191) and are answered by Eve's lines, by a later line of hers, or deferred by her:
