@@ -256,7 +256,7 @@ Excel turns some ids into dates or numbers (`2-Sep`, `1.23457E+11`, `44806`), cu
 
 ## Open for Eve
 
-Nothing is open on this page (2026-12-12). The five points that stood here are answered, agent-only or PROVISIONAL with a stated reason:
+Open: none. One PROVISIONAL reading (NFD counts; Eve may reverse it) (2026-12-12). The five points that stood here are answered, agent-only or PROVISIONAL with a stated reason:
 
 | # | Was | Now |
 |---|---|---|

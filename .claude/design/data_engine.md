@@ -199,13 +199,13 @@ T3 key = T2 key . [s3] . [a3]
 | `rC` | The definition of the table and of everything upstream, from the recipe graph (`utils.recipe_graph`), plus the shared parts that are not a table, plus the completion material | D-0025 |
 | `dC` | The hash of the data files the table reads, the full content (`dataset_file_hashes`) | D-0025 |
 | `s2`, `s3` | The tier 2 and tier 3 steps of the collection or plot (their own parts, downstream of tier 1) | D-0025; issue #77 |
-| `a1`, `a2`, `a3` | The operations of the `audit_steps` list of the tier, in list order, without id, reason, comment or initials | D-0332, D-0025 |
+| `a1`, `a2`, `a3` | The operations of the `audit_steps` list of the tier, in list order, without id, reason, comment or initials. The list is the audit steps of the tier (D-0332 named it `audit_steps`; replaced by D-1280: one form, plain steps marked by the audit id) | D-0025, D-1280 |
 
 Rules of the series key:
 
 - The definition goes into `rC` from the RESOLVED recipe, so spacing and comments of the file do not matter (`table_keys.py:52`).
 - Precise parts per table come from the recipe graph. When the graph cannot say what a table depends on, a fail-safe COARSE part holds all that is not known to be downstream (`tier1_material`, ADR-101 point 3). Fail-safe means unknown parts stay in the key.
-- The audit parts are not part of `rC`, `s2` or `s3`. A copy with no audit step therefore has the keys of its original and its tables are the original's tables (D-0332, ADR-101 point 6).
+- The audit parts are not part of `rC`, `s2` or `s3`. A copy with no audit step therefore has the keys of its original and its tables are the original's tables (ADR-101 point 6; D-0332 replaced by D-1280).
 - The engine of a tier is an argument of that tier's key. The plot engine is in no table key. The key of the plot input was dropped (D-0240, D-0025).
 - A table whose source has no data file has NO key (`TableWithoutFile`, `table_keys.py:292`; D-0970).
 - The data hash is the full content of the files, once per session; it is not checked again at every read (D-0025, D-0744; `batch_hash_of`, `table_keys.py:151`). A cheaper size-and-time option for very large deployments is named as a possible later setting, never the default (ADR-089 point 8; not decided).
@@ -310,7 +310,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | Point | What it is | Source |
 |---|---|---|
 | The audit only adds steps | An audit recipe is a copy of the original that carries the audit steps; the original is never edited in the audit; a step added can be removed again, from the copy only | D-0021, D-0102 |
-| The copy | `libs/utils/src/utils/audit_copy.py` adds steps to a second list `audit_steps` of the tier; ids `audit_<8 hex>_<k>`; the reason is `audit_comment`. The engine runs `steps`, then `audit_steps` | D-0332, D-0354 |
+| The copy | `libs/utils/src/utils/audit_copy.py` adds steps to a second list `audit_steps` of the tier; ids `audit_<8 hex>_<k>`; the reason is `audit_comment`. The engine runs `steps`, then `audit_steps`. **Built differs:** D-1280 replaces this form by plain steps at their place with the reason in `comment` and the audit id (task AUDIT-ONE-FORM) | D-0332 and D-0354 (replaced in part by D-1280) |
 | Allowed steps | A filter, a column drop or a removal by key; any other step is refused with a plain line; the list is kept in one place so it can be widened (`AUDIT_ACTIONS`) | D-0322 |
 | Integrity | The copy minus its audit steps equals the original (`integrity_errors`) | D-0102 |
 | Key drops | A drop of a column that a later join still uses as a key is refused by place; a recipe's own steps are never refused (`libs/utils/src/utils/key_drop.py`) | D-0297, D-0358, D-0371 |
@@ -318,7 +318,7 @@ What the engine does for an audit. What HOME shows (the places, the step bar, th
 | Where a step is written | At the end of the list of its tier: a tier-1 audit step comes after the table's last `polars_select` (the published columns), and a step is written only at tier 1, tier 2 or tier 3 of a table or plot (DEC23; stage 2 spec, historical). A filter is `modif_filter` (`column`, `op`, `value`, `na`), a drop is `polars_drop` | D-0034 (DEC37, DEC39) |
 | A step on a join with no tier 2 steps | May create its tier 2 (the step is written in that tier 2): her reason is that a filter may need to be in tier 2 while it is not possible in tier 1 | D-0818 |
 | An empty tier is not a place, with one exception | A join without tier 2 steps is the same table as its tier 1, a plot without tier 3 steps reads the same table as its tier 2; the place is the lowest level of the lineage that really has steps (D-0346, for the dialog tick lines; the dialog is gone, D-0675). **Exception decided later (D-0818, 2026-11-29, later than D-0346, replaces it in part): the T2 of a JOIN with no tier-2 steps is a place, and a step there writes its tier 2.** **Built differs:** the lineage draws a T2 node only when the table has tier-2 steps and the trial refuses a table with no tier 2 (`lineage_data.py:10-12`, `audit_try.py`; test `test_audit_drop_at_tables.py:79`); task HOME-EMPTY-T2-PLACE-1 | D-0346, D-0818 |
-| Keys of the copy | The audit parts `a1`, `a2`, `a3` of the series key (section 7.1) | D-0332 |
+| Keys of the copy | The audit parts `a1`, `a2`, `a3` of the series key (section 7.1) | D-0025, ADR-101 point 6 (D-0332 replaced by D-1280) |
 | Every step after a place is recalculated | A stale table is never served | D-0545, D-0560 |
 | The form of the audit recipe | One form: plain steps at their place with the reason in `comment` and the audit id (D-1280; replaces D-0332 and D-0329). Built differs: the checker and the audit copy still hold the two-list form (task AUDIT-ONE-FORM) | D-1280 |
 
