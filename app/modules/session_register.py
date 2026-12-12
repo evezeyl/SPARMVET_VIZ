@@ -184,9 +184,11 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
-def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None) -> dict:
+def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None, table_files: Mapping | None = None) -> dict:
     out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
            "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)
+    if table_files:      # D-1056: each of those tables keeps the path (and name) its own file was listed under, though they share one copy
+        out["table_files"] = {t: {k: (table_files[t] or {}).get(k) for k in ("original_name", "original_path", "source")} for t in (tables or []) if t in table_files}
     if record.get("copy_path"):
         out["copy_path"] = record["copy_path"]      # W4a: the copy the session holds of this version, relative to its folder (`session_data`, D-1036 points 1 and 2)
     return out
@@ -240,7 +242,7 @@ def new_register(recipe_id: str, recipe_sha256: str, files: Mapping, *, label: s
         "events": [],
     }
     if METADATA_ID in described:
-        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files)))
+        register["metadata_versions"].append(_metadata_record("m1", described[METADATA_ID], now, metadata_tables(files), described))
         register["current_metadata_version"] = "m1"
     register["label"] = default_label(recipe_name or recipe_id, main) if label is None else label
     add_event(register, "created", now, metadata_version=register["current_metadata_version"])
@@ -303,6 +305,7 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
         new = describe_files({METADATA_ID: files[METADATA_ID]}, source=source, intake=intake, now=now)[METADATA_ID]
     if cur is not None and cur.get("sha256") == new["sha256"]:
         return False
+    sharing_files = describe_files({t: files[t] for t in sharing}, source=source, intake=intake, now=now) if sharing else {}      # D-1056
     versions = register.setdefault("metadata_versions", [])
     # S7: the same bytes are the same version. A view that reads a metadata the session already had (a reload reads the recipe's own file again, a Restore reads the copy of the
     # version its save was made on) makes that version current again, with an event, instead of a new version of the same file (PROVISIONAL, the builder's).
@@ -311,10 +314,11 @@ def note_metadata(register: dict, files: Mapping, now: str | None = None, *, sou
         if new.get("copy_path") and not known.get("copy_path"):
             known["stored"], known["copy_path"] = True, new["copy_path"]
         known["tables"] = sharing
+        known["table_files"] = _metadata_record(known["id"], new, now, sharing, sharing_files).get("table_files", {})
         version_id = known["id"]
     else:
         version_id = f"m{len(versions) + 1}"
-        versions.append(_metadata_record(version_id, new, now, sharing))
+        versions.append(_metadata_record(version_id, new, now, sharing, sharing_files))
     register["current_metadata_version"] = version_id
     # D-1017: never silent: which version, why, and what it changes (the tables that read the metadata are built again; the steps are applied again by HOME, event `steps_reapplied`)
     where = source_words(new.get("source")) if new["sha256"] else "the metadata file is gone"

@@ -303,3 +303,35 @@ def test_a_new_pipeline_run_with_other_data_makes_another_session(world):
     assert taken.followed is None and TABLE in taken.imported
     two = _sync(again, world.manager)
     assert two["session_id"] != one["session_id"], "other main data is another session (M727)"
+
+
+# -- D-1056: each table keeps the path it was listed under, also when tables share one copy ------------------------------------
+
+SHARERS = ("QA_year_types", "QA_aggregated_no_key")      # their files have the bytes of the metadata's file: one copy, three listed paths
+
+
+def test_each_table_keeps_its_own_listed_path_when_tables_share_one_copy(world, monkeypatch):
+    monkeypatch.chdir(world.base)
+    for table in SHARERS:
+        assert (world.base / world.entries[table].text).read_bytes() == (world.base / world.entries[METADATA_ID].text).read_bytes()
+    paths = {world.entries[t].from_project for t in (METADATA_ID, *SHARERS)}
+    assert len(paths) == 3, "the three tables are listed under three different paths"
+    view = _view(world)
+    pd.take_pipeline_data(view, world.manager, DEMO)
+    register = _sync(view, world.manager)
+    folder = world.manager.folder_of(register["session_id"])
+    meta = sr.current_metadata(register)
+    assert sorted(meta["tables"]) == sorted(SHARERS)
+    for table in SHARERS:
+        assert meta["table_files"][table]["original_path"] == world.entries[table].from_project, table
+    assert len([p for p in (folder / DATA_FOLDER).iterdir() if p.is_file()]) == len({(world.base / e.text).read_bytes() for e in world.entries.values()}), "still one copy (D-1018)"
+    from app.modules.session_data import session_files_of_register
+    read = session_files_of_register(register, folder)
+    for table in SHARERS:
+        assert read[table].original_path == world.entries[table].from_project and read[table].original_name == Path(world.entries[table].text).name
+        assert read[table].rel == read[METADATA_ID].rel
+    from app.handlers.export_handlers import data_file_lines, data_file_records
+    records = data_file_records(view, DEMO, view.get_source_files(DEMO))
+    for table in SHARERS:
+        assert records[table]["original_path"] == world.entries[table].from_project, table
+        assert world.entries[table].from_project in "\n".join(data_file_lines({table: records[table]}))

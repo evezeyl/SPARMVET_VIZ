@@ -36,7 +36,7 @@ import re
 import shutil
 import sys
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Mapping
 
@@ -263,8 +263,11 @@ def session_files_of_register(register: Mapping, session_dir: Path, metadata_ver
         copy = SessionFile(path=path_in(session_dir, meta["copy_path"]), rel=meta["copy_path"], sha256=str(meta.get("sha256") or ""),
                            original_name=meta.get("original_name") or "", origin=meta.get("source") or "uploaded", original_path=meta.get("original_path") or "")
         out[METADATA_ID] = copy
+        own = meta.get("table_files") or {}
         for table in meta.get("tables") or []:      # D-1018: the tables that read the metadata file read the same copy (the demo's QA tables)
-            out.setdefault(table, copy)
+            noted = own.get(table) or {}      # D-1056: each keeps the name and path its own file was listed under (a register made before has none: the metadata's)
+            out.setdefault(table, replace(copy, original_name=noted.get("original_name") or copy.original_name, origin=noted.get("source") or copy.origin,
+                                          original_path=noted.get("original_path") or copy.original_path) if noted else copy)
     return out
 
 
