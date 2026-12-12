@@ -639,6 +639,12 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 - Validator (`AppFeaturesValidator.validate(..., deployment_config=)`, `server.py` passes the deployment file; fatal, one plain line naming the key): `users` wrong value; `backends` and `key` shape; with the helper on (the flag as resolved with `app_features_override`) and the command line allowed, `users` not `one` (a missing line too): refused. A file alone (no deployment file given) skips the rules that need `users`. `key: deployment` without the API backend only warns.
 - `deployment_helper(..., users=)` gives `DeploymentHelper.users`, `keyring_offered` (only `one`), `deployment_variable` (only with `key: deployment`); `key_holder(deployment)` builds the `ApiKeyHolder` from them; the command line on `many` makes the helper off with a reason (the same rule as at start).
 - Shipped files: `testing/deployments/local.yaml`, `cgmlst_full_default.yaml` and `retest.yaml` (app features `developer`, command line, helper on) now say `users: one`; without it they would be refused at start (a missing line counts as `many`). Tests: `app/tests/test_helper_deployment_keys.py`.
+- **PROVISIONAL choices of the builder, for Eve (S16c), each with its options:**
+  - (a) CLI allowed on `many`: REFUSED AT START (fatal Rule 8, as built) versus the helper switched off softly with a reason shown in BLUEPRINT (the app then starts). Built fatal: no user can use another person's login by a missed line, but a deployment file without `users: one` blocks the whole app, not only the helper.
+  - (b) `users` at the top level of the deployment file (as built) versus inside the `blueprint_agent:` block. The ledger (D-1157) says only "a deployment declares".
+  - (c) `key: deployment` is built from a design PROPOSAL, not a ledger line. Options: keep; another spelling; no `key` key (the variable of `api_key_env` is used whenever it is set).
+  - (d) `key: deployment` is ALLOWED on `many` (the multi-user path of the design table, as built) versus refused.
+  - (e) `backend` and `backends` coexist until S21 (`backends` wins; the old chat panel reads `backend`). No task in `tasks.md` removes the old `backend` key by name: BP-S21 retires the old panel that reads it, so the key goes with it only if S21 is told to; a task is needed.
 ---
 
 ## 8. Layout and words

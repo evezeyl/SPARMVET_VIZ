@@ -185,7 +185,7 @@ class AppFeaturesValidator:
         # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. FATAL, never rewritten. The shape of `backends` and `key` is checked whenever they are
         # written; the rules that depend on who uses the deployment need the deployment file.
         block = template.get("blueprint_agent") or {}
-        helper_on = bool(features.get("blueprint_agent_enabled", False))
+        helper_on = bool(features.get("blueprint_agent_enabled", False)) and not (isinstance(block, dict) and block.get("enabled", True) is False)
         ref8 = ".claude/design/spaces/BLUEPRINT.md (7.3) + D-1157"
 
         def _helper_error(problem: str, location: str, fix: str, related: tuple) -> None:

@@ -137,6 +137,20 @@ def test_an_app_features_override_that_turns_the_helper_on_brings_the_rule_in_an
     assert V.validate(template, path, flag_overrides={"blueprint_agent_enabled": False}, deployment_config={"users": "many"}) == []
 
 
+def test_a_helper_switched_off_in_its_own_block_is_not_refused_for_the_command_line_on_many():
+    assert _errors({"users": "many"}, backends=[BACKEND_CLI], enabled=False) == []
+    assert len(_errors({"users": "many"}, backends=[BACKEND_CLI], enabled=True)) == 1
+
+
+def test_server_passes_the_deployment_file_to_the_validator():
+    import ast
+    tree = ast.parse((REPO / "app" / "src" / "server.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "validate_file"]
+    assert calls, "server.py no longer calls validate_file"
+    given = [k for c in calls for k in c.keywords if k.arg == "deployment_config"]
+    assert given and "deployment_config" in ast.unparse(given[0].value), "the rules that need `users` would be skipped at start"
+
+
 def test_a_file_without_the_new_keys_and_without_a_helper_block_validates_as_before():
     assert V.validate({"flags": {"blueprint_agent_enabled": False}}, "x.yaml", deployment_config={}) == []
     assert V.validate({"flags": {}}, "x.yaml", deployment_config={"users": "many"}) == []
