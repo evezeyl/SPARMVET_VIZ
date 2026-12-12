@@ -104,3 +104,17 @@ def test_the_names_pass_file_never_hands_a_shipped_deployment_over_as_it_is():
     assert values
     for v in values:   # a copy of the helper, or a deployment the test wrote itself; never a path under testing/deployments handed over as it is
         assert (isinstance(v, ast.Call) and getattr(v.func, "id", "") == "with_fresh_user_data") or "testing/deployments" not in ast.unparse(v), ast.unparse(v)
+
+
+def test_helper_off_copy_passes_rule_8_and_the_plain_copy_is_refused(tmp_path):
+    """Rule 8 (D-1157): a deployment with no `users` line and the developer features is refused; the copy with the helper switched off by the deployment's own override is not."""
+    import yaml
+
+    from app.modules.app_features_validator import AppFeaturesValidator
+
+    def problems(claude_helper, work):
+        config = yaml.safe_load(Path(with_fresh_user_data("testing/deployments/pipeline_test.yaml", work, claude_helper=claude_helper)).read_text(encoding="utf-8"))
+        return AppFeaturesValidator().validate_file("config/app_features/developer.yaml", flag_overrides=config.get("app_features_override"), deployment_config=config)
+
+    assert problems(None, tmp_path / "plain"), "pipeline_test has no `users` line: the developer features are refused"
+    assert problems("off", tmp_path / "off") == []

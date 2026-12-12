@@ -21,6 +21,7 @@ from pathlib import Path
 
 import yaml
 
+from app.tests.fresh_user_data import ONE_USER
 from app.tests.subprocess_env import app_command, app_env
 
 REPO = Path(__file__).resolve().parents[2]
@@ -95,7 +96,7 @@ def stage(blueprint: bool = False, deployment_extra: dict | None = None) -> Path
         Path(locations[key]).mkdir()
     deployment = WORK / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,
-                                          "default_data_analysis_recipe": STAGE, "default_app_features": "qa", **(deployment_extra or {})}), encoding="utf-8")
+                                          "default_data_analysis_recipe": STAGE, "default_app_features": "qa", **ONE_USER, **(deployment_extra or {})}), encoding="utf-8")
     return deployment
 
 
