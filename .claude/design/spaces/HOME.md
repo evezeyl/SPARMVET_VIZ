@@ -204,7 +204,7 @@ One filter form, mounted once, in the left panel, in both modes (D-0893; built).
 
 **Empty text is not missing** (D-0865, D-0988; built, words PROVISIONAL). For a text column that holds the empty text: "Empty {column}: N rows, not counted as missing. Treated as text in this recipe." When the recipe has missing-value words, they are named.
 
-**Between** (D-0503, D-0504, D-0505, D-0915; built). Both ends start empty, and "+ Add" refuses the row until both hold a value: "Give both values for 'between': the lower and the upper. Nothing was added." (PROVISIONAL). Under the boxes a line states only the data: "The column runs from X to Y", "All values are X", or "No number in this column (all missing)"; it must never say something false (D-0915).
+**Between** (D-0503, D-0504, D-0505, D-0915; built). A lower end above the upper is put in order without a word (as built; not decided). Both ends start empty, and "+ Add" refuses the row until both hold a value: "Give both values for 'between': the lower and the upper. Nothing was added." (PROVISIONAL). Under the boxes a line states only the data: "The column runs from X to Y", "All values are X", or "No number in this column (all missing)"; it must never say something false (D-0915).
 
 **The value box is redrawn only when its kind changes** (D-0503, D-0505, D-0506; built). A change of operator within the same kind keeps what was typed. At a change of kind the box starts empty.
 
@@ -382,7 +382,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **One decision, one reason** (D-0782, D-0026, D-0920; built, words PROVISIONAL). The reason is typed once and written as the comment of the step at each place. Once the first place is written the reason is locked. Hashtags are a suggested convention (D-0026).
 
-**"Confirm and add" per place** (D-0782, D-0815, D-0677; built). One act per place: it records "User verified" with the moment of the click and the initials, and writes the step at that place only. The initials are typed once per session and not checked ("not recorded" when none). The button is enabled only with a reason that is not empty and not only spaces; when it is off, one line says why.
+**"Confirm and add" per place** (D-0782, D-0815, D-0677; built). Every node written this way records `user_verified` (True), `verified_at` (the moment of the click) and `verified_by` (the initials, or "not recorded"), `decision_places` (every place the decision was tried at: what makes "not written" known after the trial is gone) and `rows_before`, `rows_after`, `columns_before`, `columns_after` (what the user saw at that place); none of these reaches `audit_places.nodes_signature` (the keys of the audit copy). One act per place: it records "User verified" with the moment of the click and the initials, and writes the step at that place only. The initials are typed once per session and not checked ("not recorded" when none). The button is enabled only with a reason that is not empty and not only spaces; when it is off, one line says why.
 
 **An optional note per place** (D-0782 point 1; built). It is written on the step of that place only.
 

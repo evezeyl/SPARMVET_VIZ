@@ -121,7 +121,7 @@ These two comment lines must appear before any YAML content. Removing them is a 
 
 ### 3d. Named scenarios
 
-Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synthetic_data_config:` with a `scenario:` sub-key. Loaded by `AquaSynthesizer.load_scenario()` only.
+Named error scenarios (`libs/test_lab/scenarios/<name>.yaml`) use root key `synthetic_data_config:` with a `scenario:` sub-key. Loaded by `AquaSynthesizer.load_config()` only (the earlier text of this rule said `load_scenario()`; the code has `save_config`, `load_config` and a list method, `aqua_synthesizer.py:107` and following, so the rule names the real method).
 
 Replacement: `dummy_data.yaml`, a file the user holds (D-1187): `.claude/design/spaces/TEST_LAB.md` section 12.2.
 

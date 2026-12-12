@@ -172,7 +172,7 @@ Clean-up. A stored table that cannot be served is removed when the change is det
 |---|---|---|
 | App start | Tables of another cache version; tables of the older naming (no `@`), in `tables` AND in `audit_tables` | The functions are defined in `libs/transformer/src/transformer/anchor.py` (`remove_orphan_temporaries` :42, `remove_tables_of_other_version` :70, `remove_tables_without_separator` :102); `app/src/bootloader.py:264-301` calls them (step 6b loops over `tables` and `audit_tables`); notice `STORED_TABLES_REBUILT_NOTICE` (PROVISIONAL words) |
 | App start | Orphan temporary files | `remove_orphan_temporaries` |
-| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` line 24 |
+| Opening of a recipe | Tables of the older naming, again (`opening_build.py:230-231`, `remove_tables_without_separator`) | D-0771; `rules_data_engine.md` at dev 4122f00f, line 24 (the passage is now section 6 of this page) |
 | Opening of a recipe | Tier 3 files of THIS recipe whose plot no longer has own tier 3 steps | `opening_build.py:150-178` (`sweep_orphan_tier3`) |
 | Read of a plot | The stored tier 3 file of a plot that lost its steps | D-0343 |
 | Engine change | Old results, saved sessions and ghost files before the new engine | D-0090 |
