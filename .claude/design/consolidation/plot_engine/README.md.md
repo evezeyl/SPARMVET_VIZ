@@ -1,6 +1,6 @@
 # Checklist: `libs/viz_factory/README.md` (341 lines, 34 lines that start with ##)
 
-Task CONSOL-PLOT-ENGINE (2026-12-12). Target document: `.claude/design/plot_config_cascade.md` ("PE"). Source left unchanged (D-1258). The README is the library page for a developer who installs the library alone; it stays, and a later task reduces its duplicated rules to a pointer to PE (Open for Eve is not needed: the rules live in PE, the README keeps the install, I/O, component catalogue and the `ui_schema` guide).
+Task CONSOL-PLOT-ENGINE (2026-12-12). Target document: `.claude/design/plot_config_cascade.md` ("PE"). Source left unchanged (D-1258). The README stays as the developer reference of the library (install, I/O, the component catalogue, the `ui_schema` guide, `exact_parameters`, tests). Its sections that state rules (resolver, seed, palette, pushdown, axis text, titles, error form, theme rule) are reduced to a pointer to PE by a follow-up task; PE 9 says the same. A decision of Eve is not needed.
 
 **Complete: yes.** `grep -c "^##"` = 34, all covered below.
 
@@ -18,8 +18,8 @@ Task CONSOL-PLOT-ENGINE (2026-12-12). Target document: `.claude/design/plot_conf
 | 109-122 Tier 3 predicate pushdown (UI filters): the operator table; "an unknown operator is ignored"; "`filters` injected by `home_theater.py`"; "the two filter paths are not covered yet: wait for FILTER-UNIFY-1" | PE 7.2. The three claims are stale: Built differs 3, 6; the unknown-column path now raises the plain plot error (PLOT-TABLE-ORDER-1) |
 | 123-144 Auto axis label adjustment (IU-7) tables | PE 6.1 (thresholds re-read from the code, `plot_config_resolver.py:468-556`) |
 | 145-153 Default axis and legend titles (D-0892) | PE 6.3 |
-| 154-160 Aesthetic validation gate (ADR-034) | PE 7.3 (the check that a mapped column exists and the one error form) |
-| 161-176 One error form (VIZ-STANDARD-1, V6 and V7); how a failed plot and a warning reach the user | PE 7.3 |
+| 154-160 Aesthetic validation gate (ADR-034): typo detection with the closest columns, fail fast with a `tip` | PE 7.3, first paragraph (`viz_factory.py:318`) |
+| 161-176 One error form (VIZ-STANDARD-1, V6 and V7): the form, the layer position, `pipeline_error` and `tip`, `CannotAct` (element_* without target, guide_* without mapping, position_* with no layer before, annotate without geom, an unknown plot key), the layer-by-layer redraw, `CheckedPlot`, `draw_checked`, `show_draw_errors`; how a failed plot and a warning reach the user (`on_error`, `on_warning`, `make_issue_reporter`, the Processing issues and Alerts panels) | PE 7.3 (the whole text of these lines, in the second to fourth paragraphs) |
 | 177-180 Theme rule (D-0244) | PE 3.2 and 6.2 |
 | 181-185 Documentation | Stays; the docs pages: `docs_viz_pages.md` |
 | 186-192 Library integrity status (191 components; the integrity suite cannot pass) | PE 8, Built differs 4; the 191 is verified by the run of 2026-12-12 |

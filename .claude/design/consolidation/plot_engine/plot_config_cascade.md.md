@@ -11,14 +11,14 @@ Task CONSOL-PLOT-ENGINE (2026-12-12). Target document: `.claude/design/plot_conf
 | 17-28 section 1a "where merging happens today" (three scattered merge sites) | Dropped: describes the state of 2026-05-10 before the resolver; the resolver is built (PE 3.1) |
 | 29-38 section 1b "T3 aesthetic_override state" (not wired) | Replaced by D-0665 and PE 3.4 (what remains of L5) |
 | 39-51 section 1c "plot_defaults schema today" | Replaced: key list in spec 7.8; behaviour in PE 5.1 |
-| 52-72 section 2 the cascade table L1-L5, note on the built-in theme | PE 3.1; the no-theme rule is D-0258 (PE 3.1, 6.2) |
+| 52-72 section 2 the cascade table L1-L5, note on the built-in theme; 66-68 the conflict rule (higher tier wins silently); 69-71 why optimisation is L3 (a computed default: fills what the entry did not say, never overrides it) | PE 3.1 (conflict rule) and 6.1 (first paragraph, why L3); the no-theme rule is D-0258 (PE 3.1, 6.2) |
 | 73-116 section 3 the resolver, signature, `_BUILTIN_DEFAULTS`, provenance, pure function | PE 3.1 (current signature `resolve_plot_config(raw_spec, plot_defaults, df_collected, *, aesthetic_override=None)`, `plot_config_resolver.py:558`). The old pseudo-code is dropped: stale |
 | 117-140 section 4 layers append-then-dedupe, the dedup table | PE 3.2 (rules re-read from `_layer_dedup_key`, `:128`; the partial theme and the facet settings are newer than this text) |
 | 141-158 section 5a L3 scope locked | PE 6.1 |
 | 160-163 section 5b current heuristic "`compute_optimisation_layer` lines 438 to 522" | PE 6.1 (the thresholds are listed from the code, `:468-556`) |
 | 164-175 section 5c future heuristics (density jitter, facet spacing, legend ncol) | PE 6.1 last paragraph as "not built, not decided" |
 | 176-181 section 5d two-pass render | PE 6.1 last paragraph |
-| 182-218 section 6 L5 schema (`fill_color`, `fill_palette`, `color`, `alpha`, `shape`, `size`, `theme`; mutex; first-geom rule; HISTORICAL banner D-0665) | PE 3.4 (table of what the resolver still reads). `color`/`alpha`/`size`/`shape` are stored, never applied: Built differs 2, Open for Eve 4. The `aesthetic_override` node YAML example: dropped (authoring removed, D-0665) |
+| 182-218 section 6 L5 schema (`fill_color`, `fill_palette`, `color`, `alpha`, `shape`, `size`, `theme`; mutex; first-geom rule; HISTORICAL banner D-0665) | PE 3.4 (table of what the resolver still reads). `color`/`alpha`/`size`/`shape` are stored, never applied: Built differs 2, Open for Eve 3. The `aesthetic_override` node YAML example: dropped (authoring removed, D-0665) |
 | 219-246 section 7 `plot_defaults` schema, allowed keys, per-plot override | Allowed keys: spec 7.8 (PE points to it). Behaviour and the four removed keys: PE 5.1 (D-0220, D-0242). The "unknown key = warning" text is stale: PD01 is a checker error; the factory still warns (Built differs 5) |
 | 247-286 section 8 render path pseudo-code | Dropped: stale; the real path is PE 3.1 and 7.3 |
 | 287-296 section 9 backward compatibility (factory_id translation, flat aesthetic promotion moved into the resolver) | Replaced: both now raise `VisualizationError`; PE 3.3 |

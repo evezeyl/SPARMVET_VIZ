@@ -63,13 +63,13 @@ Further decided points: a shortcut component that an exact plotnine component al
 
 Decided: full parity, meaning the 30 plotnine objects that need no extra package are registered (D-0212); both spellings of the 15 pairs (D-0213); `theme_get`, `theme_set` and `theme_update` are not registered, because they read or change plotnine's global default and do not draw a theme (D-0245). ADR-106 V9 replaced the old "Artist Parity Mandate" wording (the MUST of `rules_viz_factory.md` section 1 cited ADR-036, which is not about plotnine; the parity rule is ADR-106 V9): what is registered is exact or marked, and what plotnine has and the registry lacks is listed and tested, not claimed.
 
-Built: `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` runs plotnine and classifies every public plotnine object: a registered component, a named non-component (13), a spelling of a registered one that is not registered (15) or a known gap (35). It pins the numbers (232 plotnine names, 169 registered by plotnine name) and the 22 own names, so a new plotnine object at an upgrade fails until somebody classifies it. D-0212 and D-0213 are not met today: see "Open for Eve" 1 and "Built differs".
+Built: `libs/viz_factory/tests/test_registry_audit_vs_plotnine.py` runs plotnine and classifies every public plotnine object: a registered component, a named non-component (13), a spelling of a registered one that is not registered (15) or a known gap (35). It pins the numbers (232 plotnine names, 169 registered by plotnine name) and the 22 own names, so a new plotnine object at an upgrade fails until somebody classifies it. D-0212 and D-0213 are not met today: see "Settled by Eve" and "Built differs" 1.
 
 ## 3. The cascade
 
 ### 3.1 The five tiers
 
-One plot has one resolved configuration. It is the result of five tiers merged by one pure function, `resolve_plot_config(raw_spec, plot_defaults, df_collected, *, aesthetic_override=None)` (`plot_config_resolver.py:558`), called once inside `VizFactory.render` (`viz_factory.py:177`). The function imports no plotnine.
+One plot has one resolved configuration. It is the result of five tiers merged by one pure function, `resolve_plot_config(raw_spec, plot_defaults, df_collected, *, aesthetic_override=None)` (`plot_config_resolver.py:558`), called once inside `VizFactory.render` (defined at `viz_factory.py:177`, the call at `:273`). The function imports no plotnine.
 
 | Tier | Source | Who writes it |
 |---|---|---|
@@ -79,7 +79,7 @@ One plot has one resolved configuration. It is the result of five tiers merged b
 | L2 | the recipe's `plot_defaults` block | the recipe author |
 | L1 | the factory's built-in defaults: `coord_cartesian`, `facet_null`. No theme (D-0258) | the developer |
 
-Resolution rule: a higher tier wins per key (winner takes all, no merging of values). The `layers:` list is the exception (3.2). Every resolved key carries its provenance (`_provenance`), so a test and a report can say which tier set it. Built: `plot_config_resolver.py:558` (resolver), `:56` (`PLOTNINE_DEFAULT_THEME = "theme_gray"`, only the NAME reported for a plot with no theme written; no theme is injected). D-0258 decided this: a plot with no theme written is drawn with plotnine's own default, and the earlier built-in `theme_bw` was removed.
+Resolution rule: a higher tier wins per key (winner takes all, no merging of values; when two tiers compete for one key the higher one wins silently, for example L5 `palette: foo` over L4 `palette: bar`). Component wrappers hardcode no aesthetic default unless stability needs it: parameters pass through from the plot entry (`rules_viz_factory.md` section 2, Agnostic Mapping). The `layers:` list is the exception (3.2). Every resolved key carries its provenance (`_provenance`), so a test and a report can say which tier set it. Built: `plot_config_resolver.py:558` (resolver), `:56` (`PLOTNINE_DEFAULT_THEME = "theme_gray"`, only the NAME reported for a plot with no theme written; no theme is injected). D-0258 decided this: a plot with no theme written is drawn with plotnine's own default, and the earlier built-in `theme_bw` was removed.
 
 ### 3.2 The `layers:` list: append, then deduplicate
 
@@ -117,7 +117,7 @@ D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style pan
 | `theme` | replaces the L4 and L2 theme | resolver, tested |
 | `color`, `alpha`, `size`, `shape` | stored as `_l5_geom_overrides`; nothing reads them | see "Built differs" 2 |
 
-Nothing in HOME writes any L5 key except the seed pin since D-0665. Whether the unused keys stay is open (Open for Eve 4).
+Nothing in HOME writes any L5 key except the seed pin since D-0665. Whether the unused keys stay is open (Open for Eve 3).
 
 ## 4. Seeds and reproducibility
 
@@ -137,7 +137,7 @@ Not decided (D-0341): how a reshuffle is written as an audit step at the right p
 
 ### 4.2 Order of the seed and how it is applied
 
-Precedence for one random layer (`resolve_layer_seeds(layers, audit_pin, *, default, recipe_default)`, `plot_config_resolver.py:271`, returns `LayerSeed(index, layer, seed, source)`): (1) the audit pin of that plot; (2) the layer's own `random_state`; (3) `plot_defaults.random_state` (PROVISIONAL, see Open for Eve 3); (4) the factory default `DEFAULT_RANDOM_STATE = 0` (`viz_factory.py:39`). `VizFactory(random_state=...)` changes the default for the whole factory (the way to vary the seed in tests). The seed is handed to plotnine as a numpy generator, never as a bare number, because plotnine treats `random_state=0` as "no seed" (`_generator`, `viz_factory.py:43`; `_seed_random_components`, `:62`). Which components are random: `utils.random_layers.is_random_layer`.
+Precedence for one random layer (`resolve_layer_seeds(layers, audit_pin, *, default, recipe_default)`, `plot_config_resolver.py:271`, returns `LayerSeed(index, layer, seed, source)`): (1) the audit pin of that plot; (2) the layer's own `random_state`; (3) `plot_defaults.random_state` (PROVISIONAL, see Open for Eve 2); (4) the factory default `DEFAULT_RANDOM_STATE = 0` (`viz_factory.py:39`). `VizFactory(random_state=...)` changes the default for the whole factory (the way to vary the seed in tests). The seed is handed to plotnine as a numpy generator, never as a bare number, because plotnine treats `random_state=0` as "no seed" (`_generator`, `viz_factory.py:43`; `_seed_random_components`, `:62`). Which components are random: `utils.random_layers.is_random_layer`.
 
 How the app carries the seed to a drawing: `app/modules/plot_seeds.py` (`audit_pin_of` reads `t3_plot_overrides["subtab_<plot>"]["random_state"]`, `render_seed_args`, `export_plot_seeds`, `export_seed_plan`); the export writes the seeds that were used into the exported recipe (`export_specification.md`). HOME's Reshuffle draws one number on a user click (`app/handlers/home_theater.py:1169`, `secrets.randbits(31)`) and stores it as the pin; that is the only place a random seed is drawn.
 
@@ -147,7 +147,7 @@ Tests: `test_plot_seed.py`, `test_reproducible_render.py`, `test_every_component
 
 ### 5.1 `plot_defaults` (behaviour)
 
-The key list, the values and the checker codes are in `recipe_format_spec.md` 7.8. The behaviour here: `plot_defaults` is tier L2, applied to every plot of the recipe, and a plot entry may override any key (L4 wins over L2). `palette` resolution: plot-level `palette` over `plot_defaults.palette` over none. A `theme` key of `plot_defaults` becomes an L2 theme layer named by the value. `layers` of `plot_defaults` are added to every plot. `random_state` is the seed of 4.2. Four keys that did nothing are removed and refused with a text naming the replacement (D-0220, D-0242): `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation`; font, legend position and panel spacing are set through a theme layer. An unknown key is refused by the checker (PD01; D-0033) and the removed ones with a text (PD02). The BLUEPRINT form for `plot_defaults` is not built (D-0246: fix the form bug first; task VIZFAC-BLUEPRINT-FORM-1).
+The key list, the values and the checker codes are in `recipe_format_spec.md` 7.8. The behaviour here: `plot_defaults` is tier L2, applied to every plot of the recipe, and a plot entry may override any key (L4 wins over L2). `palette` resolution: plot-level `palette` over `plot_defaults.palette` over none. A `theme` key of `plot_defaults` becomes an L2 theme layer named by the value. `layers` of `plot_defaults` are added to every plot. `random_state` is the seed of 4.2 (PROVISIONAL: no ledger line, see Open for Eve 2). Four keys that did nothing are removed and refused with a text naming the replacement (D-0220, D-0242): `default_font_family`, `facet_panel_spacing`, `legend_position` and `optimisation`; font, legend position and panel spacing are set through a theme layer. An unknown key is refused by the checker (PD01; D-0033) and the removed ones with a text (PD02). The BLUEPRINT form for `plot_defaults` is not built (D-0246: fix the form bug first; task VIZFAC-BLUEPRINT-FORM-1).
 
 ### 5.2 Palettes
 
@@ -166,7 +166,7 @@ Guards: nothing is injected when the aesthetic (`fill`, `color`) is not in the p
 
 ### 6.1 The optimisation layer L3 (visual only)
 
-L3 is computed from data and the entry by `compute_optimisation_layer(seed, raw_spec, df_collected)` (`plot_config_resolver.py:468`), returns a list of `element_text` layer dicts, and is overridden by any L4 or L5 `element_text` for the same axis (dedup, 3.2). Its scope is locked: it changes only how things look (axis text size, rotation and alignment); it never changes `mapping`, `layers` content, `geom_*`, `filters` or `palette`. A new optimisation behaviour needs this scope extended first. Today the only behaviour is the axis-text rule below (the old `_auto_adjust_axis_labels` logic):
+Why L3 sits between the entry and the defaults: L3 is a computed default. It fills in what the entry did not say and never overrides what the entry did say. Above `plot_defaults`, auto axis rotation fires only when neither the entry nor the recipe defaults addressed the axis text; below the entry, an author's explicit `element_text` always wins. L3 is computed from data and the entry by `compute_optimisation_layer(seed, raw_spec, df_collected)` (`plot_config_resolver.py:468`), returns a list of `element_text` layer dicts, and is overridden by any L4 or L5 `element_text` for the same axis (dedup, 3.2). Its scope is locked: it changes only how things look (axis text size, rotation and alignment); it never changes `mapping`, `layers` content, `geom_*`, `filters` or `palette`. A new optimisation behaviour needs this scope extended first. Today the only behaviour is the axis-text rule below (the old `_auto_adjust_axis_labels` logic):
 
 | Axis and column | Condition | Result |
 |---|---|---|
@@ -201,7 +201,14 @@ PS06 and `utils/plot_text_check.py`: a `stat_function` whose function is written
 
 ### 7.3 The checked draw and the one error form
 
-A plot is drawn by `draw_checked` (`checked_plot.py:325`): the factory builds a `CheckedPlot` (`:297`) whose build is tried part by part (`PlotContext`, `Step`), so that a failure names the plot, the part and what to do, in the same words in HOME and in the export (one error form, `errors.plot_failure`; ADR-106 V7, D-0050). A warning of the draw (a missing font, points left out of a curve) is collected (`plot_warnings`, `:340`) and shown to the user; the export collects the warnings of the pictures it draws into its record, shown in HOME or not (D-0269). A figure that cannot be drawn shows its error in its own place and never another picture. Tests: `test_one_error_form.py`, `test_no_silent_error.py`, `test_warnings_reach_the_user.py`.
+Before the draw, the factory checks the mapping: an aesthetic (`x`, `y`, `fill`, ...) that names a column the table does not have fails fast with a `VisualizationError` that says which column and suggests the closest columns of the table, instead of an empty frame or a crash of the screen (ADR-034; `viz_factory.py:318`). An unregistered component named in a recipe gets the same kind of "did you mean" (2.2).
+
+
+A plot is drawn by `draw_checked` (`checked_plot.py:325`): the factory builds a `CheckedPlot` (`:297`) whose build is tried part by part (`PlotContext`, `Step`), so that a failure names the plot, the part and what to do, in the same words in HOME and in the export (one error form, `errors.plot_failure`; ADR-106 V7, D-0050). A warning of the draw (a missing font, points left out of a curve) is collected (`plot_warnings`, `:340`) and shown to the user; the export collects the warnings of the pictures it draws into its record, shown in HOME or not (D-0269). A figure that cannot be drawn shows its error in its own place and never another picture.
+
+A component that cannot act fails with `CannotAct(what, fix)` and the factory adds the plot and the layer: `element_*` without `target`, `guide_*` without `mapping` (and `guide_nrow`, `guide_ncol`, `guide_title` without their value), `position_*` with no layer before it, `annotate` without `geom`, and a plot entry key that is not part of the format (`theem: theme_bw`). The error names the plot, the layer by its place in the author's `layers:` list (a default layer by where it came from, for example `built-in layer (coord_cartesian)`), and how to fix it; the record (`pipeline_error`: who fixes it, where it is shown) and the fix alone (`tip`) travel with it. plotnine builds lazily, so a wrong value is found at the draw: `VizFactory.render` returns a `CheckedPlot`, and when drawing fails it draws again layer by layer to find the layer and the parameter; a plot that draws is drawn once.
+
+How an error or a warning reaches the user. A file or an export calls `draw_checked(plot)` and gets the error raised. A screen calls `show_draw_errors(plot, on_error=..., on_warning=...)` (`checked_plot.py:375`): a failing plot draws the message in the place of the plot and calls `on_error` instead of raising; a warning (the plot still draws: a palette that exists nowhere, a `plot_defaults` problem, an L5 `fill_color` and `fill_palette` together) is kept on the plot and `plot_warnings(plot)` returns it, and `on_warning` is called once for each. In HOME both callbacks go to `make_issue_reporter` (`app/modules/plot_issue_reporter.py`): the render only queues the report, and after the flush it is written once to the Processing issues panel and to the Alerts panel (an error in the error colour, a warning in the warning colour). A file that is exported never uses `show_draw_errors`. Tests: `test_one_error_form.py`, `test_no_silent_error.py`, `test_warnings_reach_the_user.py`.
 
 ### 7.4 The draw in the shared build
 
@@ -209,7 +216,7 @@ HOME and BLUEPRINT draw through `app/shared/build.py`: `draw_plot` (line 465) re
 
 ## 8. Evidence and tests
 
-The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts as verified without a YAML recipe that uses it, a TSV with the columns it needs and a rendered PNG. Today the loop is run by pytest: `test_every_yaml_example_renders.py` renders the `yaml_example` of every component, `test_registry_audit_vs_plotnine.py` (2.4), `test_exact_parameters_equal_plotnine.py`, `test_component_*`, `test_plot_config_resolver.py` (3), `test_plot_engine.py` (2.1), `test_theme_slots.py`, `test_applied_theme.py`, `test_palette_viridis_family.py`, `test_plot_defaults_keys.py`. The library integrity suite `libs/viz_factory/tests/viz_factory_integrity_suite.py` and `debug_gallery.py` exist as command-line runners; the suite cannot pass today because 194 old test recipes remain in the old form (see "Built differs" 4).
+The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts as verified without a YAML recipe that uses it, a TSV with the columns it needs and a rendered PNG. Today the loop is run by pytest: `test_every_yaml_example_renders.py` renders the `yaml_example` of every component, `test_registry_audit_vs_plotnine.py` (2.4), `test_exact_parameters_equal_plotnine.py`, `test_component_*`, `test_plot_config_resolver.py` (3), `test_plot_engine.py` (2.1), `test_theme_slots.py`, `test_applied_theme.py`, `test_palette_viridis_family.py`, `test_plot_defaults_keys.py`. The library integrity suite `libs/viz_factory/tests/viz_factory_integrity_suite.py` and `debug_gallery.py` exist as command-line runners; the suite cannot pass today because the 194 old test recipes (yaml; with 24 tsv data files, 218 files in `libs/viz_factory/tests/test_data`) remain in the old form (see "Built differs" 4).
 
 ## 9. Where it lives
 
@@ -226,7 +233,15 @@ The 1:1:1 evidence loop (`rules_viz_factory.md` section 3): no component counts 
 | The seeds of the app | `app/modules/plot_seeds.py`, `libs/utils/src/utils/random_layers.py` |
 | The plot text check | `libs/utils/src/utils/plot_text_check.py` |
 | The shared draw | `app/shared/build.py` |
-| The library page for developers | `libs/viz_factory/README.md` (to be reduced to a pointer to this page and to the component list) |
+| The library page for developers | `libs/viz_factory/README.md`: stays the developer reference (install, I/O, the component catalogue, the `ui_schema` guide, `exact_parameters`, tests). Its sections that state rules (resolver, seed, palette, pushdown, axis text, titles, error form, theme rule) are to be reduced to a pointer to this page by a follow-up task |
+
+## Settled by Eve (not questions)
+
+| Point | Settled by | Remaining note |
+|---|---|---|
+| Parity: the 30 plotnine objects that need no extra package are registered (D-0212) and both spellings of the 15 pairs (D-0213). The 35 known gaps of the audit test are the 30 objects plus `geom_map` and the 4 labellers, which stay listed gaps (`tasks.md:593`, task VIZ-PARITY-30-1; its "No ledger line yet" is stale, D-0212 exists) | D-0212, D-0213 | Build order only: its own task after the rename. The test comment "question Q3" is the question these lines answer |
+| V10 of ADR-106: the 194 old test recipes are dropped and the integrity suite is rewritten | D-0051 (V1 to V10 as recommended); `tasks.md:157`, `:434` (V10-B queued) | Build order only (Built differs 4) |
+| The rename and the names (D-0091, D-0210, D-0218, D-0254) are decided | D-0091 and the lines named | Timing is open: Open for Eve 1 |
 
 ## Open for Eve
 
@@ -234,14 +249,11 @@ Real conflicts and unanswered points. Nothing is chosen here.
 
 | # | Point | Records side by side |
 |---|---|---|
-| 1 | Parity. D-0212 says the 30 plotnine objects that need no extra package are registered and D-0213 says both spellings of the 15 pairs are registered. | The audit test pins 35 named known gaps and 15 spellings not registered (`test_registry_audit_vs_plotnine.py`, `test_the_numbers_of_the_audit`) and asks "question Q3" of Eve. The task VIZ-PARITY-30-1 says "No ledger line yet", but D-0212 and D-0213 exist. Question: are the 35 known gaps the 30 objects of D-0212 (to be built), or a smaller set Eve accepted? |
-| 2 | The rename (D-0091, D-0210, D-0218, D-0254) is decided and not built. | The registry holds 191 names with no prefix. Question: when, and is the big rename still wanted before or after the demo-era changes? Tasks V1-B, V1-B-AUDIT, VIZ-OWN-22-1, IMPORT-OLD-BUNDLE-MESSAGE-1 are open. |
-| 3 | `plot_defaults.random_state` ("the one seed of the recipe", PROVISIONAL S3). | It is built (commit 6f9479e0, 2026-11-15; `resolve_layer_seeds` `recipe_default`) and the spec lists it as an allowed key. The commit message calls it Eve's rule of 2026-11-15. The only records of the question are the seed proposal (`.claude/design/decisions_2026-11-14/rule_file_proposals/rules_viz_factory_seed.proposal.md`, S3 "PROVISIONAL") and an agent-channel block that lists it as "Default: yes. P." No ledger line and no recorded answer of Eve were found in the ledger, tasks, handoffs, `FOR_EVE/QUESTIONS.md` history or the agent-channel archive. Question: confirm it so that it gets a ledger line. |
-| 4 | L5 keys `color`, `alpha`, `size`, `shape` are stored and never applied (see Built differs 2). | The design said they apply to the first geom; D-0665 removed their only author. Question: remove the dead path, or keep the keys for a later feature? |
-| 5 | Predicate pushdown (7.2) is reachable only by tests and direct callers, because P06 refuses `filters` in a plot entry and HOME passes none. | No ledger line decides whether the path stays. ADR-024 still calls it the Tier 3 interface. Question: keep it as a library feature, or remove it. |
-| 6 | D-0341: how a reshuffle is written as an audit step, and whether components carry a field that marks a seed requirement. | Open by D-0341 itself (a study follows). |
-| 7 | V10 of ADR-106: drop the 194 old test recipes and rewrite the integrity suite. | The first half is not built (218 files still in `libs/viz_factory/tests/test_data`). No ledger line sets the order. |
-| 8 | The Gallery pictures and their key (`preview_plot.picture_key.json`, D-0400, D-0402, D-0732) use this engine but belong to the GALLERY document. | Planned; nothing is lost, each element is in the checklist of `rules_gallery_standards.md`. |
+| 1 | Timing of the rename (task V1-B-RENAME). | `tasks.md:450`: it starts only after Eve has seen the impact list of V1-B-AUDIT; no ledger line, `FOR_EVE/QUESTIONS.md` entry or handoff shows she saw it. The registry holds 191 names with no prefix. Related open tasks: V1-B-AUDIT, VIZ-OWN-22-1, VIZ-NOT-ADDABLE-15-1 (waits for Eve, Q6), IMPORT-OLD-BUNDLE-MESSAGE-1. |
+| 2 | `plot_defaults.random_state` ("the one seed of the recipe", PROVISIONAL S3): agent only, no yes of Eve in any record. | Built (commit 6f9479e0, 2026-11-15; `resolve_layer_seeds` `recipe_default`) and listed in spec 7.8. The commit message says "Eve's rule of 2026-11-15", but that date is D-0056 (default seed 0), which does not name this key; D-0278 and D-0279 cover "randomness needs a seed", not this key. `tasks.md:378` says "S1 to S3 NOT ANSWERED"; the seed proposal and an agent-channel block list it as "Default: yes. P." Question: confirm it, so that it gets a ledger line. |
+| 3 | L5 keys `color`, `alpha`, `size`, `shape` are stored and never applied (Built differs 2). | D-0665(a) removed the Plot Style panel, their only author. `tasks.md:417` UX-PLOTSTYLE-1 still says "deferred, later decide whether to bring the panel back"; `tasks.md:120` and `:787` (EXPORT-AESTHETIC-OVERRIDE-LEFTOVER) leave the dead path. No record decides to remove or to keep it. |
+| 4 | Predicate pushdown (7.2): half decided. | The checker refuses `filters` in a plot entry (P06, spec DEC17, D-0343) and HOME passes none (D-0327), so only tests and direct callers reach it. Whether the library path stays is in no record; ADR-024 and `rules_viz_factory.md` section 4 still describe it as live. |
+| 5 | D-0341: how a reshuffle is written as an audit step, and whether components carry a field that marks a seed requirement. | Open by D-0341 itself (a study follows); no later line. |
 
 Parked (not a question now): other plot engines (R, maps, interactive plots) are exploration only (`.claude/design/feature_extension/`), nothing decided; storing the pictures of plots and drawing plots in the background, "consider later" (D-0335, D-0336); `modif_mean_se` waits for a design note (D-0279); the Polars way for `stat_function` is deferred (D-0275); the theme template page (D-0256) is not verified as written.
 
@@ -249,15 +261,15 @@ Parked (not a question now): other plot engines (R, maps, interactive plots) are
 
 | # | Where | Text says | Code or other source says | Evidence |
 |---|---|---|---|---|
-| 1 | Names | `plotnine_`, `modif_`, `step_` prefixes; both spellings; the 30 objects (D-0091, D-0210, D-0212, D-0213) | No component name has a prefix; 15 spellings and 35 objects are not registered | run of the registry 2026-12-12; `test_registry_audit_vs_plotnine.py` |
+| 1 | Names | `plotnine_`, `modif_`, `step_` prefixes; both spellings; the 30 objects (D-0091, D-0210, D-0212, D-0213) | No component name has a prefix; 15 spellings and 35 objects (the 30 + `geom_map` + 4 labellers, `tasks.md:593`) are not registered | run of the registry 2026-12-12; `test_registry_audit_vs_plotnine.py` |
 | 2 | L5 | `color`, `alpha`, `size`, `shape` apply to the first geom (old design section 6) | Stored as `_l5_geom_overrides`; nothing in `viz_factory.py` reads it | `plot_config_resolver.py:742-743`; grep over libs, app, assets finds only the resolver and its tests (`test_plot_config_resolver.py:640-650`) |
 | 3 | Pushdown | "an unknown operator is ignored" (`libs/viz_factory/README.md`) | An unknown operator raises a raw `KeyError` | `filter_values.py:411-412` (run) |
-| 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text) | 218 old test files; the suite cannot pass | `libs/viz_factory/tests/test_data`; README "library integrity status" |
+| 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text) | 194 old yaml recipes and 24 tsv files (218 files); the suite cannot pass | `libs/viz_factory/tests/test_data`; README "library integrity status" |
 | 5 | `plot_defaults` unknown key | Refused by the checker (PD01) | The factory only warns | `plot_config_resolver.py:611-629`; `viz_factory.py` step 4 |
 | 6 | HOME passes `filters` | README says `filters` are injected by `home_theater.py` | HOME passes none (D-0327) | grep in `app/handlers` finds no injection |
 | 7 | Viridis | ADR-081 says `scale_*_viridis_d` | The code uses `scale_*_cmap` and `scale_*_cmap_d` | `viz_factory.py:494-509` |
 | 8 | Theme as a call | `theme:` is a component call (D-0214) | The value is still a plain name such as `theme_bw` | `plot_config_resolver.py` theme layer from the value |
-| 9 | ADR-106 status | "BUILT: V5 only" | V3, V5, V7, V8 are built | `parameters.py`, `checked_plot.py`, `registry.py` |
+| 9 | ADR-106 status | "BUILT: V5 only" | V1, V3, V5, V6, V7, V8 are built (V1 and V6 merged: `tasks.md:158-160`; V3 `parameters.py`, V7 `checked_plot.py`, V1 field `registry.py`) | `tasks.md:158-160` |
 | 10 | The old cascade page | resolver signatures, a task table, "current state 2026-05-10", the render pseudo-code | Replaced by this page; the signature is in 3.1 | `plot_config_resolver.py:558` |
 | 11 | ADR citations | `rules_viz_factory.md` section 1 and `plot_authoring_model.md` cite ADR-035 and ADR-036 for parity | ADR-035 is the Gallery taxonomy and ADR-036 is the id sanitation; the parity rule is ADR-106 V9 | `architecture_decisions.md` |
 
