@@ -1,6 +1,6 @@
 # Checklist: `.claude/design/blueprint_revision/` (538 KB, 14 files) and its `prior_work/` (the review of 2026-11-21, D-0395)
 
-**Complete at the level of every file, and for the guide, the "To decide" tables and the parked items point by point.** Method: `GUIDE.md` (265 lines) read in full; the "To decide" tables of `04`, `05` and `07` read; the headings of every other file and its summary lines read; `prior_work/` taken in through its digest (`GAP_DIGEST`, `GLOBAL_PICTURE`) and the places study (`recipe_places/`, D-0394). The review is history: it asked what BLUEPRINT must be; the study round 2 and the ledger lines D-1133 to D-1166 answered it. Nothing is deleted here (D-1258).
+**Status: complete for `GUIDE.md`, the three "To decide" tables and the parked items point by point. All other files of `blueprint_revision/` and `prior_work/` are heading-level only: NOT ENOUGH FOR DELETION; keep them.** Method: `GUIDE.md` (265 lines) read in full; the "To decide" tables of `04`, `05` and `07` read; the headings of every other file and its summary lines read; `prior_work/` taken in through its digest (`GAP_DIGEST`, `GLOBAL_PICTURE`) and the places study (`recipe_places/`, D-0394). The review is history: it asked what BLUEPRINT must be; the study round 2 and the ledger lines D-1133 to D-1166 answered it. Nothing is deleted here (D-1258).
 
 ## Files
 

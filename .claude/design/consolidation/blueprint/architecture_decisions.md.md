@@ -1,5 +1,7 @@
 # Checklist: the ADRs that name BLUEPRINT (`.claude/knowledge/architecture_decisions.md`)
 
+> **Item-level for ADR-076 sections 1 to 11 and ADR-082; heading-level for ADR-039, 040, 074, 075, 077 and the other ADRs: not enough for deletion** (the ADR log is removed later, D-1259, after its own checklist).
+
 **Complete for the seven ADRs that carry BLUEPRINT's design; the other ADRs that merely name BLUEPRINT are listed with what they say.** Method: the section headings of ADR-039, 040, 074, 075, 076, 077 and 082 were read and each section given a disposition; for the others the lines naming BLUEPRINT were counted (076: 41, 082: 27, 073: 24, 075: 21, 071: 12, 067: 10, 074: 10, 079, 083, 084, 094, 092, 093, 099: 8 to 9 each, 040: 7, 078: 6, 044: 5, 097: 5) and read in the sections that concern it. The ADR log is not edited here: it is removed later (D-1259); the ADRs have almost no ledger lines, so each is CONFIRM (a record, no ledger line) unless a ledger number is named. Proposed marks: page 19.
 
 | ADR and section | Element | Disposition | State |

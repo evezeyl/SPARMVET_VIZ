@@ -1,5 +1,7 @@
 # Checklist: the user-book pages about BLUEPRINT
 
+> **Heading-level: not enough for deletion** of the two docs pages on this checklist alone; they are rewritten with the new screen (BP-D2).
+
 **Complete at heading level (headings read; the passages named below read).** The user book follows the design (D-1260); these pages are not edited here. They describe the old screen; they are rewritten with the new one (BP-D2).
 
 | Page and place | Element | Disposition | State |

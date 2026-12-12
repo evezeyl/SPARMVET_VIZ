@@ -11,7 +11,7 @@
 | recipe_format | the spec's section 18 (the recipe writer) and Q5 (what BLUEPRINT must change); the file-name and id rules (section 16); the example-data file (section 17) | 1.3, 2.3, 6.2; the spec owns the format | CONFIRM |
 | sessions | the edit journal, undo, "text edit is not about sessions"; BLUEPRINT sessions (session_register section 14) | 1.4, 6.1 | D-1144 |
 | app_features | the `blueprint_agent:` block, `DisabledAdapter`, data visibility, gating, BLUEPRINT's folder, D-0942 and D-1166 | 13, 7.3 | D-1143, D-1146, D-1151, D-1152, D-1157, D-1144 |
-| app_features | open item 6 (which sets carry BLUEPRINT, its edit flag, its helper flag) | 13, 17 (not a conflict), 16 row 14 | CONFIG-REVIEW-1 |
+| app_features | open item 6 (which sets carry BLUEPRINT, its edit flag, its helper flag) | 13 (D-1166 replaces D-0942 and D-0848 in part), 16 row 14 | CONFIG-REVIEW-1 |
 | data_engine | the stored tables and keys the preview uses; `tier3_frames`; the draw | 1.2, 4 | D-1137 |
 | data_matching | the check of one file (`file_check`) used by BLUEPRINT's data check | 5 | shared |
 | export | HOME's export bundle uses two navigator functions BLUEPRINT's code held | 18 row 4; moved (S21a) | built |
