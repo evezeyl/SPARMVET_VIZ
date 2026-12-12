@@ -57,7 +57,7 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.modules.wrangle_studio", "S21"),
     ("app/src/server.py", "blueprint_arch.schema_registry", "S7, entry gone in S21"),
     ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
-    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
+    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S21"),
 )
 
 
