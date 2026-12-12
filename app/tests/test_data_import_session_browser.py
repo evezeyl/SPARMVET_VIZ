@@ -106,5 +106,4 @@ def test_other_main_data_asks_first_cancel_keeps_nothing_yes_starts_a_new_sessio
         assert _tree(manager.root / earlier) == saved       # the earlier session and its saved step: byte for byte
         assert TABLE_FILE.read_bytes() == original           # the user's own file is not changed
     finally:
-        TABLE_FILE.write_bytes(original)
         manager.delete_all_sessions()
