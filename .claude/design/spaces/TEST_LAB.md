@@ -1,821 +1,301 @@
-# TEST_LAB — Data Utility & Testing Suite
+# TEST_LAB
 
-**Type:** User space  
-**Status:** Code exists (checked 2026-11-07), built before recipe format 1 and not yet adapted to it; a first version of TEST_LAB (with BLUEPRINT) goes into the app now (D-1166, 2026-12-10; it replaces in part the deferral of D-0896, D-1098, D-1104). TEST_LAB is for scientists and developers in the release (the set check and the reformatter for scientists) and stays gated in the deployment (D-1158); one switch `test_lab_enabled` covers all its tools: on in the release, off in web-demo and in the pipeline deployments (D-1185). Detailed design, which wins over the older text of this page where they differ: `.claude/design/studies/testlab_2026-12/round4/design.md` (decisions D-1147 to D-1196, D-1201, D-1202). Whether each piece is built is not checked here; the build tasks are in `tasks.md`. Of the older text below: the scaffold has moved to BLUEPRINT (D-1163), and every function is kept (D-1187). The six tools are implemented and wired: Reformatter,
-ID Reconciliation (`libs/id_reconciliation/`), Anonymiser, AquaSynthesizer, Data analysis recipe
-Scaffolding, and the Excel/XLSX Extractor (`libs/test_lab/src/test_lab/*.py`,
-`app/handlers/test_lab_handlers.py`, 990 lines; 94 passing tests in `libs/test_lab/tests/`).  
-**Last updated:** 2026-05-05
+The one design document of the user space TEST_LAB (D-1257, D-1260). It replaces the page of 2026-05-05 and takes in the study `.claude/design/studies/testlab_2026-12/round4/design.md` (revision 3), the review `lab_revision/`, ADR-084 and the TEST_LAB parts of the rules, the contract and the user book. One checklist for each source is in `.claude/design/consolidation/test_lab/` (D-1258). The state of the code is read on `dev` at commit bbcb634e (2026-12-12); the records (ledger, tasks) at 3f36aa7d, which holds D-1283 to D-1287.
 
----
+**How to read it.** The sections 1 to 14 say what TEST_LAB is and how each tool works; every point carries its ledger number. Section 15 lists the tests, section 16 the build slices with their state, section 17 what Eve decided, section 18 what is planned or waiting, section 19 what is open for her, section 20 where the code differs from this page (file and line), sections 21 and 22 the marks proposed for the ledger and the sources taken in. The section "Stack batches" (10) is kept whole as it was merged on 2026-12-12.
 
-## Purpose
-
-TEST_LAB is a collection of small, focused utilities that help users prepare data for the app and test the app itself. It is not a single coherent workflow — it is a toolbox. Each tool solves one specific preparation or validation problem.
-
-Primary audiences:
-- **Data stewards** who need to reformat, clean, or anonymise data before loading into HOME.
-- **Developers / testers** who need synthetic datasets (with controlled errors and edge cases) to validate the app's behaviour.
-- **Data analysis recipe authors** who want a boilerplate starting point generated from their actual file structure.
-
----
-
-## User Functionalities
-
-### Data Reformatting
-
-| Functionality | What the user can do |
+| Topic | Where it is described |
 |---|---|
-| **XLSX → TSV** | Convert a multi-sheet Excel file to individual TSV |
-| **CSV → TSV** | Reformat CSV files to TSV (standardise delimiter) |
-| **Bulk reformat** | Process a folder of files in one operation |
+| Matching rules: look-alike kinds, `value_variants`, set-check rules, trimming, characters inside a value, encodings, the check of one file (`file_check`), id patterns, the successor table of `libs/id_reconciliation`, Nordic letters, Excel damage | `.claude/design/data_matching.md` |
+| Completion of the ids at the read | `.claude/design/data_engine.md` |
+| The TEST_LAB switch and the deployments | `.claude/design/app_features_scoping_guide.md` section 7 |
+| Recipe format and the example-data file | `.claude/design/recipe_format_spec.md` |
+| HOME's side: Data Import, the look-alike warning, the id warning, a file that is not UTF-8 | `.claude/design/spaces/HOME.md` |
+| "New recipe from data files" (the scaffold, D-1163, D-1181) | `.claude/design/spaces/BLUEPRINT.md` |
 
-### Data analysis recipe Scaffolding
+## 0. Words and tags
 
-> **The scaffold moves to BLUEPRINT: one scaffolder (D-1163, 2026-12-10).** The table and sections below that describe the scaffold in TEST_LAB are the older design; the scaffold's new home is BLUEPRINT (`.claude/design/spaces/BLUEPRINT.md`). Whether the move is built is not checked. Old wording kept in place as the record of what the scaffolder does.
+- **DECIDED (D-number)**: a ledger line taken by Eve with status DECIDED. A line named in the "Superseded lines" part of the ledger is never cited as current.
+- **PROVISIONAL**: a point that no decision covers, kept as the sources keep it; nothing is built on it as if decided.
+- **CONFIRM**: a record or a reading that has no ledger line.
+- **Built** always carries file and line; "not built" means the file is absent on `dev`.
+- A **set check** is the check of the ids and fields over 1 to N files. An **item** is one point the user decides. A **group** is two or more values that become equal when one named kind of difference is ignored. The **copy** is a corrected file, written beside the original; the original is never written.
+- **PROPOSAL**: a point inside a section that no decision covers, written as the builder's proposal for Eve to read (used in section 10); it has the weight of PROVISIONAL.
+- The words on the screen (section 4.3): texts 1 to 11 were read and approved by Eve on 2026-12-12 (TL-W parts 1 and 2); texts 12 to 18 are PROVISIONAL and wait for her reading in slice TL-W.
 
-| Functionality | What the user can do |
-|---|---|
-| **Boilerplate data analysis recipe from files** | Point TEST_LAB at a set of data files; it reads column names and types and generates a skeleton data analysis recipe YAML with correct column references, recognizing data types, ready to edit in BLUEPRINT |
-| **ID reconciliation + primary key selection** | After reconciling IDs across files, user selects which columns are primary keys (ID as join keys, must be unique). ID cleaning id transformations are automatically baked into the boilerplate data analysis recipe as tier1 wrangling steps |
+## 1. What TEST_LAB is for, and each function (DECIDED D-1147, D-1158, D-1162, D-1175, D-1187)
 
-**Composite / secondary keys:** BLUEPRINT's Join Designer already supports composite keys (`"on": ["col1", "col2"]` or asymmetric `left_on` / `right_on`). TEST_LAB's ID Reconciliation Engine handles **single-key matching only** — composite key scenarios are defined directly in BLUEPRINT's Join Designer after boilerplate generation.
+TEST_LAB is a set of tools that help a person prepare data for HOME: check the ids of a set of files, correct them in copies, convert files to the format HOME reads, check that HOME can use them, and make dummy data for testing and for working with an AI without real data (D-1147, D-1162). It is for scientists and developers in the release, gated in the deployment (D-1158). HOME's own checks stay as a second check (D-1162). Every function is kept, grouped so that it is usable (D-1187); the code that did a job twice goes (D-1175).
 
-**Boilerplate output format:** The boilerplate is a **ZIP archive** following the basename mirroring standard (`rules_data_analysis_recipe_structure.md §1`). Contents: a master YAML with `!include` tags + subdirectory fragments (`input_fields/`, `wrangling/`, `assembly/`). Structure is identical to the reference data analysis recipe `testing/recipes/1_test_data_ST22_dummy.yaml`. Single flat YAML is not used for data analysis recipes that include join steps.
+| Group on screen | Function | Design | Section |
+|---|---|---|---|
+| Prepare and check files | Set check of ids and fields | one check over 1 to N files (D-1147, D-1160) | 6 |
+| Prepare and check files | Cleaning assistant | items, decisions, copies, change table, id change table, decision record (D-1160, D-1161, D-1175, D-1179, D-1180, D-1186, D-1192) | 6 |
+| Prepare and check files | Similar spellings | a suggestion only, always listed, never applied without the user (D-1187, D-1193) | 6.7 |
+| Prepare and check files | Format conversion | `.tsv`, `.txt`, `.csv`, `.xlsx`, `.xlsm`, `.xls` to a UTF-8 tab-separated copy; the user names the encoding (D-1162, D-1164, D-1189) | 5 |
+| Prepare and check files | Usable in HOME | HOME's own Data Import check on the copies (D-1162) | 7 |
+| Dummy data | Dummy data from a recipe, from files or from a header line | one generator, one id set in every file, errors with an answer key, no column role guessed from a name (D-1159, D-1162, D-1181, D-1187); the seed shown and saved is the design's rule (PROVISIONAL) | 8 |
+| Anonymise | Replace ids before sharing, and put them back | kept and fixed; pseudonymisation said plainly (D-1175, D-1187, D-1194, D-1202) | 9 |
+| Stack batches | Combine the results of several batch runs | order E (D-1211, D-1254) | 10 |
+| Recipe ids | Two recipes with one id | the same check as the script, one function (D-0923, D-1187) | 11 |
+| (moved out) | Scaffold: a recipe from data files | moves to BLUEPRINT, one scaffolder (D-1163, D-1181, D-1188) | 13 |
 
-### Anonymisation (PROCESS 1: Real Data → Reversible Mapping)
+The order of the user's work (PROVISIONAL, follows D-1162): files in, encoding and format named; automatic cleaning, counted; characters inside values, offered ticked; the items decided; the check against a recipe of this app (optional); the copies written. Then, if needed, anonymise the copies or make dummy data. Dummy data, Anonymise, Stack batches and Recipe ids are also entries of their own.
 
-Anonymisation takes a data file with an ID column and replaces all ID values with consistent synthetic equivalents. The same original ID always maps to the same anonymised ID. Mappings are output as TSV files (no access control system built in — deferred future enhancement; TSV format chosen to remain compatible when access control is added). **Anonymisation handles ID/key columns only** — the rest of the data is passed through unchanged (except personal info columns, which are stripped from anonymised output and bundled into the mapping TSV).
+## 2. State, records and the rules that hold in every tool
 
-| Functionality | What the user can do |
-|---|---|
-| **Anonymise ID column** | Take a file with an ID column; replace all ID values with consistent synthetic equivalents. Same original_id always → same anon_id (preserves joins across files). Safe to share, reversible by authorized users |
-| **Mapping TSV storage** | Store original_id → anon_id mapping (TSV), including any stripped personal info columns (name, address, etc.). No access control system built in — user keeps this file and shares only the anonymised output |
-| **De-anonymisation via BLUEPRINT** | No dedicated de-anonymisation tool needed — restore original IDs by joining anonymised data with mapping TSV in BLUEPRINT (join on anon_id). Instructions provided in TEST_LAB output summary |
-| **ID pattern for synthetic IDs** | Choose how synthetic IDs are generated: simple sequencing (ANON_0001, ANON_0002, ...), hash-based, or custom pattern |
-| **Ensure ID consistency across files** | When anonymising multiple related files with the same ID column, same original_id maps to same anon_id everywhere (required for joins to remain valid post-anonymisation) |
+- **Stateless toolbox (ADR-084 section 1, kept; DECIDED D-1179, D-1180, D-1220, D-1253 add records).** A tool runs to completion and hands back downloadable files. The app keeps nothing between runs. The decisions of a run live in the browser session while the run lasts and are written into a decision record the user downloads; a later run reuses a record only when the user gives it back and says yes. There is no ghost save, no session and no audit log of the app in TEST_LAB; the log of a tool is a file the tool writes.
+- **Nothing leaves the server.** The tools read and write on the server; the user downloads the result. Raw data is never sent to an external service.
+- **The user's originals are never written.** Every output is a new file: UTF-8, LF line ends, no byte-order mark, tab-separated (D-1164).
+- **The firewall of the records (ADR-084 section 4, kept).** A file a TEST_LAB tool writes for its own reuse (`decisions.yaml`, `dummy_data.yaml`) is NOT a data analysis recipe: its first line says so (`# NOT a data analysis recipe. ...`, built `libs/test_lab/src/test_lab/assistant.py:70`), its root key is not `id:` or `data_schemas:`, and the data engine never loads it. No tool calls `ConfigManager.load()` on such a file.
+- **No column name is assumed anywhere (D-1181).** No `sample_id`, no key guessed from a name; the id column is named by the user or proposed from a chosen recipe's `is_entity_id` columns (by their `original_name`).
+- **No cleaning in HOME (D-0593 to D-0596).** TEST_LAB is the place where cleaning is done, always in a copy and always listed.
+- **One way for each thing (section 3.3)**, so that HOME and TEST_LAB cannot disagree.
+- **Positive inclusion (ADR-071).** The screen and the code exist only with `test_lab_enabled` (section 14).
+- **No Claude helper in TEST_LAB (D-1189 (g)):** the helper is BLUEPRINT's only for now, gated, off by default; dummy data is the way to work with an AI without real data.
 
-### Synthetic / Test Data Generation (PROCESS 2: Schema → Fresh Data)
+## 3. The core without Shiny
 
-Synthetic data generation creates independent, fresh data matching a schema. No mapping to originals — used for testing or safe sharing without reversibility concerns.
-
-| Functionality | What the user can do |
-|---|---|
-| **Generate synthetic data from schema** | Define column names, types, constraints — system generates plausible synthetic data. Built on `AquaSynthesizer` (`libs/test_lab/`). Two modes: **Demo** (clean realistic data) and **Stress test** (with controlled error injection) |
-| **Generate synthetic data from example** | Upload real data — system learns schema + distributions per column (type, range, allowed values), proposes a generation config for user review; user adjusts, then generates. No link to original data |
-| **Control synthetic distributions per column** | Two-step flow: system proposes config → user adjusts before generating. Extend allowed values beyond source data (diversity). YAML config saved for reproducibility and human adjustment after experience |
-| **Inject controlled errors / edge cases** | Error types: missing values (null, messy strings like "-", "N/A"), wrong types (string in numeric column), duplicate IDs, PK mismatches across files, out-of-range values, empty groups, single-row groups. Schema-level errors: missing column, wrong column name, extra column. All error types configurable by rate/column |
-| **Named error scenarios** | Save full generation config (schema + distributions + error injection) as named YAML file. Reload by name to reproduce exactly — regression test suite for the app |
-
-### ID Reconciliation Engine (for Data analysis recipe Scaffolding & Data Ingestion)
-
-| Functionality | What the user can do |
-|---|---|
-| **Multi-file ID alignment** | Upload 2–6 files with candidate ID columns; the engine analyzes format compatibility, groups compatible files, and suggests matching sequence |
-| **Pairwise ID matching** | For each file pair, view side-by-side table of IDs with match status (exact, pattern-based, unmatched); certainty score per pair (not global) |
-| **Pattern-based matching suggestions** | Engine suggests transformation rules (prefix/suffix removal, delimiter extraction, case normalization, substring extraction, regex); user verifies each match < 100% certainty |
-| **Recode workflow** | If pattern matching insufficient, user can clean problematic IDs (trim, extract, normalize, custom regex); engine re-runs matching after cleaning |
-| **id transformation storage** | Save declarative id transformation (YAML format) with human-readable audit log for reuse on future imports of same file types |
-| **Progressive processing** | Process full file using Polars LazyFrame streaming (memory-efficient); display results in manageable chunks sorted by certainty descending; verify button per chunk; user can bulk-accept 100% exact matches or review individually; engine re-runs pattern detection on remaining unmatched after each acceptance round |
-| **Many-to-many detection & suppression** | Flag true many-to-many (one source ID matches multiple distinct target IDs); offer option to suppress and continue — user must provide written reason for bypassing the warning |
-
-**Workflow modes:** Standalone tool (user starts from ID reconciliation and downloads id transformation + outputs) or **continuation** (engine output feeds directly into Data analysis recipe Scaffolding boilerplate generation without re-upload).
----
-
-## ID Reconciliation Engine — Detailed Design
-
-**In plain terms (Eve, 2026-11-08):** "when people are trying to match different data to
-make join - each dataset has a column that will be used for the join but the match is not
-exact, its to try to help get the instructions that will allow to correct the id registered
-in those column to be able to match those, and there is a manual step where people have to
-confirm or not." That is exactly what §"Purpose & Scope" and §"Workflow: Pairwise Matching
-Example" below describe — recorded here in Eve's own words as the standing answer, so this
-doesn't need re-explaining.
-
-### Purpose & Scope
-
-The ID Reconciliation Engine is the foundational tool for **Data analysis recipe Scaffolding**. Before TEST_LAB can generate a boilerplate data analysis recipe, join keys must be validated across all input files. The engine:
-
-1. Analyzes ID formats across multiple files
-2. Suggests compatible file pairs and matching order
-3. Performs pairwise matching with per-pair certainty scores
-4. Requires user verification for all matches < 100% (100% = exact string match only)
-5. Generates reusable id transformation
-6. Flags data quality issues (many-to-many relationships)
-
-**Integration point:** Data analysis recipe Scaffolding workflow calls the ID Reconciliation Engine as step 1 before boilerplate generation.
-
-### Workflow: Pairwise Matching Example
+### 3.1 Layers (PROVISIONAL, inside Clear Lines and D-1136, D-1137)
 
 ```
-User uploads: metadata.tsv (sample_id column) + amr_results.tsv (S_id column)
-              │
-              ├─ PRE-CHECK: Analyze formats
-              │   - Detect column types (displayed for info; ID columns always
-              │     processed as categorical/text for matching regardless of type)
-              │   - metadata: "sample_S001", "sample_S002", "sample_S999"
-              │   - amr_results: "S001", "S002", "S999_QC_pass"
-              │   ✓ Formats are compatible (IDs are present in both)
-              │
-              ├─ PHASE 1: Exact Match
-              │   Left ID          │ Certainty │ Right ID
-              │   sample_S001      │    100%   │ S001 ✓
-              │   sample_S002      │    100%   │ S002 ✓
-              │   sample_S999      │      0%   │ ??? (unmatched)
-              │
-              ├─ PHASE 2: Pattern Detection
-              │   Engine suggests: "Left has 'sample_' prefix"
-              │   Applied transformation: remove_prefix("sample_")
-              │   sample_S999 → S999 → ??? (still no match in right)
-              │
-              │   Engine suggests next: "Right has '_' delimiters; extract first field"
-              │   Applied transformation: extract_delimiter("_", position=0)
-              │   S999_QC_pass → S999 → MATCH with transformed left ID
-              │   Certainty: 87% (pattern-based, not exact)
-              │
-              ├─ PHASE 3: User Verification
-              │   100% matches (exact string match) → auto-accept (user can override)
-              │   87% match → MUST verify:
-              │     "sample_S999 → S999_QC_pass. Is this correct? [Yes/No/Manual Pick]"
-              │   Unmatched → User choice:
-              │     "Leave unmatched" | "Manual pick from list" | "Needs cleaning"
-              │
-              └─ OUTPUT: id transformation (YAML)
-                 - Matched pairs: 452/455
-                 - Unmatched source: 3
-                 - Transformation steps applied
-                 - Audit log of user decisions
-                 - Id transformation saved for reuse on future imports
+libs/utils (Tier 1, pure: standard library, polars, pyyaml)
+  value_variants   groups of values that differ only by a named kind; the words; values with invisibles spelled   (HOME and TEST_LAB; built)
+  text_encoding    the one detector of the encoding of a text file; the first bad byte with its line   (built, TL3)
+  id_completion    CHANGED in TL2: build_report also reports the look-alike groups (HOME's warning, D-1178 as replaced in part by D-1287; not built)
+  recipe_ids       MOVED in TL12 from assets/scripts/check_recipe_ids.py   (not built)
+  field_suggest    type suggestion (BLUEPRINT BP-S11c; built)
+  example_data, path_length, recipe_loader   (exist; reused)
+libs/test_lab (Tier 2: utils only of the repository's libraries)
+  reading          text, .xlsx and .xls read as text cells with the original line of each row; the automatic tier with counts   (built, TL4)
+  cleaning         the findings of the set check: items, groups, kinds inside values, similar spellings   (built, TL5a)
+  assistant        the decisions, the Undo log, the one pass that writes the copies, the record, reuse   (built, TL5b; the design called it part of `cleaning`)
+  change_tables    the columns of changes.tsv and id_changes.tsv   (built)
+  anonymiser       pseudonymisation codes, the mapping, putting the ids back   (built, TL8)
+  dummy            replaces aqua_synthesizer   (not built, TL7)
+  batches          the stack tool, headless   (not built, TB1, TB2)
+app/shared (Tier 3, D-1137)
+  file_check       HOME's Data Import check of one file for one or more tables, without session code   (built, TL6)
+app/testlab (Tier 3, Shiny)   imports libs and app.shared only   (not built, TL9)
+  handlers.py (wiring), services.py (pure: run state, usable-in-HOME check, the zip), words.py (the texts of the screen and of its two side panels)
+app/src/server.py   builds TestLabSettings (the recipes this app offers, the flag, the path budget) and hands it to app/testlab; HOME's router places the screen
 ```
 
-### Design Decisions Locked
+### 3.2 Where each piece lives, checked against Clear Lines (`rules_runtime_environment.md` section 4)
 
-#### 1. Certainty Scoring (Per Pair, Not Global)
+| Piece | Place | Imports | Legal |
+|---|---|---|---|
+| `value_variants`, `text_encoding`, `recipe_ids` | `libs/utils` | `unicodedata`, `re`, `codecs`, `pathlib`, `yaml` | yes (Tier 1) |
+| `reading`, `cleaning`, `assistant`, `change_tables`, `dummy`, `anonymiser`, `batches` | `libs/test_lab` | utils, polars, openpyxl, fastexcel (declared, `libs/test_lab/pyproject.toml:12-15`, D-1196), pyyaml, `difflib`, `hmac`, `secrets` | yes (Tier 2) |
+| `file_check` | `app/shared` | ingestion (`ingest_file`), utils | yes (Tier 3, D-1137) |
+| screen, services, words | `app/testlab` | libs, `app.shared`, shiny | yes |
 
-Each ID pair receives an individual certainty score:
+Why the shared function is in utils and the cleaning in `test_lab`: HOME needs only the groups and the words (pure text work). The cleaning reads files, decides and writes: TEST_LAB's own work. HOME never imports `test_lab` (D-0595, D-0596). Similar spellings are TEST_LAB's only, so they live in `test_lab.cleaning` with `difflib` (standard library); `rapidfuzz` leaves with `id_reconciliation`.
 
-| Score | Meaning | User Action |
+Why `file_check` is extracted and not written again: HOME's Data Import already defines "this file can be the data of this table" (the format by name, one full read with HOME's own code, the repeated-id refusal of the metadata, the same check for every table that reads the file). A TEST_LAB copy would be a second rule that can disagree. The session rules stay HOME's (identical metadata, D-1020; the metadata update, S7, D-0985; the count of files per Apply). Built: `app/shared/file_check.py:132` (`check_file`), called by `app/modules/data_import_check.py:48`.
+
+### 3.3 Import rules (PROVISIONAL; built as the boundary test, `app/tests/test_import_boundary.py`)
+
+1. `app/testlab/**` and `libs/test_lab/**` import nothing from `app.modules`, `app.handlers`, `app.src` (they get the settings as a value).
+2. `libs/test_lab/**` imports only `utils` of the repository's libraries. The named exception of `rules_runtime_environment.md` section 4 (`id_reconciliation`, `ingestion`) stays written and is not used; `transformer`, `viz_factory`, `blueprint_arch`, `connector` stay forbidden.
+3. HOME's files import nothing of `test_lab` or `app.testlab`; the composition root (`server.py`) may import `app.testlab`.
+4. With the flag off, neither `test_lab` nor `app.testlab` is in `sys.modules` after a start (ADR-071).
+
+### 3.4 One way for each thing (PROVISIONAL)
+
+| Thing | The one way | What is retired |
 |---|---|---|
-| **100%** | Exact string match | Auto-accept (user can override/reject). Promoted to "verified" status. Unverify option available if false positive later detected. |
-| **95%** | Pattern match (e.g., remove prefix, extract from delimiter) | MUST manually verify each pair. On confirmation → promoted to "verified" status. Unverify option available. |
-| **80%** | Fuzzy match (`rapidfuzz` token-set ratio — handles rearranged ID segments; certainty = normalised score 0.0–0.99) | MUST manually verify each pair. On confirmation → promoted to "verified" status. Unverify option available. |
-| **0%** | No match found | User decides: leave unmatched, discard this ID, try manual pairing, or recode |
+| decide that two values are the same written differently | `utils.value_variants` | the pattern code of `id_reconciliation` |
+| propose similar spellings | `utils.value_variants` (D-1287 adds the kind to the shared function; built today in `test_lab.cleaning`, `difflib`) | `fuzzy_match_batch`, `rapidfuzz` |
+| trim a cell | Polars `str.strip_chars()`, the call of HOME's strip (25 code points; Python `strip` also removes U+001C to U+001F) | Python `strip` |
+| read a user's file into text cells | `test_lab.reading` (openpyxl for `.xlsx`, fastexcel for `.xls`, one cell-to-text rule) | `reformatter.py`, `extractor.py`, `pl.read_csv(n_rows=100)` in three places |
+| write a TSV | the one writer of `test_lab.assistant` (UTF-8, LF, no BOM) | `write_csv` in `reformatter.py`, `aqua_synthesizer.py` |
+| say whether HOME can use a file | `app.shared.file_check` | none existed |
+| say which encoding a text file is in | `utils.text_encoding` | the detection in `ingestor.py` |
+| check two recipes with one id | `utils.recipe_ids` | the body of `check_recipe_ids.py` (the script keeps its command line) |
+| write an example-data file | `utils.example_data.example_data_text` | the scaffold's own |
+| make dummy data | `test_lab.dummy` | the AquaSynthesizer class and its command line |
+| start a recipe from files | BLUEPRINT (D-1163) | `scaffolder.py`, `bootstrapper.py`, two scripts |
 
-**Critical rule:** No false positives allowed. Any match < 100% requires explicit user confirmation.
+### 3.5 The library, the class and the names (ADR-068, ADR-056, ADR-052-6; carried here because the ADR log is removed, D-1259)
 
-#### 2. id transformation Format (Declarative + Audit)
+- **The library is `libs/test_lab/`**, an editable package of its own (ADR-068, 2026-05-05; installed with `scripts/install_libs.sh`, `rules_toolchain.md`). It absorbed the four modules of the former `libs/generator_utils` (`aqua_synthesizer`, `bootstrapper`, `extractor`, `reconciler`); `generator_utils` is gone. Each of the four is covered in section 12: `aqua_synthesizer` is replaced by `dummy` (12.2), `bootstrapper` moves to BLUEPRINT (12.4), `extractor` retires (12.1), and the logic of `reconciler` lives in `libs/id_reconciliation`, which retires (12.3; `data_matching.md` section 8). The Shiny class `DevStudio` was renamed `TestLabStudio` (`app/modules/test_lab_studio.py`); it retires with TL9 (12.4).
+- **The name.** The user space is called **Test Lab** in everything the user sees (ADR-056 decision 2). "Developer Studio" and "Dev Studio" are retired names and appear nowhere on the screen.
+- **The banner.** Its heading band is the `.view-title-banner` pattern: two lines, the first bold, the second muted (ADR-056 decision 1; `rules_css_style_spec.md` section 9c). Title and subtitle of the new screen: "TEST LAB" and "Prepare files for HOME" (section 4.1, PROVISIONAL). The words of the old banner ("Test Lab: Synthetic Engine", "Generate mock datasets to verify pipeline robustness across any schema") describe the old tool and are replaced in TL9.
+- **The nav pill and the right panel.** The pill "Test Lab" (ADR-052-6; the flag was `developer_mode_enabled`, now `test_lab_enabled`) exists only with the flag (section 14). The right panel of ADR-056 decision 4 ("structure deferred") is today the descriptions of the five old tools (`test_lab_right_info`, `config/ui/sidebars/testlab_standard_right.yaml`); the new right panel of section 4.1 replaces it in TL9.
 
-Stored as YAML for reusability and auditability:
+## 4. The screen
 
-```yaml
-id_id_transformation:
-  metadata:
-    source_file: "metadata.tsv"
-    target_file: "amr_results.tsv"
-    source_id_column: "sample_id"
-    target_id_column: "S_id"
-    created_at: "2026-05-20T14:30:00"
-    verified_by: "eve"
-  
-  transformation_steps:
-    - step: 1
-      action: "remove_prefix"
-      pattern: "sample_"
-      applied_to: "source"
-    - step: 2
-      action: "normalize_case"
-      applied_to: "source"
-    - step: 3
-      action: "extract_delimiter"
-      delimiter: "_"
-      position: 0
-      applied_to: "target"
-  
-  match_summary:
-    total_source_ids: 455
-    total_target_ids: 454
-    matched_pairs: 452
-    unmatched_source: 3
-    unmatched_target: 2
-  
-  audit_log:
-    - "Step 1: Removed 'sample_' prefix from 455 source IDs"
-    - "Step 2: Normalized case (no IDs changed)"
-    - "Step 3: Extracted first field from 454 target IDs"
-    - "Exact matches after transformation: 452"
-    - "User manually verified 452 matches (all >= 95% certainty)"
-    - "Unmatched source IDs: S998, S997, S996 (no corresponding target)"
-    - "Unmatched target IDs: CONTROL_001, BLANK_001 (expected — not samples)"
-    - "User decision: Leave unmatched IDs as-is (data quality note added)"
-```
-Id transformation is reusable: future imports of the same file types apply these steps automatically.
-
-#### 3. Visualization: Side-by-Side Table
-
-Table is **sorted by certainty descending** (100% first). Results are displayed in chunks (default 50 rows per chunk, configurable).
+### 4.1 Layout (PROVISIONAL; the sketch is read by Eve in TL-W, except its second line, which carries the approved text 4)
 
 ```
-╔════════════════════════╦════════════════════════╦════════════╦══════════════╗
-║  Source ID (left)      ║  Target ID (right)     ║ Certainty  ║  Action      ║
-╠════════════════════════╬════════════════════════╬════════════╬══════════════╣
-║ sample_S001            ║ S001                   ║  100%      ║ ✓ Verified   ║
-║ sample_S002            ║ S002                   ║  100%      ║ ✓ Verified   ║
-║ sample_S999            ║ S999_QC_pass           ║   87%      ║ ? Review     ║
-║ sample_S998            ║ ❌ UNMATCHED          ║    0%      ║ ? Action req ║
-║ sample_S997            ║ ❌ UNMATCHED          ║    0%      ║ ? Action req ║
-╚════════════════════════╩════════════════════════╩════════════╩══════════════╝
-  [ Bulk-accept all 100% matches ]    [ Accept chunk ]
++---------------------------------------------------------------------------------------------------+
+| TEST LAB   Prepare files for HOME   [Prepare and check files] [Dummy data] [Anonymise] [Recipe ids]|
+| 3 files read. Cleaned automatically: 14 spaces at the ends of cells, 1 invisible marker at the    |
+| start of the file, 3 empty lines. Inside values: 2 kinds offered (ticked). 4 items to decide.     |
+| Nothing is written until every item is decided.                                                    |
++---------------------+---------------------------------------------------+-------------------------+
+| < LEFT (foldable)   | CENTRE                                            | RIGHT (foldable) >      |
+| 1 Files             | Item 3 of 6: only capitals differ (ids)           | Your decisions (2)      |
+| 2 Automatic (counts)|  S010           metadata.tsv line 157             |  1 Use S1 for all  Undo |
+| 3 Inside values     |  s010           amr.csv line 153                  |  2 Keep separate   Undo |
+| 4 Items (4 open)    |  [Use S010 for all] [Keep separate] [Type a value]| Check against a recipe  |
+| 5 Check for HOME    |  Apply to every item of this kind (3) ...         | [Save my choices so far]|
+| 6 Write             |  [Look for similar spellings]                     |                         |
++---------------------+---------------------------------------------------+-------------------------+
 ```
 
-**Review strategy:** Accept the easy cases first (100% exact matches), then work down through lower certainty. After each acceptance round, the engine re-runs pattern detection on remaining unmatched — new patterns may emerge as the problem space narrows.
-
-User can:
-- **"Bulk-accept all 100%"** → accept all exact matches at once, promoted to "verified"
-- **"Accept chunk"** → accept all verified decisions in the current chunk and advance to next chunk
-- Click "Review" → see transformation steps that produced the match
-- Click "❌" → choose "Leave unmatched" | "Discard this ID" | "Manual pick" | "Recode"
-- **Unverify** any previously accepted match if a false positive is detected
-
-#### 4. Progressive Matching (Chunked Processing)
-
-The engine **always processes the full file** — no sampling. Efficiency is achieved through Polars LazyFrame streaming (not by processing less data).
-
-1. **Full processing via streaming**: Engine runs matching on the complete file using Polars LazyFrame (`scan_parquet` / lazy evaluation). Memory stays bounded regardless of file size — results are streamed as computed.
-2. **Sorted chunk display**: Results presented sorted by certainty descending (100% first) in chunks of 50 rows (configurable in app features config). User sees the easiest cases first.
-3. **Verify button per chunk**: Each displayed chunk has an explicit "Accept chunk" button. User reviews decisions in the chunk, adjusts any individual action, then accepts to advance to the next chunk.
-4. **Iterative re-run**: After each acceptance round, the engine re-runs pattern detection on remaining unmatched IDs. Pattern space narrows with each round, making new patterns detectable.
-5. **Unmatched chunking**: If many unmatched IDs remain after all rounds, they are also presented in chunks of 50 for manageable review rather than one overwhelming list.
-
-#### 5. Many-to-Many Detection & Suppression
-
-**Distinction:**
-- **One-to-many** (one source ID matches one target ID, but target has multiple result rows): normal — not flagged. Expected in long-format data (e.g., same sample, multiple genes).
-- **True many-to-many** (one source ID matches multiple *distinct* target IDs at the ID-alignment level): flagged as a data error. This almost always indicates duplicates or misaligned data.
-
-**Example:**
-```
-sample_S001 matches → S001 AND S001_replicate (true many-to-many detected)
-                      ↓
-                      Banner: "⚠️ Many-to-many relationship detected.
-                               This usually indicates duplicate or misaligned data.
-                               Review before proceeding.
-                               [Suppress & Continue — requires written reason]"
-```
-
-If user confirms "Suppress & Continue":
-- User **must provide written reason** (free-text field, mandatory — cannot be empty)
-- Reason logged in audit trail alongside the warning
-- Many-to-many pair kept (user's responsibility)
-- Engine proceeds with matching
-
-**Warning system covers all use cases** (including future internal join scenarios where the same entity appears multiple times). No deferral needed — the warning + reason requirement is sufficient for all known cases.
-
-#### 6. Recode Workflow (If Pattern Matching Fails)
-
-If pattern detection + user manual pairing insufficient:
-
-**Threshold rule (C11):** If more than **50 unmatched IDs** remain after all pattern rounds (threshold configurable in app features config), the engine suggests: *"You have [N] unmatched IDs with no consistent pattern detected. Consider standardising your ID format and retrying — this will produce better results than manual case-by-case resolution."* User can accept this advice (download a list of unmatched IDs, clean externally, re-upload) or continue with manual resolution.
-
-
-```
-User selects: "sample_S999 needs cleaning"
-              ↓
-              Engine offers menu:
-              - Trim whitespace
-              - Remove special characters
-              - Extract substring (specify range or delimiters)
-              - Case normalize
-              - Custom regex replace
-              ↓
-              User applies: extract_substring(0, 4)  # "sample_" → "S999"
-              ↓
-              Engine re-runs matching on cleaned IDs
-              ↓
-              sample_S999 (cleaned to S999) → S999 ✓ Match found
-              ↓
-              User verifies result
-              ↓
-              Recode step added to id transformation
-```
-
-#### 7. Multi-File Smart Sequencing (Pre-Check)
-
-When user uploads 3+ files:
-
-```
-Input: Files A, B, C, D, E (5 files total)
-
-PRE-CHECK analyzes ID formats:
-  A & B: identical format ("S001", "S002", ...) → exact match expected
-  C & D: similar format ("S_001", "S_002", ...) → pattern match expected
-  E: different format ("run1-S001", "run2-S002") → needs extraction
-
-SUGGEST SEQUENCE:
-  1. Match A ↔ B (trivial — build confidence)
-  2. Match (A↔B result) ↔ C (introduce variation)
-  3. Match result ↔ D (more variation)
-  4. Match result ↔ E (complex transformation)
-
-RATIONALE: Start easy, build pattern understanding, tackle hardest last.
-```
-
-**Complexity warning:** If pre-check detects that the expected transformation between two files is multi-step or involves complex pattern extraction (e.g., regex with capture groups, multiple delimiter operations in sequence), the engine shows: *"Complex transformation detected between [File A] and [File C]. Consider standardising your ID format before matching — this will produce more reliable results."* User can proceed or clean data first. (Exact definition of "complex" is to be specified during implementation based on pattern classifier outputs.)
-
----
-
-## Data analysis recipe Scaffolding — Primary Key Selection & Id transformation Integration
-
-### Workflow: From ID Reconciliation to Data analysis recipe Boilerplate
-
-After ID reconciliation is complete and user has verified matches, the scaffolding workflow:
-
-```
-1. User identifies join keys in input_fields
-   - For each schema, which column is the join key (used to link files)?
-   - E.g., metadata_schema → sample_id
-   - E.g., amr_schema → sample_id
-   - User confirms these will be unique after cleaning
-   - (Composite keys defined later in BLUEPRINT Join Designer — not in TEST_LAB)
-
-2. System validates join key uniqueness
-   - Check if columns have duplicate values before cleaning
-   - Flag problematic duplicates (data quality warning)
-
-3. System generates boilerplate data analysis recipe ZIP (basename mirroring format)
-   - Master YAML: data_schemas, joins stubs with !include tags
-   - Fragment files: input_fields per schema (columns, types from actual data)
-   - Fragment files: wrangling per schema (id transformation in tier1)
-   - Fragment files: join wrangling file pre-filled with verified join keys
-   - Validation checks in tier1: drop_duplicates, null_if + drop_nulls on join keys
-
-4. User downloads ZIP and opens master data analysis recipe in BLUEPRINT
-   - Join key alignment already done (from ID reconciliation)
-   - ID cleaning id transformations in tier1 — ready to verify/extend
-   - Stub join steps already wired to the correct key
-   - analysis_groups stub: user adds plots and groups in BLUEPRINT
-```
-
-### Example Boilerplate Data Analysis Recipe (with id transformations baked in)
-
-The boilerplate is downloaded as a **ZIP** containing a master data analysis recipe + fragment files.
-The files below are the real output of `DataAnalysisRecipeScaffolder.scaffold` for two small tables (`metadata.tsv`, `amr_results.tsv`)
-with the ID cleaning steps of a matching session (`id_reconciliation.recipe_steps`), checked with the recipe checker.
-The paths of the files follow the mirrored folder of the master (`rules_data_analysis_recipe_structure.md §1`).
-
-```yaml
-# ── FILE: sample_amr_pipeline.yaml  (master data analysis recipe) ──────────────────────────
-
-id: sample_amr_pipeline
-spec_version: 1
-data_engine: python-polars
-plot_engine: python-plotnine
-info:
-  label: Sample Amr Pipeline
-  version: '1.0'
-  description: Auto-scaffolded pipeline for sample_amr_pipeline
-data_schemas:
-  metadata:
-    label: Metadata
-    source:
-      type: local_tsv
-      path: data/metadata.tsv   # the path of the file given to the scaffolder; the user updates it
-    null_values: []
-    strip: false
-    input_fields: !include 'sample_amr_pipeline/metadata_input_fields.yaml'
-    tier1: !include 'sample_amr_pipeline/metadata_wrangling.yaml'
-  amr_results:
-    label: Amr results
-    source:
-      type: local_tsv
-      path: data/amr_results.tsv
-    null_values: []
-    strip: false
-    input_fields: !include 'sample_amr_pipeline/amr_results_input_fields.yaml'
-    tier1: !include 'sample_amr_pipeline/amr_results_wrangling.yaml'
-joins:
-  sample_amr_pipeline_joint:
-    label: Sample amr pipeline joint
-    ingredients:
-    - dataset_id: metadata
-    - dataset_id: amr_results
-    tier1: !include 'sample_amr_pipeline/assembly/sample_amr_pipeline_joint.yaml'
-analysis_groups: {}
-```
-
-```yaml
-# ── FILE: sample_amr_pipeline/metadata_input_fields.yaml ───────────────────────
-
-sample_id:
-  type: Categorical
-  label: Sample Id
-  original_name: sample_id
-  is_entity_id: true
-collection_date:
-  type: Categorical
-  label: Collection Date
-  original_name: collection_date
-site:
-  type: Categorical
-  label: Site
-  original_name: site
-age:
-  type: Int64
-  label: Age
-  original_name: age
-```
-
-```yaml
-# ── FILE: sample_amr_pipeline/metadata_wrangling.yaml ──────────────────────────
-# id transformation baked in from the TEST_LAB matching session (remove_prefix, then the join key integrity)
-
-# Candidate PK: sample_id, collection_date, site, age (100% unique)
-steps:
-- action: polars_str_replace_all
-  columns:
-  - sample_id
-  pattern: ^sample_
-  value: ''
-  literal: false
-- action: polars_unique
-  subset:
-  - sample_id
-  keep: first
-  maintain_order: true
-- action: polars_with_columns
-  named_exprs:
-    sample_id: pl.when(pl.col('sample_id') == '').then(None).otherwise(pl.col('sample_id'))
-- action: polars_drop_nulls
-  subset:
-  - sample_id
-```
-
-```yaml
-# ── FILE: sample_amr_pipeline/amr_results_input_fields.yaml ────────────────────
-
-sample_id:
-  type: Categorical
-  label: Sample Id
-  original_name: sample_id
-  is_entity_id: true
-amr_gene:
-  type: Categorical
-  label: Amr Gene
-  original_name: amr_gene
-phenotype:
-  type: Categorical
-  label: Phenotype
-  original_name: phenotype
-```
-
-```yaml
-# ── FILE: sample_amr_pipeline/amr_results_wrangling.yaml ───────────────────────
-# id transformation baked in from the TEST_LAB matching session (extract_delimiter, then the join key integrity)
-
-# Candidate PK: sample_id, amr_gene, phenotype (100% unique)
-steps:
-- action: polars_with_columns
-  named_exprs:
-    sample_id: pl.col('sample_id').str.split('_').list.first()
-- action: polars_unique
-  subset:
-  - sample_id
-  keep: first
-  maintain_order: true
-- action: polars_with_columns
-  named_exprs:
-    sample_id: pl.when(pl.col('sample_id') == '').then(None).otherwise(pl.col('sample_id'))
-- action: polars_drop_nulls
-  subset:
-  - sample_id
-```
-
-```yaml
-# ── FILE: sample_amr_pipeline/assembly/sample_amr_pipeline_joint.yaml ──────────
-# Pre-filled with the verified join key from ID reconciliation; `how` is a placeholder to choose in BLUEPRINT
-
-steps:
-- action: polars_join
-  right_ingredient: amr_results
-  'on':
-  - sample_id
-  how: inner
-  maintain_order: left_right
-```
-
-**Key points:**
-- `data_schemas:` is the correct top-level key (not `input_schemas:`)
-- `source:` block is required per schema (user updates path before loading in BLUEPRINT)
-- Join defined via `ingredients:` list + `tier1: !include` (the file holds `steps`) — never inline in the master
-- ID cleaning in `tier1` uses registered transformer actions with the `polars_` prefix (`polars_str_replace_all`, `polars_with_columns`, `polars_unique`, `polars_drop_nulls`), written by `id_reconciliation.recipe_steps`
-- Field types are Polars dtype names (`Categorical`, `Int64`, ...); a field has no `description:`
-- There is no `output_fields` (data analysis recipe format 1): the published columns of a join are the last step of its `tier1`; no `tier2` is written (an absent tier 2 means tier 2 equals tier 1)
-- `analysis_groups: {}` = stub — user fills in BLUEPRINT with plots and groups. The recipe checker accepts the files above as written; the engine's own load refuses a recipe with no analysis group ("missing the required 'analysis_groups:' block") until the first plot is added
-
----
-
-## Anonymisation — Design & Workflow (PROCESS 1)
-
-### Design Decisions Locked
-
-**Q1: ID Mapping & Reversibility** → **Reversible with manual access control**
-- Store original_id → anon_id mapping as **TSV file** (joinable, not YAML)
-- No access control system built into TEST_LAB now — one designated person runs the anonymisation, shares the anonymised files, and keeps the mapping TSV for themselves
-- Access control (admin/role system) is a **future enhancement** — deferred
-
-**Q2: Access Control** → **Deferred (manual for now)**
-- Current model: person who runs anonymisation holds the mapping TSV; they decide what to share
-- No app features flags or deployment controls for this in the current build
-- Plan for access control system in a future enhancement without needing to refactor the output format (TSV is already compatible)
-
-**Q3: ID Pattern for Synthetic IDs** → **Simple Sequencing (with options)**
-- Default: ANON_0001, ANON_0002, ANON_0003, ... (simple sequencing)
-- Option: User can choose custom pattern or hash-based
-- Consistency required: all synthetic IDs in anonymised dataset follow the same pattern
-
-**Q5: ID Alignment Across Files** → **Same Anon ID for Same Original ID**
-- When anonymising multiple related files, same original_id always maps to same anon_id
-- Ensures joins remain valid post-anonymisation
-- Use ID Reconciliation Engine to validate join keys before & after anonymisation
-
-**Several files at once (D-1202, 2026-12-11):** when several files are anonymised together, the mapping keeps the personal columns of every file, joined on the id; the user chooses which columns are anonymised, in which file. Anonymising one file at a time stays the usual case. The original files are never changed; the anonymised files are saved as new, separate files. Whether this is built is not checked. The hash mode is a keyed hash, labelled pseudonymisation (D-1194).
-
-### Recommended Workflow (visual)
-
-```
-BEFORE ANONYMISING:
-  ┌──────────────────────────────────────────────────────┐
-  │ STEP 0 (Recommended): Run ID Reconciliation first    │
-  │  → validate IDs match across all files               │
-  │  → ensures anonymisation preserves join validity     │
-  └──────────────────────────────────────────────────────┘
-                         ↓
-
-ANONYMISATION WORKFLOW:
-  1. Upload files          2. Select columns          3. Configure & run
-  ─────────────────        ──────────────────         ─────────────────────
-  metadata.tsv      →      ID column: sample_id  →    Pattern: ANON_{:04d}
-  results.tsv              Personal columns to         Apply to: all files
-                           strip: name, address,
-                           phone → go to mapping TSV
-                         ↓
-  4. Outputs
-  ────────────────────────────────────────────────────────
-  anonymised_metadata.tsv   (sample_id → ANON_0001, personal cols removed)
-  anonymised_results.tsv    (sample_id → ANON_0001, personal cols removed)
-  mapping_sample_id.tsv     (original_id | anon_id | name | address | phone)
-  anonymisation_config.yaml (audit record — NOT a pipeline data analysis recipe)
-                         ↓
-  5. Share
-  ────────────────────────────────────────────────────────
-  Share → anonymised files (safe to distribute)
-  Keep  → mapping_sample_id.tsv (you hold this; no built-in access control)
-                         ↓
-  6. De-anonymise later (via BLUEPRINT)
-  ────────────────────────────────────────────────────────
-  Join anonymised_results.tsv ← mapping_sample_id.tsv (on anon_sample_id)
-  → original IDs + personal columns restored
-  (TEST_LAB output includes copy-paste BLUEPRINT join steps)
-```
-
-### Workflow Steps Detail
-
-```
-1. Upload files to anonymise (1+ files with same ID column)
-
-2. (Recommended) Run ID reconciliation pre-check
-   - Validates ID columns are aligned across files
-   - Ensures same original_id maps to same anon_id after anonymisation
-
-3. User configures anonymisation
-   - Select ID column: sample_id
-   - Select personal info columns to strip (name, address, phone, email, etc.)
-     → these will be REMOVED from anonymised output
-     → and ADDED as extra columns in mapping TSV
-   - Choose ID pattern: ANON_0001, ANON_0002, ... (or custom)
-   - Confirm: "apply to all selected files"
-
-4. System generates anonymised datasets
-   - Same original_id → same anon_id across all files (preserves joins)
-   - Personal info columns: stripped from output, bundled into mapping TSV
-   - Output:
-     * anonymised_metadata.tsv
-     * anonymised_results.tsv
-     * mapping_sample_id.tsv (original_id + anon_id + personal columns)
-     * anonymisation_config.yaml (audit/transparency record, not a pipeline data analysis recipe)
-
-5. Access control
-   - No system built in — user keeps mapping TSV, shares anonymised files only
-   - Future enhancement: role-based access control (deferred)
-
-6. Anonymised datasets safe to share
-   - De-anonymise later via BLUEPRINT join (id transformation included in TEST_LAB output)
-```
-
-### Example Anonymisation Configuration
-
-**Note:** The YAML below is an **audit/transparency record only** — it is NOT a pipeline data analysis recipe and is never processed by the SPARMVET engine. It documents what was done, with what settings, on what date. Stored alongside the output files so the run can be understood or repeated months later.
-
-**Input:** Files to anonymise with ID column
-- metadata.tsv (sample_id column)
-- results.tsv (sample_id column)
-
-**Configuration:**
-```yaml
-anonymisation:
-  id_column: sample_id
-  id_pattern: "ANON_{:04d}"  # ANON_0001, ANON_0002, ANON_0003, ...
-  apply_to_files: [metadata.tsv, results.tsv]
-  output_mapping_file: mapping_sample_id.tsv
-  mapping_access_level: admin_and_researchers
-```
-
-**What happens:**
-- All rows in metadata.tsv: sample_id "S001" → "ANON_0001"
-- All rows in results.tsv: sample_id "S001" → "ANON_0001" (same mapping)
-- All other columns passed through unchanged
-- Mapping stored in TSV: `original_sample_id \t anon_sample_id`
-
-### Output Files
-
-1. **anonymised_metadata.tsv** — Real data with anonymised values, same structure
-2. **anonymised_results.tsv** — Real data with anonymised values, same structure
-3. **mapping_sample_id.tsv** — Joinable TSV: original_sample_id ↔ anon_sample_id + any personal info columns stripped from the anonymised output (name, address, phone, etc.)
-
-Example mapping_sample_id.tsv (with personal info columns stripped from anonymised data):
-```
-original_sample_id	anon_sample_id	patient_name	address	phone
-S001	ANON_0001	Jane Doe	Oslo, Norway	+47 123 45 678
-S002	ANON_0002	John Smith	Bergen, Norway	+47 987 65 432
-S003	ANON_0003	Anna Hansen	Tromsø, Norway	+47 555 12 345
-```
-
-**Use case:** Authorized user can join this with anonymised_results.tsv to restore original IDs:
-```
-JOIN anonymised_results ON anon_sample_id
-     WITH mapping_sample_id ON anon_sample_id
-     → SELECT original_sample_id, ... FROM results (deidentified)
-```
-
----
-
-## Synthetic / Test Data Generation — Design & Workflow (PROCESS 2)
-
-### Purpose
-
-Generate fresh, independent data matching a schema. Used for:
-- Testing app behavior with edge cases
-- Safe sharing when true anonymity (not reversibility) is required
-- Developing & validating data analysis recipes without real data
-
-### Two Modes
-
-**Demo mode** — clean, realistic synthetic data for sharing and visualization development. No injected errors. Distributions match the real data or schema ranges.
-
-**Stress test mode** — same data with controlled error injection to validate app behavior (ingest failures, join mismatches, malformed fields, schema errors). Used for regression testing and edge-case exploration.
-
-### Workflow: Generate Synthetic Data
-
-```
-1. User chooses input source:
-   Option A: Upload schema (column names, types, constraints)
-   Option B: Upload example real data (system learns schema + distributions)
-
-2. System proposes generation config (two-step flow):
-   - Inspects columns → proposes types, ranges, and distribution parameters
-   - For Option B: matches observed distributions (min/max for numerics,
-     unique values for categoricals, null rates)
-   - User reviews the proposed config and adjusts as needed:
-     - Change distribution (uniform → normal, etc.)
-     - Extend allowed_values for categoricals
-     - Set ID pattern (sequential, hash, custom prefix)
-     - Switch to Demo or Stress test mode
-
-3. User presses Generate
-   - For Demo mode: clean output matching schema + distributions
-   - For Stress test mode: user configures error injection before generating:
-       • missing values (per column, configurable rate)
-       • wrong type (e.g. string in numeric column, rate)
-       • duplicate IDs (rate)
-       • PK mismatches (IDs in one file not in another, rate)
-       • schema-level errors (missing column, wrong column name, extra column)
-       • malformed fields (unparseable dates, out-of-range values)
-   - Output: TSV + accompanying synthetic_data_config.yaml (see below)
-
-4. User can save as a named scenario
-   - Name: "edge_case_duplicates_10pct"
-   - Saves full config: schema + distributions + error injection params
-   - Reusable for regression testing across app versions
-```
-
-### Synthetic Data Config YAML — Purpose and Format
-
-> **This YAML is NOT a pipeline data analysis recipe.** It is an archive/transparency record saved
-> alongside the generated TSV. It is never loaded by the HOME or BLUEPRINT data engine
-> and never goes through the wrangling/ingestion pipeline. Its only purpose is to document
-> what was generated and how, so the generation can be reproduced exactly.
->
-> This is distinct from the analysis data analysis recipes used in HOME and BLUEPRINT, which define
-> data schemas, wrangling steps, and join steps for actual data processing.
-
-```yaml
-# synthetic_data_config.yaml
-# Archive record — saved alongside the generated TSV.
-# NOT a pipeline data analysis recipe. NOT processed by the SPARMVET data engine.
-
-metadata:
-  generated_at: "2026-05-21T14:30:00"
-  source: "example_data"      # or "schema"
-  source_file: "real_metadata.tsv"   # if source=example_data
-  n_rows: 100
-  mode: demo                  # demo | stress_test
-  output_file: "synthetic_test_data.tsv"
-
-columns:
-  sample_id:
-    type: id
-    pattern: "SAMPLE_{:05d}"    # sequential ID pattern
-    unique: true
-
-  collection_date:
-    type: date
-    min: "2024-01-01"
-    max: "2024-12-31"
-    distribution: uniform
-
-  age:
-    type: numeric
-    min: 18
-    max: 90
-    distribution: normal
-    mean: 45
-    stdev: 15
-
-  site_name:
-    type: categorical
-    allowed_values: ["Site_A", "Site_B", "Site_C", "Site_D"]
-    # extend_with: ["Site_E"]   # add values beyond observed set
-
-  test_result:
-    type: categorical
-    allowed_values: ["positive", "negative"]
-
-# error_injection block is only present for mode: stress_test
-error_injection:
-  missing_values:
-    - {column: age, rate: 0.02}
-    - {column: test_result, rate: 0.01}
-  wrong_type:
-    - {column: age, rate: 0.01}   # string injected into numeric column
-  duplicate_ids:
-    column: sample_id
-    rate: 0.05                     # 5% of IDs will be duplicated
-  pk_mismatches:
-    rate: 0.03                     # 3% of IDs will not match the join partner file
-  schema_errors:
-    missing_column: null           # name of column to drop entirely, or null
-    wrong_column_name: null        # {from: old_name, to: typo_name}, or null
-    extra_column: null             # name of extra column to inject, or null
-```
-
-### Named Error Scenarios (Saved & Reusable)
-
-Users can save a named scenario: the full config (schema + distributions + error injection params)
-is saved as a YAML file in the `test_lab/scenarios/` directory. The file is the same format as
-above, with an added `name:` and `description:` in the `metadata:` block.
-
-```yaml
-# scenario: edge_case_duplicates_10pct.yaml
-metadata:
-  name: "edge_case_duplicates_10pct"
-  description: "10% duplicate sample IDs — tests join error handling in ingest layer"
-  generated_at: "2026-05-21T14:30:00"
-  source: "schema"
-  n_rows: 100
-  mode: stress_test
-  output_file: "synthetic_edge_case_duplicates_10pct.tsv"
-
-columns:
-  sample_id:
-    type: id
-    pattern: "SAMPLE_{:05d}"
-    unique: true
-  collection_date:
-    type: date
-    min: "2024-01-01"
-    max: "2024-12-31"
-
-error_injection:
-  duplicate_ids:
-    column: sample_id
-    rate: 0.10
-```
-
-Saved scenarios are listed in the TEST_LAB UI and can be re-run with one click to regenerate
-the same TSV (identical structure and error patterns) for regression testing across app versions.
-
----
-
-## Stack batches: combine the results of several batch runs (DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1227 to D-1248, D-1253, D-1254)
+Left: the steps of the work (each opens its part in the centre). Centre: the item being decided, with its files and lines. Right: the decisions made (each with Undo), the check against a recipe, "Save my choices so far". The same three-panel frame as HOME and BLUEPRINT. The entry "Stack batches" (section 10) comes after "Prepare and check files" in the top bar.
+
+### 4.2 The steps, and what is shown at each choice
+
+1. **Files.** The user adds files (`.tsv`, `.txt`, `.csv`, `.xlsx`, `.xlsm`, `.xls`). For each file the screen shows a proposal the user accepts with a click or changes: the **encoding** of a text file (named by the user; a detected value is only proposed; lines with letters outside A to Z are shown in the named encoding before anything is read in full), the **separator** (tab, comma or semicolon, proposed from the first lines) or the **sheet** of a workbook, the **id column** (nothing is assumed, D-1181; with a recipe chosen in step 5 its `is_entity_id` columns are proposed by their `original_name`) or "this file has no id column" (a look-up table), and optionally which file is the **metadata** (with a recipe chosen, its `metadata_schema` is proposed). Nothing is read in full until every file has its encoding and format named.
+2. **Automatic cleaning (counts, nothing to decide).** What is done by itself is listed in `data_matching.md` section 3.1. Each count opens its list (file, line, column, before and after with invisibles spelled).
+3. **Characters inside values (offered ticked, D-1186, D-1192).** One panel lists each kind found, with its count and its cells, every kind ticked; one click accepts all, any kind can be unticked first; an unticked kind stays as written and its values come back as items in step 4 when they make a look-alike. The kinds are in `data_matching.md` section 3.2.
+4. **Items to decide** (section 6). One item at a time, strongest first, with the counter "4 of 6 decided"; the values with invisibles spelled, each with its file and lines; the kind in plain words; what HOME would do; the buttons. Below the item: "Apply to every item of this kind (3)", with the list of what it covers.
+5. **Check for HOME** (optional, section 7).
+6. **Write**, enabled only when nothing is open (D-1179). The words (PROVISIONAL): "Write the corrected copies: 2 files, a change table (31 changes), an id change table (2 ids), the decision record. Your files are not changed." The names of the written files and their lengths are shown, checked with the path budget (`utils.path_length`, D-1165).
+
+### 4.3 The words at the key moments (texts 1 to 11 approved; the others PROVISIONAL, being read by Eve in slice TL-W)
+
+Texts 1 to 5 (encoding proposal, a named encoding that fails, Latin-1 against Windows-1252, the automatic counts, the characters inside values): **read and approved by Eve, 2026-12-12 (TL-W part 1)**. Texts 6 to 11 (only capitals, a letter stored two ways, a possible separator, a similar spelling, a repeat created by the trim, an Excel date): **read and approved by Eve, 2026-12-12 (TL-W part 2)**. The ledger holds no line for these two approvals yet (section 21, mark 5). The byte details that stood in the first wording (the byte F8, the byte 17 of line 2, the bytes 93 and 94, the count of Windows line ends) are not in the text: they are behind a "details" link of each message. The Windows line ends are not listed for the user. The texts after row 11 keep their first wording and stay PROVISIONAL.
+
+| Moment | Words |
+|---|---|
+| 1. Encoding proposal (approved) | "amr.csv is not saved as UTF-8. Read as Windows-1252, line 2 says `Ø2;Tromsø`. Choose the encoding of this file (proposed: Windows-1252). TEST_LAB saves the copy as UTF-8; your file is not changed." |
+| 2. Named encoding fails (approved) | "amr.csv cannot be read as UTF-8 (line 2). Nothing was read. Choose another encoding." |
+| 3. Latin-1 named, Windows bytes present (approved) | "Line 12 reads differently in Latin-1 and in Windows-1252: in Windows-1252 it has quotation marks “ ”, in Latin-1 invisible control characters. Check which encoding the file uses." |
+| 4. Automatic counts (approved) | "Cleaned automatically: 14 spaces at the ends of cells, 1 invisible marker at the start of the file, 3 empty lines. Nothing else changed." |
+| 5. Inside values (approved) | "Found inside values, invisible or unusual characters you probably did not type: [x] 12 invisible spaces (9 cells): remove. [x] 3 non-breaking spaces (3 cells): make plain spaces. Untick to keep as written. [Accept the ticked fixes]" |
+| 6. Only capitals differ (approved, part 2) | "Only capitals differ: `S010` (metadata.tsv, line 157) and `s010` (amr.csv, line 153). HOME treats them as two samples. [Use S010 for all] [Keep separate] [Type a value]" |
+| 7. A letter stored two ways (approved, part 2) | "`Å7` in metadata.tsv (line 158) is stored as A plus a separate ring; `Å7` in amr.csv (line 154) is one letter. They look the same, but HOME sees two ids. [Use the one-letter form for all] [Keep separate]" |
+| 8. A possible separator (approved, part 2) | "Possibly the same sample: `S-009` (metadata.tsv, line 155) and `S009` (amr.csv, line 152). Careful: this can also join different samples (`S1-2` and `S12`). [Use S009 for all] [Use S-009 for all] [Keep separate]" |
+| 9. Similar spelling (approved, part 2) | "Similar spelling, a guess: `S011` (amr.csv, line 12, not in the metadata) and `S001` (in every file). They differ by one character and may be two different samples. [Use S001 for S011] [Not the same]" |
+| 10. Repeat created by the trim (approved, part 2) | "After the end spaces were removed, `S1` appears twice in metadata.tsv (lines 153 and 154, identical rows). HOME refuses a metadata file with a repeated id. [Keep line 153 only] [Keep both]" |
+| 11. Excel damage (approved, part 2) | "`2-Sep` (mlst.xlsx, line 5) looks like a name that Excel turned into a date. It cannot be recovered here. [Type the right value] [Leave as written]" |
+| Excel shown and stored | "Column `sample` of results.xlsx: 40 cells are shown as `001` and stored as the number 1. [Write as shown: 001] [Write as stored: 1]" |
+| .xls whole numbers (D-1195) | "Column `sample` of results.xls holds whole numbers. An .xls file does not tell how Excel showed them: if Excel showed `001`, the zeros are lost here. [Write as stored: 1] [I will save it as .xlsx and add it again]" |
+| Decimal comma | "Column `mic` of amr.csv: 112 values use a decimal comma (`0,5`). [Write 0.5 (a dot)] [Leave as written]. HOME reads a number with a dot only." |
+| Write refused | "Not written: 2 items are still open (item 4, item 6). Decide them, or save your choices so far." |
+| Reuse | "You gave a decision record of 2026-12-08 for 3 files. 2 are the same files (same content); amr.csv changed. Reuse its 14 choices? They apply only to the exact values they name; 2 new items will be asked. [Reuse] [Start fresh]" |
+| HOME check | "HOME reads meta.tsv for the table metadata_schema: yes, 155 rows. HOME would refuse amr.csv for the table ResFinder: <HOME's own message>." |
+| Written | "Written: meta.tsv, amr.tsv, changes.tsv, id_changes.tsv, decisions.yaml. Your original files are not changed. Upload the copies in HOME's Data Import, or start a recipe from them in BLUEPRINT." |
+
+Jargon kept out: "group", "kind" and "level" appear only as "these values", "only capitals differ", "possibly the same sample"; NFC and NFD are shown as "one letter" and "A plus a separate ring". The built decision choices per kind (the buttons of the table above) are `CHOICES` in `assistant.py:79-89`; TL-W reads the words, not the choices.
+
+## 5. Reading files: formats, encoding and names (DECIDED D-1162, D-1164, D-1189; names: D-1279, D-1283, D-1285, D-1286)
+
+The rules of the formats, the one detector `utils.text_encoding`, the strict decode, Mac Roman, the symbols through each conversion and the cell rule for Excel are in `data_matching.md` section 6; they are not written again here. This section holds what `reading` does with them (file and line) and the rules on names.
+
+- **Text files.** `.tsv`, `.txt` and `.csv` are read with a separator the user names: tab, comma or semicolon (`libs/test_lab/src/test_lab/reading.py:60`, `SEPARATORS`). A CSV file is therefore read, with a comma or a semicolon; the output is always tab-separated. A quote opens a quoted cell as HOME's reader reads it (`reading.py:308`, `csv.reader(..., quotechar='"')`). HOME itself reads a file by the format of its table and refuses another format with a plain line (`app/shared/file_check.py:66`, `_format_refusal`).
+- **Excel.** `.xlsx` and `.xlsm` are read by `read_workbook` (`reading.py:556`): one sheet chosen for each table, an empty sheet said and stopping nothing (the earlier reformatter stopped the whole workbook on one empty sheet: finding F7, which also wrote `1` as `1.0`, `001` as `1` and an 18-digit number wrongly; that conversion is a bug and is replaced). `.xls` is read per sheet with fastexcel (`libs/test_lab/pyproject.toml:14`) and converted, not refused (DECIDED D-1189 (d)); an `.xls` cannot give the display format of a cell, so each column of whole numbers that the recipe or the user marks as an id column is an item to answer before the copy is written ("write as stored" or "save it as .xlsx and add it again", D-1195; built as the item `XlsWholeNumbers` of `reading.py`, choice at `assistant.py:87`). An `.xls` that cannot be opened is refused with its reason. Parquet is not an input of the conversion (HOME reads Parquet as it is, D-0602).
+- **The encoding.** The user names it for each text file; the proposal comes from `utils.text_encoding`, the detector HOME uses (built, TL3), and is never applied without the user's naming (DECIDED D-1164). Every output is UTF-8.
+- **Line numbers.** Each row keeps the line of the file where it starts (a quoted line break makes a row span two lines); for Excel the line is the sheet row. These numbers are the ones every message, `changes.tsv` and `id_changes.tsv` use.
+- **Names (DECIDED D-1279 as refined by D-1286; D-1283, D-1285).** Letters such as `æ`, `ø`, `å` are allowed everywhere (D-1279). For an id (recipe, table, plot and group id, which become file and folder names) the allowed characters are the portable set: Latin letters with accents (æ, ø, å, ä, ö, ü, é and the like), digits, `_` and `-` (D-1286); ids that differ only by capitals count as the same id; Windows reserved names and the characters forbidden on any system are refused; ids are compared after NFC and kept as written; the length of a name is checked against the Windows limit and the Linux limit of 255 bytes. Visible names, titles and data stay free for any language. Inside the app there is one encoding, UTF-8, in every file read and written; TEST_LAB is the only place that converts other encodings; HOME refuses a file that is not UTF-8 and points to TEST_LAB (D-1283, D-1190); the names the app makes use one Unicode form, NFC (D-1283); exported tables carry no byte-order mark (D-1285). For TEST_LAB this means: the file names it writes (`<book>_<sheet>.tsv`, for example a sheet `prøver`) are made in NFC and their length is checked with the path budget (`utils.path_length`, D-1165); whether a sheet name outside the portable set is kept in the file name is not named by D-1286 (it names ids): PROVISIONAL reading, it is kept, since it is a visible name. Not built: the writer makes the name from the name read plus `.tsv` (`assistant.py:991`, `:1038`) with no NFC step and no length check; the work is the task NORDIC-NAMES-END-TO-END (D-1279, D-1283 to D-1286).
+
+## 6. The set check and the cleaning assistant (DECIDED D-1160, D-1161, D-1175 to D-1181, D-1186, D-1187, D-1189, D-1192, D-1193)
+
+What is automatic, the kinds of look-alikes, the characters inside a value, the similar spellings and the id column are in `data_matching.md` sections 2, 3, 4 and 5. This section holds how the tool behaves.
+
+### 6.1 Items and groups
+
+A **group** is two or more distinct values that become equal when a named kind of difference is ignored; a **finding of one** is a single value with a problem (a value in the other Unicode form, Excel damage, a line break in a cell). Both are items. Groups never merge anything by themselves. Which values are compared: the id columns of all files form one set (a group may span the metadata and a data table, each member with its files and lines); every other column is grouped within its own column of its own file, so a choice for `NO` in `country` never reaches `NO` in another column.
+
+- **Suggestions** (D-1160: accepted by a click): the cleaned forms of the members, ordered: the form found in the metadata when a metadata file is named, then the most frequent, then by sort order. Never a value holding an invisible character. Nothing is preselected; "Keep separate" and "Type a value" are always offered.
+- **Bulk (PROVISIONAL):** "Apply to every item of this kind", shown with the list it covers and recorded as one decision that names the items. Not offered for similar spellings.
+- **Order of the items:** strong, medium, weak, then findings of one, then per-column items, then similar spellings.
+- **Re-check after decisions:** the copy that would be written is checked again before Write: a repeat created by the trim, by a fix of the inside-value kinds or by a "use" decision (`S1` and `S1␠` become `S1` twice) becomes a new item.
+
+### 6.2 Decisions
+
+| Decision | Effect on the copy |
+|---|---|
+| Use `<value>` for all | every member, in every file and line where it occurs in an id column (or in its own column for a field group), becomes `<value>` |
+| Keep separate / Not the same | nothing changes; the item is decided |
+| Type a value (per member) | that member becomes the typed value |
+| Use the one-letter form / a space for the line break | the member becomes its cleaned form |
+| Accept the ticked fixes | every cell holding a ticked kind changes; an unticked kind is recorded as "kept as written" |
+| Keep line N only (repeated metadata id) | the other rows of that id are removed (each in the change table as a removed row) |
+| Per column: decimal comma, shown or stored, text decoded twice, `.xls` whole numbers | every concerned cell of that column changes, or none |
+| Leave as written | nothing changes; decided |
+
+Each decision is an entry of the decision log: what was decided, the exact member values (escaped), the files and lines, the time. An Undo adds an entry "reverted" and reopens the item. The copy depends only on the final decisions, the inputs and the versions of the rules.
+
+### 6.3 When the copy is written (DECIDED D-1179, D-1189 (e))
+
+Only when every item is decided, items of fields included. "Keep separate", "Not the same" and "Leave as written" count as decisions. Until then Write says what is open.
+
+### 6.4 What is written (DECIDED D-1179 for the id change table and the record; the form PROVISIONAL)
+
+One folder, downloaded as one zip.
+
+| File | Content |
+|---|---|
+| `<name>.tsv` for each input table (a sheet: `<book>_<sheet>.tsv`) | the corrected copy: UTF-8, LF, no byte-order mark, tab-separated, a quote only around a cell holding a tab, a quote or a line break |
+| `changes.tsv` | every changed cell and every removed row: file, line in the file, line in the copy, column, before, after, both with invisibles spelled, the rule, automatic or the user's, the decision number (columns: `change_tables.py:20`, `CHANGE_COLUMNS`) |
+| `id_changes.tsv` | one row for each changed id and file: file, column, `id_before`, `id_after`, both spelled, lines; a join on `id_after` gives back `id_before` (D-1179; columns: `change_tables.py:21`, `ID_CHANGE_COLUMNS`) |
+| `decisions.yaml` | the decision record: first line `# NOT a data analysis recipe. Decisions of the TEST_LAB set check; read by TEST_LAB only.`; the tool version, the version of the rules of `value_variants`, the Unicode version; each input (name, SHA-256, encoding named, separator or sheet, id column, role); the automatic counts; the kinds accepted and unticked; the decision log |
+| `report.txt` | the report as the screen showed it |
+| `<recipe id>.data.yaml` | only when the user asks (D-1189 (f)), section 13 |
+
+The change table and the copy come from one pass; the id change table is derived from `changes.tsv`. Built: `assistant.py:979` (`write`), the file names `RECORD_FILES` at `assistant.py:72`. A test applies `changes.tsv` to the decoded originals with an independent applier (`libs/test_lab/tests/independent_applier.py`) and must obtain the copy byte for byte.
+
+### 6.5 Revert and replay (DECIDED D-1180, D-1220)
+
+- Before writing, every decision has Undo; the fixes of the inside-value kinds too, for each kind (`assistant.py:650`, `undo`).
+- After writing, the user starts again with the same files and the record, changes one decision and writes a new copy; the new record names the copy it replaces (its SHA-256).
+- Reuse is asked, never automatic: each input is matched by SHA-256; for a file that is the same its decisions apply; for a changed file a decision applies only when every value it names is still there and the group has no new member; the others are asked again, showing the earlier choice (built: `assistant.py:1151`, `reuse_plan`; `:1209`, `reuse`).
+- One run is expected: the open count is always visible; "Save my choices so far" downloads the record without a copy, so an interrupted run can continue later.
+- The same files, the same choices and the same bytes also hold with the files in another order. A change of the version of the rules or of the Unicode version is recorded and said.
+
+### 6.6 Headers, decimal commas, repeats, Excel (DECIDED D-1189 (a))
+
+- **Headers.** HOME matches headers exactly. Every header the trim or an inside-value fix would change is shown at the trim step, header by header, with "keep as in the file"; two headers equal after the trim are an item (type a new name). When a recipe is chosen and its `original_name` holds the untrimmed header, the conflict is an item. A header is never changed in case or spelling.
+- **A decimal-comma conversion changes values:** an item for each column, never automatic. When it is offered (the rule `digits,digits`; `1.024` is listed and never converted) is in `data_matching.md` section 3.5.
+- **Repeats in data tables** are information (a long table has several rows for an id); identical whole rows are listed with their lines (design 5.7). In the metadata they are items, since HOME refuses them (D-0775).
+
+### 6.7 Similar spellings (DECIDED D-1187: kept; D-1193: always listed; the form PROVISIONAL)
+
+How the tool behaves: each pair shows its ratio as "a guess", is always listed with the other items and must be answered ("use" or "not the same") before the copies are written. It is never preselected, never in bulk and never applied without a click. A pair decided "not the same" is recorded and not offered again in a replay with the same files. If it works well, a move to "only on request" is possible later (D-1193). What is compared, the measure and the threshold 0.75 (`cleaning.py:88`, `SIMILAR_THRESHOLD`) are in `data_matching.md` section 3.4. D-1287 adds the similar-spelling kind (only for an id with no match in another table) to the shared function `utils.value_variants`, so that HOME and TEST_LAB find the same pairs; not built, today the measure is in `cleaning.py`.
+
+### 6.8 The scope of one run (ADR-084 section 5, kept; DECIDED D-1147, D-1160, D-1163, D-1181)
+
+TEST_LAB names one id column for each file (nothing is assumed, D-1181). Out of its scope, and BLUEPRINT's: composite join keys (`on: [col1, col2]`), the design of a join between the files (its kind: inner, left or outer) and the wrangling after a join (the Join Designer, ADR-082 Q5; D-1163: one scaffolder, with its join-key question, in BLUEPRINT). The set check compares all the files at once on their one id column each; the earlier rule "n-way matching runs pairwise in TEST_LAB and is combined in BLUEPRINT" is replaced by it (D-1147, D-1160). A file with two id columns (the pair table) is deferred (D-0702, D-1063; D-1169: an isolate table so that the pair table joins on `isolate1` and `isolate2`). Support for a composite key in the set check or on the screen is not added here: it goes in as an enhancement request. The same statement is in `data_matching.md` section 8, row "Scope of one run".
+
+## 7. "Usable in HOME": HOME's own checks, no second rule (DECIDED D-1162)
+
+The check of one file as the data of a table is HOME's own, shared (`data_matching.md` section 7; `app/shared/file_check.py:132`). In TEST_LAB it runs as the optional step 5:
+
+- **Which recipe:** one of the recipes this app offers (handed to `app/testlab` by `server.py` in `TestLabSettings`; each passed HOME's gate at start). TEST_LAB reads it with `utils.recipe_loader` and never touches HOME's sessions or folders. A recipe being written is checked in BLUEPRINT, not here (PROVISIONAL).
+- **Which file for which table:** the user assigns each copy to one or more tables, never by name (nothing is assigned silently); the tables whose `original_name` headers all appear in a file are offered first, as information.
+- **What runs:** `check_file` for each file and each table it is assigned to; over the set, the id report HOME will give, with the look-alike lines (HOME's warning, TL2, not built); HOME's words for each table ("HOME reads meta.tsv for metadata_schema: yes, 155 rows", or HOME's own refusal).
+- **Not checked, and said on screen:** the rules that depend on a HOME session (a metadata update must keep the session's ids, D-0985; an identical metadata upload, D-1020).
+- **HOME's warning and TEST_LAB (DECIDED D-1287; replaces in part D-1178, which warned only on capitals and invisible look-alikes).** HOME warns about every kind of look-alike or ambiguous id that the shared check finds and sends the user to TEST_LAB for the fix, so that the treatment is correct; HOME never changes an id (D-0996). The check is one function, `utils.value_variants` in `libs/utils`, used by HOME and by TEST_LAB, so that both find the same things. HOME shows one line for each kind (D-1205), grouped by strength: sure (invisible characters, a letter stored two ways, only capitals differ); likely (different dashes, different separators); possible, check (a separator missing, leading zeros, a prefix or a suffix); similar spelling, only for an id with no match in another table; a value that Excel turned into a date (possible, check). Each line ends with a pointer to TEST_LAB, shown only where the deployment offers TEST_LAB (D-1190; otherwise "Correct them at the source"; `data_matching.md` section 2.1). The similar-spelling kind and the Excel-date check are added to the shared function. The kinds and their rules: `data_matching.md` sections 2 and 3; the warning on HOME's screen: `spaces/HOME.md` (the id warning). Not built (TL2): `HOME_KINDS` holds the two strong kinds only (`libs/utils/src/utils/value_variants.py:58`); the module has no similar-spelling or Excel-date kind (its header, line 5, says similar spellings are TEST_LAB's own); `id_completion.py` does not use it. `data_matching.md` (the HOME_KINDS paragraph, section 2.1) and `spaces/HOME.md` (the id warning) now follow D-1287 and carry the same Built-differs lines; the task is ID-LOOKALIKE-WARN-1 (`.claude/tasks/tasks.md:139`).
+- **One rule by construction:** HOME's check calls the shared function; a differential test runs both routes on the same fixtures and requires the same verdict and words. HOME still checks again at upload (D-1162).
+- The check runs on the copies as they would be written (before Write, so a problem can still be decided), and on request on the original files.
+
+## 8. Dummy data (DECIDED D-1159, D-1162, D-1181, D-1187 for the points that name them; the rest is the design's, PROVISIONAL; not built, slice TL7)
+
+- **From what (three entries, one generator):** (a) a recipe of this app: its tables, `input_fields` (headers from `original_name`, declared types, Enum categories, date `format`), `is_entity_id`, the metadata table, `null_values`; (b) the user's files: their columns, with types suggested by `utils.field_suggest` and confirmed by the user; (c) a header line (column names only). A recipe still being written in BLUEPRINT is not offered (PROVISIONAL).
+- **No column role from a name (D-1181; D-1187 keeps the function; the form PROVISIONAL).** The old code makes a name in `_PK_EXACT` (`id`, `pk`, `key`, `accession`, `barcode`, `sample`) or ending in `_id`, `_pk`, `_key`, `_code`, `_num`, `_no`, or starting with `id_`, the key (`aqua_synthesizer.py:18-29`: `_PK_SUFFIXES`, `_PK_EXACT`, `_is_pk_name`) and every other column `value_A`/`value_B`/`value_C`. In the new form every column of a header line starts as text with invented values; the user picks the id column (or "no id column") and may set the type of any column. The screen may show, as information only, "names that often hold ids", never preselected.
+- **The user chooses:** the number of ids (for example 50 or 100, D-1159); the pool they are picked from (the same subset in every file, D-1159; that the pool equals the number or is larger, with a random pick, is the design's reading, PROVISIONAL); the rows for each id of each data table (a range); the rows of a table without ids; the form of the ids (a prefix and digits; always text, D-0225); the seed (PROVISIONAL, the design's rule for reproducibility in the spirit of ADR-090; no ledger line names a seed): asked, a random proposal shown, saved in `dummy_data.yaml`; the values: invented from the declared type (the default), or taken from the user's file only by an explicit option with the words "These values come from your file. Do not use this option to make data for an AI or for anyone who must not see your data."
+- **Deliberate errors** (off by default; ids differ between files only when asked, D-1159; the list of kinds is the design's, PROVISIONAL), each chosen per file and column with a count: capitals variant of an id, separator variant, end space, zero-width space, the other Unicode form, leading zeros lost, an id missing from one file, an id only in one file, a repeated id in the metadata, a short row, a decimal comma, `2023.0` in a whole-number column, a name turned into a date, a missing-value word variant, the file in Windows-1252 or UTF-16, Windows line ends, a byte-order mark.
+- **Written:** `data/<table>.tsv` (UTF-8, LF, the recipe's headers, or the encoding of an encoding error); `<recipe id>.data.yaml` with paths `data/<table>.tsv`, always for dummy data (D-1189 (f); paths from the recipe's folder, D-1148, D-1156); `dummy_data.yaml`, the record (seed, choices, recipe SHA-256, tool version; first line `# NOT a data analysis recipe. ...`); `errors.tsv`, the answer key (file, line, column, kind, value written) when errors were asked. The random numbers come from a generator made from the seed (`random.Random(seed)`, PROVISIONAL), never the global state. Given back, `dummy_data.yaml` makes the same data again: this replaces the named scenarios kept in `libs/test_lab/scenarios/` (section 12.2).
+- **Checked by HOME's own functions:** with no error the same seed gives the same bytes and HOME's id report says the files hold the same ids; with one planted capitals error it says they differ and names the id. TL7's tests add that every planted id error is found by TEST_LAB's own set check.
+- **What the old tool did and the new one does not (reasons of the review of 2026-11-18, replaced by this design):** it resampled the ids so the files did not share them; set the seed of the whole process (`aqua_synthesizer.py:86-87`); did not list the planted errors; guessed types from 100 rows; read a comma file as tab; and ignored the duplicate-id option without a recognised key.
+
+## 9. Anonymise (DECIDED D-1175, D-1187: kept; bug fixes D-1147; D-1194, D-1202, D-1212; built as a library, slice TL8)
+
+- It runs on the prepared copies of a set, with one mapping for all files, so joins keep working after anonymising. Several files: the mapping keeps the personal columns of every file, joined on the id; the user chooses which columns are anonymised in which file; the originals are never changed and the anonymised files are saved separately (D-1202; built: `anonymiser.py:251`, `anonymise_batch`). Two files with different personal values for one id are refused before anything is written, naming the id, the column, the values and the files (D-1212; built: `PersonalValueConflict`, `anonymiser.py:93`). Later the user picks the value for each id on the TEST_LAB screen (D-1212; task TL-ANON-CONFLICT-PICK, waits for the screen).
+- The screen and the files say **pseudonymisation**, never "anonymous": "The codes replace the ids; whoever has the mapping file can put the real ids back. The other columns are not changed: dates, places or rare values can still identify a sample." (built: `PSEUDONYMISATION_WORDS`, `anonymiser.py:64`).
+- Codes are given in the sorted order of the distinct ids, so the order of the rows does not change them (built: `anonymiser.py:486`). A missing id is refused with its file and line (`MissingId`, `anonymiser.py:77`). `S1` and `S1␠` get one code, since the copies are trimmed (D-1176).
+- **Hash mode, safe form (DECIDED D-1194):** the code is a keyed hash (HMAC-SHA-256) of the id with a secret made at random for the run (`secrets.token_hex`) and written only in the mapping file; the same codes come again only when the user gives that mapping file back. Codes use 12 hex characters and two ids with the same code stop the run with both named (built: `anonymiser.py:115-117`, `_HASH_LEN` at `:70`, `CodeCollision` at `:85`).
+- **Custom format:** a format holding `{original}` is refused ("This format writes the real id into the code", built: `check_custom_format`, `anonymiser.py:121`); `{i}` stays.
+- The mapping file is a separate download with the words "This file links the codes back to the real ids. Keep it apart from the data you share." Anonymisation is done before the data enters the app (D-0632); the access control of the earlier design (`mapping_access_level`) is not built and not decided (section 18).
+- **Putting the real ids back (DECIDED D-1187 keeps the function; the form PROVISIONAL; built as `restore_ids`, `anonymiser.py:343`):** a file tool: the user gives anonymised files and the mapping file; TEST_LAB writes copies with the real ids, a change table and an id change table; a code not in the mapping is an item. It writes no recipe step: the old `build_deanon_steps` wrote a step with the retired action name `join`, and recipe text is written by one writer only (D-1135) in BLUEPRINT.
+- **Written beside the anonymised files (built):** the personal columns the user names are removed from the anonymised files and kept, joined on the id, in the mapping file; `anonymisation_config.yaml` is an audit record of the run (date, id column, personal columns, pattern, files, the mapping file name, the words of pseudonymisation) that is NOT a recipe and holds no secret (`anonymiser.py:590`, `_write_config`). Running the set check first, so that the ids match across the files, is recommended: the same original id gets the same code in every file only when it is written the same way.
+
+## 10. Stack batches: combine the results of several batch runs (DECIDED D-1211, D-1213 to D-1221, D-1223, D-1224, D-1227 to D-1248, D-1253, D-1254)
 
 Moved here from section 17 of the study `.claude/design/studies/testlab_2026-12/round4/design.md` on 2026-12-12 (D-1255: a settled design lives in the live design files). Order E (D-1254) replaces the earlier order (clean each batch, then stack). D-1254 replaces D-1247 in part (cleaning before stacking) and D-1216 in part. Tags: DECIDED (D-number); PROPOSAL = the coordinator's proposal on a point no decision covers, read by Eve in slice TB-W; nothing is built on a PROPOSAL as if decided.
 
@@ -925,163 +405,305 @@ The entry "Stack batches" of the top bar comes after "Prepare and check files" (
 
 How many repeated ids a real run has, whether the screen is easy to use (TB-W, after TB3), and the real output types of the pipeline (same names in every batch is assumed from D-1230). The order E numbers come from one synthetic data set and a simulated user.
 
----
+## 11. Recipe ids: two recipes with one id (DECIDED D-0914, D-0923, D-1142, D-1187; not built in TEST_LAB, slice TL12)
 
-## Non-Goals
+The file name without `.yaml` is the recipe id (ADR-092) and stored tables, sessions and keys are named by it, so two recipes of one id would mix them. Today the check is the script `assets/scripts/check_recipe_ids.py` (lines 32-60 hold the logic). D-0923 says the same check is run later from TEST_LAB and at BLUEPRINT's save (D-1142). Design: the logic moves to `utils.recipe_ids` (the recipe files of a folder, the id of a file, the duplicate check); the script keeps its command line and calls it; TEST_LAB's entry "Recipe ids" runs it over the recipes this app offers plus recipe files the user adds and says "two recipes with the id X: <file>, <file>". A test requires the same verdict from the script and from the entry. The form of the entry is PROVISIONAL (D-1187 leaves it to the design).
 
-- TEST_LAB does not run the main analysis — that is HOME.
-- TEST_LAB does not build or edit data analysis recipes beyond generating a boilerplate scaffold — that is BLUEPRINT.
-- TEST_LAB does not curate or share id transformations — that is GALLERY.
-- TEST_LAB does not permanently store anonymised data on behalf of the user — it produces files the user downloads. Session state (in-progress reconciliation, unsaved config) is held in memory for the duration of the browser session only. If the user closes the tab, work is lost. Named test scenarios are the exception — these are saved as YAML files and persist across sessions.
+## 12. What is retired, and what replaces it (DECIDED D-1175, D-1187, D-1163; tombstones per `rules_legacy_management.md`)
 
----
+D-1175 retires three pieces of duplicate code; D-1187 keeps every function, each replaced inside TEST_LAB by a named successor, and the old modules are removed after the successors' tests pass. Nothing is dropped. The successor table of the functions of `libs/id_reconciliation` (exact match, patterns, the overlap summary, many-to-many, the match table, fuzzy matching, the library as a whole) is in `data_matching.md` section 8.
 
-## Key Design Constraints
+### 12.1 Retired by D-1175
 
-- **Stateless tools**: each TEST_LAB utility runs to completion and returns a file (or several files), or displays a result in the UI (e.g. ID reconciliation match table before the user downloads the id transformation). No persistent session state between tool invocations, except named test scenarios (saved as YAML files) and id transformation (saved as YAML files). New tools can be added later by adding a new panel to the left sidebar accordion — the architecture is open for extension.
+| Piece | Code | Successor | Condition |
+|---|---|---|---|
+| the command line of the dummy-data tool | `aqua_synthesizer.py` `main` (`:365`) and its helpers (used only by `main`) | `test_lab.dummy`, callable from a script | TL7 green |
+| the Excel extractor | `extractor.py` (74 lines) and `tests/test_extractor.py`; no caller in `app/` | `test_lab.reading` (Excel) | TL4 green (built) |
+| the step that changes all ids of a column at once | `generate_transformation`, `apply_recode_step`, `recipe_steps` (`recipe_steps.py:100`), `IdTransformation`; `app/tests/test_id_cleaning_steps_reach_a_recipe.py`, which asserts the behaviour D-1175 retires | ids corrected in the copy; what changed is `id_changes.tsv`, why is `decisions.yaml` | TL5b green (built) |
 
-- **No data leaves the server**: anonymisation and synthetic generation happen server-side; the user downloads the result. Raw data is never sent to an external service.
-- **Pattern helper shared with BLUEPRINT**: the ID/column pattern matching logic should be the same component. Design for reuse from the start.
-- **Positive inclusion** (ADR-071): TEST_LAB panel is only mounted when `test_lab_enabled` is true in app features config.
-- **Audit trail**: file-generation operations should log what was produced (filename, schema, row count, generation parameters) to the session audit log.
+### 12.2 Replaced inside TEST_LAB (DECIDED D-1187), the parts that are not matching
 
----
+| Function today | Code | Successor | Old code removed when |
+|---|---|---|---|
+| Excel and CSV to TSV, a folder at once | `DataReformatter.convert_xlsx`, `convert_csv`, `convert_folder` (`reformatter.py:43, 88, 123`) and `tests/test_reformatter.py` | `test_lab.reading` and the one writer; several files added at once in step 1; `.xls` added (D-1189 (d)); the silent value changes of the old conversion are gone | TL10 (successor built, TL4, TL5b) |
+| dummy data from a file or a configuration, with errors | the AquaSynthesizer class (`aqua_synthesizer.py:50-305`) and `tests/test_synthesizer.py` | `test_lab.dummy` (section 8) | TL7 green |
+| named scenarios kept in a folder | `save_config`, `load_config`, `list_scenarios` (`aqua_synthesizer.py:107-134`); `libs/test_lab/scenarios/` | `dummy_data.yaml`, a file the user holds and gives back (ADR-084 section 1: a named file the user saves) | TL7 green |
+| the table named after Shiny's upload number and other hidden choices of the old screen | the five panels of `app/handlers/test_lab_handlers.py` | `app/testlab/` | TL9 in place |
 
-## Code Modules
+### 12.3 Kept in a safe form (DECIDED D-1187; each form PROVISIONAL unless a decision names it)
 
-| Code module | Role |
+| Function | Code today | Successor and safe form | Removed when |
+|---|---|---|---|
+| fuzzy matching | `fuzzy_match_batch`, `rapidfuzz` | similar spellings (section 6.7; D-1193) | TL10 |
+| dummy columns from a list of names | `_infer_from_names` (`aqua_synthesizer.py:176`), `_is_pk_name` (`:27`) with `_PK_SUFFIXES` and `_PK_EXACT` (`:18-29`) | entry (c) of section 8: no role from a name; the user picks the id column | TL7 green |
+| the anonymiser's hash mode | the unkeyed `_make_hash_id` | keyed hash, secret in the mapping file, pseudonymisation (section 9; D-1194; built) | done |
+| the de-anonymising step | `build_deanon_steps`, removed in TL8 (commit 005ce2ce; `libs/test_lab/tests/test_anonymiser.py:550` asserts it is gone) | the file tool "Put the real ids back" (section 9; built as `restore_ids`) | done |
+| the recipe-id check from TEST_LAB | the script only | `utils.recipe_ids` and the entry "Recipe ids" (section 11) | nothing removed; TL12 |
+| the library as a whole | `libs/id_reconciliation` (its tests 709 lines) | empty once the tables above are done; removed with them; ADR-084 section 2 is superseded | TL10 |
+
+### 12.4 Moved to BLUEPRINT (DECIDED D-1163), and the old screen
+
+| Retired | Replaced by | Condition |
+|---|---|---|
+| `scaffolder.py`, `bootstrapper.py`, `app/modules/test_lab_studio.py` `scaffold_from_uploads`, `assets/scripts/create_data_analysis_recipe.py`, `assets/scripts/SF_create_data_analysis_recipe.py`, their tests | BLUEPRINT "New recipe from data files" (BP-S12d, section 13) | the consumer tests `test_writers_emit_format_one.py`, `test_scripts_need_the_app_path.py`, `test_names_pass.py` name the scripts: adapted in the same slice |
+| `app/handlers/test_lab_handlers.py` (1,008 lines), `app/modules/test_lab_studio.py` (131 lines) | `app/testlab/` | TL9 in place |
+| the unused panel type `test_lab` of the sidebar registry (`app/modules/sidebar_registry.py:99-102`; no shipped sidebar file names it) | removed with the old screen | TL10 |
+| HOME's texts about TEST_LAB: the empty-state hint, the Info text, the right-panel descriptions of the five old tools (`home_theater.py`, around the lines 1365, 2790 and 3096-3161 of the design's date) | the hint points to BLUEPRINT for a recipe from files; the panel texts come from `app/testlab/words.py` (not built) | TL9, TL10; the smoke test `test_test_lab_right_sidebar_shows_the_tool_descriptions` follows the new texts |
+
+Tombstones: one line for each removed module in the module index or `current_limits.md` (what it was, the decision, the replacement). The records slice TL-D rewrites: a new ADR for the TEST_LAB rebuild with ADR-084 sections 2, 5 and 6 marked superseded and sections 1, 3 and 4 kept; `rules_test_lab.md` (task CONSOL-RULES-SPLIT); `developer_workflow.md` sections 5 and 7; `current_limits.md`; the user book pages `docs/workflows/test_lab_sdk.qmd` and `docs/appendix/test_lab_rationale.qmd` ("user book, follows the design", D-1260); the UML of TEST_LAB.
+
+## 13. Hand-over to HOME and to BLUEPRINT (files only: ADR-093, `developer_workflow.md` section 7; D-1134 for BLUEPRINT)
+
+- **To HOME, a scientist:** the corrected copies are uploaded in HOME's Data Import, which checks them again (D-1162). `changes.tsv`, `id_changes.tsv` and `decisions.yaml` stay with the user's records.
+- **To HOME, a developer making a template:** on request, TEST_LAB writes `<recipe id>.data.yaml` beside the copies with paths `data/<file>.tsv` (D-1022, D-1148, D-1156 replaced in part by D-1225: a path may go up, be absolute or start with `~`); on request only for corrected copies, always for dummy data (D-1189 (f)); the user places the folder next to the recipe.
+- **To BLUEPRINT (D-1163):** "New recipe from data files" is BLUEPRINT's: the user gives the corrected TSVs to BLUEPRINT; BLUEPRINT asks the id column of each table and the join key (D-1181, never `sample_id` assumed), proposes the types by the rule below, writes through `recipe_factory` (D-1135), and its build profile accepts a recipe with no plot yet; HOME's gate is met at BLUEPRINT's export (D-1142). BLUEPRINT does not read `decisions.yaml`. This is slice BP-S12d.
+- **Between spaces nothing moves inside the app** (ADR-093, `rules_ui_dashboard.md` section 5): the two spaces meet through files.
+- **The rule of the type suggestion (DECIDED D-1188: text for leading zeros and similar cases, changeable by the recipe maker; the exact rule PROVISIONAL).** The rule is BLUEPRINT's; it is kept here until `spaces/BLUEPRINT.md` holds it. `utils.field_suggest` reads every row of the column as text (no 100-row limit). A value is missing when it is empty after HOME's strip or is a missing-value word of the table; missing values do not vote. Then, in this order: (1) `String` when any value would not be written back the same by a number type: a value matching `^[+-]?0[0-9]` (`001`, `007`, `-01`, `+05`; `0`, `0.5`, `-0.25` do not match), a value starting with `+`, or a run of digits longer than 15 characters; one such value makes the whole column `String` and the screen says why; (2) `Int64` when every value matches `^-?(0|[1-9][0-9]*)$` and fits; (3) `Float64` when every value matches `^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`; (4) `Boolean` when every value is `true` or `false`; `Date` when every value is `YYYY-MM-DD` and a real date; (5) otherwise `String`. No column is marked `is_entity_id` by its name and no join key is assumed (D-1181). The amended proof of BP-S11c: the suggestions equal TEST_LAB's before the move, except these changes.
+
+## 14. Gating (DECIDED D-1158, D-1185; the scoping guide holds the matrix)
+
+- One switch for all TEST_LAB tools: `features.test_lab_enabled` (ADR-071 positive inclusion; validator `app/modules/app_features_validator.py:20`). Off: no Test Lab tab, no TEST_LAB sidebar, `test_lab` and `app.testlab` never imported (test), HOME's messages say "correct them at the source" and carry no TEST_LAB hint (D-1190).
+- On in the release for scientists and developers, off in `web-demo` and in the pipeline deployments (DECIDED D-1185); which file has the flag on or off is the matrix of `app_features_scoping_guide.md` section 7. Built: the release file still has it off (`release/app_features_release.yaml:13`); `developer.yaml:16` and `qa.yaml:30` have it on. Her decision of 2026-11-12 on the sets is D-1288 (DECIDED): `pipeline-exploration-advanced` has the Audit mode and no Test Lab; `developer` has everything; `demo-vetinst` becomes `web-demo-vetinst`, a variant of `web-demo` with some CSS changes; `standalone`, `qa` and the other sets are test sets that the agents own, can remove and can make again (consistent with D-1185 and D-1158; refines D-0303). D-1288 does not say that the flag is off in the test sets. As built, the flag is off in `standalone.yaml:18` and `demo-vetinst.yaml:16`, and on in `qa.yaml:30` (the matrix of `app_features_scoping_guide.md` section 7 is the reference). CONFIG-REVIEW-1 reviews every set, and whether the rename of `pipeline-exploration-simple` that the same message asks for stands.
+- The name, the banner and the nav pill: section 3.5 (ADR-056, ADR-052-6).
+- Code never checks an app features name; it asks `bootloader.is_enabled("test_lab_enabled")` (`rules_app_features_flags.md`).
+- No Claude helper key in TEST_LAB (D-1189 (g)).
+
+## 15. Tests that can fail (each one: break the code once and see it fail)
+
+**Real-data fixtures** (built by the tests from text, as the prototypes did; no file of `USER_DIRECTORY`): ids `001` to `150` (numeric-looking, more than 100 rows, a text value after row 100); `æ ø å Æ Ø Å` in ids and values in UTF-8, Windows-1252 and Latin-1, `Å` in both Unicode forms; a UTF-16 file with and without byte-order mark; CRLF and CR-only line ends; a UTF-8 byte-order mark; each kind inside a value (`data_matching.md` section 3.2) inside and at the end of an id; `S1` and `S1␠` in the metadata; `S-009`/`S009`, `S1-2`/`S12`, `S01`/`S001`/`S1`, `S011`/`S001`; `2-Sep`, `1.23457E+11`, `0,5`, `1.024`, `2023.0`; an Excel workbook with an empty sheet, an id stored 1 shown `001`, a date, an 18-digit number, a sheet name with `ø`. **The `.xls` fixture** cannot be made by the libraries in the venv (no `.xls` writer: `xlrd` and `xlwt` absent); it is a small committed binary of invented values made once with LibreOffice from an `.xlsx` the test file also builds (the recipe of `tmpAI/testlab_rev3/make_xlsx.py`), with a line in the test that says how (PROVISIONAL).
+
+| Test | What it checks | Fails when |
+|---|---|---|
+| trim equals HOME's strip | for every code point, TEST_LAB's trim and `declared.py`'s strip give the same text | a Python strip is used, or Polars changes its set |
+| no silent change, by an independent applier | a second applier, written in the test file from the format of `changes.tsv` only (it does not import `test_lab.cleaning`), applies each row to the strictly decoded original and writes UTF-8 with LF; its result equals TEST_LAB's copy byte for byte; HOME's `ingest_file` of the copy gives the same cells | a change is made outside the one pass, not logged, or logged with a wrong line or column |
+| inside values, ticked | each kind inside a value (`data_matching.md` section 3.2) is listed with its count and ticked; "Accept" changes exactly the cells of ticked kinds; an unticked kind leaves its cells byte-equal and is recorded "kept as written"; nothing inside a value changes before the click; every change has a `changes.tsv` row naming the kind | a value changes silently, an untick is ignored, or a change is not recorded |
+| U+200C/U+200D not ticked in their scripts | a value with letters of a joining script keeps U+200C unticked | the safe default is lost |
+| replay | the same inputs and decisions give the same bytes of every output, whatever the order of the files | an order or a time leaks into the copy |
+| no copy while open | Write is refused while one item (field items included) is open; allowed when the rest are "keep separate" | D-1179, D-1189 (e) broken |
+| never merges | `variant_groups` returns groups only; no value changes; the same groups for the input reversed | a level merges or depends on order |
+| weak never strong | `S1-2`/`S12` and `S01`/`S001` appear only in weak groups | a key is too loose |
+| NFKC never | `²` and full-width digits are not grouped with `2` | NFKC used |
+| suggestions are clean | no suggested value holds a format character or a non-NFC form | the metadata's raw form is suggested |
+| similar spellings are suggestions | `S011`/`S001` is offered with the risk sentence, not preselected, absent from every bulk action; nothing changes without "Use"; an id present in every file is never offered; "Not the same" is not offered again on replay | a fuzzy pair is applied or preselected |
+| field choice stays in its column | a "use" on `country` changes no other column | the scope leaks |
+| repeat created by the trim | `S1`/`S1␠` in the metadata becomes an item with lines 153, 154 of the original | the re-check is skipped, or copy lines are shown |
+| line numbers | a quoted line break and a dropped empty line keep the original numbers in `changes.tsv` and every message | row numbers are used |
+| numeric-looking ids | `001` to `150` stay text in the copy; HOME's read of the copy gives `001` | a type is inferred anywhere |
+| encodings | Windows-1252 and Latin-1 `æøå` convert; UTF-16 with and without BOM convert; a wrong name is refused with line and byte; Latin-1 named on a file with bytes 93/94 gives the warning | a substitute character is written, or the decode is lenient |
+| HOME reads every copy | `ingest_file` of each copy as String columns gives exactly TEST_LAB's cells | the writer and HOME's reader disagree |
+| Excel `.xlsx` | the empty sheet does not stop the others; `001` shown/stored is an item; the 18-digit number is an item; `2023` is written `2023`; a date is `YYYY-MM-DD` and in the change table | today's `reformatter.py` behaviour |
+| Excel `.xls` | the fixture converts: sheet `prøver`, `Tromsø`, `Ålesund`, `Bodø` intact; the empty sheet `tom` is said and stops nothing; dates `YYYY-MM-DD`; each id or marked whole-number column is an item (D-1195); an unreadable `.xls` is refused with its reason | `.xls` refused, letters damaged, or the lost display format not said |
+| reuse | a record on unchanged files applies all decisions after "Reuse"; on a changed file only decisions whose values all remain; nothing applies before "Reuse" | reuse is silent, or applies to new values |
+| revert | Undo reopens the item (and a kind inside a value); the copy after Undo and a new decision equals a fresh run with that decision | the log and the state disagree |
+| HOME warning | a fixture with `S010`/`s010` and `S1`/`S1<U+200B>` gives the look-alike lines (after D-1287, one line for each kind the shared check finds, each with the pointer to TEST_LAB); HOME's frame hashes are equal with and without; the shipped recipes give no new line and an unchanged id log | the warning touches data, or is missing |
+| HOME words for not-UTF-8 | the merged tests kept (`test_ingest_file.py`, `test_data_import_check.py`); after TL3 a Windows-1252 file names its byte AND its line; with TEST_LAB on, Data Import adds "Test Lab converts it to UTF-8"; with it off, the words are as built | the order of the checks is wrong, the line is missing, or the hint appears without TEST_LAB |
+| detector agreement | on every encoding fixture, the verdict of `utils.text_encoding` equals what HOME's ingestion does (`ingest_file`, `validate_read`), and TEST_LAB's proposal names the same encoding; a grep test finds `_utf16_guess` and byte-order-mark byte strings only in `utils/text_encoding.py` | a second detector appears, or ingestion stops calling the moved one |
+| Latin-1 or Windows-1252: the preview | a file with bytes 80 to 9F named Latin-1: the preview shows that line in both readings and the warning; a file without such bytes: no warning | the only guard between the two names is missing |
+| headers | `country<U+200B>` and a byte-order mark at the start of the second header are shown spelled at the trim step; after the decision HOME's read of the copy finds `country`; `country` and `country␠` are an item and no copy holds two equal headers | a header is changed silently, or a repeated header is written |
+| a CR inside a quoted cell | `"Nor<CR>way"`: one cell, not a new row; an item (suggestion: a space); later lines unchanged | a CR inside quotes is taken as a line end |
+| UTF-16 with a quoted line break | converts to one row; later rows keep the original lines | lines are counted on bytes |
+| one Data Import rule | `data_import_check` uses `app.shared.file_check.check_file` (identity); same verdict and words on the fixtures by both routes | a copy of the rule appears |
+| dummy data | same seed, same bytes (PROVISIONAL, section 8); given back, `dummy_data.yaml` makes the same bytes again (the round trip that `rules_test_lab.md` section 9 required of the named scenarios, which it replaces); no error: HOME's `build_report` says the ids are equal; each planted id error is found by the set check; `errors.tsv` lists exactly what was planted | resampling, a global seed, or a silent error option |
+| dummy from a header line | from `isolate_id, country, year` nothing is marked as the id column until the user picks one; every column starts as text | a role is guessed from a name (D-1181) |
+| anonymise | missing id refused with line; codes independent of row order; one mapping over files; a hash code cannot be recomputed without the mapping file and is equal with it; a code clash stops the run; a custom format with `{original}` is refused; "Put the real ids back" with the mapping gives the original files' ids byte for byte | today's behaviour, or a lossy round trip |
+| recipe ids | `utils.recipe_ids` and the script give the same verdict on a folder with two recipes of one id; TEST_LAB's entry says the same | a second rule appears |
+| type suggestion (BLUEPRINT slice BP-S12d) | `001`, `+47`, an 18-digit id give `String`; `0`, `0.5`, `-0.25`, `2023` give numbers; a text after row 100 is read; the recipe maker's change of type is kept | a leading-zero column becomes a number, or the 100-row limit returns |
+| no column name assumed | no Python code file of `test_lab` or `app.testlab` holds the text `sample_id` (grep over code only) | D-1181 |
+| gating | flag off: neither `test_lab` nor `app.testlab` in `sys.modules` after a headless start; no tab; the release file turns it on | ADR-071, D-1185 |
+| boundary | the rules of section 3.3, each shown failing on a planted file | an import of HOME's code |
+
+**Without a browser:** everything above but the screen. **With a browser** (TL9, a few): add files, name an encoding, accept the ticked fixes with one kind unticked, decide an item, Undo, Write; the check against a recipe.
+**What these tests do not catch:** that the one detector is right for an encoding outside the fixtures (Mac Roman, UTF-16 without a mark and without ASCII text); synonyms (`NO`, `Norway`, `Norge`); a wrong decision by the user; Excel damage already in the source; how Excel showed the numbers of an `.xls`; an encoding named wrongly that still decodes (Windows-1252 for a Latin-1 file differs only at 80 to 9F; the preview is the only guard); whether the words are clear (TL-W); speed on very large files (measured in TL4 on `stress_test_master`'s 10,000-id data; budget PROVISIONAL: 10 s for 100,000 rows of 30 columns); HOME's session rules (section 7).
+The tests of the stack tool are in its own section (10).
+
+## 16. Slices, state and build plan (DECIDED D-1184: plan B)
+
+Order rule (as BLUEPRINT's plan): the shared pieces and HOME's small changes first, each with its proof; the risky logic (the cleaning core) before the screen; the screen after Eve has read the words; the retirements and records last. Every slice updates `@deps` and runs `build_dep_graph.py`. For a slice that touches HOME or shared code the proof that HOME is unchanged is the golden baseline (`assets/scripts/golden_baseline.py --check app/tests/golden/baseline.json`), the full headless suite, the browser tests that `select_browser_tests.py` selects plus the smoke set (D-0798), and the records named in the slice made before and compared after. The state is read on `dev` at bbcb634e; the merge hashes are from `.claude/tasks/tasks_archive_2026_12.md`.
+
+| # | Slice | What | State | Evidence |
+|---|---|---|---|---|
+| TL0 | Boundary rules T1 to T4 | the import rules of section 3.3 in the boundary test | done | merge 0cfc28c4; `app/tests/test_import_boundary.py:15-19, 65-77` (the five old imports are listed there, each removed by TL10) |
+| TL1 | `utils.value_variants` | the shared function (data_matching.md section 2) | done | merge d57d552e; TL1b merge fe6fcd58; `libs/utils/src/utils/value_variants.py:42` (`RULES_VERSION = 3`) |
+| TL2 | HOME's look-alike warning | `build_report`, `report_lines`, the pointer; widened by D-1287: every kind of the shared check, the similar-spelling and Excel-date kinds added to `value_variants` | not built | `libs/utils/src/utils/id_completion.py` does not import `value_variants`; task ID-LOOKALIKE-WARN-1 (D-1178, D-1205) |
+| TL3 | `utils.text_encoding` | HOME's detector moved; the line of the first bad byte; the Data Import hint | done | merge 45e4b8f4; `libs/ingestion/src/ingestion/ingestor.py:13, 132`; hint `app/shared/file_check.py:47` |
+| TL4 | `test_lab.reading` | text, `.xlsx`, `.xls` to cells; automatic tier; header items | done | merge 49373bcc; `libs/test_lab/src/test_lab/reading.py` |
+| TL5a | the findings of the set check | items, groups, similar spellings | done | merge 45e27e4f; `cleaning.py:687` (`findings`) |
+| TL5b | decisions and the writer | choices, Undo, the one pass, the record, reuse, the independent applier | done | merge d1cda648; `assistant.py` (the design called the module `cleaning`); `changes-tsv` merge 5241ea09 |
+| TL6 | `app/shared/file_check.py` | HOME's per-file check extracted | done | merge d4d273ee; `file_check.py:132` |
+| TL7 | `test_lab.dummy` and its panel | section 8 | not built; waits for TL-W and TL9 | `libs/test_lab/src/test_lab/dummy.py` absent |
+| TL8 | Anonymise | section 9 | done as a library (not on the new screen) | merge 2906afc1; TL8b merge cadd7742; `anonymiser.py`; ANON-PERSONAL-COLUMNS merge 05e7d1be |
+| TL-W | Eve reads the words | sections 4.3 and `data_matching.md` section 3.2 | waiting for Eve | `.claude/logs/handoffs/handoff_active.md:32` |
+| TL9 | `app/testlab/` | the screen, services, words, `TestLabSettings` | not built; waits for TL-W | `app/testlab/` absent; the old screen still stands (`app/handlers/test_lab_handlers.py`) |
+| TL12 | `utils.recipe_ids` and the entry | section 11 | not built | `libs/utils/src/utils/recipe_ids.py` absent |
+| BP-S12d | BLUEPRINT "New recipe from data files" | section 13 and the rule of the type suggestion | not built | task BP-S12d (`.claude/tasks/tasks.md:78`, `[sonnet/high]`, after BP-S11c and BP-S12; D-1163, D-1181, D-1188); BLUEPRINT's document owns it |
+| TL10 | Retire the old code | section 12 | not built | `libs/id_reconciliation/`, `reformatter.py`, `extractor.py`, the scaffold, the old handler all present; task TL10-ID-PATTERNS-RETIRE |
+| TL-G | Gating | the release turns TEST_LAB on | not built | `release/app_features_release.yaml:13` is `test_lab_enabled: false` |
+| TL-D | Records | section 12 last paragraph | not built | this page is the first step; the ADR, the rules and the user book follow |
+| TB1, TB2, TB-W, TB3, TB-D | the stack tool | section 10 | not built | `libs/test_lab/src/test_lab/batches.py` absent; tasks TB1 to TB-D open |
+
+### 16.1 What each slice that is not built must prove (from design revision 3, section 14)
+
+Size: S under 150 lines changed, M 150 to 500, L over 500 (reasoned). The models are the tags of the design. For a built slice the tests are in the files named in the table above and in section 15; the cell "After" says what must be merged first. "Proof that HOME is unchanged" is the proof of the order rule above.
+
+| Slice | Tests that can fail | Proof that HOME is unchanged | Size | Model | After |
+|---|---|---|---|---|---|
+| TL2 | the HOME-warning test of section 15; after D-1287 one test for each kind HOME shows (PROVISIONAL; the widening is not sized) | golden baseline; the id log of every shipped recipe byte-equal before and after; HOME's id tests; frame hashes equal; the selected browser tests of the id warning | S-M (before D-1287; not re-sized) | [sonnet/high] (the task line, after D-1287; `[sonnet/medium]` before) | TL1 |
+| TL7 (section 8) | the dummy-data tests (section 15); dummy from a header line; the cross-check with the set check of TL5a: every planted id error is found by it | TEST_LAB only; `assets/scripts/generate_demo_data.py` and its test untouched; the gating test | M-L | [sonnet/high] | TL1, TL5a, TL9 |
+| TL-W | her corrections written into 4.3 and `data_matching.md` section 3.2 | no code | - | Eve | TL5a; texts 1 to 11 done on 2026-12-12 |
+| TL9 (section 4) | a few browser tests (the journey of 4.2: add files, name an encoding, accept the ticked fixes with one kind unticked, decide an item, Undo, Write; the check against a recipe); the gating test; the boundary test | `server.py` and `home_theater.py` change: the HOME suite, the golden baseline, the selected browser tests plus the smoke set; the right-sidebar smoke test follows the new texts | M-L | [sonnet/medium] | TL0, TL5b, TL6, TL8, TL-W, BP-S7; PROVISIONAL (screen) |
+| TL12 (section 11) | the recipe-ids test; the script's own tests unchanged | `check_recipe_ids.py` output equal on the shipped folders | S | [sonnet/low] | TL9 |
+| BP-S12d (section 13) | the type-suggestion test; no `sample_id` in the code; the new draft passes BLUEPRINT's build profile and, with a plot added, HOME's gate | BLUEPRINT only (the BP-S1 boundary test) | M | [sonnet/high] | BP-S11c, BP-S12 |
+| TL10 (section 12) | the allow-list of TL0 is empty; a grep test finds none of the retired names in `app/` and `libs/`; the HOME suite | the HOME suite, the golden baseline, the selected browser tests; `test_empty_data_analysis_recipe_startup` follows the new hint | M | [sonnet/medium] | TL7, TL8, TL9, TL12, BP-S12d |
+| TL-G (section 14) | every deployment file validates; the flag-off test; the release starts with the Test Lab tab | every deployment starts as before (the headless start test); `test_demo_deployment_file.py`, `test_demo_without_blueprint.py` | S | [sonnet/low] | TL9 |
+| TL-D (section 12, last paragraph) | `audit_uml_model.py` and `audit_docs_sync.py` pass; a grep for the retired names in `.claude/design` and `docs` finds only tombstones | records only | M | [sonnet/medium] | TL10; process (the UML and ADR Sync Law: the UML through the StarUML tool, then `audit_uml_model.py --project-root .`; `@deps`) |
+
+The stack tool's slices TB1, TB2, TB-W, TB3, TB-D are in section 10 and add no row until Eve confirms them. Done before the build: `utils` declared in `libs/test_lab/pyproject.toml` (D-1182, merge 81ea6eec); the branch `task/id-encoding-fixes` merged (a23b0281, 489fe664); the line `"fastexcel>=0.11.0",` (D-1196, `libs/test_lab/pyproject.toml:14`); it blocked only the `.xls` part of TL4.
+
+### 16.2 The build plan: TEST_LAB inside BLUEPRINT's plan (DECIDED D-1184: plan B)
+
+Rules of BLUEPRINT's plan kept: one Opus slice at a time; at most two Sonnet slices beside it, each in its own worktree on separate files; each merge runs the proof of its column. Each step has two Sonnet seats; "then" in a seat is a slice that starts when the one before it in that seat is merged. Eve's readings (TL-W, BP-S17) are not agent seats. The step numbers below are the combined plan; the step numbers written in `tasks.md` (BP-S1 to BP-S21) are BLUEPRINT's own plan and from BP-S11 on are one less than here (D-1184: BLUEPRINT's later work one step later).
+
+| Step | Opus slice (one at a time) | Seat 1 (Sonnet) | Seat 2 (Sonnet) | Gate before the next step |
+|---|---|---|---|---|
+| 1 | BP-S10 text edits | BP-S1, then BP-S3 | BP-S2, then BP-S4 | as BLUEPRINT |
+| 2 | BP-S7 `app/shared` | BP-S5, then BP-S21a | BP-S6 | as BLUEPRINT |
+| 3 | BP-S8a `read_table` | BP-S9, then TL0 | TL1, then TL3 | as BLUEPRINT; the TL1 tests; the HOME proof of TL3; TL3 and BP-S8a on separate files (`ingestor.py`, `data_import_check.py` and `utils` against the orchestrator and `app/shared`; reasoned) |
+| 4 | BP-S8b | BP-D1 (starts when S9 is in) | TL4, then TL5a | as BLUEPRINT; the TL4 and TL5a tests; speed measured |
+| 5 | TL5b decisions and writer [opus/high] | TL2, then TL8 | TL6 | the tests of TL5b (the independent applier first); the HOME proofs of TL2 and TL6 |
+| 6 | BP-S11 | BP-S8c, then BP-D1 finished | BP-S11c (with the rule of section 13) | as BLUEPRINT; Eve reads the words (TL-W) during this step |
+| 7 | BP-S12 | BP-S11b, then BP-S16a | TL9 screen, then TL7 | as BLUEPRINT; the TL9 browser tests, the HOME suite and the smoke set: the first version of TEST_LAB in the app (behind its flag; on in the release after TL-G); the TL7 cross-check |
+| 8 | BP-S13 | BP-S12a, then BP-S14 | BP-S12c, then TL-G, then TL12 | as BLUEPRINT; the tests of TL-G and TL12 |
+| 9 | BP-S16 | BP-S15a, then BP-S12d | BP-S15 | as BLUEPRINT; the BP-S12d tests |
+| 10 | (no Opus slice) | BP-S16b | BP-S16c; BP-S17 (Eve) | as BLUEPRINT |
+| 11 | (no Opus slice) | BP-S18, then BP-S19 | BP-S20 (after S18), then TL10 | as BLUEPRINT; the allow-list of TL0 empty |
+| 12 | (no Opus slice) | BP-S21, then BP-D2 | TL-D | the audits of the UML and of the documents pass |
+
+The stack tool's slices TB1, TB2, TB-W, TB3, TB-D fit steps 5 to 8 (TB1 and TB2 beside TL5b, TB-W with TL-W, TB3 after TL9, TB-D with TL-D) and take no seat of BLUEPRINT's chain (D-1254). **What slips in BLUEPRINT:** its Opus chain from S11 on, one step (S11 to step 6, S12 to 7, S13 to 8, S16 to 9), with the Sonnet slices of those steps; its steps without an Opus slice move from 9, 10, 11 to 10, 11, 12, so its first screen (BP-S18) comes at step 11 instead of 10; steps 1 to 4 do not move; added to BLUEPRINT: BP-S12d in step 9 and the amended proof of BP-S11c (the rule of section 13). No step has more than two Sonnet slices at once (checked row by row in the design). **If TL5a is late:** the Opus lane takes BLUEPRINT's S11 at step 5 and TL5b at step 6, so it never waits; TEST_LAB's first version then comes at step 8 (reasoned).
+
+**Points of no return and what checks them:** TL3 moved HOME's detector (verdict identity on every shipped data file and fixture; can be reverted alone); TL2 changes what HOME says about ids (the shipped-recipe records, the golden baseline); TL6 moved HOME's Data Import rule (identity and differential tests); TL9 changes `server.py` and HOME's router file (the HOME suite, the smoke set); TL10 deletes the old TEST_LAB, the scaffold and `id_reconciliation` (the empty allow-list, the grep tests; after the new screen and BLUEPRINT's new-recipe action are in). For the user the point of no return is Write: nothing is written while an item is open, the copy is re-checked with HOME's own read, and the originals are never written.
+
+What this design cannot show: whether the screen is easy to use (TL-W and after TL9); how often real files hold synonyms that no rule finds (`NO`, `Norway`, `Norge`); the speed on very large files (measured in TL4, budget PROVISIONAL: 10 s for 100,000 rows of 30 columns); whether the one detector is right on encodings outside the fixtures; how well symbols survive each conversion (`data_matching.md` section 9).
+
+## 17. Settled by Eve
+
+| # | Point | Decided in | Where it is here |
+|---|---|---|---|
+| 1 | TEST_LAB is for preparing data for HOME: verify ids, extract tables, convert Excel and CSV to TSV, check usability in HOME; dummy data is a helper; HOME's checks stay a second check | D-1147, D-1162 | 1 |
+| 2 | TEST_LAB is for scientists and developers in the release, gated in the deployment; one switch; off in web-demo and in the pipeline deployments | D-1158, D-1185 (D-1158 replaces in part D-1098) | 14 |
+| 3 | TEST_LAB goes ahead with BLUEPRINT; first version at step 7 of plan B | D-1166 (replaces in part D-1133, D-0896, D-1104 and the deferral of D-1098), D-1184 | 16 |
+| 4 | The set check informs and corrects nothing in the files; a helper gives suggestions the user accepts or corrects | D-1160 | 6 |
+| 5 | Ids are corrected in copies of the files, never as recipe steps; the three duplicate pieces retire; every function is kept with a named successor | D-1175, D-1187 | 12 |
+| 6 | The user names the encoding; everything written is UTF-8; HOME refuses a file that is not UTF-8 and says where TEST_LAB converts it | D-1164, D-1190 | 5 |
+| 7 | An old `.xls` is converted too; id columns and marked columns of whole numbers are items | D-1189 (d), D-1195 | 5 |
+| 8 | Headers shown at the trim step; Excel dates `YYYY-MM-DD`; shown against stored decided per column; field groups decided before the copy; the example-data file only on request for corrected copies and always for dummy data | D-1189 (a) to (c), (e), (f) | 5, 6, 8, 13 |
+| 9 | No Claude helper in TEST_LAB | D-1189 (g) | 2 |
+| 10 | Every cell is trimmed with HOME's strip; unusual spaces and invisible characters are offered ticked, one click, each kind can be unticked | D-1176, D-1186, D-1192 | 4.2 |
+| 11 | The corrected copy is written only when every item is decided; the change table and the id change table are written; decisions are recorded; replay asks; revert is possible | D-1179, D-1180 | 6 |
+| 12 | Similar spellings are always listed as items to answer | D-1187, D-1193 | 6.7 |
+| 13 | Dummy data: the same set of ids in every file (differing only with deliberate errors); no sample_id assumed; no column role from a name | D-1159, D-1181 | 8 |
+| 14 | The scaffold moves to BLUEPRINT; a leading-zero column is suggested as text | D-1163, D-1188 | 13 |
+| 15 | Anonymiser: keyed hash, labelled pseudonymisation; several files merge their personal columns per id; conflicting values are refused now and picked later | D-1194, D-1202, D-1212 | 9 |
+| 16 | A packaging line for `fastexcel` was added once by an agent; `utils` declared for TEST_LAB | D-1196, D-1182 | 3.2 |
+| 17 | Mac Roman is not supported; the Nordic letters are allowed everywhere; ids use the portable set; one UTF-8 inside the app, NFC for the names the app makes, no byte-order mark on exported tables | D-1199, D-1279, D-1283, D-1285, D-1286 | 5 |
+| 18 | Stack batches: order E, one log for each run, rows not kept in their own file, look-alikes listed never merged | D-1211, D-1213 to D-1221, D-1223 to D-1254 | 10 |
+| 19 | A finished study is deleted from the repository once its content is in the live files and its push is verified | D-1255, D-1256 | 22 |
+| 20 | HOME warns about every kind of look-alike id that the one shared check finds and points to TEST_LAB for the fix; HOME changes no id | D-1287 (replaces in part D-1178) | 7 |
+
+## 18. Planned or waiting
+
+| # | Item | Waits for | Source |
+|---|---|---|---|
+| 1 | The texts 1 to 11 of section 4.3 are approved (2026-12-12). Still to read: the other texts of 4.3, the kinds of `data_matching.md` section 3.2 (the weak kind "one id inside another" among them), the wording of the bulk decision (the built `decide_kind`, `assistant.py:621`, lets "use the suggestions" apply to a weak kind too, with its list shown; the words should say it; never for similar spellings) and the screen sketch | Eve's reading in slice TL-W (the rest); TL9 and TL7 wait for it | `handoff_active.md:32`; round4 section 14 |
+| 2 | TL2: HOME's look-alike warning, widened by D-1287 (one line for each kind; the similar-spelling and Excel-date kinds added to `value_variants`; the task line names the widening and the new effort `[sonnet/high]`, `.claude/tasks/tasks.md:139`) | the work on overlapping groups; the task text still says it waits for the merge of BP-S8a, which is done (`tasks.md`, BP-S8a) | task ID-LOOKALIKE-WARN-1; D-1287, D-1178, D-1205 |
+| 3 | TL9, TL7, TL12, TL10, TL-G, TL-D | TL-W, then the order of section 16 | round4 sections 14, 15 |
+| 4 | The hint "Test Lab converts it to UTF-8" is shown when `test_lab_enabled` is on (developer, qa) although the converter is not on the screen until TL9; TL9 must land before any release with the flag on | TL9 | task TL9-HINT-TRUE; `app/shared/file_check.py:47` |
+| 5 | The stack tool, slices TB1, TB2, TB-W, TB3, TB-D; the PROPOSAL points of section 10 (batch name, folder boxes, hand-over of the files between the steps, weak-kind wording, other-script listing, step A log, whether step B requires the file check before) are read by Eve in TB-W | TL4 (done), TL5b (done), TL9 for the screen | task TL-BATCH-CONCAT-BUILD; D-1254 |
+| 6 | The user picks the personal value for each id on the anonymiser screen | the anonymiser screen | D-1212; task TL-ANON-CONFLICT-PICK |
+| 7 | Tests of the Nordic letters through HOME (reading, ids, filters, plots, export, session copies, Windows paths) | a builder; nine cases in `data_matching.md` section 9 | D-1177; task NORWEGIAN-CHARS-TEST-1; the end-to-end work on names (D-1279, D-1283 to D-1286): task NORDIC-NAMES-END-TO-END |
+| 8 | The pattern module `libs/utils/src/utils/id_patterns.py` retires with TL10; no importer in `libs/blueprint_arch` or `app` was found on `dev` (the earlier rule that BLUEPRINT's Join Designer would use it did not happen) | TL10 | task TL10-ID-PATTERNS-RETIRE |
+| 9 | Tables of the design page: update the module name `assistant`, `by=reader` and the `CHOICES` per kind | done by this page for the module name; the words of the choices wait for TL-W | task TL5B-DESIGN-NOTES |
+| 10 | The access control of the anonymiser's mapping file (`mapping_access_level`, admin and researchers) was deferred in the design of 2026-05; no later decision and no task; anonymisation is done before the data enters the app (D-0632) | nothing scheduled | old `spaces/TEST_LAB.md` lines 46-56, 518-541 |
+| 11 | Three ideas of the review of 2026-11 (extract a pilot recipe, a recipe for the output of one tool, combine recipes): no ledger line; they are named in the old text of the open task TESTLAB-REVIEW-1 (`.claude/tasks/tasks.md:891`, whose current line speaks of 15 fixes and 9 questions). Parked wishes of BLUEPRINT (recipe authoring is BLUEPRINT's: D-1163, D-0102, D-0306, D-1133): NOT DECIDED, no build path; the review's panel placed the first and third with BLUEPRINT and the second as templates; TEST_LAB at most reports what recipes share | nothing: parked | `lab_revision/05_three_ideas.md`, `GUIDE.md` decisions 10 to 12 |
+| 12 | The user book pages `test_lab_sdk.qmd` and `test_lab_rationale.qmd` are rewritten after the design | TL-D | D-1260 |
+| 14 | Code that may move to `libs/utils` to be reused (the type guess, the slug rule, the delimiter rule; lab_revision GUIDE 7.17): an open reuse review, not a retirement | task UTILS-REUSE-REVIEW-1 (`.claude/tasks/tasks.md:280`) | `lab_revision/GUIDE.md` 7.17 |
+| 15 | BP-S12d (BLUEPRINT "New recipe from data files") | none: its task line exists (`.claude/tasks/tasks.md:78`, `[sonnet/high]`, open) and holds the type rule of section 13, the replacement of the name guess and the 100-row sample of `utils.field_suggest`, and "no `sample_id` in the code" | round 4 design section 14 |
+| 13 | Findings of the review of 2026-11 that no design text answers in words: the id column of an anonymised file is renamed `anon_<column>` and the tool says so (`libs/test_lab/src/test_lab/anonymiser.py:226`); two sheet names that make one file name are not covered by the tests of section 15 | TL9, TL-W, TL4 tests | `lab_revision/GUIDE.md` section 5 items 4 and 33 |
+
+## 19. Open for Eve
+
+None open.
+
+Where the earlier open points stand (each is a design choice inside decisions of Eve, or goes to her reading in TL-W; none is an inconsistency between decisions):
+
+- **The three forms D-1187 left to the design** (dummy columns made from a list of names, "Put the real ids back", the recipe-id check in TEST_LAB): agent design, PROVISIONAL, inside D-1187 (the functions stay), D-1181 (no role from a name), D-1175 (id fixes live in files, not in recipe steps) and D-0923 (the same check later from TEST_LAB). The forms are in sections 8, 9 and 11.
+- **The folder name `app/testlab/`:** agent design, PROVISIONAL (it follows `app/blueprint/` and `app/shared/`, D-1136, D-1137; already in the boundary test).
+- **"Save my choices so far":** agent design, PROVISIONAL; it writes no copy and changes no result (consistent with D-1179, D-1180, D-1220).
+- **The type rule of section 13:** agent design, PROVISIONAL, inside D-1188 (her principle: leading zeros "and similar cases" as text; the recipe maker may change it); it is BLUEPRINT's.
+- **The weak kind "one id inside another" (`S001` and `S001_R1`) and the wording of the bulk decision per kind** go to Eve in her TL-W reading (the matches are already listed as "possible, check" by D-1254, D-1161, D-1193; the bulk decision never covers similar spellings, D-1193).
+- **The flag in `standalone` and `demo-vetinst`:** D-1288 makes `demo-vetinst` a `web-demo` variant (`web-demo-vetinst`) and makes `standalone`, `qa` and the other sets test sets owned by the agents; it does not say the flag is off. TEST_LAB is off in those two files today (`standalone.yaml:18`, `demo-vetinst.yaml:16`); CONFIG-REVIEW-1 reviews the sets.
+- **The three ideas of the review:** parked BLUEPRINT wishes, NOT DECIDED, with no build path; the row stays in section 18 (point 11).
+
+## 20. Built differs
+
+| # | Where | Decided or documented | Built |
+|---|---|---|---|
+| 1 | The screen | one screen with the entries of section 4 (`app/testlab/`) | the old screen of five tools stands: `app/handlers/test_lab_handlers.py:58` (ID reconciliation), `:319` (scaffold), `:540` (synthetic), `:689` (anonymiser), `:884` (reformatter); none of them uses `reading`, `cleaning` or `assistant`; `app/src/server.py:29, 127, 208-209` wires `TestLabStudio` |
+| 2 | The module of the decisions | design 3.1 put them in `cleaning` | they are in `libs/test_lab/src/test_lab/assistant.py` (`Run` at `:469`, `write` at `:979`); `cleaning.py` holds the findings |
+| 3 | The version of the rules of `value_variants` | the design said `RULES_VERSION = 1` | `libs/utils/src/utils/value_variants.py:42` is 3 (TL1b, D-1201) |
+| 4 | The release | TEST_LAB on in the release (D-1185) | `release/app_features_release.yaml:13` is `test_lab_enabled: false`; developer and qa are on (`config/app_features/developer.yaml:16`, `qa.yaml:30`) |
+| 5 | The Data Import hint | "Test Lab converts it to UTF-8" only where TEST_LAB is offered (D-1190) | it is shown with the flag on (`app/shared/file_check.py:47`), while the screen that offers the conversion (section 4) is not built: the new `reading` is wired to no screen |
+| 6 | Boundary exception | `test_lab` imports only utils | `app/tests/test_import_boundary.py:53` still lists `id_reconciliation` and `ingestion` as the named exception; `libs/test_lab/src/test_lab/*.py` imports neither; `app/handlers/test_lab_handlers.py` imports `id_reconciliation` (lines 135, 174, 215, 280, 285, 439) |
+| 7 | A column role from a name | no role from a name (D-1181) | `libs/utils/src/utils/field_suggest.py` marks `id`, `sample_id`, `isolate_id` as entity ids by name (`ENTITY_ID_NAMES`), reads 100 rows (`SAMPLE_ROWS`) and treats only `^0\d` as a leading zero (`LEADING_ZERO`); the rule of section 13 is wider (BP-S12d, task line `.claude/tasks/tasks.md:78`); `app/handlers/test_lab_handlers.py:341, 423, 425` and `libs/test_lab/src/test_lab/scaffolder.py:40` (`join_key: str = "sample_id"`) still write `sample_id` |
+| 8 | The seed of dummy data | a generator made from the seed | `libs/test_lab/src/test_lab/aqua_synthesizer.py:86-87` sets the global seed of the process |
+| 9 | The anonymiser on the screen | the new anonymiser on the prepared copies | the old screen calls `Anonymiser` for one file (`app/handlers/test_lab_handlers.py:790`) |
+| 10 | The reformatter | replaced by `reading` | `reformatter.py` stays and the old screen calls it (`app/handlers/test_lab_handlers.py:970`) |
+| 11 | The records | ADR-084 sections 2 and 6 superseded (section 5 kept, 6.8); `rules_test_lab.md` sections 2, 4, 5 rewritten | `rules_test_lab.md` and ADR-084 still describe the pairwise engine, the scaffold in TEST_LAB and `sample_id`; the user book pages `test_lab_sdk.qmd` and `test_lab_rationale.qmd` still name the retired extractor, the scaffold and the "developer or qa only" gate |
+| 12 | The contract | "Test Lab (developer app features only)" | `.claude/rules/ui_implementation_contract.md` section 10 line 391 contradicts D-1158 |
+| 13 | The code pointers to the study | `@deps` and docstrings name `.claude/design/studies/testlab_2026-12/round4/design.md` sections | 19 lines in `libs/` and `app/` name the study; they follow this page when the study is deleted (D-1255) |
+| 14 | The handoff | TL2 waits for Eve | `.claude/logs/handoffs/handoff_active.md:32` lists TL2 under "item 144", which D-1205 answered |
+| 15 | Old page text | six tools built and wired, 94 tests | replaced by this page |
+| 16 | The names the writer makes | names in NFC, length checked (D-1283, D-1165) | `libs/test_lab/src/test_lab/assistant.py:991` and `:1038` make the name from the name read plus `.tsv`, with no NFC step and no length check |
+| 17 | HOME's warning | every kind of the shared check, with the similar-spelling and Excel-date kinds in `value_variants` (D-1287) | `libs/utils/src/utils/value_variants.py:58` (`HOME_KINDS`) holds two kinds; the module has neither kind (its header, line 5, says similar spellings are TEST_LAB's own); `data_matching.md` and `spaces/HOME.md` now follow D-1287 |
+| 18 | A code comment | the rule that bulk is refused when two groups share a value is a design detail | `libs/test_lab/src/test_lab/assistant.py:34` and `:621` cite "open question 144", which was answered as D-1205 (HOME's warning, one line for each kind) and does not cover that rule |
+
+## 21. Proposed ledger marks (not made here)
+
+NEW lines naming the old numbers; the ledger is edited by its owner only.
+
+| # | Mark | Old numbers |
+|---|---|---|
+| 1 | The design of the TEST_LAB user space lives in `.claude/design/spaces/TEST_LAB.md`; the study round 4 is replaced by it | D-1147 to D-1196, D-1201, D-1202 cite the study as source |
+| 2 | ADR-084 section 6 ("ID cleaning steps baked into `tier1:`") is replaced by D-1175; section 2 by D-1147, D-1160, D-1175, D-1187; section 5 (single key) is kept (6.8) and its n-way line replaced by the set check; sections 1, 3 and 4 stand | ADR-084 |
+| 3 | The statement of D-0602 that the LAB "for now stays in developer" is reconsidered by D-1158 for TEST_LAB as a whole (the conversion of Excel stays TEST_LAB's, D-0602 and D-1162) | D-0602, D-1158 |
+| 4 | The rule of `rules_test_lab.md` section 1 that only named files persist is read with D-1179, D-1180, D-1220 and D-1253: the decision record and the log of a run are files the user holds | D-1179, D-1180, D-1220, D-1253 |
+| 5 | Eve read and approved the texts 1 to 11 of section 4.3 on 2026-12-12 (TL-W parts 1 and 2); the other texts stay PROVISIONAL | the words of the TL-W task |
+| 6 | ADR-068 (the library `libs/test_lab/`, the rename to `TestLabStudio`), ADR-056 decisions 1, 2 and 4 (the banner, the name "Test Lab", the right panel) and ADR-052-6 (the nav pill) are carried in sections 3.5 and 14; the ADR log may drop them with the rest of its TEST_LAB text (D-1259) | ADR-068, ADR-056, ADR-052 |
+
+## 22. Sources consolidated
+
+| Source | Checklist (`.claude/design/consolidation/test_lab/`) |
 |---|---|
-| `test_lab_studio.py` | UI and server handlers for all TEST_LAB tools |
-| `libs/test_lab/` | Existing library — `aqua_synthesizer.py`, `bootstrapper.py` are the foundations to build on. `reconciler.py` (`KeyReconciler`) is migrated wholesale into `libs/id_reconciliation/` and deleted after TL-IDLIB-TESTS-1 passes. |
-| `libs/id_reconciliation/` | New library (to be created) — pure ID matching logic, pattern detection, id transformation generation. Tier 1 only (utils + polars). See `.claude/design/outdated/id_reconciliation_module_sketch.md` (outdated, history). |
+| `.claude/design/spaces/TEST_LAB.md` of 2026-05-05 (old text) | `TEST_LAB.md.md` |
+| `.claude/design/studies/testlab_2026-12/round4/design.md` (revision 3) | `round4_design.md.md` |
+| the other files of `studies/testlab_2026-12/` (00, 01, round 1 to 3, the briefs, README, the Unicode study, the data-matching study) | `studies_testlab_other.md` |
+| `.claude/design/lab_revision/` and its `prior_work` | `lab_revision.md` |
+| `.claude/design/exploration/2026-11-18_test_lab_review.md` | `exploration_2026-11-18_test_lab_review.md.md` |
+| `.claude/rules/rules_test_lab.md` | `rules_test_lab.md.md` |
+| ADR-084 and the other ADRs that name TEST_LAB (ADR-052, 056, 068, 073) | `architecture_decisions.md.md` |
+| `.claude/design/developer_workflow.md`, `functionality_dependency_map.md` section 8, `ui_implementation_contract.md` sections 10 and 11d | `design_and_contract_pointers.md` |
+| `docs/workflows/test_lab_sdk.qmd`, `docs/appendix/test_lab_rationale.qmd` (user book, follows the design, D-1260) | `docs_pages.md` |
+| the inventory `tmpAI/reports/design_inventory_B_bp_gallery_testlab.md` (section TEST_LAB) | `design_inventory.md` |
 
----
+The elements of `.claude/rules/rules_test_lab.md` (the file is edited by task CONSOL-RULES-SPLIT, not here): prohibition 1 (no Shiny in the libraries): design, copied to section 3.3 and "agent rule: stays"; 2 (the synthetic config is not a recipe): design, copied to section 2, "agent rule: stays"; 3 (no composite key from TEST_LAB): design, section 6.8 (the scope of one run) and section 13 (the scaffold left), "agent rule: stays" for the scope boundary; 4 (no analysis groups from the bootstrapper): design, section 12.4 (moved to BLUEPRINT); 5 (no peer import in `id_reconciliation`): goes with the library (section 12.3); 6 (no ghost state): design, section 2; 7 (no UI without the flag): design, section 14; 8 (no `sys.path`): agent rule, stays; section 1: design, section 2; section 2: design, sections 3.2 and 12.3 (the library retires); section 3 (firewall): design, section 2; section 4 (bootstrapper scope): design, section 12.4; section 5 (single key): design, section 6.8; section 6 (Two-Category Law): design, section 3.3; section 7 (gate): design, section 14; section 8 (file layout): design, section 3.1; sections 9 and 10 (debug protocol, audit greps): agent rule, stays (the greps to be updated when the library retires).
 
-> **HISTORICAL (checked 2026-11-07):** everything from here to the end of this file —
-> "Current State" and "Build Tasks (Phase 34)" — describes TEST_LAB as it was *before* Phase
-> 34 was executed. None of the `TL-*` task IDs below remain in `.claude/tasks/tasks.md`; all
-> six tools they describe are now built, wired, and tested (see the corrected Status line at
-> the top of this file). Kept here as the design record of how the library was planned and
-> built, not as a current task list.
+The points of ADR-084 (kept in the ADR log until it is removed, D-1259): 1 stateless toolbox, kept, section 2; 2 `libs/id_reconciliation` as a library, superseded by D-1175 and D-1187, section 12.3; 3 pattern helper in `libs/utils/id_patterns.py`, superseded by `value_variants` (section 3.4); 4 the config is not a recipe, kept, section 2; 5 single-key boundary, kept in section 6.8 (its n-way line is replaced by the set check, D-1147, D-1160); 6 the scaffold with ID steps baked in, replaced by D-1175 and D-1163, sections 12.4 and 13; the "implementation decisions locked 2026-05-22": `rapidfuzz` token-set replaced by D-1187 and section 6.7, no reuse caching replaced by D-1180 and D-1220 (reuse asked on a given record), `reconciler.py` migration done. ADR-068 (the library `libs/test_lab`, the absorbed modules, the rename from `dev_studio`), ADR-056 (the banner, the name "Test Lab", the right panel) and ADR-052-6 (the nav pill) are carried in sections 3.5 and 14; ADR-073 (the sidebar slots) is HOME's and the registry's.
 
-## Current State (historical — see banner above)
+## 23. Not in this page
 
-- `test_lab_studio.py` exists as a module stub.
-- Synthetic data generation: early experiment exists (referenced in recent commits as "test lab for synthetic data generation").
-- Reformatting utilities: not yet built.
-- Data analysis recipe scaffolding: not yet built.
-- Pattern matching helper: not yet built.
-- Named test scenarios: not yet built.
-
----
-
-## Open Questions
-
-All design questions resolved 2026-05-22. No open items.
-
-| Question | Decision |
-|---|---|
-| Pattern helper placement | `libs/utils/src/utils/id_patterns.py` — shared by `libs/id_reconciliation/` and `libs/blueprint_arch/` without peer import (TL-UTILS-PATTERN-1) |
-| Fuzzy matching algorithm | `rapidfuzz` token-set ratio (handles rearranged ID segments); dep added to `libs/id_reconciliation/pyproject.toml` |
-| Id transformation reuse caching | No auto-detection — always fresh. Manual id transformation load if user wants to reapply a saved id transformation. Keeps the tool stateless and predictable. |
-| `reconciler.py` fate | All logic (`KeyReconciler.calculate_intersection_score`, `.suggest_regex`, `.reconcile`) migrates to `libs/id_reconciliation/`. `reconciler.py` deleted after TL-IDLIB-TESTS-1 passes. |
-| Anonymisation fidelity | Plausible ranges sufficient (same types + realistic value ranges). Full distributional matching deferred. |
-| Test scenario storage | YAML in `libs/test_lab/scenarios/`. Root key `synthetic_data_config:` — not processed by the data engine. |
-| Boilerplate scope | Structure + inferred types + PK hints + ID cleaning id transformations only. All analysis wrangling belongs in BLUEPRINT. |
-| UI structure | Left sidebar accordion, one panel per tool category. Matches HOME and BLUEPRINT sidebar pattern. |
-
----
-
-## Build Tasks (Phase 34)
-
-Task IDs mirror the tasks.md entries. Dependencies within the phase are noted.
-
-### 34-A — ID Reconciliation Library (`libs/id_reconciliation/`)
-
-New Tier 1 library. Zero imports from other domain libs — only `polars` + `utils`.
-
-- **TL-IDLIB-1** `[haiku/low]`: Scaffold `libs/id_reconciliation/` — `pyproject.toml` (deps: `polars`, `utils`), module structure (`__init__.py`, empty module files), editable install, empty `tests/conftest.py`. Gate: `from id_reconciliation import IDReconciliationEngine` succeeds.
-
-- **TL-IDLIB-MATCH-1** `[sonnet/high]`: Core matching engine — `data_structures.py` (`IDPair`, `MatchResult`, `PatternSuggestion`, `IdTransformation` dataclasses) + `matcher.py` (exact string match → certainty 1.0; `rapidfuzz` token-set ratio fuzzy → certainty 0.0–0.99; unmatched → certainty 0.0). Port all logic from `reconciler.py` (`KeyReconciler.calculate_intersection_score`, `.reconcile`) — do not duplicate, delete `reconciler.py` after TL-IDLIB-TESTS-1 passes. Add `rapidfuzz` to `libs/id_reconciliation/pyproject.toml`. Gate: `test_exact_match` passes; `test_fuzzy_match` passes (rapidfuzz scoring); boundary-aware match confirmed.
-
-- **TL-IDLIB-PATTERN-1** `[sonnet/high]`: Pattern detector — `pattern_detector.py` (prefix/suffix removal, delimiter extraction, case normalisation, substring extraction, regex; patterns ranked by `(expected_matches DESC, expected_certainty DESC, simplicity ASC)`). Port `suggest_regex` from `reconciler.py`; the underlying primitive will be extracted to `libs/utils/src/utils/id_patterns.py` in TL-UTILS-PATTERN-1. Gate: `test_pattern_suggestion` passes (prefix `"sample_"` detected and ranked first).
-
-- **TL-IDLIB-ID-TRANSFORMATION-1** `[sonnet/medium]`: Recode workflow + id transformation persistence — `steps.py` (`apply_recode_step` for actions: `regex_replace`, `mutate` via Polars expression, `drop_duplicates`, `null_if`, `drop_nulls`; `IdTransformation.to_yaml` / `from_yaml`). Gate: `test_transformation_persistence` passes (save + load round-trip); `test_recode_workflow` passes (prefix removal + delimiter extraction).
-
-- **TL-IDLIB-CORE-1** `[sonnet/high]`: IDReconciliationEngine orchestrator — `core.py` (`precheck_compatibility`, `match_pair`, `suggest_patterns`, `apply_pattern`, `generate_transformation`, `detect_many_to_many`, `format_match_table`). Progressive matching: full file via Polars LazyFrame, display in sorted chunks (default 50 rows, configurable in app features config). Multi-file sequencing: suggest matching order based on format compatibility. Recode threshold: 50 unmatched IDs triggers "clean first" suggestion (configurable). Gate: `test_many_to_many_detection` passes; progressive chunking unit test passes; `format_match_table` returns parseable string.  
-  Depends: TL-IDLIB-MATCH-1, TL-IDLIB-PATTERN-1, TL-IDLIB-ID-TRANSFORMATION-1.
-
-- **TL-IDLIB-TESTS-1** `[sonnet/medium]`: Full test suite for `libs/id_reconciliation/tests/` — unit tests per module + `id_reconciliation_integrity_suite.py` orchestrator. Include: exact match, pattern suggestion, many-to-many detection, id transformation round-trip, recode step (all 5 action types), multi-file sequencing suggestion. Gate: `pytest libs/id_reconciliation/tests/ -q` all pass.  
-  Depends: TL-IDLIB-CORE-1.
-
-### 34-B — Pattern Helper in `libs/utils/`
-
-Shared component; both `id_reconciliation` and `blueprint_arch` import from here to avoid duplication.
-
-- **TL-UTILS-PATTERN-1** `[sonnet/low]`: Extract ID pattern matching primitives (prefix/suffix detection, delimiter extraction, regex generalisation) into `libs/utils/src/utils/id_patterns.py`. Update `libs/id_reconciliation/` to import from there. Update `libs/blueprint_arch/` Join Designer (`join_designer.py`) to also use this helper where applicable. Gate: both libs import cleanly; no duplication of pattern logic between the two.  
-  Depends: TL-IDLIB-PATTERN-1 (to know what to extract).
-
-### 34-C — DataAnalysisRecipeBootstrapper Fixes (`libs/test_lab/`)
-
-Three known bugs + new capability.
-
-- **TL-BOOTSTRAP-FIX-1** `[sonnet/low]`: Fix `libs/test_lab/src/test_lab/bootstrapper.py`:
-  1. `"plotting"` key → `"analysis_groups"` (wrong key name)
-  2. Remove hardcoded spurious `metadata_schema:` entry in output
-  3. Add `joins: {}` stub (empty placeholder for BLUEPRINT)
-  4. Accept optional `id_cleaning_steps: dict` param — when provided (from ID reconciliation output), bake valid cleaning actions (`regex_replace`, `mutate`, `drop_duplicates`, `null_if`, `drop_nulls`) into `tier1:` wrangling of the relevant `data_schemas:` entry.
-  Gate: `debug_sdk.py` (or new headless test) generates a valid data analysis recipe that matches the boilerplate example in this design doc. Verified by running `debug_assembler.py` on the output.  
-  Depends: TL-IDLIB-ID-TRANSFORMATION-1 (to know the id transformation format to inject).
-
-### 34-D — Data analysis recipe Scaffolding ZIP
-
-End-to-end output from files → verified IDs → boilerplate ZIP.
-
-- **TL-SCAFFOLD-1** `[sonnet/medium]`: Implement data analysis recipe scaffolding ZIP output in `libs/test_lab/src/test_lab/bootstrapper.py` (or a new `scaffolder.py`). Input: list of TSV paths + `IdTransformation` objects from ID reconciliation. Output: ZIP archive following basename mirroring standard — master YAML with `!include` tags + `input_fields/`, `wrangling/`, `assembly/` fragment files. Master data analysis recipe: `data_schemas:` per file + `joins:` with one entry per verified file pair (pre-filled join key from id transformation) + `analysis_groups: {}`. Fragment `wrangling/` files include ID cleaning steps from id transformation.
-  Gate: unzip output → `debug_assembler.py` runs without error on the generated data analysis recipe (no plot specs needed — `analysis_groups: {}` is valid). Verify `data_schemas:` key (not `input_schemas:`), `ingredients:` format (not `left_ingredient:`), quoted `'on':` join key.  
-  Depends: TL-BOOTSTRAP-FIX-1, TL-IDLIB-CORE-1.
-
-### 34-E — Synthetic Data Upgrade
-
-Upgrade `AquaSynthesizer` — do not rewrite; extend.
-
-- **TL-SYNTH-1** `[sonnet/high]`: Upgrade `libs/test_lab/src/test_lab/aqua_synthesizer.py`:
-  - **Two-step flow**: `propose_config(source)` → returns `SynthConfig` dict (inferred from schema or real data); `generate(config)` → produces TSV + `synthetic_data_config.yaml` (archive record, NOT a pipeline data analysis recipe — add prominent header comment).
-  - **Two modes**: `mode: demo` (clean output) vs `mode: stress_test` (with error injection block).
-  - **Error injection block** (stress_test only): `missing_values` (per column, rate), `wrong_type` (per column, rate), `duplicate_ids` (column + rate), `pk_mismatches` (rate), `schema_errors` (missing_column / wrong_column_name / extra_column), `malformed_fields` (out-of-range, unparseable dates, rate).
-  - **Named scenarios**: `save_scenario(config, name, description)` → writes to `libs/test_lab/scenarios/<name>.yaml`; `load_scenario(name)` → returns `SynthConfig`; `list_scenarios()` → list of names.
-  - **YAML config output**: saved alongside generated TSV. Add prominent comment header: `# synthetic_data_config.yaml — Archive record. NOT a pipeline data_analysis_recipe. NOT processed by the SPARMVET data engine.`
-  Gate: demo mode generates clean TSV matching schema; stress_test injects stated error rate ±2%; scenario round-trip (save → load → generate produces same schema); `pytest libs/test_lab/tests/test_aqua_synthesizer.py -q` passes.
-
-### 34-F — Anonymisation Tool
-
-- **TL-ANON-1** `[sonnet/medium]`: Implement `libs/test_lab/src/test_lab/anonymiser.py`:
-  - `anonymise(filepath, id_column, personal_columns, pattern)` → writes anonymised TSV + mapping TSV.
-  - `anonymise_batch(filepaths, id_column, ...)` → multi-file consistency (same original_id always maps to same anon_id).
-  - ID patterns: sequential (`ANON_{:05d}`), hash-based (SHA256 truncated), custom prefix.
-  - Mapping TSV columns: `original_id`, `anon_id` + any stripped personal columns.
-  - Output summary: instructions for de-anonymisation via BLUEPRINT join.
-  Gate: round-trip test (anonymise → de-anonymise via join → original IDs restored); multi-file consistency test (same original_id maps identically across two files); personal column stripping verified.
-
-### 34-G — Reformatting Tools
-
-- **TL-REFORMAT-1** `[haiku/low]`: Wire `ExcelHandler` (already exists in `libs/ingestion/`) into a TEST_LAB-accessible function in `libs/test_lab/src/test_lab/reformatter.py`. Add CSV→TSV. Add bulk folder processing. Output: TSV files + summary of sheets/files converted. Gate: multi-sheet XLSX converts to N TSV files; CSV with non-tab delimiter converts correctly.
-
-### 34-H — UI (gates on library tasks)
-
-- **TL-UI-SHELL-1** `[sonnet/medium]`: TEST_LAB UI shell in `test_lab_studio.py` — left sidebar accordion with panels for each tool (ID Reconciliation, Data Analysis Recipe Scaffolding, Synthetic Data, Anonymisation, Reformatting). View title banner. Gated by `test_lab_enabled` app features flag (ADR-071). Sidebar slot type: `test_lab` — add to sidebar registry. Gate: app starts with `test_lab_enabled: true`; accordion panels render; `test_lab_enabled: false` shows no TEST_LAB nav.
-
-- **TL-UI-REFORMAT-1** `[haiku/low]`: Reformatting panel — file upload (XLSX/CSV), sheet assignment UI for XLSX (sheet → TSV name), convert button, download TSVs.  
-  Depends: TL-REFORMAT-1, TL-UI-SHELL-1.
-
-- **TL-UI-RECONCILE-1** `[sonnet/high]`: ID Reconciliation panel — multi-file upload (2–6 files), PRE-CHECK result display (compatibility groups, suggested matching order), pairwise match table (side-by-side, sorted by certainty descending, chunked 50 rows, bulk-accept 100% button, per-row verify/reject), pattern suggestion panel (ranked suggestions with expected match count, apply button), recode workflow (action picker, cleaned ID preview, re-run matching), many-to-many flag dialog (mandatory written reason), id transformation download (YAML).  
-  Depends: TL-IDLIB-CORE-1, TL-UI-SHELL-1.
-
-- **TL-UI-SCAFFOLD-1** `[sonnet/medium]`: Data analysis recipe Scaffolding panel — file upload, "Continue from ID Reconciliation" mode (uses session-held reconciliation output), join key selection, boilerplate ZIP download. Displays what was baked in (ID cleaning steps, join keys, file count).  
-  Depends: TL-SCAFFOLD-1, TL-UI-RECONCILE-1.
-
-- **TL-UI-SYNTH-1** `[sonnet/medium]`: Synthetic Data panel — schema/file upload, proposed config review table (per-column editable params), mode toggle (Demo / Stress test), error injection config block (shown only in stress_test mode), n_rows input, generate button, scenario save/load controls, download TSV + YAML config.  
-  Depends: TL-SYNTH-1, TL-UI-SHELL-1.
-
-- **TL-UI-ANON-1** `[sonnet/medium]`: Anonymisation panel — file upload (multi-file), ID column selector, personal column selector (to strip), pattern picker (sequential/hash/custom), generate button, download anonymised TSV(s) + mapping TSV + de-anonymisation instructions.  
-  Depends: TL-ANON-1, TL-UI-SHELL-1.
+- Matching rules, look-alikes, trimming, encodings, the check of one file: `.claude/design/data_matching.md`.
+- Completion of the ids: `.claude/design/data_engine.md`.
+- The TEST_LAB switch and the deployments: `.claude/design/app_features_scoping_guide.md`.
+- Recipe format: `.claude/design/recipe_format_spec.md`.
+- HOME's side of every hand-over: `.claude/design/spaces/HOME.md`.
+- BLUEPRINT's "New recipe from data files": `.claude/design/spaces/BLUEPRINT.md` (D-1163, D-1181).
+- The how-to of the tools for a user: the user book (`docs/`), which follows this design.

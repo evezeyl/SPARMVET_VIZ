@@ -1,12 +1,12 @@
 # Checklist: `.claude/design/developer_workflow.md` and `.claude/design/current_limits.md` (matching parts)
 
-**Complete for its matching part: yes; rows that go to the TEST_LAB document stay OPEN until it exists (D-1258).** Method: the matching lines of both found and read. Both pages stay (`current_limits.md` is its own page; `developer_workflow.md` is the TEST_LAB document's source).
+**Complete for its matching part: yes; the rows that went to the TEST_LAB document are closed and name its section (task CONSOL-TEST-LAB, D-1258).** Method: the matching lines of both found and read. Both pages stay (`current_limits.md` is its own page; `developer_workflow.md` was a source of the TEST_LAB document (`consolidation/test_lab/design_and_contract_pointers.md`)).
 
 | File | Line(s) | Element | Disposition |
 |---|---|---|---|
-| developer_workflow.md | 64, 79-80 | prepare data in TEST_LAB: reformat, reconcile ids | belongs to the TEST_LAB document; data_matching.md section 3 |
+| developer_workflow.md | 64, 79-80 | prepare data in TEST_LAB: reformat, reconcile ids | TEST_LAB.md sections 1 and 6; data_matching.md section 3 |
 | developer_workflow.md | 86, 112-118 | the scaffolder bakes verified join keys | replaced by D-1175, D-1163 |
-| developer_workflow.md | 136-142, 247-248 | hand-over by files only; id reconciliation before the join | belongs to the TEST_LAB document |
+| developer_workflow.md | 136-142, 247-248 | hand-over by files only; id reconciliation before the join | TEST_LAB.md section 13 |
 | current_limits.md | 15 | CR-only file read as one line | data_matching.md section 6 and Built differs |
 | current_limits.md | 16 | the file is read in full once | data_matching.md section 7 |
 | current_limits.md | 17 | non-breaking space inside a value not removed by `strip` | data_matching.md sections 4, 5 |
