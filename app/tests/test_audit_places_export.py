@@ -236,27 +236,46 @@ def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_passes_the_run_c
 
 # --- D-1291: the comment of an audit step is "<reason>; Note at this place: <note>; <date>" ---------------------------------------------------------------------------------
 WHEN = "2026-12-13T10:20:30+01:00"
+DAY = "2026-12-13"
 REASON = "keep the hits below 99 for this check"
 
 
 @pytest.mark.parametrize("fields, expected", [
     ({}, REASON),                                                                                        # no note, no date (an unstamped node)
-    ({"verified_at": WHEN}, f"{REASON}; {WHEN}"),                                                        # no note: the note part is left out
-    ({"place_note": "second plate", "verified_at": WHEN}, f"{REASON}; Note at this place: second plate; {WHEN}"),
+    ({"verified_at": WHEN}, f"{REASON}; {DAY}"),                                                        # no note: the note part is left out
+    ({"place_note": "second plate", "verified_at": WHEN}, f"{REASON}; Note at this place: second plate; {DAY}"),
     ({"place_note": "second plate"}, f"{REASON}; Note at this place: second plate"),
-    ({"place_note": "   ", "verified_at": WHEN}, f"{REASON}; {WHEN}"),                                   # a note of spaces only is no note
-    ({"place_note": "", "verified_at": WHEN}, f"{REASON}; {WHEN}"),
-    ({"place_note": "  padded  ", "verified_at": WHEN}, f"{REASON}; Note at this place: padded; {WHEN}"),
-    ({"place_note": "a; b", "verified_at": WHEN}, f"{REASON}; Note at this place: a; b; {WHEN}"),       # "; " inside the note: nothing splits the comment back
+    ({"place_note": "   ", "verified_at": WHEN}, f"{REASON}; {DAY}"),                                   # a note of spaces only is no note
+    ({"place_note": "", "verified_at": WHEN}, f"{REASON}; {DAY}"),
+    ({"place_note": "  padded  ", "verified_at": WHEN}, f"{REASON}; Note at this place: padded; {DAY}"),
+    ({"place_note": "a; b", "verified_at": WHEN}, f"{REASON}; Note at this place: a; b; {DAY}"),       # "; " inside the note: nothing splits the comment back
 ])
 def test_the_comment_of_an_audit_step_is_reason_note_date(fields, expected):
     from app.modules.audit_places import audit_comment
     assert audit_comment({**node(), **fields}) == expected
 
 
+@pytest.mark.parametrize("when, day", [
+    ("2026-12-13T23:59:30+01:00", "2026-12-13"),    # just before local midnight: the local day, not the UTC one
+    ("2026-12-13T00:00:30+01:00", "2026-12-13"),    # just after local midnight (UTC is the 12th)
+    ("2026-12-13T23:59:30-08:00", "2026-12-13"),
+    ("2026-12-13", "2026-12-13"),
+    ("2026-12-13T10:20:30", "2026-12-13"),
+])
+def test_the_date_is_the_local_day_of_verified_at(when, day):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": when}) == f"{REASON}; {day}"
+
+
+@pytest.mark.parametrize("when", ["yesterday", "2026-13-45T10:00:00", "13/12/2026", "2026-12-1", "2026-12-13T99:00:00"])
+def test_an_invalid_verified_at_leaves_the_date_out_never_a_broken_date(when):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": when}) == REASON
+
+
 def test_a_reason_with_a_semicolon_is_kept_whole():
     from app.modules.audit_places import audit_comment
-    assert audit_comment({"reason": "low quality; resequenced", "verified_at": WHEN}) == f"low quality; resequenced; {WHEN}"
+    assert audit_comment({"reason": "low quality; resequenced", "verified_at": WHEN}) == f"low quality; resequenced; {DAY}"
 
 
 @pytest.mark.parametrize("reason", ["", "   ", "\t\n", None, 5])
@@ -294,7 +313,7 @@ def test_the_copy_and_the_baked_recipe_write_the_same_comment_in_both_forms(worl
     """D-1280 one form: HOME's copy and the export write the same comment (note and date included)."""
     from app.modules.audit_places import audit_copy_for
     noted = {**node(), "place_note": "second plate", "verified_at": WHEN}
-    want = f"{REASON}; Note at this place: second plate; {WHEN}"
+    want = f"{REASON}; Note at this place: second plate; {DAY}"
     (found,) = all_audit_steps(audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe)
     assert found.step["comment"] == want
     baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]

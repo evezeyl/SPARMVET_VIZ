@@ -25,6 +25,7 @@ Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/hand
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 import json
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -115,9 +116,19 @@ def nodes_signature(nodes: Iterable[dict]) -> Tuple[Any, ...]:
 NOTE_PREFIX = "Note at this place: "
 
 
+def _local_day(when: str) -> str:
+    """The day (YYYY-MM-DD) written in an ISO 8601 moment, as written (its own offset, no conversion); "" for an empty or invalid text."""
+    if not when:
+        return ""
+    try:
+        return datetime.fromisoformat(when).date().isoformat()
+    except ValueError:
+        return ""
+
+
 def audit_comment(node: dict) -> str:
     """The `comment` of the audit step(s) of a node (D-1291): "<reason>; Note at this place: <note>; <date>". The note part is left out when the place has no note (a note of spaces only
-    is none); the date part is the moment of "User verified" (`verified_at`, as stored: ISO 8601, local time with the offset, to the second) and is left out for a node that has none. Nothing
+    is none); the date part is the DAY of "User verified" (D-1312: the local day written in `verified_at`, no conversion to UTC; only a pointer for the user, `audit_steps.yaml` keeps the full moment) and is left out for a node that has none or whose `verified_at` is not a valid ISO 8601 moment (never a broken date). Nothing
     reads the comment back into its parts (it is text for people; the records are in `audit_steps.yaml`), so a "; " inside the reason or the note changes nothing."""
     require_reason(node.get("reason"))   # before the comment is built: "; <date>" must not pass for a reason
     parts = [node["reason"]]
@@ -125,8 +136,9 @@ def audit_comment(node: dict) -> str:
     if note:
         parts.append(NOTE_PREFIX + note)
     when = str(node.get("verified_at") or "").strip()
-    if when:
-        parts.append(when)
+    day = _local_day(when)
+    if day:
+        parts.append(day)
     return "; ".join(parts)
 
 
