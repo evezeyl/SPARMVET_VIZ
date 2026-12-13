@@ -1,0 +1,7 @@
+# D-1327: names the missing values of the family for plot B. A gene without a family is a null in gene_name_family; a plasmid replicon has an
+# identifier (gene_identifier) but no family (3371 rows), while the 14 genes with the text NA have neither. There is no list of the families:
+# the two labels sit in their alphabetical place among the families (a known limitation, .claude/design/current_limits.md).
+steps:
+  - action: polars_with_columns
+    named_exprs:
+      gene_name_family: "pl.when(pl.col('gene_name_family').is_not_null()).then(pl.col('gene_name_family')).when(pl.col('gene_identifier').is_not_null()).then(pl.lit('plasmid replicon')).otherwise(pl.lit('family not stated'))"

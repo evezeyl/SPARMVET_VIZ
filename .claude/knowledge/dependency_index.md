@@ -2541,6 +2541,13 @@
 - **consumed_by:** `any YAML plot spec using these component names`, `libs/viz_factory/src/viz_factory/viz_factory.py (via registry)`, `libs/blueprint_arch/src/blueprint_arch/schema_registry.py (ui_schema via COMPONENT_SCHEMAS)`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-075)`
 
+## `libs/viz_factory/src/viz_factory/group_order.py`
+- **Role:** `plot`
+- **provides:** `function:ordered_multitype_sort`, `function:ordered_id_var`, `function:install_deterministic_groups`
+- **consumes:** `plotnine._utils.multitype_sort and plotnine._utils._id_var (replaced by the functions here)`, `pandas`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py (installs it at import)`, `libs/viz_factory/tests/test_missing_values_order.py`
+- **doc:** `.claude/design/plot_config_cascade.md section 6.4`, `.claude/rules/rules_viz_factory.md section 8`
+
 ## `libs/viz_factory/src/viz_factory/guides/core.py`
 - **Role:** `plot`
 - **provides:** `component:guides`, `component:guide_legend`, `component:guide_colorbar`, `component:guide_colourbar`, `component:guide_none`, `component:guide_nrow`, `component:guide_ncol`, `component:guide_title`, `component:guide_label`, `component:guide_direction`, `component:guide_reverse`
@@ -2597,7 +2604,7 @@
 ## `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **Role:** `plot`
 - **provides:** `class:VizFactory`, `function:VizFactory.render`, `constant:DEFAULT_RANDOM_STATE`, `function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)`
-- **consumes:** `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/font_check.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/pipeline_error.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`
+- **consumes:** `libs/viz_factory/src/viz_factory/group_order.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/font_check.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/pipeline_error.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py`, `HOME`, `the export`, `Blueprint and the gallery through PlotEngines)`, `app/handlers/home_theater.py (show_draw_errors)`, `app/modules/wrangle_studio.py (show_draw_errors)`, `app/tests/test_render_every_plot.py`, `libs/viz_factory/tests/`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-081`, `ADR-090`, `ADR-094`, `ADR-106)`
 

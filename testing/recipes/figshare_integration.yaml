@@ -79,6 +79,7 @@ joins:
     - dataset_id: fg_genotypes
     - dataset_id: metadata_schema
     tier1: !include 'figshare_integration/wrangling/figshare_triple_join_steps.yaml'
+    tier2: !include 'figshare_integration/wrangling/figshare_triple_join_tier2.yaml'
 
 plot_defaults:
   theme: theme_bw

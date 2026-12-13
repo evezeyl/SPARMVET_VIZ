@@ -425,7 +425,7 @@ The three sections share one id space; a repeated id is an error (today the seco
 | Key | | Meaning |
 |---|---|---|
 | `type` | R | a Polars dtype name that a text file can hold (below) |
-| `categories` | o | the levels of an `Enum`, in order (required for `Enum`; it also fixes the axis order of a plot) |
+| `categories` | o | the levels of an `Enum`, in order (required for `Enum`; it also fixes the axis order of a plot, the legend and the order of the segments of a stack. An order with a meaning is set here, on the column (D-1329): a `scale_*_discrete` `limits` changes legend and colours but does not reorder a stack. Missing values of such a column come last, D-1326) |
 | `precision`, `scale` | o | for `Decimal` |
 | `format` | o | the parse format for `Date`, `Datetime`, `Time` |
 | `time_unit`, `time_zone` | o | for `Datetime` |
