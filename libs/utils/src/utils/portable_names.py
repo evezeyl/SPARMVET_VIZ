@@ -1,7 +1,7 @@
 """The portable set of characters for ids and for the names the app makes (D-1279, D-1283, D-1284, D-1285, D-1286).
 
-An id (recipe, table, plot and group id) becomes a file or folder name, so it may hold only what every system accepts: Latin letters, with accents or not (a, z, ae, oe, aa, ä, ö, ü, é and the like),
-the digits 0 to 9, `_` and `-`. Visible names, titles and data stay free for any language (they are never file names without going through `file_stem`).
+An id (recipe, table and plot id) becomes a file or folder name, so it may hold only what every system accepts: Latin letters, with accents or not (a, z, ae, oe, aa, ä, ö, ü, é and the like),
+the digits 0 to 9, `_` and `-`. Visible names, titles and data stay free for any language (they are never file names without going through `file_stem`). The group id is the exception (D-1305, replaces D-1286 for group ids only): free text, except characters no file name can hold (`id_problem(free_text=True)`).
 
 What this module settles, in one place, for every writer and reader of such names:
 
@@ -78,9 +78,9 @@ def id_problem(identifier: object, *, kind: str = "id", free_text: bool = False)
 
     The id is judged in NFC (a name that arrived in NFD is the same id) and is never changed.
 
-    `free_text=True` (the group id, PROVISIONAL, an open choice reported to Eve): a space, an emoji or punctuation is allowed, because shipped recipes write group ids such as
-    'Quality Control'; only a control character, a character that no file name may hold on Windows (`< > : " / \\ | ? *`), a trailing space or dot, a reserved name and a length over the
-    limits are refused."""
+    `free_text=True` (the group id, D-1305: free text as the recipe writes it, except characters no file name can hold): a space, an emoji, another script or punctuation is allowed, because
+    recipes write group ids such as 'Quality Control' and 'Cat <cat emoji>'; only a control character, a character that no file name may hold on Windows (`< > : " / \\ | ? *`), a trailing space or dot,
+    a reserved name and a length over the limits are refused. The group id never names a file (the page element id made from it is `ascii_token`, D-1310); the refusals are the one set of N01."""
     if not isinstance(identifier, str) or not identifier:
         return f"the {kind} is empty or is not text"
     form = nfc(identifier)
@@ -121,7 +121,10 @@ def slug_problem(value: object, kind: str) -> Optional[str]:
             return f"{lead}: a plot id starts with a letter and has small letters only."
         problem = id_problem(value, kind="plot id")
         return f"{lead}: {problem}" if problem else None
-    # a NEW group id follows the portable set of D-1286 (the check still lets an existing free-text group id stand, PROVISIONAL): a form never makes an id that the decision does not name
+    if kind == "group":
+        # D-1305 (replaces D-1286 for group ids): free text, the same set as N01 (`id_problem(free_text=True)`)
+        problem = id_problem(value, kind="group id", free_text=True)
+        return f"A group ID is free text (a space, an emoji or another language is fine), except characters no file name can hold: {problem}" if problem else None
     problem = id_problem(value, kind=f"{kind} id")
     return f"{lead}: {problem}" if problem else None
 

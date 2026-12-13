@@ -673,16 +673,18 @@ def test_the_original_passes_run_and_a_copy_with_steps_passes_audit_but_a_plain_
     add_step(audit, "T3:p", FILTER_V, "why")
     assert [p for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors] == []
     for profile in ("run", "build", "gallery"):
-        problems = [p for p in check_recipe(audit.recipe, profile, catalogs=CATALOGS).errors if p.code == "ST08"]
-        assert len(problems) == 5 and all("not an audit recipe" in p.message for p in problems), (profile, problems)
+        problems = [p for p in check_recipe(audit.recipe, profile, catalogs=CATALOGS).errors if p.code == "AU05"]
+        assert len(problems) == 5 and all("only inside a session" in p.message for p in problems), (profile, problems)
     assert check_recipe(start(base).recipe, "audit", catalogs=CATALOGS).errors == []
 
 
-def test_a_copy_that_names_its_original_passes_the_profile_run_as_the_exported_audit_recipe_does(base):
+def test_a_copy_that_names_its_original_is_refused_by_the_profile_run_and_accepted_by_the_profile_audit(base):
+    """D-1290 (it replaces the test that let the exported audit recipe pass `run`): `info.audit_of` and the audit steps belong to a session; the recipes folder (`run`) refuses both."""
     audit = start(base)
     add_step(audit, "T1:A", FILTER_V, "a reason")
     audit.recipe["info"]["audit_of"] = "other_recipe"
-    assert [p for p in check_recipe(audit.recipe, "run", catalogs=CATALOGS).errors if p.code == "ST08"] == []
+    assert [p for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors] == []
+    assert sorted(p.path for p in check_recipe(audit.recipe, "run", catalogs=CATALOGS).errors if p.code == "AU05") == ["data_schemas.A.tier1.steps[2].id", "info.audit_of"]
 
 
 def test_an_audit_step_is_judged_like_any_step_against_its_action(base):

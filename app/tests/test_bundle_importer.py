@@ -35,11 +35,13 @@ def _make_recipe(root: Path, recipe_id: str, data_path: Path) -> Path:
     """A minimal, real recipe — same shape as test_cache_keys.py's make_data_analysis_recipe."""
     entry = root / f"{recipe_id}.yaml"
     entry.write_text(f"""id: {recipe_id}
+spec_version: 1
 info: {{ui_label: Tiny}}
 data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
+    ui_label: T
     source: {{type: local_tsv}}
     null_values: []
     strip: false
@@ -51,6 +53,7 @@ data_schemas:
     tier2: {{steps: []}}
 joins:
   C:
+    ui_label: C
     ingredients:
       - dataset_id: T
     tier1: {{steps: []}}

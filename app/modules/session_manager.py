@@ -22,7 +22,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
@@ -32,6 +32,7 @@ import hashlib
 import json
 import re
 import shutil
+import tempfile
 import uuid
 import zipfile
 from dataclasses import dataclass, field
@@ -41,6 +42,7 @@ from typing import Any, TypedDict
 
 from app.modules import app_versions as av
 from app.modules import session_data
+from app.modules.recipe_copy import copy_check_refusal
 from utils import timestamps
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
@@ -989,6 +991,14 @@ class SessionManager:
                     if hashlib.sha256(zf.read(member)).hexdigest() != copy["sha256"]:
                         raise SessionImportRefused(
                             f"The zip was refused and nothing was written: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
+                    if copy["what"] == "recipe":
+                        # D-1313: the copy is judged by the recipe check with the profile `audit` before anything is written; a copy that fails refuses the whole zip
+                        with tempfile.TemporaryDirectory() as scratch:
+                            judged = Path(scratch) / member.rsplit("/", 1)[-1]
+                            judged.write_bytes(zf.read(member))
+                            check_refusal = copy_check_refusal(judged, "imported")
+                        if check_refusal:
+                            raise SessionImportRefused(f"The zip was refused and nothing was written. {check_refusal}")
                 same = self._stored_register_equal_to(zipped)
                 if same is not None:
                     raise SessionSameRegister(same, zipped)

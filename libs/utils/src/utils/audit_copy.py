@@ -212,6 +212,12 @@ def _key_drop(step: Any, recipe: dict, place: str, gate: Optional[key_drop.DropG
     return None
 
 
+def require_reason(reason: Any) -> None:
+    """The one rule that an audit step has a reason: a text that is not empty and not only spaces (the audit gatekeeper). Raises `AuditCopyError`."""
+    if not isinstance(reason, str) or not reason.strip():
+        raise AuditCopyError("An audit step needs its reason: a text that is not empty.")
+
+
 def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Optional[PlanBook] = None) -> str:
     """Write ONE audit step as a plain step at the end of the `steps` of `place`, after the ones already there, and return its id (changes the copy; a refused call changes nothing).
 
@@ -228,8 +234,7 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
     stale = [k for k in (recipe_tiers.OLD_AUDIT_LIST, recipe_tiers.OLD_AUDIT_REASON) if k in step]
     if stale:
         raise AuditCopyError(f"The step holds {', '.join(stale)}. {recipe_tiers.TWO_LIST_REMOVED}")
-    if not isinstance(comment, str) or not comment.strip():
-        raise AuditCopyError("An audit step needs its reason: a text that is not empty.")
+    require_reason(comment)
     written = copy.deepcopy(step)
     written["id"] = f"audit_{audit.audit_id}_{audit.created + 1}"
     written["comment"] = comment

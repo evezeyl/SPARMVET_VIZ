@@ -89,9 +89,12 @@ def test_an_original_at_114_is_accepted_and_at_115_refused_and_its_audit_copy_op
     recipe = _long_copy(tmp_path / "real", stem)
     raw, _ = load_recipe(recipe)
     assert len(name_budget.longest_paths(raw, stem)[0][1]) == longest
-    names = lambda path: [p for p in validate_data_analysis_recipe(path, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
+    names = lambda path, profile="run": [p for p in validate_data_analysis_recipe(path, profile, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
     assert bool(names(recipe)) is refused
-    assert bool(names(_audit_copy(recipe, stem))) is refused, "the audit copy is judged as it is: it fits exactly when the original fits"
+    # D-1290, D-1313: the audit copy is a session's copy, so it is judged with the profile `audit` (the gate refuses it with AU05 under any other profile)
+    audit_copy = _audit_copy(recipe, stem)
+    assert any("[AU05]" in str(p) for p in validate_data_analysis_recipe(audit_copy, home_gate=True, name_check=name_budget.name_problem)), "outside a session the gate refuses it"
+    assert bool(names(audit_copy, "audit")) is refused, "the audit copy is judged as it is: it fits exactly when the original fits"
 
 
 def test_an_id_the_stored_name_rule_refuses_is_not_judged_here(on_windows):

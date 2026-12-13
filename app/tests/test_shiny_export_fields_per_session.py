@@ -145,6 +145,11 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
 
     # the export of A holds A's values and ALL plots of A
     _choose_recipe(page, A)
+    expect(page.locator("#data_analysis_recipe_id")).to_have_value(A, timeout=30_000)
+    _wait_shiny(page, 30_000)
+    _open_export_panel(page)   # the switch can leave the panel closed or drawing again
+    expect(page.locator(BTN)).to_be_visible(timeout=15_000)
+    expect(page.locator(BTN)).not_to_have_class(re.compile("export-not-ready"), timeout=30_000)
     _expect_fields(page, {**chosen_a, "label": ""}, "A again before the export")
     page.locator("#export_user_name").fill("labelA")
     _wait_shiny(page)

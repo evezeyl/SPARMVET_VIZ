@@ -200,7 +200,8 @@ CASES = [
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "pl.col('v').shuffle(seed=1)"}}), "run"),
     ("ST07", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": "v", "na": "keep"}), "run"),
     ("ST08", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "mine", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "run"),
-    ("ST08", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "build"),
+    ("AU05", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "build"),
+    ("AU05", "E", lambda r: r["info"].update(audit_of="the_original"), "run"),
     ("ST09", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "keep", "__metadata__": {}}), "run"),
     ("ST10", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "maybe"}), "run"),
     ("J01", "E", lambda r: r["joins"]["AB"].update(output_fields={}), "run"),
@@ -339,7 +340,7 @@ def test_build_profile_accepts_placeholders_that_run_refuses():
     assert check(raw, "build").problems == []
 
 
-AUDIT_CODES = ("ST08", "ST03")
+AUDIT_CODES = ("ST08", "ST03", "AU05")
 AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "comment": "why"}
 
 
@@ -352,16 +353,17 @@ def with_audit_step(raw, *steps):
     return raw
 
 
-def test_an_audit_id_is_accepted_only_in_an_audit_recipe_and_every_other_id_is_refused():
-    """D-1280: an audit step is a plain step with an audit id in the steps of its tier. The audit profile, or a recipe that names its original in `info.audit_of`, may hold
-    one; in any other recipe it is refused; an id that is not of the audit form is refused everywhere."""
+def test_an_audit_id_is_accepted_only_in_the_profile_audit_and_every_other_id_is_refused():
+    """D-1280, D-1290: an audit step is a plain step with an audit id in the steps of its tier. Only the profile `audit` (a session) may hold one; in `run` (the recipes folder), `build`
+    (BLUEPRINT) and `gallery` it is refused (AU05), also when the recipe names its original in `info.audit_of`; an id that is not of the audit form is refused everywhere (ST08)."""
     raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP))
     assert audit_codes(raw, "audit") == []
     for profile in ("run", "build", "gallery"):
-        assert audit_codes(raw, profile) == ["ST08"], profile
+        assert audit_codes(raw, profile) == ["AU05"], profile
     named = mutated(lambda r: (with_audit_step(r, AUDIT_STEP), r["info"].update(audit_of="the_original")))
+    assert audit_codes(named, "audit") == []
     for profile in ("run", "build"):
-        assert audit_codes(named, profile) == [], profile
+        assert audit_codes(named, profile) == ["AU05", "AU05"], profile   # both places are named: the key and the step
     ill_formed = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "audit_zz"}))
     other = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"}))
     for profile in ("run", "build", "audit"):
@@ -847,6 +849,33 @@ def test_a_group_id_may_be_free_text_but_not_hold_a_character_no_file_name_may_h
         assert "N01" not in _codes(lambda r, ok=ok: r["analysis_groups"].update({ok: r["analysis_groups"].pop("g")})), ok
     for bad in ("a:b", "a|b", "a?", "end.", "end "):
         assert "N01" in _codes(lambda r, bad=bad: r["analysis_groups"].update({bad: r["analysis_groups"].pop("g")})), bad
+
+
+def _group_codes(gid):
+    return _codes(lambda r: r["analysis_groups"].update({gid: r["analysis_groups"].pop("g")}))
+
+
+def test_d1305_every_character_no_file_name_can_hold_is_n01_in_a_group_id_and_emoji_and_cjk_pass():
+    for ch in '/\\:*?"<>|' + "\x00\x1f\n\t":
+        assert "N01" in _group_codes("a" + ch + "b"), repr(ch)
+    for ok in ("\u8d28\u91cf \u63a7\u5236", "Cat \U0001f431", "QA Canaries", "AMR Integration", "Quality Control", "a b", "x-y.z"):
+        assert "N01" not in _group_codes(ok), ok
+    # decided (D-1305 keeps what N01 did): a space or a dot at the end, and a reserved name, are refused
+    for bad in ("end ", "end.", "CON", "nul"):
+        assert "N01" in _group_codes(bad), bad
+
+
+def test_d1305_the_group_id_is_free_text_but_table_join_plot_and_recipe_ids_are_not():
+    assert "N01" in _codes(lambda r: r["data_schemas"].update({"tab le": r["data_schemas"].pop("B")}))
+    assert "P03" in _codes(lambda r: r["analysis_groups"]["g"].update(plots={"a b": r["analysis_groups"]["g"]["plots"]["p"]}))
+    assert "N01" in _codes(lambda r: r.update(id="a b"), file_stem="a b")
+
+
+def test_d1305_a_ui_label_is_free_text_and_never_n01():
+    def change(r):
+        r["analysis_groups"]["g"]["ui_label"] = 'Cat \U0001f431 / "AMR": <a|b>*?'
+        r["analysis_groups"]["g"]["plots"]["p"]["ui_label"] = "a/b:c?"
+    assert "N01" not in _codes(change)
 
 
 def test_two_group_ids_that_are_one_letter_in_two_unicode_forms_are_n02_and_the_capital_pair_too():

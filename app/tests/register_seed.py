@@ -44,9 +44,49 @@ def seed_session(sm: SessionManager, folder: Path, recipe_id: str = "my_pipeline
 
 
 def tiny_copy(recipe_id: str):
-    """W2: the flat copy of a template the tests' registers point to (a session has one copy of its template, D-0975): a recipe of one line, enough for the register and the Restore."""
+    """W2: the flat copy of a template the tests' registers point to (a session has one copy of its template, D-0975): a tiny recipe that passes the check of the profile `audit` (D-1313), enough for the register and the Restore."""
     from app.modules.recipe_copy import FlatCopy
-    return FlatCopy(recipe_id=recipe_id, text=f"id: {recipe_id}\n")
+    return FlatCopy(recipe_id=recipe_id, text=tiny_recipe_text(recipe_id))
+
+
+def tiny_recipe_text(recipe_id: str) -> str:
+    """The smallest recipe that passes the recipe check with the profile `audit` (D-1313): one table, one plot. A session copy is judged by that check at Restore and at every import."""
+    return f"""id: {recipe_id}
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info: {{ui_label: Tiny}}
+data_schemas:
+  T:
+    ui_label: T
+    source: {{type: local_tsv}}
+    null_values: []
+    strip: false
+    completion: {{marker: T_not_in_original_data, meaning: no result for this entity}}
+    input_fields:
+      sample_id: {{original_name: sample_id, type: Categorical, ui_label: Sample, is_entity_id: true}}
+      group: {{original_name: group, type: Categorical, ui_label: Group}}
+    tier1: {{steps: []}}
+    tier2: {{steps: []}}
+joins:
+  C:
+    ui_label: C
+    ingredients:
+      - dataset_id: T
+    tier1: {{steps: []}}
+    tier2: {{steps: []}}
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p:
+        ui_label: P
+        target_dataset: C
+        mapping: {{x: group}}
+        layers:
+          - name: geom_bar
+            params: {{}}
+"""
 
 
 def kept_tiny_copy(manager: SessionManager, session_id: str, recipe_id: str = "tiny") -> dict:
