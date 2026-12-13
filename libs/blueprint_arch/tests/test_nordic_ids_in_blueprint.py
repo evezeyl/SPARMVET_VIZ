@@ -54,7 +54,6 @@ def test_the_cytoscape_elements_keep_two_such_schemas_apart():
 @pytest.mark.parametrize("kind, good, bad", [
     ("plot", ["pl" + AE + OE + AA, "per_year", "a1"], ["Plot", "_x", "a b", "p\U0001f431", "con", "a" * 300]),
     ("table", ["Tab", "t" + AE + "b", "tab-1", "_x"], ["a b", "a.b", "p\U0001f431", "nul"]),
-    ("group", ["gr" + OE + "n", "Gr_1"], ["Quality Control", "a b", "a/b"]),
     ("recipe", ["r" + AA, "1_test", "my-recipe"], ["_x", "a b", "a.b", ""]),
 ])
 def test_the_one_definition_refuses_what_the_check_refuses(kind, good, bad):
@@ -63,6 +62,13 @@ def test_the_one_definition_refuses_what_the_check_refuses(kind, good, bad):
     for value in bad:
         problem = portable_names.slug_problem(value, kind)
         assert problem and ("snake_case" in problem if kind == "plot" else "may hold Latin letters" in problem), (kind, value, problem)
+
+
+def test_a_new_group_id_is_free_text_like_the_check_says_d1305():
+    for value in ["Quality Control", "Cat \U0001f431", "gr" + OE + "n", "Gr_1", "\u8d28\u91cf"]:
+        assert portable_names.slug_problem(value, "group") is None, value
+    for value in ["a/b", "a\\b", "a:b", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b", "a\x00b", "a\tb", "end ", "end.", "CON", "a" * 300, "", "  "]:
+        assert portable_names.slug_problem(value, "group"), value
 
 
 def test_the_plot_rule_is_the_check_rule_p03():
@@ -108,9 +114,18 @@ def test_create_plot_and_create_group_refuse_what_the_check_refuses(tmp_path, ba
     path = _recipe(tmp_path)
     ok, message = create_plot(path, "GroupA", bad, "x")
     assert not ok and ("snake_case" in message or "may hold Latin letters" in message)
-    if bad != "Big":
+    if bad == "a/b":     # a group id is free text (D-1305): only a character no file name can hold is refused
         ok, message = create_group(path, bad, "x")
-        assert not ok and "may hold Latin letters" in message
+        assert not ok and "no file name can hold" in message
+
+
+def test_create_group_accepts_a_free_text_group_id_and_create_plot_still_refuses_a_plot_id_with_a_space(tmp_path):
+    path = _recipe(tmp_path)
+    ok, message = create_group(path, "Cat \U0001f431", "x")
+    assert ok, message
+    assert "Cat \U0001f431" in open(path, encoding="utf-8").read()
+    ok, message = create_plot(path, "Cat \U0001f431", "a b", "x")
+    assert not ok and "snake_case" in message
 
 
 def test_a_branch_with_a_nordic_letter_in_the_new_id_is_planned_and_a_bad_one_refused(tmp_path):

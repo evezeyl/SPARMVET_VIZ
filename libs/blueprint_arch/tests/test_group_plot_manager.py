@@ -98,9 +98,14 @@ class TestCreateGroup:
         assert list_groups_plots(tmp_data_analysis_recipe)["EmptyLabel"]["ui_label"] == "EmptyLabel"
 
     def test_rejects_invalid_id(self, tmp_data_analysis_recipe):
-        ok, msg = create_group(tmp_data_analysis_recipe, "has space", "label")
+        ok, msg = create_group(tmp_data_analysis_recipe, "has/slash", "label")
         assert not ok
-        assert "may hold Latin letters" in msg
+        assert "no file name can hold" in msg
+
+    def test_accepts_a_group_id_with_a_space(self, tmp_data_analysis_recipe):
+        """A group id is free text (D-1305)."""
+        ok, _ = create_group(tmp_data_analysis_recipe, "has space", "label")
+        assert ok
 
     def test_rejects_duplicate(self, tmp_data_analysis_recipe):
         ok, _ = create_group(tmp_data_analysis_recipe, "GroupA", "label")

@@ -849,6 +849,33 @@ def test_a_group_id_may_be_free_text_but_not_hold_a_character_no_file_name_may_h
         assert "N01" in _codes(lambda r, bad=bad: r["analysis_groups"].update({bad: r["analysis_groups"].pop("g")})), bad
 
 
+def _group_codes(gid):
+    return _codes(lambda r: r["analysis_groups"].update({gid: r["analysis_groups"].pop("g")}))
+
+
+def test_d1305_every_character_no_file_name_can_hold_is_n01_in_a_group_id_and_emoji_and_cjk_pass():
+    for ch in '/\\:*?"<>|' + "\x00\x1f\n\t":
+        assert "N01" in _group_codes("a" + ch + "b"), repr(ch)
+    for ok in ("\u8d28\u91cf \u63a7\u5236", "Cat \U0001f431", "QA Canaries", "AMR Integration", "Quality Control", "a b", "x-y.z"):
+        assert "N01" not in _group_codes(ok), ok
+    # decided (D-1305 keeps what N01 did): a space or a dot at the end, and a reserved name, are refused
+    for bad in ("end ", "end.", "CON", "nul"):
+        assert "N01" in _group_codes(bad), bad
+
+
+def test_d1305_the_group_id_is_free_text_but_table_join_plot_and_recipe_ids_are_not():
+    assert "N01" in _codes(lambda r: r["data_schemas"].update({"tab le": r["data_schemas"].pop("B")}))
+    assert "P03" in _codes(lambda r: r["analysis_groups"]["g"].update(plots={"a b": r["analysis_groups"]["g"]["plots"]["p"]}))
+    assert "N01" in _codes(lambda r: r.update(id="a b"), file_stem="a b")
+
+
+def test_d1305_a_ui_label_is_free_text_and_never_n01():
+    def change(r):
+        r["analysis_groups"]["g"]["ui_label"] = 'Cat \U0001f431 / "AMR": <a|b>*?'
+        r["analysis_groups"]["g"]["plots"]["p"]["ui_label"] = "a/b:c?"
+    assert "N01" not in _codes(change)
+
+
 def test_two_group_ids_that_are_one_letter_in_two_unicode_forms_are_n02_and_the_capital_pair_too():
     import unicodedata
     nfd = unicodedata.normalize("NFD", AA)
