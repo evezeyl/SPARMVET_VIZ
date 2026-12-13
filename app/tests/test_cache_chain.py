@@ -59,11 +59,13 @@ class World:
         (frag / "C_tier2.yaml").write_text(json.dumps({"steps": list(steps_tier2)}))
         entry = self.data_analysis_recipes_dir / "tiny.yaml"
         entry.write_text(f"""id: tiny
+spec_version: 1
 info: {{ui_label: Tiny}}
 data_engine: python-polars
 plot_engine: python-plotnine
 data_schemas:
   T:
+    ui_label: T
     source: {{type: local_tsv}}
     null_values: []
     strip: false
@@ -74,6 +76,7 @@ data_schemas:
     tier1: !include 'tiny/wrangling/T_tier1.yaml'
 joins:
   C:
+    ui_label: C
     ingredients:
       - dataset_id: T
     tier1: !include 'tiny/wrangling/C_tier1.yaml'

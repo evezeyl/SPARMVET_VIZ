@@ -35,12 +35,13 @@ from app.modules import session_register as sr
 from app.modules.bundle_importer import import_bundle
 from app.modules.session_data import put, session_intake
 from app.modules.session_manager import LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
-from app.tests.register_seed import a_step, data_files
+from app.tests.register_seed import a_step, data_files, tiny_recipe_text
 from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_effective_run
 from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 
 BIG = SessionImportLimits(max_zip_bytes=10**8, max_unpacked_bytes=10**9, where="the test")
+TINY = tiny_recipe_text("tiny")
 UPLOAD = "sample_id\tgene\nS7\tmecA\n"
 SKIP = {"events", "revision", "last_used"}
 
@@ -50,7 +51,7 @@ def _source(tmp_path, with_recipe_copy=True):
     sm = SessionManager(tmp_path / "src" / "user")
     copy, _ = put(sm.root / KEY, _file(tmp_path / "src" / "up", "my_amr.tsv", UPLOAD), "my_amr.tsv", ".tsv")
     files = {**data_files(tmp_path / "src" / "data"), "amr": {"path": str(copy.path), "sha256": copy.sha256}}
-    record = rc.keep(sm.root / KEY, rc.FlatCopy(recipe_id="tiny", text="id: tiny\n"), "2026-12-01T10:00:00") if with_recipe_copy else None      # W2: the session's flat copy of its template
+    record = rc.keep(sm.root / KEY, rc.FlatCopy(recipe_id="tiny", text=TINY), "2026-12-01T10:00:00") if with_recipe_copy else None      # W2: the session's flat copy of its template
     register = sr.new_register("tiny", "a" * 64, files, session_id=KEY, intake=session_data.take_into_session(sm.root / KEY, session_intake({"amr": copy}), files), recipe_copy=record)
     sr.write_register(sm.root / KEY, register)
     sm.write_t3_ghost(KEY, [a_step()], {})
@@ -91,7 +92,7 @@ def test_an_imported_session_holds_its_copies_and_writes_the_event_imported(tmp_
     assert "copies_not_carried" not in event and "whole session folder" in event["detail"]
     assert (other.folder_of(KEY) / copy.rel).read_bytes() == UPLOAD.encode()
     assert session_data.stored_data_problem(register, other.folder_of(KEY)) is None
-    assert rc.read_kept(other.folder_of(KEY), sr.copy_record(register)).text == "id: tiny\n"
+    assert rc.read_kept(other.folder_of(KEY), sr.copy_record(register)).text == TINY
 
 
 def test_round_trip_export_import_gives_the_same_register_but_the_import_event(tmp_path):

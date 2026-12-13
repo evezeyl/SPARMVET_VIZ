@@ -2,7 +2,7 @@
 
 # @deps
 # provides: function:import_bundle, function:read_effective_run, class:ImportResult, class:LegResult, class:BundleImportError
-# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), libs/utils/src/utils/table_keys.py (engine_fingerprint), app/shared/gate.py (engine_load_problems — safe ConfigManager probe, ADR-077; with name_check of app/modules/name_budget.py), app/modules/session_manager.py (SessionManager), app/modules/recipe_copy.py (import_template: the session's flat copy of the bundle's recipe), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_BUNDLE_IMPORTED: the source and the event of an imported bundle)
+# consumes: libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), libs/utils/src/utils/table_keys.py (engine_fingerprint), app/shared/gate.py (engine_load_problems — safe ConfigManager probe, ADR-077; with name_check of app/modules/name_budget.py), app/modules/session_manager.py (SessionManager), app/modules/recipe_copy.py (import_template: the session's flat copy of the bundle's recipe; copy_check_refusal: its recipe check with the profile audit, D-1313), app/modules/session_register.py (SOURCE_BUNDLE, EVENT_BUNDLE_IMPORTED: the source and the event of an imported bundle)
 # consumed_by: app/handlers/export_handlers.py (define_export_server — Import control in the Export panel), app/tests/test_bundle_importer.py
 # note: the import makes a SESSION of the bundle's template on the bundle's data (SessionManager.ensure_register, D-1053); no recipe file is written
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md
@@ -49,6 +49,7 @@ import yaml
 
 from utils.table_keys import dataset_file_hashes, engine_fingerprint
 from app.shared.gate import engine_load_problems
+from app.modules.recipe_copy import copy_check_refusal
 from app.modules.name_budget import name_problem
 from utils.error_notice import notice
 from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager, check_zip_limits
@@ -354,6 +355,10 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
                 "The reproducibility recipe inside this bundle could not be loaded: "
                 + "; ".join(str(p) for p in problems)
             )
+        # D-1313: the recipe the bundle makes into the session's copy is judged (after the engine could load it) by the recipe check with the profile `audit` before anything is opened or written
+        check_refusal = copy_check_refusal(recipe_file, "imported")
+        if check_refusal:
+            raise BundleImportError(check_refusal)
         flat = import_template(recipe_file, original_recipe_id)
         named = _tables_of(frozen_recipe)
         carried = set(data_bytes)

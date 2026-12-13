@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -24,6 +24,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.flush_now import flush_soon
 from app.modules import audit_log
 from app.modules import recipe_copy
+from app.modules import session_data
 from app.modules import template_notice
 from app.modules import session_register as sr
 from app.modules.audit_log_use import record_restored
@@ -885,6 +886,11 @@ def define_session_server(input, output, session, *,
             return None, notice(
                 "The newest save of this session was not made on the session's copy of its template (the save was edited by hand or comes from another session). Nothing was restored",
                 "check the session folder; delete this session in the Session Management panel if you do not know where the save comes from")
+        # D-1313: the copy is judged by the recipe check with the profile `audit` before the session is opened (it may hold audit steps); a copy that fails is refused, nothing is applied
+        stored = session_data.path_in(session_manager.folder_of(session_id), sr.copy_record(ghost).get("copy_path"))      # `read_kept` has just checked that it is inside the folder
+        check_refusal = recipe_copy.copy_check_refusal(stored, "restored")
+        if check_refusal:
+            return None, check_refusal
         return recipe_copy.run_on_session(session_manager.folder_of(session_id), copy, sr.copy_record(ghost), session_id), None      # W4a: the file in the session folder runs
 
     def _record_restore(session_id: str, outcome: str, detail: str, **fields) -> None:
@@ -915,7 +921,7 @@ def define_session_server(input, output, session, *,
             return
         run, run_refusal = _copy_run_for(ghost, t3_ghosts, session_id)
         if run_refusal:
-            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, or the save was not made on it (nothing was applied)")
+            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, does not pass the recipe check, or the save was not made on it (nothing was applied)")
             _notify("❌ " + run_refusal, type="error", duration=25)
             return
         orchestrator.add_copy_only(saved_id)
@@ -993,7 +999,7 @@ def define_session_server(input, output, session, *,
         # W2 (D-0954, D-0975, D-0960): a session runs on its own flat copy of its template. A copy that cannot be used refuses the Restore with one plain line, nothing is applied.
         run, run_refusal = _copy_run_for(ghost, t3_ghosts, session_id)
         if run_refusal:
-            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, or the save was not made on it (nothing was applied)")
+            _record_restore(session_id, "refused", "refused: the session's copy of its template cannot be used, does not pass the recipe check, or the save was not made on it (nothing was applied)")
             _notify("❌ " + run_refusal, type="error", duration=25)
             return
 
