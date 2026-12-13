@@ -1,6 +1,24 @@
 # Handoff: active state (last update 2026-12-12)
 
-## OPEN STATE 2026-12-13 (read this first; newest)
+## OPEN STATE 2026-12-13 (parked for a session restart; read this first)
+
+**Dev:** c11b9131, pushed to origin (Eve's fork). Landed today: combined-6 (b33e2d6f: BP-S13, BP-S16 to S16c, TB2, NORDIC-NAMES-END-TO-END, AUDIT-ONE-FORM), combined-7 (e58ae075: UTF-8 reads, TEST-DATA-IN-PLACE-1, sort and Excel limits, IMPORT-LEGS-IN-SESSION-EVENT, doc fixes of 2026-12-12, EXPORT-T3-FILE-EVERY-PLOT), DOC-POINTERS-SWEEP-1 (e973ea73), records (16503f5a, f19b72d5, 908e7d20, c11b9131).
+
+**Running, detached (survives the restart):** the whole browser list (97 files, one at a time, qa) on `task/combined-8`, worktree `.claude/worktrees/combined-8`, head a42f0710 = dev f19b72d5 + task/browser-waits be459f3f (AUDIT-SHOWN-STAGE-WAIT, EXPORT-READY-BUSY-WAIT-ROBUST) + task/user-string-pointers 68266158 (USER-STRING-POINTERS-1) + task/doc-pointers-2 57651776 (DOC-POINTERS-SWEEP-2). Loop `bash tmpAI/run8.sh` (pid 3738411); results `.claude/worktrees/combined-8/tmpAI/c8_browser_results.txt` (PASS / FLAKE / FAIL per file, ends with ALLDONE), logs `tmpAI/c8_logs/`. Already done on it: headless suite 18701 passed, 0 failed, 17 skipped, 31 xfailed; all three branches reviewed READY (tmpAI/reports/combined-8_check.md, tmpAI/reports/pointers_2_review.md).
+
+**Next, for the new coordinator session:**
+1. When the results file ends with ALLDONE: classify any FAIL (read its log; compare on dev if needed). Check `git -C .claude/worktrees/combined-8 status --short testing/` is empty.
+2. If clean: merge `task/combined-8` into dev with `--no-ff` (dev gained only records since f19b72d5; combined-8 does not touch tasks.md or QUESTIONS.md, so no conflict is expected), push origin.
+3. A scribe ticks AUDIT-SHOWN-STAGE-WAIT, EXPORT-READY-BUSY-WAIT-ROBUST, USER-STRING-POINTERS-1 and DOC-POINTERS-SWEEP-2 (note: about 268 lines in the studies and records folders were left as history, the coordinator's call; the rules_data_analysis_recipe_structure.md sections 10, 11, 13 still exist, so their 9 pointers stay).
+4. Remove the worktrees combined-8, browser-waits, user-string-pointers, doc-pointers-2 (keep `nightly`).
+
+**Waiting for Eve** (FOR_EVE/QUESTIONS.md): 206 asked in the chat on 2026-12-13 (missing value in a plot; she asked about the cause and got the answer: plotnine orders the levels by a Python set and a missing value hashes by memory address, so only the place of the missing segment changes, the values are identical; options 1/A explicit missing level recommended); 192 to 205 and 207 to 210 not yet asked one by one (210: a session file that still holds a removed colour setting is loaded unchecked, recommendation refuse).
+
+**Follow-ups (tasks.md):** T3-OVERRIDES-LOAD-CHECK (waits for 210), TEST-DEPLOYMENT-SCRIPT-USERS (waits for 207), UML-AUDIT-RECIPE-ONE-FORM (needs StarUML open with the model), DOC-FIXES-2026-12-12 item (k). Minor, not tasks: the sidebar YAML comments point to "Built differs item 14" of app_features_scoping_guide.md, which fits only half of the comment (items 3 and 17 are nearer); an optional `{dataset: bool}` cache would lower the tier2_steps calls of export_handlers.py back to 3.
+
+**Coordinator note:** tmpAI/coordinator/progress_2026-12-12.md (one screen of state, appended through the night).
+
+## OPEN STATE 2026-12-13 (superseded by the block above)
 
 - **combined-6 landed on dev b33e2d6f (merge of `task/combined-6`) and pushed.** In it: BP-S13, BP-S16, BP-S16b, BP-S16c (Claude helper, on/off and key, deployment keys users, backends, key), TB2 (repeated ids of stacked batches), NORDIC-NAMES-END-TO-END, AUDIT-ONE-FORM. Ticked in `tasks.md` with the landing note. Checks on 14f6c296: headless 18689 passed, 0 failed, 17 skipped, 31 xfailed (`tmpAI/reports/combined-6_check.md`); whole browser list 97 files: 96 passed, 1 passed on retry (`app/tests/test_audit_shown_browser.py`, new task AUDIT-SHOWN-STAGE-WAIT).
 - **Waiting for Eve** (`FOR_EVE/QUESTIONS.md`): the missing values in plots; the BLUEPRINT helper without users: one (BP-S16c; TEST-DEPLOYMENT-SCRIPT-USERS waits for it); O13 form 3; the opening blocking other users; questions 192 to 205.
