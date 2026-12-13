@@ -1368,7 +1368,7 @@ name (app features file) (D-0481: the key goes; the validator rule on it and its
   - app/modules/app_features_validator.py:84: if "_" in app_features_id and app_features_id not in (""):
   - app/modules/app_features_validator.py:87: problem=f"name '{app_features_id}' contains underscores",
   - app/src/bootloader.py:406: or self.config.get("name")
-  - app/modules/renamed_keys.py:33: "persona_id": "name", <!-- audit:allow-old-word -->
+  - app/modules/renamed_keys.py:33: "persona_id": "name",
   - app/modules/sidebar_validator.py:54: app_features_id = template.get("name", template_path)
   tests: 6 place(s) in 2 file(s)
   - app/tests/test_app_features_validator.py:24: "name": app_features_id or path,
@@ -1376,7 +1376,7 @@ name (app features file) (D-0481: the key goes; the validator rule on it and its
   - app/tests/test_app_features_validator.py:49: def test_app_features_id_underscore_raises_error():
   - app/tests/test_app_features_validator.py:53: assert any("underscores" in e.problem for e in errors)
   - app/tests/test_app_features_validator.py:66: "name": "developer",
-  - app/tests/test_bootloader_launch.py:291: @pytest.mark.parametrize("old, new", [("persona_id", "name"), ("features", "flags"), <!-- audit:allow-old-word -->
+  - app/tests/test_bootloader_launch.py:291: @pytest.mark.parametrize("old, new", [("persona_id", "name"), ("features", "flags"),
   docs: 6 place(s) in 4 file(s)
   - .claude/rules/ui_implementation_contract.md:935: Defined in app features files: `config/app_features/<app_features_id>.yaml`. App features IDs use hyphens, nev
   - docs/troubleshooting/index.qmd:35: | [app-features-id-underscore](#app-features-id-underscore) | AppFeaturesValidator | operator | `app_features_

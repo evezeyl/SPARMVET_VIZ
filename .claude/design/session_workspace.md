@@ -132,8 +132,8 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 **W5 (the recipe holds no data path; no fallback; identity by hash)**
 - Spec and checker: `.claude/design/recipe_format_spec.md:387`; `libs/utils/src/utils/recipe_check.py:449-463` (S05), `:1374-1381` (GP06); `libs/utils/src/utils/recipe_paths.py:1-40` (PA01 moved to the example-data file; PA02 removed, D-1225); `libs/utils/src/utils/config_loader.py:226`, `:235` (`dev`).
 - Readers: `app/modules/orchestrator.py:273-289` (`_declared_path`, `file_place` and its `raw_data/<id>.tsv` fallback, D-0968; branch `:304-320`), `:353` (`dev`, the production branch); `libs/utils/src/utils/recipe_graph.py:265`, `:280-281` (D-0969); `libs/utils/src/utils/table_keys.py:294` (`dev`, "NOFILE", D-0970), `:140-146`.
-- Writers of a path: `libs/test_lab/src/test_lab/bootstrapper.py:103-128`, `libs/utils/src/utils/recipe_factory.py:87`, `libs/viz_gallery/src/viz_gallery/example_recipe.py:94`, `:113`, `libs/test_lab/src/test_lab/scaffolder.py`, `assets/scripts/convert_gallery_examples.py` (from the data-manifest scout, `dev`).
-- Data: 12 top-level recipes with 31 `source.path` lines (`data_manifest_scout.md` section 3), plus the Gallery examples (`example_data.tsv`, GP06) and the test recipes of the libraries (not counted).
+- Writers of a path: `libs/test_lab/src/test_lab/bootstrapper.py:103-128`, `libs/utils/src/utils/recipe_factory.py:87`, `libs/viz_gallery/src/viz_gallery/example_recipe.py:94`, `:113`, `libs/test_lab/src/test_lab/scaffolder.py`, `assets/scripts/convert_gallery_examples.py` (from the data-manifest scout, `dev`). <!-- audit:allow-old-word -->
+- Data: 12 top-level recipes with 31 `source.path` lines (`data_manifest_scout.md` section 3), plus the Gallery examples (`example_data.tsv`, GP06) and the test recipes of the libraries (not counted). <!-- audit:allow-old-word -->
 
 **W6 (pipeline data handoff)**
 - `app/src/bootloader.py:137` (`data_lookup`), `:374-379`; `testing/deployments/pipeline_test.yaml:19-28`; `libs/ingestion/src/ingestion/ingestor.py:19-32` `find_dataset_file` (`dev`).

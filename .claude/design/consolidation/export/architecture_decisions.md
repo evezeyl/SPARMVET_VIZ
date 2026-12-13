@@ -12,13 +12,13 @@
 | ADR-047 §6 Implementation location | section 14 |
 | ADR-047 §7 Scope toggle 3-way | replaced by D-0292: section 2 |
 | ADR-069 Rule 1: all provenance fields in every export, no flag, no opt-out | section 6 (with its own note that the rule was not re-checked for both modes) |
-| ADR-069 Rule 2: the provenance fields table (`data_batch_hash`, `manifest_sha256`, `decision_hash`, `git_commit`, `release_version`, `created_at`, `manifest_name`, `persona_id`, `active_tier`, `software_versions`, `data_source_paths`, `t3_recipe`, `plot_id` + `group_id`) | section 6, paragraph "The full provenance set in README and report" (every field named; `decision_hash` retired by D-0345; `persona_id` and `manifest_*` are old names: built field names not checked) and the run-file table | <!-- audit:allow-old-word -->
+| ADR-069 Rule 2: the provenance fields table (`data_batch_hash`, `manifest_sha256`, `decision_hash`, `git_commit`, `release_version`, `created_at`, `manifest_name`, `persona_id`, `active_tier`, `software_versions`, `data_source_paths`, `t3_recipe`, `plot_id` + `group_id`) | section 6, paragraph "The full provenance set in README and report" (every field named; `decision_hash` retired by D-0345; `persona_id` and `manifest_*` are old names: built field names not checked) and the run-file table |
 | ADR-069 note: passive (exploration) filter state is not in the audit trail | section 1 |
 | ADR-069 Rule 3: image and binary metadata (PNG iTXt, SVG metadata, PDF XMP, prefix `sparmvet:`, eight minimum fields) | section 5 |
 | ADR-069 export surfaces table; implementation tasks EXPORT-HASH-2, EXPORT-VERSION-1, EXPORT-IMG-META-1, EXPORT-AUDIT-COMPLETE-1; `build_export_provenance()` | section 6 and section 14 (tasks are records, not format) |
 | ADR-069 Amendment 2026-05-09: per-source-file hash table in README and report | section 6 |
 | ADR-089 point: the export reads T1 and T2 through the key-checked orchestrator; the "reuse the anchor" shortcut is gone | section 5 |
-| ADR-089 `manifest_sha256`: hash of the file set | section 6 (`data_analysis_recipe_sha256`) | <!-- audit:allow-old-word -->
+| ADR-089 `manifest_sha256`: hash of the file set | section 6 (`data_analysis_recipe_sha256`) |
 | ADR-090 point 2 and the 2026-11-15 note: the seed is fixed at 0, written in the recipe or audit recipe; the seed pin carried into the exported recipe | section 1 (rule 3) and section 6 (seeds); whether a seed field per jitter step carries the audit pin into the exported recipe: not decided (stated in ADR-090), not carried as a rule |
 | ADR-097 status notes (D-0350: decision 2 replaced, decision 4 to be replaced) | section 4 (the fork is gone), section 1 (rule 3) |
 | ADR-097 decision 1: two export modes, combinable into one zip | section 2 (D-0298) |

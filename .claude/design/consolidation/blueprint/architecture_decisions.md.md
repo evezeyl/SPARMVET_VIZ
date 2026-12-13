@@ -16,7 +16,7 @@
 | ADR-075 4 | documentation strategy: `description`, `wraps` to runtime `__doc__`, `yaml_example` | page 8.3 (summary per action, help from `wraps`) | D-1154 |
 | ADR-075 5 | position rules: BLUEPRINT enforces DAG validity (an action only where valid) | page 2.3 (`actions_at(place)` from the checker) | D-1140 (replaces the `context` tag) |
 | ADR-075 6 | apply gate and edit or remove after Apply (edit in place, a 20-step undo deque, the YAML escape hatch) | page 1.4 (whole-session undo from the journal), 13 (the escape hatch is the text tab, editable with the flag) | PROPOSAL; ADR-075/077 CONFIRM |
-| ADR-075 7 | the flag `data_analysis_recipe_edit_enabled` (was `manifest_edit_enabled`) | page 13 | CONFIRM (fatal cascade, ADR-077) | <!-- audit:allow-old-word -->
+| ADR-075 7 | the flag `data_analysis_recipe_edit_enabled` (was `manifest_edit_enabled`) | page 13 | CONFIRM (fatal cascade, ADR-077) |
 | ADR-075 8 | the searchable action picker | page 2.1 (the index of actions at the place) | D-1140 |
 | ADR-076 (2916) 1 | three adapter backends, one protocol | page 7, 7.3; the scoping guide section 7 | D-1143 (CLI and API; `local` not built) |
 | ADR-076 2 | the persona configuration shape (the `blueprint_agent:` block) | scoping guide section 7; page 13 | CONFIRM |

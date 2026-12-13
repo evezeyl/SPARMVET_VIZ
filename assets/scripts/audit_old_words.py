@@ -29,25 +29,26 @@ from pathlib import Path
 # Retired words. Each regex is matched case-insensitively against path and content.
 # The bare word "recipe" is NOT retired: it is the accepted short form of "data analysis
 # recipe" (D-1331). "project" and "profile" are counted and reviewed by meaning (ALLOWED_PHRASES).
-# Each pattern flags only the RETIRED MEANING of the word (ADR-091, architecture_decisions.md).
-# Newer meanings are not retired: the checker profile and the release profile, the AI agent
-# persona, the vendor and picture manifest, IRIDA's project (D-1331, ADR-091 follow-up).
+# ADR-091 retires the WORDS persona and manifest (except the AI agent persona and other tools'
+# own manifests, see ALLOWED_PHRASES) and the old MEANINGS of profile and project. The bare
+# word "recipe" is NOT retired: it is the accepted short form of "data analysis recipe" (D-1331).
 WORDS = {
-    # ADR-091 :4423 and :4443 (point 5): "persona" = the old name of "app features"
-    # (SPARMVET_PERSONA, PersonaValidator, persona_name, persona template). The AI agent
-    # persona stays (point 5: "The word stays only for the ... AI agent role files").
-    "persona": r"persona_\w+|\w+_persona\b|SPARMVET_PERSONA|PersonaValidator|persona_?(?:manager|template|badge)|app features persona|persona template",
-    # ADR-091 :4421 and :4446 (point 7): "manifest" = the old name of the data analysis recipe
-    # (SPARMVET_MANIFEST, config/manifests/, manifest_selector, default_manifest, ManifestNavigator).
-    "manifest": r"manifest_(?:selector|sha256|data|validator|navigator|paths|id)\w*|_manifests?\b|\bmanifests?_\w+|SPARMVET_MANIFEST|config/manifests|template_manifests|default_manifest|fixed_manifest|join_manifests|ManifestNavigator|rules_manifest\w*|recipe_manifest|locations\.manifests",
-    # ADR-091 :4423 (table, old name column) and Context 2: "profile" = deployment profile,
-    # connector config (SPARMVET_PROFILE, default_persona/profile keys). The checker profile
-    # (check_recipe(..., profile=...)), release/profile.toml and AMR profile are current words.
-    "profile": r"deployment[ _-]profiles?|connector[ _-]profiles?|SPARMVET_(?:DEPLOYMENT_)?PROFILE|config/profiles|profile_(?:name|id)",
+    # ADR-091 :4423, :4443 (point 5): "persona" is retired for the application; it stays only for
+    # the AI agent role files, written "AI agent persona".
+    "persona": r"persona(?!l)",
+    # ADR-091 :4421, :4446 (point 7): "manifest" was the old name of the data analysis recipe.
+    "manifest": r"manifest",
+    # ADR-091 :4423 (old name column) and Context 2: "profile" = deployment profile, connector
+    # config. The checker profile (check_recipe(..., profile=...)), release/profile.toml and the
+    # AMR profile are current words and are not matched.
+    "profile": r"deployment[ _-]profiles?|connector[ _-]profiles?|SPARMVET_(?:DEPLOYMENT_)?PROFILE|config/profiles|\bprofiles/|\bdefault_profile\s*:|\bprofile:\s*(?:standalone|developer|advanced|simple|static|qa|pipeline)|(?<![\w\x22\x27])profile_(?:name|id)\b",
     # ADR-091 follow-up :4504-4513: "project" = the old second name of the data analysis recipe
     # (project_id, project_info, get_default_project, "project palette", project-independent).
-    # Kept: the repository, IRIDA's project, pyproject, project_root (ALLOWED_PHRASES).
-    "project": r"project_(?:id|info|dir|keys)\b|get_default_project|project[ -]independent|project palette|project manifest|project file",
+    # Kept (:4512): the repository ("this project"), IRIDA's project, pyproject, project_root.
+    # "project config" / "default project" name the recipe in old prose and are matched. "project
+    # folder" is NOT matched: ADR-091 retires "project" only as a name of the recipe, and a folder
+    # of a user's project (a tester guide) or of the repository is ordinary English.
+    "project": r"project_(?:id|info|dir|keys)\b|get_default_project|project[ -]independent|project palette|project manifest|project file|project config\w*|default project",
     "app features template": r"ui/templates|(?:developer|qa|pipeline-[a-z-]+|standalone|project-independent|demo-vetinst|web-demo|<app[ _]features(?:_id)?>|\*)_template\.yaml|(?:developer|qa|pipeline-[a-z-]+|project-independent|demo-vetinst|web-demo)_template",
     "connector (deployment file)": r"connector_(?:config|path|template|cache)|sparmvet_connector|local_connector",
 }
@@ -61,6 +62,7 @@ EXCLUDED_PREFIXES = (
     ".claude/logs/",
     ".claude/outdated/",
     ".claude/tasks/archives/",
+    ".claude/tasks/outdated/",
     ".claude/tasks/tasks_archive_",
     ".claude/baselines/",
     ".claude/prompts/",
@@ -71,8 +73,11 @@ EXCLUDED_PREFIXES = (
     ".claude/conversations/",
     ".claude/knowledge/architecture_decisions.md",
     ".claude/knowledge/decision_ledger.md",
-    # split_dryrun holds copies of the ADR log text (history, same as the ADR log itself)
-    ".claude/design/studies/scratch_records_2026-11/panel/adr_history/",
+    # copies and records of the ADR log and finished studies (history, D-0069); ongoing studies stay checked
+    ".claude/design/consolidation/",
+    ".claude/design/outdated/",
+    ".claude/design/studies/scratch_records_2026-11/",
+    ".claude/design/studies/whole_picture_2026-11/",
     ".claude/tasks/outdated/config_rename_strategy.md",
     "assets/scripts/audit_old_words.py",
     "app/modules/renamed_keys.py",
@@ -99,7 +104,7 @@ MAX_FILE_BYTES = 2_000_000
 # audit:allow-old-word (for a tombstone that names a removed setting).
 ALLOWED_PHRASES = {
     # "project" stays for the repository itself, the Python packaging table and IRIDA's own projects.
-    "project": [r"CLAUDE_PROJECT_DIR", r"project[_ ]root\w*", r"find_project_root", r"\[project[.\]]\w*", r"this project", r"the project\b(?! data| \w+ data)",
+    "project": [r"old words?[^\n]{0,160}", r"CLAUDE_PROJECT_DIR", r"project[_ ]root\w*", r"find_project_root", r"\[project[.\]]\w*", r"this project", r"the project\b(?! data| \w+ data| config)",
                 r"IRIDA(?:'s)? project\w*", r"irida_project\w*", r"get_irida_project_id", r"project_id: 42",
                 r"project[_ ]conventions", r"project venv", r"research project",
                 r"SPARMVET(?:_VIZ)? project", r"project hygiene", r"project knowledge", r"at project end", r"PROJECT STATE",
@@ -108,8 +113,11 @@ ALLOWED_PHRASES = {
                 r"Metadata Research Project", r"Hatch Project", r"Project FAQ", r"Major project", r"project managers",
                 r"\.claude/projects", r"project authority", r"project scaffolding", r"project[ -]code", r"project tmp",
                 r"which project library", r"/path/to/project", r"project[- ]relative", r"project directory", r"project logs", r"project assets", r"Project the frame", r"\$\{?PROJECT\}?", r"\"PROJECT\"", r"project structure", r"project paths", r"Project History", r"project stability", r"project library", r"project files", r"across the project", r"project-wide"],
-    "manifest": [r"vendor[ _-]manifest", r"manifest\.json", r"author[ _-]manifest", r"in_the_manifest"],
-    "profile": [r"(?:AMR|Plasmid|amr|plasmid)[ _]?[Pp]rofile\w*", r"Flavor Profile", r"[Rr]esistance profile",
+    "persona": [r"old words?[^\n]{0,160}", r"AI agent persona", r"persona \d+ of", r"design_review_personas", r"personas? (?:file|review|method)", r"(?:Checker|Scientist|Data scientist|developer|Novice user / Teacher|architect|reviewer) personas?",
+                r"-researcher <persona>", r"as the persona `<persona>`", r"review as <persona>", r"one persona", r"Proposed personas", r"Rules for every persona", r"design review by personas",
+                r"\bpersonas?\b(?=\s+(?:reports|review|3\b))", r"not \"persona\""],
+    "manifest": [r"outdated/manifests", r"manifest entr(?:y|ies)", r"manifest unchanged", r"the usual manifest", r"vendored with a manifest", r"repo manifest", r"old words?[^\n]{0,120}", r"retired words?[^\n]{0,120}", r"vendor[ _-]manifest", r"manifest\.json", r"author[ _-]manifest", r"picture manifest", r"in_the_manifest"],
+    "profile": [r"old words?[^\n]{0,160}", r"(?:AMR|Plasmid|amr|plasmid)[ _]?[Pp]rofile\w*", r"Flavor Profile", r"[Rr]esistance profile",
                 r"profiler", r"null-profile", r"distribution profiles", r"EVE_\w*Profile\w*"],
 }
 # A line can only hit a pattern if it holds this text (speed: most lines hold none of them).
@@ -119,7 +127,10 @@ ALLOW_MARKER = "audit:allow-old-word"
 # Files where one word keeps its meaning: the IRIDA connector speaks of IRIDA's own projects.
 WORD_ALLOWED_PATHS = {"project": ("libs/connector/", "docs/workflows/connector.qmd"),
                       # third-party licence texts use the word in its own sense
-                      "manifest": ("release/third_party/texts/",)}
+                      "manifest": ("release/third_party/texts/", "uv.lock",
+                                   # the picture manifest of the recipe pictures (a file of its own) and the vendor manifest check
+                                   "assets/scripts/recipe_pictures.py", "app/tests/test_recipe_pictures.py",
+                                   "app/tests/test_licence_release.py", "app/tests/test_dependency_register.py")}
 
 
 def git_files(include_untracked: bool, include_ignored: bool) -> list[str]:
@@ -189,7 +200,7 @@ def scan(files: list[str], words: dict[str, re.Pattern], show_excluded: bool):
         if not active:
             continue
         for lineno, line in enumerate(text.split("\n"), 1):
-            if ALLOW_MARKER in line:
+            if ALLOW_MARKER in line or "audit_old_words" in line:  # the audit naming itself
                 continue
             lowline = line.lower()
             for word, rx in active.items():

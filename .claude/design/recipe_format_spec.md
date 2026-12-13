@@ -802,7 +802,7 @@ Refused at once; the message names the new form. Mechanism (the old-to-new table
 | top level | `name`, `pipeline_id` | `info.ui_label`, `id` |
 | top level | `metadata` | `metadata_schema` |
 | top level | `plots`, `wrangling`, `input_fields`, `output_fields` | inside a group / inside a schema (`wrangling` is not a key of a schema either since 2026-11-17: write `tier1` and `tier2`) |
-| top level | `type`, `join_manifests` | removed / `joins` | <!-- audit:allow-old-word -->
+| top level | `type`, `join_manifests` | removed / `joins` <!-- audit:allow-old-word --> |
 | schema | `info` (with `category`, `sub_category`, `comment`) | removed: write `description` (what the table is) and `comment` (why) directly on the schema |
 | schema | `fields` | `input_fields` |
 | schema | `id` (inside the schema) | removed (the key is the id) |

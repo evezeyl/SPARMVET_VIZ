@@ -33,8 +33,8 @@ Written 2026-11-21 by a worker of BLUEPRINT-REVIEW-1 (D-0395). It builds nothing
 | Piece | Where planned | What it says |
 |---|---|---|
 | One interface, three backends | ADR-076 §1 | `claude_cli` (phase 1, local login, single user), `claude_api` (phase 2, `ANTHROPIC_API_KEY`, multi-user, Posit Connect, Galaxy), `local` (phase 3, an Ollama-like endpoint, offline), and `disabled` |
-| "The agent never modifies the manifest directly" | ADR-076 key principle | Every change through one tool (`propose_manifest_diff` in the ADR; `propose_data_analysis_recipe_diff` in the code's prompt), shown as a diff, applied by the user's click |
-| Seven tools | ADR-076 §3 | `get_available_actions`, `get_available_components`, `get_field_contract`, `get_data_schema_summary`, `get_current_manifest_section`, `validate_manifest_fragment`, `propose_manifest_diff` |
+| "The agent never modifies the manifest directly" | ADR-076 key principle | Every change through one tool (`propose_manifest_diff` in the ADR; `propose_data_analysis_recipe_diff` in the code's prompt), shown as a diff, applied by the user's click <!-- audit:allow-old-word --> |
+| Seven tools | ADR-076 §3 | `get_available_actions`, `get_available_components`, `get_field_contract`, `get_data_schema_summary`, `get_current_manifest_section`, `validate_manifest_fragment`, `propose_manifest_diff` <!-- audit:allow-old-word --> |
 | Data visibility switch | ADR-076 §4 | off / schema summary (default: column names, types, counts, top 20 values; "No raw rows ever") / full sample (first 5 rows, developer setup only) |
 | Panel parts | ADR-076 §5 | conversation, decision summary, pending diff, Apply, Reject, data visibility switch; one request at a time |
 | Session report | ADR-076 §7 | `conversation.jsonl`, `report.qmd`, a hash of the recipe fragment, under `agent_sessions/<uuid>/`, "git-ignored" |
@@ -146,7 +146,7 @@ The document recommends C2 now, C3 later.
 | D1 | A small YAML per agent role (allowed tools, write scope "the session's recipe only", read scope "registry and field lists only", allowed backends, default model), checked by the app before each tool call | Change the agent's rights without touching code; a stricter role for another deployment is one more file | A new file format to check; must fail closed (no file or a bad file means no agent) |
 | D2 | No role file: rights written in code | Nothing new | Every change of rights is a code change; not what the follow-up asks (document) |
 
-The document uses the word "agent role", not "persona" (ADR-091 retired "persona" for the app's setups).
+The document uses the word "agent role", not "persona" (ADR-091 retired "persona" for the app's setups). <!-- audit:allow-old-word -->
 
 ### E. Where the API key is kept
 

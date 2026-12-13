@@ -20,7 +20,7 @@ The ADR log is a record, not a second source (D-1259); nothing is edited here. E
 | ADR-042 (733-746) YAML `on` resilience (SUPERSEDED by DEC02, check T07) | Belongs to spec (an unquoted `on` is refused by the checker) |
 | ADR-089 (4303-4359) points 1 and 2: chained keys, inputs of each key (SUPERSEDED by ADR-101) | Replaced by DE section 7.1 (series key). History: the hash of the upstream key is gone |
 | ADR-089 point 3: fail-safe default (the key covers everything except a short list of downstream parts) | DE section 7.1 (coarse part, `tier1_material`) |
-| ADR-089 point 4: two recipe hashes (file set `manifest_sha256` vs the resolved content in the keys) | DE section 7.1 (resolved content in the keys) and 7.2 (`R`) | <!-- audit:allow-old-word -->
+| ADR-089 point 4: two recipe hashes (file set `manifest_sha256` vs the resolved content in the keys) | DE section 7.1 (resolved content in the keys) and 7.2 (`R`) |
 | ADR-089 point 5: the loaded recipe in memory is checked by content digest at the start of each session | DE section 7.1 (`files_signature`) |
 | ADR-089 point 6: Tier 2 is stored, `<name>__T2.parquet`, key in the metadata, recomputed from a valid Tier 1 | DE sections 4 and 6 |
 | ADR-089 point 7: every read of an anchor goes through the key check; "exists so reuse by name" removed | DE sections 1 and 6 |

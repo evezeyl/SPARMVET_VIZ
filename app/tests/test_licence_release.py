@@ -84,7 +84,7 @@ def test_every_flavour_carries_the_licence_files(profile, tmp_path, flavour):
     assert (stage / "app" / "src" / "www" / "vendor" / "VENDOR_MANIFEST.md").is_file()
 
 
-def test_the_profile_names_where_the_third_party_licences_come_from(profile):  # audit:allow-old-word
+def test_the_profile_names_where_the_third_party_licences_come_from(profile):
     section = profile["third_party"]
     assert section["dir"] == "THIRD_PARTY_LICENSES"
     for key in ("intro", "components", "texts"):

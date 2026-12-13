@@ -67,7 +67,7 @@ Paths are as the sources state them (this page, the user guide `understanding_yo
 | `audit_log.jsonl`, `audit_log.md` | The audit log and its view (section 8). Always, also with no audit step. | B | built (2026-12-01) |
 | `id_log.yaml` | The log of the ids (section 10). | B | built (D-0575, D-0576) |
 | `effective_run.yaml` | The verification record (section 10). Identical content in both parts. | B | built |
-| `README.txt` | The manifest: timestamp, recipe, app features (written as `ui_label (id)`, D-0497), mode, tiers, contact, every hash and key, the per-file hash table, plot warnings, the log hash, what each file is. | B | built |
+| `README.txt` | The manifest: timestamp, recipe, app features (written as `ui_label (id)`, D-0497), mode, tiers, contact, every hash and key, the per-file hash table, plot warnings, the log hash, what each file is. | B | built <!-- audit:allow-old-word --> |
 | `report.qmd` and the rendered `report.<html|pdf|docx>` | The report (section 11). | P | built |
 | `report_RENDER_FAILED.txt` | When Quarto could not render the chosen format; `report.qmd` stays. | P | built |
 | `lineage/lineage_graph.json` | The lineage of every plot as a shared-node graph (`lineage_per_plot` maps a plot to its chain). | P | built (`export_handlers.py:2043`). **Decided (D-1273):** the bundle keeps this file now; when a file made from the recipe graph is built, it replaces this file, so the bundle never loses the lineage (task EXPORT-LINEAGE-GRAPH-KEEP) |

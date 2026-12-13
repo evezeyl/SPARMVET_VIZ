@@ -120,7 +120,7 @@ C9 Preview and undo marked done.
 "Preview results (on-Apply) DONE" and "20-step undo ... DONE" (ADR-082) / the plot preview is not mounted (wrangle_studio.py:712-716) and _undo has no caller (blueprint_handlers.py:372-379).
 
 C11 Agent tool name.
-"propose_manifest_diff tool" (ADR-076) / "propose_data_analysis_recipe_diff" (agent_context.py:183-198); registered by no code.
+"propose_manifest_diff tool" (ADR-076) / "propose_data_analysis_recipe_diff" (agent_context.py:183-198); registered by no code. <!-- audit:allow-old-word -->
 
 C12 Advise or enforce.
 "advise-only, NEVER blocking" (ADR-082 §2a) / "enforces good practices" (BLUEPRINT.md:97-98).
