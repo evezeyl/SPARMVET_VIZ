@@ -49,6 +49,41 @@ Recommendation: (A).
 
 What changes for a user with A and A: plot B shows the two labels; nothing else visible changes.
 
+### 221. The import switch: one setting, where it sits, and its values
+
+You decided (D-1322) that import and export are each switched on per setup: off means no import buttons, and the app refuses an import on the server side too. Today no setting turns import off. The bundle import (Export panel) shows whenever export is on. The session zip import (Session panel) shows whenever sessions are on. Neither handler checks a setting on the server side (read in the code, not run: `app/handlers/export_handlers.py:760, 825, 1027`; `app/handlers/session_handlers.py:200, 238, 428`). The ledger (D-1322, D-0030) does not say what the setting is called, what it covers or its values. Report: `.claude/worktrees/import-switch/tmpAI/reports/import_switch.md`.
+
+**Part 1: what the setting covers.**
+- (a) One setting `import_enabled` for the bundle import and the session zip import. Data Import (uploading new data files and metadata) keeps its own settings, because it is part of the analysis, not the import of a finished result.
+- (b) One setting for every import, Data Import included.
+- (c) One setting per kind of import.
+Recommendation: (a). It is what D-1322 describes (a server that shows results and accepts no result from outside), with one setting to read.
+
+**Part 2: where it sits.** No parent setting, so a server can export without import, and the other way round. A button still needs its panel: the bundle import shows when export AND import are on; the session zip import shows when sessions AND import are on. The deployment file may switch it off for a server (`app_features_override`), as for the other settings.
+Recommendation: as written.
+
+**Part 3: its value in the 8 app features files.**
+- (A) Keep what each setup can do today: on in static, simple, advanced, standalone, developer and qa; off in demo-vetinst and web-demo. Nothing changes for a user until a deployment switches it off.
+- (B) On only where sessions are on (advanced, standalone, developer, qa). Static and simple lose the bundle import they have today.
+Recommendation: (A): no setup loses a function silently; a server that wants no import switches it off in its deployment file. Not verified: what a bundle import does today in a setup without sessions (static, simple).
+
+The refusal line when an import arrives while the setting is off: "Import is switched off in this setup." (PROVISIONAL words).
+
+What changes for a user with (a), as written, (A): nothing, until a setup switches import off; then the import buttons are gone and an import is refused.
+
+### 222. The report's audit table: what "samples removed" counts
+
+You decided (D-1320) that the report's audit table lists, for each audit step, the number of samples removed, and asked whether the code can produce it. It can (read in the code, not run; `tmpAI/reports/report_audit_samples_removed.md`). Where, why, the plots affected by name and the date are stored too. But "samples removed" can mean two numbers, and they differ when a sample has several rows (for example one row per gene at T1):
+- rows removed: the rows of the table that the step took out (stored for every step, `audit_trial.py:100`);
+- samples removed: the sample ids that lost ALL their rows at that place (computed today for a row condition only, and kept only in the audit log, `audit_run.py:205-219`). A step that drops columns removes no sample. A place with no sample id column cannot give this number; the table would say why.
+Options:
+- (A) Both columns, "rows removed" and "samples removed".
+- (B) Only the samples removed.
+- (C) Only the rows removed.
+Recommendation: (A). A row condition at T1 can take some rows of a sample and keep others; with one number the reader cannot see that. Showing both tells what happened.
+
+What changes for a user with (A): the report's audit table has two count columns instead of one.
+
 ## Counts
 
-2026-12-13, after the answers: open questions 2 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 4 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
