@@ -33,7 +33,7 @@ from app.modules.flat_recipe import flat_recipe_of
 from utils import display_names, recipe_tiers
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
-from utils.audit_copy import AuditCopy, AuditCopyError, add_step, all_audit_steps, start_audit
+from utils.audit_copy import AuditCopy, AuditCopyError, add_step, all_audit_steps, require_reason, start_audit
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
 
@@ -119,7 +119,8 @@ def audit_comment(node: dict) -> str:
     """The `comment` of the audit step(s) of a node (D-1291): "<reason>; Note at this place: <note>; <date>". The note part is left out when the place has no note (a note of spaces only
     is none); the date part is the moment of "User verified" (`verified_at`, as stored: ISO 8601, local time with the offset, to the second) and is left out for a node that has none. Nothing
     reads the comment back into its parts (it is text for people; the records are in `audit_steps.yaml`), so a "; " inside the reason or the note changes nothing."""
-    parts = [node.get("reason") or ""]
+    require_reason(node.get("reason"))   # before the comment is built: "; <date>" must not pass for a reason
+    parts = [node["reason"]]
     note = str(node.get("place_note") or "").strip()
     if note:
         parts.append(NOTE_PREFIX + note)

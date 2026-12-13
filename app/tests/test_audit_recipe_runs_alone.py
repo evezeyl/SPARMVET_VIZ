@@ -223,7 +223,7 @@ def test_the_audit_recipe_with_notes_and_dates_in_its_comments_runs_alone_withou
     folder = tmp_path / "audit_recipe"
     folder.mkdir()
     recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-12-13", world.plans)
-    steps = [step for step in (s for f in recipe_tiers_all(recipe) for s in [f]) if recipe_tiers.is_audit_step(step)]
+    steps = [step for step in recipe_tiers_all(recipe) if recipe_tiers.is_audit_step(step)]
     assert len(steps) == 3 and all(s["comment"].endswith("; 2026-12-13T10:20:30+01:00") and "; Note at this place: a note; with a semicolon; " in s["comment"] for s in steps), steps
     (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     _list_the_demo_data(folder, recipe["id"])

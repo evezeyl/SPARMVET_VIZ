@@ -259,6 +259,37 @@ def test_a_reason_with_a_semicolon_is_kept_whole():
     assert audit_comment({"reason": "low quality; resequenced", "verified_at": WHEN}) == f"low quality; resequenced; {WHEN}"
 
 
+@pytest.mark.parametrize("reason", ["", "   ", "\t\n", None, 5])
+@pytest.mark.parametrize("extra", [{}, {"place_note": "a note"}, {"verified_at": WHEN}, {"place_note": "a note", "verified_at": WHEN}])
+def test_a_blank_or_missing_reason_is_refused_before_the_comment_is_built(reason, extra):
+    from app.modules.audit_places import audit_comment
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_comment({**node(), "reason": reason, **extra})
+
+
+def test_a_node_without_a_reason_key_is_refused():
+    from app.modules.audit_places import audit_comment
+    n = node()
+    n.pop("reason", None)
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_comment(n)
+
+
+def test_a_date_of_spaces_gives_no_date_part_and_a_non_string_note_gives_clean_text():
+    """A missing `verified_at` leaves the date part out, so spaces only do too; a note that is not text is written as text, None is no note (never the word None)."""
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": "   "}) == REASON
+    assert audit_comment({**node(), "place_note": None, "verified_at": None}) == REASON
+    assert audit_comment({**node(), "place_note": 7}) == f"{REASON}; Note at this place: 7"
+
+
+def test_audit_copy_for_refuses_a_blank_reason_in_a_node_list(world):
+    from app.modules.audit_places import audit_copy_for
+    n = {**node(), "reason": "  "}
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_copy_for({"id": "x", "data_schemas": {}}, [n])
+
+
 def test_the_copy_and_the_baked_recipe_write_the_same_comment_in_both_forms(world):
     """D-1280 one form: HOME's copy and the export write the same comment (note and date included)."""
     from app.modules.audit_places import audit_copy_for
