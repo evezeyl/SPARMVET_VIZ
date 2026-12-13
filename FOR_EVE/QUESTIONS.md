@@ -66,6 +66,35 @@ All five come from the build of AUDIT-ONE-FORM (D-1280, branch `task/audit-one-f
 - (c) Replace `legs` in the first event. Not recommended: it changes an event after it was written (the register events are append only).
 - Recommendation: (b). The record stays append only, nothing is overwritten, and a user who sees a mismatch in the second report can find it in the session too. Cost: one more event kind in the closed list of events.
 
+**206. Where does a missing value go in a plot, and what word and colour does it get (task PLOT-ORDER-MISSING-GROUP-1, `.claude/tasks/tasks.md` around line 873)?** A stacked bar whose fill column has missing values can draw the grey missing segment at the bottom in one run and on top in another, from the same data and the same recipe. That breaks D-0004 (the same data and recipe give the same picture). Cause: plotnine orders the levels of a text column in Python set order, and a missing value hashes by memory address (`tmpAI/panel/missing_level/brief.md` lines 4 to 6). Seen in the figshare recipe `plot_b_genotype_bar`.
+- What the user sees: the same picture every time; the legend shows the missing value with its word and colour.
+- (1) Explicit missing level: before drawing, the app turns a missing text value into a stated level with a fixed word, a fixed place and a fixed colour. One picture in 12 of 12 processes. Scientist and user panels recommend it (`tmpAI/panel/missing_level/scientist.md`, `user.md`; `architect.md` in the same folder).
+- (2) Fixed level order: the app gives each mapped text column its levels in code order (D-1284, ledger line 1439), the missing value at a fixed place, and leaves word and colour to plotnine (`nan`, grey). One picture in 20 of 20 on a minimal case; the place could change in a future plotnine.
+- (3) Do nothing in the app; document it and tell recipe makers to set an order with `scale_*_discrete`. Not reliable: plotnine's set order still decides the place unless `limits` lists the missing value.
+- Also to decide: the word (for example "missing"; today `nan`) and the place (for example last). The colour is grey today.
+- Sources: `tmpAI/reports/missing_level_decided.md`; `libs/viz_factory/src/viz_factory/viz_factory.py:266` and `:269`.
+- Recommendation: (1), with the word and place as the panel says (last). Note: the handoff names the options "A to D"; the brief names them 1 to 3. The brief is used here (options to confirm).
+
+**207. The Claude helper on a deployment without `users: one` (task BP-S16c, validator Rule 8 of D-1157).** A deployment file without the line `users: one` counts as `many`. As built, the app refuses to start when the developer or qa app features turn the helper on and the deployment has no `users: one`. The command line login of the account that runs the app is refused on `many`; the keyring is offered only on `one` (D-1152; `app/shared/helper_deployment.py` lines 6 to 7).
+- What the user sees: as built, the app does not start, and the start text names the missing line. Option (b): the app starts and the helper is off, with a line in the start text and in BLUEPRINT.
+- (a) Refuse to start, as built (recommended: no silent change; no user can use another person's login by a missed line). Cost: a deployment file without `users: one` blocks the whole app, not only the helper (`.claude/design/spaces/BLUEPRINT.md` line 643).
+- (b) Helper off with a reason shown, the app starts.
+- Note: `assets/scripts/create_test_deployment.py` writes such a deployment today; task TEST-DEPLOYMENT-SCRIPT-USERS waits for this answer.
+- Sources: `.claude/design/app_features_scoping_guide.md` line 68 and section 7; the validator rule (grep "Rule 8" in `app/modules/app_features_validator.py`); `.claude/design/spaces/BLUEPRINT.md` helper section. Ledger D-1152 and D-1157 checked. Options (a) and (b) as written in BLUEPRINT.md line 643 (options to confirm).
+
+**208. O13: recipe "form 3", derived tables with `from:` (`.claude/design/recipe_format_spec.md` section 21, row O13, line 1016; `.claude/design/spaces/BLUEPRINT.md`).** A derived table would be read from one table named by `from:`, in its own block `derived_tables`, so that one table is shared by several results (her "T2a" case). Built instead: format 1, where a shared table is a join or a tier 2 read by several plots, and a result's private steps are its `tier3`. Ledger D-0496, D-0517, D-0518, D-0525 checked; she has not confirmed form 3.
+- What the user sees: nothing changes now; form 3 would add a new block, `from:` in the checker, the engine and the lineage, and BLUEPRINT's forms.
+- (a) Keep format 1 as it is. The audit works at the places T1, T2 and T3 (D-0662) without derived tables.
+- (b) Add form 3 now: a new block, `from:` in the checker, the engine and the lineage, the forms of BLUEPRINT, one more id space.
+- (c) Decide when a real recipe needs it.
+- Recommendation (as written in the design page): (a) now, (c) later. It blocks nothing.
+
+**209. While one person opens a recipe, the app answers no one else (task OPENING-BLOCKS-THE-SERVER in `.claude/tasks/tasks.md`; `.claude/design/current_limits.md` line 128; commit a7b3a66e).** The first open of the demo recipe takes 11 to 12 s on a quiet machine and 29 to 35 s under load. The opening runs on the server's event loop (`app/handlers/opening_handlers.py:131-132`, `:168-171`), so during that time the server answers no other session, not even a stop signal (`tmpAI/reports/shutdown_probe.md`). Ledger checked (`tmpAI/reports/opening_blocks_decided.md` section 1): D-0326, D-0334, D-0335, D-0336 (drawing in the background is on your later list), D-0372, D-1151, D-1157 (multi-user deployments: a study when there is capacity; one user first). No line decides whether other sessions must stay answered during an opening.
+- What the user sees: a second person on the same server waits until the first opening ends; a stop of the app waits as long. The portable release is one user, so it does not see this.
+- (a) Now: keep it as a stated limit (one user per app process), as `current_limits.md` says today.
+- (b) Later: move the opening off the event loop (a background task), together with the multi-user study of D-1151.
+- Recommendation: (a) now and (b) later, with the multi-user study.
+
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal.
 
 ## Asked, not decided (names and letters, task NORDIC-NAMES-END-TO-END; asked 2026-12-12)
@@ -137,4 +166,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12, after the records pass: open questions 14 (192 to 197 names and letters, asked 2026-12-12; 198 to 202 AUDIT-ONE-FORM; 203 encoding of program output; 204 and 205 import checks in the session record, asked 2026-12-13). Question 161 (with 162 and 179) was answered on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-12, after the records pass: open questions 18 (192 to 197 names and letters, asked 2026-12-12; 198 to 202 AUDIT-ONE-FORM; 203 encoding of program output; 204 and 205 import checks in the session record, asked 2026-12-13; 206 to 209 asked in chat 2026-12-12, added 2026-12-13: missing values in plots, BLUEPRINT helper without `users: one`, O13 form 3, the opening blocking other users). Question 161 (with 162 and 179) was answered on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
