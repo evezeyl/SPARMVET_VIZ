@@ -379,6 +379,9 @@ def integrity_errors(audit_recipe: dict, original_recipe: dict, plans: Optional[
             problem = _key_drop(step, audit_recipe, place, gate)
             if problem:
                 errors.append(f"The audit {where}: {problem}")
+    for place, tier, owner, body in _holders(audit_recipe):
+        for step in recipe_tiers.audit_before_own(body, tier):
+            errors.append(f"The audit step {step.get('id')} of {place} stands before one of the recipe's own steps; an audit step stands after every one of them (D-1294).")
     for place, kind in _unread_audit_steps(audit_recipe):
         errors.append(f"An audit step is written at {place}, where no tier reads it ({kind}): nothing would run it.")
     errors.extend(_differences(_without_empty_optional_tiers(original_recipe),

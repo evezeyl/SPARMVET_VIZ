@@ -405,7 +405,7 @@ def library_problems(program: Path, run: Callable = subprocess.run, bundled: Opt
     if bundled is not None and bundled.is_dir():
         env = {**os.environ, "LD_LIBRARY_PATH": str(bundled) + (os.pathsep + os.environ["LD_LIBRARY_PATH"] if os.environ.get("LD_LIBRARY_PATH") else "")}
     try:
-        result = run(["ldd", str(program)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, env=env)
+        result = run(["ldd", str(program)], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60, env=env)
     except (OSError, subprocess.SubprocessError):
         return []
     return [line.split("=>")[0].strip() for line in (result.stdout or "").splitlines() if "not found" in line]

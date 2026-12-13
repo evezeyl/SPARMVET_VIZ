@@ -237,16 +237,6 @@ class TestResolvePlotConfigThemeCascade:
         assert result["theme"] == "theme_void"
         assert result["_provenance"]["theme"] == "L4"
 
-    def test_theme_l5_overrides_l4(self):
-        result = resolve_plot_config(
-            {"theme": "theme_void"},
-            {"theme": "theme_dashboard"},
-            None,
-            aesthetic_override={"theme": "theme_minimal"},
-        )
-        assert result["theme"] == "theme_minimal"
-        assert result["_provenance"]["theme"] == "L5"
-
     def test_no_theme_layer_is_injected_when_none_is_written(self):
         result = resolve_plot_config({}, {}, None)
         assert not any(l["name"].startswith("theme_") for l in result["layers"])
@@ -314,69 +304,40 @@ class TestResolvePlotConfigPaletteCascade:
         assert result["palette"] == "viridis"
         assert result["_provenance"]["palette"] == "L4"
 
-    def test_palette_l5_fill_palette(self):
-        result = resolve_plot_config(
-            {"palette": "viridis"},
-            {"palette": "sparmvet_brand"},
-            None,
-            aesthetic_override={"fill_palette": "nvi_official"},
-        )
-        assert result["palette"] == "nvi_official"
-        assert result["_provenance"]["palette"] == "L5"
+class TestResolvePlotConfigRecipeAloneDecidesColours:
+    """D-1304: only the recipe decides colours, theme and geom settings; an override holds the seed pin only."""
 
-    def test_palette_l5_fill_color_injects_scale_layer(self):
-        result = resolve_plot_config(
-            {},
-            {},
-            None,
-            aesthetic_override={"fill_color": "#ff0000"},
-        )
-        scale_layers = [l for l in result["layers"] if l["name"] == "scale_fill_manual"]
-        assert len(scale_layers) == 1
-        assert "#ff0000" in scale_layers[0]["params"]["values"]
+    OLD_KEYS = ({"fill_palette": "nvi_official"}, {"fill_color": "#ff0000"}, {"theme": "theme_minimal"},
+                {"color": "red"}, {"alpha": 0.5}, {"shape": "circle"}, {"size": 3},
+                {"fill_color": "#ff0000", "fill_palette": "nvi_official"})
 
+    @pytest.mark.parametrize("override", OLD_KEYS)
+    def test_an_old_colour_key_changes_nothing_of_the_resolved_plot(self, override):
+        spec, defaults = {"palette": "viridis", "theme": "theme_void"}, {"palette": "sparmvet_brand"}
+        plain = resolve_plot_config(spec, defaults, None)
+        with_override = resolve_plot_config(spec, defaults, None, seed_pin=override)
+        assert with_override == plain
+        assert with_override["palette"] == "viridis" and with_override["theme"] == "theme_void"
 
-class TestResolvePlotConfigL5Mutex:
-    def test_fill_color_and_fill_palette_mutex(self):
-        """Both supplied → fill_palette wins, _l5_mutex_warn=True."""
-        result = resolve_plot_config(
-            {},
-            {},
-            None,
-            aesthetic_override={"fill_color": "#ff0000", "fill_palette": "nvi_official"},
-        )
-        assert result["_l5_mutex_warn"] is True
-        assert result["palette"] == "nvi_official"
-        # No scale_fill_manual since fill_color was discarded
-        scale_layers = [l for l in result["layers"] if l["name"] == "scale_fill_manual"]
-        assert len(scale_layers) == 0
+    def test_no_mutex_flag_and_no_geom_override_key_exist_any_more(self):
+        result = resolve_plot_config({}, {}, None, seed_pin={"fill_color": "#ff0000", "alpha": 0.5})
+        assert "_l5_mutex_warn" not in result and "_l5_geom_overrides" not in result
 
-    def test_no_mutex_warn_with_only_fill_palette(self):
-        result = resolve_plot_config(
-            {},
-            {},
-            None,
-            aesthetic_override={"fill_palette": "viridis"},
-        )
-        assert result["_l5_mutex_warn"] is False
+    def test_the_seed_pin_still_reaches_the_resolved_plot_next_to_an_old_key(self):
+        raw = {"layers": [{"name": "geom_jitter", "params": {"random_state": 1}}]}
+        result = resolve_plot_config(raw, {}, None, seed_pin={"random_state": 42, "fill_palette": "x"})
+        assert result["_provenance"]["random_state"] == "L5"
+        assert [l["params"]["random_state"] for l in result["layers"] if l["name"] == "geom_jitter"] == [42]
 
-    def test_no_mutex_warn_with_only_fill_color(self):
-        result = resolve_plot_config(
-            {},
-            {},
-            None,
-            aesthetic_override={"fill_color": "#00ff00"},
-        )
-        assert result["_l5_mutex_warn"] is False
 
 
 class TestResolvePlotConfigL5RandomState:
-    """issue #39/ADR-097 decision 2 — random_state as an aesthetic_override key."""
+    """issue #39/ADR-097 decision 2 — random_state as an seed_pin key."""
 
     def test_named_geom_jitter_layer_gets_random_state(self):
         raw_spec = {"layers": [{"name": "geom_jitter", "params": {}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 42},
+            raw_spec, {}, None, seed_pin={"random_state": 42},
         )
         layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
         assert layer["params"]["random_state"] == 42
@@ -385,7 +346,7 @@ class TestResolvePlotConfigL5RandomState:
     def test_overrides_a_recipe_set_seed(self):
         raw_spec = {"layers": [{"name": "position_jitter", "params": {"random_state": 7}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 99},
+            raw_spec, {}, None, seed_pin={"random_state": 99},
         )
         layer = next(l for l in result["layers"] if l["name"] == "position_jitter")
         assert layer["params"]["random_state"] == 99
@@ -393,7 +354,7 @@ class TestResolvePlotConfigL5RandomState:
     def test_inline_jitter_position_on_a_geom_gets_random_state(self):
         raw_spec = {"layers": [{"name": "geom_point", "params": {"position": "jitter"}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 5},
+            raw_spec, {}, None, seed_pin={"random_state": 5},
         )
         layer = next(l for l in result["layers"] if l["name"] == "geom_point")
         assert layer["params"]["random_state"] == 5
@@ -402,7 +363,7 @@ class TestResolvePlotConfigL5RandomState:
     def test_jitterdodge_position_gets_random_state(self):
         raw_spec = {"layers": [{"name": "geom_bar", "params": {"position": "jitterdodge"}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 3},
+            raw_spec, {}, None, seed_pin={"random_state": 3},
         )
         layer = next(l for l in result["layers"] if l["name"] == "geom_bar")
         assert layer["params"]["random_state"] == 3
@@ -412,7 +373,7 @@ class TestResolvePlotConfigL5RandomState:
         nothing is injected anywhere, since there is no layer to carry a seed."""
         raw_spec = {"layers": [{"name": "geom_bar", "params": {}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 1},
+            raw_spec, {}, None, seed_pin={"random_state": 1},
         )
         layer = next(l for l in result["layers"] if l["name"] == "geom_bar")
         assert "random_state" not in layer["params"]
@@ -424,7 +385,7 @@ class TestResolvePlotConfigL5RandomState:
         in viz_factory.py is what interprets "random" as no-seed."""
         raw_spec = {"layers": [{"name": "geom_jitter", "params": {"random_state": 7}}]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": "random"},
+            raw_spec, {}, None, seed_pin={"random_state": "random"},
         )
         layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
         assert layer["params"]["random_state"] == "random"
@@ -437,7 +398,7 @@ class TestResolvePlotConfigL5RandomState:
             {"name": "position_jitterdodge", "params": {}},
         ]}
         result = resolve_plot_config(
-            raw_spec, {}, None, aesthetic_override={"random_state": 11},
+            raw_spec, {}, None, seed_pin={"random_state": 11},
         )
         for name in ("geom_jitter", "position_jitterdodge"):
             layer = next(l for l in result["layers"] if l["name"] == name)
@@ -445,7 +406,7 @@ class TestResolvePlotConfigL5RandomState:
 
     def test_no_override_leaves_jitter_layer_untouched(self):
         raw_spec = {"layers": [{"name": "geom_jitter", "params": {"random_state": 7}}]}
-        result = resolve_plot_config(raw_spec, {}, None, aesthetic_override=None)
+        result = resolve_plot_config(raw_spec, {}, None, seed_pin=None)
         layer = next(l for l in result["layers"] if l["name"] == "geom_jitter")
         assert layer["params"]["random_state"] == 7
         assert "random_state" not in result["_provenance"]
@@ -636,20 +597,6 @@ class TestResolvePlotConfigUnknownKeys:
         assert result["_unknown_plot_defaults_keys"] == []
 
 
-class TestResolvePlotConfigL5GeomOverrides:
-    def test_alpha_stored_in_l5_geom_overrides(self):
-        result = resolve_plot_config({}, {}, None, aesthetic_override={"alpha": 0.5})
-        assert result.get("_l5_geom_overrides", {}).get("alpha") == 0.5
-
-    def test_shape_stored_in_l5_geom_overrides(self):
-        result = resolve_plot_config({}, {}, None, aesthetic_override={"shape": "circle"})
-        assert result.get("_l5_geom_overrides", {}).get("shape") == "circle"
-
-    def test_no_aesthetic_override_no_geom_overrides_key(self):
-        result = resolve_plot_config({}, {}, None)
-        assert "_l5_geom_overrides" not in result
-
-
 class TestResolvePlotConfigMapping:
     def test_mapping_from_canonical_spec(self):
         result = resolve_plot_config({"mapping": {"x": "Year", "fill": "Country"}}, {}, None)
@@ -830,17 +777,3 @@ class TestL3SuppressedByL4:
                 if l["name"] == "element_text" and l["params"].get("target") == "axis_text_x"]
         assert len(x_et) == 1
         assert x_et[0]["params"]["rotation"] == 45
-
-
-# ---------------------------------------------------------------------------
-# No-aesthetic-override — _l5_mutex_warn defaults
-# ---------------------------------------------------------------------------
-
-class TestL5MutexDefault:
-    def test_mutex_warn_false_by_default(self):
-        result = resolve_plot_config({}, {}, None)
-        assert result["_l5_mutex_warn"] is False
-
-    def test_mutex_warn_false_when_override_is_none(self):
-        result = resolve_plot_config({}, {}, None, aesthetic_override=None)
-        assert result["_l5_mutex_warn"] is False

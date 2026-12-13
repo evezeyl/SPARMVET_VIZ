@@ -40,7 +40,7 @@ def validate_template(python_bin: Path, validate_script: Path, template_path: Pa
     result = subprocess.run(
         [str(python_bin), str(validate_script), "--app-features", app_features_id, "--strict"],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
     )
     output = (result.stdout + result.stderr).strip()
     return result.returncode, output

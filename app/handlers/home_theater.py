@@ -36,6 +36,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
+# consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
 # consumes: libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
@@ -984,7 +985,7 @@ def define_server(input, output, session, *,
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}')")
                 return error_figure("Data error", readable_error(e))
 
-            # VIZFAC-T3-OVERRIDE-1: Extract L5 aesthetic_override from home_state (the Reshuffle pin among them). D-0341: only the audited plot of
+            # VIZFAC-T3-OVERRIDE-1: Extract the per-plot override from home_state (the Reshuffle pin; the render reads nothing else of it, D-1304). D-0341: only the audited plot of
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
             _t3_overrides = (
                 (home_state.get() if home_state is not None else {})
@@ -1004,7 +1005,7 @@ def define_server(input, output, session, *,
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, aesthetic_override=_t3_overrides),
+                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)
@@ -3043,6 +3044,13 @@ def define_server(input, output, session, *,
                 class_="mb-2 shadow-sm border-0"
             )
 
+        def _render_blueprint_agent_off(reason):
+            return ui.card(
+                ui.card_header(ui.div(ui.h5("Blueprint Agent", class_="mb-0"), class_="d-flex justify-content-center w-100")),
+                ui.p(reason, id="blueprint_agent_off_reason", class_="text-muted small p-2 mb-0"),
+                class_="mb-2 shadow-sm border-0",
+            )
+
         def _render_blueprint_agent_chat():
             return ui.card(
                 ui.card_header(
@@ -3165,6 +3173,9 @@ def define_server(input, output, session, *,
                 ptype = slot.get("type", "")
                 if ptype == "notification_log":
                     parts.append(ui.output_ui("notification_log_panel_ui"))
+                    continue
+                if ptype == "blueprint_agent_chat" and getattr(bootloader, "helper_off_reason", ""):
+                    parts.append(_render_blueprint_agent_off(bootloader.helper_off_reason))     # D-1300: where the helper would be
                     continue
                 if not is_panel_active(ptype, bootloader):
                     continue

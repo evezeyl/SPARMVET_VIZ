@@ -42,8 +42,9 @@ default_data_analysis_recipe: "pipeline_name"   # file name without .yaml in the
 default_app_features: pipeline-static
 
 # users: who uses this deployment (D-1157; PROVISIONAL words). `one`: one person (the keyring and the Claude login of the account that runs
-#   the app may serve BLUEPRINT's Claude helper). `many`: several people. A missing line counts as `many`. With `many` the app refuses to start when the
-#   app features file allows the Claude login (blueprint_agent.backends or backend: claude_cli) and the helper is on; the keyring is not offered.
+#   the app may serve BLUEPRINT's Claude helper). `many`: several people. A missing line counts as `many`. With `many` (or no line) the app starts with the Claude
+#   helper OFF and says why, when the app features file allows the Claude login (blueprint_agent.backends or backend: claude_cli) and the helper is on (D-1300); the
+#   keyring is not offered. A computer for one person writes `users: one`.
 users: many
 
 # ─── Branding (ADR-094) ────────────────────────────────────────────────────────

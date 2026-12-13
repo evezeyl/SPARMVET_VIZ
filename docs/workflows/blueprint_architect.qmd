@@ -282,7 +282,7 @@ explicit `geom_*` layer in `layers:` and the aesthetics under `mapping:`, by han
 ### The render cascade
 At render time, plot configuration resolves through a five-tier priority cascade
 (`plot_config_cascade.md`): L1 built-ins < L2 data analysis recipe `plot_defaults` < L3 optimisation < L4
-the plot spec (BLUEPRINT's output) < L5 HOME's session-only `aesthetic_override`. BLUEPRINT
+the plot spec (BLUEPRINT's output) < L5 HOME's seed pin of a plot (the Reshuffle; colours and themes are only the recipe's). BLUEPRINT
 owns L4; HOME owns L5. Both work because they meet at the same canonical model.
 :::
 

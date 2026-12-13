@@ -10,7 +10,7 @@ One document about sessions, for HOME and BLUEPRINT (D-1025, D-1255 to D-1258). 
 
 | Word | Meaning |
 |---|---|
-| Session | A register file plus a sandbox folder, for one template content on one set of main data (D-1034, D-1062). |
+| Session | A register file plus a sandbox folder, for one template content, one set of main data and one set of audit steps (D-1034, D-1062, D-1325). |
 | Template | A recipe as the deployment lists it. A session runs its own copy of it (D-0954). |
 | Main data | Every table of the recipe except the metadata. |
 | Metadata | The one part of a session that has versions (D-0713, D-0717). |
@@ -24,7 +24,7 @@ One document about sessions, for HOME and BLUEPRINT (D-1025, D-1255 to D-1258). 
 
 1. A session is a **register** and a **sandbox**. The register is the file `session.json`. The sandbox is the folder that holds the register, the saves of the audit steps, a copy of the template and a copy of every data file the session was given (D-1034, D-0716).
 2. The folder has a **stable id** that never changes and is not made from content: `s_<YYYYmmddTHHMMSS>_<6 hex>`. It is also a Shiny input id part, so it holds only letters, digits and underscore (D-0716; the form is PROVISIONAL).
-3. The identity of a session is one template **content** plus one set of main data (D-1062, which changes D-0999). A comment-only edit of the template does not change the content, so it finds the same session. A changed template on the same data is a new session and the old one stays.
+3. The identity of a session is one template **content**, one set of main data and one set of audit steps (D-1325, 2026-12-13, refines D-1062, which changes D-0999). Two sessions with the same content and data but other audit steps are two sessions; the same steps as well make a duplicate (refused). A comment-only edit of the template does not change the content, so it finds the same session. A changed template on the same data is a new session and the old one stays.
 4. Other main data is another session. The earlier session and its audits are not touched, and steps are never carried to other data (D-0711, D-0712; one main dataset per register, M727; built in S1).
 5. The metadata is the only part with versions inside a session. A new metadata file is an update of the same session (D-0713 to D-0715, section 6). A data table that reads the metadata file counts as metadata (D-1018).
 6. One audit is shown on screen. It is stored as a list of any length, so more can be added later without a format change (D-0718, D-0944).
@@ -230,6 +230,7 @@ After a Restore the view is on the restored session, so the next save goes there
 - **The panel** shows one card per session: the label, the data names and dates, the metadata version, the audit (steps and saves), last used, and the size (S3). A session is one line of the list and one card; per-audit actions are not built (D-0944).
 - **The default label** is built when the register is made: the recipe's name as shown, then the main data file names with dates; at most 120 characters, nothing invented; the metadata file is not named. The user edits it; an empty label stays empty. Saving a name says so in one line (PROVISIONAL). Hashes never identify data alone: a message names the file and its date first (decision 10, D-0728).
 - **The same recipe on the same data finds the same session.** More than one such session is an error told plainly (`DuplicateSessions`) (D-0723, changed by D-1062).
+- **Duplicate rule (D-1325, 2026-12-13; changes D-0743, refines D-1062):** a duplicate is the same recipe, the same main data AND the same audit steps; it is refused and the stored session is named. Differing audit steps on the same recipe and data can be kept both. The session list shows who last changed a session and when. Old wording: `.claude/outdated/design/session_duplicate_rule_2026-12-13.md`.
 - **Reopening notice** (S1, PROVISIONAL): a session found with saved steps says its steps are not applied until the user restores them.
 
 ## 10. Export and import

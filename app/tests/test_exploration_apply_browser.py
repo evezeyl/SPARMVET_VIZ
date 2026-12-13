@@ -18,7 +18,6 @@ import urllib.request
 from pathlib import Path
 
 import pytest
-import yaml
 from playwright.sync_api import Page, expect
 
 from app.tests.browser_view import open_plot, set_view
@@ -45,11 +44,8 @@ def _free_port() -> int:
 @pytest.fixture(params=INSTANCES, ids=[Path(i[0]).stem + "-" + i[1] for i in INSTANCES])
 def app_url(request, tmp_path):
     deployment, features = request.param
-    # pipeline_test stands for a pipeline (no `users` line, so many): the developer app features would turn the Claude helper on and Rule 8 would refuse the
-    # start (D-1157). This test is not about the helper, so the copy of the deployment turns it off with the deployment's own override.
-    helper = "off" if features == "developer" and not yaml.safe_load((REPO / deployment).read_text(encoding="utf-8")).get("users") else None
     port = _free_port()
-    env = app_env(SPARMVET_APP_FEATURES=features, SPARMVET_DEPLOYMENT=with_fresh_user_data(deployment, tmp_path, claude_helper=helper))
+    env = app_env(SPARMVET_APP_FEATURES=features, SPARMVET_DEPLOYMENT=with_fresh_user_data(deployment, tmp_path))
     with open(tmp_path / "server.log", "w") as out:
         proc = subprocess.Popen(app_command(port), cwd=REPO, env=env, stdout=out, stderr=subprocess.STDOUT)
         url = f"http://127.0.0.1:{port}/"

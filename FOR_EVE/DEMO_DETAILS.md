@@ -203,7 +203,7 @@ Short answers. Say "I do not know yet" when it is so.
 | How big can the data be? | A plot of more than 1,000,000 rows only warns. With invented data a histogram of 2,000,000 pairs opened in about 10 seconds. The figshare table (203,146 rows) opened in the check. |
 | Does it run in Galaxy? | Designed for it, not proven on a platform. The Galaxy and IRIDA connectors are not working integrations yet. |
 | Where are the maps, R and trees? | Planned, not built. This is for the architecture meeting. |
-| Can the export be run without the app? | The audit recipe in the bundle is a recipe. To run it alone its data files must be listed next to it, or you tick "Also include a reproducibility/reimport bundle". |
+| Can the export be run without the app? | The export holds the audit steps, the original recipe and the original data. An import into the app, on the same or another computer, applies everything again. There is no independent rerun of an audit (D-1311). |
 | Who do I contact? | The recipe's `info.contact` (the Info panel), else the deployment's contact. Open source and contribution: **your answer** (the repository is not settled, see `FOR_EVE/demo/README.md`). |
 
 **Last line of the session.** "A separate 30-minute meeting for bioinformaticians covers how it is built. Tell me if you want it."

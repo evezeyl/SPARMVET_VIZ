@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # @deps
 # provides: script:create_test_deployment
-# consumes: testing/deployments/ (writes deployment file)
+# consumes: testing/deployments/ (writes deployment file), app/shared/helper_deployment.py (the `users` key, D-1157, D-1300)
+# consumed_by: app/tests/test_create_test_deployment_users.py
 # doc: docs/workflows/connector.qmd, .claude/knowledge/architecture_decisions.md#ADR-048
 # @end_deps
 """
@@ -25,6 +26,9 @@ Usage:
       --description "Custom test" \\
       --project_root /data/my_pipeline \\
       --app-features pipeline-exploration-simple
+
+The file says `users: one`: a test deployment is for one person, so the Claude login and the keyring may serve BLUEPRINT's Claude helper
+(D-1157, D-1300; a deployment without the line counts as `many` and starts with the helper off when the app features file allows the Claude login).
 
 See docs/workflows/connector.qmd for the full deployment schema (ADR-048).
 """
@@ -73,6 +77,7 @@ def main():
         },
         "default_data_analysis_recipe": f"{args.data_analysis_recipe_id}.yaml",
         "default_app_features": args.app_features,
+        "users": "one",
         "runtime": {
             "python_interpreter": "./.venv/bin/python",
         },

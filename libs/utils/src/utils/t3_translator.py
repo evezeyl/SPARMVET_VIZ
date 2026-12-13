@@ -46,8 +46,8 @@ def translate_t3_node(node: dict) -> list[dict]:
     format, rules_data_analysis_recipe_structure.md §7).
 
     Raises UntranslatableNode when the node's type/op has no registered-action
-    equivalent today. An `aesthetic_override` node is cosmetic, never translated (ADR-097 decision 4) and is
-    not an audit step on data: passing one here raises, it is not silently skipped.
+    equivalent today. An `aesthetic_override` node (removed, D-1304) is not an audit step on data: passing one
+    here raises, it is not silently skipped.
     """
     node_type = node.get("node_type")
     params = node.get("params", {}) or {}

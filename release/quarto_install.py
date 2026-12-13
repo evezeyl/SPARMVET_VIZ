@@ -181,7 +181,7 @@ def _curl_get(url: str, part: Path) -> None:
         raise OSError("curl is not on this computer")
     try:
         result = subprocess.run([curl, "-fL", "--silent", "--show-error", "--retry", "2", "--connect-timeout", str(CONNECT_TIMEOUT), "--max-time", str(_limit()), "-o", str(part), url],
-                                capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=_limit() + 60)
+                                capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=_limit() + 60)
     except subprocess.TimeoutExpired as error:
         raise OSError(f"curl was stopped at the time limit ({TOTAL_TIMEOUT // 60} minutes for this file)") from error
     if result.returncode != 0:
@@ -197,7 +197,7 @@ def _powershell_get(url: str, part: Path) -> None:
     command = ("$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; "
                f"Invoke-WebRequest -UseBasicParsing -TimeoutSec {_limit()} -Uri $env:SPARMVET_URL -OutFile $env:SPARMVET_OUT")
     try:
-        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=_limit() + 60,
+        result = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=_limit() + 60,
                                 env={**os.environ, "SPARMVET_URL": url, "SPARMVET_OUT": str(part)})
     except subprocess.TimeoutExpired as error:
         raise OSError(f"PowerShell was stopped at the time limit ({TOTAL_TIMEOUT // 60} minutes for this file)") from error

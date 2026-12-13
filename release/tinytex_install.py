@@ -136,7 +136,7 @@ def extract_windows_archive(archive: Path, work: Path, run: Callable = subproces
         raise TinyTexError("The Windows TinyTeX archive is a 7-Zip file and no 7-Zip program (7z, 7zz, 7za) is on this computer. Install p7zip (for example `dnf install p7zip-plugins`, "
                            "`apt install p7zip-full`) and build again.")
     try:
-        result = run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=quarto_install.STEP_TIMEOUT)      # D-1119: no keyboard input, a time limit
+        result = run(command, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=quarto_install.STEP_TIMEOUT)      # D-1119: no keyboard input, a time limit
     except subprocess.TimeoutExpired as error:
         raise TinyTexError(f"Unpacking {archive.name} was stopped after {quarto_install.STEP_TIMEOUT // 60} minutes ({' '.join(command[:2])} ...).") from error
     if result.returncode != 0:

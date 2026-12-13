@@ -181,7 +181,7 @@ def prepare_docs(mode: str, site: Optional[Path], root: Path = ROOT) -> Optional
 
 def uv_run(args: List[str], **kwargs) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(["uv", *args], check=True, text=True, **kwargs)
+        return subprocess.run(["uv", *args], check=True, text=True, encoding="utf-8", **kwargs)
     except FileNotFoundError as error:
         raise BuildError("`uv` is not on the PATH. Install it (https://docs.astral.sh/uv/) and run again.") from error
     except subprocess.CalledProcessError as error:
@@ -540,7 +540,7 @@ def write_version_file(stage: Path, **fields: str) -> None:
 
 def git_short(root: Path = ROOT) -> str:
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip() or "nogit"
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True).stdout.strip() or "nogit"
     except (OSError, subprocess.CalledProcessError):
         return "nogit"
 

@@ -616,17 +616,17 @@ def look_at_pdf(w: Walk, data: bytes, figures: int, diagrams: int) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         pdf = Path(tmp) / "r.pdf"
         pdf.write_bytes(data)
-        listing = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, check=False).stdout.splitlines()[2:]
-        pages = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=False).stdout or "Pages: 0").group(1))
+        listing = subprocess.run(["pdfimages", "-list", str(pdf)], capture_output=True, text=True, encoding="utf-8", check=False).stdout.splitlines()[2:]
+        pages = int(re.search(r"Pages:\s+(\d+)", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, encoding="utf-8", check=False).stdout or "Pages: 0").group(1))
         found_page = 0
         for n in range(1, pages + 1):
-            t = subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, check=False).stdout
+            t = subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, encoding="utf-8", check=False).stdout
             if "Data Lineage" in t:
                 found_page = n                      # the last page that names it: the first ones are the table of contents
         w.info("PDF: pictures", f"{len(listing)} pictures in {pages} pages; the report has {figures} figures and {diagrams} diagram; section 'Data Lineage' on page {found_page}")
         assert len(listing) >= figures + diagrams, f"the PDF holds {len(listing)} pictures; at least {figures + diagrams} expected (figures + diagram)"
         # independent measurement: pdfimages gives pixels and pixels per inch of every picture; page = the page size of pdfinfo
-        page_size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+) pts", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, check=False).stdout or "")
+        page_size = re.search(r"Page size:\s+([\d.]+) x ([\d.]+) pts", subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True, encoding="utf-8", check=False).stdout or "")
         page_w, page_h = (float(page_size.group(1)) / 72, float(page_size.group(2)) / 72) if page_size else (8.5, 11.0)
         sizes = []
         for line in listing:
@@ -643,7 +643,7 @@ def look_at_pdf(w: Walk, data: bytes, figures: int, diagrams: int) -> None:
         import smoke_portable_release as smoke
         problems = smoke.pdf_picture_problems(data)
         assert not problems, "; ".join(problems[:3])
-        lineage_pages = [n for n in range(1, pages + 1) if "Lineage" in subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, check=False).stdout]
+        lineage_pages = [n for n in range(1, pages + 1) if "Lineage" in subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), str(pdf), "-"], capture_output=True, text=True, encoding="utf-8", check=False).stdout]
         drawn = [n for n in lineage_pages if n >= 3] or lineage_pages
         for n in drawn[:8]:
             subprocess.run(["pdftoppm", "-png", "-r", "60", "-f", str(n), "-l", str(n), str(pdf), str(w.out / f"pdf_lineage_p{n:02d}")], check=False)
