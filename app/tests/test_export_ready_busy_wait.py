@@ -118,7 +118,9 @@ def test_a_switch_the_server_needs_longer_than_the_fallback_keeps_the_button_gre
     assert downloads == [], "the press during the long switch started a download"
     _ready(page, 90_000)
     expect(page.locator("#home_opening_cover")).to_have_count(0)
-    assert page.locator(BTN).is_visible() and page.locator(BTN).inner_text().strip() != "", "after the server is done the button is visible with its text"
+    # the panel is drawn again after the cover: wait for the button to be there with its text (a wait for the state, not a read of one instant)
+    expect(page.locator(BTN)).to_be_visible(timeout=30_000)
+    expect(page.locator(BTN)).not_to_have_text(re.compile(r"^\s*$"), timeout=30_000)
     assert page.locator(_LOST).count() == 0, "the button was opened by the fallback, not by the server's confirmation"
     _expect_fields(page, _shown(Q_SET), "Q's own fields after the long switch")
     z = _download(page)

@@ -42,7 +42,6 @@ def _zip_of_click(page: Page) -> zipfile.ZipFile:
 
 _PRESS_AT_ONCE = """async (changes) => {
     // the changes of a field and a press on Export in the same instant (faster than a person can be)
-    const b = document.querySelector('#export_bundle_download');
     for (const c of changes) {
         const el = c.kind === 'radio' ? document.querySelector(`input[name=${c.id}][value=${c.value}]`) : document.getElementById(c.id);
         if (c.kind === 'check') { el.checked = c.value; el.dispatchEvent(new Event('input', {bubbles: true}));
@@ -52,13 +51,16 @@ _PRESS_AT_ONCE = """async (changes) => {
         else { el.value = c.value; el.dispatchEvent(new Event('input', {bubbles: true}));
                el.dispatchEvent(new Event('change', {bubbles: true})); }
     }
+    // the button is looked up again at each use (the server may draw the panel again) and "ready" is the page's own mark, the class
+    // export-not-ready: Shiny can remove aria-disabled while the button is still grey, so that attribute alone is not the signal
+    const btn = () => document.querySelector('#export_bundle_download');
     const press = () => { const ev = new MouseEvent('click', {bubbles: true, cancelable: true});
-                          b.dispatchEvent(ev); return !ev.defaultPrevented; };
+                          btn().dispatchEvent(ev); return !ev.defaultPrevented; };
     if (press()) return 'pressed at once';
     // a press on a grey button does nothing; the person presses again when the button says it is ready
     await new Promise(r => { const t = setInterval(() => {
-        if (b.getAttribute('aria-disabled') !== 'true') { clearInterval(t); r(); } }, 10); });
-    press();
+        const e = btn();
+        if (e && !e.classList.contains('export-not-ready') && e.getAttribute('aria-disabled') !== 'true' && press()) { clearInterval(t); r(); } }, 50); });
     return 'pressed when ready';
 }"""
 
