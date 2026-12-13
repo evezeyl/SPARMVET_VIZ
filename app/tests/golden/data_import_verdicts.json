@@ -14,14 +14,14 @@
   "warnings": []
  },
  "fixture:cp1252#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:cp1252#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like Windows-1252 or Latin-1 (a byte that is not UTF-8 is at position 45, on line 3; read as Windows-1252, that line is \"s2\\tTromsø\\t2021\"; Excel's \"Text (tab delimited)\" does this with accented letters). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -564,56 +564,56 @@
   "warnings": []
  },
  "fixture:utf16_bom#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf16_bom#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf16be_nobom#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf16be_nobom#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf16le_nobom#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf16le_nobom#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-16 (Excel's \"Unicode text\"). — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf32_bom#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:utf32_bom#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again.",
+  "error": "The file 'T.tsv' (table 'T') is not UTF-8 text; it looks like UTF-32. — Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again. The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).",
   "kind": "tsv",
   "ok": false,
   "shared": [],

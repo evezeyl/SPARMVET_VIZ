@@ -19,7 +19,7 @@ Consumed by: `app/modules/data_import_check.py` (HOME's Data Import: `_check_one
 If deleted: Data Import cannot say whether a file can be the data of a table.
 
 # @deps
-# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, function:say, function:table_kind, function:reason, class:FileCheck, function:check_file
+# provides: constant:SEPARATOR, constant:HEADERS_WAY_OUT, constant:TEST_LAB_WAY_OUT, constant:UTF8_GUIDE_POINTER, function:say, function:table_kind, function:reason, class:FileCheck, function:check_file
 # consumes: libs/ingestion/src/ingestion/ingestor.py (ingest_file), libs/utils/src/utils/errors.py (NotUtf8Error, SPARMVET_Error), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids, duplicate_ids_refusal)
 # consumed_by: app/modules/data_import_check.py, app/tests/test_file_check.py, app/tests/test_data_import_check.py, app/tests/test_data_import_not_utf8_hint.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-1162, D-1000, D-0775, D-0828, D-1190), .claude/design/studies/testlab_2026-12/round4/design.md (2.2, 7), .claude/design/spaces/HOME.md section 16
@@ -45,6 +45,9 @@ HEADERS_WAY_OUT = ("Correct the column headers of the file so that they are spel
 
 # PROVISIONAL wording (TL3, D-1190; Eve reads it in TL-W): where the deployment offers TEST_LAB, the way out of a file that is not UTF-8 says that TEST_LAB converts it.
 TEST_LAB_WAY_OUT = "Test Lab converts it to UTF-8: use it, then upload the copy. Or save the file as UTF-8 text (tab-separated) and upload it again."
+# PROVISIONAL wording (Eve, 2026-12-13, D-1297): the way out of a file that is not UTF-8 points to the user guide, as the name messages do (app/modules/name_budget.py).
+UTF8_GUIDE_POINTER = (" The steps for Excel, Notepad and LibreOffice are in the user guide, \"Saving a File as UTF-8 on Windows\" "
+                      "(online: https://evezeyl.github.io/SPARMVET_VIZ/).")
 
 _COMMA = {".csv": "a comma-separated file"}
 _EXCEL = {".xlsx": "an Excel file", ".xls": "an Excel file"}
@@ -89,8 +92,9 @@ def reason(exc: BaseException, test_lab_offered: bool = False) -> str:
     """The plain reason of the ingestion (its message and its way out), in the form the panel shows on two lines.
     For headers the file lacks the message is the ingestion's own, the way out is the one for the person who uploads (`HEADERS_WAY_OUT`).
     A file that is not UTF-8 (`NotUtf8Error`, by its type, never by its words) gets the way out `TEST_LAB_WAY_OUT` where TEST_LAB is offered, the ingestion's own where it is not."""
-    if test_lab_offered and isinstance(exc, NotUtf8Error):
-        return str(exc) + SEPARATOR + TEST_LAB_WAY_OUT
+    if isinstance(exc, NotUtf8Error):
+        way_out = TEST_LAB_WAY_OUT if test_lab_offered else exc.tip
+        return str(exc) + SEPARATOR + way_out + UTF8_GUIDE_POINTER
     evidence = getattr(getattr(exc, "pipeline_error", None), "evidence", None)
     if isinstance(evidence, dict) and "missing" in evidence:
         return str(exc) + SEPARATOR + HEADERS_WAY_OUT
