@@ -28,7 +28,7 @@ _WORKSPACE_GATE_FLAGS: dict[str, str | None] = {
     "test_lab":  "test_lab_enabled",
 }
 
-_REF = "ADR-073 + .claude/rules/ui_implementation_contract.md §11"
+_REF = "ADR-073 + .claude/design/app_features_scoping_guide.md section 4"
 
 
 class SidebarValidator:
