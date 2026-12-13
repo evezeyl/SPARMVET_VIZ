@@ -201,7 +201,7 @@ Each is open or only proposed. I list the choice and where its options are writt
 10. **What a save does to the file**: comments kept (D-0174, decided, library question open), backup, the `comment:` written on each step, the file name rule.
 11. **The AI agent**: the API adapter and its model (A), what protects the app from the CLI's native tools (B), where the best-practice text lives (C), one file for the agent's role and rights (D), the key (E), and whether the apply gate is built before the agent is shown to scientists.
 12. **The agent flag and the other controls** (A): which controls must not depend on it.
-13. **The plot recipe in BLUEPRINT**: mapping, layers, labels, theme, defaults, typed values `{name, params}` (D-0277), the rename of the components (decided, not built), the theme fields (D-0246, after the demo), where the plot figure is shown.
+13. **The plot recipe in BLUEPRINT**: mapping, layers, labels, theme, defaults, typed values `{name, params}` (D-0277), the rename of the components (decided, not built), the theme fields (D-0246), where the plot figure is shown.
 14. **Information to the user** parked for BLUEPRINT: undeclared file columns (D-0374), a warning when values are cast to integer (D-0376), join counts (JOIN-COUNTS-1), warnings distinct from errors (D-0059, D-0079).
 15. **The label key**: `info.name` against `info.label` against `ui_label` (D-0253 decided it for groups and plots).
 16. **The state of the old tasks and the documents**: which of the old ADR-082 tasks are now done (see M and `03`) and which texts to correct (the help, the user doc, the rule file).

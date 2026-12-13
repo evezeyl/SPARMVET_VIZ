@@ -117,7 +117,7 @@ encounter old data analysis recipes, scripts, or specs that reference the remove
 **Tombstone expiry (D-1038, 2026-12-03):** a tombstone is deleted one week after its date. Its marker
 gives that date ("Tombstone expires: <date one week after>"). This holds while development is active:
 everything is in git and can be recovered. It will change when development is less active; after the
-refactoring planned after the demo, all old notices are deleted. Tombstones are not permanent
+planned refactoring (demo condition lifted, D-1293), all old notices are deleted. Tombstones are not permanent
 documentation — that role belongs to the ADR log and the archive. No per-tombstone task is added: the
 weekly sweep `TOMBSTONE-SWEEP-WEEKLY` in `tasks.md` deletes the expired notices.
 

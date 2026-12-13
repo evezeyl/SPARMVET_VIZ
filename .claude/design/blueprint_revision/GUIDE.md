@@ -244,7 +244,7 @@ Each: what, where, the part of BLUEPRINT, and its kind: **changes a result** (wh
 | 7.5 | The dated name and the final save; replace only in the user's own place; the hyphen through the whole app | D-0390 to D-0394; `03` 1.4 to 1.6 | not built; with decision 4 and the places study |
 | 7.6 | Warnings that look different from errors; all warnings shown in BLUEPRINT | D-0059, D-0079; `03` 1.8 | not checked; with decision 5 |
 | 7.7 | The component names with the `plotnine_` prefix | D-0091 (decided, not built; task V1-B-RENAME waits for her look at the impact list); `03` 1.7 | not built; touches the picker, the plot save, the help, the agent text |
-| 7.8 | The theme fields of the plot-defaults form; named themes | D-0246; `03` 1.8 | after the demo |
+| 7.8 | The theme fields of the plot-defaults form; named themes | D-0246; `03` 1.8 | open |
 | 7.9 | Open a recipe that fails and show each failing point as a point to fix | her wish, "investigate, no build yet" (BP-STALE-VIEW-1) | open |
 | 7.10 | The seed field linked to the steps that use jitter | ledger "asked, not decided" | open |
 | 7.11 | A recipe changed in BLUEPRINT while HOME has it open | S2-3-Q, investigation only | open |

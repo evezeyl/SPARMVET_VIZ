@@ -52,7 +52,7 @@ The format is fixed: `##` the heading (see section 4: a description of the examp
 - **At start** (`app/src/bootloader.py:258-336`): only when `gallery_enabled` is on, `check_gallery_at_start` (`app/modules/gallery_examples.py:48`) runs, `rejected_gallery_examples` and `stale_gallery_pictures` are recorded (section 7), and `gallery_index_status` says whether the index could be written. `GalleryManager.sync_index` (`gallery_manager.py:189`) compares the whole built index with the file and rewrites it on any difference; when the folder is read-only (`not_writable`) the old index stays and the failing example is still left out in memory. A check that cannot run does not stop the app (`bootloader.py:325`) and the screen says so.
 - **A repeated name** (PROVISIONAL, `gallery_manager.py:107-120`): two examples with the same name (the plot's `ui_label`): the first in folder-name order is kept and the later one is left out, with its reason; D-0397 says "a clash of two equal names is reported". A plot id is not compared: it is unique within its recipe only (D-0771, D-1168).
 - **The library declares plotnine** (DECIDED D-0835): `libs/viz_gallery/pyproject.toml` names it (a builder wrote it, Eve reviews).
-- **Not verified (task GALLERY-INDEX-FILE-TEST-1, ACTIVE):** whether the index file is rewritten when the Gallery folder is read-only, and a test (D-0834: "verified after the demo").
+- **Not verified (task GALLERY-INDEX-FILE-TEST-1, ACTIVE):** whether the index file is rewritten when the Gallery folder is read-only, and a test (D-0834; the demo timing is lifted, D-1293).
 
 ## 3. The taxonomy
 
@@ -252,7 +252,7 @@ A keyword search: a `keywords: [list]` in the example's recipe, taken into `gall
 | 13 | GALLERY-LEFTOVERS-1: the rule files list a removed button id and `exporter.py` (rule files: Eve's yes), the GitHub address from the deployment, unused imports | Eve's yes on the rule files | `tasks.md:918` |
 | 14 | The Gallery UML actualised from this page (GALLERY-STUDY part b needs StarUML running); the C4 diagram is crowded | StarUML | `tasks.md:1283, 371` |
 | 15 | A bundle for the choropleth (MAP-A-GALLERY-1); map and flow chart types (GALLERY-MAP, GALLERY-FLOW, deferred) | the map and layout work | `tasks.md:429-433` |
-| 16 | The choice of the plot engine in the Gallery; the engine-specific refactoring plan | after the demo (D-0856) | task ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1 |
+| 16 | The choice of the plot engine in the Gallery; the engine-specific refactoring plan | open (D-0856; demo condition lifted, D-1293) | task ENGINE-REFACTOR-GALLERY-ENGINE-PLAN-1 |
 | 17 | The records of section 14 are corrected (the rule file, the docs, the ADR log text, the old tasks, the UML wireframe) | the owners of those files (CONSOL-RULES-SPLIT, the user-book task) | section 14 |
 | 18 | Contribution flow: a pre-filled issue, a guided form, a view of community examples | no decision | section 8 |
 | 19 | D-0402 says the three tags "stay typed (not derived)"; the studies proposed reading the data pattern from the recipe. D-0402 stands until Eve says otherwise. The proposal goes to her with the counting rules of item 3, as a PROPOSAL, not as a question now | the proposal of item 3 | D-0402; `studies_gallery_taxonomy.md` |

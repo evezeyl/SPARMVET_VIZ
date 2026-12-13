@@ -59,7 +59,7 @@ The order (`ORDER.md`) says: "Also parked items about BLUEPRINT go into the guid
 - **Informing the user (all spaces):** join counts (JOIN-COUNTS-1, provisional), warnings that look different from errors (WARNINGS-LOOK-1; D-0059, D-0079); the 2026-11-1x channel note (main tree, `tmpAI/agent_channel.md`, "Warnings against errors, today (user viewpoint, READ)"): "in Blueprint's Validate an error row and an advice row use the same yellow box; only the heading differs" and "Advices other than J12 and J13 are hidden and the user is not told". Whether this is still so was not checked [D].
 - **Open a recipe that fails and show each failing point as a point to fix** (her design wish, "investigate, no build yet"; BP-STALE-VIEW-1, options A, B, C; the choice not made).
 - **The seed field linked to the steps that use jitter, changed only in audit and BLUEPRINT** (ledger "asked, not decided", line 436): open.
-- **Named themes with a form in BLUEPRINT** (PROPOSAL-NAMED-THEMES-BLUEPRINT; D-0256 "Themes are code" narrows it); the plot-defaults theme fields (BP-FORM-THEME-FIELDS, after the demo).
+- **Named themes with a form in BLUEPRINT** (PROPOSAL-NAMED-THEMES-BLUEPRINT; D-0256 "Themes are code" narrows it); the plot-defaults theme fields (BP-FORM-THEME-FIELDS).
 - **A recipe changed while in use** (S2-3-Q): BLUEPRINT saves while HOME may have the recipe open; `tell_save_outcome` tells the author what the gate now says, nothing is locked.
 - **Config review** (CONFIG-REVIEW-1, D-0303): the flags that BLUEPRINT depends on (the agent flag problem, `02` A) belong to it.
 - **The recipe-to-Python research with the BLUEPRINT agent** (PY-RESEARCH, "start only after the visualisation library is done").

@@ -191,7 +191,7 @@ The environment variable `SPARMVET_PIPELINE_DATA` overrides the setting for one 
 | Deployment | Set? | Reason |
 |---|---|---|
 | `testing/deployments/pipeline_test.yaml` | Yes | Simulates a pipeline that hands its data (`testing/data/by_dataset_id/pipeline_data.yaml`) |
-| Galaxy / IRIDA production deployments | Yes (to study after the demo, D-0976) | The pipeline writes the file; where it lives may change with the Galaxy study |
+| Galaxy / IRIDA production deployments | Yes (to study, D-0976) | The pipeline writes the file; where it lives may change with the Galaxy study |
 | `testing/deployments/local.yaml` (dev fallback) | No | Developers choose a template and its example data, or upload their own files |
 
 ## `data_lookup` (removed)

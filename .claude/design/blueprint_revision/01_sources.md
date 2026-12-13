@@ -126,7 +126,7 @@ State as the file says; where I read the code and the file is out of date, the s
 | BLUEPRINT-CHECK-RECIPE-1 | 127 | open: a "Check recipe" action later (W14) | the "Fix Format" button is removed (read: no such control); the later action is not built (read) |
 | BP-FORM-FIX | 598 | open | built: commit `ea8c1738` (read: `app/modules/plot_defaults_form.py`, `merged_plot_defaults`): the entry is stale |
 | BLUEPRINT-PLOT-DEFAULTS-FORM-1 | 553 | open ("defect, waits for Eve's yes") | fixed by `ea8c1738` (read): stale |
-| BP-FORM-THEME-FIELDS | 599 | open, after the demo | not built (read: the form has palette and theme only) |
+| BP-FORM-THEME-FIELDS | 599 | open | not built (read: the form has palette and theme only) |
 | THEME-BUILDER-PROPOSAL-1, PROPOSAL-NAMED-THEMES-BLUEPRINT | 566, 594 | proposals | not built; D-0256 says themes are code |
 | BLUEPRINT-HELP-STEP-MODIF-1 | 586 | deferred by the owner | the help of `step_` and `modif_` is not written (read: `app/src/help/blueprint.md`) |
 | BLUEPRINT-REMOVED-BUTTON-AND-HINT-1 | 718 | the button must come back with the text of D-0305 | not back (read: no "Add plot wrangling" in `wrangle_studio.py`) |

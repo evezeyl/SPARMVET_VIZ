@@ -338,7 +338,7 @@ D-0850 point 1 (a table shows a plot only when it is that plot's own target tabl
 4. The one button "Try". When it cannot be tried it is off, with one plain sentence: no row staged; no table or Result data shown for a drop; no column deselected (D-0840, D-0878).
 5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window.
 
-The condition form stays in the Filters panel; the column drop is next to the table (D-0893; the form in the bar is not to be built). The order of the step bar is revisited after the demo test (D-0841). Look: `rules_css_style_spec.md` section 16.
+The condition form stays in the Filters panel; the column drop is next to the table (D-0893; the form in the bar is not to be built). The order of the step bar is to be revisited (D-0841; demo condition lifted, D-1293). Look: `rules_css_style_spec.md` section 16.
 
 **A drop at every tier** (D-0781, D-0878; built). A column drop can be tried at a T1, T2 or T3 place, scoped like a condition.
 
@@ -358,8 +358,8 @@ The condition form stays in the Filters panel; the column drop is next to the ta
 |---|---|
 | No row removed | "No row was removed here. Either nothing matched, or the step is at a wrong place." (D-0816, D-0845). Not built: the trial says only "removes no row" (`app/modules/audit_try.py:261`) |
 | The same step already applied at the same place | A warning, not only "0 rows removed" (D-0819) |
-| A value computed earlier in the tier (z-score, mean, rank) | One sentence: it still includes the removed rows (D-0820). Not built (after the demo) |
-| A removal after head, sample or unique | One sentence: it does not bring other rows in (D-0821). Not built (after the demo) |
+| A value computed earlier in the tier (z-score, mean, rank) | One sentence: it still includes the removed rows (D-0820). Not built |
+| A removal after head, sample or unique | One sentence: it does not bring other rows in (D-0821). Not built |
 | A join with no tier 2 steps | The step may create its tier 2 (D-0818, later than D-0346, which it replaces in part). **Built differs:** a T2 of a table with no tier-2 steps is not a place today (`app/tests/test_audit_drop_at_tables.py:79`); task HOME-EMPTY-T2-PLACE-1 |
 
 **Signals of the audit are warnings or information, never a block** (D-0095, refined by D-0149 and D-0501). Only a technical problem blocks (D-0015, D-0026). A long list of steps alone is not a signal, and a series of steps of one kind counts as one change (D-0095). There are no warnings about the natural consequences downstream: the difference is shown where the step is applied, and zero rows removed is the signal of a wrong place (D-0501).
@@ -564,7 +564,7 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 |---|---|
 | Palette override in HOME | Deferred; not in the UI |
 | Auto-label rules (when labels rotate, truncate or hide) | Needs a spec; the axis-text adjustment belongs to the plot engine document |
-| Recipe switch (original or audit recipe) | Direction, parked after the demo (D-0694; D-0690 is PROVISIONAL) |
+| Recipe switch (original or audit recipe) | Direction, parked (D-0694; D-0690 is PROVISIONAL; demo condition lifted, D-1293; see D-1292) |
 | Plot as a lineage place | After the demo (D-0853) |
 | Several chosen places shown together | After the demo (D-0804) |
 | Navigation between templates when the selector is hidden | Not decided |
@@ -586,7 +586,7 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | Decision | What the user would see |
 |---|---|
 | D-0026: attrition per step and a count in the figure caption | For each audit step, how many rows (entities) it removes, and the figure caption gives the count drawn. Not built: no `attrition` or caption count in `app/` or `libs/` (text search) |
-| D-0026 and D-1266: the first list of checks (`home_audit_steps.md` section 19, lines 576-582 and 601-618) | D-1266 (DECIDED IN PART) approves the checks named "in": counts, reach, large removal, used column, no effect or empty, later steps that summarise rows, incomplete removal (C3), technical block. Built or covered: reach (I2, the trial, section 11); used column (W4, refused, D-0927); no effect, in part ("removes no row" is said, D-0501; a repeat at the same place is warned, D-0819; an empty table or plot is not warned); technical block (B1). Not built: counts with entities as well as rows and entities that lose all their rows (I1); large removal (W1, default more than 20 % of rows or entities, a setting); later steps that summarise rows (C1, D-0820, after the demo); incomplete removal (C3: the condition still matches elsewhere, also look-alike values such as `' S2'`, `'s2'`); the tick "I understand" on a warning, recorded and exported (source line 579). Not part of the approved first version: a group under 3 entities (W3) and the census (I3), named "later" in the list she saw; a plot losing a level (W2), never put to her. C2 was withdrawn by Eve on 2026-11-12. The order is settled: after the demo (D-0820, D-0821, D-0845; task HOME-TRIAL-SENTENCES-1); W2, W3 and I3 are not approved and stay unbuilt (D-0501, D-0149) |
+| D-0026 and D-1266: the first list of checks (`home_audit_steps.md` section 19, lines 576-582 and 601-618) | D-1266 (DECIDED IN PART) approves the checks named "in": counts, reach, large removal, used column, no effect or empty, later steps that summarise rows, incomplete removal (C3), technical block. Built or covered: reach (I2, the trial, section 11); used column (W4, refused, D-0927); no effect, in part ("removes no row" is said, D-0501; a repeat at the same place is warned, D-0819; an empty table or plot is not warned); technical block (B1). Not built: counts with entities as well as rows and entities that lose all their rows (I1); large removal (W1, default more than 20 % of rows or entities, a setting); later steps that summarise rows (C1, D-0820); incomplete removal (C3: the condition still matches elsewhere, also look-alike values such as `' S2'`, `'s2'`); the tick "I understand" on a warning, recorded and exported (source line 579). Not part of the approved first version: a group under 3 entities (W3) and the census (I3), named "later" in the list she saw; a plot losing a level (W2), never put to her. C2 was withdrawn by Eve on 2026-11-12. The order is settled (D-0820, D-0821, D-0845; task HOME-TRIAL-SENTENCES-1); W2, W3 and I3 are not approved and stay unbuilt (D-0501, D-0149) |
 | D-0023: the affected plot is the one whose Result data (T3) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
 | ADR-099 (agreed 2026-11-11, `home_preview_filters.md` section 2): the Filters panel header names what it acts on, for example "Filters: T1 table of <name>" | Not built: no such header in `app/handlers/` (text search). The data badge says "N preview filter(s) on, not saved; they change this table only, never a plot" (`app/modules/view_badge.py:147`) |
 | D-1265: the reason box offers the tags already used as suggestions, if it does not cost much (DECIDED with its condition) | Not built |
@@ -759,7 +759,7 @@ Nothing is open on this page (2026-12-12). The six points that stood here were c
 | 3 (188) A recheck drops the template that is open | Settled by deferral: D-0846 (where HOME goes after a BLUEPRINT save belongs to the BLUEPRINT design, not a problem for now); D-0847 and D-1144 keep BLUEPRINT's recipes apart from HOME's, so the usual trigger is gone. Built: the selector moves to the first available template with a notice (`recipe_gate_handlers.py:40`). A fit with D-0762 and D-0767 (the empty choice) is for the BLUEPRINT design |
 | 4 (189) An empty tier as a place | D-0818 (2026-11-29) is later than D-0346 (2026-11-20), names it and says yes: the T2 of a join with no tier-2 steps is a place; the rest of D-0346 stands (the dialog tick lines are gone, D-0675). Section 11. Built differs, task HOME-EMPTY-T2-PLACE-1 |
 | 5 (190) The trimmed list D1-D14 | D-1278 (corrects D-1264): what she accepted as O7 is three items, the step compiler, the event log and the pre-export review gate, with their specifications still to be confirmed; D7, D8 and D10 were not shown to her and are proposals; "D1-D14 (trimmed)" is not hers. The event log was decided later as the audit log (D-0679, D-0683, D-0748). The review gate has no specification (task PRE-EXPORT-REVIEW-GATE-SPEC) |
-| 6 (191) The checks she did not approve, and the order | Settled: D-1266 approves the first list; the sentences D-0820, D-0821 and D-0845 are built after the demo (task HOME-TRIAL-SENTENCES-1); W2, W3 and I3 were not approved and stay unbuilt (D-0501, D-0149). Section 25 |
+| 6 (191) The checks she did not approve, and the order | Settled: D-1266 approves the first list; the sentences D-0820, D-0821 and D-0845 are to be built (task HOME-TRIAL-SENTENCES-1; demo condition lifted, D-1293); W2, W3 and I3 were not approved and stay unbuilt (D-0501, D-0149). Section 25 |
 
 **Marks for the ledger batch** (bookkeeping, not a question; the line D-0667 that records part of them is PROVISIONAL):
 
