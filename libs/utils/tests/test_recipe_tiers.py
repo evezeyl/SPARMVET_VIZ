@@ -5,7 +5,7 @@ T2. Before issue #77 the tier-2 list of a schema plotted directly was ignored by
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tiers.py -q
 """
-from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_after, audit_step_places, audit_steps_of, author_steps,
+from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_before_own, audit_step_places, audit_steps_of, author_steps,
                                collection_bodies, is_audit_step, old_form_places, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
                                tier3_steps, unapplied_join_tier2, unapplied_schema_tier2, without_audit_steps, without_data_engines, without_tier2)
 
@@ -198,12 +198,14 @@ def test_the_step_list_of_a_tier_is_every_step_as_written_and_each_kind_can_be_r
     assert step_list(None, "tier1") == [] and step_list({}, "tier2") == [] and audit_steps_of("x", "tier1") == [] and author_steps(None, "tier1") == []
 
 
-def test_an_audit_step_in_the_middle_keeps_its_place_in_the_run_and_audit_after_says_how_many_own_steps_come_first():
-    body = {"tier1": {"steps": [STEP_A, AUDIT_1, STEP_B, AUDIT_2]}}
-    assert step_list(body, "tier1") == [STEP_A, AUDIT_1, STEP_B, AUDIT_2]
-    assert author_steps(body, "tier1") == [STEP_A, STEP_B]
-    assert audit_after(body, "tier1") == [(1, AUDIT_1), (2, AUDIT_2)]
-    assert audit_after({"tier1": {"steps": [STEP_A]}}, "tier1") == [] and audit_after(None, "tier1") == []
+def test_audit_before_own_finds_the_audit_steps_that_stand_before_an_own_step():
+    """D-1294: audit steps only, own steps only, audit after own: none; an audit step before or between own steps: found, in list order."""
+    assert audit_before_own({"tier1": {"steps": [AUDIT_1, AUDIT_2]}}, "tier1") == []
+    assert audit_before_own({"tier1": {"steps": [STEP_A, STEP_B]}}, "tier1") == []
+    assert audit_before_own({"tier1": {"steps": [STEP_A, STEP_B, AUDIT_1, AUDIT_2]}}, "tier1") == []
+    assert audit_before_own({"tier1": {"steps": [STEP_A, AUDIT_1, STEP_B, AUDIT_2]}}, "tier1") == [AUDIT_1]
+    assert audit_before_own({"tier1": {"steps": [AUDIT_1, AUDIT_2, STEP_A]}}, "tier1") == [AUDIT_1, AUDIT_2]
+    assert audit_before_own({"tier1": {"steps": [STEP_A]}}, "tier1") == [] and audit_before_own(None, "tier1") == []
 
 
 def test_the_readers_of_a_collection_and_of_a_plot_run_the_steps_as_written():
