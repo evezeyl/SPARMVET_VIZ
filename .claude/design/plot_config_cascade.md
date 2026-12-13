@@ -189,6 +189,14 @@ Themes are code (D-0256): a named theme is a registered component added by a com
 
 A mapped column with no title in the recipe gets its name as title, with underscores written as spaces; an explicit `labs` title always wins (`default_titles`, `plot_config_resolver.py:442`; D-0892 for the human-readable labels). Test: `test_default_titles.py`.
 
+### 6.4 The order of the levels and the missing values (D-1299, refines D-0004 and D-1284)
+
+The recipe decides first and the app never overrides it: a recipe can declare the order of the levels (an `Enum` column with its `categories`; a `scale_*_discrete` layer with `limits` for the legend and the colours) and can name its missing values (a `polars_fill_null` step with a text, which then is a real level). Only when the recipe says nothing: the real values are in code order (D-1284) and the missing values are last, in grey, labelled `nan` (the legend, and the bottom of a stacked bar). The same data and recipe give the same picture in every process.
+
+Why this needed code (found 2026-12-13): plotnine orders the groups of a layer in `plotnine._utils._id_var`; for a column of text with a missing value it falls back to `multitype_sort(list(set(x)))`, which lists the types in the order of a `set` of texts, and that order depends on Python's hash seed. The group of the missing values was first in about one process of seven and last in the others (RAN: 7 of 40 seeds), so the segment moved while the table stayed identical. `libs/viz_factory/src/viz_factory/group_order.py` replaces that one function with an order that does not depend on the seed (numbers, then other types by name, each sorted, missing values last); `viz_factory.py` installs it at import, and the import fails loudly if plotnine no longer has the function. Test: `libs/viz_factory/tests/test_missing_values_order.py` (13 processes with different hash seeds, one at a time; seven of them flip without the fix).
+
+Not decided (reported to Eve): for an `Enum` column plotnine puts the missing values at the top of the stack (its categorical path), while the legend ends with `nan`; whether the fallback should put them at the bottom as for text is open. `.claude/design/current_limits.md` lists it.
+
 ## 7. Safety, one error form, the draw
 
 ### 7.1 Text in a plot is data, never code

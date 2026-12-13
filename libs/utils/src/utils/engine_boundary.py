@@ -110,6 +110,7 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     (_V + "coords/core.py", _G, ENGINE_LIBRARY, "the plot components of the coord family, wrapping plotnine"),
     (_V + "facets/core.py", _G, ENGINE_LIBRARY, "the plot components of the facet family, wrapping plotnine"),
     (_V + "font_check.py", _G, ENGINE_LIBRARY, "asks matplotlib which font families are installed"),
+    (_V + "group_order.py", _G, ENGINE_LIBRARY, "replaces the private plotnine function that orders the groups of a plot, so that the order is the same in every process"),
     (_V + "geoms/core.py", _G, ENGINE_LIBRARY, "the plot components of the geom family, wrapping plotnine"),
     (_V + "guides/core.py", _G, ENGINE_LIBRARY, "the plot components of the guide family, wrapping plotnine"),
     (_V + "parameters.py", _G, ENGINE_LIBRARY, "reads the parameter list of an exact plot component from plotnine"),
