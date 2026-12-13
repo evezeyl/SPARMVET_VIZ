@@ -1,0 +1,8 @@
+Replaced by: D-1325 (2026-12-13: the identity of a session for a duplicate is template content + main data + audit steps; refines D-1062), D-1311 (no audit recipe file), D-1315 (no tick), D-0301 as applied by the coordinator (PROVISIONAL; Eve may move the line). Live files: `.claude/design/session_register.md` (lines 13, 27), `.claude/design/session_workspace.md` (duplicate row), `.claude/design/export_specification.md` (rows "Raw-data warning" and the audit_recipe row). Old wording kept for the record; not current.
+
+session_register.md line 13 (old): "| Session | A register file plus a sandbox folder, for one template content on one set of main data (D-1034, D-1062). |"
+session_register.md line 27 (old): "3. The identity of a session is one template **content** plus one set of main data (D-1062, which changes D-0999). A comment-only edit of the template does not change the content, so it finds the same session. A changed template on the same data is a new session and the old one stays."
+
+export_specification.md, Raw-data warning row (old): "| Raw-data warning | One short line: \"The raw data files go into the zip. Check that they may be shared.\" The user decides; no confirmation box (D-0301; wording to be approved by Eve, PROVISIONAL). The tick it sat beside is removed by D-1315; where the line sits is not decided (reported). | decided; built state not checked |"
+
+export_specification.md, audit_recipe row (old): "| `audit_recipe/<recipe id>_audit.yaml`, `audit_recipe/ERROR.txt` | The audit recipe (section 6) or the reason it could not be written. Only an export made in Audit mode with committed steps. No tick. | P | built |"

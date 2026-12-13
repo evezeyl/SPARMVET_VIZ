@@ -1,6 +1,6 @@
 # Export as a session: one format for export, import and session (design)
 
-**Task:** EXPORT-AS-SESSION-DESIGN `[opus/high]`. **Written:** 2026-12-13, by the designer agent, for Eve. **Status:** a PROPOSAL. Nothing here is built and nothing is decided by this page. The build starts only after Eve has read it and answered the OPEN choices (section 8).
+**Task:** EXPORT-AS-SESSION-DESIGN `[opus/high]`. **Written:** 2026-12-13, by the designer agent, for Eve. **Status:** the choices of section 8 are DECIDED by Eve on 2026-12-13 (D-1315 to D-1321, D-1324, D-1325, D-1330; O5 by D-1311), see section 0a. Nothing here is built yet. The build is section 10. Old wording of the open choices: `.claude/outdated/design/export_as_session_DESIGN_open_choices_2026-12-13.md`.
 
 **The decisions it designs (all taken by Eve on 2026-12-13, DECIDED):** D-1292 (one format; the export holds the session as it is; import reads it as a session; no audited recipe file; the report and the steps list show what, where, why), D-1290 (audit ids and `info.audit_of` only inside a session), D-1296 (audit steps that do not match their hash are refused at restore and import; a file with no hash is refused; no exception for older files; documentation says not to edit by hand), D-1298 (no reader for the old bundle format; an import is a session import with its own checks), D-1291 (the comment of an audit step: "<reason>; Note at this place: <note>; <date>"; "User verified" stays in `audit_steps.yaml`; the recipe works without it).
 
@@ -18,6 +18,22 @@
 6. Several older ledger lines still ask for an exported audit recipe and are not named by D-1292 (section 7). They need a mark after Eve has seen this page.
 
 ---
+
+## 0a. Decided scope (Eve, 2026-12-13)
+
+- **One bundle, always whole (D-1315, replaces D-0298):** every export holds the session part and the results; no tick boxes; every bundle can be reimported.
+- **A separate selection export (D-1316):** a second export that is not reimportable; its audited files are named `_audited`, with the steps and their reasons.
+- **One layout, one reader, four buttons (D-1317, O2):** one layout and one reader; four buttons, and each import accepts either zip.
+- **Audit log carried (D-1318, O3):** the import carries the audit log and adds a record of the new kind "imported".
+- **Audited tables kept (D-1319, O4).**
+- **Report (D-1320, O6):** no recipe listing. The audit table shows what, where, why, the number of samples removed (to be checked in code), the plots by name and the date.
+- **Every bundle holds the session part (D-1321, O7 b):** when no session was saved, the export builds a session folder in a temporary place at export time and removes it afterwards.
+- **Per-setup switch (D-1322):** import and export are switched per setup, with a server-side refusal.
+- **No automatic removal on a user's machine (D-1323):** server clean-up stays open (many-users study).
+- **Checks (D-1324, C1 to C14 confirmed):** audit steps MUST be read and applied at import; fingerprints also cover `audit_steps.yaml` and the output files.
+- **Duplicate rule (D-1325, replaces C9):** a duplicate is the same recipe, the same main data AND the same audit steps, and it is refused. Differing audit steps can be kept both. The session list shows who last changed a session and when (changes D-0743, refines D-1062).
+- **Hash definition (D-1330):** the steps hash is the audit steps plus the stored Reshuffle seed pins (the save definition).
+- Other decisions of the same day: D-1326 (plot group-order patch), D-1327 (figshare labels, known limitation in `current_limits.md`), D-1328 (ANT(3'') cleaning step), D-1329 (meaningful order as an ordered category), D-1331 (the bare word "recipe" is the accepted short form). These are not part of this export design.
 
 ## 1. What is true today (read on `dev` at 060b92d7)
 
@@ -263,18 +279,7 @@ Original and audited tables
 > | 1 | rows where sample_id is S-0042 are removed | FastP: Table, T1 | Contaminated run, re-sequenced | 96 → 95 | qc_reads_horizontal_barplot, virulence_bar, virulence_variants |
 > | 2 | rows with no ST records are removed | Result data (T3) of mlst_bar | Unknown sequence type cannot be placed. Note at this place: MLST call failed for 3 samples | 214 → 211 | mlst_bar |
 >
-> **Recipe as run** (OPEN O6). The tiers that hold an audit step, as the app ran them: the recipe's own steps, then the audit steps, each with its comment. This is a listing for reading; it is not a file and cannot be imported.
->
-> ```
-> FastP, tier 1
->   (own steps) polars_select ...
->   (audit step 1) modif_filter sample_id not in [S-0042]
->       # Contaminated run, re-sequenced; 2026-12-13
-> mlst_bar, Result data (T3)
->   (own steps) none
->   (audit step 2) modif_filter ST is not null (na: remove)
->       # Unknown sequence type cannot be placed; Note at this place: MLST call failed for 3 samples; 2026-12-13
-> ```
+> **Recipe as run: not in the report (D-1320, O6).** The audit table above is the only listing of the steps; the old listing of the recipe as run is in `.claude/outdated/design/export_as_session_DESIGN_open_choices_2026-12-13.md`.
 
 The words of a step come from the one filter-words function (D-0806, D-0811); the sentences above approximate them. The coverage of each decision and the PARTIAL DECISION flag (D-0782) stay as built.
 
@@ -288,18 +293,18 @@ The words of a step come from the one filter-words function (D-0806, D-0811); th
 | `data_analysis_recipes_reproducibility/<id>.yaml` (baked recipe) | with the tick (`:1808-1815`) | not written | DECIDED (D-1292) |
 | `data_reproducibility/` | with the tick (`:1819-1826`) | replaced by `session/<id>/data/` (the session's own copies, stored once: the "data once" of D-0492 holds) | DECIDED (D-1292); data once: D-0492 part that stands |
 | `original/`, `final_audited/` (D-0490, D-0492 layout) | never built | not built; the session folder is the "original" (the recipe copy) plus the steps; the results part shows original and audited tables side by side | DECIDED (D-1292 replaces D-0492 in part, D-1268) |
-| The reproducibility part (the tick) | recipe + data | the data copies of the session part (OPEN O1) | OPEN |
+| The reproducibility part (the tick) | recipe + data | the data copies of the session part (D-1315: no tick; every bundle holds the session part, data included) | DECIDED (D-1315) |
 | The key check (`EXPORT_NOT_CREATED.txt`) | compares the view's keys with the files now | stays; also checks that the newest save's steps hash equals the steps the view shows, else nothing is exported | CONFIRM (C4) |
 | `bundle_importer.py` | reads the old bundle, makes a session from the baked recipe | removed; one session reader (section 3); its tests replaced | DECIDED (D-1298) |
 | The four import legs (data, engine, recipe, t3_steps) and the field `legs` of the event `bundle_imported` (built 2026-12-13) | inform only | become refusals (checks 4, 6, 7, 9); the event becomes `imported` with the export's name and run hashes | DECIDED (D-1296, D-1298); fields PROVISIONAL |
 | The `_audit` suffix (`AUDIT_RECIPE_SUFFIX`, `audit_places.py:269`; name budget measured with it, `name_budget.py:72-73`, D-1126) | the id of the exported audit recipe | no file carries it; the room in the name budget can be freed; the in-memory copy's id is for the names study | OPEN for NAMES-STUDY (D-1307), not here |
 | `audit_recipe_of`, `audit_recipe_id`, `audit_recipe_sentence`, `bake_place_steps` (`audit_places.py`) | the export's writers | removed (the in-memory audit copy keeps `audit_copy_for`) | CONFIRM |
 | `bake_plot_seeds`, `seeds_added_to_recipe` (run file) | the export's seeds written into the baked recipe | removed: the Reshuffle pins travel in the saves, the recipe's own seeds in the copy; `seeds_per_plot` and `seed_source_per_plot` stay | CONFIRM (C7) |
-| `T1_data_audited.tsv`, `T2_data_audited.tsv` | in an export made in Audit mode (D-0619) | D-1292 does not name them | OPEN O4 |
+| `T1_data_audited.tsv`, `T2_data_audited.tsv` | in an export made in Audit mode (D-0619) | kept (D-1319, O4 a) | DECIDED (D-1319) |
 | `T3_data_<plot>.tsv`, plots, report, `audit_steps.yaml`, logs, lineage, README, `effective_run.yaml` | built | stay; README and report get section 4's text | DECIDED (D-1269, D-1273, D-0679, D-0575) |
 | The original recipe always in the export (D-1267) | not built as such | it is the session's copy in `session/<id>/` (also in a Publication-only export under OPEN O1 option b) | CONFIRM |
 | D-0690, the recipe switch (HOME reads the original or the audit recipe) | parked direction; AGENT line, PROVISIONAL; D-0694 (Eve) says clashes are checked by a run "when it is reached" | no longer needed: there is no audit recipe file to read, templates are never read as sessions (D-1295), and Compare already shows original and audited in a session. Recommendation: close RECIPE-SWITCH-AUDIT-RECIPE as dissolved by D-1292 and D-1295 | CONFIRM (C5) |
-| The audit log on import | not carried by the session zip; the bundle import starts a new log | OPEN O3 | OPEN |
+| The audit log on import | not carried by the session zip; the bundle import starts a new log | carried; a record of the new kind "imported" (D-1318, O3 a) | DECIDED (D-1318) |
 | `HASH-REC-BUILD` (D-1276): the hash `AR` of the generated audit recipe | not built | `AR` has no object any more; `Rec` (steps with reasons and the event log) stays | CONFIRM (C14) |
 
 ---
@@ -341,29 +346,29 @@ Also found (not a contradiction of a decision, a gap): the session zip carries n
 
 ---
 
-## 8. OPEN choices (Eve decides)
+## 8. Choices (DECIDED 2026-12-13 where marked; the old options are kept for the reasons)
 
-Science first: none of the recommended options changes a result; the ones marked ⚠ would hide something or lose a guarantee.
+Science first: none of the recommended options changes a result; the ones marked ⚠ would hide something or lose a guarantee. The decided option is marked DECIDED in each header.
 
-**O1. The two ticks (Publication, Reproducibility; D-0298) with a session part.**
+**O1. The two ticks (Publication, Reproducibility; D-0298) with a session part. DECIDED: option (a) in full, with a separate selection export (D-1315, D-1316).**
 - (a) Every export holds the whole session, data included; the Reproducibility tick goes. Pro: every zip can be reimported; simplest. Con: raw data always leaves the app (D-0301 warns, but there is no way to share figures without data); changes D-0298.
 - (b) **The session folder is always in the zip; its `data/` copies only with the Reproducibility tick.** A zip without them is refused at import with a plain line (check 2 words adapted). Pro: keeps D-0298 and D-0301; the original recipe and the steps are always in the zip (D-1267: written once, inside the session folder); one layout. Con: a Publication-only zip looks like a session but cannot be imported; the register lists the names, dates and hashes of the data files (already in README today).
 - (c) The session folder only with the Reproducibility tick; a Publication-only zip writes the recipe copy and the steps list elsewhere. Con: two layouts for the same content.
 - **Recommendation: (b).**
 
-**O2. One reader: the Session Management zip and the place of the Import button.**
+**O2. One reader: the Session Management zip and the place of the Import button. DECIDED: one layout, one reader, four buttons; each import accepts either zip (D-1317).**
 - (a) **One layout: the Session Management "Export session" writes the same shape as an export with no results (`<name>/README.txt` + `<name>/session/<id>/`); one Import button, in Session Management; the Export panel's "Import a bundle" goes.** Pro: one writer, one reader, one place; the import makes a session, so it sits with sessions. Con: session zips made before the change are refused (the app is not in production; D-1298's line of thinking); the Session Management import is gated with sessions, not by its own flag (D-0030 asks import to be on only by configuration: to check in the build).
 - (b) Two shapes, one reader: the reader accepts the session folder at the zip root (today's session zip) or under `<top>/session/` (export). Pro: old session zips still import. Con: two shapes to test and document.
 - (c) Remove "Export session" from Session Management; the Export panel with only Reproducibility ticked is the session zip. Con: the Export panel needs a recipe open and builds plots and the report; exporting a session becomes slow and needs HOME open.
 - **Recommendation: (a).**
 
-**O3. The audit log of an imported session.** (Today: not carried by the session zip, F2.)
+**O3. The audit log of an imported session. DECIDED: option (a), with the record kind "imported" (D-1318).** (Today: not carried by the session zip, F2.)
 - (a) **The session part carries a full copy of the audit log; the import restores it as the log of the new session and continues its chain with one new record kind "imported" (the list of record kinds is closed, D-0679: the new kind needs Eve's yes). A carried log whose chain is broken is refused like a changed file (the reading of D-1296).** Pro: the history (who, when, removed ids) follows the steps; the next export of the imported session has the whole story. Con: a new record kind; size (the log holds all removed ids, D-0688).
 - (b) Carried for reading only; the imported session starts a new log whose first record names the carried log's last hash. Con: the history is split across two files.
 - (c) As today: not carried. ⚠ The history of the steps is lost at import.
 - **Recommendation: (a).**
 
-**O4. `T1_data_audited.tsv` and `T2_data_audited.tsv` (D-0619 decided them; D-1292 does not name them).** They are the tables at T1 and T2 after the audit steps, for a reader who has no app: without them only the plot tables (T3) show the audited data.
+**O4. `T1_data_audited.tsv` and `T2_data_audited.tsv` (D-0619 decided them; D-1292 does not name them). DECIDED: option (a), kept (D-1319).** They are the tables at T1 and T2 after the audit steps, for a reader who has no app: without them only the plot tables (T3) show the audited data.
 - (a) **Keep them (D-0619 stands).** Pro: a reader sees where each step changed a table, without rebuilding. Con: size.
 - (b) Drop them: the session rebuilds them. ⚠ A reader without the app no longer sees the audited intermediate tables.
 - **Recommendation: (a).**
@@ -374,12 +379,12 @@ Science first: none of the recommended options changes a result; the ones marked
 - (c) Write the audited recipe into the zip as a read-only file. ⚠ Contradicts D-1292. Not recommended.
 - **Recommendation: (b), built after the main slices.**
 
-**O6. The "Recipe as run" listing in the report (section 4).**
+**O6. The "Recipe as run" listing in the report (section 4). DECIDED: the report has no recipe listing; its audit table shows what, where, why, the number of samples removed (to be checked in code), the plots by name and the date (D-1320). Option (b) below, not (a).**
 - (a) **Yes, in the Technical part: the tiers that hold an audit step, own steps then audit steps with their D-1291 comment; text, not a file.** Pro: shows where each step stands among the recipe's own steps; the only place D-1291's comment is visible after D-1292. Con: a longer report; a reader may take it for a recipe (the heading says it is not).
 - (b) No; the steps table is enough. Con: the order relative to the recipe's own steps is not shown.
 - **Recommendation: (a).**
 
-**O7. An export when there is no saved session** (ghost save off, as in the `qa` app features; a user folder that cannot be written, D-0581).
+**O7. An export when there is no saved session** (ghost save off, as in the `qa` app features; a user folder that cannot be written, D-0581). DECIDED: option (b), with the temporary build: the export builds a session folder at export time in a temporary place and removes it afterwards; every bundle holds the session part (D-1321).
 - (a) **The export holds no session part, and README and one notice say so plainly ("This analysis has no saved session, so this export cannot be imported. Its results are complete.").** Pro: honest; one writer of registers. Con: tests under `qa` that need the session part must use a setup with saving on.
 - (b) The export builds a session folder from the view at export time. Con: a second writer of registers; the zip would hold a "session" the app never had.
 - (c) Refuse the whole export. Con: blocks a reader who only needs the results.
@@ -387,7 +392,9 @@ Science first: none of the recommended options changes a result; the ones marked
 
 ---
 
-## 9. CONFIRM (follows from the decisions; Eve sees it before it is built)
+## 9. CONFIRMED (D-1324, 2026-12-13; C9 replaced by D-1325)
+
+Eve confirmed C1 to C14 on 2026-12-13 (D-1324). Addition of D-1324: audit steps MUST be read and applied at import, and the fingerprints cover `audit_steps.yaml` and the output files as well. Additions of D-1330: the steps hash is the audit steps plus the stored Reshuffle seed pins.
 
 - **C1.** The session folder goes into the zip unchanged (every save, the copy, the data copies, the register), under `session/<id>/`; nothing inside it is written at export (D-1292 "as it is").
 - **C2.** No audited recipe file exists anywhere. The only place an audit id or `info.audit_of` can exist is the audited recipe HOME builds in memory; a session's recipe copy that holds them is refused at import and Restore (D-1290, check 10). D-1291's "the recipe works on its own" is read as D-1311: the comments of the recipe are understandable without the audit steps file (`audit_steps.yaml`), which is the record of the audit. Restore and Import also run the recipe check with profile `audit` on the session's copy and refuse a copy that fails it (D-1313).
@@ -397,7 +404,7 @@ Science first: none of the recommended options changes a result; the ones marked
 - **C6.** The import reads only the session part; it is all or nothing; the results are not read.
 - **C7.** Seeds: the Reshuffle pins travel in the saves, the recipe's own seeds in the copy; `bake_plot_seeds` and `seeds_added_to_recipe` go.
 - **C8.** An export whose session folder does not match its own `effective_run.yaml` is refused at import (check 9; an extension of D-1296's "an altered file is refused").
-- **C9.** Importing your own export into the app that made it: the session-zip rule D-0743 applies (refused, the stored session is named). Today's bundle import silently found the session; one format, one rule.
+- **C9 (replaced by D-1325, 2026-12-13).** A duplicate is the same recipe, the same main data AND the same audit steps: refused, and the stored session is named. Differing audit steps can be kept both. The session list shows who last changed a session and when (changes D-0743, refines D-1062). Old wording: `.claude/outdated/design/export_as_session_DESIGN_open_choices_2026-12-13.md`.
 - **C10.** An old bundle is recognised and refused with one line (D-1298: not read).
 - **C11.** A new ADR supersedes ADR-097 on the reproducibility add-on and the bundle import (its decisions 6 and 7 and point 4) and ADR-099 point 8 on the forked recipe; the UML model is checked (workspace standard, UML and ADR sync).
 - **C12.** The register field `audits[].audit_of` (a session id) and the recipe key `info.audit_of` share a word with two meanings: given to NAMES-STUDY (F4).

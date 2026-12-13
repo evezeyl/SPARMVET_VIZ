@@ -43,7 +43,7 @@ What the user sees: the left panel says "Data analysis templates"; at the choice
 | D-0947 | A restored session runs on its kept copy (S6b). |
 | D-0721 | A session keeps a snapshot of the recipe by hash in the store. (D-1034, DECIDED: the snapshot is the session's own file named by the template id, in the session folder; built in W4a.) |
 | D-0722, D-0931 | A stored file or snapshot is deleted only when no session refers to it. (D-1034, DECIDED: the store goes; deleting a session deletes its folder. The Parquet cache stays shared, keyed by content. Built in W4a.) |
-| D-0723, D-0743 | Same recipe and main data reopen the same register; no "fresh session" button; an import equal to a stored session is refused. |
+| D-0723, D-0743 (D-0743 changed by D-1325, 2026-12-13; identity = template content + main data + audit steps, refining D-1062) | Same recipe, main data and audit steps reopen the same register; same recipe and data with other audit steps may be kept both; no "fresh session" button; an import equal to a stored session (same steps too) is refused, and the list shows who last changed a session and when. Old wording: `.claude/outdated/design/session_duplicate_rule_2026-12-13.md`. |
 | D-0713 | One recipe plus one main dataset is one session; other main data starts again from the original recipe. |
 | D-0720, D-0744, D-0764 | Uploads are copied into the session folder (D-1034; built in W4a); the hash is taken once; a missing file waits and is named. |
 | D-0847, D-0848 | BLUEPRINT must not disturb HOME; it is not used to make recipes until designed. |
