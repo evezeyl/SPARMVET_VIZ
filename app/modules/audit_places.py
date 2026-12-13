@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:_recipe_with_audit_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:_recipe_with_audit_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/flat_recipe.py (flat_recipe_of: the one-file writer, D-0975), app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step, all_audit_steps), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -112,13 +112,30 @@ def nodes_signature(nodes: Iterable[dict]) -> Tuple[Any, ...]:
     return tuple((n.get("id"), *step_key(n)) for n in nodes)
 
 
-def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None, *, with_notes: bool = False) -> AuditCopy:
+NOTE_PREFIX = "Note at this place: "
+
+
+def audit_comment(node: dict) -> str:
+    """The `comment` of the audit step(s) of a node (D-1291): "<reason>; Note at this place: <note>; <date>". The note part is left out when the place has no note (a note of spaces only
+    is none); the date part is the moment of "User verified" (`verified_at`, as stored: ISO 8601, local time with the offset, to the second) and is left out for a node that has none. Nothing
+    reads the comment back into its parts (it is text for people; the records are in `audit_steps.yaml`), so a "; " inside the reason or the note changes nothing."""
+    parts = [node.get("reason") or ""]
+    note = str(node.get("place_note") or "").strip()
+    if note:
+        parts.append(NOTE_PREFIX + note)
+    when = str(node.get("verified_at") or "").strip()
+    if when:
+        parts.append(when)
+    return "; ".join(parts)
+
+
+def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> AuditCopy:
     """The audit copy of a recipe that holds one audit step for each action of each node, at the place of the node, in the order of the list.
 
     The 8 characters of the ids of the steps come from the ids of the nodes (a label, in no key: `audit_copy.start_audit`). `plans` is the engine's plan book of the ORIGINAL
     recipe, for the rule of a key drop (`add_step`). Raises `AuditCopyError` (a step the app cannot apply: a type it does not know or a step that lacks what it needs, see `renamed_keys.audit_step_defect`; a place that does not exist, an action an audit may not use, a key dropped where a later join reads
     it, a node without a reason) or `UntranslatableNode` (a node that has no registered action), each with a plain sentence, and builds nothing then.
-    `with_notes`: the export writes the optional note of a place (D-0782 point 1) after the reason in the `comment` of the step ("<reason>; Note at this place: <note>"); HOME's own copy never does."""
+    The `comment` of each step is `audit_comment(node)` (D-1291, D-1280: one form in HOME's copy and in the export)."""
     listed = list(nodes)
     label = hashlib.sha256("|".join(str(n.get("id")) for n in listed).encode("utf-8")).hexdigest()[:8]
     audit = start_audit(original_raw, label)
@@ -129,8 +146,7 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.")
         try:
             for step in translate_t3_node(node):
-                note = str(node.get("place_note") or "").strip() if with_notes else ""
-                add_step(audit, node["place"], step, (node.get("reason") or "") + (f"; Note at this place: {note}" if note else ""), plans)
+                add_step(audit, node["place"], step, audit_comment(node), plans)
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}") from problem
@@ -222,7 +238,7 @@ def _recipe_with_audit_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) 
     left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing
     reason; `UntranslatableNode`)."""
     listed = list(nodes)
-    audit = audit_copy_for(raw, listed, plans, with_notes=True)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
+    audit = audit_copy_for(raw, listed, plans)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
     # the one-file writer (`flat_recipe`): a deep copy without the loader's root-level `plots` mirror (a recipe written with it does not load again), the same writer as the session's copy
     baked = flat_recipe_of(audit.recipe)
     made = sorted(all_audit_steps(baked), key=lambda found: int(found.step_id.rsplit("_", 1)[1]))      # the order the steps were created in: the nodes in order, each with the steps it translates to

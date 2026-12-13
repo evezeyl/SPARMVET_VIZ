@@ -575,7 +575,7 @@ An audit recipe is a recipe of format 1: it declares `spec_version: 1`, the form
 
 | Key | Where | Meaning | Decision |
 |---|---|---|---|
-| `comment` of an audit step | each audit step | the reason of the audit step: free text, required, not empty (checked by `audit_copy.add_step`, `integrity_errors` and the checker, ST08); a step with an audit id and no reason is not written by the app and is refused in a file | D-1280 (replaces D-0329) |
+| `comment` of an audit step | each audit step | the reason of the audit step, written by the app as "<reason>; Note at this place: <note>; <date>" (no note part without a note; D-1291): free text, required, not empty (the checker looks only at the reason being present, it never splits the text) (checked by `audit_copy.add_step`, `integrity_errors` and the checker, ST08); a step with an audit id and no reason is not written by the app and is refused in a file | D-1280 (replaces D-0329), D-1291 |
 
 | `id` of the form `audit_<8 hex>_<k>` | each audit step | marks the step so that it can be found and removed; unique in the recipe (ST08); the key of a table does not contain `id` or a comment (7.5) | D-0329, D-0332 (the audit id stays), D-1280 |
 | `info.audit_of` | `info` | the id of the original recipe; written by the app, never by hand; checked as text, the form of a recipe id, not the recipe's own id (I04); refused in a Gallery example (GP07) | D-0328, D-0339, D-0354 |

@@ -384,7 +384,7 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 **"Confirm and add" per place** (D-0782, D-0815, D-0677; built). Every node written this way records `user_verified` (True), `verified_at` (the moment of the click) and `verified_by` (the initials, or "not recorded"), `decision_places` (every place the decision was tried at: what makes "not written" known after the trial is gone) and `rows_before`, `rows_after`, `columns_before`, `columns_after` (what the user saw at that place); none of these reaches `audit_places.nodes_signature` (the keys of the audit copy). One act per place: it records "User verified" with the moment of the click and the initials, and writes the step at that place only. The initials are typed once per session and not checked ("not recorded" when none). The button is enabled only with a reason that is not empty and not only spaces; when it is off, one line says why.
 
-**An optional note per place** (D-0782 point 1; built). It is written on the step of that place only.
+**An optional note per place** (D-0782 point 1; built). It is written on the step of that place only. The `comment` of an audit step is "<reason>; Note at this place: <note>; <date>" (D-1291; built, `audit_places.audit_comment`): no note part when the place has no note, the date is the moment of "User verified"; the mark itself stays in `audit_steps.yaml`.
 
 **After each Add** (D-0782 point 3; built). The trial of the places still pending is recomputed on the new state, and a notice says so. When the last place is written, the staged condition and the reason are cleared.
 

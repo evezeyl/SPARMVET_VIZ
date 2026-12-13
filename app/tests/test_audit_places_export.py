@@ -21,7 +21,7 @@ import pytest
 from app.tests.listed_data import copy_listing
 import yaml
 
-from utils.audit_copy import AuditCopyError
+from utils.audit_copy import AuditCopyError, all_audit_steps
 from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
 from app.modules.audit_view import PlaceAudit
 from utils.declared_plans import declared_plan_book
@@ -95,10 +95,10 @@ def test_the_baked_recipe_is_refused_by_the_checker_when_its_steps_carry_an_audi
 
 
 def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
-    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export only."""
+    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export and in HOME's copy (D-1291)."""
     noted = {**node(), "place_note": "second plate"}
     step = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-    assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"
+    assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"   # no verified_at on this node: no date part
     assert bake_place_steps(world["loaded"].raw, [node()], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
 
 
@@ -232,3 +232,46 @@ def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_passes_the_run_c
     # the rule is still there: with a plan given it judges, and the profile `audit` judges by names, as AU04 did
     assert st08(check_recipe(exported, "run", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
     assert st08(check_recipe(exported, "audit")), "profile audit without a plan judges by names (AU04)"
+
+
+# --- D-1291: the comment of an audit step is "<reason>; Note at this place: <note>; <date>" ---------------------------------------------------------------------------------
+WHEN = "2026-12-13T10:20:30+01:00"
+REASON = "keep the hits below 99 for this check"
+
+
+@pytest.mark.parametrize("fields, expected", [
+    ({}, REASON),                                                                                        # no note, no date (an unstamped node)
+    ({"verified_at": WHEN}, f"{REASON}; {WHEN}"),                                                        # no note: the note part is left out
+    ({"place_note": "second plate", "verified_at": WHEN}, f"{REASON}; Note at this place: second plate; {WHEN}"),
+    ({"place_note": "second plate"}, f"{REASON}; Note at this place: second plate"),
+    ({"place_note": "   ", "verified_at": WHEN}, f"{REASON}; {WHEN}"),                                   # a note of spaces only is no note
+    ({"place_note": "", "verified_at": WHEN}, f"{REASON}; {WHEN}"),
+    ({"place_note": "  padded  ", "verified_at": WHEN}, f"{REASON}; Note at this place: padded; {WHEN}"),
+    ({"place_note": "a; b", "verified_at": WHEN}, f"{REASON}; Note at this place: a; b; {WHEN}"),       # "; " inside the note: nothing splits the comment back
+])
+def test_the_comment_of_an_audit_step_is_reason_note_date(fields, expected):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), **fields}) == expected
+
+
+def test_a_reason_with_a_semicolon_is_kept_whole():
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({"reason": "low quality; resequenced", "verified_at": WHEN}) == f"low quality; resequenced; {WHEN}"
+
+
+def test_the_copy_and_the_baked_recipe_write_the_same_comment_in_both_forms(world):
+    """D-1280 one form: HOME's copy and the export write the same comment (note and date included)."""
+    from app.modules.audit_places import audit_copy_for
+    noted = {**node(), "place_note": "second plate", "verified_at": WHEN}
+    want = f"{REASON}; Note at this place: second plate; {WHEN}"
+    (found,) = all_audit_steps(audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe)
+    assert found.step["comment"] == want
+    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    assert baked["comment"] == want
+
+
+def test_the_note_and_the_date_are_not_in_the_user_verified_record_only_in_the_comment(world):
+    """"User verified" stays in audit_steps.yaml: the recipe step carries no `user_verified` key."""
+    noted = {**node(), "place_note": "n", "verified_at": WHEN, "user_verified": True}
+    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    assert "user_verified" not in baked and "verified_at" not in baked and "verified_by" not in baked
