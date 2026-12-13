@@ -874,3 +874,50 @@ def test_a_windows_reserved_name_and_a_too_long_name_are_n01_in_every_kind_of_id
     assert "N01" in _codes(lambda r: r.update(id="lpt1"), file_stem="lpt1")
     long_id = "a" + OE * 200                                 # 401 bytes: over what a Linux file name takes, under the 255 characters
     assert "N01" in _codes(lambda r: r.update(id=long_id), file_stem=long_id)
+
+
+# ST16 (D-1294): an audit step stands after every one of the recipe's own steps of its tier; the app never writes otherwise, a hand-made file is refused.
+OWN_FILTER = {"action": "modif_filter", "column": "v", "op": "gt", "value": 0, "na": "keep"}
+OWN_FILTER_2 = {"action": "modif_filter", "column": "v", "op": "lt", "value": 9, "na": "keep"}
+
+
+def audit_n(number):
+    return {**AUDIT_STEP, "id": f"audit_1a2b3c4d_{number}"}
+
+
+TIER_LISTS = {
+    "tier1": lambda r: r["data_schemas"]["A"].setdefault("tier1", {}),
+    "tier2": lambda r: r["joins"]["AB"].setdefault("tier2", {}),
+    "tier3": lambda r: r["analysis_groups"]["g"]["plots"]["p"].setdefault("tier3", {}),
+}
+
+
+def st16(tier, *steps):
+    raw = valid()
+    TIER_LISTS[tier](raw)["steps"] = [dict(step) for step in steps]
+    return [(p.code, p.path) for p in check(raw, "audit").problems if p.code == "ST16"]
+
+
+@pytest.mark.parametrize("tier", ["tier1", "tier2", "tier3"])
+def test_st16_an_audit_step_before_an_own_step_is_refused_in_every_tier_kind(tier):
+    assert st16(tier, audit_n(1), OWN_FILTER) != []
+    assert st16(tier, OWN_FILTER, audit_n(1), OWN_FILTER_2) != []
+    assert st16(tier, audit_n(1), audit_n(2), OWN_FILTER) == [("ST16", st16(tier, audit_n(1), audit_n(2), OWN_FILTER)[0][1])]
+
+
+@pytest.mark.parametrize("tier", ["tier1", "tier2", "tier3"])
+def test_st16_passes_for_audit_only_own_only_and_audit_after_own(tier):
+    assert st16(tier, audit_n(1), audit_n(2)) == []
+    assert st16(tier, OWN_FILTER, OWN_FILTER_2) == []
+    assert st16(tier, OWN_FILTER, OWN_FILTER_2, audit_n(1), audit_n(2)) == []
+
+
+def test_st16_names_the_tier_the_table_and_the_step():
+    problem = [p for p in check(_with_tier1(audit_n(1), OWN_FILTER), "audit").problems if p.code == "ST16"][0]
+    assert "data_schemas.A.tier1" in problem.path and "modif_filter" in problem.message and "audit_1a2b3c4d_1" in problem.message
+
+
+def _with_tier1(*steps):
+    raw = valid()
+    raw["data_schemas"]["A"]["tier1"] = {"steps": [dict(step) for step in steps]}
+    return raw

@@ -735,6 +735,7 @@ class _Check:
         """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, or a recipe
         that names its original in `info.audit_of`, the audit recipe of an export; D-1280); any other `id` is refused (the app writes ids, an author never does)."""
         actions = (self.catalogs or {}).get("actions")
+        last_audit = None   # (number, id) of the last audit step seen in this list: an own step after it is refused (ST16)
         for index, step in enumerate(steps, start=1):
             where = f"{path}[{index}]"
             if not isinstance(step, dict) or "action" not in step:
@@ -753,6 +754,12 @@ class _Check:
                              "remove id, or open the audit recipe the app wrote")
                 else:
                     self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
+            if last_audit is not None and not recipe_tiers.is_audit_step(step) and self.is_audit_recipe():
+                self.add("ST16", where, f"the step {index} ({step.get('action')}) is one of the recipe's own steps and stands after the audit step {last_audit[1]} (step {last_audit[0]}); "
+                         "an audit step stands after every one of the recipe's own steps of its tier (D-1294)",
+                         "move the audit step to the end of the steps of its tier, or remove it")
+            if recipe_tiers.is_audit_step(step):
+                last_audit = (index, step.get("id"))
             if "comment" in step and not isinstance(step["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
             for code, message, fix in step_place_problems(step.get("action"), tier, engine, self.catalogs):   # ST05, EN03, EN02: one rule with `actions_at`

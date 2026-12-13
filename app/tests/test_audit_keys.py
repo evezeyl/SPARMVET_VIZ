@@ -5,8 +5,7 @@
 
 The audit steps of a copy (the steps with an audit id) are NOT part of the definition parts (`rC`, `s2`, `s3`: they hold the recipe's own steps only): they enter as the audit parts,
 built from the audit operations of that tier of that table or plot "without reasons, dates or initials" (the steps without their `id` and `comment`, in list order). An empty part is left out. An audit step at the tier 1 of a table reaches the keys downstream of it the way an upstream definition does.
-There is no position in a part while every audit step stands after the recipe's own steps (what the app writes); a recipe with an audit step BEFORE an own step carries the
-number of own steps before it, so the order the engine runs is in the key.
+There is no position in a part: every audit step stands after the recipe's own steps (what the app writes); a file with an audit step BEFORE an own step is refused (ST16, D-1294).
 
 What is proved, on a staged recipe (tables A and B, a join J of them with a tier 2, a table X plotted directly with a tier 2, a plot on J, on X
 and on A; the plot on A has a tier 3 of its own) and on EVERY shipped recipe:
@@ -428,24 +427,3 @@ def test_on_every_shipped_recipe_add_then_remove_gives_back_exactly_the_copy_at_
         assert audit.recipe == raw, place
         done += 1
     assert done >= 1 or not places
-
-
-# =====================================================================================================================
-# An audit step written BEFORE an own step (a hand-edited audit recipe): the order the engine runs is in the key
-# =====================================================================================================================
-
-
-def test_an_audit_step_before_an_own_step_is_another_key_than_the_same_step_after_it():
-    """The app writes an audit step after the recipe's own steps; a recipe that holds one before an own step runs another order, so it is another key (MUTATION K3: the positions are
-    left out of the key, the two recipes give one key)."""
-    raw = _staged_with_original_steps()
-    after = with_step(raw, "T1:A", FILTER_B)
-    before = copy.deepcopy(after)
-    steps = before["data_schemas"]["A"]["tier1"]["steps"]
-    steps.insert(0, steps.pop())
-    assert is_audit_first(steps) and all_keys(before)["T1:A"] != all_keys(after)["T1:A"]
-    assert all_keys(before)["T1:B"] == all_keys(after)["T1:B"], "a table that does not read A is not moved"
-
-
-def is_audit_first(steps) -> bool:
-    return steps[0].get("id", "").startswith("audit_") and not steps[-1].get("id")

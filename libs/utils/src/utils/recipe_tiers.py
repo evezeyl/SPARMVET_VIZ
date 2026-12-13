@@ -17,11 +17,11 @@ AUDIT STEPS (D-1280, 2026-12-12: ONE form). An audit step is a PLAIN step in the
 its reason in `comment`; the audit copy HOME runs and the audit recipe the export writes are the same form. There is no second list and no `audit_comment`. `is_audit_step`
 tells an audit step from the recipe's own by the id. `step_list(body, tier)` is the ONE reading that RUNS a tier (every step of `steps`, in the order written); `author_steps` and
 `audit_steps_of` give the recipe's own steps and the audit steps apart (the keys of the stored tables, the audit copy, the right panel and the Blueprint writer need them apart;
-the order between the two is kept by `audit_after`). The old two-list keys are refused with a plain line that names the new form (`OLD_AUDIT_LIST`, `OLD_AUDIT_REASON`,
+an audit step stands after every own step, `audit_before_own` finds one that does not (D-1294)). The old two-list keys are refused with a plain line that names the new form (`OLD_AUDIT_LIST`, `OLD_AUDIT_REASON`,
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_after, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:unapplied_schema_tier2, function:unapplied_join_tier2, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
+# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:unapplied_schema_tier2, function:unapplied_join_tier2, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py
 # doc: .claude/design/recipe_format_spec.md (DEC16, line 357, S07, X4), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
@@ -72,16 +72,17 @@ def audit_steps_of(body: Any, tier: str) -> list:
     return [step for step in _list_of(body, tier, "steps") if is_audit_step(step)]
 
 
-def audit_after(body: Any, tier: str) -> list:
-    """[(how many of the recipe's own steps come before it, the audit step)] for every audit step of one tier, in list order. The app writes an audit step after the recipe's own steps
-    (the count is then the number of own steps for every audit step), but a recipe may hold an audit step in the middle: the count keeps the order the engine runs."""
+def audit_before_own(body: Any, tier: str) -> list:
+    """The audit steps of one tier that stand before one of the recipe's own steps, in list order (D-1294: the app writes an audit step after every own step, so such a step is a hand-made
+    file and is refused by the checker, ST16, and by `audit_copy.integrity_errors`); empty when every audit step is after every own step."""
     found: list = []
-    own = 0
+    pending: list = []
     for step in _list_of(body, tier, "steps"):
         if is_audit_step(step):
-            found.append((own, step))
-        else:
-            own += 1
+            pending.append(step)
+        elif pending:
+            found.extend(pending)
+            pending = []
     return found
 
 

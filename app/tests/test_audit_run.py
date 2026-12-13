@@ -572,18 +572,18 @@ def test_a_copy_that_is_not_the_original_plus_audit_steps_does_not_run(world):
     assert world.audit_files() == []
 
 
-def test_an_audit_step_written_before_an_author_step_runs_in_the_order_written_and_is_another_key_than_the_same_step_at_the_end(world):
-    """D-1280: the app writes an audit step after the author's steps; one written by hand before or between them is not refused (the copy minus its audit steps is still the original),
-    it runs in the order written, and the key carries that order, so a table built with the step at the end is not served for it."""
+def test_an_audit_step_written_before_an_author_step_is_refused_and_nothing_is_built_but_the_one_at_the_end_runs(world):
+    """D-1294 (it replaces the D-1280 behaviour that allowed a hand-made audit step before or between the author's steps): such a copy does not run, the step at the end does."""
     world.write_recipe(**{"data_schemas/A/tier1/steps": [SORT_DESC, HEAD_ONE]})
     at_the_end = world.copy_with(("T1:A", KEEP_S1))
     between = world.copy_with()
     between.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(1, {**KEEP_S1, "id": ID1, "comment": "x"})
     first = world.copy_with()
     first.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(0, {**KEEP_S1, "id": ID1, "comment": "x"})
-    keys = {name: world.run(audit).tables["A"].t1_key_audit for name, audit in (("end", at_the_end), ("between", between), ("first", first))}
-    assert len(set(keys.values())) == 3, keys
-    assert world.run(between).tables["A"].t1 == BUILT
+    for audit in (between, first):
+        with pytest.raises(AuditRunError, match="stands before one of the recipe's own steps"):
+            world.run(audit)
+    assert world.run(at_the_end).tables["A"].t1 == BUILT
 
 
 def test_an_audit_step_that_lost_its_reason_or_is_not_an_allowed_action_does_not_run(world):
