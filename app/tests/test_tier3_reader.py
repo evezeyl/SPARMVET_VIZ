@@ -404,8 +404,8 @@ def test_the_export_draws_each_plot_from_its_table_writes_the_t3_data_and_record
     assert drawn["p_steps"] == [["sample_id", "score", "T_not_in_original_data"], ["s3", "s4", "s5"]], "the plot is drawn from its table (steps applied, group dropped; the marker column of the completion stays)"
     assert drawn["p_plain"][1] == ["s1", "s2", "s3", "s4", "s5"] and "group" in drawn["p_plain"][0]
     t3_files = [n for n in names if "/T3_data_" in n and not n.endswith("_ERROR.txt")]
-    assert [Path(n).name for n in t3_files] == ["T3_data_p_steps.tsv"], "a T3 data file only for the plot whose table is not the Tier 2"
-    table = pl.read_csv(io.BytesIO(bundle.read(t3_files[0])), separator="\t")
+    assert sorted(Path(n).name for n in t3_files) == ["T3_data_p_plain.tsv", "T3_data_p_steps.tsv"], "a T3 data file for every plot (D-1269)"
+    table = pl.read_csv(io.BytesIO(bundle.read(next(n for n in t3_files if n.endswith("T3_data_p_steps.tsv")))), separator="\t")
     assert sorted(table["sample_id"].to_list()) == ["s3", "s4", "s5"] and table.columns == ["sample_id", "score", "T_not_in_original_data"]
     readme = bundle.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     # the file equals the table HOME reads for the plot (the one read, `materialize_tier3`) and the README says what it is: the recipe's own steps, never "audit"
@@ -413,7 +413,11 @@ def test_the_export_draws_each_plot_from_its_table_writes_the_t3_data_and_record
     assert table.columns == home_table.columns and table["sample_id"].to_list() == home_table["sample_id"].to_list() and table["score"].to_list() == home_table["score"].to_list()
     sentence = next(l for l in readme.splitlines() if "T3_data_p_steps.tsv:" in l)
     assert "after its own steps of the recipe" in sentence and "no audit step reaches this plot" in sentence and "after the audit steps" not in sentence
-    assert not any("T3_data_p_plain" in l and "tsv:" in l for l in readme.splitlines()), "a plot with no steps has no T3 file and no sentence"
+    plain = pl.read_csv(io.BytesIO(bundle.read(next(n for n in t3_files if n.endswith("T3_data_p_plain.tsv")))), separator="\t")
+    plain_home = world.orch.materialize_tier3("tiny", "p_plain", world.anchors, keys=world.keys()).collect()
+    assert plain.columns == plain_home.columns and plain["sample_id"].to_list() == plain_home["sample_id"].to_list(), "a plot with no steps: its file is the table it reads"
+    plain_sentence = next(l for l in readme.splitlines() if "T3_data_p_plain.tsv:" in l)
+    assert "the table this plot reads, unchanged" in plain_sentence and "no audit step reaches this plot" in plain_sentence
     assert f"plot p_steps: tier3_key={view.plot_key_of('p_steps')}" in readme
     assert "p_plain: tier3_key" not in readme, "the plot's key is recorded only when its tier 3 is not empty"
     assert "C: tier2_key=none (T2 equals T1)" in readme, "the record keeps its words for a table with no tier-2 steps"
@@ -433,10 +437,14 @@ def test_the_engine_record_names_the_tier3_engine_only_for_a_plot_with_tier3_ste
     assert "python-polars" in record["library_versions"]
 
 
-def test_the_export_of_a_recipe_with_no_tier3_steps_has_no_t3_file_and_no_plot_key(tmp_path, monkeypatch):
+def test_the_export_of_a_recipe_with_no_tier3_steps_has_a_t3_file_per_plot_that_is_the_table_read_and_no_plot_key(tmp_path, monkeypatch):
     world, view, drawn, bundle, notes = _export(tmp_path, monkeypatch, tier3=None)
     names = bundle.namelist()
-    assert not [n for n in names if "T3_data_" in n]
+    assert sorted(Path(n).name for n in names if "T3_data_" in n) == ["T3_data_p_plain.tsv", "T3_data_p_steps.tsv"], "D-1269: a file for every plot"
+    for plot in ("p_plain", "p_steps"):
+        file = pl.read_csv(io.BytesIO(bundle.read(next(n for n in names if n.endswith(f"T3_data_{plot}.tsv")))), separator="\t")
+        home = world.orch.materialize_tier3("tiny", plot, world.anchors, keys=world.keys()).collect()
+        assert file["sample_id"].to_list() == home["sample_id"].to_list() and file.columns == home.columns, plot
     assert "tier3_key" not in bundle.read(next(n for n in names if n.endswith("/README.txt"))).decode()
     assert drawn["p_steps"][1] == ["s1", "s2", "s3", "s4", "s5"]
 
