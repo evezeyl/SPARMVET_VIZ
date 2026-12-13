@@ -14,7 +14,7 @@
 2. New: the export puts **the session folder itself** into the zip, byte for byte: the register, the copy of the original recipe, the data copies, every save of the audit steps. Beside it stay the results a reader needs (plots, tables, report, the steps list, the logs, README, run record).
 3. No file in the zip, and no file in a session, is an "audited recipe". HOME builds the audited recipe in memory from the original copy plus the steps, as it already does today.
 4. The import is the session import: it checks everything before it writes anything, refuses with one plain line, and makes the session. The user then presses Restore.
-5. What is lost, said honestly: a single recipe file that runs the audited analysis without the app's audit machinery (section 6). One option keeps that ability without writing such a file (OPEN choice O5).
+5. What is lost, said honestly: a single recipe file that runs the audited analysis without the app's audit machinery (section 6). Accepted by Eve (D-1311, O5 (a)): no such ability is kept.
 6. Several older ledger lines still ask for an exported audit recipe and are not named by D-1292 (section 7). They need a mark after Eve has seen this page.
 
 ---
@@ -312,7 +312,7 @@ The words of a step come from the one filter-words function (D-0806, D-0811); th
 - A reader without the app can still read everything: the original recipe (YAML), the data (TSV), the steps in words (`audit_steps.yaml`, report), the original and audited tables, and the plots.
 
 **Lost (honest):**
-- **A single recipe file that runs the audited analysis by itself.** Today `audit_recipe/<id>_audit.yaml` (and the baked reproducibility recipe) can be run by the engine alone (`test_audit_recipe_runs_alone`), for example by the debug scripts, a pipeline or a future Galaxy tool, with no HOME audit machinery. After D-1292 the audited analysis is rebuilt only by the app's audit code (import, Restore). This contradicts the second sentence of D-0622 ("The full audit recipe can be exported and run independently"), which D-1292 does not name (section 7). OPEN O5 offers a way to keep the ability without writing the file.
+- **A single recipe file that runs the audited analysis by itself: loss accepted (D-1311, 2026-12-13).** Today `audit_recipe/<id>_audit.yaml` (and the baked reproducibility recipe) can be run by the engine alone (`test_audit_recipe_runs_alone`), with no HOME audit machinery. After D-1292 the audited analysis is rebuilt only by the app's audit code (import, Restore). Her reason, reformulated: the export holds the audit steps, the original recipe and the original data, so everything can be applied again by an import into the app, on the same or another computer; there is no automatic rerun of an audit, because audit steps are added interactively and belong to one dataset; what should apply generally is changed in the recipe, not in the audit. This drops the second sentence of D-0622 (section 7). O5 is decided (a); no command-line rebuild is planned.
 - **No rerun "without the app" at all, as before.** Neither the old nor the new zip can be rerun without SPARMVET: the recipe always needs its engine. And an import refuses another app, polars or plotnine version (W8, D-0961), as the old bundle import did. So years later, the audited results are rebuilt only with the version named in `effective_run.yaml`. This is not new; it is said here because the question was asked.
 - **An exported file that opens in the recipes folder or in BLUEPRINT.** Intended: D-1290 refuses it there.
 
@@ -324,7 +324,7 @@ D-1292 replaces D-1268, and D-0977 and D-0492 where they ask for an audit recipe
 
 | Line | What it says | Effect of D-1292 (proposed mark, after Eve's yes) |
 |---|---|---|
-| D-0622 (2nd sentence) | "The full audit recipe can be exported and run independently." | contradicted; replaced in part (or kept through OPEN O5 b, without a file) |
+| D-0622 (2nd sentence) | "The full audit recipe can be exported and run independently." | contradicted; replaced in part. Settled by D-1311 (2026-12-13): the second sentence is dropped; O5 (a) |
 | D-0148 | the audit export exports the audit recipe with the steps added | replaced in part |
 | D-0187 | with an audit, both modes use the audit recipe and the data, hashed | replaced in part: both use the session (recipe copy + steps + data), hashed |
 | D-0193 | the recipe with audit steps is "for a computer" | replaced in part: the computer form is the session; the report's listing is for reading |
@@ -368,7 +368,7 @@ Science first: none of the recommended options changes a result; the ones marked
 - (b) Drop them: the session rebuilds them. ⚠ A reader without the app no longer sees the audited intermediate tables.
 - **Recommendation: (a).**
 
-**O5. Rerunning the audited analysis without HOME (section 6).**
+**O5. Rerunning the audited analysis without HOME (section 6). DECIDED (a), D-1311, 2026-12-13.** Her answer: the export is applied again by import; no automatic rerun of an audit. Options (b) and (c) below are not built.
 - (a) Accept the loss: the audited results are rebuilt only by import and Restore. Con: no headless path for pipelines, Galaxy or a reviewer's script; D-0622's sentence is replaced.
 - (b) **A command-line script (`assets/scripts/`, argparse) that takes an export zip or a session folder, runs the same checks as the import, builds the audited recipe in memory with the same function as HOME (`audit_copy_for`) and writes the audited tables and plots into a folder the user names. No recipe file is written into the zip or the session.** Pro: keeps D-1292 and the ability of D-0622; one code path with HOME; a test can compare its output with the zip. Con: one more tool to keep. Later slice (ES-8), not in the first build.
 - (c) Write the audited recipe into the zip as a read-only file. ⚠ Contradicts D-1292. Not recommended.
@@ -390,7 +390,7 @@ Science first: none of the recommended options changes a result; the ones marked
 ## 9. CONFIRM (follows from the decisions; Eve sees it before it is built)
 
 - **C1.** The session folder goes into the zip unchanged (every save, the copy, the data copies, the register), under `session/<id>/`; nothing inside it is written at export (D-1292 "as it is").
-- **C2.** No audited recipe file exists anywhere. The only place an audit id or `info.audit_of` can exist is the audited recipe HOME builds in memory; a session's recipe copy that holds them is refused at import and Restore (D-1290, check 10). D-1291's "the recipe works on its own" is read as: the in-memory audited recipe runs from the copy and the saves, without `audit_steps.yaml`.
+- **C2.** No audited recipe file exists anywhere. The only place an audit id or `info.audit_of` can exist is the audited recipe HOME builds in memory; a session's recipe copy that holds them is refused at import and Restore (D-1290, check 10). D-1291's "the recipe works on its own" is read as D-1311: the comments of the recipe are understandable without the audit steps file (`audit_steps.yaml`), which is the record of the audit. Restore and Import also run the recipe check with profile `audit` on the session's copy and refuse a copy that fails it (D-1313).
 - **C3.** The lines of section 7 get a mark "replaced in part by D-1292" (a scribe, after Eve's yes).
 - **C4.** The key check stays; the export also refuses (nothing exported) when the newest save's steps differ from the steps the view shows.
 - **C5.** RECIPE-SWITCH-AUDIT-RECIPE is closed as dissolved (D-1292, D-1295); D-0690 (an agent line) and D-0694 lose their object.
@@ -420,7 +420,6 @@ Each slice: tests first, a test that can fail (break the code once), one worktre
 | **ES-5** | README, report and `audit_steps.yaml` (section 4): what, where, why; the "Recipe as run" listing (O6); the README paragraph on the session folder with "do not edit by hand" (D-1296); the "recipes folder" sentence removed (D-1290) | README and report name every step's place, reason, rows and plots; no text names `audit_recipe` or the recipes folder; the report renders in HTML, PDF and Word | `[sonnet/medium]` | ES-2 |
 | **ES-6** | Remove what lost its use: `audit_recipe_of`, `audit_recipe_id`, `audit_recipe_sentence`, `bake_place_steps`, `bake_plot_seeds`, `seeds_added_to_recipe`, `bundle_importer.py` and its tests (`test_bundle_importer.py`, `test_bundle_reimport.py`, `test_bundle_import_failures.py`, `test_bundle_import_session_browser.py`, `test_audit_recipe_runs_alone.py`), adapt `test_export_readme_reproducibility.py`, `test_export_download.py`, `test_audit_places_export.py`; the `_audit` room of the name budget waits for NAMES-STUDY | a test that no code writes the removed folders; the full headless suite and the selected browser tests | `[sonnet/medium]` | ES-3, ES-5 |
 | **ES-7** | Documentation and records: `export_specification.md` (sections 1, 3, 4, 6, 9, 13, built-differs list), `session_register.md` (sections 10, 15, 16), the user guide (`understanding_your_export.qmd`, `audit_pipeline.qmd` sections at lines 25-33 and 132-134, `container.qmd:199`, the glossary), `current_limits.md`, `@deps`, the UML check; a scribe marks the ledger lines of section 7 | `check_doc_links.py`; the old-words audit | `[sonnet/medium]` | ES-6 |
-| ES-8 (only with O5 b) | The command-line rerun script | its output equals the zip's audited files for the demo session | `[sonnet/medium]` | ES-3 |
 
 Order: ES-1 can start at once (it is independent). Then ES-0, ES-2, ES-3 in a row; ES-4 and ES-5 after ES-3 and ES-2 (they touch different files and can run side by side); ES-6, then ES-7.
 

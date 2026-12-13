@@ -301,7 +301,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 - Tables that no plot reads (D-0457; built, the reading is PROVISIONAL) (rules line 232): `DataOrchestrator.materialize_tier1`, `export_handlers.tables_no_plot_reads`
 - Audit steps, at any tier (built for the demo, 2026-11-24, PROVISIONAL) (rules line 234): `_audited_t3_lf`, `app/tests/test_audit_places_export.py`, `audit_places.bake_place_steps`, `audit_view.PlaceAudit`, `test_audit_places_browser.py`, `written_at_words`
 - 9. Audited table files of an export made in Audit mode (owner, 2026-11 (rules line 236): `<table>/T2_data_audited.tsv`, `AuditRun.audited_frames`
-- 10. The audit recipe of an export made in Audit mode (D-0622, D-0535, (rules line 238): `app/tests/test_audit_recipe_runs_alone.py`, `flat_recipe.recipe_text`
+- 10. No independent run of the audit recipe (D-1311, 2026-12-13: the export is applied again by import into the app, on the same or another computer; no headless or automatic rerun of an audit; D-0622 second sentence dropped in part). Code pointers of the old rule still in place until the export-as-session slices: `app/tests/test_audit_recipe_runs_alone.py`, `flat_recipe.recipe_text`. Old wording: `.claude/outdated/design/export_specification_rule10_2026-12-13.md`
 - 11. The audit log and the coverage of each decision (AUDIT-LOG-DESIGN- (rules line 240): `coverage_sentences`
 - Scope (as built) (rules line 242): `:1091`, `export_handlers.py:744`
 - data/<ds>_T1.tsv | T1 (Assembled) — always. As built the file is <ds>/ (rules line 251): `<ds>/T1_data.tsv`

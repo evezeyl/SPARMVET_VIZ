@@ -12,7 +12,7 @@ Owner: the coordinator.
 
 **Checked 2026-12-12:** questions 162 to 191 were checked against all records on 2026-12-12. The ones that were revised, settled or need no decision were recorded and removed (see the ledger lines D-1267 to D-1282 and the marks in the "Superseded lines" section of the ledger). Question 161 (Nordic letters, with former 162 and 179) was answered on 2026-12-12 (option A, ledger D-1279) and removed. Question 175 (the form of the audit recipe) was answered on 2026-12-12 (option b, ledger D-1280) and removed. Question 187 (the column headings of the map) was answered on 2026-12-12 (option a, ledger D-1281, with the names of D-1282) and removed.
 
-**Checked 2026-12-13:** Eve answered the questions 192 to 195 and 197 to 210 on 2026-12-13 and said she was done; they are recorded in the ledger lines D-1290 to D-1310 and removed from this file: 198 (D-1290), 199 (D-1291), 200 (D-1292 and, for her note that the demo is done, D-1293), 201 (D-1294), 202 (D-1295, and D-1296 for her note on tampering), 203 (D-1297), 204 and 205 (D-1298), 206 (D-1299), 207 (D-1300 and D-1301), 208 (D-1302), 209 (D-1303, with the preference in D-1301), 210 (D-1304), 192 (D-1305), 193 (D-1306 and D-1307), 194 (D-1308), 195 (D-1309), 197 (D-1310). The marks of what they replace are in the "Superseded lines" section of the ledger. Question 196 stays open (below; also in the ledger list "Asked, not decided").
+**Checked 2026-12-13:** Eve answered the questions 192 to 195 and 197 to 210 on 2026-12-13 and said she was done; they are recorded in the ledger lines D-1290 to D-1310 and removed from this file: 198 (D-1290), 199 (D-1291), 200 (D-1292 and, for her note that the demo is done, D-1293), 201 (D-1294), 202 (D-1295, and D-1296 for her note on tampering), 203 (D-1297), 204 and 205 (D-1298), 206 (D-1299), 207 (D-1300 and D-1301), 208 (D-1302), 209 (D-1303, with the preference in D-1301), 210 (D-1304), 192 (D-1305), 193 (D-1306 and D-1307), 194 (D-1308), 195 (D-1309), 197 (D-1310). The marks of what they replace are in the "Superseded lines" section of the ledger. Question 196 stays open (below; also in the ledger list "Asked, not decided"). 211 (D-1311), 212 (D-1312), 213 (D-1313) and 214 (D-1314) were answered the same day and are removed. New open items 215 and 216 (the export as a session) are below.
 
 ## Open questions
 
@@ -29,54 +29,45 @@ Your answer: open until a small study and test show whether it affects how the a
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
-### 211. The export as a session: keep a way to rerun the audited analysis without HOME? (OPEN)
+### 215. Export as a session: the open choices O1 to O4, O6 and O7
 
-Source: `.claude/design/studies/export_as_session_2026-12/DESIGN.md` section 6 (what is lost) and O5 in section 8; panel files `tmpAI/panel/export_as_session/{scientist,architect,user}.md`.
-Ledger checked: D-1292, D-0622, D-1290.
-Plain context: after D-1292 the export holds no audited recipe file, so the single file that can run the audited analysis by itself is lost. That ability is the second sentence of D-0622 ("the full audit recipe can be exported and run independently"), which D-1292 does not name. Even before this, a rerun always needed SPARMVET of the same version.
+Source: `.claude/design/studies/export_as_session_2026-12/DESIGN.md` section 8; the panel `tmpAI/panel/export_as_session/` (all three viewpoints agree with each recommendation).
+Ledger checked: D-1292, D-1311 (O5 settled as (a)), D-1290, D-1296, D-0298, D-0679.
+Plain context: the export and the session become one format (D-1292). These are the remaining choices on how that format is built. Each has a recommendation; the main alternative is named.
 Options:
-- A. Accept the loss: only the app's import and Restore rebuild the audited results. Scientist: moderate, not fatal. Architect: the old file only hid that the replay is app code.
-- B. A command-line rebuild script reads the export zip or a session folder, reruns the import checks, builds the audited recipe in memory with the same code as HOME, and writes the audited tables and plots to a folder the user names. No recipe file is written. Scientist: enough if built before the export claims to be reproducible, if it reruns the import checks, and if it compares its result with the zip's tables. Architect: it still imports app code.
-- C. B, plus the replay core moves into a library: the one steps hash, the reader of the session folder, and the build of the audited recipe. Architect: the smallest clean fix; Shiny is not needed, and it gives the one steps hash anyway (task ES-0b).
-
-What changes for a user: (A) no separate rebuild; the audited results come only from the app. (B) and (C) a command that rebuilds the audited results from the export without the app screen; the recipe file itself is still not written.
-Recommendation: C. After her answer, the 7 open choices O1 to O7 of the design (all three viewpoints agree with the design's recommendation on each; O3 needs her yes on a new audit log record kind "imported") and the 14 CONFIRM points C1 to C14 follow.
+- O1, the two ticks (Publication, Reproducibility): recommended (b), the session folder is always in the zip, its data copies only with the Reproducibility tick. Alternative (a): every export holds the whole session, data included, and the Reproducibility tick goes.
+- O2, one reader and the place of the Import button: recommended (a), one layout and one Import button in Session Management; the Import in the Export panel goes. Alternative (b): two shapes, so session zips made before the change still import.
+- O3, the audit log of an imported session: recommended (a), the log is carried and continued, with one new record kind "imported". This needs her yes on that kind (the list of kinds is closed, D-0679). Alternative (b): carried for reading only, a new log starts. (c) as today, the history of the steps is lost at import.
+- O4, the audited tables at T1 and T2 (`T1_data_audited.tsv`, `T2_data_audited.tsv`, D-0619): recommended (a), keep them. Alternative (b): drop them; a reader without the app then sees only the plot tables.
+- O6, the "Recipe as run" listing in the report: recommended (a), yes, in the technical part, with the comment of each step. Alternative (b): no; the steps table is enough.
+- O7, an export when there is no saved session (ghost save off): recommended (a), no session part, and the README and one notice say so plainly. Alternative (b): build a session folder from the view at export time; (c) refuse the export.
+What changes for a user: the layout of the zip, the Import button and what the report says; no result changes.
+Recommendation: all as recommended. You can answer "all as recommended" or name the ones you want otherwise.
 Your answer:
 
-### 212. The date in an audit step's comment: the day only or the full time? (OPEN)
+### 216. Export as a session: 14 points that follow from the decisions (C1 to C14)
 
-Ledger checked: D-1291 (the comment carries "<date>"; it does not say day or full moment).
-Built on branch `task/audit-comment-form`: the comment ends with the full moment the step was verified, with its time zone, for example `2026-12-13T10:20:30+01:00`. A step with no stored moment gets no date part.
-Options:
-- (a) As built: the full moment.
-- (b) The day only, for example `2026-12-13`.
-What changes for a user: only the text of the comment in the recipe. The audit record (`audit_steps.yaml`) keeps the full moment either way.
-Recommendation: (a): two steps made on one day stay in order and the comment matches the audit record.
-Your answer:
-
-### 213. Should a session's recipe copy be checked at Restore and Import? (OPEN)
-
-Source: `tmpAI/reports/audit_ids_only_in_session_review.md` (finding).
-Ledger checked: D-1296, D-1294, D-1290.
-Plain context: Restore, Import and the working copy never run the recipe check on the session's copy. They only load it in the engine. The check profile `audit` is used only by tests. So the rule "an audit step may not stand before one of the recipe's own steps" (D-1294) is never applied to a session copy. A hand-changed copy is caught only by its hash (D-1296) or when the engine fails.
-Options:
-- (a) Restore and Import run the check with profile `audit` and refuse a copy that fails it, with the plain line.
-- (b) As today: the hash and the engine only.
-What changes for a user: (a) a broken or hand-changed copy is refused at Restore or Import with a clear reason; (b) it may load and fail later, or pass where the rule should refuse it.
-Recommendation: (a).
-Your answer:
-
-### 214. Is the demo deployment for one user?
-
-Ledger checked: D-1300, D-1157, D-1152 (D-1300 gives the default for a missing `users` line; it does not say who the demo deployment is for).
-With D-1300 (built on branch `task/helper-off`), a deployment whose `users` line is missing counts as `many`. The Claude helper by the command line is then off, and the app says why. `testing/deployments/202612_demo_deployment.yaml` has no `users` line.
-Options:
-- (a) It is for one person: write `users: one`, and the helper stays available.
-- (b) It is shared (a server): leave it as `many`, and the helper by the command line is off.
-What changes for a user: (a) the helper by the command line works in the demo; (b) the demo says why the helper is off.
-Recommendation: none; it depends on how the demo deployment is used.
+Source: the same file, section 9 (C2 as updated by D-1311 and D-1313).
+Ledger checked: D-1292, D-1311, D-1313, D-1290, D-1296, D-1298.
+Plain context: these follow from the decisions of 2026-12-13. Nothing here is built yet. One line each:
+- C1: the session folder goes into the zip unchanged (saves, copy, data copies, register), under `session/<id>/`; nothing inside is written at export.
+- C2: no audited recipe file exists anywhere; the comments of a recipe are understandable without `audit_steps.yaml`; Restore and Import also run the recipe check with profile `audit` on the session's copy and refuse a copy that fails it.
+- C3: the lines of the old export design get the mark "replaced in part by D-1292" (after your yes).
+- C4: the key check stays; the export also refuses, and exports nothing, when the newest save's steps differ from the steps the view shows.
+- C5: the task about a recipe switch for the audit recipe is closed as dissolved (D-1292, D-1295).
+- C6: the import reads only the session part; it is all or nothing; the results are not read.
+- C7: the Reshuffle pins travel in the saves, the recipe's own seeds in the copy; the code that bakes seeds into a recipe goes.
+- C8: an export whose session folder does not match its own `effective_run.yaml` is refused at import.
+- C9: importing your own export into the app that made it is refused, as a session zip already is (D-0743).
+- C10: an old bundle is recognised and refused with one line; it is not read.
+- C11: a new decision record (ADR) supersedes ADR-097 on the reproducibility add-on and the bundle import, and ADR-099 point 8 on the forked recipe; the UML model is checked.
+- C12: the field `audits[].audit_of` (a session id) and the recipe key `info.audit_of` share a word with two meanings; the name is left for the naming study.
+- C13: the steps hash shows a hand or accidental edit; it cannot stop someone who recomputes it. The documentation says so.
+- C14: the hash of a generated audit recipe has no object any more; the recipe hash for the build stays.
+What changes for a user: the zip is one layout; a hand-edited or old file is refused with a plain line; the documentation says that the files of a session or an export are not to be edited by hand.
+Recommendation: confirm all. You can answer "confirmed" or name the points you object to.
 Your answer:
 
 ## Counts
 
-2026-12-13, after the answers: open questions 5 (196, asked 2026-12-12; 211 to 214, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 3 (196, asked 2026-12-12; 215 and 216, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
