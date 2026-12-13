@@ -114,6 +114,11 @@ def settle(page: Page, *ids: str) -> None:
 
 THEATER_QUIET_MS = 2_000
 
+# The export of the no-seed run took about 126 s at low load (measured 2026-12-13), so 120 s failed with no real fault. These are waits on a state
+# (the download event, Shiny idle), only with a margin of a few times the measured time: a hang or a download that never comes still fails.
+DOWNLOAD_WAIT_MS = 300_000
+SHINY_WAIT_MS = 90_000
+
 
 def wait_theater_quiet(page: Page, quiet_ms: int = THEATER_QUIET_MS) -> None:
     """Wait until the theater (`#dynamic_tabs`) has not changed for `quiet_ms`.
@@ -143,12 +148,12 @@ def open_phenotype_plot(page: Page, url: str, choose_recipe: bool) -> None:
         page.wait_for_selector("#data_analysis_recipe_id", timeout=90_000)
         _wait_shiny(page, 60_000)
         page.locator("#data_analysis_recipe_id").select_option("1_test_data_ST22_dummy")
-        _wait_shiny(page, 30_000)
+        _wait_shiny(page, SHINY_WAIT_MS)
     page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=90_000)
     _wait_shiny(page, 60_000)
     wait_theater_quiet(page)
     _navigate_to_phenotype_plot(page)
-    expect(page.locator(f"#plot_group_{PID}")).to_be_visible(timeout=30_000)
+    expect(page.locator(f"#plot_group_{PID}")).to_be_visible(timeout=SHINY_WAIT_MS)
     settle(page, f"plot_group_{PID}")
 
 
@@ -166,7 +171,7 @@ def export_run_and_png(page: Page, with_recipe: bool = False):
     _wait_shiny(page)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)   # the picture is compared as a PNG
     page.locator("#export_user_name").fill("autotest")
-    with page.expect_download(timeout=120_000) as info:
+    with page.expect_download(timeout=DOWNLOAD_WAIT_MS) as info:
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
     if with_recipe:
