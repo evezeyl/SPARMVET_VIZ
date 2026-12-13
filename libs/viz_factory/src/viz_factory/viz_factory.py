@@ -103,7 +103,7 @@ def _refuse_non_number(where: str, written, plot_id: str) -> None:
 
 
 def _recipe_seed(plot_defaults: dict, plot_id: str, factory_seed):
-    """`plot_defaults.random_state` (PROVISIONAL S3: the one seed of the whole recipe), else the factory's seed.
+    """`plot_defaults.random_state` (D-1275: the one seed of the whole recipe; the key name is PROVISIONAL), else the factory's seed.
     null and the word random are refused like in a layer (S1)."""
     if "random_state" not in plot_defaults:
         return factory_seed
@@ -232,7 +232,7 @@ class VizFactory:
                 evidence={"unknown_keys": [str(k) for k in unknown]})
 
         plot_defaults = data_analysis_recipe.get('plot_defaults') or {}
-        # PROVISIONAL (S3): the seed of a random layer that writes none is the recipe's (plot_defaults), else the factory's
+        # D-1275: the seed of a random layer that writes none is the recipe's (plot_defaults; the key name is PROVISIONAL), else the factory's
         recipe_seed = _recipe_seed(plot_defaults, plot_id, self._random_state)
 
         # 1. Tier 3: Apply UI-driven filters (predicate pushdown on LazyFrame).

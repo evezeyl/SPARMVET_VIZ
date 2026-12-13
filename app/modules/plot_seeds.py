@@ -68,7 +68,7 @@ def export_plot_seeds(plots: dict[str, dict], audit_pins: dict[str, object], *, 
                       recipe_default=None) -> dict[str, Seeds]:
     """The seed of every random layer of every exported plot, and so what is rendered and recorded.
 
-    Per layer: audit pin > the layer's own number > PROVISIONAL (S3) `plot_defaults.random_state` of the recipe
+    Per layer: audit pin > the layer's own number > `plot_defaults.random_state` of the recipe (D-1275; the key name is PROVISIONAL)
     (`recipe_default`) > the default (`default`: the factory's seed, 0). `plots` is {plot_id: spec}.
     """
     return {
