@@ -27,13 +27,13 @@ def prov(stage_keys, all_plots):
     )
 
 
-def prov_t3(audit_steps=None, plot_seeds=None, t3_aesthetic_overrides=None):
+def prov_t3(audit_steps=None, t3_aesthetic_overrides=None):
     return build_export_provenance(
         now=datetime.datetime(2026, 11, 6, 12, 0, 0), data_analysis_recipe_id="tiny", safe_name="eve", app_features="qa",
         preset="web", dpi=300, screen_view="Exploration mode, data view T3", all_plots=[],
         tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64, data_sha="d" * 64,
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), stage_keys=None,
-        audit_steps=audit_steps, plot_seeds=plot_seeds, t3_aesthetic_overrides=t3_aesthetic_overrides,
+        audit_pipeline=audit_steps, t3_plot_overrides=t3_aesthetic_overrides,
     )
 
 
@@ -110,8 +110,8 @@ class TestAuditStepsSha256:
         a = prov_t3(audit_steps=[{"node_type": "filter_row", "place": "T3:p1"}])
         b = prov_t3(audit_steps=[{"node_type": "filter_row", "place": "T1:Tab"}])
         assert a["audit_steps_sha256"] != b["audit_steps_sha256"]
-        s1 = prov_t3(plot_seeds={"p1": [{"node_type": "random_seed", "params": {"seed": 1}}]})
-        s2 = prov_t3(plot_seeds={"p1": [{"node_type": "random_seed", "params": {"seed": 2}}]})
+        s1 = prov_t3(t3_aesthetic_overrides={"subtab_p1": {"random_state": 1}})
+        s2 = prov_t3(t3_aesthetic_overrides={"subtab_p1": {"random_state": 2}})
         assert s1["audit_steps_sha256"] != s2["audit_steps_sha256"] != prov_t3()["audit_steps_sha256"]
 
     def test_aesthetic_overrides_are_part_of_the_hash(self):
