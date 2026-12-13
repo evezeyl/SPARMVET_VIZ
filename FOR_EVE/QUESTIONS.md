@@ -93,6 +93,19 @@ What changes for a user: the same recipe gives the same picture in every run; th
 Recommendation summary: 1a, 2B, smaller points accepted.
 Your answer:
 
+### 218. What the hash of the audit steps covers (save, export, import)
+
+Source: `tmpAI/reports/one_steps_hash_builder.md`; task ES-0b ONE-STEPS-HASH.
+Ledger checked: D-1296, D-0341, D-1298, D-1304, ADR-097. None of them says what the hash covers (D-1296 refuses a session file whose audit steps do not match their hash; D-0341 says how a Reshuffle is written down is not decided; D-1298 says old export bundles are not read).
+Plain context: the app computes the hash of a session's audit steps in three places, and they disagree. Save (`app/modules/session_manager.py:720`) hashes the steps plus the Reshuffle seed pins as stored. Export (`app/handlers/export_handlers.py:307`) also adds the seeds derived from the pins, so it counts a pin twice. A third definition (`session_manager.py:1151`) is used only by a test. D-1296 refuses a session file whose steps do not match their hash, so one definition is needed. Today Restore only warns on a mismatch; refusing is the task AUDIT-STEPS-HASH-REFUSAL.
+Options:
+- A. The save definition: the audit steps plus the Reshuffle seed pins, as stored in the session file. Pro: old sessions stay valid (their stored hash does not change). A changed seed pin is detected. It can be recomputed from the session file alone, which Restore and Import need. Con: the export's hash value changes; old export bundles are not read anyway (D-1298).
+- B. The audit steps only. Con: every stored session hash differs, so Restore would refuse all old sessions (D-1296 has no exception). A changed seed pin would go undetected.
+- C. The export definition (with the derived seeds). Con: it cannot be recomputed from the session file alone (it needs the recipe), it refuses old sessions, and it counts a pin twice.
+What changes for a user: with A, nothing visible; with B or C, sessions saved before the change can no longer be restored.
+Recommendation: A. The export-as-session design assumes it too.
+Your answer:
+
 ## Counts
 
-2026-12-13, after the answers: open questions 4 (196, asked 2026-12-12; 215, 216 and 217, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 5 (196, asked 2026-12-12; 215, 216, 217 and 218, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
