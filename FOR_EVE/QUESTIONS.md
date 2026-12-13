@@ -97,6 +97,15 @@ All five come from the build of AUDIT-ONE-FORM (D-1280, branch `task/audit-one-f
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal.
 
+**210. A session file that still holds a removed colour setting (task T3-OVERRIDES-LOAD-CHECK).** Since D-0665 the app writes only the seed pin into `t3_plot_overrides`. But a session file is loaded without a check of its keys (`app/modules/session_manager.py:783`; `app/handlers/session_handlers.py:1104`, `:1135`), and the plot still applies `fill_palette`, `fill_color` and `theme` from it (`libs/viz_factory/src/viz_factory/plot_config_resolver.py:716-733`, `:749-751`), in HOME and in the export (`app/handlers/export_handlers.py:1230-1237`, `:1525-1527`). The export report names `fill`, `colour`, `alpha`, `shape`, `size` and `theme` (`export_handlers.py:686`), but not `fill_color`, `fill_palette` or `color`. So a plot colour can change without the report saying so. `alpha`, `shape` and `size` are named in the report but not applied. The app does not write such a file today (format 10, `app/modules/session_register.py:40`). Only a file edited by hand, or made by another tool, can hold these keys.
+- What the user sees: a plot in a different colour than the recipe says, with no line that says why.
+- (a) Refuse the file at load, with a plain line that names the key (as D-0312 refuses old files).
+- (b) Ignore the removed keys, and say so in a notice and in the report.
+- (c) Keep applying them, and name them in the report.
+- (d) As built.
+- Recommendation: (a). The file is not one the app writes, and a refusal is never silent. It also removes the dead branches in the render and in the report text.
+- Sources: `tmpAI/reports/t3_overrides_load_survey.md`; ledger D-0665 (line 811), D-0672 (line 818), D-0145 (line 174), D-0312 (line 346).
+
 ## Asked, not decided (names and letters, task NORDIC-NAMES-END-TO-END; asked 2026-12-12)
 
 All six are built with the recommendation and marked PROVISIONAL in `.claude/design/recipe_format_spec.md` (the check codes N01 and N02 and the group id) and in `.claude/design/current_limits.md`. Ledger lines checked: D-1279, D-1283, D-1286 (letters everywhere, one form, the portable set of ids).
