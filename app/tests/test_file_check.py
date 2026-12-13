@@ -215,7 +215,7 @@ def test_test_lab_is_named_only_for_a_file_that_is_not_utf8(tmp_path):
     cp = world.upload("T.tsv", CP1252, "T").tmp_path
     off, on = (check_file(cp, "T.tsv", {"T": schema_of(world, "T")}, test_lab_offered=flag) for flag in (False, True))
     assert "Test Lab" not in off.error and off.error.partition(file_check.SEPARATOR)[2] != file_check.TEST_LAB_WAY_OUT
-    assert on.error.partition(file_check.SEPARATOR)[2] == file_check.TEST_LAB_WAY_OUT and on.error.partition(file_check.SEPARATOR)[0] == off.error.partition(file_check.SEPARATOR)[0]
+    assert on.error.partition(file_check.SEPARATOR)[2] == file_check.TEST_LAB_WAY_OUT + file_check.UTF8_GUIDE_POINTER and on.error.partition(file_check.SEPARATOR)[0] == off.error.partition(file_check.SEPARATOR)[0]
     wrong = world.upload("T.tsv", "Sample ID\tCountry\nS1\tNO\n", "T").tmp_path
     for flag in (False, True):
         refused = check_file(wrong, "T.tsv", {"T": schema_of(world, "T")}, test_lab_offered=flag)

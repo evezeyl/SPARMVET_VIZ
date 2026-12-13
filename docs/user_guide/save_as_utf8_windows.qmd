@@ -1,0 +1,50 @@
+---
+title: "Saving a File as UTF-8 on Windows"
+---
+
+SPARMVET reads tab-separated text files only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved by an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
+
+The app also refuses UTF-16 ("Unicode text") and UTF-32. Those are not UTF-8 either.
+
+## What the file must be
+
+- Plain text, one row per line, fields separated by **tab** characters (not commas, not semicolons).
+- The first line is the header line.
+- Encoding **UTF-8**.
+
+## Excel
+
+Excel does not offer tab-separated UTF-8 directly. Its choices do the following:
+
+- **Text (Tab delimited)**: tab-separated, but saved in Windows-1252. The app refuses it when a file has accented letters.
+- **Unicode Text**: UTF-16. The app refuses it.
+- **CSV UTF-8 (Comma delimited)**: UTF-8, but commas, not tabs. The app does not read it as tab-separated.
+
+So the way is two steps:
+
+1. In Excel choose **File, Save As**, and the type **Text (Tab delimited)**. Click **Yes** to the warning about keeping only the active sheet.
+2. Open that file in Notepad and save it as UTF-8 (next section).
+
+## Notepad
+
+1. Open the file in Notepad.
+2. Choose **File, Save As** (or press Ctrl+Shift+S).
+3. At the bottom of the dialog, next to **Encoding**, choose **UTF-8**.
+4. Keep the same name and folder, and click **Save**. Confirm the replacement.
+
+On recent versions of Windows the default may already be UTF-8. Check the field every time: it is the only thing that matters here.
+
+## LibreOffice Calc
+
+1. Open the file, or the table, in Calc.
+2. Choose **File, Save As**. Under **File type** choose **Text CSV (.csv)**. Tick **Edit filter settings** and click **Save**.
+3. In the **Export Text File** dialog, set **Field delimiter** to the tab character, and set **Character set** to **Unicode (UTF-8)**.
+4. Click **OK**.
+
+The LibreOffice help page for these settings is the CSV filter parameters page of the LibreOffice help (https://help.libreoffice.org/latest/en-GB/text/shared/guide/csv_params.html). That link was found by a search and has not been opened by the author of this page.
+
+## After saving
+
+Upload the new file in the Data Import panel. If it is still refused, the message names the line of the first byte that is not UTF-8. Look at that line in Notepad and retype the letter in question.
+
+Keep the original Excel file. Never edit a file in a session folder by hand.
