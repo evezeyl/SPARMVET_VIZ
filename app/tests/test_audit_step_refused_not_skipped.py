@@ -4,8 +4,8 @@
 # consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, app/modules/bundle_importer.py
 # @end_deps
 
-Eve's rule. A step is refused when its type is not one of the known ones (`filter_row`, `exclusion_row`, `drop_column`,
-`aesthetic_override`; the seed pin `random_seed` is known to the report and the bundle record), or when it lacks what it needs
+Eve's rule. A step is refused when its type is not one of the known ones (`filter_row`, `exclusion_row`, `drop_column`; the seed pin `random_seed` is known to the report and the bundle record),
+or when it lacks what it needs
 to run (the column, the operator, the value). Every entry point refuses it with the step (number, plot, what is missing)
 and, first, what the user can do in the app; a maintainer's pointer to the file comes after. Entry points: the audit list
 (`audit_copy_for`, the audit copy's one entry), a stored session file, an imported session zip, the `audit_steps.yaml` of an imported bundle.
@@ -44,6 +44,7 @@ BAD_STEPS = {
     "a filter without a value": {"id": "v", "node_type": "filter_row", "params": {"column": "x", "op": "ge"}, "reason": "r", "place": "T3:P"},
     "an exclusion without a value": {"id": "e", "node_type": "exclusion_row", "params": {"column": "x", "op": "not_in"}, "reason": "r", "place": "T3:P"},
     "a drop without a column": {"id": "d", "node_type": "drop_column", "params": {}, "reason": "r", "place": "T3:P"},
+    "a removed colour step": {"id": "c", "node_type": "aesthetic_override", "params": {"alpha": 0.5}, "reason": "r", "place": "T3:P"},
     "a step without a type": {"id": "t", "params": {"column": "x"}, "reason": "r", "place": "T3:P"},
 }
 
@@ -77,10 +78,11 @@ def test_a_value_of_zero_or_false_is_a_value():
     assert written.step["value"] == 0
 
 
-def test_known_steps_pass_and_a_style_step_is_not_a_data_step_and_is_never_skipped_in_silence():
-    style = {"id": "a", "node_type": "aesthetic_override", "params": {"alpha": 0.5}, "place": "T3:P"}
+def test_known_steps_pass_and_a_removed_style_step_is_never_skipped_in_silence():
+    """D-1304: `aesthetic_override` is a removed type; it is refused like any step the app cannot apply."""
+    style = BAD_STEPS["a removed colour step"]
     assert len(all_audit_steps(audit_copy_for(small(), [GOOD_FILTER]).recipe)) == 1
-    with pytest.raises(UntranslatableNode, match="aesthetic_override"):
+    with pytest.raises((AuditCopyError, UntranslatableNode), match="aesthetic_override"):
         audit_copy_for(small(), [style, GOOD_FILTER])
 
 
@@ -110,8 +112,14 @@ def test_a_session_file_refuses_a_step_the_app_cannot_apply(tmp_path, name):
 
 
 def test_a_session_file_with_good_steps_is_read(tmp_path):
-    sm, key = _session(tmp_path, [GOOD_FILTER, {"id": "a", "node_type": "aesthetic_override", "params": {"alpha": 0.5}, "place": "T3:P"}])
+    sm, key = _session(tmp_path, [GOOD_FILTER])
     assert len(sm.list_t3_ghosts(key)) == 1
+
+
+def test_a_session_file_with_a_removed_colour_step_is_refused(tmp_path):
+    sm, key = _session(tmp_path, [GOOD_FILTER, BAD_STEPS["a removed colour step"]])
+    with pytest.raises(LegacySessionError, match="aesthetic_override"):
+        sm.list_t3_ghosts(key)
 
 
 def test_an_inactive_bad_step_in_a_session_file_is_refused_like_the_list(tmp_path):
@@ -144,6 +152,7 @@ BUNDLE_BAD = {
     "a name like the removed one": {"action": REMOVED + "2", "reason": "r"},
     "a filter without a column": {"action": "filter_row", "op": "ge", "value": 2, "reason": "r"},
     "a drop without a column": {"action": "drop_column", "reason": "r"},
+    "a removed colour step": {"action": "aesthetic_override", "reason": ""},
 }
 
 
@@ -155,9 +164,8 @@ def test_an_imported_bundle_refuses_a_step_the_app_cannot_apply(name):
     assert "new session" in str(caught.value)
 
 
-def test_a_bundle_record_may_hold_the_seed_pin_and_style_steps():
+def test_a_bundle_record_may_hold_the_seed_pin():
     record = [{"action": "filter_row", "column": "x", "op": "ge", "value": 2, "reason": "r"},
-              {"action": "random_seed", "seed": 5, "layers": [0], "reason": "pinned"},
-              {"action": "aesthetic_override", "reason": ""}]
+              {"action": "random_seed", "seed": 5, "layers": [0], "reason": "pinned"}]
     with pytest.raises(BundleImportError, match="no reproducibility recipe"):   # it goes on to its own checks
         import_bundle(_bundle(record), bootloader=None)

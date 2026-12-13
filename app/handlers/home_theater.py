@@ -984,7 +984,7 @@ def define_server(input, output, session, *,
                 _report_plot_exception(e, "DataOrchestrator", f"materialize(plot_id='{p_id}')")
                 return error_figure("Data error", readable_error(e))
 
-            # VIZFAC-T3-OVERRIDE-1: Extract L5 aesthetic_override from home_state (the Reshuffle pin among them). D-0341: only the audited plot of
+            # VIZFAC-T3-OVERRIDE-1: Extract the per-plot override from home_state (the Reshuffle pin; the render reads nothing else of it, D-1304). D-0341: only the audited plot of
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
             _t3_overrides = (
                 (home_state.get() if home_state is not None else {})
@@ -1004,7 +1004,7 @@ def define_server(input, output, session, *,
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, aesthetic_override=_t3_overrides),
+                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)

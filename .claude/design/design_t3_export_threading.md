@@ -9,7 +9,7 @@
 |---|---|---|
 | Audited filters, exclusions and column drops (`filter_row`, `exclusion_row`, `drop_column`) | applied to the plot and to `T3_data_<plot>.tsv` of that plot, from any view; recorded in `audit_steps.yaml` (`steps_by_place`) and the Audit steps section of `report.qmd` | the audit copy (`app/modules/audit_view.py` `PlaceAudit`, made by `audit_places.audit_copy_for`; the engine runs the steps): the same table HOME and the export read; the step is written at a place (tier 1, 2 or 3) |
 | Exploration filters | never exported, from any view (ADR-098) | the audit copy is made only from the committed audit steps (`audit_places.place_nodes`); an exploration row is not one (test: `test_export_view_consistency.py`); the old `plot_content_rules` and `audited_frame` are gone |
-| `t3_plot_overrides` (aesthetics) | recorded in `audit_steps.yaml` under `t3_aesthetic_overrides` (`export_handlers.py`, in `define_export_server`) and in the Methods prose; **not applied to the rendered plot** (REMOVED: the Plot Style panel and the authoring of aesthetic overrides are gone since FLOW-3, 2026-11-27, D-0665; `UX-PLOTSTYLE-1` names that removed panel; only the seed pin of Reshuffle stays in `t3_plot_overrides`; the render wiring is `VIZFAC-T3-OVERRIDE-1`) | `export_handlers.py` |
+| `t3_plot_overrides` | holds the seed pin of Reshuffle only (D-0665, D-1304); the pin is listed in `audit_steps.yaml` under `plot_seeds` and in the Methods prose; no colour or theme key is read or exported | `export_handlers.py` |
 | New T3 node types (rename, derive, pivot) | none exist; the audit redesign allows two kinds of step only (filter rows by value, drop column) | `home_audit_steps.md` section 4 |
 
 ## The lineage trail in the bundle

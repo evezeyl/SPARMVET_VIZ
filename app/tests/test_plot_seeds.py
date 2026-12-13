@@ -5,7 +5,7 @@ draws no seed. An audit pin is the same everywhere. A layer never takes another 
 the jittered positions of real renders, not only the numbers.
 
 Places (the pure parts live in app/modules/plot_seeds.py, outside the Shiny handlers, which only call them):
-  HOME / reference pane   VizFactory.render(layers, aesthetic_override=the pin in home_state)  (home_theater.py)
+  HOME / reference pane   VizFactory.render(layers, seed_pin=the pin in home_state)  (home_theater.py)
   gallery / Blueprint     VizFactory.render(layers)                                          (nothing offered)
   bundle                  export_seed_plan + render_seed_args                                (export_handlers.py)
   record                  seeds_per_layer_record                                             (effective_run.yaml)
@@ -119,10 +119,10 @@ def all_places(df, layers, pin):
     home_state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
     override = home_state["t3_plot_overrides"]["subtab_p"] if pin is not None else None
 
-    home = positions(df, layers, aesthetic_override=override)          # the HOME handler's call
+    home = positions(df, layers, seed_pin=override)          # the HOME handler's call
     reference = positions(df, layers)                                  # the comparison reference pane: no pin
     plan = export_seed_plan({"p": {"layers": layers}}, home_state, default=DEFAULT)
-    bundle = positions(df, layers, **render_seed_args(plan["p"], override))
+    bundle = positions(df, layers, **render_seed_args(plan["p"]))
     from_record = positions(df, render_layers(layers, [r["seed"] for r in seeds_per_layer_record(plan)["p"]]))
     baked = bake_plot_seeds(recipe_with(layers), plan)
     rerun = positions(df, baked["analysis_groups"]["grp"]["plots"]["p"]["layers"])
@@ -158,7 +158,7 @@ def test_the_record_holds_the_seeds_that_were_really_used(case):
 
 def test_a_pin_changes_the_home_picture_and_the_reference_pane_does_not_apply_it(df):
     layers = jitter_layers(random_state=123)
-    pic_home, pic_ref = positions(df, layers, aesthetic_override={"random_state": 777}), positions(df, layers)
+    pic_home, pic_ref = positions(df, layers, seed_pin={"random_state": 777}), positions(df, layers)
     assert not np.array_equal(pic_home, pic_ref)
     assert np.array_equal(pic_ref, positions(df, render_layers(layers, [123])))
 
@@ -193,7 +193,7 @@ def test_a_plot_without_a_seed_uses_the_default_and_records_it_as_default(df):
     plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
     assert seeds_per_plot_record(plan) == {"p": DEFAULT}
     assert seed_sources_per_plot(plan) == {"p": "default"}
-    assert np.array_equal(positions(df, layers, **render_seed_args(plan["p"], None)),
+    assert np.array_equal(positions(df, layers, **render_seed_args(plan["p"])),
                           positions(df, jitter_layers(random_state=DEFAULT)))
 
 
@@ -323,19 +323,18 @@ def test_the_bundle_plot_follows_an_audit_pin_when_the_audit_trail_is_off(df, re
     pinned a seed in HOME: the exported plot must be the one the user saw."""
     pin = 777
     state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}}
-    home = positions(df, recipe_layers, aesthetic_override={"random_state": pin})
+    home = positions(df, recipe_layers, seed_pin={"random_state": pin})
     plan = export_seed_plan({"p": {"layers": recipe_layers}}, state, default=DEFAULT)
-    assert np.array_equal(positions(df, recipe_layers, **render_seed_args(plan["p"], None)), home)
+    assert np.array_equal(positions(df, recipe_layers, **render_seed_args(plan["p"])), home)
     assert np.array_equal(home, positions(df, render_layers(recipe_layers, [pin] * len(recipe_layers))))
 
 
-def test_other_overrides_are_kept_next_to_the_seed():
+def test_only_the_audit_seed_is_passed_to_the_render():
     plain = export_plot_seeds({"p": {"layers": jitter_layers()}}, {}, default=DEFAULT)["p"]
-    assert render_seed_args(plain, {"alpha": 0.3}) == {"aesthetic_override": {"alpha": 0.3}}
+    assert render_seed_args(plain) == {"seed_pin": None}
     audit = export_plot_seeds({"p": {"layers": jitter_layers()}}, {"p": 777}, default=DEFAULT)["p"]
-    assert render_seed_args(audit, {"alpha": 0.3}) == {
-        "aesthetic_override": {"alpha": 0.3, "random_state": 777}}
-    assert render_seed_args((), None) == {"aesthetic_override": None}
+    assert render_seed_args(audit) == {"seed_pin": {"random_state": 777}}
+    assert render_seed_args(()) == {"seed_pin": None}
 
 
 # ---------------------------------------------------------------------------
@@ -387,7 +386,7 @@ def test_the_export_uses_the_recipe_default_records_it_and_does_not_add_it_to_th
     assert seeds_per_plot_record(plan) == {"p": [11, 7]} and seed_sources_per_plot(plan) == {"p": "mixed"}
     assert seeds_added_to_recipe(plan, plots) == [], "plot_defaults is in the recipe already"
     assert seed_recipe_note(plan, plots) == []
-    shown = positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"], None))
+    shown = positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"]))
     assert np.array_equal(shown, positions(df, render_layers(layers, [11, 7])))
 
 
@@ -400,7 +399,7 @@ def test_the_rerun_of_a_recipe_with_a_recipe_default_draws_the_exported_picture(
     assert baked["plot_defaults"] == {"random_state": 7}
     assert baked["analysis_groups"]["grp"]["plots"]["p"]["layers"] == layers, "the layers stay as written"
     assert np.array_equal(positions(df, baked["analysis_groups"]["grp"]["plots"]["p"]["layers"], plot_defaults=baked["plot_defaults"]),
-                          positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"], None)))
+                          positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"])))
 
 
 def test_an_audit_pin_beats_the_recipe_default_in_the_export():
@@ -498,11 +497,11 @@ def test_a_pin_of_zero_beats_a_written_seed_in_every_place(df):
     assert seeds_per_plot_record(plan) == {"p": 0} and seed_sources_per_plot(plan) == {"p": "audit"}
     (step,) = seed_pin_steps(plan)["p"]
     assert step["params"]["seed"] == 0
-    assert render_seed_args(plan["p"], None) == {"aesthetic_override": {"random_state": 0}}
-    pinned = positions(df, layers, aesthetic_override={"random_state": 0})                      # HOME
+    assert render_seed_args(plan["p"]) == {"seed_pin": {"random_state": 0}}
+    pinned = positions(df, layers, seed_pin={"random_state": 0})                      # HOME
     assert np.array_equal(pinned, positions(df, render_layers(layers, [0])))
     assert not np.array_equal(pinned, positions(df, layers))                                    # the recipe's 5 does not win
-    assert np.array_equal(positions(df, layers, **render_seed_args(plan["p"], None)), pinned)   # bundle
+    assert np.array_equal(positions(df, layers, **render_seed_args(plan["p"])), pinned)   # bundle
     baked = baked_layers(layers, plan)                                                          # re-run
     assert [l["params"]["random_state"] for l in baked] == [0]
     assert np.array_equal(positions(df, baked), pinned)

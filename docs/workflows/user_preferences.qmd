@@ -9,9 +9,8 @@ the codebase (`grep -rn "user_preferences\|UserPreferences\|StyleConfiguration"`
 `libs/`, `config/` returns zero hits). `ui_implementation_contract.md` itself marks this
 section `[Implementation Deferred] ... Not implemented yet.` The design is kept here as a
 forward plan, not as documentation of current behaviour — it may change before it is built.
-The nearest shipped equivalent today is the T3 `aesthetic_override` audit node
-(old `ui_implementation_contract.md` §12a, now `.claude/design/spaces/HOME.md` sections 8, 11, 13; §12g.9), which is per-plot and audit-gated, not a
-standing per-user preference.
+There is no shipped equivalent today: the T3 `aesthetic_override` audit node was removed
+(D-0665, D-1304); the colours and themes of a plot are the recipe's alone.
 :::
 
 User preferences can be used to overwrite some plotting defaults. Based on priority settings, user preferences have higher priority than **data analysis recipe and schema** configurations.
