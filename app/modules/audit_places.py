@@ -322,9 +322,10 @@ def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on:
 
 
 def audit_recipe_sentence(path: str, original_id: str) -> str:
-    """One plain sentence for the README and the report: which folder holds the audit recipe, that the app opens it like any recipe and that running it gives the audited results (PROVISIONAL words)."""
-    return (f"{path} is the audit recipe of '{original_id}': the original recipe with every audit step written at its place, each with its reason in its own comment. It is a recipe like any "
-            f"other: the app opens it (put the file in the recipes folder) and running it gives the audited tables and plots of this export. It names no data file: next to it write <audit id>.data.yaml, a copy of the original's example-data file with its first line recipe_id changed to the audit id.")
+    """One plain sentence for the README and the report: which file is the audit recipe of the original and what it holds (PROVISIONAL words). It says nothing of where to put the file: an audit recipe
+    lives in a session only and the recipes folder refuses it (AU05, D-1290)."""
+    return (f"{path} is the audit recipe of '{original_id}': the original recipe with every audit step written at its place, each with its reason in its own comment. "
+            f"It records what was done in this export; it is not a recipe to put in the recipes folder, which holds templates only.")
 
 
 def _body_of(recipe: dict, tier: str, name: str) -> dict:

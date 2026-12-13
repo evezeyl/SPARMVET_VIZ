@@ -87,11 +87,11 @@ def test_the_baked_recipe_is_refused_by_the_checker_when_its_steps_carry_an_audi
     """MUTATION R5: `bake_place_steps` leaves the audit ids on the steps; the recipe, written under the original's id (no `info.audit_of`), then fails the load gate."""
     from utils.recipe_check import check_recipe
     baked = bake_place_steps(world["loaded"].raw, [node()], world["plans"])
-    assert [p for p in check_recipe(baked, "run").problems if p.code == "ST08"] == []
+    assert [p for p in check_recipe(baked, "run").problems if p.code in ("ST08", "AU05")] == []
     with_ids = copy.deepcopy(baked)
     step = with_ids["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
     step["id"] = "audit_1a2b3c4d_1"
-    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code == "ST08"] == ["ST08"]
+    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code in ("ST08", "AU05")] == ["AU05"]
 
 
 def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
@@ -212,25 +212,26 @@ def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
         bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))
 
 
-def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_passes_the_run_check_and_homes_gate(world, tmp_path):
-    """D-1280: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows; the file must open in HOME. The key-drop part of ST08
-    judges a recipe of `run` or `build` only when the plan is given (by names alone it is stricter than the plan that accepted the drop at export). In the profile `audit` it judges by names, as AU04 did.
-    MUTATION K1 (seen failing): the part judges in every profile whatever the plan -> the run check and the gate refuse the app's own file."""
+def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
+    """D-1280, D-1290: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows. It no longer opens in the recipes
+    folder: the gate refuses it as an audit recipe (AU05) and on no other ground (a session opens it). The key-drop part of ST08 is judged in the profile `audit` only, where an audit
+    step is accepted: by the plan when it is given, else by names, as AU04 did. Before D-1290 `run` also judged it, so that the app's own export passed HOME's gate.
+    MUTATION K1 (seen failing): `is_audit_recipe` is true in every profile -> the run check judges the drop (ST08) and the gate does not name AU05."""
     from app.modules.name_budget import name_problem
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
     drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
     exported = audit_recipe_of(world["loaded"].raw, [drop], RECIPE_ID, "2026-12-12", world["plans"])
     st08 = lambda result: [p for p in result.problems if p.code == "ST08"]          # noqa: E731
-    assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop without the plan"
+    assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop (it refuses the audit step as such, AU05)"
     assert st08(check_recipe(exported, "build")) == []
     path = tmp_path / f"{exported['id']}.yaml"
     path.write_text(yaml.safe_dump(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
     copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", tmp_path / f"{exported['id']}.data.yaml", RECIPE_ID)
     problems = validate_data_analysis_recipe(path, name_check=name_problem)
-    assert [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)] == [], [str(p) for p in problems]
-    # the rule is still there: with a plan given it judges, and the profile `audit` judges by names, as AU04 did
-    assert st08(check_recipe(exported, "run", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
+    assert [p.location for p in problems if "AU05" in str(p)] and not [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)], "D-1290: the recipes folder refuses it as an audit recipe (AU05), on no other ground"
+    # the rule is still there, in the profile of a session: with a plan given it judges, and without one it judges by names, as AU04 did
+    assert st08(check_recipe(exported, "audit", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
     assert st08(check_recipe(exported, "audit")), "profile audit without a plan judges by names (AU04)"
 
 

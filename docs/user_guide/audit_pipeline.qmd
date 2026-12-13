@@ -131,7 +131,7 @@ When you export while you are in **Audit** mode, every table that an audit step 
 
 ### The audit recipe of an export made in Audit mode
 
-An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It is a recipe like any other: put the file in the recipes folder with the data it reads (its data references are the original's, the data files are not copied) and the app opens it and runs it on its own, with no session. Running it gives the audited tables at every tier and the audited Result data (T3) of every plot of that export. The README and the report say where it is.
+An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It records what was done in that export. It is not a recipe to put in the recipes folder, which holds templates only: the app refuses a recipe that holds audit steps or `info.audit_of` there and in BLUEPRINT (check AU05), and accepts it only inside a session. The README and the report say where it is.
 
 ### Writing good reasons {#writing-good-reasons}
 

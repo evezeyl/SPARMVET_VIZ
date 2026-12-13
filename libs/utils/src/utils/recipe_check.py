@@ -19,7 +19,7 @@ Every problem has a permanent code (the catalogue of spec section 11), a severit
 recipe, what is wrong and the fix, in the message style of spec P5.
 
 # @deps
-# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM
+# provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:AU05_TEXT, constant:AU05_FIX
 # consumes: libs/utils/src/utils/portable_names.py (id_problem, is_snake, collision_groups, IdForm: N01, N02, P03, I04), libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step, ST08)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
 # doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
@@ -60,6 +60,10 @@ _ORDER_STEPS = frozenset({action_names.SORT, action_names.UNIQUE, action_names.G
 _SUM_OF_COLUMN = re.compile(r"pl\.col\(\s*['\"]([^'\"]+)['\"]\s*\)\.sum\(\)")
 
 PROFILES = ("run", "build", "gallery", "audit")
+
+# AU05 (D-1290; PROVISIONAL words): an audit recipe, the audit steps and `info.audit_of` live inside a session only
+AU05_TEXT = "{what}, and a recipe with audit steps exists only inside a session (its working copy, a restore or an import), never in the recipes folder or in BLUEPRINT"
+AU05_FIX = "remove it: the app writes audit steps and info.audit_of, in the session, and you do not"
 # What an id may be (D-1279, D-1286): the portable set, Latin letters with or without accents (the Nordic ones included), digits, underscore, hyphen; `utils.portable_names` is the one place.
 # A recipe id starts with a letter or a digit and is the file name; a plot id is snake_case (small letters, digits, underscores, starts with a letter).
 _RECIPE_ID = portable_names.IdForm()
@@ -233,9 +237,9 @@ class _Check:
 
     # -- helpers
     def is_audit_recipe(self) -> bool:
-        """True in the profile `audit`, and for a recipe of `run` or `build` that names its original in `info.audit_of` (D-0354): the app writes both, and only such a recipe may hold audit steps."""
-        info = self.raw.get("info") if isinstance(self.raw, dict) else None
-        return self.profile == "audit" or (self.profile in ("run", "build") and isinstance(info, dict) and isinstance(info.get("audit_of"), str))
+        """True in the profile `audit` only (D-1290, refining D-0354): an audit recipe exists inside a session (the working copy, a restore, an import), never in the recipes folder
+        (profile `run`) or in BLUEPRINT (profile `build`). A recipe of `run` or `build` that holds an audit step or names an original in `info.audit_of` is refused (AU05)."""
+        return self.profile == "audit"
 
     def add(self, code: str, path: str, message: str, fix: str = "", severity: str = "E") -> None:
         self.result.problems.append(Problem(code, severity, path, message, fix))
@@ -374,6 +378,8 @@ class _Check:
         this key, so what it enforces is the value: the id of another recipe (text, an id of the form of a file name, not this recipe's own id). PROVISIONAL words."""
         if "audit_of" not in info:
             return
+        if self.profile in ("run", "build"):   # the gallery profile refuses the key with its own code (GP07)
+            self.add("AU05", "info.audit_of", AU05_TEXT.format(what="info.audit_of names the original of an audit recipe"), AU05_FIX)
         value = info["audit_of"]
         if not isinstance(value, str) or not value.strip():
             self.add("I04", "info.audit_of", "info.audit_of must be the id of the original recipe, written as text", "remove it: the app writes this key in an audit recipe, you do not")
@@ -712,7 +718,7 @@ class _Check:
     def audit_step_rules(self, step: dict, where: str, steps_path: str) -> None:
         """What a step with an audit id must be (D-0322, D-0297, D-1280; the rules of the removed AU02 to AU04, now judged on the step itself): an action of `AUDIT_ACTIONS` (a filter or a column
         drop; a removal by key is the filter on the key column), a reason in `comment` (a text that is not empty), and a drop of no key column that a later join reads, as the audit copy refuses it
-        (`utils.key_drop`, ONE rule; D-0358 "by place" is not built: the rule is the one `add_step` applies today). Judged only in an audit recipe; elsewhere the id is refused above."""
+        (`utils.key_drop`, ONE rule; D-0358 "by place" is not built: the rule is the one `add_step` applies today). Judged only in the profile `audit`; elsewhere the id is refused above (AU05)."""
         action = step.get("action")
         if isinstance(action, str) and action not in AUDIT_ACTIONS:
             self.add("ST08", f"{where}.action", f"the audit step is '{action}'; an audit step is a filter, a column drop or a removal by key: {', '.join(AUDIT_ACTIONS)} "
@@ -720,10 +726,9 @@ class _Check:
         reason = step.get("comment")
         if not isinstance(reason, str) or not reason.strip():
             self.add("ST08", f"{where}.comment", "the audit step has no reason (comment is a text that is not empty)", "write comment: <why the step was added>")
-        # The lineage rule needs the engine's plan to be certain: AU04 ran in the profile `audit` only, and judged by the names the recipe declares when no plan was given (no app caller gives one).
-        # A recipe of `run` or `build` that names its original (the audit recipe of an export, opened in HOME's gate) is judged only when the plan is given: by names alone the rule is stricter
-        # than the engine's plan that accepted the drop when the app wrote the file, and the app's own export would be refused.
-        if action == action_names.DROP and (self.profile == "audit" or self.plans is not None):
+        # The lineage rule judges by the engine's plan when the caller gives one, else by the names the recipe declares (no app caller gives one). Audit steps reach this point in the profile `audit`
+        # only (D-1290: the recipes folder and BLUEPRINT refuse an audit id above), so the rule no longer has a `run` or `build` case.
+        if action == action_names.DROP:
             if self._drop_gate is None:
                 self._drop_gate = key_drop.DropGate(self.raw, self.plans)
             place = self._drop_gate.place_of_steps_path(steps_path)
@@ -732,8 +737,8 @@ class _Check:
                 self.add("ST08", f"{where}.columns", problem, "use a row filter or a removal by key instead")
 
     def steps(self, steps: list, path: str, tier: str, engine: Any = None) -> None:
-        """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, or a recipe
-        that names its original in `info.audit_of`, the audit recipe of an export; D-1280); any other `id` is refused (the app writes ids, an author never does)."""
+        """The steps of one list. A step with an `id` is an audit step only when it has the form `audit_<8 hex>_<k>` and the recipe is an audit recipe (profile `audit`, the one
+        of a session; D-1280, D-1290); an audit id in any other profile is refused (AU05), and any other `id` is refused (the app writes ids, an author never does)."""
         actions = (self.catalogs or {}).get("actions")
         last_audit = None   # (number, id) of the last audit step seen in this list: an own step after it is refused (ST16)
         for index, step in enumerate(steps, start=1):
@@ -750,8 +755,7 @@ class _Check:
                         self.audit_ids[step_id] = where
                     self.audit_step_rules(step, where, path)
                 elif recipe_tiers.is_audit_step(step):
-                    self.add("ST08", f"{where}.id", f"the audit id {step_id} is on a step of a recipe that is not an audit recipe (an audit recipe names its original in info.audit_of)",
-                             "remove id, or open the audit recipe the app wrote")
+                    self.add("AU05", f"{where}.id", AU05_TEXT.format(what=f"the audit id {step_id} marks an audit step"), AU05_FIX)
                 else:
                     self.add("ST08", f"{where}.id", "authors write no step id (the app writes it)", "remove id")
             if last_audit is not None and not recipe_tiers.is_audit_step(step) and self.is_audit_recipe():

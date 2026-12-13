@@ -891,103 +891,6 @@ Select-String -Path $f -Pattern '{ok_stem}|{over_stem}' | Out-String""", 60)
         self.stop_app()
         self.box.run("nb5_clean", rf"Remove-Item '{folder}\recipes\{ok_stem}*','{folder}\recipes\{over_stem}*','{folder}\recipes\{long_stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
 
-    def scenario_auditrecipe(self) -> None:
-        """R5 (D-1126): the audit recipe that the demo walk exported is put in the recipes folder the way the tester guide says (copy the file, its example-data file, list it in the settings, restart) and must OPEN and draw."""
-        folder = self.app(APP_FOLDER)
-        stem = "1_test_data_ST22_dummy_audit"
-        found = sorted(Path(self.out).parent.rglob(f"{stem}.yaml"), key=lambda q: q.stat().st_mtime)
-        self.add("auditrecipe: the walk kept the exported audit recipe", bool(found), str(found[:1]))
-        if not found:
-            return
-        text = found[-1].read_text(encoding="utf-8")
-        self.add("auditrecipe: it contains plasmid_by_country and says it is an audit of the demo", "plasmid_by_country" in text and "audit_of" in text, f"{len(text)} chars")
-        self.stop_app()
-        (self.args.work / "shared" / f"{stem}.yaml").write_text(text, encoding="utf-8")
-        out = self.box.run("audit_put", rf"""$d = '{folder}\recipes'
-Copy-Item 'Z:\{stem}.yaml' "$d\{stem}.yaml" -Force
-(Get-Content "$d\1_test_data_ST22_dummy.data.yaml" -Raw -Encoding UTF8) -replace 'recipe_id: 1_test_data_ST22_dummy', 'recipe_id: {stem}' | Set-Content "$d\{stem}.data.yaml" -Encoding UTF8
-$f = '{folder}\sparmvet_settings.yaml'
-Copy-Item $f "$f.r5bak2" -Force
-$t = Get-Content $f -Raw -Encoding UTF8
-$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {stem}`n"
-Set-Content $f $t -Encoding UTF8
-Select-String -Path $f -Pattern '{stem}' | Out-String
-Select-String -Path "$d\{stem}.data.yaml" -Pattern 'recipe_id' | Out-String""", 60)
-        self.info("auditrecipe: steps done in the recipes folder", out.strip())
-        r = self.start_app(folder, label="auditrecipe_start", wait=600)
-        self.add("auditrecipe: the app starts with the audit recipe listed", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
-        self.last_page_text = ""
-        result = self.demo_continue_probe(recipe=stem, shot="auditrecipe_open.png")
-        self.add("auditrecipe: the audit recipe OPENS (plots area appears after Continue on its example data)", result == "ok", result)
-        body = " ".join(self.last_page_text.split())
-        self.info("auditrecipe: page text after opening (first 1500)", body[:1500])
-        self.add("auditrecipe: its plots are there (plasmid by country shown) and no error text", "lasmid" in body and "could not" not in body.lower(), body[:300])
-        self.stop_app()
-        self.box.run("audit_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak2' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
-
-    def scenario_auditplots(self) -> None:
-        """R5 (D-1126, second look): the audit recipe of the demo opens and EVERY plot tab draws a picture (the first check only saw that the page opened); screenshot of Plasmid Dynamics."""
-        folder = self.app(APP_FOLDER)
-        stem = "1_test_data_ST22_dummy_audit"
-        self.stop_app()
-        out = self.box.run("auditplots_put", rf"""$d = '{folder}\recipes'
-Copy-Item 'Z:\{stem}.yaml' "$d\{stem}.yaml" -Force
-(Get-Content "$d\1_test_data_ST22_dummy.data.yaml" -Raw -Encoding UTF8) -replace 'recipe_id: 1_test_data_ST22_dummy', 'recipe_id: {stem}' | Set-Content "$d\{stem}.data.yaml" -Encoding UTF8
-$f = '{folder}\sparmvet_settings.yaml'
-Copy-Item $f "$f.r5bak3" -Force
-$t = Get-Content $f -Raw -Encoding UTF8
-$t = $t -replace '(listed_data_analysis_recipes:\r?\n)', "`$1  - {stem}`n"
-Set-Content $f $t -Encoding UTF8
-'ok'""", 60)
-        r = self.start_app(folder, label="auditplots_start", wait=600)
-        self.add("auditplots: the app starts", r["seconds"] is not None, f"{r['seconds']:.0f} s" if r["seconds"] else r["text"][-300:])
-        self.edge()
-        from playwright.sync_api import sync_playwright
-        bad, tabs = [], []
-        with sync_playwright() as p:
-            browser = p.chromium.connect_over_cdp(CDP)
-            page = browser.contexts[0].new_page()
-            try:
-                page.set_viewport_size({"width": 1500, "height": 1000})
-                page.goto(GUEST_APP)
-                page.wait_for_selector("#data_analysis_recipe_id", timeout=180_000)
-                page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=180_000)
-                page.locator("#data_analysis_recipe_id").select_option(stem)
-                page.locator("#example_data_continue").or_(page.get_by_text("Continue this session")).first.wait_for(timeout=240_000)
-                if page.locator("#example_data_continue").count():
-                    page.locator("#example_data_continue").click()
-                else:
-                    page.get_by_text("Continue this session").first.click()
-                page.locator(walk.GROUP).first.wait_for(timeout=240_000)
-                idle = lambda t=120_000: page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=t)
-                time.sleep(5)
-                idle()
-                tabs = page.evaluate("""() => Array.from(document.querySelectorAll("a.nav-link[data-value^='subtab_']")).map(t => {
-                    const pane = t.closest('.tab-pane'); return {sub: t.getAttribute('data-value'), group: pane ? pane.getAttribute('data-value') : null, label: t.textContent.trim()}; })""")
-                self.out.mkdir(parents=True, exist_ok=True)
-                for t in tabs:
-                    try:
-                        if t["group"]:
-                            page.locator(f"a.nav-link[data-value='{t['group']}']").first.click()
-                            idle(60_000)
-                        page.locator(f"a.nav-link[data-value='{t['sub']}']").first.click()
-                        idle(120_000)
-                        page.wait_for_function("() => Array.from(document.querySelectorAll('.tab-pane.active .shiny-plot-output img, .tab-pane.active img')).some(e => e.complete && e.naturalWidth > 0 && e.offsetParent !== null)", timeout=60_000)
-                        if page.locator(".shiny-output-error").count():
-                            bad.append(f"{t['sub']}: {page.locator('.shiny-output-error').first.inner_text()[:80]}")
-                        if "plasmid_by_country" in t["sub"]:
-                            time.sleep(3)
-                            page.screenshot(path=str(self.out / "auditplots_plasmid_by_country.png"))
-                    except Exception as error:                   # noqa: BLE001
-                        bad.append(f"{t['sub']}: {str(error)[:70]}")
-            finally:
-                page.close()
-        self.info("auditplots: plot tabs", ", ".join(t["sub"] for t in tabs))
-        self.add(f"auditplots: every plot tab of the audit recipe draws a picture ({len(tabs)} plots)", len(tabs) >= 10 and not bad, "; ".join(bad[:8]) or f"{len(tabs)} plots")
-        self.add("auditplots: plasmid_by_country is one of its plots", any("plasmid_by_country" in t["sub"] for t in tabs), "")
-        self.stop_app()
-        self.box.run("auditplots_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r5bak3' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
-
     def scenario_dltime(self) -> None:
         """R4: the time of every download of the uv way on Windows, with the real download code (curl.exe first, D-1119)."""
         folder = self.app(APP_FOLDER)
@@ -1095,7 +998,7 @@ foreach ($d in 'tinytex','_tinytex_download') {{ if (Test-Path $d) {{ Remove-Ite
         self.stop_app()
 
 
-SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt", "namebudget", "namebudget5", "auditrecipe", "auditplots", "dltime"]
+SCENARIOS = ["identity", "unpack", "start", "walk", "restart", "word", "folders", "update", "offline", "quiet", "longpath", "documents", "uv", "uvinterrupt", "namebudget", "namebudget5", "dltime"]
 
 
 def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:

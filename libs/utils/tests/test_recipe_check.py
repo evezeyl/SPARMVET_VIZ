@@ -200,7 +200,8 @@ CASES = [
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "pl.col('v').shuffle(seed=1)"}}), "run"),
     ("ST07", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": "v", "na": "keep"}), "run"),
     ("ST08", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "mine", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "run"),
-    ("ST08", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "build"),
+    ("AU05", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}), "build"),
+    ("AU05", "E", lambda r: r["info"].update(audit_of="the_original"), "run"),
     ("ST09", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "keep", "__metadata__": {}}), "run"),
     ("ST10", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "maybe"}), "run"),
     ("J01", "E", lambda r: r["joins"]["AB"].update(output_fields={}), "run"),
@@ -339,7 +340,7 @@ def test_build_profile_accepts_placeholders_that_run_refuses():
     assert check(raw, "build").problems == []
 
 
-AUDIT_CODES = ("ST08", "ST03")
+AUDIT_CODES = ("ST08", "ST03", "AU05")
 AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "comment": "why"}
 
 
@@ -352,16 +353,17 @@ def with_audit_step(raw, *steps):
     return raw
 
 
-def test_an_audit_id_is_accepted_only_in_an_audit_recipe_and_every_other_id_is_refused():
-    """D-1280: an audit step is a plain step with an audit id in the steps of its tier. The audit profile, or a recipe that names its original in `info.audit_of`, may hold
-    one; in any other recipe it is refused; an id that is not of the audit form is refused everywhere."""
+def test_an_audit_id_is_accepted_only_in_the_profile_audit_and_every_other_id_is_refused():
+    """D-1280, D-1290: an audit step is a plain step with an audit id in the steps of its tier. Only the profile `audit` (a session) may hold one; in `run` (the recipes folder), `build`
+    (BLUEPRINT) and `gallery` it is refused (AU05), also when the recipe names its original in `info.audit_of`; an id that is not of the audit form is refused everywhere (ST08)."""
     raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP))
     assert audit_codes(raw, "audit") == []
     for profile in ("run", "build", "gallery"):
-        assert audit_codes(raw, profile) == ["ST08"], profile
+        assert audit_codes(raw, profile) == ["AU05"], profile
     named = mutated(lambda r: (with_audit_step(r, AUDIT_STEP), r["info"].update(audit_of="the_original")))
+    assert audit_codes(named, "audit") == []
     for profile in ("run", "build"):
-        assert audit_codes(named, profile) == [], profile
+        assert audit_codes(named, profile) == ["AU05", "AU05"], profile   # both places are named: the key and the step
     ill_formed = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "audit_zz"}))
     other = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"}))
     for profile in ("run", "build", "audit"):
