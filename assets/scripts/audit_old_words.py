@@ -27,12 +27,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 # Retired words. Each regex is matched case-insensitively against path and content.
-# "recipe" is counted as a whole and reviewed by meaning in the mapping table; only the
-# bare word is retired, the full name data_analysis_recipe is the new term and is not counted.
+# The bare word "recipe" is NOT retired: it is the accepted short form of "data analysis
+# recipe" (D-1331). "project" and "profile" are counted and reviewed by meaning (ALLOWED_PHRASES).
 WORDS = {
     "persona": r"persona(?!l)",
     "manifest": r"manifest",
-    "recipe": r"(?<!data_analysis_)(?<!data analysis )(?<!data-analysis-)(?<!DataAnalysis)recipe",
     "profile": r"profile",
     "project": r"(?<![a-z])projects?(?![a-z])|project_(?:id|info|dir|keys)\b",
     "app features template": r"ui/templates|(?:developer|qa|pipeline-[a-z-]+|standalone|project-independent|demo-vetinst|web-demo|<app[ _]features(?:_id)?>|\*)_template\.yaml|(?:developer|qa|pipeline-[a-z-]+|project-independent|demo-vetinst|web-demo)_template",

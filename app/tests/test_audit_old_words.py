@@ -23,17 +23,15 @@ def test_counts_word_in_path_and_content(tmp_path, monkeypatch):
     assert [h[3] for h in hits if h[1] == "content"] == [1]
 
 
-def test_new_term_is_not_counted_as_old_recipe(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "a.txt").write_text("data_analysis_recipe is new\na recipe is old\n")
-    counts, _, _ = audit.scan(["a.txt"], _rx("recipe"), False)
-    assert counts[("recipe", "content", "a.txt")] == 1
+def test_bare_word_recipe_is_not_a_retired_word():
+    # D-1331: "recipe" is the accepted short form of "data analysis recipe".
+    assert "recipe" not in audit.WORDS
 
 
 def test_nothing_found_in_a_clean_file(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "clean.txt").write_text("deployment and app features only\n")
-    counts, hits, _ = audit.scan(["clean.txt"], _rx("persona", "manifest", "recipe", "profile"), False)
+    counts, hits, _ = audit.scan(["clean.txt"], _rx("persona", "manifest", "profile"), False)
     assert not counts and not hits
 
 
