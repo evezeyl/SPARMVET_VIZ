@@ -58,9 +58,11 @@ def test_a_partial_theme_alone_leaves_the_default_of_plotnine_in_force_and_is_re
     assert ("theme_custom", {"legend_position": "bottom"}, "the plot entry") in components(record)
 
 
-def test_the_theme_of_an_audit_override_is_recorded_from_the_audit():
+def test_a_theme_in_an_audit_override_is_not_applied_and_not_recorded():
+    """D-1304: only the recipe decides the theme; the old override key is ignored."""
     record = applied_theme(draw(override={"theme": "theme_classic"}))
-    assert ("theme_classic", {}, "the audit override") in components(record)
+    assert [c for c in components(record) if c[0].startswith("theme")] == []
+    assert record["plotnine_default"]["applies"] is True
 
 
 def test_the_values_are_plain_so_that_they_can_be_written_to_yaml():

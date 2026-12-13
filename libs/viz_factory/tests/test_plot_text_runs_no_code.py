@@ -225,7 +225,7 @@ def test_the_plot_defaults_and_the_overrides_do_not_run_code(marker):
         except Exception:
             pass
     recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y"}, "layers": [POINT]}}, "plot_defaults": {}}
-    for override in ({"fill_palette": code}, {"color": code}, {"theme": code}, {"shape": code}):
+    for override in ({"random_state": code}, {"fill_palette": code}, {"theme": code}):    # the old colour keys are not read any more (D-1304)
         try:
             VizFactory().render(DF, recipe, "p", aesthetic_override=override).draw(show=False)
         except Exception:

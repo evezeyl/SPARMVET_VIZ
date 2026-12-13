@@ -602,7 +602,6 @@ def _build_methods_section(
     audit_steps: list,
     ds_to_plots: dict,
     tiers_exported: list,
-    t3_aesthetic_overrides: dict | None = None,
     plot_seeds: dict | None = None,
 ) -> list[str]:
     """Return QMD lines for the auto-generated Methods section.
@@ -621,7 +620,6 @@ def _build_methods_section(
         "filter_row": "Rows were filtered",
         "exclusion_row": "Rows were explicitly excluded",
         "drop_column": "Column was permanently removed",
-        "aesthetic_override": "Plot aesthetics were adjusted",
         "random_seed": "The arrangement of the random points was fixed",
     }
 
@@ -664,8 +662,6 @@ def _build_methods_section(
         elif nt == "drop_column":
             col = _qp(params.get("column", "?"))
             sentence = f"Column **{col}** was permanently removed from the exported data{where}."
-        elif nt == "aesthetic_override":
-            sentence = f"Plot aesthetics were adjusted for plot *{plot_label}*."
         elif nt == "random_seed":
             sentence = (f"The arrangement of the random points of plot *{plot_label}* was fixed with the seed "
                         f"**{_qp(params.get('seed'))}**.")
@@ -675,20 +671,6 @@ def _build_methods_section(
         if reason:
             sentence += f" *Reason: {_qp(reason)}*"
         prose_items.append(sentence)
-
-    # Aesthetic overrides prose (from t3_plot_overrides — stored separately per §12c)
-    for p_id, overrides in (t3_aesthetic_overrides or {}).items():
-        plot_label = _qp(next(
-            (plot_report_name(s, p_id) for pid, s in all_plots if pid == p_id),
-            p_id,
-        ))
-        if overrides:
-            keys = [k for k in ("fill", "colour", "alpha", "shape", "size", "theme") if k in overrides]
-            if keys:
-                detail = _qp(", ".join(keys))
-                prose_items.append(
-                    f"Plot visual properties ({detail}) were overridden for plot *{plot_label}*."
-                )
 
     if not prose_items:
         return []
@@ -1227,14 +1209,14 @@ def define_export_server(input, output, session, *,
         )
 
         # ── Collect the audit data: every audit step at every tier is one node written at a place (`T1:<table>`, `T2:<table>`, `T3:<plot>`) ──────────
-        # t3_plot_overrides: resolved aesthetic state per plot (separate from the audit steps: it is a plot's own style and seed pin, not a step on data)
+        # t3_plot_overrides: the seed pin of each plot (Reshuffle), kept apart from the audit steps; no other key is read (D-1304)
         _t3_aesthetic_overrides: dict[str, dict] = {}
         if home_state is not None and bootloader.is_enabled("t3_sandbox_enabled"):
             _overrides_all = home_state.get().get("t3_plot_overrides", {}) or {}
             for _pid, _ in all_plots:
                 _subtab = f"subtab_{_pid}"
-                if _subtab in _overrides_all and _overrides_all[_subtab]:
-                    _t3_aesthetic_overrides[_pid] = _overrides_all[_subtab]
+                if (_overrides_all.get(_subtab) or {}).get("random_state") is not None:
+                    _t3_aesthetic_overrides[_pid] = {"random_state": _overrides_all[_subtab]["random_state"]}
 
         # The audit steps (demo steps 4 and 7): one step is one record, always applied to every plot built from its place (its own tier 3 or a table above it).
         _place_nodes_all: list[dict] = []
@@ -1520,8 +1502,7 @@ def define_export_server(input, output, session, *,
 
                         # lf is the table of the audit copy when an audit step reaches the plot: the same table as HOME's table and plot
 
-                        # VIZFAC-T3-EXPORT-1: pass L5 aesthetic_override so
-                        # exported plots reflect analyst T3 overrides.
+                        # the seed pin of the plot (Reshuffle) is the only per-plot override the render reads
                         _plot_override = _t3_aesthetic_overrides.get(p_id)
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
                                                  **render_seed_args(_plot_seeds[p_id], _plot_override))
@@ -1719,7 +1700,7 @@ def define_export_server(input, output, session, *,
 
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
-                if _plot_seed_steps or _t3_aesthetic_overrides or _place_records or _set_aside_records:
+                if _plot_seed_steps or _place_records or _set_aside_records:
                     try:
                         import yaml as _yaml
                         t3_steps_data = {
@@ -1748,15 +1729,6 @@ def define_export_server(input, output, session, *,
                         # S7 (D-0715): the steps written and set aside after a metadata update: listed apart, never applied to a table, a plot or this export
                         if _set_aside_records:
                             t3_steps_data["steps_set_aside"] = steps_by_place_yaml(_set_aside_records)
-                        # Aesthetic overrides are stored separately from audit step (§12c)
-                        # the seed is listed as a step above, not a second time here
-                        _overrides_listed = {
-                            _pid: {k: v for k, v in _ov.items() if k != "random_state"}
-                            for _pid, _ov in _t3_aesthetic_overrides.items()
-                        }
-                        _overrides_listed = {_pid: _ov for _pid, _ov in _overrides_listed.items() if _ov}
-                        if _overrides_listed:
-                            t3_steps_data["t3_aesthetic_overrides"] = _overrides_listed
                         zf.writestr(
                             f"{bundle_dir}/audit_steps.yaml",
                             _yaml.safe_dump(t3_steps_data, sort_keys=False, allow_unicode=True),
@@ -2236,7 +2208,6 @@ def define_export_server(input, output, session, *,
                 plot_seeds=_plot_seed_steps,
                 ds_to_plots=ds_to_plots,
                 tiers_exported=tiers_exported,
-                t3_aesthetic_overrides=_t3_aesthetic_overrides,
             )
             qmd_lines += _methods_lines
 

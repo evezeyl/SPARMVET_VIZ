@@ -252,9 +252,10 @@ def legacy_session_problem(raw: dict, where: str) -> str | None:
 # any more; the tombstone expires with Phase 40) and a step that lacks what it needs to run. One rule for the audit list, a stored session
 # file, an imported session zip and the audit record of an imported bundle; `active` does not matter (nothing creates an inactive step today).
 # `random_seed` is the seed pin the export adds to its audit record; it is known, and it is not a data step.
-KNOWN_AUDIT_STEP_TYPES = ("filter_row", "exclusion_row", "drop_column", "aesthetic_override", "random_seed")
+KNOWN_AUDIT_STEP_TYPES = ("filter_row", "exclusion_row", "drop_column", "random_seed")
 REMOVED_AUDIT_STEP_TYPES = {
     "developer_raw_yaml": "it held a raw fragment of a recipe, and no screen created it any more",
+    "aesthetic_override": "it changed the colours or the theme of a plot, which only the recipe decides now",
 }
 _STEP_NEEDS = {"filter_row": ("column", "op", "value"), "exclusion_row": ("column", "op", "value"), "drop_column": ("column",)}
 _NEEDS_WORDS = {"column": "the column", "op": "the operator", "value": "the value"}
@@ -293,7 +294,7 @@ def refused_audit_step_problem(steps: list, where: str, type_key: str = "node_ty
     """
     number = 0
     for step in steps or []:
-        if isinstance(step, dict) and step.get(type_key) in ("aesthetic_override", "random_seed"):
+        if isinstance(step, dict) and step.get(type_key) == "random_seed":
             continue
         number += 1
         defect = audit_step_defect(step, type_key, flat, place_required)

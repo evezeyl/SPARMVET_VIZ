@@ -181,16 +181,15 @@ class VizFactory:
         Supports both Polars LazyFrame and DataFrame.
 
         Uses the five-tier plot config cascade (VIZFAC-PLOT-CASCADE-1):
-        L5 (T3 aesthetic_override) > L4 (spec) > L3 (optimisation) >
+        L5 (the seed pin) > L4 (spec) > L3 (optimisation) >
         L2 (plot_defaults) > L1 (built-ins). Delegation to resolve_plot_config()
         is the single merge point — _standardize_config and the old axis-label method
         are no longer called from this path (VIZFAC-RENDER-WIRE-1); the axis text is
         set by compute_optimisation_layer (plot_config_resolver.py).
 
         aesthetic_override : dict | None
-            T3 L5 overrides for this specific plot (fill_color, fill_palette,
-            colour, alpha, shape, size, theme). Supplied by home_theater from
-            home_state['t3_plot_overrides'][plot_id]. VIZFAC-T3-OVERRIDE-1.
+            The seed pin of this plot (`random_state`, the Reshuffle). Supplied by home_theater from
+            home_state['t3_plot_overrides'][plot_id]. No other key is read: the recipe decides the colours (D-1304).
         """
         _refuse_plot_engine_not_built(data_analysis_recipe, plot_id)
 
@@ -268,14 +267,14 @@ class VizFactory:
         # 2. Single materialisation point — after all Polars filters (ADR-010).
         df_pandas = df.collect().to_pandas()
 
-        # 3. Resolve five-tier cascade (L1 built-ins through L5 T3 override).
+        # 3. Resolve five-tier cascade (L1 built-ins through L5 seed pin).
         try:
             resolved = resolve_plot_config(raw_spec, plot_defaults, df_pandas,
                                            aesthetic_override=aesthetic_override)
         except VisualizationError as exc:
             raise plot_failure(plot_id, exc.message, exc.tip) from exc
 
-        # 4. Emit structured warnings for unrecognised plot_defaults keys and L5 mutex (ADR-079).
+        # 4. Emit structured warnings for unrecognised plot_defaults keys (ADR-079).
         for key in resolved["_unknown_plot_defaults_keys"]:
             pe = PipelineError(
                 component="VizFactory",
@@ -294,18 +293,6 @@ class VizFactory:
                 reference="rules_data_analysis_recipe_structure.md §10",
             )
             warn(pe, plot_scoped=False)
-        if resolved["_l5_mutex_warn"]:
-            pe = PipelineError(
-                component="VizFactory",
-                problem="T3 aesthetic_override supplied both 'fill_color' and 'fill_palette' (mutex). fill_palette takes precedence.",
-                location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix="Use either 'fill_color' (hex) OR 'fill_palette' (palette name) — not both. See ui_implementation_contract.md §12g.9.",
-                who="analyst",
-                category="t3_apply",
-                surface="audit_panel",
-                severity="warning",
-            )
-            warn(pe)
 
         # 5. Validate aesthetics — all mapped columns must exist in the dataset.
         mapping_spec = resolved["mapping"]

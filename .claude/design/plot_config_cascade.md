@@ -73,7 +73,7 @@ One plot has one resolved configuration. It is the result of five tiers merged b
 
 | Tier | Source | Who writes it |
 |---|---|---|
-| L5 | the pin of the plot's seed and, in the code, `aesthetic_override` (3.4) | the analyst in Audit mode (the pin only) |
+| L5 | the pin of the plot's seed (3.4) | the analyst in Audit mode (the pin only) |
 | L4 | the plot entry | the recipe author |
 | L3 | the optimisation layer: computed from data and entry, visual only (6.1) | nobody: emitted by the factory |
 | L2 | the recipe's `plot_defaults` block | the recipe author |
@@ -106,18 +106,7 @@ A plot entry is read into one canonical model (`normalise_plot_spec`, `plot_conf
 
 ### 3.4 What remains of L5
 
-D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style panel and its colour, shape and fill pop-up). What stays: tier L5 of the cascade, and the dict `t3_plot_overrides` {plot sub-tab id: overrides} in the session, which holds the pin of a plot's seed (the Reshuffle): one entry per plot, no cross-plot propagation. The meaning of the keys the resolver still reads:
-
-| L5 key | Effect | Evidence |
-|---|---|---|
-| `random_state` | the pin of the seed of the random layers of that plot (4.2) | `apply_pin_to_layers` `plot_config_resolver.py:249`; `app/modules/plot_seeds.py:34` |
-| `fill_palette` | becomes the plot's `palette` | resolver, tested |
-| `fill_color` | a `scale_fill_manual` layer with one colour | resolver, tested |
-| `fill_color` and `fill_palette` together | `fill_palette` wins and a warning is emitted (`_l5_mutex_warn`, `viz_factory.py`) | tested |
-| `theme` | replaces the L4 and L2 theme | resolver, tested |
-| `color`, `alpha`, `size`, `shape` | stored as `_l5_geom_overrides`; nothing reads them | see "Built differs" 2 |
-
-Nothing in HOME writes any L5 key except the seed pin since D-0665. Aesthetic changes in the audit are a deferred later extension (D-0120, D-0145, D-0665(a)); how the unused keys are left in the code is agent housekeeping ("Planned and agent-only" below).
+D-0665 removed the AUTHORING of `aesthetic_override` in HOME (the Plot Style panel and its colour, shape and fill pop-up); D-1304 (Eve, 2026-12-13) removed the code that still applied the old keys: no session file holds them (the app is not in production), so nothing converts them. What stays: tier L5 of the cascade holds one thing, the pin of a plot's seed (the Reshuffle), in the dict `t3_plot_overrides` {plot sub-tab id: {`random_state`}} of the session: one entry per plot, no cross-plot propagation. The resolver reads only `random_state` (`apply_pin_to_layers`; `app/modules/plot_seeds.py`); any other key of the dict is ignored, and only the recipe decides colours, palette, theme and geom settings. Aesthetic changes in the audit may be offered one day (D-0120, D-0145, D-0665(a), D-1304); not now. The export collects and records only the seed pin.
 
 ## 4. Seeds and reproducibility
 
@@ -270,7 +259,7 @@ Nothing is open on this page (2026-12-12). The five points that stood here were 
 | # | Point | Settled by |
 |---|---|---|
 | 2 | `plot_defaults.random_state`: the one seed of the whole recipe | D-1275 (recorded 2026-12-12 from her turn of 2026-11-15; refines D-0056): a random layer that has no seed of its own uses the one seed of the whole recipe; the seed is written in the recipe (0 when none) and used in the export. The key `plot_defaults.random_state` holds it; **the key NAME is an agent's choice, PROVISIONAL**. The per-step seed field asked in the same turn stays open (D-0341, parked). The PROVISIONAL marks of the code and of `recipe_format_spec.md` 7.8 may name D-1275 (task DOC-FIXES-2026-12-12 point g) |
-| 3 | L5 keys `color`, `alpha`, `size`, `shape` stored and never applied | Settled in direction: aesthetic changes in the audit are a deferred later extension and the panel is gone (D-0120, D-0145, D-0665(a)); no new line. What is left is housekeeping of the dead path, agent-only: the store-and-ignore at `plot_config_resolver.py:742-743` goes against D-0050 (no silent failure), so either refuse such a key with a plain message until the feature is built, or remove the path and keep the seed pin only. Record fixes: `tasks.md` UX-PLOTSTYLE-1 (its "later decide" is answered: deferred) and the contradiction of `tasks.md:120` against `:787` |
+| 3 | L5 keys `color`, `alpha`, `size`, `shape` stored and never applied | Done (D-1304, 2026-12-13): the path was removed; the resolver reads the seed pin only, the other keys of the override are ignored; aesthetic changes in the audit stay a deferred later extension (D-0120, D-0145, D-0665(a)) |
 | 4 | Predicate pushdown | Settled in policy: filters belong to tier 3, the plot equals its table, nothing silent (DEC17 in D-0034, D-0343, D-0327, D-0050). The library path of `viz_factory.py:238-266` is code residue, agent-only: a raw `KeyError` for an unknown operator breaks D-0050 whatever happens to the path, so the plain error is owed; whether to keep the path is architecture (ADR-024) and may ride with point 3's clean-up. `rules_viz_factory.md` section 4 and `libs/viz_factory/README.md` still describe it as live (Built differs 3 and 6) |
 
 ### Planned
@@ -292,7 +281,6 @@ Parked (not a question now): other plot engines (R, maps, interactive plots) are
 | # | Where | Text says | Code or other source says | Evidence |
 |---|---|---|---|---|
 | 1 | Names | `plotnine_`, `modif_`, `step_` prefixes; both spellings; the 30 objects (D-0091, D-0210, D-0212, D-0213) | No component name has a prefix; 15 spellings and 35 objects (the 30 + `geom_map` + 4 labellers, `tasks.md:593`) are not registered | run of the registry 2026-12-12; `test_registry_audit_vs_plotnine.py` |
-| 2 | L5 | `color`, `alpha`, `size`, `shape` apply to the first geom (old design section 6) | Stored as `_l5_geom_overrides`; nothing in `viz_factory.py` reads it | `plot_config_resolver.py:742-743`; grep over libs, app, assets finds only the resolver and its tests (`test_plot_config_resolver.py:640-650`) |
 | 3 | Pushdown | "an unknown operator is ignored" (`libs/viz_factory/README.md`) | An unknown operator raises a raw `KeyError` | `filter_values.py:411-412` (run) |
 | 4 | Integrity suite | Run by the library as the 1:1:1 check (older rule text) | 194 old yaml recipes and 24 tsv files (218 files); the suite cannot pass | `libs/viz_factory/tests/test_data`; README "library integrity status" |
 | 5 | `plot_defaults` unknown key | Refused by the checker (PD01) | The factory only warns | `plot_config_resolver.py:611-629`; `viz_factory.py` step 4 |

@@ -56,7 +56,7 @@ The resolver is the single merge point for all configuration tiers. It implement
 
 | Tier | Source | Who controls |
 |---|---|---|
-| **L5** | T3 `aesthetic_override` for the active plot | Analyst (T3 sandbox) |
+| **L5** | The seed pin of the active plot (Reshuffle; D-1304: no colour, theme or geom key is read) | Analyst (Audit mode) |
 | **L4** | The plot entry in `analysis_groups` (its content keys) | Data analysis recipe author |
 | **L3** | Optimisation layer (axis text, panel spacing — visual only) | VizFactory |
 | **L2** | Data analysis recipe `plot_defaults:` block | Data analysis recipe author |

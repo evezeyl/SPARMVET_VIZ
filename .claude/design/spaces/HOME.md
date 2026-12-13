@@ -703,8 +703,8 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
       "t3_ghost_file": None,             # str: path to the ghost file this session was restored from (None if new)
       "t3_ghost_saved_at": None,         # ISO str: timestamp of last ghost write
 
-      # T3 plot aesthetic overrides (separate from wrangling steps)
-      "t3_plot_overrides": {},           # {plot_subtab_id: {fill, colour, alpha, shape}}
+      # T3 plot overrides: the seed pin of a plot (separate from wrangling steps)
+      "t3_plot_overrides": {},           # {plot_subtab_id: {random_state}}: the Reshuffle seed pin only (D-0665, D-1304)
 
       # Assembly provenance
       "data_analysis_recipe_sha256": None,           # str: SHA256 of the active data analysis recipe at assembly time

@@ -4,8 +4,7 @@
 # consumes: libs/viz_factory/src/viz_factory/viz_factory.py (VizFactory.render), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings, show_draw_errors)
 # @end_deps
 
-Three warnings: an unknown `plot_defaults` key (ignored), the `fill_color` / `fill_palette` mutex of a T3 override (the palette
-wins), and a palette that cannot be applied (the plot draws without it). The plot still draws in each case.
+Two warnings: an unknown `plot_defaults` key (ignored) and a palette that cannot be applied (the plot draws without it). The plot still draws in each case.
 """
 import matplotlib
 import polars as pl
@@ -45,11 +44,10 @@ def test_the_unknown_key_warning_is_the_same_for_every_plot_of_the_recipe():
     assert (first.problem, first.location) == (second.problem, second.location), "the alerts panel shows it once"
 
 
-def test_the_fill_colour_and_fill_palette_mutex_is_a_warning():
+def test_the_old_fill_colour_and_fill_palette_override_keys_give_no_warning_and_no_effect():
+    """D-1304: the keys are not read, so the mutex warning of the earlier code is gone too."""
     plot = VizFactory().render(DF, recipe(), "p", aesthetic_override={"fill_color": "#ff0000", "fill_palette": "Blues"})
-    found = plot_warnings(plot)
-    assert len(found) == 1 and "fill_color" in found[0].problem and "fill_palette" in found[0].problem
-    assert found[0].problem.startswith("Plot 'p': ")
+    assert plot_warnings(plot) == []
     draw_checked(plot)
 
 
