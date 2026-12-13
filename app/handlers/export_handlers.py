@@ -95,8 +95,9 @@ EXCEL_UTF8_LINES = (
 
 
 def exported_tiers(*, has_t2: bool, has_t3: bool) -> list:
-    """The tiers whose tables are in the bundle, for the README and the report (HOME-WALK F): T1 always, T2 when a dataset of the plots has tier-2 steps
-    (the same condition that writes its T2 file), T3 when a plot has audited or tier-3 steps (the same condition that writes its T3 file)."""
+    """The tiers listed in the README "Tiers" line and the report (HOME-WALK F): T1 always, T2 when a dataset of the plots has tier-2 steps (the same condition that writes
+    its T2 file), T3 when a step (tier-3 steps of the recipe or audit steps) changes the table of a plot. It is NOT the list of files: every plot has a `T3_data_<plot>.tsv`
+    (D-1269), also when no step reaches it; the README line says so."""
     return ["T1"] + (["T2"] if has_t2 else []) + (["T3"] if has_t3 else [])
 
 
@@ -2563,7 +2564,7 @@ def define_export_server(input, output, session, *,
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
                 (f"Plot warnings    : {sum(len(v) for v in _plot_warning_rows.values())} (listed under 'Plot warnings' below)"
                  if _plot_warning_rows else "Plot warnings    : none"),
-                f"Tiers            : {', '.join(prov['tiers_exported'])}",
+                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T3 is listed only when a step changes the table of a plot; every plot has a T3 file)",
                 "",
                 "Software",
                 "-" * 40,

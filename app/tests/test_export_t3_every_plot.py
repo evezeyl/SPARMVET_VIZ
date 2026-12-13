@@ -147,3 +147,44 @@ def test_the_readme_says_how_to_open_a_table_in_excel_as_utf8_and_the_tables_car
     for name, data in members.items():
         if name.endswith(".tsv"):
             assert not data.startswith(b"\xef\xbb\xbf"), name
+
+
+def _audit_bundle(root, monkeypatch, nodes):
+    from app.tests.audit_export_harness import audit_kwargs
+    world = ThreePlots(root)
+    view = world.orch.compute_data_analysis_recipe_keys("tiny")
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **audit_kwargs(world, nodes, in_audit=True)))
+    archive = zipfile.ZipFile(io.BytesIO(yielded[0]))
+    assert "EXPORT_NOT_CREATED.txt" not in archive.namelist(), archive.namelist()
+    return {n.split("/", 1)[-1]: archive.read(n) for n in archive.namelist()}, world, view
+
+
+def test_in_audit_mode_a_plot_beside_the_audited_place_holds_the_original_table_and_the_plot_downstream_the_audited_one(tmp_path, monkeypatch):
+    """The step is written at T1 of T: p and r (read C, built from T) are downstream; q (reads E, built from V) is beside it."""
+    from app.modules.session_manager import make_audit_step
+    node = make_audit_step("filter_row", {"column": "group", "op": "eq", "value": "A", "dtype": "Categorical", "na": "remove"}, reason="keep group A", place="T1:T", started_from="subtab_p")
+    members, world, view = _audit_bundle(tmp_path, monkeypatch, [node])
+    downstream = _tsv(members, "C/T3_data_p.tsv")
+    assert set(downstream["group"]) == {"A"} and downstream.height < _tsv(members, "C/T1_data.tsv").height, "the plot downstream holds the audited table"
+    assert members["E/T3_data_q.tsv"] == members["E/T2_data.tsv"], "the plot beside the place holds the original table it reads"
+    assert _tsv(members, "E/T3_data_q.tsv")["sample_id"].to_list() == _home_table(world, view, "q")["sample_id"].cast(pl.String).to_list()
+    readme = members["README.txt"].decode().splitlines()
+    assert "after the audit steps" in next(l for l in readme if "C/T3_data_p.tsv:" in l)
+    beside = next(l for l in readme if "E/T3_data_q.tsv:" in l)
+    assert "after the audit steps" not in beside and "no audit step reaches this plot" in beside
+
+
+def test_the_export_has_no_access_to_exploration_filters_so_no_t3_file_can_hold_one(tmp_path, monkeypatch):
+    """D-0327, D-0005: exploration filters (`applied_filters`) are never exported. The export takes no such input and its T3 files do not depend on the screen:
+    the same bundle files come out for two different screens. The browser test `test_export_download.py` (a filter applied in HOME, then an export from each view)
+    covers the real HOME wiring."""
+    import inspect
+    from app.handlers import export_handlers
+    assert "applied_filters" not in inspect.signature(export_handlers.define_export_server).parameters
+    first, _, _ = _bundle(tmp_path / "a", monkeypatch)
+    second_world = ThreePlots(tmp_path / "b")
+    view = second_world.orch.compute_data_analysis_recipe_keys("tiny")
+    yielded = _run(_download_function(second_world, view, [], monkeypatch, flags=FLAGS, screen_view=lambda: "Audit mode, data view T1"))
+    second = {n.split("/", 1)[-1]: zipfile.ZipFile(io.BytesIO(yielded[0])).read(n) for n in zipfile.ZipFile(io.BytesIO(yielded[0])).namelist()}
+    for name in ("C/T3_data_p.tsv", "C/T3_data_r.tsv", "E/T3_data_q.tsv"):
+        assert first[name] == second[name], name

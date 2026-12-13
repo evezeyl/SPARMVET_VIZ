@@ -305,7 +305,7 @@ def test_every_place_shows_the_rows_of_the_file_the_export_wrote_for_it(tmp_path
         shown = viewed(AUDIT, "T3", None, "p", [node.id], graph, lineage)
         frame, facts = table_for(shown, readers)
         if node.kind == "T3":
-            written = "C/T3_data_p.tsv" if "C/T3_data_p.tsv" in members else "C/T1_data.tsv"     # T3 equals T1 when no step reaches the plot (it has no tier-2 or tier-3 steps of the recipe)
+            written = "C/T3_data_p.tsv"     # D-1269: every plot has its T3 file; with no step reaching the plot it holds the table the plot reads
         else:
             audited_name = f"{node.name}/T1_data_audited.tsv"
             written = audited_name if audited_name in members else f"{node.name}/T1_data.tsv"
@@ -313,7 +313,8 @@ def test_every_place_shows_the_rows_of_the_file_the_export_wrote_for_it(tmp_path
         if node.kind != "T3":
             assert (facts.state == "audited") == written.endswith("_audited.tsv"), (label, node.id)
         else:
-            assert (facts.state == "audited") == ("C/T3_data_p.tsv" in members), (label, node.id)
+            sentence = next(l for l in members["README.txt"].decode().splitlines() if "T3_data_p.tsv:" in l)      # the README says which table the file is
+            assert (facts.state == "audited") == ("after the audit steps" in sentence), (label, node.id, sentence)
         audited_seen += facts.state == "audited"
     if nodes:
         assert audited_seen >= 1, "an audit step that changes no place proves nothing"
