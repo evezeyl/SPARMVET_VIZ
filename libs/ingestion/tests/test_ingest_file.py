@@ -164,7 +164,10 @@ def test_utf8_with_norwegian_letters_reads_fine(tmp_path):
 def test_utf8_with_a_bom_reads_fine(tmp_path):
     f = tmp_path / "bom.tsv"
     f.write_bytes(b"\xef\xbb\xbf" + ENC_TEXT.encode("utf-8"))
-    assert ingest_file(f, "S", ENC_SCHEMA).collect().height == 1
+    frame = ingest_file(f, "S", ENC_SCHEMA).collect()
+    assert frame.height == 1
+    assert frame.columns == ["sample_id", "country"]        # the mark is not part of the first column name (the user guide says a BOM file works)
+    assert frame["country"].to_list() == ["Norgeæøå"]
 
 
 def test_utf8_with_a_missing_column_keeps_the_column_message(tmp_path):

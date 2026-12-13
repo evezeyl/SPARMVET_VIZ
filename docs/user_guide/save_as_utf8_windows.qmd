@@ -2,46 +2,49 @@
 title: "Saving a File as UTF-8 on Windows"
 ---
 
-SPARMVET reads tab-separated text files only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved by an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
+SPARMVET reads tab-separated text files (`.tsv`) only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
 
-The app also refuses UTF-16 ("Unicode text") and UTF-32. Those are not UTF-8 either.
+The app also refuses UTF-16 and UTF-32. Those are not UTF-8 either. It does not read comma-separated (`.csv`) files: a `.csv` file is refused with a request to convert it to a tab-separated file.
 
 ## What the file must be
 
-- Plain text, one row per line, fields separated by **tab** characters (not commas, not semicolons).
+- Plain text, one row per line, fields separated by **tab** characters (not commas, not semicolons), file name ending in `.tsv`.
 - The first line is the header line.
-- Encoding **UTF-8**.
+- Encoding **UTF-8**. Plain UTF-8 is the advice. UTF-8 *with* a byte-order mark (BOM) also works: the app accepts it and the first column name is not changed by it.
 
 ## Excel
 
-Excel does not offer tab-separated UTF-8 directly. Its choices do the following:
+Excel for Windows offers a UTF-8 type, but only with commas: **CSV UTF-8 (Comma delimited) (\*.csv)** (since Microsoft 365 Monthly Channel version 1610, November 2016; see [the release notes](https://learn.microsoft.com/en-us/officeupdates/monthly-channel-2016)). The list of formats has no UTF-8 type with tabs ([formats Excel supports](https://support.microsoft.com/en-us/office/file-formats-that-are-supported-in-excel-0943ff2c-6014-4e8d-aaea-b83d51d46247)). Because the app does not read `.csv`, the two ways are:
 
-- **Text (Tab delimited)**: tab-separated, but saved in Windows-1252. The app refuses it when a file has accented letters.
-- **Unicode Text**: UTF-16. The app refuses it.
-- **CSV UTF-8 (Comma delimited)**: UTF-8, but commas, not tabs. The app does not read it as tab-separated.
+**Way 1, through LibreOffice Calc (every letter kept).** In Excel choose **File, Save As**, the type **CSV UTF-8 (Comma delimited)**. Then open that file in LibreOffice Calc and save it as tab-separated UTF-8 (section "LibreOffice Calc" below). This route never leaves UTF-8, so nothing is lost.
 
-So the way is two steps:
+**Way 2, through Notepad (not a Microsoft method).** Microsoft does not describe this route; it is only a common habit.
 
-1. In Excel choose **File, Save As**, and the type **Text (Tab delimited)**. Click **Yes** to the warning about keeping only the active sheet.
+1. In Excel choose **File, Save As**, and the type **Text (Tab delimited)**. Click **Yes** to the warning about keeping only the active sheet ([Excel saves only the active sheet](https://support.microsoft.com/en-us/office/file-formats-that-are-supported-in-excel-0943ff2c-6014-4e8d-aaea-b83d51d46247)).
 2. Open that file in Notepad and save it as UTF-8 (next section).
+
+Warning for way 2: this first step saves in the older Windows character set of your computer, not in Unicode. A character outside that set may already be lost, shown as `?`, before Notepad sees the file; saving as UTF-8 afterwards cannot bring it back. Letters such as æ, ø and å are normally safe on a Western computer; other scripts are not. If in doubt use way 1.
+
+The Excel type **Unicode Text** is also not accepted: the app reads it as UTF-16 and refuses it.
 
 ## Notepad
 
 1. Open the file in Notepad.
-2. Choose **File, Save As** (or press Ctrl+Shift+S).
-3. At the bottom of the dialog, next to **Encoding**, choose **UTF-8**.
+2. Choose **File, Save As**.
+3. At the bottom of the dialog, next to **Encoding**, choose **UTF-8**. Do not choose "UTF-8 with BOM": it works in the app, but other programs can trip over the mark ([Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/2152989/windows-10-notepad-encoding-options)).
 4. Keep the same name and folder, and click **Save**. Confirm the replacement.
 
-On recent versions of Windows the default may already be UTF-8. Check the field every time: it is the only thing that matters here.
+Since Windows 10 version 1903, a **new** file in Notepad is UTF-8 (without BOM) by default ([Windows Insider announcement](https://blogs.windows.com/windows-insider/2018/12/10/announcing-windows-10-insider-preview-build-18298/)). A file that already exists, for example one saved by Excel as ANSI, keeps its old encoding when you save it. So check the **Encoding** field every time.
 
 ## LibreOffice Calc
 
 1. Open the file, or the table, in Calc.
 2. Choose **File, Save As**. Under **File type** choose **Text CSV (.csv)**. Tick **Edit filter settings** and click **Save**.
-3. In the **Export Text File** dialog, set **Field delimiter** to the tab character, and set **Character set** to **Unicode (UTF-8)**.
+3. In the **Export of text files** dialog, set **Character set** to **Unicode (UTF-8)**, and set **Field delimiter** to a tab: choose the tab entry in the list of delimiters, or enter a tab character in the field. Check the dialog on your screen before you click OK.
 4. Click **OK**.
+5. Rename the file so that it ends in `.tsv` (Calc names it `.csv`).
 
-The LibreOffice help page for these settings is the CSV filter parameters page of the LibreOffice help (https://help.libreoffice.org/latest/en-GB/text/shared/guide/csv_params.html). That link was found by a search and has not been opened by the author of this page.
+Help pages of LibreOffice: [saving as CSV](https://help.libreoffice.org/latest/en-US/text/scalc/guide/csv_files.html), [the Export of text files dialog](https://help.libreoffice.org/latest/en-GB/text/shared/00/00000207.html) and [the filter options](https://help.libreoffice.org/latest/en-GB/text/shared/guide/csv_params.html).
 
 ## After saving
 

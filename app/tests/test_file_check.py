@@ -232,3 +232,14 @@ def test_only_the_metadata_table_is_judged_for_a_repeated_id(tmp_path):
     assert not refused.ok and "appear more than once" in refused.error and file_check.SEPARATOR in refused.error
     twin = check_file(repeated, "meta.tsv", {"A": schemas["A"], "metadata_schema": schemas["metadata_schema"]})
     assert not twin.ok and "appear more than once" in twin.error, "the metadata is judged also when it is a table that shares the file"
+
+
+def test_a_utf8_file_with_a_byte_order_mark_is_accepted_and_its_first_column_is_clean(tmp_path):
+    """The user guide `save_as_utf8_windows.qmd` says UTF-8 with a BOM also works: pin it."""
+    f = tmp_path / "bom.tsv"
+    f.write_bytes(b"\xef\xbb\xbf" + "sample_id\tcountry\nS1\tNorgeæøå\n".encode("utf-8"))
+    schema = {"null_values": [], "strip": True, "source": {"type": "local_tsv"},
+              "input_fields": {"sample_id": {"type": "String"}, "country": {"type": "String"}}}
+    assert check_file(f, "bom.tsv", {"S": schema}) == FileCheck("tsv", "")
+    wrong = {**schema, "input_fields": {"\ufeffsample_id": {"type": "String"}, "country": {"type": "String"}}}
+    assert not check_file(f, "bom.tsv", {"S": wrong}).ok        # a column name that carries the mark does not match
