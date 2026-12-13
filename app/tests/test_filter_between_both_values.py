@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/modules/t3_audit_engine.py (between_ends, dialog_value, BetweenIncomplete, EmptyBox, BETWEEN_INCOMPLETE_LINE), app/handlers/filter_and_audit_handlers.py (_filter_add_row, filter_add_reason_ui), app/tests/test_shiny_plot_errors.py (staged_app), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#8
+# doc: .claude/design/spaces/HOME.md section 6
 # @end_deps
 
 Before: the two boxes of "between" started at the column's smallest and largest value, so "+ Add" with no typing added a row with

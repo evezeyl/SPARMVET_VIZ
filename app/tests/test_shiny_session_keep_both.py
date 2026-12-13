@@ -10,7 +10,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # provides: test:shiny_session_keep_both
 # consumes: app/handlers/session_handlers.py, app/modules/session_manager.py, app/tests/test_shiny_session_restore.py
 # consumed_by: CI
-# doc: .claude/rules/ui_implementation_contract.md#12d
+# doc: .claude/design/session_register.md
 # @end_deps
 """
 import os

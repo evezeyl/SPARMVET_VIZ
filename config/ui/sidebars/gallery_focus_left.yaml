@@ -8,4 +8,4 @@ panels:
 # gallery_viewer.build_sidebar_ui() directly, so this file now actually describes what
 # renders (it didn't before: the old data_analysis_recipe_info/gallery_search entries
 # were validated at startup but never read -- see the superseded note in
-# ui_implementation_contract.md §11d).
+# .claude/design/app_features_scoping_guide.md sections 2 to 4).

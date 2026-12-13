@@ -5,7 +5,7 @@
 #           app/handlers/filter_and_audit_handlers.py (_active_frame), app/handlers/example_data_handlers.py (the question)
 # @end_deps
 
-What the design expects (stated before the run, D-0561; ui_implementation_contract.md section 12d, section 14):
+What the design expects (stated before the run, D-0561; .claude/design/session_register.md, ui_implementation_contract.md section 14):
 - the view's session is deleted: HOME has no data (the question of the example data is asked again, nothing is built, D-1006); everything that belongs to the data of the view says
   nothing: the red warning of the ids and the one line of the Export panel (their log belongs to the deleted session), the recipe line and the cards of the Pipeline Audit panel (no
   recipe and no collection are open: no "None" and no "Untitled_Collection"); and the app logs no error for it (a table whose data file is not there waits for it, D-0764: it is

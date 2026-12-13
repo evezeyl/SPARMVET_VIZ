@@ -3,7 +3,7 @@
 provides: constant:RETURN_OUTPUTS, function:covers, function:script_tags
 consumes: none
 consumed_by: app/src/ui.py, app/tests/test_home_return_state.py
-doc: .claude/rules/ui_implementation_contract.md#13, .claude/rules/ui_implementation_contract.md#14
+doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules, .claude/rules/ui_implementation_contract.md#14
 @end_deps
 
 The outputs of HOME that mount a control and draw it from a choice the app reads isolated (ui_implementation_contract.md section 14, R4): the data choice, the tabs, the Compare switch, the

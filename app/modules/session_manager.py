@@ -1,7 +1,7 @@
 """app/modules/session_manager.py
 Session identity, ghost save/restore, and session lifecycle management.
 
-Spec: ui_implementation_contract.md §12d, §13
+Spec: .claude/design/session_register.md, and the HOME return rule in .claude/design/spaces/HOME.md section 21
 Two-Category Law (ADR-045): Pure Python — no Shiny imports. Safe to use from
 tests, CLI scripts, and server code.
 
@@ -25,7 +25,7 @@ from __future__ import annotations
 # consumes: app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (canonical_hash — REPRO-RESTORE-HASH-1; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
-# doc: .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/architecture_decisions.md#ADR-097
+# doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
 import hashlib

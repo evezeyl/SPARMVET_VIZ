@@ -1,4 +1,4 @@
-"""The export holds the Result plus the audited steps whatever the mode and the data choice on screen (slice B; ui_implementation_contract 7.2).
+"""The export holds the Result plus the audited steps whatever the mode and the data choice on screen (slice B; .claude/design/export_specification.md).
 
 The two things the mode decides are the AUDITED TABLE FILES (owner, 2026-11-24): an export made in Audit mode writes, beside the original, the audited table of every table
 an audit step changes (here the only step is written at the tier 3 of a plot, which changes no table, so there is no such file in any mode; `test_export_audited_tables.py` holds the

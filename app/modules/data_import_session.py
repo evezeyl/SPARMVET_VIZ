@@ -19,7 +19,7 @@ from __future__ import annotations
 # provides: function:import_impact, function:hashes_of_uploads, class:ImportImpact, function:dialog_title, function:dialog_lines, constant:CONFIRM_LABEL, constant:CONFIRM_LABEL_REOPEN, constant:CANCEL_LABEL
 # consumes: app/modules/session_data.py (sha256_of), app/modules/session_register.py (main_data_hash_of, main_tables, find_registers, file_words, METADATA_ID)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_session.py
-# doc: .claude/design/session_register.md#4, .claude/rules/ui_implementation_contract.md#9, D-0720, D-0723
+# doc: .claude/design/session_register.md#4, .claude/design/spaces/HOME.md section 16, D-0720, D-0723
 # @end_deps
 
 from dataclasses import dataclass, field

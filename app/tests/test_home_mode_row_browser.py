@@ -5,7 +5,7 @@ Run (qa app features: every flag on, ghost save off; the two other app kinds sta
 
 # @deps
 # consumes: app/handlers/home_theater.py (the mode row in dynamic_tabs, output mode_caption_ui, output compare_switch_ui, output plot_cmp_label_{p_id}), config/ui/theme.css (section 30), app/tests/gate_stage.py
-# doc: .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 What a person sees:

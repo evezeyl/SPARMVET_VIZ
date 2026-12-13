@@ -2255,7 +2255,7 @@ def define_server(input, output, session, *,
             ui.notification_show(
                 "Key arity mismatch — equal number of keys required.", type="error")
             return
-        # Audit gate (ui_implementation_contract §3): justification is mandatory.
+        # Audit gate (the audit gatekeeper, .claude/rules/ui_implementation_contract.md): justification is mandatory.
         if not comment:
             ui.notification_show(
                 "Justification is required before applying a join.", type="error")

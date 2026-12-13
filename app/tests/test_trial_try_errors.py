@@ -1,4 +1,4 @@
-"""What Try tells the user when it cannot run (ui_implementation_contract.md section 2, notes on Try and the step bar; every message PROVISIONAL).
+"""What Try tells the user when it cannot run (.claude/design/spaces/HOME.md sections 2 to 14, notes on Try and the step bar; every message PROVISIONAL).
 
 The harness is the one of `test_trial_panel_dependencies.py` (the real `define_trial_server` on the real reactive graph, the lineage and the engine stand-ins). Each case checks the
 plain sentence, its severity, that no trial exists afterwards (nothing was tried) and that nothing was written.

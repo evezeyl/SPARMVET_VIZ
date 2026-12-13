@@ -67,7 +67,7 @@ def test_the_removed_type_is_never_ignored_even_as_the_only_step():
 def test_an_inactive_removed_step_is_not_run_and_is_refused_where_a_file_is_read():
     """One rule for the files (round 3, point 2): a switched-off step of a removed type is refused when a session file, a session zip or a bundle holds it (below).
     The list the audit runs holds the ACTIVE steps only (`place_nodes`), so an inactive step is never applied or ignored in one place and refused in another by accident:
-    it is not a step of the audit. Nothing creates an inactive step today (contract 12c, F-07)."""
+    it is not a step of the audit. Nothing creates an inactive step today (.claude/design/spaces/HOME.md sections 8, 11, 13, F-07)."""
     assert place_nodes([{**removed_node(), "active": False}, filter_node()]) == [filter_node()]
 
 

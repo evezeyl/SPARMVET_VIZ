@@ -13,7 +13,7 @@ kept in the log file itself, so a new session on the same data finds it; that a 
 # provides: function:content_fingerprint, function:pointer, constant:POINTER_TEST_LAB, constant:POINTER_SOURCE, function:warning_lines, function:difference_lines, function:ids_differ, function:has_warning, function:read_status, function:mark_read, function:export_sentences, function:quiet_line, function:log_place_text, constant:READ_IN_APP, class:ReadStatus
 # consumes: app/modules/id_check_run.py (IdCheckRun), libs/utils/src/utils/id_completion.py (added_line_words, lookalike_lines), libs/utils/src/utils/id_log.py (read_log, record_read, log_path)
 # consumed_by: app/handlers/id_warning_handlers.py, app/handlers/export_handlers.py, app/tests/test_id_warning.py
-# doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/rules/ui_implementation_contract.md#7.2
+# doc: .claude/knowledge/decision_ledger.md (D-0582, D-0585, D-0613), .claude/design/export_specification.md
 # @end_deps
 """
 from dataclasses import dataclass

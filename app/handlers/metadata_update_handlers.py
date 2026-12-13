@@ -15,7 +15,7 @@ Two-Category Law (ADR-045): Shiny wiring only; the rule is `app/modules/metadata
 # provides: function:define_metadata_update_server
 # consumes: app/modules/metadata_update.py (needs_reapply, reapply, trial_try_step, result_lines, event_steps), app/modules/audit_trial.py (PlaceTrial, new_token, clean_trials), app/modules/audit_view.py (PlaceAudit), app/modules/session_manager.py (note_steps_reapplied, read_register), libs/utils/src/utils/id_completion.py (METADATA_ID)
 # consumed_by: app/handlers/home_theater.py
-# doc: .claude/design/session_register.md (S7), .claude/rules/ui_implementation_contract.md#9, .claude/rules/ui_implementation_contract.md#12d
+# doc: .claude/design/session_register.md (S7), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 # @end_deps
 """
 from __future__ import annotations

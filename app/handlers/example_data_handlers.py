@@ -4,7 +4,7 @@
 provides: function:define_server, output:example_data_notice_ui, input:example_data_answer
 consumes: app/modules/example_data_use.py (take_example_data, example_session, follow_example_session, notice_lines, taken_words, QUESTION), app/modules/orchestrator.py (example_offer, example_data_of, decline_example, forget_declined), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py
-doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (9o), .claude/rules/ui_implementation_contract.md (sections 9 and 12d)
+doc: .claude/design/session_workspace.md (W4), .claude/design/session_register.md (9o), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 @end_deps
 
 While the view must ask (`DataOrchestrator.example_offer`: the template has an example-data file, the view holds no file of it yet, the user did not answer "Replace it"), the

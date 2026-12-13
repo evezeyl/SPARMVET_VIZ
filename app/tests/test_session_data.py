@@ -483,7 +483,7 @@ def test_an_upload_in_one_recipe_never_labels_a_table_of_another_recipe(tmp_path
     assert mine["main_data"]["files"]["amr"]["source"] == "uploaded" and mine["main_data"]["files"]["amr"]["stored"] is True
 
 
-# -- the export says which data the figures came from (traceability; rules_verification_testing section 9, contract 7.2 rule 5) ----
+# -- the export says which data the figures came from (traceability; rules_verification_testing section 9, export_specification.md, old rule 5) ----
 
 def test_the_export_names_the_uploaded_file_its_date_and_hash_and_that_it_was_read_from_the_sessions_copy(tmp_path, monkeypatch):
     """A table read from an upload is named in README.txt, report.qmd and effective_run.yaml by the name it was uploaded under, the day the app kept it and its

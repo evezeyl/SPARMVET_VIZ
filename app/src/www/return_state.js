@@ -1,4 +1,4 @@
-// return_state.js - HOME comes back as it was after a visit to another user space (HOME-RETURN-STATE, Eve 2026-12-02; ui_implementation_contract.md section 13)
+// return_state.js - HOME comes back as it was after a visit to another user space (HOME-RETURN-STATE, Eve 2026-12-02; ui_implementation_contract.md, Session and panel state rules)
 //
 // Vanilla JS, no external dependencies, ADR-071 compliant (no CDN). First-party script, not a vendored asset.
 //

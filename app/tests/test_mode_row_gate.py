@@ -4,7 +4,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_mode_row_gate.py -
 
 # @deps
 # consumes: app/handlers/home_theater.py (`_home_gate`, effect `_sync_mode_row_shown`, outputs `home_mode_row_ui`, `home_mode_title_ui`, `dynamic_tabs`), app/tests/home_harness.py
-# doc: .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 The row is an output of its own above `dynamic_tabs`, so it cannot be drawn by the theater's own early returns; it follows the same gate (`_home_gate`) through a value written by an

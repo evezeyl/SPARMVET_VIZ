@@ -2,7 +2,7 @@
 # provides: constant:SESSION_FIELDS, function:swap
 # consumes: none
 # consumed_by: app/handlers/home_theater.py, app/tests/test_steps_aside.py
-# doc: .claude/rules/ui_implementation_contract.md#12d
+# doc: .claude/design/session_register.md
 # @end_deps
 """Setting aside the audit state of a session the view leaves, and giving it back on return.
 

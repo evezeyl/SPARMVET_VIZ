@@ -53,7 +53,7 @@ Consumed by: app/tests/test_audit_place_view.py (slice 3 wires it into app/handl
 # provides: function:step_place_refusal, const:NOT_A_STEP_PLACE, function:viewed, function:table_for, function:view_identity, function:condition_fits, class:Viewed, class:TableFacts, class:Readers, class:NothingToShow, constant:SOURCE
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/lineage_data.py (Lineage), app/modules/t3_audit_engine.py (view_key, viewed_table)
 # consumed_by: app/tests/test_audit_place_view.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0311, D-0457, D-0505, D-0506, D-0622, D-0630, D-0632)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0311, D-0457, D-0505, D-0506, D-0622, D-0630, D-0632)
 # @end_deps
 """
 from __future__ import annotations

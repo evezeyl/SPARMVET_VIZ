@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/step_bar_handlers.py, app/handlers/trial_handlers.py (_try_drop), app/modules/step_bar.py (try_state), app/handlers/home_theater.py (the column chooser at the item shown)
-# doc: .claude/knowledge/decision_ledger.md (D-0878, D-0358, D-0861), .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/knowledge/decision_ledger.md (D-0878, D-0358, D-0861), .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode):

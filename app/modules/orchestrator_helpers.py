@@ -57,7 +57,7 @@ def blueprint_is_open(input_obj, read=safe_input) -> bool:
     return read(input_obj, "sidebar_nav", frame_widths.HOME) == frame_widths.BLUEPRINT
 
 
-# Default home module state — see ui_implementation_contract.md §13.
+# Default home module state — see .claude/design/spaces/HOME.md, section "Code names and carried statements from the rules files (D-1260)".
 # server.py initialises: home_state = reactive.Value(dict(DEFAULT_HOME_STATE))
 DEFAULT_HOME_STATE: dict = {
     # Navigation

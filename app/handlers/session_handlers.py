@@ -256,7 +256,7 @@ def define_session_server(input, output, session, *,
                 ui.p("No saved sessions.", class_="text-muted small"),
             )
 
-        # Group sessions by their template, `data_analysis_recipe_id` (contract 12d). W2: two sessions of one template may hold different copies of it (each its own, D-0954), so the
+        # Group sessions by their template, `data_analysis_recipe_id` (.claude/design/session_register.md). W2: two sessions of one template may hold different copies of it (each its own, D-0954), so the
         # hash of the copy does not name the group; before W2 the group was the first 12 characters of the recipe hash, which put two templates whose sessions had no hash together.
         groups: dict[str, list] = {}
         for s in sessions:

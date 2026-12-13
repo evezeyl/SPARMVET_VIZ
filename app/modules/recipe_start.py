@@ -3,7 +3,7 @@
 provides: function:initial_recipe (which recipe HOME opens at start, D-0741), function:recipe_choice (the id the selector reports, "" = none chosen), const:NO_RECIPE_PROMPT, const:NO_RECIPE_LINE
 consumes: nothing (pure, no Shiny, no I/O)
 consumed_by: app/src/bootloader.py, app/handlers/home_theater.py, app/handlers/opening_handlers.py, app/handlers/id_warning_handlers.py, app/handlers/data_import_handlers.py, app/handlers/export_handlers.py, app/src/server.py
-doc: .claude/rules/ui_implementation_contract.md#2
+doc: .claude/design/spaces/HOME.md sections 2 to 14
 @end_deps
 
 Which data analysis recipe HOME opens at start (D2 of HOME-DEMO-UPLOAD; ledger D-0741, D-0745; the words are PROVISIONAL).

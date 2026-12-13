@@ -1,4 +1,4 @@
-"""The failure branches of the effect that applies the audit steps again after a metadata update (S7; ui_implementation_contract.md section 9).
+"""The failure branches of the effect that applies the audit steps again after a metadata update (S7; .claude/design/spaces/HOME.md section 16).
 
 The effect is run headless: `reactive.Effect` is replaced by a collector (as `test_recipe_gate_handlers.py` does), the engine of Try is a fake that answers per step,
 the user's notices are collected. What is checked is what the user is TOLD and what the state keeps (a step set aside is marked, never applied, never silently dropped).

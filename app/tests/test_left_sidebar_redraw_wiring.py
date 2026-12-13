@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/tests/home_harness.py (Home, ViewWorld), app/handlers/home_theater.py (sidebar_tools_ui, _sync_active_space), app/modules/sidebar_open_panels.py
-# doc: .claude/rules/ui_implementation_contract.md#11e
+# doc: .claude/design/app_features_scoping_guide.md sections 2 to 4
 # @end_deps
 
 Runs the real `home_theater.define_server` headless. The accordion input is a stand-in the test sets. The pure rule has its own tests

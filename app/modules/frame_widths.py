@@ -3,7 +3,7 @@
 provides: function:css_width, function:data_attributes, function:right_panel_open, constant:LEFT, constant:RIGHT, constant:MAIN_MIN_SHARE, constant:HOME, constant:BLUEPRINT
 consumes: none
 consumed_by: app/src/ui.py, app/handlers/home_theater.py, app/modules/orchestrator_helpers.py, app/tests/test_frame_widths.py, app/tests/test_panel_widths_browser.py
-doc: .claude/rules/rules_css_style_spec.md#12, .claude/rules/ui_implementation_contract.md#2
+doc: .claude/rules/rules_css_style_spec.md#12, .claude/design/spaces/HOME.md sections 2 to 14
 @end_deps
 
 The widths of the two side panels of the app frame, in ONE place (D-0386). Pure logic, no Shiny.

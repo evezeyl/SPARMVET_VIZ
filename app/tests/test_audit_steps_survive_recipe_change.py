@@ -5,7 +5,7 @@ Run (qa app features):
 
 # @deps
 # consumes: app/handlers/home_theater.py (the audit steps in the state of HOME, the recipe selector), app/handlers/trial_handlers.py (Try and Add to audit pipeline), app/handlers/audit_stack.py (the cards), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#12g, .claude/knowledge/decision_ledger.md (D-0317, D-0302)
+# doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/decision_ledger.md (D-0317, D-0302)
 # @end_deps
 
 WHAT IT TESTS. An audit step is written at a place BY NAME (`T1:MLST`, `audit_places.py`), not with the recipe it was written for. The state of HOME that holds the applied steps was reasoned (never run)

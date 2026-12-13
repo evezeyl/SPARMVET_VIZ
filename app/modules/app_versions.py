@@ -2,7 +2,7 @@
 # provides: function:current_versions, function:app_version, function:git_commit, function:versions_problem, function:versions_words, constant:COMPARED, constant:UNKNOWN
 # consumes: pyproject.toml (the app version), stdlib (tomllib, importlib.metadata, subprocess)
 # consumed_by: app/modules/session_register.py, app/modules/session_manager.py, app/modules/audit_log_use.py, app/modules/bundle_importer.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py
-# doc: .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md#12d, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
+# doc: .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0956, D-0961, D-0962, D-0963)
 # @end_deps
 """The ONE place that says which software a session or an export was made with (SESSION-WORKSPACE-BUILD, slice W1; D-0961).
 

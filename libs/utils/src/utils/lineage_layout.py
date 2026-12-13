@@ -29,7 +29,7 @@ Consumed by: app/handlers/lineage_handlers.py (the panel), app/tests/test_lineag
 # provides: function:layout, function:view_data, function:around_ids, function:built_from_sentence, function:node_detail, function:line_text, function:tier_class, function:column_headings, function:graph_labels, constant:DX, constant:DY, constant:MARGIN, constant:TOP
 # consumes: libs/utils/src/utils/display_names.py (tagged_name, kind_tag, short_tag), libs/utils/src/utils/lineage_data.py (Lineage, LineageNode)
 # consumed_by: app/handlers/lineage_handlers.py, app/tests/test_lineage_layout.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0629, D-0634)
 # @end_deps
 """
 from __future__ import annotations

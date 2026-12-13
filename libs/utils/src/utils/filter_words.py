@@ -9,7 +9,7 @@ PROVISIONAL (the owner's own example of 2026-11-26, one line to change): "rows w
 # provides: function:value_text, function:no_value_words
 # consumes: libs/utils/src/utils/na_choice.py
 # consumed_by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/lineage_handlers.py, app/modules/t3_audit_engine.py
-# doc: .claude/rules/ui_implementation_contract.md#8
+# doc: .claude/design/spaces/HOME.md section 6
 # @end_deps
 """
 from __future__ import annotations

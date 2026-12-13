@@ -1,4 +1,4 @@
-"""The failure branches of the import of a session zip (S1, W4a; ui_implementation_contract.md section 12d, "Import session").
+"""The failure branches of the import of a session zip (S1, W4a; .claude/design/session_register.md, "Import session").
 
 Real zips made by a real manager (`test_session_import_safety._session_zip`). The rules: a damaged zip is refused WHOLE with the member named and nothing is written; a "replace" that
 fails half-way puts the stored session back as it was and leaves no temporary folder; a zip that carries folder entries is imported like any other.

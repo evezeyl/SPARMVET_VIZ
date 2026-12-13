@@ -4,7 +4,7 @@
 provides: function:define_server
 consumes: app/modules/pipeline_data.py (take_pipeline_data), app/modules/orchestrator.py (pipeline_data, session_files, pipeline_refusal), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger and recipe_run_version (reactive values of server.py) are handed in
 consumed_by: app/src/server.py
-doc: .claude/design/session_workspace.md (W6), .claude/design/session_register.md (9p), .claude/rules/ui_implementation_contract.md (sections 9 and 12d)
+doc: .claude/design/session_workspace.md (W6), .claude/design/session_register.md (9p), .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md
 @end_deps
 
 In a deployment that names a pipeline data file (`DataOrchestrator.pipeline_data`), when HOME shows a recipe and this view holds no file of it yet, the effect below copies the

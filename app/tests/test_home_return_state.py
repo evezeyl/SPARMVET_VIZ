@@ -4,7 +4,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_home_return_state.
 
 # @deps
 # consumes: app/modules/home_return.py, app/modules/orchestrator_helpers.py (accordion_values, accordion_open), app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/handlers/lineage_handlers.py, app/handlers/session_handlers.py, app/src/ui.py, app/src/www/return_state.js
-# doc: .claude/rules/ui_implementation_contract.md#13
+# doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 
 The browser test (`test_home_return_state_browser.py`) shows what the user sees. These tests guard the wiring that makes it work and that a browser test cannot see by itself: every output the page

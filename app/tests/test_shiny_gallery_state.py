@@ -1,6 +1,6 @@
 """The Gallery keeps its state when the user leaves for HOME and comes back (GALLERY-CHECK-1 finding 1).
 
-The panel independence rule (ui_implementation_contract.md section 13): switching spaces never resets another space's
+The panel independence rule (ui_implementation_contract.md, Session and panel state rules): switching spaces never resets another space's
 state. Eve, 2026-11-20: "maybe would be nice to keep what was selected if we need to navigate back and forth".
 Browser test (flag: SPARMVET_APP_FEATURES=qa). NOT covered: the open/closed state of the filter groups after a return.
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_shiny_gallery_state.py -q

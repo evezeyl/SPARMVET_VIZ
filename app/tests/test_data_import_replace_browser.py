@@ -1,6 +1,6 @@
 """The path "Replace it" -> upload -> assign -> Apply, in the browser (demo rehearsal of 2026-12-05, commit 233e8063). qa app features, one process.
 
-What the design expects (stated before the run, D-0561; `ui_implementation_contract.md` section 9, "The example data of a template", and step 5 and 8 of the flow):
+What the design expects (stated before the run, D-0561; `.claude/design/spaces/HOME.md section 16`, "The example data of a template", and step 5 and 8 of the flow):
 - (1) after "Replace it" and an upload of every table's file with each file assigned to its table, Apply opens the recipe: the group tabs appear, the progress line
   "Opening ..." is gone and no "Untitled_Collection" error is shown;
 - (2) the assign list of every uploaded file offers every table of the recipe: the data tables, the metadata (`metadata_schema`) and the look-up table of
