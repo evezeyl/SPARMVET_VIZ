@@ -25,6 +25,8 @@
 #   - which data is analysed is the user's (D-0434): the app does not decide it.
 deployment_type: filesystem
 default_app_features: "developer"
+# One person uses this deployment: the Claude helper may use the Claude login and the system keyring (D-1157; a missing line counts as many).
+users: one
 # no default_data_analysis_recipe
 
 # The recipes HOME offers (D-0872, PROVISIONAL key and list): the recipes made only for tests
