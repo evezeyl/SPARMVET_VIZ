@@ -12,7 +12,7 @@ from __future__ import annotations
 
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (bake_place_steps: the audit steps baked into the reproducibility recipe, place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
 # consumes: app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -33,7 +33,7 @@ from app.modules.temp_folder import temporary_folder
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, render_name
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
-from utils.table_keys import tier2_steps, tier3_steps
+from utils.table_keys import audit_steps_hash, tier2_steps, tier3_steps
 from app.shared.build import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
 from utils.error_notice import notice, what_failed
@@ -59,6 +59,7 @@ from app.modules.audit_add import coverage_sentences, decision_ids, decisions
 from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
 from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
 from app.modules.metadata_update import set_aside_nodes
+from app.modules.session_manager import normalise_audit_steps
 from app.modules.audit_places import steps_by_place_yaml, audit_recipe_of, audit_recipe_sentence, bake_place_steps, t3_file_sentence, place_step_records, place_words, plots_below, steps_changing_table, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
@@ -198,9 +199,8 @@ def build_export_provenance(
     plot_keys: dict | None = None,
     orchestrator=None,
     anchor_dir=None,
-    audit_steps: list | None = None,
-    plot_seeds: dict | None = None,
-    t3_aesthetic_overrides: dict | None = None,
+    audit_pipeline: list | None = None,
+    t3_plot_overrides: dict | None = None,
 ) -> dict:
     """Collect all export provenance fields for README, QMD, and image metadata.
 
@@ -219,7 +219,7 @@ def build_export_provenance(
     import subprocess as _sp
     import sys
 
-    from utils.table_keys import canonical_hash, engine_fingerprint
+    from utils.table_keys import engine_fingerprint
 
     # Git info (EXPORT-VERSION-1)
     # W1 (D-0961): the app version, polars, plotnine and the commit come from the ONE function that reads them (`app/modules/app_versions.py`); `unknown` when a value cannot be read
@@ -303,12 +303,8 @@ def build_export_provenance(
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
-    # FLOW-3 (D-0665; PROVISIONAL names): the audit steps are ONE flat list, each step with its place; the seed pins of the plots (the Reshuffle record) are listed apart under `plot_seeds`.
-    audit_steps_sha256 = canonical_hash({
-        "audit_pipeline": audit_steps or [],
-        "plot_seeds": plot_seeds or {},
-        "t3_plot_overrides": t3_aesthetic_overrides or {},
-    })
+    # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `t3_plot_overrides` as the session file stores them.
+    audit_steps_sha256 = audit_steps_hash(audit_pipeline, t3_plot_overrides)
 
     # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): a
     # containerized run is identified by the usual Docker/Podman/OCI markers; the
@@ -1209,15 +1205,6 @@ def define_export_server(input, output, session, *,
         )
 
         # ── Collect the audit data: every audit step at every tier is one node written at a place (`T1:<table>`, `T2:<table>`, `T3:<plot>`) ──────────
-        # t3_plot_overrides: the seed pin of each plot (Reshuffle), kept apart from the audit steps; no other key is read (D-1304)
-        _t3_aesthetic_overrides: dict[str, dict] = {}
-        if home_state is not None and bootloader.is_enabled("t3_sandbox_enabled"):
-            _overrides_all = home_state.get().get("t3_plot_overrides", {}) or {}
-            for _pid, _ in all_plots:
-                _subtab = f"subtab_{_pid}"
-                if (_overrides_all.get(_subtab) or {}).get("random_state") is not None:
-                    _t3_aesthetic_overrides[_pid] = {"random_state": _overrides_all[_subtab]["random_state"]}
-
         # The audit steps (demo steps 4 and 7): one step is one record, always applied to every plot built from its place (its own tier 3 or a table above it).
         _place_nodes_all: list[dict] = []
         _place_records: list[dict] = []
@@ -1393,9 +1380,8 @@ def define_export_server(input, output, session, *,
                 plot_keys=plot_keys,
                 orchestrator=orchestrator,
                 anchor_dir=anchor_dir,
-                audit_steps=_place_nodes_all,
-                plot_seeds=_plot_seed_steps,
-                t3_aesthetic_overrides=_t3_aesthetic_overrides,
+                audit_pipeline=normalise_audit_steps((_home_state_now or {}).get("audit_pipeline") or []),
+                t3_plot_overrides=(_home_state_now or {}).get("t3_plot_overrides") or {},
             )
             # The notices of the build are held and shown only when the bundle is handed over: an export that is refused
             # (the files changed) hands over a zip with the refusal only, and a text about a bundle nobody receives would mislead.

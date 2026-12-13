@@ -136,7 +136,7 @@ The bundle never replaces what the session zip carries: for that, see the sessio
 |---|---|
 | `data_analysis_recipe_sha256` | Hash of the recipe file set (the file and every file it includes). |
 | `data_batch_hash` and the per-source-file hash table (also in README and report, ADR-069 amendment 2026-05-09) | Hash of the raw source files, combined in sorted order; and each file's own hash. |
-| `audit_steps_sha256` | Hash of the audit steps (renamed from `t3_audit_steps_sha256` in FLOW-3; an older bundle has the old name and the steps leg of its import is not compared and says so). |
+| `audit_steps_sha256` | Hash of the audit steps: `audit_pipeline` plus the Reshuffle seed pins (`t3_plot_overrides`) as the session file stores them, one function `utils.table_keys.audit_steps_hash` for save, export and restore (D-1330) (renamed from `t3_audit_steps_sha256` in FLOW-3; an older bundle has the old name and the steps leg of its import is not compared and says so). |
 | `engine_fingerprint`, `git_commit`, `release_version`, `containerized`, `image_ref` | The software that produced the bundle. Since W1 the app version, the polars and plotnine versions and the exact git commit are recorded (D-0961). The release numbering is deferred (D-0824). |
 | `seeds_per_plot`, `seed_source_per_plot` (audit, recipe, default or mixed), `seeds_per_layer`, `seeds_added_to_recipe` | The seeds really used, where each comes from, and which were written into the reproducibility recipe. |
 | `engines` | The engine of each table tier and each plot, the library versions behind each engine, and the theme as applied per plot (D-0248). |

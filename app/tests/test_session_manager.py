@@ -23,7 +23,6 @@ from app.modules.session_manager import (
     SessionImportRefused,
     SessionManager,
     make_audit_step,
-    audit_steps_sha256,
 )
 from app.tests.register_seed import a_step, data_files, seed_session
 
@@ -404,19 +403,6 @@ def test_make_audit_step_defaults():
     assert "id" in node
     assert "created_at" in node
 
-
-
-def test_transformation_sha256_active_only():
-    audit_steps = [
-        make_audit_step("filter_row", {}, reason="kept"),
-        {**make_audit_step("exclusion_row", {}, reason="gone"), "active": False},
-    ]
-    h = audit_steps_sha256(audit_steps)
-    assert isinstance(h, str) and len(h) == 64
-
-    # Removing inactive node should not change the hash
-    audit_steps2 = [audit_steps[0]]
-    assert audit_steps_sha256(audit_steps) == audit_steps_sha256(audit_steps2)
 
 
 # ---------------------------------------------------------------------------
