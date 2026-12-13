@@ -400,6 +400,7 @@ def process_start(pid: int) -> str | None:
             return _windows_start(pid)
         if sys.platform.startswith("linux"):
             try:
+                # WHY replace is safe: only the numeric fields after the last ")" are used; the process name before it is the only text that can hold odd bytes
                 stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
                 return _base36(int(stat.rsplit(")", 1)[1].split()[19]))      # field 22 (starttime), counted after the "(name)" field
             except FileNotFoundError:

@@ -19,6 +19,7 @@ import yaml
 
 from utils.action_names import SELECT
 from utils.example_data import is_example_data_file
+from utils.recipe_edit import EditRefused
 from utils.recipe_migration import MigrationReport, _content_end
 
 # @deps
@@ -68,6 +69,14 @@ def _unwrap(node, key: str):
     return node
 
 
+def _read_utf8(path: Path) -> str:
+    """The text of a file, strictly UTF-8 (D-1283): a file in another encoding is refused, never read with replaced letters."""
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise EditRefused(f"the file {path.name} is not UTF-8 text ({error.reason} at byte {error.start}); convert it to UTF-8 in TEST_LAB, then run again. Nothing was written or deleted")
+
+
 class _Files:
     """The texts being edited, by path, so that two joins that share a fragment edit it once."""
 
@@ -78,7 +87,7 @@ class _Files:
 
     def text(self, path: Path) -> str:
         if path not in self.original:
-            self.original[path] = path.read_text(encoding="utf-8")
+            self.original[path] = _read_utf8(path)
         return self.original[path]
 
     def add(self, path: Path, edit: Edit) -> None:
@@ -194,7 +203,7 @@ def _still_included(fragment: Path, recipe: Path, files: _Files) -> bool:
             continue
         text = files.original.get(yaml_file)
         if text is None:
-            text = yaml_file.read_text(encoding="utf-8", errors="ignore")
+            text = _read_utf8(yaml_file)    # strict: a mangled include text could make the fragment look unused and delete it
         edits = files.edits.get(yaml_file, [])
         remaining = _apply(text, edits) if edits else text
         if f"!include {name}" in remaining or f"!include '{name}'" in remaining or f'!include "{name}"' in remaining:
