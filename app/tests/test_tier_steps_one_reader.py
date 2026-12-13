@@ -58,7 +58,7 @@ MUST_USE_THE_HELPER = {
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
-    "app/handlers/export_handlers.py": {"tier2_steps": 3, "tier3_steps": 2},
+    "app/handlers/export_handlers.py": {"tier2_steps": 4, "tier3_steps": 2},   # 4: the T2 file and the two stage keys, and `_reads_tier` (which table a plot with no step of its own reads, for the T3 file of every plot, D-1269)
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 4},
     "libs/utils/src/utils/recipe_tiers.py": {"step_list": 5},
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
