@@ -106,6 +106,19 @@ What changes for a user: with A, nothing visible; with B or C, sessions saved be
 Recommendation: A. The export-as-session design assumes it too.
 Your answer:
 
+### 219. The check of retired words fails on dev: is the bare word "recipe" retired?
+
+Source: `tmpAI/reports/old_words_scout.md`; the check is `assets/scripts/audit_old_words.py --check`; the rule that needs it before a merge is `.claude/rules/rules_toolchain.md:24`.
+Ledger checked: ADR-091 (`.claude/knowledge/architecture_decisions.md:4449`, `:4452`, `:4463`, `:4504-4513`), D-0069 (`.claude/knowledge/decision_ledger.md:98`). Later decisions (for example D-1311) and the app use the bare word "recipe" as the short form.
+Plain context: the check looks for old words that were retired from our names. On dev it fails with about 37,000 hits. 32,866 of them are the bare word "recipe". The rest: "profile" 965, "project" 772, "manifest" 884, "persona" 567, "connector" 32, "app features template" 24. The script counts the bare word "recipe" as retired (`audit_old_words.py:30-31`, pattern at `:35`). ADR-091 says the bare word is free once the Gallery bundle takes the full name (`:4449`), but it rejects "recipe" alone as the name of the concept (`:4463`). Some other words keep their meaning there: "project" for the repository, IRIDA project, pyproject; "profile" as in AMR profile (`:4504-4513`). No test runs the check on the repository (`app/tests/test_audit_old_words.py` tests the logic on small sample files only), and no CI runs it, so it drifted unseen.
+Options:
+- A (recommended): "recipe" alone is the accepted short form of "data analysis recipe". Take it off the list. Give "project" and "profile" the meanings that ADR-091 allows. Fix the real old words that remain ("persona", "manifest" and the others the check still finds). Make the check part of the test suite, so it cannot drift again. Pro: it matches how the app and the decisions write today, and the check becomes useful. Con: none for the science; the list of retired words becomes shorter.
+- B: "recipe" alone stays retired. About 33,000 places are rewritten to "data analysis recipe", in the decisions, the app's words and the tests. Pro: one long name everywhere. Con: a very large change; long words on the screen; it goes against the words of later decisions.
+- C: retire the check. Pro: no work. Con: old words such as "persona" and "manifest" may come back unseen. ADR-091 point 8 (`:4452`) asked to keep the check.
+Recommendation: A. The decisions written since November use the bare word as the short form, and a check that can never pass protects nothing.
+What changes for a user: with A, nothing visible in the app; the retired-word list and the check change, and the old words that remain are fixed.
+Your answer:
+
 ## Counts
 
-2026-12-13, after the answers: open questions 5 (196, asked 2026-12-12; 215, 216, 217 and 218, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 6 (196, asked 2026-12-12; 215, 216, 217, 218 and 219, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
