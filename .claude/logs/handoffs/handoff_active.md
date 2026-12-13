@@ -1,6 +1,14 @@
 # Handoff: active state (last update 2026-12-12)
 
-## OPEN STATE 2026-12-13 (parked for a session restart; read this first)
+## OPEN STATE 2026-12-13 (coordinator c610056c)
+
+- **combined-8 landed:** dev d3c942cb (merge of `task/combined-8`, pushed). It holds the branches browser-waits (be459f3f), user-string-pointers (68266158) and doc-pointers-2 (57651776). Headless 18701 passed. Whole browser list: all passed except two flakes under machine load 8-10; `test_cgmlst_walk_browser.py` passed on retry; `test_shiny_seed_places.py` failed twice under load, passed 5/5 when run alone (`tmpAI/reports/seed_places_classify.md`). Tasks ticked in `tasks.md`.
+- **combined-9 is being built** in `.claude/worktrees/combined-9` (branch `task/combined-9`) = dev + task/audit-step-order (3b01af95, D-1294) + task/t3-overrides-remove (92efa7ab, D-1304) + task/helper-off (9e718140, D-1300) + task/encoding-output (f7f881e6, D-1297). All four are reviewed READY. A builder is resolving merge conflicts with the combined-8 text. Next: a reviewer runs the full headless suite and the browser list; then the coordinator merges and pushes.
+- **Waiting on Eve:** (a) the lost-guarantee choice A/B/C of the export-as-session study (`.claude/design/studies/export_as_session_2026-12/DESIGN.md` section 6; recommendation C: a command-line rebuild script and the replay core in a library), then O1-O7 and C1-C14; (b) whether `testing/deployments/202612_demo_deployment.yaml` is for one user (`users: one`).
+- **Queue after combined-9:** AUDIT-COMMENT-FORM, NAMES-GROUP-ID-FREE-TEXT, PLOT-MISSING-VALUES-RECIPE-FIRST, AUDIT-IDS-ONLY-IN-SESSION, DOC-WINDOWS-UTF8-GUIDE. Then the studies, one Opus at a time: MULTI-USER-STUDY, RECIPE-FORM3-FROM-DESIGN, NAMES-STUDY.
+- **New tasks (tasks.md, "Added 2026-12-13"):** ES-0b ONE-STEPS-HASH, AUDIT-OLD-WORDS-DEV-FAILS, SEED-PLACES-WAIT-MARGIN.
+
+## OPEN STATE 2026-12-13 (parked for a session restart; superseded by the block above)
 
 **Dev:** c11b9131, pushed to origin (Eve's fork). Landed today: combined-6 (b33e2d6f: BP-S13, BP-S16 to S16c, TB2, NORDIC-NAMES-END-TO-END, AUDIT-ONE-FORM), combined-7 (e58ae075: UTF-8 reads, TEST-DATA-IN-PLACE-1, sort and Excel limits, IMPORT-LEGS-IN-SESSION-EVENT, doc fixes of 2026-12-12, EXPORT-T3-FILE-EVERY-PLOT), DOC-POINTERS-SWEEP-1 (e973ea73), records (16503f5a, f19b72d5, 908e7d20, c11b9131).
 
