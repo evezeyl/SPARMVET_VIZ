@@ -1,7 +1,7 @@
 """Reshuffle belongs to Audit mode (D-0341, D-0019, D-0327): in Exploration the button is not shown and no pin is applied.
 
 "The Reshuffle button of a plot with a random layer is offered only in Audit mode; in Exploration it is not shown, and the plot of Exploration is the
-recipe's plot." The pin is an audit step (`home_state["t3_plot_overrides"]`, passed to the render as `aesthetic_override`). Headless on the real HOME:
+recipe's plot." The pin is an audit step (`home_state["t3_plot_overrides"]`, passed to the render as `seed_pin`). Headless on the real HOME:
 
 - with a pin stored, the Exploration plot is drawn with NO override and equals the "Original" pane of Compare; the audited plot of Audit mode is
   drawn with the pin;
@@ -39,10 +39,10 @@ def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter"):
 def test_with_a_pin_stored_the_exploration_plot_is_drawn_without_it_and_the_audited_plot_with_it(tmp_path, monkeypatch):
     exploration = home(tmp_path / "e", monkeypatch, "exploration", pinned=True)
     exploration.plot("p_join")
-    assert exploration.drawn_kw["p_join"].get("aesthetic_override") is None, "Exploration draws the recipe's plot"
+    assert exploration.drawn_kw["p_join"].get("seed_pin") is None, "Exploration draws the recipe's plot"
     audit = home(tmp_path / "a", monkeypatch, "audit", pinned=True)
     audit.plot("p_join")
-    assert audit.drawn_kw["p_join"].get("aesthetic_override") == {"random_state": 7}, "the audited plot carries the pin"
+    assert audit.drawn_kw["p_join"].get("seed_pin") == {"random_state": 7}, "the audited plot carries the pin"
 
 
 def test_the_exploration_plot_equals_the_original_pane_of_compare_when_a_pin_exists(tmp_path, monkeypatch):
@@ -53,8 +53,8 @@ def test_the_exploration_plot_equals_the_original_pane_of_compare_when_a_pin_exi
         h.outputs["plot_group_p_join_cmp_base"]()
     assert h.drawn["p_join"].equals(exploration_rows)
     original_kw = dict(h.drawn_kw["p_join"])
-    assert {k: v for k, v in exploration_kw.items() if k != "aesthetic_override"} == {k: v for k, v in original_kw.items() if k != "aesthetic_override"}
-    assert exploration_kw.get("aesthetic_override") == original_kw.get("aesthetic_override") is None
+    assert {k: v for k, v in exploration_kw.items() if k != "seed_pin"} == {k: v for k, v in original_kw.items() if k != "seed_pin"}
+    assert exploration_kw.get("seed_pin") == original_kw.get("seed_pin") is None
 
 
 def test_the_button_is_not_shown_in_exploration_and_is_offered_in_audit_mode(tmp_path, monkeypatch):

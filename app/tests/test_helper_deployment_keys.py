@@ -1,4 +1,4 @@
-"""The deployment keys of BLUEPRINT's Claude helper: `users`, `backends`, `key` and their rules at start (slice BP-S16c; D-1146, D-1152, D-1157).
+"""The deployment keys of BLUEPRINT's Claude helper: `users`, `backends`, `key` and their rules at start (slice BP-S16c; D-1146, D-1152, D-1157, D-1300: the command line on a deployment that does not say `users: one` switches the helper off and says why, it no longer stops the start).
 
 Each rule is shown to fail: the validator is run on small files the test writes, and on the real shipped files.
 """
@@ -10,7 +10,7 @@ import yaml
 from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, KeyringNotOffered, deployment_helper, key_holder, make_adapter,
                                          HelperPreferences)
 from app.modules.app_features_validator import AppFeaturesValidator
-from app.shared.helper_deployment import allowed_backends, backends_problem, effective_users, key_problem, users_problem
+from app.shared.helper_deployment import allowed_backends, backends_problem, effective_users, helper_off_reason, key_problem, users_problem
 
 REPO = Path(__file__).resolve().parents[2]
 V = AppFeaturesValidator()
@@ -63,21 +63,74 @@ def test_key_values(value, ok):
 
 # --- the rules at start ------------------------------------------------------------------------------------------------------------------------
 
-def test_many_with_the_command_line_is_refused_at_start_with_a_plain_message():
+def test_many_with_the_command_line_does_not_refuse_the_start_and_says_why_in_the_start_text(capsys):
     errors = _errors({"users": "many"}, backends=[BACKEND_CLI])
-    assert len(errors) == 1
-    text = errors[0].problem + errors[0].fix
-    assert "claude_cli" in text and "users: one" in text and errors[0].who == "operator"
+    assert errors == []                                                                       # D-1300: no longer fatal
+    out = capsys.readouterr().out
+    assert "The Claude helper is off" in out and "users: one" in out and "claude_api" in out
 
 
-def test_a_missing_users_line_counts_as_many_and_is_refused_with_the_command_line():
-    errors = _errors({}, backends=[BACKEND_API, BACKEND_CLI])
-    assert len(errors) == 1 and "missing" in errors[0].location
+def test_a_missing_users_line_counts_as_many_the_helper_is_off_and_the_start_text_says_the_line_is_missing(capsys):
+    assert _errors({}, backends=[BACKEND_API, BACKEND_CLI]) == []
+    out = capsys.readouterr().out
+    assert "The Claude helper is off" in out and "missing" in out
 
 
-def test_the_older_key_backend_is_judged_the_same_way():
-    assert len(_errors({"users": "many"}, backend=BACKEND_CLI)) == 1
+def test_the_older_key_backend_is_judged_the_same_way(capsys):
+    assert _errors({"users": "many"}, backend=BACKEND_CLI) == []
+    assert "The Claude helper is off" in capsys.readouterr().out
     assert _errors({"users": "many"}, backend=BACKEND_API) == []
+    assert "The Claude helper is off" not in capsys.readouterr().out
+
+
+def test_the_reason_exists_for_many_and_missing_and_not_for_one_the_api_only_or_the_helper_off():
+    cli = {"backends": [BACKEND_CLI]}
+    assert helper_off_reason(cli, "many", True) and helper_off_reason(cli, None, True)
+    assert helper_off_reason(cli, "one", True) == ""
+    assert helper_off_reason({"backends": [BACKEND_API]}, "many", True) == ""
+    assert helper_off_reason({"backends": [BACKEND_API]}, None, True) == ""
+    assert helper_off_reason(cli, "many", False) == ""                                         # the helper flag is off: nothing is said
+    assert helper_off_reason(None, "many", True) == ""
+    assert helper_off_reason(cli, "several", True) == ""                                       # a wrong value is the validator's fatal refusal, not this case
+
+
+def test_a_wrong_users_value_stays_fatal_with_the_command_line():
+    assert len(_errors({"users": "several"}, backends=[BACKEND_CLI])) == 1
+
+
+def _bootloader(tmp_path, monkeypatch, **deployment):
+    from app.src.bootloader import Bootloader
+    root = tmp_path / "data"
+    locations = {}
+    for key in ("data_analysis_recipes", "user_data", "gallery"):
+        (root / key).mkdir(parents=True, exist_ok=True)
+        locations[key] = str(root / key)
+    dep = tmp_path / "dep.yaml"
+    dep.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations, **deployment}))
+    monkeypatch.setenv("SPARMVET_DEPLOYMENT", str(dep))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(REPO)
+    return Bootloader(app_features="developer")
+
+
+@pytest.mark.parametrize("deployment, off", [({}, True), ({"users": "many"}, True), ({"users": "one"}, False)])
+def test_the_bootloader_switches_the_helper_off_for_the_run_unless_the_deployment_says_one(tmp_path, monkeypatch, deployment, off):
+    boot = _bootloader(tmp_path, monkeypatch, **deployment)                                    # `developer` allows claude_cli with the helper on
+    assert bool(boot.helper_off_reason) is off
+    assert boot.is_enabled("blueprint_agent_enabled") is (not off)
+    if off:
+        assert "users: one" in boot.helper_off_reason
+
+
+def test_the_bootloader_with_the_helper_flag_off_by_override_says_nothing(tmp_path, monkeypatch):
+    boot = _bootloader(tmp_path, monkeypatch, app_features_override={"blueprint_agent_enabled": False})
+    assert boot.helper_off_reason == "" and not boot.is_enabled("blueprint_agent_enabled")
+
+
+def test_blueprint_shows_the_reason_where_the_helper_would_be():
+    text = (REPO / "app" / "handlers" / "home_theater.py").read_text(encoding="utf-8")
+    assert 'ptype == "blueprint_agent_chat" and getattr(bootloader, "helper_off_reason"' in text
+    assert "_render_blueprint_agent_off(bootloader.helper_off_reason)" in text and "blueprint_agent_off_reason" in text
 
 
 def test_the_command_line_is_allowed_on_one():
@@ -128,18 +181,23 @@ def test_without_the_deployment_file_the_rules_that_need_it_are_skipped():
     assert V.validate(template, path) == []                                                # a check of the file alone, as before
 
 
-def test_an_app_features_override_that_turns_the_helper_on_brings_the_rule_in_and_one_that_turns_it_off_takes_it_out():
+def test_an_app_features_override_that_turns_the_helper_on_brings_the_note_in_and_one_that_turns_it_off_takes_it_out(capsys):
     template, path = _template(backends=[BACKEND_CLI])
     template["flags"]["blueprint_agent_enabled"] = False
-    assert V.validate(template, path, deployment_config={"users": "many"}) == []
-    assert len(V.validate(template, path, flag_overrides={"blueprint_agent_enabled": True}, deployment_config={"users": "many"})) == 1
+    V.validate(template, path, deployment_config={"users": "many"})
+    assert "helper is off" not in capsys.readouterr().out
+    V.validate(template, path, flag_overrides={"blueprint_agent_enabled": True}, deployment_config={"users": "many"})
+    assert "helper is off" in capsys.readouterr().out
     template["flags"]["blueprint_agent_enabled"] = True
-    assert V.validate(template, path, flag_overrides={"blueprint_agent_enabled": False}, deployment_config={"users": "many"}) == []
+    V.validate(template, path, flag_overrides={"blueprint_agent_enabled": False}, deployment_config={"users": "many"})
+    assert "helper is off" not in capsys.readouterr().out
 
 
-def test_a_helper_switched_off_in_its_own_block_is_not_refused_for_the_command_line_on_many():
+def test_a_helper_switched_off_in_its_own_block_says_nothing_for_the_command_line_on_many(capsys):
     assert _errors({"users": "many"}, backends=[BACKEND_CLI], enabled=False) == []
-    assert len(_errors({"users": "many"}, backends=[BACKEND_CLI], enabled=True)) == 1
+    assert "helper is off" not in capsys.readouterr().out
+    assert _errors({"users": "many"}, backends=[BACKEND_CLI], enabled=True) == []
+    assert "helper is off" in capsys.readouterr().out
 
 
 def test_server_passes_the_deployment_file_to_the_validator():
@@ -168,9 +226,13 @@ def test_every_shipped_app_features_file_validates_as_before_alone_and_with_a_de
     assert V.validate_file(str(file), deployment_config={"users": "one"}) == []
 
 
-def test_only_the_files_that_allow_the_command_line_need_users_one():
-    refused = [f.stem for f in _app_features_files() if V.validate_file(str(f), deployment_config={})]
-    assert refused == ["developer"]                                                          # the only shipped file with the helper on and claude_cli
+def test_only_the_files_that_allow_the_command_line_need_users_one(capsys):
+    said = []
+    for f in _app_features_files():
+        assert V.validate_file(str(f), deployment_config={}) == []                         # never refused any more (D-1300)
+        if "helper is off" in capsys.readouterr().out:
+            said.append(f.stem)
+    assert said == ["developer"]                                                          # the only shipped file with the helper on and claude_cli
 
 
 def _deployment_files():

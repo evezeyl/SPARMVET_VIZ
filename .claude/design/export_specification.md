@@ -173,8 +173,6 @@ The bundle never replaces what the session zip carries: for that, see the sessio
 
 **Words (D-0806, D-0651):** the three state words are "Original Recipe", "Audited: Steps applied to Recipe" and "TRIAL: Nothing applied, saved, nor exported."; a filter step reads "rows with no <column> records are removed" or "kept" (D-0811 PROVISIONAL), a whole number without ".0"; one function writes the words for the Filters panel, the audit cards and the export.
 
-**Built differs:** the code still writes `t3_aesthetic_overrides` into `audit_steps.yaml` (`export_handlers.py:1751`), though the authoring of aesthetic overrides is removed (D-0665) and only the Reshuffle seed pin stays (code task candidate C2).
-
 **Source lines that are stale (documentation fix D2):** old rules section 7.2 (now this page) rule 3 still names `audited_frame` and rule 4 `plot_content_rules`; `design_t3_export_threading.md` says both are gone (the audit copy reads the table). The old text needs the fix.
 
 **Removed:** the per-plot scope of a step, the `t3_steps.yaml` per-plot list, `FILTERS.txt`, `t3_translation_skipped` of `effective_run.yaml` (older bundles may still hold it; the import still reads it).
@@ -342,7 +340,6 @@ Code task candidates (the design is written above as the rule; the code file:lin
 | No. | Difference | Where |
 |---|---|---|
 | C1 | `audit_steps.yaml` is written at the bundle root, the design (this page) says `data_analysis_recipes/audit_steps.yaml` | `app/handlers/export_handlers.py:1753` |
-| C2 | `t3_aesthetic_overrides` is still written into the steps file although the authoring is removed (D-0665) | `export_handlers.py:1751` |
 | C3 | The original recipe (always, D-1267), the Reproducibility layout of D-0492 (`original/` and `final_audited/` with one audit recipe, D-1268), the hash of the audit recipe in the run file (D-0333), the explanatory line (D-0389) are not built | section 4 of this page (the audit recipe, "Not built"); `current_limits.md` export rows |
 | C4 | The two-list form of the audit recipe is replaced by one form (D-1280): built 2026-12-12; the choices D-1280 leaves open are PROVISIONAL (questions 198 to 202) | task AUDIT-ONE-FORM (built); HOME.md sections 8, 11, 13 |
 | C5 | The report structure `# Results` / `# Technical` (D-0491), tables as results exported by name (D-0485, D-0490), the `<id>_audit.data.yaml` listing (D-1051) | `app/assets/report_template.qmd`; contract; current limits |

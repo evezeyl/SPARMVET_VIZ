@@ -52,7 +52,7 @@ ALLOWED = {
 MUST_USE_THE_HELPER = {
     "app/modules/orchestrator.py": {"tier2_steps": 2, "tier3_steps": 1, "tier_steps": 0},   # the build: the tier 2 (its store check) and the plot_read_error_text of a plot; the readers of tier 1 and tier 3 are app/shared/build.py's (BP-S8b, BP-S8c)
     "app/shared/build.py": {"tier2_steps": 1, "tier3_steps": 1, "tier_steps": 2},   # BP-S8b, BP-S8c: `tier2_parts`, `tier3_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
-    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_after": 1, "author_steps": 1},   # the keys hold the recipe's own steps and the audit steps in two parts
+    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},   # the keys hold the recipe's own steps and the audit steps in two parts
     "app/modules/engine_record.py": {"step_list": 2},
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)

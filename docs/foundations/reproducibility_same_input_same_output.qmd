@@ -74,7 +74,7 @@ plotnine, the plotting library, treats `random_state=0` as **no seed** (it check
 
 ## Randomness on purpose
 
-A different arrangement can be useful to try. In the app it is the **Reshuffle arrangement** button (`app/handlers/home_theater.py`, `_plot_reshuffle_ui`/`_handle_reshuffle`, issue #49): it draws a seed and pins it into that plot's T3 `aesthetic_override`, so a reshuffled arrangement is exported, listed as a `random_seed` step and reproducible exactly like a recipe-pinned one. A recipe itself cannot ask for a random arrangement (S1).
+A different arrangement can be useful to try. In the app it is the **Reshuffle arrangement** button (`app/handlers/home_theater.py`, `_plot_reshuffle_ui`/`_handle_reshuffle`, issue #49): it draws a seed and pins it into that plot's T3 seed pin (`seed_pin`, D-1304), so a reshuffled arrangement is exported, listed as a `random_seed` step and reproducible exactly like a recipe-pinned one. A recipe itself cannot ask for a random arrangement (S1).
 
 ## Related
 

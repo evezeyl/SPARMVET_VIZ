@@ -110,7 +110,7 @@ def get_editable_packages(python_bin: Path) -> set[str]:
     """Return set of package names installed as editable (-e) installs."""
     result = subprocess.run(
         [str(python_bin), "-m", "pip", "list", "--editable", "--format=json"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode != 0:
         return set()
@@ -126,7 +126,7 @@ def get_editable_packages(python_bin: Path) -> set[str]:
 def get_outdated(python_bin: Path) -> list[dict]:
     result = subprocess.run(
         [str(python_bin), "-m", "pip", "list", "--outdated", "--format=json"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode != 0:
         return []
@@ -159,7 +159,7 @@ def classify_update(current: str, latest: str) -> str:
 def get_conflicts(python_bin: Path) -> tuple[int, str]:
     result = subprocess.run(
         [str(python_bin), "-m", "pip", "check"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     return result.returncode, (result.stdout + result.stderr).strip()
 

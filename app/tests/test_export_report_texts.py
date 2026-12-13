@@ -118,7 +118,7 @@ def test_the_pieces_of_a_report_for_ordinary_texts_hold_no_backslash():
         all_plots=[("amr_plot", {"ui_label": "Multi-res"})],
         audit_steps=[{"node_type": "exclusion_row", "params": {"column": "sample_id", "op": "in", "value": ["S2"], "na": "remove"},
                       "reason": "Failed QC (coverage below 30x).", "place": "T3:amr_plot"}],
-        ds_to_plots={}, tiers_exported=["T1"], t3_aesthetic_overrides=None)
+        ds_to_plots={}, tiers_exported=["T1"])
     joined = "\n".join(methods)
     assert "\\" not in joined
     assert 'where **sample_id** is one of "S2"' in joined and "*Reason: Failed QC (coverage below 30x).*" in joined

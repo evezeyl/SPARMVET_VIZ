@@ -5,7 +5,7 @@ that layer in the recipe  >  the library default 0 when the layer writes none. H
 `random_state: null` and the word random are refused (PROVISIONAL S1, Eve's rule of 2026-11-15): a seed is a number.
 
 The pure rule is `resolve_layer_seeds` (one seed per random LAYER: a layer's number never flows to another layer);
-the cascade applies an audit pin through `render(..., aesthetic_override={"random_state": n})`.
+the cascade applies an audit pin through `render(..., seed_pin={"random_state": n})`.
 Every test that claims a picture compares the real jittered positions, not only the number.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_plot_seed.py -q
@@ -119,7 +119,7 @@ def test_recipe_pins_random_state_agrees_with_fixed_seed_of():
 
 def test_audit_pin_in_the_override_still_beats_the_recipe():
     spec = {"mapping": {"x": "g", "y": "v"}, "layers": [{"name": "geom_jitter", "params": {"random_state": 11}}]}
-    resolved = resolve_plot_config(spec, {}, None, aesthetic_override={"random_state": 777})
+    resolved = resolve_plot_config(spec, {}, None, seed_pin={"random_state": 777})
     assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "geom_jitter"] == [777]
 
 
@@ -135,7 +135,7 @@ def test_a_layer_that_writes_no_seed_is_left_to_the_factory():
 # ---------------------------------------------------------------------------
 
 def test_audit_pin_beats_recipe_seed_in_the_picture(df):
-    pinned = positions(df, jitter(random_state=123), aesthetic_override={"random_state": 777})
+    pinned = positions(df, jitter(random_state=123), seed_pin={"random_state": 777})
     assert np.array_equal(pinned, positions(df, jitter(random_state=777)))
     assert not np.array_equal(pinned, positions(df, jitter(random_state=123)))
 
@@ -168,7 +168,7 @@ def test_the_recipe_default_gives_the_seed_in_the_picture_and_a_layer_number_sti
 
 
 def test_the_recipe_default_does_not_beat_an_audit_pin_in_the_picture(df):
-    pinned = positions(df, jitter(), plot_defaults={"random_state": 7}, aesthetic_override={"random_state": 777})
+    pinned = positions(df, jitter(), plot_defaults={"random_state": 7}, seed_pin={"random_state": 777})
     assert np.array_equal(pinned, positions(df, jitter(random_state=777)))
 
 
@@ -206,9 +206,9 @@ def test_a_recipe_default_of_zero_is_not_nothing():
 
 
 def test_a_pin_of_zero_is_applied_by_the_cascade_and_the_picture(df):
-    pinned = positions(df, jitter(random_state=123), aesthetic_override={"random_state": 0})
+    pinned = positions(df, jitter(random_state=123), seed_pin={"random_state": 0})
     assert np.array_equal(pinned, positions(df, jitter(random_state=0)))
     assert not np.array_equal(pinned, positions(df, jitter(random_state=123)))
     spec = {"mapping": {"x": "g", "y": "v"}, "layers": jitter(random_state=123)}
-    resolved = resolve_plot_config(spec, {}, None, aesthetic_override={"random_state": 0})
+    resolved = resolve_plot_config(spec, {}, None, seed_pin={"random_state": 0})
     assert [l["params"]["random_state"] for l in resolved["layers"] if l["name"] == "geom_point"] == [0]

@@ -18,7 +18,7 @@ model. A single seam, `normalise_plot_spec()`, converts sugar → canonical at t
 downstream (rendering today, BLUEPRINT authoring tomorrow) operates on the canonical model only.
 
 Because BLUEPRINT authors the **same** canonical model the renderer consumes, the two can never drift.
-HOME stays on its narrow L5 `aesthetic_override` path (ADR-082 boundary). The render cascade
+HOME stays on its narrow L5 path, the seed pin of a plot (ADR-082 boundary, D-1304). The render cascade
 (plot_config_cascade.md) merges everything. This document defines that model, the seam, and how HOME
 and BLUEPRINT each use it.
 
@@ -152,9 +152,9 @@ mapping slots. The template is authoring-time sugar; what gets stored is the exp
 ## 5. How HOME works (and why the boundary holds)
 
 HOME does **not** author L4 layers. Per ADR-082 §4, HOME T3 is a *Publication Finisher*, locked to
-filters / exclusions / column-drops / `aesthetic_override`. It authors **L5** — a narrow, fixed-schema
-override (plot_config_cascade.md §6): `fill_color` ⊕ `fill_palette`, `color`, `alpha`, `shape`, `size`,
-`theme`. Session-only, never written to the data analysis recipe.
+filters / exclusions / column-drops. Its one **L5** is the seed pin of a plot (the Reshuffle;
+plot_config_cascade.md §6): `random_state` only. Only the recipe decides colours, palette and theme (D-1304).
+Session-only, never written to the data analysis recipe.
 
 The render cascade merges them: **L4 (BLUEPRINT, persistent) + L5 (HOME, session) → one layer list → one
 plot** (plot_config_cascade.md §2). They never compete for authorship; they layer.

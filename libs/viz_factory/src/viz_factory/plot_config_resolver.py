@@ -10,7 +10,7 @@
 #              libs/viz_factory/tests/test_plot_config_resolver.py,
 #              libs/viz_factory/tests/test_plot_spec_roundtrip.py
 # doc: .claude/design/plot_config_cascade.md, .claude/design/plot_authoring_model.md,
-#      ADR-097 (aesthetic_override.random_state, REPRO-SEED-1)
+#      ADR-097 (seed_pin.random_state, REPRO-SEED-1)
 # @end_deps
 """
 Five-tier plot configuration cascade resolver (ADR-024 / cascade design 2026-05-10).
@@ -20,7 +20,7 @@ dicts and is independently testable. VizFactory.render() calls resolve_plot_conf
 as the one merge point, then walks the returned dict to emit plotnine objects.
 
 Tier order (highest wins per key):
-  L5 — T3 aesthetic_override for the active plot  (analyst)
+  L5 — the seed pin of the active plot (Reshuffle, analyst)
   L4 — plot entry (analysis_groups.<grp>.plots.<id>, its content keys)  (data analysis recipe author)
   L3 — optimisation layer (computed from data + spec)  (VizFactory)
   L2 — data analysis recipe plot_defaults block  (data analysis recipe author)
@@ -560,7 +560,7 @@ def resolve_plot_config(
     plot_defaults: dict,
     df_collected,  # pandas DataFrame | None
     *,
-    aesthetic_override: dict | None = None,
+    seed_pin: dict | None = None,
 ) -> dict:
     """Resolve the five-tier cascade to a single flat config dict.
 
@@ -573,25 +573,22 @@ def resolve_plot_config(
     df_collected : pd.DataFrame | None
         Materialised DataFrame used by the L3 optimisation layer.
         Pass None to skip optimisation (testing / headless contexts).
-    aesthetic_override : dict | None
-        T3 aesthetic_override params for this specific plot_id (L5).
+    seed_pin : dict | None
+        The per-plot override of HOME (L5). Only its `random_state` (the Reshuffle pin) is read.
 
     Returns
     -------
     dict with keys:
       mapping, layers, theme, facet_by, palette, palette_scope,
       labels, guides, filters, element_text,
-      _provenance, _unknown_plot_defaults_keys, _l5_mutex_warn
+      _provenance, _unknown_plot_defaults_keys
 
     The `_provenance` dict maps config keys → "L1".."L5".
     The `_unknown_plot_defaults_keys` list names unrecognised plot_defaults keys
       — the caller (VizFactory) should emit PipelineError warnings for each.
-    The `_l5_mutex_warn` bool is True when both fill_color and fill_palette were
-      supplied in the aesthetic_override (fill_palette wins per §6).
     """
     provenance: dict[str, str] = {}
     unknown_pd_keys: list[str] = []
-    l5_mutex_warn: bool = False
 
     # ── Accumulate layers in tier order (L1 → L5); dedup at the end ─────────
     all_layers: list[dict] = []
@@ -702,53 +699,16 @@ def resolve_plot_config(
             "_tier": "L4",
         })
 
-    # ── L5: T3 aesthetic_override ────────────────────────────────────────────
-    if aesthetic_override:
-        override = dict(aesthetic_override)
-
-        # fill_color / fill_palette mutex — fill_palette wins, flag the conflict
-        has_fill_color = "fill_color" in override
-        has_fill_palette = "fill_palette" in override
-        if has_fill_color and has_fill_palette:
-            l5_mutex_warn = True
-            del override["fill_color"]   # fill_palette takes precedence
-
-        if "fill_palette" in override:
-            seed["palette"] = override["fill_palette"]
-            provenance["palette"] = "L5"
-
-        if "fill_color" in override:
-            all_layers.append({
-                "name": "scale_fill_manual",
-                "params": {"values": [override["fill_color"]]},
-                "_tier": "L5",
-            })
-
-        if "theme" in override:
-            all_layers.append({
-                "name": override["theme"],
-                "params": {},
-                "_tier": "L5",
-            })
-            provenance["theme"] = "L5"
-
-        # color, alpha, shape, size → stored for render path to apply on first geom
-        geom_overrides = {
-            k: override[k]
-            for k in ("color", "alpha", "shape", "size")
-            if k in override
-        }
-        if geom_overrides:
-            seed["_l5_geom_overrides"] = geom_overrides
-            provenance["_l5_geom_overrides"] = "L5"
-
-        # random_state (issue #39/ADR-097 decision 2): pin or reshuffle the seed for every
-        # jitter-capable layer this plot has, overriding whatever the recipe itself set.
-        # Mutates the already-appended L1-L4 layers in place, before dedup — a plot with no
-        # jitter at all simply has no layer to match, so this is a no-op for it.
-        if "random_state" in override:
-            apply_pin_to_layers(all_layers, override["random_state"])
-            provenance["random_state"] = "L5"
+    # ── L5: the seed pin of the plot (Reshuffle) ─────────────────────────────
+    # Only the seed pin is read (D-1304: the colour, theme and geom keys that D-0665 stopped authoring are not applied;
+    # the recipe alone decides them). Any other key of the override is ignored.
+    # random_state (issue #39/ADR-097 decision 2): pin or reshuffle the seed for every
+    # jitter-capable layer this plot has, overriding whatever the recipe itself set.
+    # Mutates the already-appended L1-L4 layers in place, before dedup; a plot with no
+    # jitter at all has no layer to match, so this is a no-op for it.
+    if seed_pin and "random_state" in seed_pin:
+        apply_pin_to_layers(all_layers, seed_pin["random_state"])
+        provenance["random_state"] = "L5"
 
     # ── Deduplicate layers ───────────────────────────────────────────────────
     seed["layers"] = _dedupe_layers(all_layers)
@@ -799,6 +759,5 @@ def resolve_plot_config(
     # ── Metadata ─────────────────────────────────────────────────────────────
     seed["_provenance"] = provenance
     seed["_unknown_plot_defaults_keys"] = unknown_pd_keys
-    seed["_l5_mutex_warn"] = l5_mutex_warn
 
     return seed

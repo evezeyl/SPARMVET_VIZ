@@ -43,14 +43,14 @@ APP = "SPARMVET-VIZ_APP"
 def build_sif(sif: Path, image: Optional[str], docker_url: Optional[str], engine: Optional[str]) -> None:
     """Convert the Docker image to an Apptainer image file (D-1084): from the registry, or from a local image through an OCI archive."""
     if docker_url:
-        subprocess.run(["apptainer", "build", str(sif), docker_url], check=True, capture_output=True, text=True)
+        subprocess.run(["apptainer", "build", str(sif), docker_url], check=True, capture_output=True, text=True, encoding="utf-8")
         return
     program = engine_of(engine)
     archive = sif.with_suffix(".tar")
     save = [program, "save", "--format", "oci-archive", "-o", str(archive), image] if program == "podman" else [program, "save", "-o", str(archive), image]
-    subprocess.run(save, check=True, capture_output=True, text=True)
+    subprocess.run(save, check=True, capture_output=True, text=True, encoding="utf-8")
     try:
-        subprocess.run(["apptainer", "build", str(sif), f"oci-archive://{archive}" if program == "podman" else f"docker-archive://{archive}"], check=True, capture_output=True, text=True)
+        subprocess.run(["apptainer", "build", str(sif), f"oci-archive://{archive}" if program == "podman" else f"docker-archive://{archive}"], check=True, capture_output=True, text=True, encoding="utf-8")
     finally:
         archive.unlink(missing_ok=True)
 
@@ -70,7 +70,7 @@ def hostile_env(decoys: dict) -> Dict[str, str]:
 
 
 def report_of(command: List[str], sif: Path, env: dict) -> dict:
-    result = subprocess.run([*command, str(sif), "--isolation-report"], capture_output=True, text=True, env=env, timeout=300)
+    result = subprocess.run([*command, str(sif), "--isolation-report"], capture_output=True, text=True, encoding="utf-8", env=env, timeout=300)
     return read_isolation_report(result.stdout + result.stderr)
 
 
@@ -78,7 +78,7 @@ def check_hostile_is_real(sif: Path, decoys: dict, env: dict) -> None:
     """Control: without the protection a leak is possible here: the decoys are inside the container and the PYTHONPATH reaches it."""
     home = decoys["folders"][0]
     result = subprocess.run(["apptainer", "exec", "--home", str(home), str(sif), "sh", "-c",
-                             "ls $HOME/.local/lib/python*/site-packages/polars/__init__.py; printenv PYTHONPATH"], capture_output=True, text=True, env=env)
+                             "ls $HOME/.local/lib/python*/site-packages/polars/__init__.py; printenv PYTHONPATH"], capture_output=True, text=True, encoding="utf-8", env=env)
     if "polars/__init__.py" not in result.stdout or str(decoys["folders"][2]) not in result.stdout:
         raise SmokeError("The hostile computer is not visible inside the container, so this test would prove nothing:\n" + result.stdout + result.stderr)
 

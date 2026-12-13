@@ -409,7 +409,7 @@ def process_start(pid: int) -> str | None:
         import re as _re
         import subprocess
         env = dict(os.environ, LC_ALL="C", LANG="C")
-        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=env)
+        out = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, encoding="utf-8", timeout=5, env=env)
         text = _re.sub(r"[^0-9a-z]+", "", out.stdout.lower())
         if out.returncode == 0 and text:
             return text

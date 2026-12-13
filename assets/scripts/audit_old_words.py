@@ -103,7 +103,7 @@ WORD_ALLOWED_PATHS = {"project": ("libs/connector/", "docs/workflows/connector.q
 def git_files(include_untracked: bool, include_ignored: bool) -> list[str]:
     """List files to scan: tracked, optionally untracked and ignored."""
     def run(args):
-        out = subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", check=True).stdout
         return [line for line in out.split("\n") if line]
 
     files = set(run(["ls-files"]))

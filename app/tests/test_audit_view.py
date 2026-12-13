@@ -168,8 +168,8 @@ def test_a_key_dropped_where_a_later_join_reads_it_a_missing_place_and_a_missing
 
 
 def test_a_node_with_no_registered_action_is_refused_in_plain_words(world):
-    with pytest.raises(UntranslatableNode):
-        audit_copy_for(world.loaded.raw, [world.node(node_type="aesthetic_override", params={"fill": "red"})], world.plans)
+    with pytest.raises((UntranslatableNode, AuditCopyError)):
+        audit_copy_for(world.loaded.raw, [world.node(node_type="mystery_step", params={"fill": "red"})], world.plans)
 
 
 def test_place_nodes_are_the_active_nodes_of_the_list_in_commit_order():
@@ -289,8 +289,8 @@ def test_a_tier3_step_a_key_drop_and_a_missing_plot_are_judged_like_any_other_pl
         audit.run_of(RECIPE_ID, [world.node(place="T3:no_such_plot")], world.plans)
     with pytest.raises(AuditCopyError, match="reason"):
         audit.run_of(RECIPE_ID, [world.node(place="T3:amr_heatmap", reason="")], world.plans)
-    with pytest.raises(UntranslatableNode):
-        audit_copy_for(world.loaded.raw, [world.node(place="T3:amr_heatmap", node_type="aesthetic_override", params={"fill": "red"})], world.plans)
+    with pytest.raises((UntranslatableNode, AuditCopyError)):
+        audit_copy_for(world.loaded.raw, [world.node(place="T3:amr_heatmap", node_type="mystery_step", params={"fill": "red"})], world.plans)
 
 
 def test_a_tier3_step_that_removes_nothing_is_told_as_the_same_as_the_original(world):

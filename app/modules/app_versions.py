@@ -52,7 +52,7 @@ def _package_version(package: str) -> str:
 def git_commit() -> str:
     """The short commit of the checkout the app runs from, or `unknown` when there is no git or no repository (a container). Read once per process: the running code does not change under it."""
     try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, timeout=5, check=True).stdout.strip()
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=5, check=True).stdout.strip()
         return out or UNKNOWN
     except Exception:       # noqa: BLE001
         return UNKNOWN

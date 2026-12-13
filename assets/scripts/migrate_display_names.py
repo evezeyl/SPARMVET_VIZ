@@ -1028,7 +1028,7 @@ def apply_refusal(root: Path, given: bool) -> Optional[str]:
 
 def _git(root: Path, *args: str) -> Optional[str]:
     try:
-        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60)
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", timeout=60)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.strip() if done.returncode == 0 else None

@@ -710,3 +710,16 @@ def test_a_tier_2_step_of_a_table_no_plot_reads_fails_the_checker_so_it_is_refus
     assert any(p.code == "S07" for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors)
     with pytest.raises(AuditCopyError, match="No plot reads 'B'"):
         add_step(start(base), "T2:B", FILTER_V, WHY)
+
+
+def test_a_copy_with_an_audit_step_before_an_own_step_is_not_sound_and_one_after_is(base):
+    """D-1294: the app writes an audit step after every own step; a hand-made file with one before an own step is refused."""
+    raw = original()
+    raw["data_schemas"]["B"]["tier1"]["steps"] = [DROP_V]
+    after = copy.deepcopy(raw)
+    put_audit(after, "B", "tier1", written(FILTER_V, ID1))
+    assert integrity_errors(after, raw) == []
+    before = copy.deepcopy(raw)
+    before["data_schemas"]["B"]["tier1"]["steps"] = [written(FILTER_V, ID1), DROP_V]
+    errors = integrity_errors(before, raw)
+    assert any("stands before one of the recipe's own steps" in line and ID1 in line for line in errors), errors

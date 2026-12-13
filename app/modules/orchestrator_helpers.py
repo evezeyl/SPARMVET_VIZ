@@ -79,7 +79,7 @@ DEFAULT_HOME_STATE: dict = {
     "audit_saves_count": 0,                   # bumps at each save of the session (an Add, a removal): the session panel counts the saves
     "primary_keys": [],                    # union of all join keys (§12g.2)
     "orphaned_t3_nodes": [],               # legacy/orphan nodes from ghost restore
-    # T3 plot aesthetic overrides {plot_subtab_id: {fill, colour, alpha, shape}}
+    # T3 plot overrides {plot_subtab_id: {random_state}}: the Reshuffle seed pin only (D-1304)
     "t3_plot_overrides": {},
     # Assembly provenance
     "data_analysis_recipe_sha256": None,
