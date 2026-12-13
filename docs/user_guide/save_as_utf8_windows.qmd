@@ -4,6 +4,12 @@ title: "Saving a File as UTF-8 on Windows"
 
 SPARMVET reads tab-separated text files (`.tsv`) only, and it reads them as **UTF-8**. A file saved in another encoding is refused in the Data Import panel with the words "is not UTF-8 text". Letters such as æ, ø and å are the usual trouble: a file saved with an old default of Windows keeps them as a different byte and the app stops there. The app never converts a file for you, so the file must be saved as UTF-8 before you upload it.
 
+**Which way?**
+
+- From Excel: use way 1 in the Excel section below (way 2 only if you do not have LibreOffice Calc).
+- From Notepad: go to the Notepad section.
+- From LibreOffice Calc: go to the LibreOffice Calc section.
+
 The app also refuses UTF-16 and UTF-32. Those are not UTF-8 either. It does not read comma-separated (`.csv`) files: a `.csv` file is refused with a request to convert it to a tab-separated file.
 
 ## What the file must be
@@ -25,7 +31,7 @@ Excel for Windows offers a UTF-8 type, but only with commas: **CSV UTF-8 (Comma 
 
 Warning for way 2: this first step saves in the older Windows character set of your computer, not in Unicode. A character outside that set may already be lost, shown as `?`, before Notepad sees the file; saving as UTF-8 afterwards cannot bring it back. Letters such as æ, ø and å are normally safe on a Western computer; other scripts are not. If in doubt use way 1.
 
-The Excel type **Unicode Text** is also not accepted: the app reads it as UTF-16 and refuses it.
+The Excel type **Unicode Text** is also not accepted: the app refuses it as not UTF-8.
 
 ## Notepad
 
@@ -34,7 +40,7 @@ The Excel type **Unicode Text** is also not accepted: the app reads it as UTF-16
 3. At the bottom of the dialog, next to **Encoding**, choose **UTF-8**. Do not choose "UTF-8 with BOM": it works in the app, but other programs can trip over the mark ([Microsoft Q&A](https://learn.microsoft.com/en-us/answers/questions/2152989/windows-10-notepad-encoding-options)).
 4. Keep the same name and folder, and click **Save**. Confirm the replacement.
 
-Since Windows 10 version 1903, a **new** file in Notepad is UTF-8 (without BOM) by default ([Windows Insider announcement](https://blogs.windows.com/windows-insider/2018/12/10/announcing-windows-10-insider-preview-build-18298/)). A file that already exists, for example one saved by Excel as ANSI, keeps its old encoding when you save it. So check the **Encoding** field every time.
+Microsoft's announcement for Windows Insider build 18298 says that UTF-8 without BOM is the default for **new** files in Notepad ([Windows Insider announcement](https://blogs.windows.com/windows-insider/2018/12/10/announcing-windows-10-insider-preview-build-18298/)). A file that already exists, for example one saved by Excel as ANSI, keeps its old encoding when you save it. So check the **Encoding** field every time.
 
 ## LibreOffice Calc
 
@@ -50,4 +56,4 @@ Help pages of LibreOffice: [saving as CSV](https://help.libreoffice.org/latest/e
 
 Upload the new file in the Data Import panel. If it is still refused, the message names the line of the first byte that is not UTF-8. Look at that line in Notepad and retype the letter in question.
 
-Keep the original Excel file. Never edit a file in a session folder by hand.
+Keep the original Excel file.
