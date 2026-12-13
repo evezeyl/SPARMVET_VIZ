@@ -24,8 +24,8 @@ app/handlers/recipe_run_handlers.py (the line of HOME), app/modules/bundle_impor
 If deleted: a session cannot keep its template, and every view runs the template file on disk.
 
 # @deps
-# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
-# consumes: app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
+# provides: class:FlatCopy, class:RecipeRun, class:CopyOpener, exception:CopyError, exception:SeveralSessions, exception:SessionOtherVersion, exception:TemplateUnreadable, function:import_template, function:template_file, function:keep, function:fresh_record, function:read_kept, function:run_on, function:run_on_session, function:copy_check_refusal, function:run_banner_words, function:run_record, function:recipe_run_words, function:recipe_sha256_of
+# consumes: app/shared/gate.py (checker_problems: the recipe check with the profile audit), app/modules/flat_recipe.py (flat_recipe_of, recipe_text: the one-file writer), app/modules/session_data.py (path_in, sha256_of, write_once), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, fileset_hash_of, dataset_file_hashes), app/modules/session_register.py (copy_record), libs/utils/src/utils/timestamps.py (now_iso), libs/utils/src/utils/error_notice.py (notice)
 # consumed_by: app/modules/orchestrator.py, app/src/server.py, app/modules/session_manager.py, app/handlers/session_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/recipe_run_handlers.py, app/modules/bundle_importer.py, app/tests/test_session_flat_copy.py, app/tests/test_session_sandbox.py
 # doc: .claude/design/session_workspace.md (W2, W4a), .claude/design/session_register.md, .claude/knowledge/decision_ledger.md (D-0954, D-0975, D-0977, D-0999, D-1002, D-0960, D-1034)
 # @end_deps
@@ -48,6 +48,8 @@ from app.modules import session_data
 from utils.table_keys import dataset_file_hashes, fileset_hash_of, load_data_analysis_recipe
 from app.modules.flat_recipe import flat_recipe_of, recipe_text
 from utils.timestamps import now_iso
+from utils.error_notice import notice
+from app.shared.gate import checker_problems
 
 
 
@@ -203,6 +205,22 @@ def read_kept(session_dir: Path, record: Mapping | None) -> FlatCopy:
     if not isinstance(held, dict) or str(held.get("id")) != copy.recipe_id or copy.sha256 != record.get("sha256") or path.name != copy_file_name(copy.recipe_id):
         raise CopyError("the session's copy of its template is not the recipe its record names")
     return copy
+
+
+def copy_check_refusal(path: Path, opening: str) -> str | None:
+    """The plain line that refuses to open a session whose copy of its template fails the recipe check with the profile `audit`, or None when it passes (D-1313, refines D-1296, D-1294, D-1290).
+
+    Run at Restore and at every import, before the session is opened: the copy of a session is the only recipe that may hold audit steps, so the checker judges it in the profile `audit`
+    (a step with an audit id must be a filter or a column drop with a reason, a recipe of the wrong shape is refused). `opening` says what was not done ("restored", "imported"); the line
+    names the FIRST problem the checker reports, in the checker's own words (`path` is a file, it is read, never changed). PROVISIONAL wording."""
+    problems = checker_problems(Path(path), "audit")
+    if not problems:
+        return None
+    first = problems[0]
+    more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+    return notice(
+        f"The session's copy of its template does not pass the recipe check, so the session was not {opening} and nothing was changed. First problem: {first.problem}{more} (at {first.location})",
+        (first.tip or "").removeprefix("Suggestion:").strip() or "delete this session in the Session Management panel and start again from the template; the files of a session are not to be edited by hand")
 
 
 @dataclass(frozen=True)

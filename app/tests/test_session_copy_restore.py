@@ -193,30 +193,4 @@ def test_the_confirmation_of_a_delete_names_the_copy_of_the_template_and_keeps_t
     assert "own copy of its template" in text and "template file itself is not touched" in text and "uploaded files" not in text
 
 
-def test_a_session_copy_that_holds_the_removed_audit_steps_key_is_refused_by_the_gate_naming_the_new_form(tmp_path, monkeypatch):
-    """D-1280: a copy of a template that holds the `audit_steps` list of the removed two-list form is not read and not skipped. A Restore does not judge the recipe of its copy (it
-    checks the copy's bytes and the save's hash, as for any copy); the copy is what HOME then runs, and the gate (the one `Bootloader._gate_one` and BLUEPRINT use) refuses it with a plain
-    line that says how the steps are written now. The engine's own refusal at a build is proved in `test_audit_run.py`."""
-    from app.modules.name_budget import name_problem
-    from app.shared.gate import validate_data_analysis_recipe
-    version, trigger = reactive.Value(0), reactive.Value(0)
-    recipes = tmp_path / "recipes"
-    path = _template(recipes)
-    tier_file = recipes / DEMO / "wrangling" / "metadata_schema_wrangling.yaml"
-    tier_file.write_text(tier_file.read_text(encoding="utf-8").rstrip("\n") + "\naudit_steps: []\n", encoding="utf-8")
-    clear_data_analysis_recipe_cache()
-    files = data_files(tmp_path / "data")
-    view = TinyView(files, recipes)
-    screen = Screen(tmp_path, monkeypatch, {RESTORE: 1}, open_recipe=DEMO,
-                    extra={"orchestrator": view, "data_refresh_trigger": trigger, "recipe_run_version": version})
-    copy = rc.import_template(path)
-    shutil.rmtree(screen.manager.root / KEY)
-    record = rc.keep(screen.manager.root / KEY, copy, "2026-12-01T10:00:00", "ST22 Dummy Dataset")
-    sr.write_register(screen.manager.root / KEY, sr.new_register(DEMO, "", screen.files, session_id=KEY, recipe_copy=record))
-    screen.manager.write_t3_ghost(KEY, [a_step()], {}, recipe_sha256=copy.sha256)
-    screen.run("_handle_session_actions")
-    run = view.recipe_run(DEMO)
-    assert run is not None and run.session_id == KEY, screen.notes
-    problems = validate_data_analysis_recipe(run.path, name_check=name_problem)
-    named = [p for p in problems if "audit_steps" in str(p) and "plain step" in str(p)]
-    assert named, [str(p) for p in problems]
+# The Restore of a copy that holds the removed `audit_steps` key is refused by the recipe check (D-1313): `app/tests/test_session_copy_check.py`.
