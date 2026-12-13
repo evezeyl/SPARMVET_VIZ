@@ -160,7 +160,10 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         assert not errors, errors
         table = next(z.read(n).decode() for n in names if n.endswith("/T3_data_amr_heatmap.tsv"))
         assert len(table.strip().splitlines()) - 1 == expected["amr_after"], "the data file of the plot is the audited table of HOME"
-        assert not any(n.endswith("/T3_data_mlst_bar.tsv") for n in names), "a plot beside the place has no T3 file"
+        beside = next(z.read(n).decode() for n in names if n.endswith("/T3_data_mlst_bar.tsv"))      # D-1269: every plot has a T3 file
+        # mlst_bar reads the join MLST_with_metadata, which has tier-2 steps (a filter on the year): its table is NOT MLST's T1, so the original is the table the plot reads built
+        # with no audit step (`expected["mlst"]`, `materialize_tier3`, the same read as HOME's plot)
+        assert len(beside.strip().splitlines()) - 1 == expected["mlst"], "a plot beside the place holds the original table it reads (not audited)"
         original = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1_data.tsv"))
         assert len(original.strip().splitlines()) - 1 == expected["amr_before"], "the T1 file of the table is the table as the recipe builds it"
         # owner, 2026-11-24 (PROVISIONAL form): an export made in Audit mode also writes the audited table beside the original, for the table the step changes

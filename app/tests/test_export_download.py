@@ -43,6 +43,24 @@ def _open_export_panel(page: Page) -> None:
         _wait_shiny(page)
 
 
+def _point_dummy_listing_at_a_data_copy(recipes: Path, data_copy: Path) -> None:
+    """TEST-DATA-IN-PLACE-1: the example data of the dummy recipe is copied under the tmp folder and the copied listing names the copy, so that a test that edits the
+    data files of the template (below) never writes the shipped `testing/data`."""
+    import os
+    import shutil
+    shutil.copytree(DATA_DIR, data_copy)
+    listing = recipes / "1_test_data_ST22_dummy.data.yaml"
+    lines = []
+    for line in listing.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^(\s+path: )(\S.*)$", line)
+        parts = Path(m.group(2)).parts if m else ()
+        if DATA_DIR.name in parts:       # the file lies in the shipped data folder, or in a folder inside it
+            tail = parts[len(parts) - parts[::-1].index(DATA_DIR.name):]
+            line = m.group(1) + Path(os.path.relpath(data_copy.joinpath(*tail), recipes)).as_posix()
+        lines.append(line)
+    listing.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _app_has_its_own_recipes_folder(tmp_path_factory):
     """TEST-ISOLATION-CONFTEST-RECIPES: the app of this module reads a tmp COPY of the recipes folder, so the bundle import below (which writes the imported
@@ -57,6 +75,7 @@ def _app_has_its_own_recipes_folder(tmp_path_factory):
     work = tmp_path_factory.mktemp("export_download_recipes")
     recipes = work / "recipes"
     copy_recipes(REPO / config["locations"]["data_analysis_recipes"], recipes)
+    _point_dummy_listing_at_a_data_copy(recipes, work / "data" / DATA_DIR.name)
     config["locations"]["data_analysis_recipes"] = str(recipes)
     deployment = work / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
@@ -186,13 +205,13 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
 
 
 def test_the_bundle_has_no_audited_content_when_no_step_was_audited(loaded):
-    """The mode starts on Exploration and the data choice on T3. The only T3 file is the table of a plot whose recipe writes its own tier-3 steps (amr_heatmap, D-0623):
+    """The mode starts on Exploration and the data choice on T3. Every plot has a T3 file (D-1269); amr_heatmap is the plot whose recipe writes its own tier-3 steps (D-0623):
     it is the Result, said so in the README, and nothing is audited: no audited table file, no filter trace, no audit step in the record."""
     archive = _download(loaded)
     names = archive.namelist()
     t3_files = sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n)
-    own = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plots_with_own_tier3()]
-    assert "T3_data_amr_heatmap.tsv" in own and t3_files == sorted(own), (t3_files, own)
+    every = [f"T3_data_{plot}.tsv" for plot in gate_stage.shipped_plot_ids()]      # D-1269: a file for EVERY plot
+    assert "T3_data_amr_heatmap.tsv" in every and t3_files == sorted(every), (t3_files, every)
     assert not any("_audited" in n or "audit_recipe/" in n for n in names)
     assert not any(n.endswith("FILTERS.txt") for n in names)
     readme = archive.read(next(n for n in names if n.endswith("/README.txt"))).decode()
@@ -234,7 +253,7 @@ def test_exploration_filters_are_never_exported(loaded):
         after = _download(loaded)
         names = after.namelist()
         assert not any(n.endswith("FILTERS.txt") for n in names), "exploration filters were written to the bundle"
-        assert sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n) == sorted(f"T3_data_{p}.tsv" for p in gate_stage.shipped_plots_with_own_tier3()), "T3 data written without an audited step, other than the plot with its own recipe tier-3 steps"
+        assert sorted(n.rsplit("/", 1)[-1] for n in names if "T3_data" in n) == sorted(f"T3_data_{p}.tsv" for p in gate_stage.shipped_plot_ids()), "the T3 files are not one per plot"
         old, new = _plots(before), _plots(after)
         assert old.keys() == new.keys() and old
         for name in old:
@@ -384,9 +403,11 @@ def _session_copies() -> list[Path]:
     return sorted(p for p in bootloader.get_app_folder("sessions").glob("s_*/data/*") if p.is_file())
 
 
-def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded):
+def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded, _app_has_its_own_recipes_folder):
     """W4b (D-0966): the session reads its own copies of the example data, so an edit of the template's data files changes nothing of the session: the export is made."""
-    files = {f: f.read_bytes() for f in DATA_DIR.rglob("*.tsv")}
+    data_copy = Path(_app_has_its_own_recipes_folder).parent / "data" / DATA_DIR.name      # the listing of the app names this copy, never the shipped folder
+    assert data_copy.is_dir() and data_copy != DATA_DIR.resolve()
+    files = {f: f.read_bytes() for f in data_copy.rglob("*.tsv")}
     assert files and _session_copies(), "the session holds its copies of the example data"
     try:
         for f, original in files.items():

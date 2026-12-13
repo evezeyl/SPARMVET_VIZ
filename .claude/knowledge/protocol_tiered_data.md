@@ -12,7 +12,7 @@ The pipeline was suffering from severe memory and processing bottlenecks (e.g., 
 We implemented a **Tiered Data Lifecycle** to drastically decouple the heavy relational assembly phase from the lightweight UI exploration phase.
 
 - **Tier 1 (The Anchor)** represents the heavy, one-time generation of the fully joined dataset, strictly materialized to disk via Parquet.
-- **Tier 2 (The View)** represents the transient, ultra-fast queries run against the Parquet anchor using Predicate Pushdown and Lazy evaluation. This tier can hold data transformations necessary for the visualization (eg. long format transformation for the plot, aggregation, etc.) but NOT filtering or selection of data (Ensure that this is specified in the documentation. Reason being that raw data actually viewed are from the data tier 1, and that tier 2 is to allow fast plotting). Implement a defensive programming approach to ensure that the data tier 2 operations follow those requirements.
+- **Tier 2 (The View)** represents the transient, ultra-fast queries run against the Parquet anchor using Predicate Pushdown and Lazy evaluation. This tier can hold data transformations necessary for the visualization (eg. long format transformation for the plot, aggregation, filtering, etc.). A filter in tier 2 is allowed (D-0818, D-0022).
 
 Because this is a fundamental architectural decision, we physically split the codebase logic into `persistence/` (for Tier 1) and `performance/` (for Tier 2) subpackages within the `transformer` library.
 

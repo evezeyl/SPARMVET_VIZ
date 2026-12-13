@@ -87,9 +87,17 @@ def _set_aside_lines(records: list) -> list[str]:
     return [f"{r['place_words']}: {r['action']} {', '.join(f'{k}={v}' for k, v in r['params'].items())} -- reason: {r['reason']} -- set aside on metadata "
             f"{(r.get('set_aside') or {}).get('metadata_version') or '?'}: {(r.get('set_aside') or {}).get('reason') or ''}" for r in records]
 
+# D-1285: the exported tables are UTF-8 text with no byte-order mark; the README says how to open them in Excel (PROVISIONAL words)
+EXCEL_UTF8_LINES = (
+    "  The tables (.tsv) are UTF-8 text and carry no byte-order mark. Excel may show letters such as Æ, Ø and Å wrongly when you",
+    "  double-click a table. To open one: in Excel choose Data, From Text/CSV, set File origin to UTF-8, then Load.",
+)
+
+
 def exported_tiers(*, has_t2: bool, has_t3: bool) -> list:
-    """The tiers whose tables are in the bundle, for the README and the report (HOME-WALK F): T1 always, T2 when a dataset of the plots has tier-2 steps
-    (the same condition that writes its T2 file), T3 when a plot has audited or tier-3 steps (the same condition that writes its T3 file)."""
+    """The tiers listed in the README "Tiers" line and the report (HOME-WALK F): T1 always, T2 when a dataset of the plots has tier-2 steps (the same condition that writes
+    its T2 file), T3 when a step (tier-3 steps of the recipe or audit steps) changes the table of a plot. It is NOT the list of files: every plot has a `T3_data_<plot>.tsv`
+    (D-1269), also when no step reaches it; the README line says so."""
     return ["T1"] + (["T2"] if has_t2 else []) + (["T3"] if has_t3 else [])
 
 
@@ -1302,7 +1310,13 @@ def define_export_server(input, output, session, *,
         # audited them, or the recipe writes tier-3 steps for them. Each has its own T3 data file in the bundle (the plot is drawn from it).
         audited_plots = {p for p, _ in all_plots if p in _place_plot_ids}
         recipe_t3_plots = {p for p, _ in all_plots if tier3_steps(cfg.raw_config, p)}      # the plots whose recipe writes tier-3 steps of its own (the table of such a plot is part of the Result)
-        t3_table_plots = audited_plots | recipe_t3_plots
+        t3_table_plots = audited_plots | recipe_t3_plots       # the plots whose table is changed by a step; EVERY plot has a T3 file (D-1269), the others hold the table they read
+
+        def _reads_tier(spec: dict) -> str:
+            """The tier of the table a plot with no step of its own reads: T2 when its table has tier-2 steps, else T1 (the table has no tier 2 of its own)."""
+            target = spec.get("target_dataset")
+            return "T2" if target and tier2_steps(cfg.raw_config, target) else "T1"
+        plot_reads = {_p: _reads_tier(_s) for _p, _s in all_plots}
 
         # PLOT-TABLE-ORDER-1: check before anything is written. If the audit steps cannot run (in their recorded order, tier 1, tier 2, tier 3), the table, the plot
         # and the exported recipe would differ or fail: nothing is exported. The one read of the export builds the audit copy, which names the step and its place.
@@ -1651,30 +1665,27 @@ def define_export_server(input, output, session, *,
                     # Build rule T3 > T2 > T1: the base is the table the plot reads (`materialize_tier3`: the stored Tier 2, which
                     # is Tier 1 when the table has no tier2 steps, plus the plot's own tier-3 steps of the recipe); the plot's
                     # audited filters and drops go on top.
-                    # Written for every plot that has audited steps or tier-3 steps in the recipe: its plot is built from this
-                    # data, so the file must be there. Other plots have no T3 file (their plot reads T2).
-                    if t3_table_plots:
-                        for _t3_pid, _t3_spec in all_plots:
-                            if (_t3_spec.get("target_dataset") or "__tier1_anchor__") != ds_key:
-                                continue
-                            if _t3_pid not in t3_table_plots:
-                                continue
-                            try:
-                                if target_ds:
-                                    lf_t3 = _read_plot_table(_t3_pid)
-                                else:
-                                    lf_t3 = tier1_anchor()
-                                tsv_path = tmpdir_path / f"{safe_ds}_T3_{render_name(_t3_pid)}.tsv"
-                                lf_t3.collect().write_csv(str(tsv_path), separator="\t")
-                                with open(tsv_path, "rb") as f:
-                                    zf.writestr(f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}.tsv", f.read())
-                                _t3_written.add((ds_key, _t3_pid))
-                            except Exception as e:
-                                _lost(f"the audited data of the plot '{_t3_pid}'", e)
-                                zf.writestr(
-                                    f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}_ERROR.txt",
-                                    f"T3 data export failed:\n{e}"
-                                )
+                    # Written for EVERY plot (D-1269): a plot with steps of its own gets the table after them; a plot with none gets the table
+                    # it reads (T2, or T1 when its table has no tier-2 step), read the same way (`_read_plot_table`).
+                    for _t3_pid, _t3_spec in all_plots:
+                        if (_t3_spec.get("target_dataset") or "__tier1_anchor__") != ds_key:
+                            continue
+                        try:
+                            if target_ds:
+                                lf_t3 = _read_plot_table(_t3_pid)
+                            else:
+                                lf_t3 = tier1_anchor()
+                            tsv_path = tmpdir_path / f"{safe_ds}_T3_{render_name(_t3_pid)}.tsv"
+                            lf_t3.collect().write_csv(str(tsv_path), separator="\t")
+                            with open(tsv_path, "rb") as f:
+                                zf.writestr(f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}.tsv", f.read())
+                            _t3_written.add((ds_key, _t3_pid))
+                        except Exception as e:
+                            _lost(f"the table file of the plot '{_t3_pid}'", e)
+                            zf.writestr(
+                                f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}_ERROR.txt",
+                                f"T3 data export failed:\n{e}"
+                            )
 
                 # ── Tables that no plot reads (D-0457): their Tier 1 file, read as the others are read (the orchestrator, the keys of
                 # this export), and nothing else: no Tier 2 and no Tier 3 can exist for a table no plot reads (S07, J14), no audit step is
@@ -2285,9 +2296,12 @@ def define_export_server(input, output, session, *,
                     qmd_lines.append(f"[Audited result data (T2)]({_data_folder}/T2_data_audited.tsv)")
                 for _plot in plot_list:
                     if (_data_key, _plot) in _t3_written:
-                        _t3_label = "Data of the plot after the audit steps (T3)" if _plot in audited_plots else "Data of the plot (T3)"
+                        _t3_label = ("Data of the plot after the audit steps (T3)" if _plot in audited_plots
+                                     else "Data of the plot (T3)" if _plot in t3_table_plots
+                                     else "Data the plot reads (T1, unchanged)" if plot_reads[_plot] == "T1"
+                                     else "Data the plot reads (T2, unchanged)")
                         qmd_lines.append(f"[{_t3_label} of {_qp(_plot)}]({_data_folder}/T3_data_{_quote(plot_file(_plot))}.tsv)  ")
-                        qmd_lines.append(f"*{_qp(t3_file_sentence(_data_folder, _plot, _plot in audited_plots, _plot in recipe_t3_plots))}*  ")
+                        qmd_lines.append(f"*{_qp(t3_file_sentence(_data_folder, _plot, _plot in audited_plots, _plot in recipe_t3_plots, plot_reads[_plot]))}*  ")
                 qmd_lines.append("")
 
             # Tables that no plot reads (D-0457). PROVISIONAL wording (not decided).
@@ -2492,12 +2506,11 @@ def define_export_server(input, output, session, *,
                 mapping_block.append(f"  {safe_ds}/" if safe_ds == ds_key else f"  {safe_ds}/   (the table '{ds_key}'; another table has the same name on a system that ignores capitals)")
                 tier_files = ["T1_data.tsv"] \
                     + (["T2_data.tsv"] if ds_key in exported_t2 else []) \
-                    + ([f"T3_data_{plot_file(_p)}.tsv" for _p in plot_list if _p in t3_table_plots])
+                    + ([f"T3_data_{plot_file(_p)}.tsv" for _p in plot_list])
                 mapping_block.append(f"    data : {', '.join(tier_files)}")
                 mapping_block.append(f"    plots: {', '.join(plot_list)}")
                 for _p in plot_list:
-                    if _p in t3_table_plots:
-                        mapping_block.append("    " + t3_file_sentence(safe_ds, _p, _p in audited_plots, _p in recipe_t3_plots))
+                    mapping_block.append("    " + t3_file_sentence(safe_ds, _p, _p in audited_plots, _p in recipe_t3_plots, plot_reads[_p]))
 
             # Decision hashes block for README
             _dh = prov.get("decision_hashes", {})
@@ -2551,7 +2564,7 @@ def define_export_server(input, output, session, *,
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
                 (f"Plot warnings    : {sum(len(v) for v in _plot_warning_rows.values())} (listed under 'Plot warnings' below)"
                  if _plot_warning_rows else "Plot warnings    : none"),
-                f"Tiers            : {', '.join(prov['tiers_exported'])}",
+                f"Tiers            : {', '.join(prov['tiers_exported'])}   (T3 is listed only when a step changes the table of a plot; every plot has a T3 file)",
                 "",
                 "Software",
                 "-" * 40,
@@ -2610,9 +2623,10 @@ def define_export_server(input, output, session, *,
                   if audit_recipe_file else []),
                 *(["  <dataset>/T1_data_audited.tsv, T2_data_audited.tsv — the same tables with the audit steps applied (only in an export made in Audit mode, only for a",
                    "                     table an audit step changes; the original file beside it is unchanged)"] if _audited_written else []),
-                "  <dataset>/T3_data_<plot>.tsv — the table a plot is drawn from (T3), written for a plot that has tier3 steps of the recipe or audit steps: T2 (T1 when",
-                "                     there are no tier2 steps) plus that plot's own tier3 steps of the recipe plus the audit steps that reach it; the line of each plot under",
-                "                     'Dataset -> Plots' says which of these it holds (the recipe's own steps are not audit steps)",
+                "  <dataset>/T3_data_<plot>.tsv — the table a plot is drawn from, one file for EVERY plot. A plot with tier3 steps of the recipe or audit steps: T2 (T1 when",
+                "                     there are no tier2 steps) plus that plot's own tier3 steps of the recipe plus the audit steps that reach it. A plot with none of these: the table it",
+                "                     reads, unchanged (T2, or T1 when its table has no tier2 steps). The line of each plot under 'Dataset -> Plots' says which table it holds",
+                "                     (the recipe's own steps are not audit steps)",
                 "  audit_steps.yaml  — human-readable audit record (when T3 has steps)",
                 *([id_log_line] if id_log_line else []),
                 *([f"      {_s}" for _s in _id_sentences]),
@@ -2646,9 +2660,12 @@ def define_export_server(input, output, session, *,
                 "  T3 = the table a plot is drawn from: T2 (or T1 without tier2 steps) with the",
                 "       plot's own tier3 steps of the recipe, if it has some, and with the steps the",
                 "       analyst sent to audit (rows/columns removed, each with a reason). Only audited",
-                "       steps are exported; exploration filters never are. One file per plot that has",
-                "       tier3 steps in the recipe or audit steps: T3_data_<plot>.tsv; each is named in",
-                "       'Dataset -> Plots' as after the recipe's own steps, after the audit steps, or both.",
+                "       steps are exported; exploration filters never are. One file for every plot:",
+                "       T3_data_<plot>.tsv; each is named in 'Dataset -> Plots' as after the recipe's own steps,",
+                "       after the audit steps, both, or as the table the plot reads unchanged (T2 or T1).",
+                "",
+                "Open the tables in Excel:",
+                *EXCEL_UTF8_LINES,
             ]
             zf.writestr(f"{bundle_dir}/README.txt", "\n".join(readme_lines))
 

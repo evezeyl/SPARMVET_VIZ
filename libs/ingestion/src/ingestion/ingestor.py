@@ -199,6 +199,7 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
     if file_kind(path) != "tsv":
         return
     import csv
+    # WHY replace is safe: the whole file was already checked as strict UTF-8 by check_text_encoding (validate_read, ingest); only field counts and line numbers leave here
     with open(path, newline="", encoding="utf-8", errors="replace") as handle:
         reader = csv.reader(handle, delimiter="\t", quotechar='"')
         width = None

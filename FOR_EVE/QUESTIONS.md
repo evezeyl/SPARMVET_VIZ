@@ -44,6 +44,28 @@ All five come from the build of AUDIT-ONE-FORM (D-1280, branch `task/audit-one-f
 - Related: D-0690 (HOME reading an audit recipe, parked after the demo).
 - Recommendation: (a) until D-0690; then decide (b) with it. When the refusal is shown, `integrity_errors` also gives a second line, "An original step was removed (17 in the original, 16 in the copy)", which is confusing because no step was removed; it is worth fixing together with option (b) (code not changed now).
 
+**203. In which encoding does the app read the output of other programs (task ENCODING-UTF8-READS)?** The app starts other programs (the Claude CLI, `git`, `ps`, Quarto) and reads what they print as text with `subprocess(..., text=True)`. That uses the computer's own encoding, not UTF-8 stated in the code (D-1283 says every read states UTF-8; it speaks of files, so this was not decided for program output).
+- What the user sees: the answer of the Claude CLI (`app/blueprint/helper_adapters.py:171`, `libs/blueprint_arch/src/blueprint_arch/agent_adapter.py:293`) and the text of a failed Quarto render (`export_handlers.py:2448`). On a Windows computer that is not set to UTF-8, letters such as æ, ø, å in the answer could come out wrong. `git` and `ps` give ASCII in practice (a version, a commit id, a time), so they change nothing.
+- (a) UTF-8 strict everywhere: one rule, one test, the same on every computer. Risk: a program that prints in the computer's encoding fails to decode (an error instead of wrong letters).
+- (b) Per program: UTF-8 where the program prints UTF-8 (to verify for each), the computer's own encoding elsewhere, with a comment that says why. Most exact, but more to verify and to keep.
+- (c) Leave as built: nothing to change, wrong letters possible on Windows in the Claude answer.
+- Recommendation: (a) for the Claude CLI calls (they carry the user's text and the proposal the user reads), and the same for the others so the rule stays one line and a test can hold it; ASCII-only programs are not affected.
+- Not verified: no run on Windows; which encoding Quarto prints its messages in; that the Claude CLI prints UTF-8 on Windows (reasoned from the way it writes JSON, not run).
+
+**204. Should the four import checks ("legs") be recorded when the bundle has no `session` block (task IMPORT-LEGS-IN-SESSION-EVENT)?** The import now writes the results of the data, engine, recipe and t3_steps checks into the `bundle_imported` event (D-0435 point 1: the result is kept in the record). That event is written only when the bundle names the session it was made from (its `session` block). Bundles from before that block exist. No ledger line decides this (D-0435 says the result is kept; D-1272 says a check only informs).
+- What the user sees: nothing in the app; the difference is in the session's record. With the bundle as built, a bundle with no `session` block and a mismatch leaves no trace of the mismatch in the session.
+- (a) As built: record only when the bundle names its session. Nothing else changes.
+- (b) Always write the `bundle_imported` event when a session is made; the origin fields are then empty (no exporting session) and `legs` is filled. The record always holds the checks. Cost: a changed event for old bundles; a test that today expects no event without the block (`app/tests/test_session_zip_s10.py`) must be adapted.
+- (c) Write a separate event for the checks (own kind), always, and leave `bundle_imported` as it is.
+- Recommendation: (b). D-0435 says the result is kept in the record, and a mismatch is the case where a record matters most; leaving old bundles out would hide it exactly there. The check only informs (D-1272), so it blocks nothing.
+
+**205. Should a re-import of a bundle whose session already exists record its own results (task IMPORT-LEGS-IN-SESSION-EVENT)?** The same bundle imported twice finds the session that already holds it and makes none (D-1062), and no new event is written. The second import may run on another machine state (another app commit, another local recipe), so its four checks can differ from the first. No ledger line decides this (D-0435, D-1272).
+- What the user sees: the toast and the report of the second import show the new results; the session's record shows only the first.
+- (a) As built: no new event; the record keeps the first import's results.
+- (b) Add an event of its own (for example `bundle_checked`) with the new `legs` and the time, to the existing session. The record then shows every check, as the checks of one import never replace another.
+- (c) Replace `legs` in the first event. Not recommended: it changes an event after it was written (the register events are append only).
+- Recommendation: (b). The record stays append only, nothing is overwritten, and a user who sees a mismatch in the second report can find it in the session too. Cost: one more event kind in the closed list of events.
+
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal.
 
 ## Asked, not decided (names and letters, task NORDIC-NAMES-END-TO-END; asked 2026-12-12)
@@ -115,4 +137,4 @@ Your answer:
 
 ## Counts
 
-2026-12-12, after the records pass: open questions 11 (192 to 197 names and letters, asked 2026-12-12; 198 to 202 AUDIT-ONE-FORM). Question 161 (with 162 and 179) was answered on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-12, after the records pass: open questions 14 (192 to 197 names and letters, asked 2026-12-12; 198 to 202 AUDIT-ONE-FORM; 203 encoding of program output; 204 and 205 import checks in the session record, asked 2026-12-13). Question 161 (with 162 and 179) was answered on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).

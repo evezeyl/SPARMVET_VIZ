@@ -160,16 +160,21 @@ def place_line(place: str, raw: Any) -> str:
     return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), kind, name), tier == "T3", int(tier[1]))
 
 
-def t3_file_sentence(folder: str, plot_id: str, audited: bool, recipe_steps: bool) -> str:
-    """One plain sentence for a `T3_data_<plot>.tsv` file of the export: which table it is. A plot is drawn from this table, so it is part of the Result; a recipe's own tier-3 steps are
-    never called audit steps (PROVISIONAL words). `audited`: an audit step reaches the plot; `recipe_steps`: the recipe writes tier-3 steps of its own for the plot."""
+def t3_file_sentence(folder: str, plot_id: str, audited: bool, recipe_steps: bool, reads: str = "T2") -> str:
+    """One plain sentence for a `T3_data_<plot>.tsv` file of the export: which table it is (D-1269: a file is written for EVERY plot). A plot is drawn from this table, so it is part of the Result; a recipe's own
+    tier-3 steps are never called audit steps (PROVISIONAL words). `audited`: an audit step reaches the plot; `recipe_steps`: the recipe writes tier-3 steps of its own for the plot; `reads`: for a plot with no step of
+    its own, the tier of the table it reads ("T1" or "T2")."""
     path = f"{folder}/T3_data_{plot_id}.tsv"
     if audited and recipe_steps:
         what = "the table of this plot after its own steps of the recipe and after the audit steps"
     elif audited:
         what = "the table of this plot after the audit steps (the recipe writes no tier-3 step of its own for this plot)"
-    else:
+    elif recipe_steps:
         what = "the table of this plot after its own steps of the recipe (no audit step reaches this plot; this is the Result, not audited content)"
+    elif reads == "T1":
+        what = f"the table this plot reads, unchanged: the raw table (T1, {folder}/T1_data.tsv), because the recipe has no tier-2 step for it; no tier-3 step and no audit step reaches this plot"
+    else:
+        what = f"the table this plot reads, unchanged: the Result (T2, {folder}/T2_data.tsv); no tier-3 step and no audit step reaches this plot"
     return f"{path}: {what}."
 
 

@@ -175,7 +175,7 @@ def test_the_plotted_table_keeps_its_files_and_every_other_member_is_unchanged(t
     assert "C/T2_data.tsv" not in members, "C has no tier 2 steps"
     new = {f"{t}/T1_data.tsv" for t in "TUVD"}
     assert sorted(set(members) - new) == sorted(
-        ["C/T1_data.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml", "audit_log.jsonl", "audit_log.md"]
+        ["C/T1_data.tsv", "C/T3_data_p.tsv", "C/plots/p.png", "README.txt", "report.qmd", "effective_run.yaml", "lineage/lineage_graph.json", "id_log.yaml", "audit_log.jsonl", "audit_log.md"]
         + [n for n in members if n.startswith("report_")]), sorted(members)
 
 
@@ -192,7 +192,7 @@ def test_a_recipe_with_no_such_table_gives_the_same_bundle_as_before(tmp_path, m
     bump(recipe)
     clear_data_analysis_recipe_cache()
     members = _members(_zip(_export(world, monkeypatch)[0]))
-    assert sorted(n for n in members if n.endswith(".tsv")) == sorted(f"{t}/T1_data.tsv" for t in "TUVCD")
+    assert sorted(n for n in members if n.endswith(".tsv")) == sorted([f"{t}/T1_data.tsv" for t in "TUVCD"] + [f"{t}/T3_data_p_{t}.tsv" for t in "TUVCD"]), "T1 of every table and one T3 file per plot (D-1269)"
     for name in ("README.txt", "report.qmd"):
         assert "no plot reads" not in members[name].decode().lower(), name
 

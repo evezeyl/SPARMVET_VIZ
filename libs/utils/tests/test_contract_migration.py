@@ -156,3 +156,19 @@ def test_the_next_join_and_the_comments_around_the_removed_key_are_not_swallowed
     data = load(path)
     assert set(data["joins"]) == {"J", "K"} and data["joins"]["K"]["steps"]["tier1"][-1]["exprs"] == ["sample_id"]
     assert data["joins"]["J"]["ingredients"] == [{"dataset_id": "A"}] and "# about the groups" in path.read_text()
+
+
+def test_a_recipe_that_is_not_utf8_is_refused_and_the_fragment_is_not_deleted(tmp_path):
+    """D-1283: a Latin-1 recipe that may still include the fragment is refused with TEST_LAB as the way out; it is not read with replaced letters."""
+    import pytest
+    from utils.recipe_edit import EditRefused
+
+    (tmp_path / "frag.yaml").write_text("sample_id: categorical\n")
+    head = BASE[:BASE.index("    final_contract:")]
+    first = write(tmp_path, head + "    final_contract: !include frag.yaml\nanalysis_groups: {}\n", "first.yaml")
+    (tmp_path / "other.yaml").write_bytes("id: o\ninfo: {ui_label: København}\nx: !include frag.yaml\n".encode("latin-1"))
+    with pytest.raises(EditRefused) as caught:
+        migrate_contracts(first, apply=True)
+    assert "other.yaml" in str(caught.value) and "TEST_LAB" in str(caught.value) and "not UTF-8" in str(caught.value)
+    assert (tmp_path / "frag.yaml").exists()
+    assert "final_contract" in first.read_text()         # nothing was written either

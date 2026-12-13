@@ -55,49 +55,46 @@ def test_the_export_after_an_upload_reads_the_uploaded_data_and_says_so(page: Pa
     own.write_text(lines[0] + "\t".join(cells) + "".join(lines[2:]))
     sha = hashlib.sha256(own.read_bytes()).hexdigest()
     original = TABLE_FILE.read_bytes()
-    try:
-        _load_data_analysis_recipe(page, shiny_app.url)
-        _open_export_panel(page)
-        before = _download(page)
-        before_names = before.namelist()
-        assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in before_names)
-        assert MARKER not in _read(before, "/ResFinder/T1_data.tsv"), "the marker is in the export made on the example data: the test would prove nothing"
-        before_key = _tier1_key(_read(before, "README.txt"), "ResFinder")
+    _load_data_analysis_recipe(page, shiny_app.url)
+    _open_export_panel(page)
+    before = _download(page)
+    before_names = before.namelist()
+    assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in before_names)
+    assert MARKER not in _read(before, "/ResFinder/T1_data.tsv"), "the marker is in the export made on the example data: the test would prove nothing"
+    before_key = _tier1_key(_read(before, "README.txt"), "ResFinder")
 
-        page.locator("#nav_accordion").get_by_text("Data Import").first.click()
-        _wait_shiny(page)
-        page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=10_000)
-        page.set_input_files("#data_import_multi_upload", str(own))
-        page.wait_for_selector("#data_import_assign_0", timeout=15_000)
-        page.select_option("#data_import_assign_0", "ResFinder")
-        _wait_shiny(page)
-        page.locator("#data_import_apply").click()
-        expect(page.locator(".modal-content")).to_contain_text("This starts a new session", timeout=60_000)
-        page.locator("#data_import_confirm_new_session").click()
-        expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
-        _wait_shiny(page, 120_000)
+    page.locator("#nav_accordion").get_by_text("Data Import").first.click()
+    _wait_shiny(page)
+    page.wait_for_selector("#data_import_multi_upload", state="attached", timeout=10_000)
+    page.set_input_files("#data_import_multi_upload", str(own))
+    page.wait_for_selector("#data_import_assign_0", timeout=15_000)
+    page.select_option("#data_import_assign_0", "ResFinder")
+    _wait_shiny(page)
+    page.locator("#data_import_apply").click()
+    expect(page.locator(".modal-content")).to_contain_text("This starts a new session", timeout=60_000)
+    page.locator("#data_import_confirm_new_session").click()
+    expect(page.locator("body")).to_contain_text("1 file(s) imported and kept by the app", timeout=60_000)
+    _wait_shiny(page, 120_000)
 
-        _open_export_panel(page)
-        z = _download(page)
-        names = z.namelist()
-        refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
-        assert not refused, f"the export after an upload was refused: {z.read(refused[0]).decode()[:600]}"
-        assert not [n for n in names if n.endswith("_ERROR.txt")], [n for n in names if n.endswith("_ERROR.txt")]
+    _open_export_panel(page)
+    z = _download(page)
+    names = z.namelist()
+    refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
+    assert not refused, f"the export after an upload was refused: {z.read(refused[0]).decode()[:600]}"
+    assert not [n for n in names if n.endswith("_ERROR.txt")], [n for n in names if n.endswith("_ERROR.txt")]
 
-        # the data of the figures is the uploaded data
-        assert MARKER in _read(z, "/ResFinder/T1_data.tsv"), "the export did not read the uploaded file"
-        readme = _read(z, "README.txt")
-        assert _tier1_key(readme, "ResFinder") != before_key, "the tier-1 key did not change with the uploaded content"
-        assert "the uploaded file 'my_own_resfinder.tsv', kept by the app" in readme
-        assert f"sha256 {sha}" in readme
+    # the data of the figures is the uploaded data
+    assert MARKER in _read(z, "/ResFinder/T1_data.tsv"), "the export did not read the uploaded file"
+    readme = _read(z, "README.txt")
+    assert _tier1_key(readme, "ResFinder") != before_key, "the tier-1 key did not change with the uploaded content"
+    assert "the uploaded file 'my_own_resfinder.tsv', kept by the app" in readme
+    assert f"sha256 {sha}" in readme
 
-        run = yaml.safe_load(_read(z, "effective_run.yaml"))
-        record = run["data_files"]["ResFinder"]
-        assert record["read_from"] == "app_copy_of_upload" and record["original_name"] == "my_own_resfinder.tsv" and record["sha256"] == sha, record
-        assert f"/sessions/{run['session']['session_id']}/data/{sha[:SHORT_HASH_LENGTH]}.tsv" in record["path"].replace("\\", "/"), record["path"]
-        # the other tables still say they are the example data (they were not replaced)
-        other = {t: r["read_from"] for t, r in run["data_files"].items() if t != "ResFinder"}
-        assert other and set(other.values()) == {"app_copy_of_example_data"}, other
-        assert TABLE_FILE.read_bytes() == original, "the user's own file was changed"
-    finally:
-        TABLE_FILE.write_bytes(original)
+    run = yaml.safe_load(_read(z, "effective_run.yaml"))
+    record = run["data_files"]["ResFinder"]
+    assert record["read_from"] == "app_copy_of_upload" and record["original_name"] == "my_own_resfinder.tsv" and record["sha256"] == sha, record
+    assert f"/sessions/{run['session']['session_id']}/data/{sha[:SHORT_HASH_LENGTH]}.tsv" in record["path"].replace("\\", "/"), record["path"]
+    # the other tables still say they are the example data (they were not replaced)
+    other = {t: r["read_from"] for t, r in run["data_files"].items() if t != "ResFinder"}
+    assert other and set(other.values()) == {"app_copy_of_example_data"}, other
+    assert TABLE_FILE.read_bytes() == original, "the user's own file was changed"

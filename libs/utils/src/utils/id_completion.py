@@ -473,6 +473,7 @@ def _row_start_lines(path: Path) -> List[int]:
     lines are not rows (the reader skips them too)."""
     import csv
     lines: List[int] = []
+    # WHY replace is safe: both callers read the file strictly before; only line numbers leave here and a replaced letter inside a cell moves no line start
     with open(path, newline="", encoding="utf-8", errors="replace") as handle:
         reader = csv.reader(handle, delimiter="\t", quotechar='"')
         previous_end = 0
