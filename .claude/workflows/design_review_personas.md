@@ -25,7 +25,7 @@ Novice user with real people.
    its evidence class.
 7. **Check the checkers.** An audit that passes proves only what it checks (example: the UML audit passed while two ADRs shared
    one number, and while diagrams disagreed). Name what an audit cannot see, and add the check when it can be automated.
-8. **Stop rule:** stop a persona when its question is answered with evidence, not when ideas run out; write down what was not
+8. **Stop rule:** stop a persona when its question is answered with evidence, not when ideas run out; write down what was not <!-- audit:allow-old-word -->
    covered.
 
 ## Findings table (use it every time)
@@ -85,7 +85,7 @@ effect preview); no check before the export (-> a pre-export review); the guaran
 
 ## 5. Proposed personas (not yet used; use when the topic needs them)
 
-| Persona | Question | Typical method |
+| Persona | Question | Typical method <!-- audit:allow-old-word --> |
 |---|---|---|
 | **Novice user** | can someone who did not write this use it correctly the first time? | 2-3 people, think-aloud, real warning texts, the real recipe; record where they hesitate or click through |
 | **Maintainer / operator** | can this be deployed, configured, migrated and debugged? | list config keys, failure messages, format versions and migrations, performance on large data, what a log shows after a failure |
@@ -95,6 +95,6 @@ effect preview); no check before the export (-> a pre-export review); the guaran
 
 ## Evidence that this works
 
-On 2026-11-11 the four personas found, between them, two verified engine bugs (#62, #63), one verified key bug that disabled the
+On 2026-11-11 the four personas found, between them, two verified engine bugs (#62, #63), one verified key bug that disabled the <!-- audit:allow-old-word -->
 join-key safeguards (#61), a duplicate ADR number, and a design change that makes the audit testable. None of these was found by
 the existing audits. The method costs time: use it for designs that affect results or decisions, not for cosmetic changes.

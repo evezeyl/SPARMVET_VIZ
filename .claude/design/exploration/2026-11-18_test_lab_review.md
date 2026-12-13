@@ -136,7 +136,7 @@ All VERIFIED by run unless marked.
 | `TEST_LAB.md:38`: after reconciling, the user selects which columns are keys | The screen has one free text box "Join key column" | Design differs. |
 | `TEST_LAB.md:3-6`: "all six tools are implemented and wired", "94 passing tests" | The extractor is not wired. I counted 103 test functions in `libs/test_lab/tests/` (not run) | Stale (VERIFIED for wiring). |
 | `rules_test_lab.md:99-103` the public API lists `PatternSuggestion` re-exported, etc. | Not checked | NOT CHECKED |
-| ADR-084 has a "Partly stale" banner for the old manifest words (`architecture_decisions.md:4006`) | The code is already format 1 for the bootstrapper top keys | ADR text is old; code newer. |
+| ADR-084 has a "Partly stale" banner for the old manifest words (`architecture_decisions.md:4006`) | The code is already format 1 for the bootstrapper top keys | ADR text is old; code newer. <!-- audit:allow-old-word --> |
 | `rules_test_lab.md` section 1: closing a tool panel resets it | Calculations are cached by Shiny until the button is pressed again; no code resets them on panel close | INFERRED; low risk. |
 
 ### 2.10 Will the recipes pass after the format change?

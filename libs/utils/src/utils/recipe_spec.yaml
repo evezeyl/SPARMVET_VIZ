@@ -235,7 +235,7 @@ renamed:
     description: "info.description"
     metadata: "metadata_schema"
     type: "removed: describe the recipe under info"
-    join_manifests: "joins"
+    join_manifests: "joins"  # audit:allow-old-word
   info:
     display_name: "ui_label"
     label: "ui_label (the recipe's one name: the HOME banner and the lists show it; D-0410)"

@@ -62,7 +62,7 @@ apikeys.txt
 
 # --- Outdated files (the archive is not the source of truth, 2026-11-26) ---
 # `.claude/outdated/` holds what the cleanup waves moved out of the live tree. Nothing there is current.
-# The manifests under `.claude/outdated/manifests/` may be read when a task names them.
+# The manifests under `.claude/outdated/manifests/` may be read when a task names them.  # audit:allow-old-word
 .claude/outdated/
 
 # --- Large binary / archive files ---

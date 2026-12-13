@@ -21,7 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = "3_test_no_joins"
-DATA_TEXT = (ROOT / "testing" / "recipes" / f"{TEMPLATE}.data.yaml").read_text(encoding="utf-8") + "\njoin_manifests: x\n"      # one line an old-key migration would rewrite
+DATA_TEXT = (ROOT / "testing" / "recipes" / f"{TEMPLATE}.data.yaml").read_text(encoding="utf-8") + "\njoin_manifests: x\n"      # one line an old-key migration would rewrite  # audit:allow-old-word
 
 
 def _load(relative: str):

@@ -30,7 +30,7 @@ All "required" statements are what the page says. Where a page was cut or silent
 | **DataCite 4.6** | `creatorName` (one, "Family, Given"), `nameType` (Personal/Organizational), `givenName`, `familyName`, `nameIdentifier` + scheme (ORCID, ROR, ISNI), `affiliation` (+ ROR id) | same fields with `nameType` Organizational | `creator` (1 to n) and `creatorName` | `contributorType` has 22 values; **ContactPerson** is one: "Person with knowledge of how to access, troubleshoot, or otherwise field issues related to the resource." | ORCID, ROR | repeat the property | not stated on the pages read | XML / JSON; no YAML form |
 | **Dublin Core terms** | none: no name parts, no email. Values are a URI or a text | none | none | `creator`, `contributor`, `publisher`, `rightsHolder` | URI | repeatable | not stated on the page read | RDF; no YAML form |
 | **Frictionless Data Package** | `contributors[]`: `title` (name, required), `path`, `email`, `role`, `organization` | same object (title = organisation name) | `title` | `author`, `publisher`, `maintainer`, `wrangler`, `contributor` (recommended values) | none | array | spec licence not stated | Yes (JSON, YAML is common, MEMORY) |
-| **Nextflow `manifest.contributors`** (since 24.10) | `name`, `affiliation`, `email`, `github`, `orcid`, `contribution` | none separate | not stated | `contribution`: list of `author`, `maintainer`, `contributor` | `orcid` URL | list of maps | not checked | Nextflow config (Groovy-like), not YAML |
+| **Nextflow `manifest.contributors`** (since 24.10) | `name`, `affiliation`, `email`, `github`, `orcid`, `contribution` | none separate | not stated | `contribution`: list of `author`, `maintainer`, `contributor` | `orcid` URL | list of maps | not checked | Nextflow config (Groovy-like), not YAML <!-- audit:allow-old-word --> |
 | **Galaxy tool XML `creator`** | `person`: `givenName`, `familyName`, `name`, `honorificPrefix`, `honorificSuffix`, `jobTitle`, `url`, `identifier`, `image`, `alternateName`, `description`, `address`, `email`, `telephone`, `faxNumber` | `organization`: `name`, `url`, `identifier`, `image`, `alternateName`, `description`, `address`, `email`, `telephone`, `faxNumber` | both optional | one element: `creator` (no contact role) | `identifier` | several `person` / `organization` | not checked | XML; the page says it is modelled on schema.org |
 | **R `Authors@R`** | `given`, `family`, `role`, `email`, `comment` (ORCID goes in `comment`) | use `cph` (copyright holder) with the legal name | each author needs a role | `aut`, `cre` (creator and maintainer), `ctb`, `cph` | ORCID, ROR "strongly encouraged" | several `person()` joined | not checked | R code, not YAML |
 
@@ -42,7 +42,7 @@ URLs read:
 - DataCite: https://datacite-metadata-schema.readthedocs.io/en/4.6/properties/creator/ , https://datacite-metadata-schema.readthedocs.io/en/4.6/appendices/appendix-1/contributorType/
 - Dublin Core: https://www.dublincore.org/specifications/dublin-core/dcmi-terms/
 - Frictionless: https://specs.frictionlessdata.io/data-package/
-- Nextflow: https://docs.seqera.io/nextflow/reference/config/manifest
+- Nextflow: https://docs.seqera.io/nextflow/reference/config/manifest <!-- audit:allow-old-word -->
 - Galaxy: https://docs.galaxyproject.org/en/latest/dev/schema.html
 - R: https://cran.r-project.org/doc/manuals/r-release/R-exts.html#The-DESCRIPTION-file
 

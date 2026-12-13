@@ -986,7 +986,7 @@ def test_the_name_rule_and_the_display_name_rule_give_the_same_result_in_any_ord
 
 def test_no_code_place_of_the_removed_name_key_is_left_in_the_real_tree():
     """The names pass is built (2026-11-23): the reads of the app features key `name` (the validator rule, the display fallback, the
-    sidebar validator label) are gone; the dry run lists none of them. The refusal table `renamed_keys.py` names `persona_id` and `name`
+    sidebar validator label) are gone; the dry run lists none of them. The refusal table `renamed_keys.py` names the old id key of the app features file and `name`
     as removed keys on purpose, and is not a read."""
     plan = tool.build_plan(ROOT)
     reads = [c for c in plan.code_places if c.key == tool.APP_FEATURES_NAME_KEY and c.kind == "code"]
@@ -995,7 +995,7 @@ def test_no_code_place_of_the_removed_name_key_is_left_in_the_real_tree():
 
 def test_the_dry_run_prints_the_code_places_of_the_name_key(tmp_path, capsys):
     root = tmp_path / "copy"
-    write(root, "app/modules/renamed_keys.py", '    "persona_id": "name",\n')
+    write(root, "app/modules/renamed_keys.py", '    "persona_id": "name",\n')  # audit:allow-old-word
     tool.main(["--root", str(root)])
     out = capsys.readouterr().out
     assert "name (app features file) (D-0481" in out and "app/modules/renamed_keys.py:1" in out
