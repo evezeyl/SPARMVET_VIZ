@@ -88,7 +88,7 @@ def run_pytest(python_bin: Path, lib_dir: Path, project_root: Path) -> tuple[int
         result = subprocess.run(
             [str(python_bin), "-m", "pytest", str(tests_dir), "-q", "--tb=short"],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8",
             cwd=str(project_root),
             timeout=TIMEOUT_SECONDS,
         )
@@ -108,7 +108,7 @@ def run_suite(python_bin: Path, suite_path: Path, lib_name: str, project_root: P
         result = subprocess.run(
             [str(python_bin), str(suite_path), "--output", str(out_dir)],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8",
             cwd=str(project_root),
             timeout=TIMEOUT_SECONDS,
         )

@@ -26,7 +26,7 @@ ROOTS = ("app/", "libs/", "config/", "docs/", ".claude/", "assets/", "scripts/")
 
 
 def tracked(root: Path):
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True).stdout
     # a folder called outdated holds records of what was; they name files that are gone on purpose
     return [f for f in out.split("\n") if f.endswith((".md", ".qmd")) and not f.startswith(SKIP_PREFIXES) and "/outdated/" not in f]
 

@@ -115,7 +115,7 @@ class CliAdapter:
         if exe is None:
             return Availability(False, f"The {self.command} command is not installed on this computer; the Claude helper (command line) is off.")
         try:
-            out = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=60, env=self._child_env())
+            out = subprocess.run([exe, "--help"], capture_output=True, text=True, encoding="utf-8", timeout=60, env=self._child_env())
         except (OSError, subprocess.TimeoutExpired) as error:
             return Availability(False, f"The {self.command} command does not answer ({error.__class__.__name__}); the Claude helper (command line) is off.")
         helptext = out.stdout + out.stderr
@@ -168,7 +168,7 @@ class CliAdapter:
         return read_answer(data)
 
     def _run(self, exe: str, request: HelperRequest, folder: Path) -> subprocess.CompletedProcess:
-        return subprocess.run(self.argv(exe, request), input=request.user_text, capture_output=True, text=True, timeout=self.timeout,
+        return subprocess.run(self.argv(exe, request), input=request.user_text, capture_output=True, text=True, encoding="utf-8", timeout=self.timeout,
                               cwd=folder, env=self._child_env())
 
 

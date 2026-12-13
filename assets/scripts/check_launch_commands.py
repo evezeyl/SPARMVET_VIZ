@@ -47,7 +47,7 @@ def try_command(cmd: str, timeout: int) -> tuple[bool, str]:
     cmd = re.sub(r"--port\s+\d+", f"--port {port}", cmd)
     if "--port" not in cmd:
         cmd += f" --port {port}"
-    proc = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = subprocess.Popen(["bash", "-c", cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
     start, status = time.time(), (False, "no answer before the timeout")
     try:
         while time.time() - start < timeout:

@@ -229,7 +229,7 @@ def build_export_provenance(
     try:
         release_version = _sp.check_output(
             ["git", "describe", "--tags", "--always"],
-            stderr=_sp.DEVNULL, text=True,
+            stderr=_sp.DEVNULL, text=True, encoding="utf-8",
         ).strip()
     except Exception:
         pass
@@ -2459,7 +2459,7 @@ def define_export_server(input, output, session, *,
                 try:
                     result = _sp.run(
                         render_command(str(qmd_tmp), out_ext, os.environ),
-                        capture_output=True, text=True, timeout=render_timeout(out_ext),
+                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=render_timeout(out_ext),
                         cwd=str(report_tmp_path),
                     )
                     render_stderr = result.stderr or ""

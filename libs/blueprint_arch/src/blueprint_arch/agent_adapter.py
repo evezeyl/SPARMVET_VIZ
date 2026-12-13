@@ -159,7 +159,7 @@ class ClaudeCliAdapter:
         try:
             ver = subprocess.run(
                 [self.BINARY, "--version"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True, encoding="utf-8", timeout=10,
             )
             if ver.returncode != 0:
                 raise RuntimeError(
@@ -181,7 +181,7 @@ class ClaudeCliAdapter:
                 probe = subprocess.run(
                     [self.BINARY, "--output-format", "text", "-p", "ok"],
                     cwd=probe_dir,
-                    capture_output=True, text=True, timeout=30,
+                    capture_output=True, text=True, encoding="utf-8", timeout=30,
                 )
                 if probe.returncode != 0:
                     raise RuntimeError(
@@ -290,7 +290,7 @@ class ClaudeCliAdapter:
                 cmd,
                 cwd=str(session_dir),
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8",
                 timeout=120,
             )
 

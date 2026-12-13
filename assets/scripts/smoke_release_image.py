@@ -60,7 +60,7 @@ def user_options(engine: str) -> List[str]:
 
 def selinux_label() -> str:
     """`:Z` on a system with SELinux (Fedora, RHEL), as the guide says; nothing elsewhere."""
-    return ":Z" if shutil.which("getenforce") and subprocess.run(["getenforce"], capture_output=True, text=True).stdout.strip() == "Enforcing" else ""
+    return ":Z" if shutil.which("getenforce") and subprocess.run(["getenforce"], capture_output=True, text=True, encoding="utf-8").stdout.strip() == "Enforcing" else ""
 
 
 def run_container(engine: str, image: str, port: int, mounts: List[str], env: Optional[dict] = None, read_only: bool = False, extra: Iterable[str] = (),
@@ -75,7 +75,7 @@ def run_container(engine: str, image: str, port: int, mounts: List[str], env: Op
     for mount in mounts:
         command += ["-v", mount]
     command += [*extra, image]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
     if result.returncode != 0:
         raise SmokeError(f"`{' '.join(command)}` failed:\n{result.stderr}")
 
@@ -99,7 +99,7 @@ def hostile_mounts(decoys: dict, label: str, user_site: bool = True) -> List[str
 def isolation_run(c: "Setup", decoys: dict) -> None:
     """The image started with the hostile configuration and `--isolation-report` (the same entry point as a real start): nothing of the computer may be on the import path."""
     command = [c.engine, "run", "--rm", *user_options(c.engine), *hostile_mounts(decoys, c.label), c.image, "--isolation-report"]
-    result = subprocess.run(command, capture_output=True, text=True, timeout=300)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=300)
     report = read_isolation_report(result.stdout + result.stderr)
     problems = isolation_problems(report, ["/sparmvet", "/usr/local"], locked_versions(), [Path("/hostile"), Path(IMAGE_HOME) / ".local"])
     if problems:
@@ -109,7 +109,7 @@ def isolation_run(c: "Setup", decoys: dict) -> None:
 
 def check_process_maps(engine: str) -> None:
     """The running app (process 1 of the container): none of the files it has mapped may come from the hostile configuration."""
-    text = subprocess.run([engine, "exec", NAME, "sh", "-c", "cat /proc/1/maps"], capture_output=True, text=True).stdout
+    text = subprocess.run([engine, "exec", NAME, "sh", "-c", "cat /proc/1/maps"], capture_output=True, text=True, encoding="utf-8").stdout
     if not text:
         raise SmokeError("Cannot read /proc/1/maps of the container, so the loaded libraries cannot be checked.")
     outside = sorted({line.split()[-1] for line in text.splitlines() if line.split()[-1:] and line.split()[-1].startswith(("/hostile", f"{IMAGE_HOME}/.local", "/home"))})
@@ -120,23 +120,23 @@ def check_process_maps(engine: str) -> None:
 
 
 def logs(engine: str) -> str:
-    result = subprocess.run([engine, "logs", NAME], capture_output=True, text=True)
+    result = subprocess.run([engine, "logs", NAME], capture_output=True, text=True, encoding="utf-8")
     return result.stdout + result.stderr
 
 
 def running(engine: str) -> bool:
-    return subprocess.run([engine, "ps", "-q", "--filter", f"name=^{NAME}$"], capture_output=True, text=True).stdout.strip() != ""
+    return subprocess.run([engine, "ps", "-q", "--filter", f"name=^{NAME}$"], capture_output=True, text=True, encoding="utf-8").stdout.strip() != ""
 
 
 def stop_container(engine: str) -> float:
     """Stop the container the way the guide says (`stop`); the seconds it took (a program that ignores the stop signal takes ten)."""
     began = time.time()
-    subprocess.run([engine, "stop", NAME], capture_output=True, text=True)
+    subprocess.run([engine, "stop", NAME], capture_output=True, text=True, encoding="utf-8")
     for _ in range(30):
         if not running(engine):
             break
         time.sleep(1)
-    subprocess.run([engine, "rm", "-f", NAME], capture_output=True, text=True)
+    subprocess.run([engine, "rm", "-f", NAME], capture_output=True, text=True, encoding="utf-8")
     return time.time() - began
 
 
@@ -291,7 +291,7 @@ def check_banner(text: str, *needles: str) -> None:
 
 
 def check_not_root(engine: str, uid: Optional[str] = None) -> None:
-    out = subprocess.run([engine, "exec", NAME, "sh", "-c", "id -u"], capture_output=True, text=True).stdout.strip()
+    out = subprocess.run([engine, "exec", NAME, "sh", "-c", "id -u"], capture_output=True, text=True, encoding="utf-8").stdout.strip()
     if out in ("", "0"):
         raise SmokeError(f"The container runs as user id '{out}' (root or unknown); it must not run as root.")
     if uid is not None and out != uid:
@@ -508,7 +508,7 @@ def run_7_refusals(c: Setup) -> None:
             old = c.work / "old_settings.yaml"
             old.write_text("deployment_type: filesystem\ndefault_app_features: release\nlocations:\n  user_data: /sparmvet/my_data/\n  data_analysis_recipes: /sparmvet/recipes/\n  raw_data: example_data/\n  gallery: assets/gallery_data/\n", encoding="utf-8")
             extra = ["-e", "SPARMVET_DEPLOYMENT=/sparmvet/old.yaml", "-v", f"{old}:/sparmvet/old.yaml:ro" + (",Z" if c.label else "")]
-        done = subprocess.run([c.engine, "run", "--rm", *user_options(c.engine), *extra, c.image], capture_output=True, text=True, timeout=300)
+        done = subprocess.run([c.engine, "run", "--rm", *user_options(c.engine), *extra, c.image], capture_output=True, text=True, encoding="utf-8", timeout=300)
         output = done.stdout + done.stderr
         if done.returncode != 2 or needle not in output:
             raise SmokeError(f"{what}: expected exit code 2 and a sentence with '{needle}', got {done.returncode}:\n{tail(output, 8)}")
@@ -524,10 +524,10 @@ def check_licence_files_in_image(engine: str, image: str) -> None:
     script = ("set -e; cd /sparmvet/app; test -s LICENSE; grep -q 'Norwegian Veterinary Institute' NOTICE; test -s DATA_SOURCES.md; test -s THIRD_PARTY_LICENSES/README.md; "
               "ls THIRD_PARTY_LICENSES/python-packages/linux | head -1 | grep -q .; test -s THIRD_PARTY_LICENSES/texts/pandoc-3.6.3-COPYING-GPL-2.0.txt; "
               "test -s app/src/www/vendor/licenses/dagre-0.8.5-LICENSE-MIT.txt; test -s /usr/local/lib/python3.14/LICENSE.txt; ls /usr/share/doc/*/copyright | head -3 | grep -q .; echo LICENCES-OK")
-    out = subprocess.run([engine, "run", "--rm", "--entrypoint", "sh", image, "-c", script], capture_output=True, text=True)
+    out = subprocess.run([engine, "run", "--rm", "--entrypoint", "sh", image, "-c", script], capture_output=True, text=True, encoding="utf-8")
     if "LICENCES-OK" not in out.stdout:
         raise SmokeError(f"The image lacks licence files (LICENSE, NOTICE, DATA_SOURCES.md, THIRD_PARTY_LICENSES, the Python licence or the Debian copyright files): {out.stdout[-300:]}{out.stderr[-300:]}")
-    labels = subprocess.run([engine, "inspect", "--format", "{{json .Config.Labels}}", image], capture_output=True, text=True).stdout
+    labels = subprocess.run([engine, "inspect", "--format", "{{json .Config.Labels}}", image], capture_output=True, text=True, encoding="utf-8").stdout
     for needle in ("org.opencontainers.image.licenses", "Apache-2.0", "org.opencontainers.image.vendor", "Norwegian Veterinary Institute", "org.opencontainers.image.documentation"):
         if needle not in labels:
             raise SmokeError(f"The image labels lack {needle}: {labels[:300]}")

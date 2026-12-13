@@ -146,7 +146,7 @@ def main() -> int:
             srv.wait(timeout=20)
         port = free_port()
         srv = subprocess.Popen([str(REPO / ".venv/bin/shiny"), "run", "app/src/main.py", "--port", str(port)],
-                               cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                               cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
         address = f"http://127.0.0.1:{port}/"
         for _ in range(60):
             try:

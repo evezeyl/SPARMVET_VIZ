@@ -164,7 +164,7 @@ while ((Get-Date) -lt $end) {
 
 
 def sh(*cmd: str, timeout: float = 600, check: bool = False) -> subprocess.CompletedProcess:
-    return subprocess.run(list(cmd), capture_output=True, text=True, timeout=timeout, check=check)
+    return subprocess.run(list(cmd), capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=check)
 
 
 class WinBox:
