@@ -44,6 +44,17 @@ Options:
 What changes for a user: the layout of the zip, the Import button and what the report says; no result changes.
 Recommendation: all as recommended. You can answer "all as recommended" or name the ones you want otherwise.
 Your answer:
+- O1: (a), one bundle export, no tick boxes: it always holds everything (plots, report, tables, the audit steps when there are any, the original recipe and data), full reproducibility, reimportable with no extra step or check in the UI. Replaces D-0298.
+- Also wanted (later, when the app is revised; now is fine too if it can be done): a second, separate selection export, where tables and figures are chosen one by one (for example with a selector), in an accordion. For plots and report one must be able to select format, quality and file type, as before. The selection export is not the reimportable one.
+- Selection export after an audit: audited files are renamed `_audited`, and a short list of the audit steps and reasons goes with them. Same content as in the bundle, avoiding duplicates.
+- O2: one layout and one reader, four buttons kept (export and import for the bundle, export and import for the session); each import button accepts either zip. We do not know which kind a person will give to a colleague.
+- O3: (a), the audit log is carried and continued at import, with one new log record kind "imported" (approved).
+- O4: (a), keep the audited tables. They are more important than the original tables, because they are what makes this analysis specific.
+- O6: no "Recipe as run" listing and no full recipe in the report: the recipe (with the audit steps) is the proof; the report is the reminder of what was changed and why, to help write an article or a report to a stakeholder. The audit table lists what was modified, where, why (the comment says what and why), samples removed (a number), the plots affected by name, and the date. Whether the count of removed samples can be produced is to be checked in the code.
+- O7: (b), every bundle holds the session part, built at export if no session was saved, so it can be imported wherever import is allowed (for example on a user's own installation).
+- Import and export are each switched on per setup. A server may let people export and inspect results without allowing any import (security, external people); off means no import buttons and the app refuses an import on the server side too. Found: today no setting turns the bundle import off (read in the code, not run), against D-0030.
+- A session built only for an export is built in a temporary place and then removed. Where sessions are switched on, the session is saved as today.
+- The app must not remove anything automatically on a user's own machine. Old sessions filling the disk of a server: still open, proposed to be part of the many-users study (M759).
 
 ### 216. Export as a session: 14 points that follow from the decisions (C1 to C14)
 
@@ -67,6 +78,10 @@ Plain context: these follow from the decisions of 2026-12-13. Nothing here is bu
 What changes for a user: the zip is one layout; a hand-edited or old file is refused with a plain line; the documentation says that the files of a session or an export are not to be edited by hand.
 Recommendation: confirm all. You can answer "confirmed" or name the points you object to.
 Your answer:
+- C1, C2, C7, C14: confirmed, with this: the audit steps go with the export and MUST be read and applied again at import whenever they exist (the saved audit files of the session), else the changes to the data set are not reproducible. They have a fingerprint. The readable list `audit_steps.yaml` and the other output files (tables, plots, report) get fingerprints too.
+- C4, C6, C8, C10, C13: confirmed.
+- C9: not as written. The audit steps are compared too: same recipe, same main data AND same audit steps is a duplicate and is refused; if the audit steps differ, the user can keep both. The session list must show who last changed each and when (proposed with the option she chose). Changes D-0743, and allows two sessions for one recipe and data (D-1062).
+- C3, C5, C11, C12: confirmed. For C11: StarUML was not open before; it is opened now, so the UML check can be tried (a running session may need a restart to reach it).
 
 ### 217. Missing values in a plot: how the order is fixed, and the words of the figshare recipe
 
@@ -92,6 +107,12 @@ Smaller points, recommended: accept as they are (stable; written in `current_lim
 What changes for a user: the same recipe gives the same picture in every run; the figshare bars carry two plain words instead of an empty label.
 Recommendation summary: 1a, 2B, smaller points accepted.
 Your answer:
+- Choice 1: (a). The fallback when a recipe says nothing about missing values is the one asked for in 206.
+- Also when a recipe sets a category order and says nothing about missing values: missing goes LAST, not on top (a second fix is needed). A column that is entirely missing has no order problem.
+- Choice 2: (B), two labels, in the plot's own tier 2: `plasmid replicon` for the 3371 empty cells (as neutral as possible, a plasmid is not a resistance gene) and `family not stated` for the 14 `NA`.
+- For now NO list of the families in this recipe: the two labels sit in their alphabetical place, not after the families. Write this as a known limitation. It is only a recipe to show that a lot of data can be opened.
+- A cleaning step is needed in the figshare recipe: `ANT(3'')` is in the data twice, 336 rows written normally and 254 with a hidden tab in front.
+- Order that has a meaning is set on the column as an ordered category (Enum); the plot scale setting does not reorder a stack. Keep that and document it.
 
 ### 218. What the hash of the audit steps covers (save, export, import)
 
@@ -104,7 +125,7 @@ Options:
 - C. The export definition (with the derived seeds). Con: it cannot be recomputed from the session file alone (it needs the recipe), it refuses old sessions, and it counts a pin twice.
 What changes for a user: with A, nothing visible; with B or C, sessions saved before the change can no longer be restored.
 Recommendation: A. The export-as-session design assumes it too.
-Your answer:
+Your answer: A.
 
 ### 219. The check of retired words fails on dev: is the bare word "recipe" retired?
 
@@ -117,7 +138,7 @@ Options:
 - C: retire the check. Pro: no work. Con: old words such as "persona" and "manifest" may come back unseen. ADR-091 point 8 (`:4452`) asked to keep the check.
 Recommendation: A. The decisions written since November use the bare word as the short form, and a check that can never pass protects nothing.
 What changes for a user: with A, nothing visible in the app; the retired-word list and the check change, and the old words that remain are fixed.
-Your answer:
+Your answer: A. But say in the abbreviations that "recipe" is short for "data analysis recipe", so that people do not get confused. It might be rewritten later.
 
 ## Counts
 
