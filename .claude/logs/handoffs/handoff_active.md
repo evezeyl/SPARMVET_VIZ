@@ -1,14 +1,20 @@
 # Handoff: active state (last update 2026-12-12)
 
-## OPEN STATE 2026-12-12 (read this first; newest)
+## OPEN STATE 2026-12-13 (read this first; newest)
+
+- **combined-6 landed on dev b33e2d6f (merge of `task/combined-6`) and pushed.** In it: BP-S13, BP-S16, BP-S16b, BP-S16c (Claude helper, on/off and key, deployment keys users, backends, key), TB2 (repeated ids of stacked batches), NORDIC-NAMES-END-TO-END, AUDIT-ONE-FORM. Ticked in `tasks.md` with the landing note. Checks on 14f6c296: headless 18689 passed, 0 failed, 17 skipped, 31 xfailed (`tmpAI/reports/combined-6_check.md`); whole browser list 97 files: 96 passed, 1 passed on retry (`app/tests/test_audit_shown_browser.py`, new task AUDIT-SHOWN-STAGE-WAIT).
+- New open tasks (2026-12-13): AUDIT-SHOWN-STAGE-WAIT, TEST-DEPLOYMENT-SCRIPT-USERS (waits for Eve's answer on the helper without `users: one`), UML-AUDIT-RECIPE-ONE-FORM.
+- **combined-7** (`task/combined-7`, worktree `.claude/worktrees/combined-7`): encoding UTF-8 reads, table folder guard, test data in place, sort and Excel limits, import legs event, doc fixes of 2026-12-12, T3 file for every plot. It is in its whole browser run. One failure there (`app/tests/test_audit_places_browser.py:165`) is a wrong comparison in the test; it is fixed on `task/export-t3-every-plot` 98a02ec3, to merge after the run.
+
+## OPEN STATE 2026-12-12
 
 - `dev` = 22de70da (merge `task/combined-4`), pushed to the fork. Merged in it: register-own-path, restore-own-copy, nordic-chars, recipe-copy-fallback, typed-value-all, tb1-stack-batches (TB1), tl2-lookalike-warn (ID-LOOKALIKE-WARN-1), bp-s15 (BP-S15), bp-s12d (BP-S12d), the export race fix; and 2bcf2655 (the Restore test adapted to D-0317 and D-1252). Tasks ticked in `tasks.md`. Reports: `tmpAI/reports/combined-4_check.md`.
-- **combined-5** (`.claude/worktrees/combined-5`): BP-S13, BP-S16, BP-S16b, BP-S16c, TB2. Headless clean (18561 passed). Running now: the smoke release and the whole browser list, one file at a time, about 6 to 7 hours. NOT on dev; the five tasks stay unticked until it lands.
+- **combined-5**: landed as combined-6 (see the 2026-12-13 block above).
 - **Waiting for Eve (2 questions):**
   1. Missing values in plots, options A to D (the panel recommends an explicit level, last, grey, told in the legend, report and export). Task PLOT-ORDER-MISSING-GROUP-1 (tasks.md); evidence `VIZAPP_RENEWAL/WORKBENCH/STUDIES/B_engine/MISSING_LEVEL_REPRODUCIBILITY.md`; panel `tmpAI/panel/missing_level/`.
   2. The Claude helper on a deployment without `users: one`: refuse to start, or helper off. Task BP-S16c; `tmpAI/reports/bp-s16b_builder.md`.
 - **Also waiting for Eve (not new):** BP-S17, TL-W and TB-W.
-- **Next, after combined-5 lands:** records for those five (tick BP-S13, BP-S16, BP-S16b, BP-S16c, TB2 with the merge hash and date); then the next plan B slices (after BP-S16b/BP-S16c: BP-S18 and BP-S20 by their order in tasks.md; BP-S17, TL-W and TB-W wait for Eve).
+- **Next:** the next plan B slices (BP-S18 and BP-S20 by their order in tasks.md; BP-S17, TL-W and TB-W wait for Eve).
 - **New follow-up tasks (2026-12-12):** BP-S20 notes (helper command length, `DataNotSent` texts); RELEASE-PROFILE-AGENTS-CONFIG; EXPORT-READY-BUSY-WAIT-ROBUST (a load flake); BLUEPRINT-AGENT-BACKEND-KEY-REMOVE (depends on BP-S21).
 - **Older blocks below are history.** The block "2026-12-11 evening" is superseded by this one.
 
