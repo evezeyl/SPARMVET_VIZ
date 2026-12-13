@@ -105,3 +105,12 @@ def test_d1310_the_page_element_id_of_a_free_text_group_id_is_ascii_x_hex_x_and_
     for ident, token in zip(ids, tokens):
         assert token.isascii() and token.replace("_", "").isalnum(), (ident, token)
     assert _bid("Cat \U0001f431") == "catX20XX1F431X" and _bid("a b") == "aX20Xb"
+
+
+def test_d1305_the_create_group_form_says_free_text_and_names_the_refused_characters():
+    """The modal is built inside a reactive effect, so the check reads the handler's source: the label no longer says snake_case, and the hint names the characters."""
+    from pathlib import Path
+    source = (Path(__file__).resolve().parents[1] / "handlers" / "blueprint_handlers.py").read_text(encoding="utf-8")
+    assert "Group ID (snake_case)" not in source
+    assert 'ui.input_text("bp_new_group_id", "Group ID"' in source
+    assert 'Free text. Not allowed: / \\\\ : * ? " < > | and a space or dot at the end.' in source
