@@ -213,3 +213,33 @@ def test_an_audit_recipe_with_no_audit_step_holds_no_audit_id_and_a_step_with_no
     with_step = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-12-12", world.plans)
     own = recipe_tiers.author_steps(with_step["data_schemas"]["ResFinder"], "tier1")
     assert own == world.loaded.raw["data_schemas"]["ResFinder"]["tier1"]["steps"], "the recipe's own steps are what they were, apart from the audit steps"
+
+
+def test_the_audit_recipe_with_notes_and_dates_in_its_comments_runs_alone_without_audit_steps_yaml(world, tmp_path):
+    """D-1291: the recipe works on its own. The folder holds the recipe and its example-data file and NO `audit_steps.yaml`; the comments carry reason, note and date (text for people, never
+    read back), and the tables and plots equal the ones HOME shows."""
+    nodes = [{**n, "place_note": "a note; with a semicolon", "verified_at": "2026-12-13T10:20:30+01:00"} for n in three_tiers(world)]
+    _, shown = home_audited(world, nodes)
+    folder = tmp_path / "audit_recipe"
+    folder.mkdir()
+    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-12-13", world.plans)
+    steps = [step for step in recipe_tiers_all(recipe) if recipe_tiers.is_audit_step(step)]
+    assert len(steps) == 3 and all(s["comment"].endswith("; 2026-12-13") and "; Note at this place: a note; with a semicolon; " in s["comment"] for s in steps), steps
+    (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _list_the_demo_data(folder, recipe["id"])
+    assert not list(folder.rglob("audit_steps.yaml"))
+    clear_data_analysis_recipe_cache()
+    alone = tables_and_plots(DataOrchestrator(folder), recipe["id"], recipe, tmp_path / "alone")
+    for key, frame in shown.items():
+        assert alone[key].equals(frame), key
+    clear_data_analysis_recipe_cache()
+
+
+def recipe_tiers_all(recipe):
+    """Every step of every tier of every table and plot of a recipe."""
+    for body in recipe["data_schemas"].values():
+        for tier in ("tier1", "tier2"):
+            yield from (body.get(tier) or {}).get("steps", [])
+    for group in recipe["analysis_groups"].values():
+        for plot in group["plots"].values():
+            yield from (plot.get("tier3") or {}).get("steps", [])
