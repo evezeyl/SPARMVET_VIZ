@@ -10,7 +10,7 @@ the codebase (`grep -rn "user_preferences\|UserPreferences\|StyleConfiguration"`
 section `[Implementation Deferred] ... Not implemented yet.` The design is kept here as a
 forward plan, not as documentation of current behaviour — it may change before it is built.
 The nearest shipped equivalent today is the T3 `aesthetic_override` audit node
-(`ui_implementation_contract.md §12a/§12g.9`), which is per-plot and audit-gated, not a
+(old `ui_implementation_contract.md` §12a, now `.claude/design/spaces/HOME.md` sections 8, 11, 13; §12g.9), which is per-plot and audit-gated, not a
 standing per-user preference.
 :::
 
