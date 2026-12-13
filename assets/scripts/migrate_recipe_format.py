@@ -21,6 +21,7 @@ from pathlib import Path
 
 from utils.contract_migration import migrate_contracts
 from utils.example_data import is_example_data_file
+from utils.recipe_edit import EditRefused
 from utils.recipe_migration import migrate_recipe_file
 from utils.strict_form_migration import migrate_strict_form
 
@@ -72,7 +73,11 @@ def main(argv=None) -> int:
         if not path.read_text(encoding="utf-8").lstrip().startswith(("id:", "#")) and "\nid:" not in path.read_text(encoding="utf-8"):
             continue
         if args.run == "C":
-            report = migrate_contracts(path, apply=args.apply)
+            try:
+                report = migrate_contracts(path, apply=args.apply)
+            except EditRefused as refused:                      # a file that is not UTF-8: say it plainly and stop (rules_data_analysis_recipe_structure.md section 11)
+                print(f"{path}: refused: {refused}", file=sys.stderr)
+                return 1
         elif args.run == "D":
             report = migrate_strict_form(path, apply=args.apply)
         else:
