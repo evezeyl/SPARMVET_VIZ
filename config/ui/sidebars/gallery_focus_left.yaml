@@ -7,5 +7,5 @@ panels:
 # PANEL_REGISTRY, _build_left_sidebar in home_theater.py) -- its renderer calls
 # gallery_viewer.build_sidebar_ui() directly, so this file now actually describes what
 # renders (it didn't before: the old data_analysis_recipe_info/gallery_search entries
-# were validated at startup but never read -- see the superseded note in
-# .claude/design/app_features_scoping_guide.md sections 2 to 4).
+# were validated at startup but never read -- see the 'Built differs' section, item 14,
+# of .claude/design/app_features_scoping_guide.md).

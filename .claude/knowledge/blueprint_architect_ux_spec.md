@@ -219,7 +219,7 @@ existing join node (edit pre-fill). Replaces the former fabricated join modal.
   `orchestrator.materialize_tier1` and computes **real** overlap on String-cast keys (mirrors the
   assembler): matched / left-only / right-only counts, match-rate, a dtype-family advisory
   (flags e.g. Float64 vs Int64 `'2022.0'` mismatch), and unmatched samples. Status-tinted box.
-- **Apply** (`btn_joint_apply`) — audit-gated on a non-empty justification (ui_implementation_contract §3);
+- **Apply** (`btn_joint_apply`) — audit-gated on a non-empty justification (`ui_implementation_contract.md`, section "The audit gatekeeper");
   emits a canonical step via `build_join_step` (symmetric `on`; asymmetric `left_on`+`right_on`;
   scalar vs list) into `logic_stack` (append, or replace when editing).
 

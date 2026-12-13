@@ -7,4 +7,4 @@ panels:
 # wrangle_studio.build_sidebar_ui(), moved there from home_theater.py's inline
 # construction. This file now actually describes what renders (it didn't before: the
 # old data_analysis_recipe_info/blueprint_nav entries were validated at startup but
-# never read -- see the superseded note in .claude/design/app_features_scoping_guide.md sections 2 to 4).
+# never read -- see the 'Built differs' section, item 14, of .claude/design/app_features_scoping_guide.md).

@@ -371,7 +371,7 @@ Each source has a checklist under `.claude/design/consolidation/app_features/`. 
 | `.claude/rules/rules_app_features_flags.md` | `rules_app_features_flags.md` |
 | `.claude/knowledge/app_features_traceability_matrix.md` | `app_features_traceability_matrix.md` |
 | `.claude/rules/rules_ui_dashboard.md` sections 2 and 3 | `rules_ui_dashboard.md` |
-| `.claude/rules/ui_implementation_contract.md` section 11 | `ui_implementation_contract.md` |
+| `.claude/rules/ui_implementation_contract.md` section 11 (old; now sections 2 to 4 of this page) | `ui_implementation_contract.md` |
 | `CLAUDE.md` section 8 | `CLAUDE.md` |
 | `.claude/rules/rules_runtime_environment.md` sections 2 and 5 | `rules_runtime_environment.md` |
 | `.claude/knowledge/architecture_decisions.md` (ADR-031, 048, 052, 053, 054, 070, 071, 073, 077, 078, 081, 088, 091, 092, 094, 096, 107, 076) | `architecture_decisions.md` |

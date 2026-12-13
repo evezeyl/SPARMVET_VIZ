@@ -1,4 +1,4 @@
-"""The branches of the metadata-update check of Data Import that the happy-path tests do not reach (.claude/design/spaces/HOME.md section 16; S7, S8; D-0985, D-0986, D-0763).
+"""The branches of the metadata-update check of Data Import that the happy-path tests do not reach (.claude/design/spaces/HOME.md section 16; session_register.md slices S7, S8; D-0985, D-0986, D-0763).
 
 Same world as `test_metadata_update.py` (a recipe `w`: data table A, a metadata file, a join and a plot): the check is run on real files, and only the orchestrator's reading of the ids
 or of the source files is made to fail. What matters is what the user is told and that a rule is never skipped in silence when it cannot be read.

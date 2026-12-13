@@ -299,7 +299,7 @@ class VizFactory:
                 component="VizFactory",
                 problem="T3 aesthetic_override supplied both 'fill_color' and 'fill_palette' (mutex). fill_palette takes precedence.",
                 location=f"VizFactory.render(plot_id='{plot_id}')",
-                fix="Use either 'fill_color' (hex) OR 'fill_palette' (palette name) — not both. See ui_implementation_contract.md §12g.9.",
+                fix="Use either 'fill_color' (hex) OR 'fill_palette' (palette name) — not both. See .claude/design/plot_config_cascade.md section 3.4.",
                 who="analyst",
                 category="t3_apply",
                 surface="audit_panel",

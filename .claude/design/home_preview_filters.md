@@ -50,7 +50,7 @@ never saved, never exported and never changes a plot. To change what a plot show
    ("3 preview filters cleared, you changed view"). [built 2026-11-20: the data choice, the source table, the plot tab, the mode and the recipe each clear them with a notice; D-0311]
 6. **A change of recipe** clears them. [built]
 7. Never saved in sessions, never exported. [built]
-> **HISTORICAL (superseded by ledger D-0361, 2026-11-20):** the exploration filters are cleared on a switch between Exploration and Audit mode; current rule: `.claude/rules/ui_implementation_contract.md` section 4.
+> **HISTORICAL (superseded by ledger D-0361, 2026-11-20):** the exploration filters are cleared on a switch between Exploration and Audit mode; current rule: `.claude/design/spaces/HOME.md` sections 2 to 14 (old section 4).
 8. Switching between Exploration and audit mode is **not** a view change: the lists are kept, and not applied while
    audit mode is on. [NOT as built: slice B clears the lists on a mode switch, with the notice (a provisional choice of the builder); this point and the code differ, reported for Eve]
    [as built, slice B clears them on a mode switch: PROVISIONAL, open for the owner]
@@ -80,7 +80,7 @@ Categories: `= equals`, `≠ not equal`, `∈ any of`, `∉ none of`. Numbers: `
 
 - Badge on the table: "Viewing: T1 / T2 / T3" plus "N preview filter(s) on, not saved". [built]
 - The row count line ("Viewing rows a through b of N") is the user's check that a filter worked. [built]
-- **Export and session in Exploration only (decided 2026-11-12, Eve, P4a).** The configuration offers the same export as with audit (publication bundle, reproducibility add-on, Import, ADR-097) with the audit parts absent. Preview filters and hidden columns are never saved, so they cannot be exported: the export text says "The export contains the Result plots and their data. Filters you used to look at the data are not exported." A session holds only the recipe and data reference (the contract 7.1 and 7.2 are stale on this and on the recipe files in the standard bundle: to correct in stage 3).
+- **Export and session in Exploration only (decided 2026-11-12, Eve, P4a).** The configuration offers the same export as with audit (publication bundle, reproducibility add-on, Import, ADR-097) with the audit parts absent. Preview filters and hidden columns are never saved, so they cannot be exported: the export text says "The export contains the Result plots and their data. Filters you used to look at the data are not exported." A session holds only the recipe and data reference (the old sections 7.1 and 7.2 of the rules file are stale on this and on the recipe files in the standard bundle: to correct in stage 3).
 - **Notice in the Filters panel (decided 2026-11-12, Eve; to build).** It never mentions a function that the configuration does not have.
   - Exploration only, no audit mode: "Filters here change the table you are looking at. They are not saved and never exported. The plot is the Result and does not change."
   - Exploration with audit mode available: the same text plus "To change a plot, use Audit mode."

@@ -44,7 +44,7 @@ One page. A new session reads this first and trusts it over any older text on th
 - A change of recipe sets the audit steps of the state aside for their own recipe (with a notice) and they come back when the user returns to it; before slice 3a they stayed and applied to a table of the same name in the other recipe (found and fixed with a test, 2026-11-26).
 - The UML model: names of at most 45 characters and no line break (checked by the audit script); one diagram of the keys and hashes, DM-KEYS-HOME-AUDIT; tags not drawn on diagrams.
 
-- **HOME comes back as it was after a visit to another user space (Eve, 2026-12-02, built; the browser test `app/tests/test_home_return_state_browser.py`).** The recipe, the mode, the table to view, the open tab, the item shown, the places chosen, Compare, a trial in progress, the folds of the panels and the left panels are as she left them; the mechanism and what is not kept are in `ui_implementation_contract.md` section 13.
+- **HOME comes back as it was after a visit to another user space (Eve, 2026-12-02, built; the browser test `app/tests/test_home_return_state_browser.py`).** The recipe, the mode, the table to view, the open tab, the item shown, the places chosen, Compare, a trial in progress, the folds of the panels and the left panels are as she left them; the mechanism and what is not kept are in the section "Session and panel state rules" of `ui_implementation_contract.md`.
 
 ## Removed: the old way (all removed by 2026-12-01; do not copy it into new work)
 - The pop-up after "Send to Audit" that asks "This plot only / All plots / All plots except / At a table this plot is built from". The place chosen in the lineage replaces it.

@@ -175,7 +175,7 @@ The bundle never replaces what the session zip carries: for that, see the sessio
 
 **Built differs:** the code still writes `t3_aesthetic_overrides` into `audit_steps.yaml` (`export_handlers.py:1751`), though the authoring of aesthetic overrides is removed (D-0665) and only the Reshuffle seed pin stays (code task candidate C2).
 
-**Source lines that are stale (documentation fix D2):** contract 7.2 rule 3 still names `audited_frame` and rule 4 `plot_content_rules`; `design_t3_export_threading.md` says both are gone (the audit copy reads the table). The contract needs the fix.
+**Source lines that are stale (documentation fix D2):** old rules section 7.2 (now this page) rule 3 still names `audited_frame` and rule 4 `plot_content_rules`; `design_t3_export_threading.md` says both are gone (the audit copy reads the table). The old text needs the fix.
 
 **Removed:** the per-plot scope of a step, the `t3_steps.yaml` per-plot list, `FILTERS.txt`, `t3_translation_skipped` of `effective_run.yaml` (older bundles may still hold it; the import still reads it).
 

@@ -42,7 +42,6 @@ def _zip_of_click(page: Page) -> zipfile.ZipFile:
 
 _PRESS_AT_ONCE = """async (changes) => {
     // the changes of a field and a press on Export in the same instant (faster than a person can be)
-    const b = document.querySelector('#export_bundle_download');
     for (const c of changes) {
         const el = c.kind === 'radio' ? document.querySelector(`input[name=${c.id}][value=${c.value}]`) : document.getElementById(c.id);
         if (c.kind === 'check') { el.checked = c.value; el.dispatchEvent(new Event('input', {bubbles: true}));
@@ -52,20 +51,33 @@ _PRESS_AT_ONCE = """async (changes) => {
         else { el.value = c.value; el.dispatchEvent(new Event('input', {bubbles: true}));
                el.dispatchEvent(new Event('change', {bubbles: true})); }
     }
+    // the button is looked up again at each use (the server may draw the panel again) and "ready" is the page's own mark, the class
+    // export-not-ready: Shiny can remove aria-disabled while the button is still grey, so that attribute alone is not the signal
+    const btn = () => document.querySelector('#export_bundle_download');
     const press = () => { const ev = new MouseEvent('click', {bubbles: true, cancelable: true});
-                          b.dispatchEvent(ev); return !ev.defaultPrevented; };
+                          btn().dispatchEvent(ev); return !ev.defaultPrevented; };
     if (press()) return 'pressed at once';
     // a press on a grey button does nothing; the person presses again when the button says it is ready
-    await new Promise(r => { const t = setInterval(() => {
-        if (b.getAttribute('aria-disabled') !== 'true') { clearInterval(t); r(); } }, 10); });
-    press();
-    return 'pressed when ready';
+    // deadline: 60 s, above the slowest real wait (the 5 s fallback plus a server busy for a few seconds under load); after it the
+    // script says why it gave up, so a broken button fails the test with a message and does not hang it
+    const t0 = performance.now();
+    let prevented = 0;
+    while (performance.now() - t0 < 60000) {
+        const e = btn();
+        if (e && !e.classList.contains('export-not-ready') && e.getAttribute('aria-disabled') !== 'true') {
+            if (press()) return 'pressed when ready';
+            prevented += 1;
+        }
+        await new Promise(r => setTimeout(r, 50));
+    }
+    return prevented > 0 ? 'click always prevented' : 'never ready';
 }"""
 
 
 def _change_and_press_at_once(page: Page, changes: list) -> zipfile.ZipFile:
     with page.expect_download(timeout=120_000) as info:
-        page.evaluate(_PRESS_AT_ONCE, changes)
+        result = page.evaluate(_PRESS_AT_ONCE, changes)
+        assert result in ("pressed at once", "pressed when ready"), f"Export did not start a download: the button was {result} within 60 s"
     return zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
 
 

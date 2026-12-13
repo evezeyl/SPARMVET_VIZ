@@ -129,6 +129,11 @@ def _staged_rows(page: Page) -> int:
     return page.locator("#filter_rows_ui .border.rounded").count()
 
 
+def _expect_staged_rows(page: Page, n: int) -> None:
+    """Wait for the server to draw the staged row(s): the click on Add row is answered by a redraw that can come late under load."""
+    expect(page.locator("#filter_rows_ui .border.rounded")).to_have_count(n, timeout=15_000)
+
+
 @NEEDS_AUDIT
 def test_table_to_view_is_in_exploration_only_and_exploration_keeps_its_choice(ready: Page):
     page = ready
@@ -246,7 +251,7 @@ def test_a_staged_condition_is_kept_when_the_same_table_is_shown_again_and_clear
     _wait_columns(page, tables["ResFinder"].columns)
     threshold = float(tables["ResFinder"]["identity"].drop_nulls().median())
     _stage_condition(page, "identity", threshold)
-    assert _staged_rows(page) == 1
+    _expect_staged_rows(page, 1)
     # the same table shown again: nothing is cleared
     page.locator("#lineage_root .spv-lin-show[data-place='T1:ResFinder']").click()
     _wait_shiny(page)
@@ -267,7 +272,7 @@ def test_a_selection_that_is_not_the_table_shown_is_refused_at_try(ready: Page, 
     _enter_audit(page)
     threshold = float(tables["amr_heatmap"]["identity"].drop_nulls().median())
     _stage_condition(page, "identity", threshold)
-    assert _staged_rows(page) == 1
+    _expect_staged_rows(page, 1)
     _line(page, "T1:MLST").click()                         # chosen, not shown
     _wait_shiny(page)
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")

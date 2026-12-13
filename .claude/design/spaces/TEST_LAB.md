@@ -707,7 +707,7 @@ NEW lines naming the old numbers; the ledger is edited by its owner only.
 | `.claude/design/exploration/2026-11-18_test_lab_review.md` | `exploration_2026-11-18_test_lab_review.md.md` |
 | `.claude/rules/rules_test_lab.md` | `rules_test_lab.md.md` |
 | ADR-084 and the other ADRs that name TEST_LAB (ADR-052, 056, 068, 073) | `architecture_decisions.md.md` |
-| `.claude/design/developer_workflow.md`, `functionality_dependency_map.md` section 8, `ui_implementation_contract.md` sections 10 and 11d | `design_and_contract_pointers.md` |
+| `.claude/design/developer_workflow.md`, `functionality_dependency_map.md` section 8, old `ui_implementation_contract.md` sections 10 and 11d (now `HOME.md` section 16 and `app_features_scoping_guide.md` sections 2 to 4) | `design_and_contract_pointers.md` |
 | `docs/workflows/test_lab_sdk.qmd`, `docs/appendix/test_lab_rationale.qmd` (user book, follows the design, D-1260) | `docs_pages.md` |
 | the inventory `tmpAI/reports/design_inventory_B_bp_gallery_testlab.md` (section TEST_LAB) | `design_inventory.md` |
 

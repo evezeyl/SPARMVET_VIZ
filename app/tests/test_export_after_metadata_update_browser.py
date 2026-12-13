@@ -1,4 +1,4 @@
-"""The export after a metadata update holds the step measured again on the new metadata (coverage gap 15, 2026-12-05; .claude/design/spaces/HOME.md section 16 S7, .claude/design/export_specification.md (old rules 8 and 11)).
+"""The export after a metadata update holds the step measured again on the new metadata (coverage gap 15, 2026-12-05; .claude/design/session_register.md slice S7, .claude/design/spaces/HOME.md section 16, .claude/design/export_specification.md (old rules 8 and 11)).
 
 The demo session gets one saved audit step written at the table `QA_year_types` (keep the Norwegian samples), restored in the browser. The metadata is then replaced in Data Import by a file
 with the same ids in which one sample of Norway is now of Sweden. The same session gets metadata version m2 and the step is applied again and re-measured (D-0715). The bundle that is
