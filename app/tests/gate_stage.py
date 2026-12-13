@@ -46,6 +46,11 @@ def shipped_plots_with_own_tier3(recipe_id: str = "1_test_data_ST22_dummy") -> l
                   if (entry.get("tier3") or {}).get("steps"))
 
 
+def shipped_plot_ids(recipe_id: str = "1_test_data_ST22_dummy") -> list:
+    """The ids of every plot of the recipe: each has a `T3_data_<plot>.tsv` in an export (D-1269)."""
+    return sorted(plot for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values() for plot in group["plots"])
+
+
 def shipped_plot_count(recipe_id: str = "1_test_data_ST22_dummy") -> int:
     return sum(len(group["plots"]) for group in shipped_recipe_raw(recipe_id)["analysis_groups"].values())
 SOURCE = "1_test_data_ST22_dummy"

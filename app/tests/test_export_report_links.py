@@ -7,7 +7,7 @@ Quarto renders (a separate finding, listed in the report of this task); they are
 
 Mutation index (grep "MUTATION"; each seen failing):
   MUTATION L1  the report links `T3_data.tsv` for the dataset again
-  MUTATION L2  the report links the T3 file of a plot that has no audited steps
+  MUTATION L2  the report links no T3 file of a plot that has no audited steps (D-1269: it has one)
   MUTATION L3  the report links no T2 file although one is in the bundle
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_report_links.py -q
@@ -68,11 +68,11 @@ def test_every_data_link_of_the_report_points_to_a_file_of_the_bundle(tmp_path, 
     assert not any(t.endswith("/T3_data.tsv") for t in links)
 
 
-def test_a_plot_without_audited_steps_gets_no_t3_link(tmp_path, monkeypatch):
-    """MUTATION L2 fails here: nothing is audited, so no T3 file exists and none is linked."""
+def test_a_plot_without_audited_steps_links_the_table_it_reads(tmp_path, monkeypatch):
+    """MUTATION L2 fails here: D-1269 writes a T3 file for every plot, so the report links it (the table the plot reads) and the file is in the bundle."""
     archive, _ = _audited_export(World(tmp_path), monkeypatch, steps_for_plot=False)
     folder, links = _data_links(archive)
-    assert [t for t in links if "T3_data" in t] == []
+    assert [t for t in links if "T3_data" in t] == ["C/T3_data_p.tsv"]
     assert all(f"{folder}/{t}" in set(archive.namelist()) for t in links)
     assert any(t.endswith("T1_data.tsv") for t in links), "the raw data is still linked"
 
