@@ -346,6 +346,62 @@ def test_a_bundle_with_a_session_block_records_where_it_came_from(tmp_path):
     assert any(e["kind"] == "bundle_imported" and e.get("exported_session_id") == "s_20261109T120000_abcdef" for e in events)
 
 
+def _with_session_block(zb, run):
+    run = dict(run)
+    run["session"] = {"session_id": "s_20261109T120000_abcdef", "audit_id": None, "metadata_version": "m1", "events": []}
+    return _rewrite_effective_run(zb, run)
+
+
+def _import_event(tmp_path, result):
+    [event] = [e for e in SessionManager(tmp_path / "user_data").read_register(result.session_id)["events"] if e["kind"] == "bundle_imported"]
+    return event
+
+
+def test_the_event_of_an_import_holds_the_four_checks_with_the_failing_one_marked(tmp_path):
+    """D-0435 point 1 (PROVISIONAL field `legs`): a bundle whose data differ is recorded as a data mismatch, beside the other three results."""
+    zb, run, orig = _build_bundle(tmp_path, tamper_data=True)
+    bl = _fresh_bootloader(tmp_path, available={"tiny": orig})
+    result = import_bundle(_with_session_block(zb, run), bootloader=bl)
+    legs = _import_event(tmp_path, result)["legs"]
+    assert set(legs) == {"data", "engine", "recipe", "t3_steps"}
+    assert legs["data"]["status"] == "mismatch"
+    assert legs["data"]["recorded"] == run["data_batch_hash"] and legs["data"]["actual"] != run["data_batch_hash"]
+    assert legs["engine"]["status"] == "match" and legs["recipe"]["status"] == "match" and legs["t3_steps"]["status"] == "not_checked"
+    assert all("detail" in leg for leg in legs.values())
+    assert {k: v["status"] for k, v in legs.items()} == {k: v.status for k, v in result.legs.items()}      # the record equals what the toast and report show
+
+
+def test_the_event_of_an_import_where_nothing_differs_records_no_mismatch(tmp_path):
+    zb, run, orig = _build_bundle(tmp_path)
+    bl = _fresh_bootloader(tmp_path, available={"tiny": orig})
+    result = import_bundle(_with_session_block(zb, run), bootloader=bl)
+    legs = _import_event(tmp_path, result)["legs"]
+    assert {k: v["status"] for k, v in legs.items()} == {"data": "match", "engine": "match", "recipe": "match", "t3_steps": "not_checked"}
+
+
+def test_a_mismatch_in_the_recipe_check_is_recorded_too_and_blocks_nothing(tmp_path):
+    """D-1272: a verification only informs; the import goes on and the session exists."""
+    zb, run, orig = _build_bundle(tmp_path)
+    orig.write_text(orig.read_text().replace("group: {original_name", "team: {original_name"))
+    clear_data_analysis_recipe_cache()
+    result = import_bundle(_with_session_block(zb, run), bootloader=_fresh_bootloader(tmp_path, available={"tiny": orig}))
+    assert result.created and _import_event(tmp_path, result)["legs"]["recipe"]["status"] == "mismatch"
+
+
+def test_an_old_register_without_legs_still_loads_and_takes_a_new_event(tmp_path):
+    """An event written before this field has no `legs`: the register reads and writes as before (no format change)."""
+    zb, run, _orig = _build_bundle(tmp_path)
+    sm = SessionManager(tmp_path / "user_data")
+    result = import_bundle(_with_session_block(zb, run), bootloader=_fresh_bootloader(tmp_path))
+    from app.modules import session_register as sr
+    reg = sm.read_register(result.session_id)
+    del [e for e in reg["events"] if e["kind"] == "bundle_imported"][0]["legs"]
+    sr.write_register(sm.folder_of(result.session_id), reg)
+    again = sm.read_register(result.session_id)
+    assert "legs" not in _import_event(tmp_path, result)
+    assert sm.add_event(result.session_id, "audit_started") is not None and again["session_id"] == result.session_id
+
+
 def test_the_import_does_not_change_the_templates_folder(tmp_path):
     """Restart safety: the folder the app lists is as it was, so a start sees the same recipes (the old import wrote `<id>_imported_<time>.yaml` into it; D-1053)."""
     zb, _run, _orig = _build_bundle(tmp_path)

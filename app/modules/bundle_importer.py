@@ -245,6 +245,11 @@ def _verify(
     return legs
 
 
+def _legs_record(legs: dict[str, LegResult]) -> dict[str, dict]:
+    """The four checks as the session records them (D-0435 point 1; the field name `legs` is PROVISIONAL): status, recorded, actual and the plain detail of each."""
+    return {name: {"status": leg.status, "recorded": leg.recorded, "actual": leg.actual, "detail": leg.detail} for name, leg in legs.items()}
+
+
 def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits | None = None) -> ImportResult:
     """Unpack a Mode 2 bundle: write a new recipe + session ghost, verify what can be
     verified. Never touches live app state (ADR-093).
@@ -363,6 +368,30 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
         file_hashes = dataset_file_hashes(source_files)
         data_batch_hash = sm.compute_data_batch_hash(source_files)
         intake = {t: {"sha256": file_hashes[t], "original_name": p.name, "source": SOURCE_BUNDLE, "original_path": None, "path": str(p)} for t, p in source_files.items()}
+        # Recipe leg: only meaningful against the ORIGINAL recipe (not the frozen copy we
+        # just wrote, which differs from it by design) — check whether the importing user
+        # already has one locally under the same id (e.g. the same repo/recipe set).
+        local_recipe_sha256_original: tuple[str | None, str, str] | None = None
+        recipe_problem: str | None = None
+        original_path = None
+        try:
+            original_path = bootloader.available_data_analysis_recipes.get(original_recipe_id)
+            if original_path:
+                local_recipe_sha256_original = _recipe_compare(effective_run, Path(original_path))
+        except (Exception, SystemExit) as exc:
+            # Already startup-vetted (ADR-094) in the normal case; guarded anyway in case the file changed on disk since then
+            # (SystemExit: ConfigManager exits on a contradictory recipe). The leg is still "not checked", but the reason is
+            # the real one, not "not found" (D-0050).
+            local_recipe_sha256_original = None
+            reason = f"SystemExit: the recipe loader stopped (code {exc.code})" if isinstance(exc, SystemExit) else exc
+            recipe_problem = notice(
+                f"The recipe with the id '{original_recipe_id}' on this machine ({original_path}) could not be read, so the "
+                "recipe leg was not checked",
+                "repair or remove that recipe (Blueprint shows what is wrong with it) and import the bundle again", reason)
+
+        legs = _verify(effective_run, data_batch_hash, local_recipe_sha256_original,
+                       _data_detail(set(source_files), named, carried), recipe_problem)
+
         try:
             register = sm.ensure_register(original_recipe_id, {k: {"path": str(v), "sha256": file_hashes[k]} for k, v in source_files.items()}, copy=flat, source=SOURCE_BUNDLE, intake=intake)
         except OSError as exc:
@@ -374,7 +403,7 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
             if exported.get("session_id"):
                 try:
                     sm.add_event(register["session_id"], EVENT_BUNDLE_IMPORTED, exported_session_id=exported.get("session_id"), exported_audit_id=exported.get("audit_id"),
-                                 exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []),
+                                 exported_metadata_version=exported.get("metadata_version"), exported_events=len(exported.get("events") or []), legs=_legs_record(legs),
                                  detail=f"imported from a bundle made from session {exported.get('session_id')} (audit {exported.get('audit_id') or 'none'}, metadata {exported.get('metadata_version') or 'none'})")
                 except Exception as exc:      # noqa: BLE001 - any failure of the record removes the half-made session
                     shutil.rmtree(sm.folder_of(register["session_id"]), ignore_errors=True)
@@ -384,30 +413,6 @@ def import_bundle(zip_bytes: bytes, *, bootloader, limits: SessionImportLimits |
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     session_id = register["session_id"]
-
-    # Recipe leg: only meaningful against the ORIGINAL recipe (not the frozen copy we
-    # just wrote, which differs from it by design) — check whether the importing user
-    # already has one locally under the same id (e.g. the same repo/recipe set).
-    local_recipe_sha256_original: tuple[str | None, str, str] | None = None
-    recipe_problem: str | None = None
-    original_path = None
-    try:
-        original_path = bootloader.available_data_analysis_recipes.get(original_recipe_id)
-        if original_path:
-            local_recipe_sha256_original = _recipe_compare(effective_run, Path(original_path))
-    except (Exception, SystemExit) as exc:
-        # Already startup-vetted (ADR-094) in the normal case; guarded anyway in case the file changed on disk since then
-        # (SystemExit: ConfigManager exits on a contradictory recipe). The leg is still "not checked", but the reason is
-        # the real one, not "not found" (D-0050).
-        local_recipe_sha256_original = None
-        reason = f"SystemExit: the recipe loader stopped (code {exc.code})" if isinstance(exc, SystemExit) else exc
-        recipe_problem = notice(
-            f"The recipe with the id '{original_recipe_id}' on this machine ({original_path}) could not be read, so the "
-            "recipe leg was not checked",
-            "repair or remove that recipe (Blueprint shows what is wrong with it) and import the bundle again", reason)
-
-    legs = _verify(effective_run, data_batch_hash, local_recipe_sha256_original,
-                   _data_detail(set(source_files), named, carried), recipe_problem)
 
     return ImportResult(
         recipe_id=original_recipe_id,
