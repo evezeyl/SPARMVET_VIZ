@@ -58,16 +58,26 @@ _PRESS_AT_ONCE = """async (changes) => {
                           btn().dispatchEvent(ev); return !ev.defaultPrevented; };
     if (press()) return 'pressed at once';
     // a press on a grey button does nothing; the person presses again when the button says it is ready
-    await new Promise(r => { const t = setInterval(() => {
+    // deadline: 60 s, above the slowest real wait (the 5 s fallback plus a server busy for a few seconds under load); after it the
+    // script says why it gave up, so a broken button fails the test with a message and does not hang it
+    const t0 = performance.now();
+    let prevented = 0;
+    while (performance.now() - t0 < 60000) {
         const e = btn();
-        if (e && !e.classList.contains('export-not-ready') && e.getAttribute('aria-disabled') !== 'true' && press()) { clearInterval(t); r(); } }, 50); });
-    return 'pressed when ready';
+        if (e && !e.classList.contains('export-not-ready') && e.getAttribute('aria-disabled') !== 'true') {
+            if (press()) return 'pressed when ready';
+            prevented += 1;
+        }
+        await new Promise(r => setTimeout(r, 50));
+    }
+    return prevented > 0 ? 'click always prevented' : 'never ready';
 }"""
 
 
 def _change_and_press_at_once(page: Page, changes: list) -> zipfile.ZipFile:
     with page.expect_download(timeout=120_000) as info:
-        page.evaluate(_PRESS_AT_ONCE, changes)
+        result = page.evaluate(_PRESS_AT_ONCE, changes)
+        assert result in ("pressed at once", "pressed when ready"), f"Export did not start a download: the button was {result} within 60 s"
     return zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
 
 
