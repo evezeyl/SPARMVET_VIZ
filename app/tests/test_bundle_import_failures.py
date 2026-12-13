@@ -1,4 +1,4 @@
-"""What a failed import of a reproducibility bundle tells and leaves behind (ADR-097; ui_implementation_contract.md section 7.2).
+"""What a failed import of a reproducibility bundle tells and leaves behind (ADR-097; .claude/design/export_specification.md).
 
 Part 1 (the importer, headless, on the real bundle builder of `test_bundle_importer.py`): a file that is not a zip, a user folder that cannot be written, and a session record that cannot
 be made all refuse the import in plain words and leave NOTHING behind (no recipe file, no data folder, no session).

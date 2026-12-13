@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/modules/t3_audit_engine.py (trim_typed, dialog_value, typed_operand, staged_filter_row, audit_params_from_row, _apply_filter_rows, value_choices, BetweenIncomplete)
-# doc: .claude/rules/ui_implementation_contract.md#8
+# doc: .claude/design/spaces/HOME.md section 6
 # @end_deps
 
 What is trimmed: a typed text, a typed number or date text, each end of a `between`, each item of a typed list. Inner spaces are never touched.

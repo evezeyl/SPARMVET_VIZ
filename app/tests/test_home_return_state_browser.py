@@ -5,7 +5,7 @@ Run (qa app features):
 
 # @deps
 # consumes: app/handlers/home_theater.py (data_strip_ui, dynamic_tabs, the data panel, the left sidebar), app/handlers/session_handlers.py (the session groups), app/handlers/audit_stack.py (the tiers), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#13
+# doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 
 What a person does: sets up HOME (a table to view, the rows of the preview, a folded panel, a staged condition, in Audit mode a shown table, places chosen, Compare, a trial),

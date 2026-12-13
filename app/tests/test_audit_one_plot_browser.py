@@ -5,7 +5,7 @@ Run (qa app features: every flag on, ghost save off; the file runs about five mi
 
 # @deps
 # consumes: app/handlers/home_theater.py (home_plots_area_ui, the open plot, compare_switch_ui), app/handlers/audit_stack.py (the right panel), app/modules/audit_shown.py (the words), app/handlers/lineage_handlers.py (Show), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0657, D-0655, D-0634, D-0341, D-0302, D-0327)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0657, D-0655, D-0634, D-0341, D-0302, D-0327)
 # @end_deps
 
 The design expects (header-strip design page of 2026-11-26, second update, decision 5): in Audit mode there are no group tabs and no plot tabs. ONE plot area shows the item shown: a plot is

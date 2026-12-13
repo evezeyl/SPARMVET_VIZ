@@ -300,7 +300,7 @@ def build_export_provenance(
             pass
 
     # T3-steps hash — the fourth verification leg (ADR-097 decision 3). Confirmed missing
-    # before this: the original ui_implementation_contract.md §12f spec named this exact
+    # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
     # FLOW-3 (D-0665; PROVISIONAL names): the audit steps are ONE flat list, each step with its place; the seed pins of the plots (the Reshuffle record) are listed apart under `plot_seeds`.

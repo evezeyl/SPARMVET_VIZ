@@ -1,4 +1,4 @@
-"""Confirm and add, ONE PLACE AT A TIME, on the real reactive graph without a browser (ui_implementation_contract.md sections 3 and 14, R1 to R4; ledger D-0778 to D-0783, D-0790, D-0815, D-0677).
+"""Confirm and add, ONE PLACE AT A TIME, on the real reactive graph without a browser (ui_implementation_contract.md, The audit gatekeeper, and section 14, R1 to R4; ledger D-0778 to D-0783, D-0790, D-0815, D-0677).
 
 What the design expects:
 - the reason, the initials and the buttons are inputs whose ids carry the number of the Try: a reason or a click of an OLDER trial is never read for a new one;

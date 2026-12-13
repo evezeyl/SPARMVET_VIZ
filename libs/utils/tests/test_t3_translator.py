@@ -7,7 +7,7 @@ Verifies:
   auto-promotion mirroring viz_factory's own render-time rule, drop_column,
   and that a genuinely unrecognised op
   still raises UntranslatableNode rather than approximate (defensive — every real T3 op
-  is translatable today, `ui_implementation_contract.md §8`).
+  is translatable today, `.claude/design/spaces/HOME.md section 6`).
 
 What is NOT here any more (demo step 7, the third tier went through the audit copy): `translate_plot_steps` and `build_mode2_recipe` (the fork of a join per plot, its
 dedup, its `skipped` dict and its `_t3_origin`-style comment) are gone; the steps of every tier are written at their place (`app/modules/audit_places.py`:
@@ -75,13 +75,13 @@ class TestTranslateNodeFilterOps:
         assert actions == [{"action": "modif_filter", "column": "country", "op": "not_in", "value": ["Norway", "Sweden"], "na": "remove"}]
 
     def test_exclusion_row_uses_the_op_literally_no_flip(self):
-        """AUDIT-1 (ui_implementation_contract.md §12g.3): the operator is the truth —
+        """AUDIT-1 (.claude/design/spaces/HOME.md sections 8, 11, 13): the operator is the truth —
         exclusion_row does not get eq flipped to ne."""
         actions = translate_t3_node(node("exclusion_row", {"column": "sample_id", "op": "eq", "value": "S2"}))
         assert actions == [{"action": "modif_filter", "column": "sample_id", "op": "eq", "value": "S2", "na": "remove"}]
 
     def test_an_unrecognised_op_raises_not_approximate(self):
-        """Defensive — every real T3 op (ui_implementation_contract.md §8) is
+        """Defensive — every real T3 op (.claude/design/spaces/HOME.md section 6) is
         translatable today (#52), but a genuinely unknown op must still raise, never
         silently approximate."""
         with pytest.raises(UntranslatableNode):

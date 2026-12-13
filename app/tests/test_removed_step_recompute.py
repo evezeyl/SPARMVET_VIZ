@@ -21,7 +21,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removed_step_recom
 
 # @deps
 # consumes: app/handlers/audit_stack.py (_handle_delete), app/modules/audit_view.py (PlaceAudit), app/modules/audit_places.py, app/tests/test_audit_run.py (World), app/tests/test_removed_applied_step_is_saved.py (Screen)
-# doc: .claude/knowledge/decision_ledger.md (D-0817, D-0314), .claude/rules/ui_implementation_contract.md (7.2 rules 8 and 10, 12g.10)
+# doc: .claude/knowledge/decision_ledger.md (D-0817, D-0314), .claude/design/export_specification.md (old rules 8 and 10), .claude/design/spaces/HOME.md sections 8, 11, 13
 # @end_deps
 """
 import asyncio

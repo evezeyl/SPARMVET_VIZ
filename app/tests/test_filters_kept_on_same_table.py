@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/handlers/filter_and_audit_handlers.py (_clear_filters_on_view_change), app/handlers/home_theater.py (_current_view_key), app/modules/t3_audit_engine.py (viewed_table, view_key), app/tests/test_filters_cleared_on_recipe_change.py (the helpers), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#4
+# doc: .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 The demo recipe: `mlst_bar` ("MLST Bar") and `year_distribution` ("Year Distribution") both read `MLST_with_metadata`; `virulence_bar`

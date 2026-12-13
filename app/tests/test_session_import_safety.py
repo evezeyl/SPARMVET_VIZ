@@ -23,7 +23,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_import_saf
 # provides: test:session_import_safety
 # consumes: app/modules/session_manager.py, app/handlers/session_handlers.py, app/src/bootloader.py
 # consumed_by: CI
-# doc: .claude/rules/ui_implementation_contract.md#12d
+# doc: .claude/design/session_register.md
 # @end_deps
 """
 import hashlib

@@ -17,7 +17,7 @@ PROVISIONAL (the builder's words and choices; the owner reads them): the titles 
 # provides: function:tiers_of, function:recipe_lines, function:file_audit_lines, function:tier_title, constant:TIER_NAMES
 # consumes: libs/utils/src/utils/recipe_tiers.py (author_steps, audit_steps_of, collection_body, plot_entry)
 # consumed_by: app/handlers/audit_stack.py, app/tests/test_audit_tiers.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0779)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0779)
 # @end_deps
 """
 from __future__ import annotations

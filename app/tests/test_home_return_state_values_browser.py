@@ -4,7 +4,7 @@ a time of day and a duration. A change of KIND of box still resets the box (D-05
 
 # @deps
 # consumes: app/handlers/filter_and_audit_handlers.py (filter_value_ui), app/modules/home_return.py, app/tests/test_home_return_state_browser.py, app/tests/test_shiny_filter_pickers.py (typed_app)
-# doc: .claude/rules/ui_implementation_contract.md#13
+# doc: .claude/rules/ui_implementation_contract.md#session-and-panel-state-rules
 # @end_deps
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_home_return_state_values_browser.py -q

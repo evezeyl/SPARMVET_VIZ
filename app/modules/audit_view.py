@@ -15,7 +15,7 @@ Pure of Shiny. Consumed by: app/handlers/home_theater.py, app/handlers/export_ha
 # provides: class:PlaceAudit (run_of, plot_lazy, table_lazy, affected_plots, forget), constant:AUDIT_ERRORS
 # consumes: app/modules/audit_places.py (audit_copy_for, nodes_signature), app/modules/audit_run.py (run_audit, AuditRun), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/modules/orchestrator.py (DataOrchestrator)
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_trial.py, app/tests/test_audit_view.py
-# doc: .claude/rules/ui_implementation_contract.md#12g, .claude/knowledge/architecture_decisions.md#adr-101
+# doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/architecture_decisions.md#adr-101
 # @end_deps
 """
 from __future__ import annotations

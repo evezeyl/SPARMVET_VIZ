@@ -2,7 +2,7 @@
 # provides: PANEL_REGISTRY (dict), is_panel_active (function)
 # consumes: app/src/bootloader.py (via callers)
 # consumed_by: app/handlers/home_theater.py
-# doc: .claude/rules/ui_implementation_contract.md §11, .claude/rules/rules_ui_dashboard.md §2
+# doc: .claude/design/app_features_scoping_guide.md sections 2 to 4, .claude/rules/rules_ui_dashboard.md §2
 # @end_deps
 """
 Sidebar Panel Registry (ADR-073).

@@ -33,7 +33,7 @@ from __future__ import annotations
 # provides: function:same_file_tables, function:identical_metadata_refusal, function:apply_import, function:check_candidates, function:keep_all, function:refresh_replaced, class:Candidate, class:Verdict, class:ImportOutcome, class:DataImportWriteError
 # consumes: app/shared/file_check.py (check_file, reason, say: the check of one file as the data of a table, shared with TEST_LAB; TL6), libs/utils/src/utils/errors.py (SPARMVET_Error), app/modules/metadata_update.py (check_id_set, id_set_refusal, not_complete_words: S7, the ids of a metadata update), app/modules/orchestrator.py (ids_as_read, get_source_files: S7), app/modules/orchestrator.py (dataset_schemas, get_source_files, session_files, set_session_files), app/modules/session_data.py (put, SessionFile), app/shared/build.py (tier1_path_for)
 # consumed_by: app/handlers/data_import_handlers.py, app/tests/test_data_import_check.py, app/tests/test_session_sandbox.py
-# doc: .claude/rules/ui_implementation_contract.md#9, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
+# doc: .claude/design/spaces/HOME.md section 16, .claude/design/session_register.md#5, .claude/design/recipe_format_spec.md (DEC24, DEC25), D-0034, D-0050, D-0720, D-0744, D-0746, D-1034
 # @end_deps
 
 import contextlib

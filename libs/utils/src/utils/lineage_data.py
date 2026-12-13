@@ -30,7 +30,7 @@ Consumed by: app/tests/test_lineage_data.py, libs/utils/tests/test_lineage_data.
 # provides: function:lineage_of, function:step_line, class:Lineage, class:LineageNode, class:StepLine, class:LinePath, class:PlaceReach, class:Component
 # consumes: libs/utils/src/utils/display_names.py (shown_names: the name of each node), libs/utils/src/utils/recipe_graph.py (build_graph, RecipeGraph), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA, collection_body, plot_entry), libs/utils/src/utils/plan_book.py (PlanBook, Plan, PlanFailure), libs/utils/src/utils/join_keys.py (JOIN_ACTIONS, key_columns), libs/utils/src/utils/action_names.py
 # consumed_by: libs/utils/tests/test_lineage_data.py
-# doc: .claude/knowledge/decision_ledger.md (D-0627, D-0629 to D-0634), .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/knowledge/decision_ledger.md (D-0627, D-0629 to D-0634), .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 """
 from __future__ import annotations

@@ -4,7 +4,7 @@
 provides: function:pending, function:rows_for, function:row_lines, constant:TITLE, constant:CONTINUE_WORDS, constant:NEW_WORDS, constant:OLDER_WORDS
 consumes: app/modules/session_register.py (copy_content_of), app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
 consumed_by: app/handlers/session_list_handlers.py, app/handlers/example_data_handlers.py, app/tests/test_session_choice.py
-doc: .claude/knowledge/decision_ledger.md (D-1058, D-1057, D-1059, D-1062), .claude/rules/ui_implementation_contract.md (12d)
+doc: .claude/knowledge/decision_ledger.md (D-1058, D-1057, D-1059, D-1062), .claude/design/session_register.md
 @end_deps
 
 When the user chooses a template and sessions of that template exist, HOME lists them before any data is loaded: "Continue this session" (it runs on its own data and its own

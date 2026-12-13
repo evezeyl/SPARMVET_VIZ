@@ -9,7 +9,7 @@ so a copied hash is the same hash. The front matter of the pdf format (in the ex
 # @deps
 # provides: constant:REPORT_PDF_FILTER, constant:REPORT_PDF_FILTER_NAME
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_report_pdf_layout.py
-# doc: .claude/rules/ui_implementation_contract.md#7
+# doc: .claude/design/export_specification.md
 # @end_deps
 
 REPORT_PDF_FILTER_NAME = "report_pdf_layout.lua"

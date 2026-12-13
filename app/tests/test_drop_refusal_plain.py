@@ -3,7 +3,7 @@
 # @deps
 # consumes: libs/utils/src/utils/key_drop.py (DropGate.plain_refusal, problem, later_use_problem), app/tests/test_audit_view.py (World)
 # consumed_by: -
-# doc: .claude/knowledge/decision_ledger.md (D-0861, D-0782, D-0358, D-0460), .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/knowledge/decision_ledger.md (D-0861, D-0782, D-0358, D-0460), .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 What the design expects (stated before the run, D-0561), on the demo `1_test_data_ST22_dummy` with its real plan book:

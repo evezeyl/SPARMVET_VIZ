@@ -2,7 +2,7 @@
 provides: function:engine_record, function:failed_plot_record, constant:NOT_RUN
 consumes: libs/utils/src/utils/engines.py (tier_engine, effective_engine, engine_versions: the functions the run chooses with), libs/utils/src/utils/recipe_tiers.py (collection_body, step_list)
 consumed_by: app/handlers/export_handlers.py, app/tests/test_engine_record.py
-doc: .claude/knowledge/decision_ledger.md (D-0248, D-0258, D-0219), .claude/rules/ui_implementation_contract.md#7.2
+doc: .claude/knowledge/decision_ledger.md (D-0248, D-0258, D-0219), .claude/design/export_specification.md
 @end_deps
 
 The `engines` part of `effective_run.yaml` (D-0248), headless, no Shiny.

@@ -2,7 +2,7 @@
 # provides: class:SidebarValidator
 # consumes: app/modules/sidebar_registry.py, app/modules/deployment_error.py, config/app_features/*.yaml, config/ui/sidebars/*.yaml
 # consumed_by: app/src/server.py, scripts/validate_app_features_config.py
-# doc: .claude/rules/ui_implementation_contract.md §11, .claude/rules/rules_ui_dashboard.md §2
+# doc: .claude/design/app_features_scoping_guide.md sections 2 to 4, .claude/rules/rules_ui_dashboard.md §2
 # @end_deps
 """
 SidebarValidator — checks workspaces sidebar configs in app features files (ADR-073).

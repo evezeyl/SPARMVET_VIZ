@@ -95,8 +95,8 @@ class GalleryViewer:
         """
         Gallery filter + example selector UI for the left nav_sidebar.
 
-        `state` is what the user left (ticked terms, applied filters, selected example, ui_implementation_contract.md
-        section 13: a panel's state survives a switch of space). The shell is rebuilt on every switch of space, so the
+        `state` is what the user left (ticked terms, applied filters, selected example, ui_implementation_contract.md,
+        Session and panel state rules: a panel's state survives a switch of space). The shell is rebuilt on every switch of space, so the
         inputs are built from it: they come back as they were left, and the dropdown holds the applied list from the
         first paint (no empty select filled a moment later). Without a state, everything is ticked and listed.
         ADR-057: moved from internal layout_sidebar to persistent nav_sidebar accordion.

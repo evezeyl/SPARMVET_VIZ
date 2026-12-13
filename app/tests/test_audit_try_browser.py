@@ -6,7 +6,7 @@ and, for the last test, with `SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dum
 
 # @deps
 # consumes: app/handlers/trial_handlers.py (the panel, Discard, the ends of a trial), app/handlers/filter_and_audit_handlers.py (the button Try), app/handlers/home_theater.py (the preview, the band, the badge, the figure and Compare read the trial), app/modules/audit_trial.py (the engine), app/modules/audit_try.py (the words)
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671, D-0302, D-0327)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671, D-0302, D-0327)
 # @end_deps
 
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode, nothing applied):

@@ -11,7 +11,7 @@ and, first, what the user can do in the app; a maintainer's pointer to the file 
 (`audit_copy_for`, the audit copy's one entry), a stored session file, an imported session zip, the `audit_steps.yaml` of an imported bundle.
 
 Decided here (point 2 of the round): a step that is switched off (`active: false`) is refused all the same, in every entry
-point. Nothing in the app creates an inactive step today (`ui_implementation_contract.md` 12c, F-07: deletion is real removal),
+point. Nothing in the app creates an inactive step today (.claude/design/spaces/HOME.md sections 8, 11, 13, F-07: deletion is real removal),
 so such a step can only come from a hand-edited or foreign file; one rule for list and files is the simpler one.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_step_refused_not_skipped.py -q

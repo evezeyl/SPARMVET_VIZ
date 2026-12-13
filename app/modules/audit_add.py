@@ -18,7 +18,7 @@ Consumed by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py (the ca
 # provides: function:decisions (S7: places set aside, rows measured again), constant:ADD_LABEL, constant:REASON_LABEL, function:can_add, function:stamp_added, function:added_notice, function:verified_card_line, function:coverage_sentences, function:decisions, function:counter_line, function:written_places, function:pending_places, function:leave_question, function:several_places_line, function:note_line, constant:NOTE_LABEL, function:removal_notice, function:decision_ids
 # consumes: nothing (pure)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/modules/audit_places.py, app/handlers/export_handlers.py, app/tests/test_audit_add.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#3, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#the-audit-gatekeeper, .claude/knowledge/decision_ledger.md (D-0778 to D-0783, D-0790)
 # @end_deps
 """
 
@@ -41,7 +41,7 @@ NOTE_FIELD = "place_note"                                                       
 
 def can_add(reason: Any) -> Tuple[bool, str]:
     """(True, "") when the reason is not empty or only spaces, else (False, one plain line that says why the button is disabled). The one rule of the gatekeeper at Add (a step without a reason is never
-    written, `ui_implementation_contract.md` section 3)."""
+    written, see the audit gatekeeper in `.claude/rules/ui_implementation_contract.md`)."""
     if str(reason or "").strip():
         return True, ""
     return False, REASON_NEEDED_LINE

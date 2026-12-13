@@ -9,7 +9,7 @@ PROVISIONAL words and form (the builder's reading of the owner's remark).
 # provides: function:readable_name, function:shown_names, function:shown_name, function:kind_tag, function:short_tag, function:tagged_name
 # consumes: libs/utils/src/utils/recipe_tiers.py
 # consumed_by: libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, app/modules/audit_places.py, app/handlers/audit_stack.py
-# doc: .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 """
 from __future__ import annotations

@@ -17,7 +17,7 @@ Mutation index (grep "MUTATION"; each seen failing):
 
 # @deps
 # consumes: app/handlers/export_handlers.py (export_bundle_download, tables_no_plot_reads), app/tests/test_export_download_path.py
-# doc: .claude/rules/ui_implementation_contract.md#72
+# doc: .claude/design/export_specification.md
 # @end_deps
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_unread_tables.py -q

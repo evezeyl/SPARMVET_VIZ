@@ -26,7 +26,7 @@ never by itself); the visibility of the condition and of the drop part follows t
 # provides: function:define_step_bar_server, output:step_bar_ui, output:step_bar_condition_ui, output:step_bar_drop_ui, output:step_bar_actions_ui, input:step_kind, button:step_try
 # consumes: app/modules/step_bar.py, app/modules/audit_try.py (COUNTING, drops_from_selection), app/handlers/trial_handlers.py (trial_panel_ui, mounted by id)
 # consumed_by: app/handlers/home_theater.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0663, D-0672)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0663, D-0672)
 # @end_deps
 """
 from __future__ import annotations

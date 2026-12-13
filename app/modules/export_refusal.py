@@ -3,11 +3,11 @@
 provides: function:export_refusal, function:unavailable_export_text (GATE-GAP-1)
 consumes: app/modules/data_analysis_recipe_validator.py (rejected_recipe_text)
 consumed_by: app/handlers/export_handlers.py (export_bundle_download), app/tests/test_export_refusal.py
-doc: .claude/rules/ui_implementation_contract.md#7.2, .claude/knowledge/architecture_decisions.md#ADR-094
+doc: .claude/design/export_specification.md, .claude/knowledge/architecture_decisions.md#ADR-094
 @end_deps
 
 The export of a recipe that is not available (GATE-GAP-1): nothing is exported, the user is told plainly why, and gets the same
-`EXPORT_NOT_CREATED.txt` as the key check (ui_implementation_contract.md section 7.2, rule 1), never a failed download.
+`EXPORT_NOT_CREATED.txt` as the key check (.claude/design/export_specification.md, old rule 1), never a failed download.
 
 Not available means: the recipe failed the load gate (ADR-094) after its files changed, or it can no longer be read at all (a
 missing include, a YAML syntax error) in the moment before the next gate check.

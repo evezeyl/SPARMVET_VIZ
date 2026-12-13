@@ -1,4 +1,4 @@
-"""The export is refused when the audit steps cannot run, and an import that fails says so (ui_implementation_contract.md section 7.2; D-0005, D-0050).
+"""The export is refused when the audit steps cannot run, and an import that fails says so (.claude/design/export_specification.md; D-0005, D-0050).
 
 The real download generator (and the import effect) run headless on the harness of `test_export_audited_tables.py`. What matters: nothing but `EXPORT_NOT_CREATED.txt` is handed
 over, the user is told on screen with the error type that does not fade (`duration=None`), and the text names the plot, the step and its place.

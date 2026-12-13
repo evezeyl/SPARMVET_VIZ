@@ -7,7 +7,7 @@ and, for the test that nothing of this exists without the audit:
 
 # @deps
 # consumes: app/handlers/home_theater.py (the band, the data preview, the strip), app/handlers/lineage_handlers.py (Show), app/src/www/lineage_view.js (the chosen places), app/handlers/filter_and_audit_handlers.py (the guard), app/tests/browser_view.py
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0653, D-0654, D-0655, D-0657)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0653, D-0654, D-0655, D-0657)
 # @end_deps
 
 The design expects (header-strip design page of 2026-11-26): in Audit mode "Table to view" is hidden; choosing a place in "Path of the data" only stages it and changes nothing on screen; "Show"

@@ -6,7 +6,7 @@ and for the last test `SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPAR
 
 # @deps
 # consumes: app/handlers/trial_handlers.py (the panel, the marks, the reason, Add), app/handlers/audit_stack.py (the cards, the bin, the session save), app/modules/audit_add.py (the words), app/tests/test_audit_try_browser.py (the fixtures)
-# doc: .claude/rules/ui_implementation_contract.md#2, .claude/knowledge/decision_ledger.md (D-0656, D-0662, D-0669, D-0670, D-0672)
+# doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0656, D-0662, D-0669, D-0670, D-0672)
 # @end_deps
 
 What a person does and sees, on the demo `1_test_data_ST22_dummy` (Audit mode), D-0778 to D-0783:

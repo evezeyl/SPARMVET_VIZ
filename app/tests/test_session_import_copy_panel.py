@@ -15,7 +15,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_import_cop
 # provides: test:session_import_copy_panel
 # consumes: app/modules/session_manager.py, app/handlers/session_handlers.py, app/tests/test_session_import_safety.py
 # consumed_by: CI
-# doc: .claude/rules/ui_implementation_contract.md#12d
+# doc: .claude/design/session_register.md
 # @end_deps
 """
 import json

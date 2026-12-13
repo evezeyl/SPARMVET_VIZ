@@ -3,7 +3,7 @@
 # @deps
 # consumes: app/modules/step_bar.py (try_state), app/handlers/trial_handlers.py (_try_drop), app/modules/audit_trial.py (PlaceTrial), app/modules/audit_places.py, libs/utils/src/utils/key_drop.py
 # consumed_by: -
-# doc: .claude/knowledge/decision_ledger.md (D-0878, D-0358, D-0861, D-0632), .claude/rules/ui_implementation_contract.md#2
+# doc: .claude/knowledge/decision_ledger.md (D-0878, D-0358, D-0861, D-0632), .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
 
 What the design expects (and what is tested), on the demo `1_test_data_ST22_dummy` and its real data, and on the small `Wide` recipe of the export tests:

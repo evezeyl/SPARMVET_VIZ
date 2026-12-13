@@ -4,7 +4,7 @@
 provides: function:define_server, output:session_list_ui, input:session_list_choice
 consumes: app/modules/session_choice.py (pending, row_lines, words), app/modules/orchestrator.py (choose_new_session, forget_chosen, example_offer), app/modules/recipe_start.py (recipe_choice); data_refresh_trigger (reactive value of server.py) is handed in
 consumed_by: app/src/server.py, app/src/ui.py (the output slot); the click "Continue this session" is acted on by app/handlers/session_handlers.py (the Restore of the session panel)
-doc: .claude/knowledge/decision_ledger.md (D-1058), .claude/rules/ui_implementation_contract.md (12d, 14)
+doc: .claude/knowledge/decision_ledger.md (D-1058), .claude/design/session_register.md, .claude/rules/ui_implementation_contract.md (14)
 @end_deps
 
 When the user chooses a template and sessions of it exist, the theater shows a plain list of them above everything else: for each, "Continue this session" (the Restore of the session panel:

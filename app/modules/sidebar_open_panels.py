@@ -2,7 +2,7 @@
 @deps
 provides: function:open_panels_after_redraw
 consumed_by: app/handlers/home_theater.py, app/tests/test_sidebar_open_panels.py, app/tests/test_left_sidebar_redraw_wiring.py
-doc: .claude/rules/ui_implementation_contract.md#11e
+doc: .claude/design/app_features_scoping_guide.md sections 2 to 4
 @end_deps
 
 Which panels of the left sidebar are open after the app draws the sidebar again (D-0502). Pure logic, no Shiny.
