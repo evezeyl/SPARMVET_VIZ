@@ -73,7 +73,7 @@ libs/test_lab (Tier 2: utils only of the repository's libraries)
   change_tables    the columns of changes.tsv and id_changes.tsv   (built)
   anonymiser       pseudonymisation codes, the mapping, putting the ids back   (built, TL8)
   dummy            replaces aqua_synthesizer   (not built, TL7)
-  batches          the stack tool, headless   (step A built, TB1; step B not built, TB2)
+  batches          the stack tool, headless   (step A built, TB1; step B built, TB2, 2026-12-12, branch `task/tb2-repeated-ids`, not on dev)
 app/shared (Tier 3, D-1137)
   file_check       HOME's Data Import check of one file for one or more tables, without session code   (built, TL6)
 app/testlab (Tier 3, Shiny)   imports libs and app.shared only   (not built, TL9)
@@ -412,6 +412,8 @@ The entry "Stack batches" of the top bar comes after "Prepare and check files" (
 - A type ticked as missing in every batch is skipped: nothing is stacked for it and only the per-batch notes say so.
 - Also: batch name unique, 1 to 40 characters, no tab or line break (D-1229); an empty row is one whose cells are all empty after the trim, which only decides and changes no cell.
 
+**Choices of TB2 that Eve reads in TB-W (built 2026-12-12 in `libs/test_lab/src/test_lab/batches.py`, branch `task/tb2-repeated-ids`, not on dev).** The PROPOSAL points of this section are built as written: batch names of step A may be given and a different one stops; `batch` and the id column must be there; rows with no id are kept, counted, listed with file and line; ids that are in some output types only are listed; "keep batch X" fills only the ids that have rows in X; a metadata type with an id repeated inside one batch is refused; the summary words on "missing in original table"; the log name `batch_log.txt`; a record applies only to an id with the same batches and row counts, after the user's call. PROVISIONAL, no decision and no PROPOSAL covers them: the label "possible, check" is given to every kind that is not strong (dash, separator, weak kinds, similar spellings); the Excel-date kind is not listed; "keep batch X" does not overwrite a choice already made unless asked; a reuse applies to ids still open only; a row with no batch value stops step B; a record made with another id column applies no earlier choice (the user chooses by hand); "possible, check" is also shown on the medium ("Likely") kinds (dash, separator), with the utils sentence, which carries no risk text; reuse compares batches and row counts only, not row content; the Excel-date kind is not listed, which is a reduction against `data_matching.md` line 46 (a weak kind there); the `@` lines of the log are the machine part. NOT built: the other-script listing (the shared function has no such kind; a Cyrillic letter in an id stays invisible here); the check that step B requires "Prepare and check files" first (it reads the files it is given).
+
 ### What this design cannot show
 
 How many repeated ids a real run has, whether the screen is easy to use (TB-W, after TB3), and the real output types of the pipeline (same names in every batch is assumed from D-1230). The order E numbers come from one synthetic data set and a simulated user.
@@ -551,8 +553,9 @@ Order rule (as BLUEPRINT's plan): the shared pieces and HOME's small changes fir
 | TL10 | Retire the old code | section 12 | not built | `libs/id_reconciliation/`, `reformatter.py`, `extractor.py`, the scaffold, the old handler all present; task TL10-ID-PATTERNS-RETIRE |
 | TL-G | Gating | the release turns TEST_LAB on | not built | `release/app_features_release.yaml:13` is `test_lab_enabled: false` |
 | TL-D | Records | section 12 last paragraph | not built | this page is the first step; the ADR, the rules and the user book follow |
+| TB2 | the stack tool, step B (headless) | section 10 | built 2026-12-12 (branch `task/tb2-repeated-ids`, not on dev) | `libs/test_lab/src/test_lab/batches.py` (`read_combined`, `analyse`, `Choices`, `write_choices`, `choices_log_text`, `read_record`); `libs/test_lab/tests/test_batches_ids.py` |
 | TB1 | the stack tool, step A (headless) | section 10 | built 2026-12-12 (branch `task/tb1-stack-batches`) | `libs/test_lab/src/test_lab/batches.py` (`propose_types`, `stack`, `log_text`, `write_stacked`); `libs/test_lab/tests/test_batches.py` |
-| TB2, TB-W, TB3, TB-D | the stack tool, step B, words, screen, documentation | section 10 | not built | no step B in `batches.py`; tasks TB2 to TB-D open |
+| TB-W, TB3, TB-D | the stack tool: words, screen, documentation | section 10 | not built | TB2 (step B) is built, see the row above; tasks TB-W to TB-D open |
 
 ### 16.1 What each slice that is not built must prove (from design revision 3, section 14)
 

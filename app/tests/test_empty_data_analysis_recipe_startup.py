@@ -15,6 +15,7 @@ import pytest
 import yaml
 from playwright.sync_api import Page, expect
 from app.tests.subprocess_env import app_command, app_env
+from app.tests.fresh_user_data import ONE_USER
 
 REPO = Path(__file__).resolve().parents[2]
 SERVER_ERRORS = ("Unhandled error", "Traceback", "ReactiveWarning")
@@ -37,6 +38,7 @@ def _empty_deployment(tmp_path) -> Path:
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",  # selector visible, so this is the non-fatal path
+        **ONE_USER,  # Rule 8 (D-1157): not about the helper; one person on one machine
         "locations": locations,
     }
     dep = tmp_path / "dep.yaml"

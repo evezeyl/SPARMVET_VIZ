@@ -21,6 +21,7 @@ from playwright.sync_api import Page, expect
 
 from app.tests.subprocess_env import app_command, app_env
 from app.tests.test_shiny_smoke import _open_app, _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
+from app.tests.fresh_user_data import ONE_USER
 from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
@@ -60,7 +61,7 @@ def whole_app():
         Path(locations[key]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,
-                                          "default_data_analysis_recipe": "whole", "default_app_features": "qa"}), encoding="utf-8")
+                                          "default_data_analysis_recipe": "whole", "default_app_features": "qa", **ONE_USER}), encoding="utf-8")
     port = _free_port()
     env = app_env(SPARMVET_APP_FEATURES="qa", SPARMVET_DEPLOYMENT=str(deployment))
     with open(WORK / "server.log", "w") as out:

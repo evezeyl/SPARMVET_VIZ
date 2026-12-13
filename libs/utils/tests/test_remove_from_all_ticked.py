@@ -36,17 +36,6 @@ def setup():
     return recipe, tables, plans, rfa.describe(recipe, "sample_id", plans=plans)
 
 
-def folded(recipe):
-    out = copy.deepcopy(recipe)
-    holders = list((out.get("data_schemas") or {}).values()) + list((out.get("joins") or {}).values())
-    for body in holders:
-        for tier in ("tier1", "tier2", "tier3"):
-            held = body.get(tier)
-            if isinstance(held, dict) and "audit_steps" in held:
-                held["steps"] = list(held.get("steps") or []) + held.pop("audit_steps")
-    return out
-
-
 def written_places(audit) -> List[str]:
     return [s.place for s in audit_copy.all_audit_steps(audit.recipe)]
 
@@ -70,7 +59,7 @@ def test_one_place_unticked_gets_no_step_and_the_entity_really_stays_there():
     applied = rfa.apply(audit, option, ["S2"], "r", plans=plans, ticked=ticked)
     assert left_out not in written_places(audit) and sorted(written_places(audit)) == sorted(ticked)
     assert applied.written == tuple(ticked) and applied.not_written == (left_out,) and len(applied.step_ids) == len(ticked)
-    after = oracle.replay(folded(audit.recipe), tables)
+    after = oracle.replay(audit.recipe, tables)
     assert "S2" in after.end("T1:E")["sample_id"].to_list(), "nothing was written there: the entity is measured to be there"
     assert "S2" not in after.end("T1:S")["sample_id"].to_list() and "S2" not in after.end("T1:M")["sample_id"].to_list()
 
@@ -85,8 +74,8 @@ def test_a_table_no_plot_reads_ticked_and_unticked():
     without_u = start_audit(recipe, AUD)
     rfa.apply(without_u, option, ["S2"], "r", plans=plans, ticked=others)
     assert "T1:U" not in written_places(without_u)
-    assert "S2" in oracle.replay(folded(without_u.recipe), tables).end("T1:U")["sample_id"].to_list()
-    assert "S2" not in oracle.replay(folded(only_u.recipe), tables).end("T1:U")["sample_id"].to_list()
+    assert "S2" in oracle.replay(without_u.recipe, tables).end("T1:U")["sample_id"].to_list()
+    assert "S2" not in oracle.replay(only_u.recipe, tables).end("T1:U")["sample_id"].to_list()
 
 
 def test_a_list_in_another_order_or_with_a_place_twice_writes_each_place_once_in_the_order_of_the_option():

@@ -45,6 +45,8 @@ def _deployment(tmp_path: Path, recipes_dir: str, **extra) -> tuple[Path, Path]:
     body = {
         "deployment_type": "filesystem",
         "default_app_features": "qa",
+        # Rule 8 (D-1157): a missing `users` line counts as many, and the developer app features allow the Claude login, so the app is refused at start
+        "users": "one",
         "locations": {"data_analysis_recipes": recipes_dir, "user_data": str(user), "gallery": "assets/gallery_data/"},
         **extra,
     }

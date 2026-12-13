@@ -268,6 +268,10 @@ CASES = [
     ("PD02", "E", lambda r: r.update(plot_defaults={"optimisation": {"auto_axis_text": True}}), "run"),
     ("CM01", "E", lambda r: r["data_schemas"]["A"].update(comment=3), "run"),
     ("CM01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(comment=["x"]), "run"),
+    ("N01", "E", lambda r: r["data_schemas"].update({"CON": r["data_schemas"].pop("B")}), "run"),
+    ("N01", "E", lambda r: r["data_schemas"].update({"tab le": r["data_schemas"].pop("B")}), "run"),
+    ("N01", "E", lambda r: r["analysis_groups"].update({"a/b": r["analysis_groups"].pop("g")}), "run"),
+    ("N02", "E", lambda r: r["data_schemas"].update({"a": copy.deepcopy(r["data_schemas"]["A"])}), "run"),
 ]
 
 
@@ -335,31 +339,81 @@ def test_build_profile_accepts_placeholders_that_run_refuses():
     assert check(raw, "build").problems == []
 
 
-AUDIT_CODES = ("ST08", "AU01", "AU02", "AU03")
-AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "audit_comment": "why"}
+AUDIT_CODES = ("ST08", "ST03")
+AUDIT_STEP = {"id": "audit_1a2b3c4d_1", "action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "comment": "why"}
 
 
 def audit_codes(raw, profile):
     return [code for code in check(raw, profile).codes() if code in AUDIT_CODES]
 
 
-def test_an_audit_step_id_is_accepted_only_in_the_audit_list_of_the_audit_profile_and_must_be_well_formed():
-    """D-0332: the audit id and the reason live in `audit_steps`; in the author's `steps` an id is refused in every profile, the audit profile included."""
-    raw = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP)]))
+def with_audit_step(raw, *steps):
+    raw["data_schemas"]["A"]["tier1"]["steps"].extend(dict(step) for step in steps)
+    return raw
+
+
+def test_an_audit_id_is_accepted_only_in_an_audit_recipe_and_every_other_id_is_refused():
+    """D-1280: an audit step is a plain step with an audit id in the steps of its tier. The audit profile, or a recipe that names its original in `info.audit_of`, may hold
+    one; in any other recipe it is refused; an id that is not of the audit form is refused everywhere."""
+    raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP))
     assert audit_codes(raw, "audit") == []
     for profile in ("run", "build", "gallery"):
-        assert audit_codes(raw, profile) == ["AU01"], profile
-    raw["data_schemas"]["A"]["tier1"]["audit_steps"][0]["id"] = "audit_zz"
-    assert audit_codes(raw, "audit") == ["AU03"]
-    among_authors = mutated(lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append(
-        {"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep"}))
+        assert audit_codes(raw, profile) == ["ST08"], profile
+    named = mutated(lambda r: (with_audit_step(r, AUDIT_STEP), r["info"].update(audit_of="the_original")))
+    for profile in ("run", "build"):
+        assert audit_codes(named, profile) == [], profile
+    ill_formed = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "audit_zz"}))
+    other = mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"}))
     for profile in ("run", "build", "audit"):
-        assert "ST08" in audit_codes(among_authors, profile), profile
+        assert audit_codes(ill_formed, profile) == ["ST08"], profile
+        assert audit_codes(other, profile) == ["ST08"], profile
+
+
+def test_the_refusal_of_a_step_id_says_who_writes_it_and_where_it_is():
+    problems = [p for p in check(mutated(lambda r: with_audit_step(r, {**AUDIT_STEP, "id": "my_step"})), "audit").problems if p.code == "ST08"]
+    assert len(problems) == 1 and problems[0].path == "data_schemas.A.tier1.steps[1].id" and "the app writes it" in problems[0].message
+
+
+def audit_problems(raw, profile="audit"):
+    return [p for p in check(raw, profile).problems if p.code == "ST08"]
+
+
+def test_an_audit_step_of_an_action_that_is_not_a_filter_or_a_drop_is_refused_in_an_audit_recipe():
+    """D-0322 (kept by D-1280): the audit steps are a filter, a column drop or a removal by key; the list is `action_names.AUDIT_ACTIONS`, the one the audit copy reads."""
+    wrong = {**AUDIT_STEP, "action": "polars_sort", "by": ["v"]}
+    wrong = {k: v for k, v in wrong.items() if k not in ("column", "op", "value", "na")}
+    found = audit_problems(mutated(lambda r: with_audit_step(r, wrong)))
+    assert [p.path for p in found] == ["data_schemas.A.tier1.steps[1].action"] and "polars_sort" in found[0].message and "modif_filter" in found[0].message
+    assert audit_problems(mutated(lambda r: with_audit_step(r, AUDIT_STEP))) == []
+
+
+def test_an_audit_step_without_a_reason_is_refused_whatever_the_blank():
+    """D-1280: each audit step carries its reason in `comment`: absent, empty, blank and not-text are all refused."""
+    for reason in (None, "", "   ", 5):
+        step = {k: v for k, v in AUDIT_STEP.items() if k != "comment"}
+        if reason is not None:
+            step["comment"] = reason
+        found = [p for p in audit_problems(mutated(lambda r, step=step: with_audit_step(r, step))) if p.path.endswith(".comment")]
+        assert len(found) == 1 and "no reason" in found[0].message, reason
 
 
 def test_the_same_audit_id_twice_is_refused():
-    raw = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP), dict(AUDIT_STEP)]))
-    assert audit_codes(raw, "audit") == ["AU03"]
+    raw = mutated(lambda r: with_audit_step(r, AUDIT_STEP, AUDIT_STEP))
+    problems = [p for p in check(raw, "audit").problems if p.code == "ST08"]
+    assert len(problems) == 1 and "used twice" in problems[0].message and problems[0].path.endswith("steps[2].id")
+
+
+def test_the_removed_two_list_form_is_refused_with_the_new_form_named():
+    """D-1280: `audit_steps` in a tier and `audit_comment` on a step are not read, never skipped: a plain line says how to write them now."""
+    listed = mutated(lambda r: r["data_schemas"]["A"]["tier1"].update(audit_steps=[dict(AUDIT_STEP)]))
+    for profile in ("run", "build", "audit", "gallery"):
+        found = [p for p in check(listed, profile).problems if "audit_steps" in p.message or p.path.endswith("audit_steps")]
+        assert found, profile
+        assert "plain step" in " ".join(p.message + p.fix for p in found) or "steps of its tier" in " ".join(p.message + p.fix for p in found), profile
+    registered = {"id": "audit_1a2b3c4d_1", "action": "polars_filter_demo", "columns": ["v"], "na": "keep", "audit_comment": "why"}
+    old_reason = mutated(lambda r: with_audit_step(r, registered))
+    found = [p for p in check(old_reason, "audit").problems if p.code == "ST03" and p.path.endswith("audit_comment")]
+    assert found and "comment" in found[0].fix + found[0].message
 
 
 def test_a_step_may_carry_a_comment():
@@ -755,3 +809,68 @@ def test_p07_the_loader_refuses_a_plot_id_twice_in_one_group(tmp_path):
     text = "plots:\n  p: {a: 1}\n  p: {a: 2}\n"
     with pytest.raises(DuplicateKeyError):
         load_strict(text)
+
+
+# ---------------------------------------------------------------- letters in ids (D-1279, D-1286)
+
+AE, OE, AA, UAE = "\u00e6", "\u00f8", "\u00e5", "\u00c6"
+
+
+def _codes(change, **kw):
+    kw.setdefault("file_stem", "r")
+    return check(mutated(change), **kw).codes()
+
+
+def test_a_plot_id_with_the_nordic_letters_is_not_refused_for_its_letters():
+    def change(r):
+        r["analysis_groups"]["g"]["plots"] = {"pl" + AE + OE + AA + "t": r["analysis_groups"]["g"]["plots"]["p"]}
+    assert _codes(change) == [] or all(c not in ("P03", "N01") for c in _codes(change))
+
+
+def test_a_plot_id_with_a_capital_or_a_space_is_still_p03_and_the_capital_nordic_letter_too():
+    for bad in ("P", "a b", "pl" + UAE + "t"):
+        def change(r, bad=bad):
+            r["analysis_groups"]["g"]["plots"] = {bad: r["analysis_groups"]["g"]["plots"]["p"]}
+        assert "P03" in _codes(change), bad
+
+
+def test_a_table_id_with_a_letter_passes_and_its_default_marker_passes_e06():
+    def change(r):
+        r["data_schemas"]["t" + AE + "b"] = r["data_schemas"].pop("B")
+        r["data_schemas"]["t" + AE + "b"]["completion"]["marker"] = "t" + AE + "b_not_in_original_data"
+    codes = _codes(change)
+    assert "E06" not in codes and "N01" not in codes
+
+
+def test_a_group_id_may_be_free_text_but_not_hold_a_character_no_file_name_may_hold():
+    for ok in ("Quality Control", "Cat \U0001f431", "Gr" + OE + "n"):
+        assert "N01" not in _codes(lambda r, ok=ok: r["analysis_groups"].update({ok: r["analysis_groups"].pop("g")})), ok
+    for bad in ("a:b", "a|b", "a?", "end.", "end "):
+        assert "N01" in _codes(lambda r, bad=bad: r["analysis_groups"].update({bad: r["analysis_groups"].pop("g")})), bad
+
+
+def test_two_group_ids_that_are_one_letter_in_two_unicode_forms_are_n02_and_the_capital_pair_too():
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", AA)
+    def forms(r):
+        r["analysis_groups"]["g" + AA] = copy.deepcopy(r["analysis_groups"]["g"])
+        r["analysis_groups"]["g" + nfd] = copy.deepcopy(r["analysis_groups"]["g"])
+    found = [p for p in check(mutated(forms), file_stem="r").problems if p.code == "N02"]
+    assert found and "Unicode form" in found[0].message
+    def capitals(r):
+        r["analysis_groups"]["G"] = copy.deepcopy(r["analysis_groups"]["g"])
+    assert "N02" in _codes(capitals)
+
+
+def test_the_file_name_in_the_other_unicode_form_is_the_same_recipe_id_t05_and_gp04_compare_in_nfc():
+    import unicodedata
+    nfd = unicodedata.normalize("NFD", "r" + AA)
+    assert "T05" not in _codes(lambda r: r.update(id="r" + AA), file_stem=nfd)
+    assert "T05" in _codes(lambda r: r.update(id="r" + AA), file_stem="r" + OE)
+
+
+def test_a_windows_reserved_name_and_a_too_long_name_are_n01_in_every_kind_of_id():
+    assert "N01" in _codes(lambda r: r.update(id="nul"), file_stem="nul")
+    assert "N01" in _codes(lambda r: r.update(id="lpt1"), file_stem="lpt1")
+    long_id = "a" + OE * 200                                 # 401 bytes: over what a Linux file name takes, under the 255 characters
+    assert "N01" in _codes(lambda r: r.update(id=long_id), file_stem=long_id)

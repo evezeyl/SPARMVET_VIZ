@@ -176,6 +176,14 @@ app_features_override:
   data_ingestion_enabled: false     # an operator lock: this flag is set whatever the app features file says
 ```
 
+### `users`
+
+```yaml
+users: one            # one | many; a missing line counts as many (D-1157; PROVISIONAL words)
+```
+
+Optional. Who uses the deployment, for BLUEPRINT's Claude helper. `one`: one person; the system keyring may remember that person's API key and the helper may use the Claude login of the account that runs the app. `many`: several people (also what a missing line means); the keyring is not offered, and the app refuses to start when the helper is on and the app features file allows the Claude login (`claude_cli`), because every user would use one person's login. Any other value stops the app at start with a message that names the key. The keys of the helper are in the block `blueprint_agent:` of the app features file: `backends` (a list of `claude_cli` and/or `claude_api`; absent: the one backend that the older key `backend` names; empty or an unknown name stops the app) and `key: deployment` (PROVISIONAL: the deployment's own key, the variable `api_key_env`, is used; it is the way for a deployment of many users to give the helper a key). `app_features_override` can switch the flag `blueprint_agent_enabled`, and the rules above are checked on the flag as it is then.
+
 ### `branding`
 
 ```yaml

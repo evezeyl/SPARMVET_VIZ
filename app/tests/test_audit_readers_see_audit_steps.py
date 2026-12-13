@@ -1,10 +1,10 @@
-"""Every reader of a tier's steps that is not the engine sees the audit steps (D-0332, piece C-1, reviewer's point 1).
+"""Every reader of a tier's steps that is not the engine sees the audit steps (D-0332, piece C-1, reviewer's point 1; D-1280: an audit step is a plain step with an audit id).
 
 `app/tests/test_tier_steps_one_reader.py` counts the calls of the helper per file; these tests prove the BEHAVIOUR of each reader with an audit step at the place
 it reads, so a reader that is switched to the author's steps alone (`author_steps`) fails here. Each was seen failing once with that switch (see the report).
 
 - the engine record (`engine_record.py:42`, `:78`) lists the tier 2 and the tier 3 whose only steps are audit steps;
-- the join keys of HOME (`session_manager.extract_primary_keys`, l.143) read the steps a join runs: a join step in `audit_steps` is read (an audit never adds one; the test uses
+- the join keys of HOME (`session_manager.extract_primary_keys`, l.143) read the steps a join runs: a join step with an audit id is read (an audit never adds one; the test uses
   a hand-made one only to tell the two readers apart);
 - the badge (`view_badge.has_tier2_steps` / `has_plot_steps`, l.51 and l.58) says "has steps" when only audit steps exist;
 - the run of an audit copy (`audit_run.py`, l.154 and l.170) builds the tier 2 of a table whose only tier-2 step is an audit step: `test_audit_run.py::
@@ -26,10 +26,9 @@ from app.modules.engine_record import NOT_RUN, engine_record
 from app.modules.session_manager import extract_primary_keys
 from app.modules.view_badge import has_plot_steps, has_tier2_steps
 from app.tests.test_blueprint_failed_load import _closure
-from utils.recipe_tiers import AUDIT_STEPS
 
-AUDIT_FILTER = {"action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "id": "audit_1a2b3c4d_1", "audit_comment": "why"}
-HAND_MADE_JOIN = {"action": "polars_join", "right_ingredient": "B", "on": ["k"], "how": "left", "id": "audit_1a2b3c4d_2", "audit_comment": "why"}
+AUDIT_FILTER = {"action": "modif_filter", "column": "v", "op": "gt", "value": 1, "na": "keep", "id": "audit_1a2b3c4d_1", "comment": "why"}
+HAND_MADE_JOIN = {"action": "polars_join", "right_ingredient": "B", "on": ["k"], "how": "left", "id": "audit_1a2b3c4d_2", "comment": "why"}
 
 
 def raw_with(tier2=None, tier3=None, tier1=None):
@@ -46,7 +45,7 @@ def raw_with(tier2=None, tier3=None, tier1=None):
 # ---- engine_record.py:42 and :78 -----------------------------------------------------------------------------------------------------------------
 
 def test_the_engine_record_lists_a_tier_2_whose_only_steps_are_audit_steps():
-    raw = raw_with(tier2={"steps": [], AUDIT_STEPS: [AUDIT_FILTER]})
+    raw = raw_with(tier2={"steps": [AUDIT_FILTER]})
     record = engine_record(raw, [("p", raw["analysis_groups"]["g"]["plots"]["p"])], {})
     assert record["tables"]["T"]["tier2"] != NOT_RUN and record["tables"]["T"]["tier2"] == "python-polars"
     plain = raw_with(tier2={"steps": []})
@@ -54,7 +53,7 @@ def test_the_engine_record_lists_a_tier_2_whose_only_steps_are_audit_steps():
 
 
 def test_the_engine_record_lists_the_tier_3_of_a_plot_whose_only_steps_are_audit_steps():
-    raw = raw_with(tier3={"steps": [], AUDIT_STEPS: [AUDIT_FILTER]})
+    raw = raw_with(tier3={"steps": [AUDIT_FILTER]})
     record = engine_record(raw, [("p", raw["analysis_groups"]["g"]["plots"]["p"])], {})
     assert record["plots"]["p"]["tier3"] == "python-polars"
     plain = raw_with(tier3={"steps": []})
@@ -65,9 +64,9 @@ def test_the_engine_record_lists_the_tier_3_of_a_plot_whose_only_steps_are_audit
 
 def test_the_join_keys_of_home_are_read_from_the_steps_a_join_runs():
     """A join step that only the audit list holds is read as the engine would run it; with the author's steps alone it would be missed."""
-    raw = {"joins": {"J": {"tier1": {"steps": [], AUDIT_STEPS: [HAND_MADE_JOIN]}, "tier2": {"steps": []}}}}
+    raw = {"joins": {"J": {"tier1": {"steps": [HAND_MADE_JOIN]}, "tier2": {"steps": []}}}}
     assert extract_primary_keys(raw) == ["k"]
-    raw["joins"]["J"]["tier2"] = {"steps": [], AUDIT_STEPS: [{**HAND_MADE_JOIN, "on": ["m"]}]}
+    raw["joins"]["J"]["tier2"] = {"steps": [{**HAND_MADE_JOIN, "on": ["m"]}]}
     assert extract_primary_keys(raw) == ["k", "m"]
     assert extract_primary_keys({"joins": {"J": {"tier1": {"steps": []}}}}) == []
 
@@ -75,7 +74,7 @@ def test_the_join_keys_of_home_are_read_from_the_steps_a_join_runs():
 # ---- view_badge.py:51, :58 -----------------------------------------------------------------------------------------------------------------------
 
 def test_the_badge_says_has_steps_when_only_audit_steps_exist_at_tier_2_and_tier_3():
-    raw = raw_with(tier2={"steps": [], AUDIT_STEPS: [AUDIT_FILTER]}, tier3={"steps": [], AUDIT_STEPS: [AUDIT_FILTER]})
+    raw = raw_with(tier2={"steps": [AUDIT_FILTER]}, tier3={"steps": [AUDIT_FILTER]})
     assert has_tier2_steps(raw, "T") is True and has_plot_steps(raw, "p") is True
     plain = raw_with(tier2={"steps": []}, tier3={"steps": []})
     assert has_tier2_steps(plain, "T") is False and has_plot_steps(plain, "p") is False
@@ -96,8 +95,15 @@ def save(raw_text):
 
 
 def test_blueprint_refuses_to_save_a_tier_file_that_holds_audit_steps_and_does_not_drop_them_silently():
-    """The writer builds a new block of `data_engine` and `steps` only: a file with `audit_steps` is refused, nothing is written."""
-    text = yaml.safe_dump({"steps": [], AUDIT_STEPS: [AUDIT_FILTER]})
+    """The writer builds a new block of `data_engine` and `steps` only: a file with audit steps is refused, nothing is written."""
+    text = yaml.safe_dump({"steps": [AUDIT_FILTER]})
     with pytest.raises(ValueError, match="holds audit steps"):
         save(text)
     assert save(yaml.safe_dump({"steps": []}))["steps"][0]["action"] == "modif_filter"
+
+
+def test_blueprint_refuses_to_save_a_tier_file_that_still_holds_the_old_two_list_key_and_names_the_new_form():
+    """D-1280: the removed key is never dropped silently by the writer."""
+    text = yaml.safe_dump({"steps": [], "audit_steps": [AUDIT_FILTER]})
+    with pytest.raises(ValueError, match="not used any more.*plain step"):
+        save(text)

@@ -14,7 +14,7 @@ in (`name_check`, a required argument as in the gate, D-1117, D-1120), like the 
 # @deps
 # provides: class:CheckService, class:BuildReport, class:HomeVerdict, class:Finding, function:render_line
 # consumes: app/shared/gate.py (validate_data_analysis_recipe, checker_advices, check_data, graph_of, checker_advices), app/shared/catalogues.py (checker_catalogs), app/blueprint/draft_reader.py, app/blueprint/problem_form.py, libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_check.py (check_recipe)
-# consumed_by: app/handlers/blueprint_handlers.py (Validate), app/tests/test_blueprint_check_service.py
+# consumed_by: app/handlers/blueprint_handlers.py (Validate), app/tests/test_blueprint_check_service.py, app/blueprint/helper_request.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (section 5), .claude/knowledge/decision_ledger.md (D-1136, D-1137, D-1222, D-0773)
 # @end_deps
 """
@@ -150,7 +150,9 @@ class CheckService:
         """HOME's data check (`app.shared.gate.check_data`) on the draft's example data, without the checks of the ids (HOME makes those once, at the opening). Raises what the check
         raises: the caller says that the check could not run."""
         path = Path(recipe_file)
-        return check_data(path, DraftTableReader(path), with_ids=False)
+        reader = DraftTableReader(path)
+        with reader.look():
+            return check_data(path, reader, with_ids=False)
 
 
 def advice_warnings(path: Path) -> tuple:

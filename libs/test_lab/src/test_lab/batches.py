@@ -1,9 +1,10 @@
-"""Stack batches, step A (TB1): the files of several batch runs of one pipeline are stacked, a column names the batch of each row, nothing else is done.
+"""Stack batches, step A (TB1) and step B (TB2): the files of several batch runs of one pipeline are stacked, a column names the batch of each row (step A); the user then
+chooses, for each id that several batches hold, the one batch that is kept (step B).
 
 Design: `.claude/design/spaces/TEST_LAB.md` section 10 "Stack batches" (order E). Decisions: D-1211, D-1213, D-1216 to D-1220, D-1223, D-1224, D-1227 to D-1237, D-1248, D-1253,
 D-1254. The tool stays simple (D-1227): it concatenates, adds the column `batch`, and cleans nothing and changes no id and no cell (D-1247, the part D-1254 keeps). The
 user cleans the combined files afterwards with TEST_LAB's own file check and cleaning tool (D-1228, D-1254); step B (TB2: repeated ids, choices, rows not kept, the one
-log of the run) is not in this module yet.
+log of the run) is the second half of this module, below the line "step B".
 
 What stops the run (every problem is listed at once, with file and line; nothing is stacked, filled in or written):
 an Excel file (D-1223); a file that cannot be read in the named encoding (strict, `test_lab.reading`); a file with no header, a header name twice, a row of another width;
@@ -20,16 +21,33 @@ the name of the log file; an empty row is one whose cells are all empty after th
 
 No Shiny, no `ingestion`, no `id_reconciliation`; no clock and no random value: the same files give the same bytes (D-1248).
 
-Consumed by: step B of this module (TB2), `app/testlab` (TB-W). If deleted: TEST_LAB cannot stack the results of several batch runs.
+Step B (TB2), on the cleaned combined files (order E, D-1254): `read_combined` reads them (each with the `batch` column and the id column); `analyse` lists the repeated ids
+(an id in two or more batches, read from the `batch` column, D-1238; an id repeated inside one batch is not a repeat), the look-alike ids (strong: "same"; the others:
+"possible, check"; listed, never merged, D-1239) and the rows with no id; `Choices` holds the user's choices (nothing preselected, no keep-all, one choice for every output
+type, D-1214, D-1215, D-1241), the one button `keep_batch_for_all` (D-1242), the summary before writing (D-1244), `apply` (refused while an id is open, D-1240) and the reuse of
+an earlier record (D-1220); `write_choices` writes the combined files without the rows not kept, one file of the rows not kept for each type (D-1245, D-1253) and ONE log
+(D-1246). The log holds every choice, so that applying it to the files given gives the written files byte for byte (D-1253); a line of the log that starts with `@` is
+the machine-readable part. No time and no random value: the same files and choices give the same bytes (D-1248).
+
+PROPOSAL points of the design built as written, read by the owner in TB-W: the batch names of step A may be given and a name that differs stops; `batch` and the id column
+must be there; rows with no id are kept, counted and listed with file and line; ids that are in some output types and not in others are listed; "keep batch X" fills only the ids
+that have rows in batch X; a metadata type with an id repeated inside one batch is refused; the summary words about "missing in original table"; the name of the log file; an earlier
+choice is offered only for an id with the same batches and row counts and is applied after the user's call to `reuse`. PROVISIONAL (not in the design, an agent's choice): the label
+"possible, check" is given to every kind that is not strong (dash and separator kinds, weak kinds, similar spellings); the Excel-date kind is not listed (it is no look-alike of another
+id); `keep_batch_for_all` does not overwrite a choice the user already made unless asked (`overwrite=True`); `reuse` applies only to ids still open; a row with no batch value stops the run.
+
+Consumed by: `app/testlab` (TB-W). If deleted: TEST_LAB cannot stack the results of several batch runs.
 """
 # @deps
-# provides: function:propose_types, function:stack, function:write_stacked, function:log_text, class:Batch, class:Proposal, class:Stacked, class:StackRefused, constant:BATCH_COLUMN
-# consumes: test_lab.reading (the strict read, the empty rows), test_lab.change_tables (tsv_bytes), test_lab.cleaning (MISSING_WORDS), standard library
-# consumed_by: libs/test_lab/tests/test_batches.py
+# provides: function:propose_types, function:stack, function:write_stacked, function:log_text, function:read_combined, function:analyse, function:write_choices, function:choices_log_text, function:read_record, class:Batch, class:Proposal, class:Stacked, class:StackRefused, class:Combined, class:Analysis, class:Choices, class:Applied, constant:BATCH_COLUMN, constant:CHOICES_LOG_FILE
+# consumes: test_lab.reading (the strict read, the empty rows), test_lab.change_tables (tsv_bytes), test_lab.cleaning (MISSING_WORDS), utils.value_variants (the look-alike groups), standard library
+# consumed_by: libs/test_lab/tests/test_batches.py, libs/test_lab/tests/test_batches_ids.py
 # doc: .claude/design/spaces/TEST_LAB.md#10, D-1211, D-1254
 # @end_deps
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +57,7 @@ from test_lab import reading
 from test_lab.change_tables import tsv_bytes
 from test_lab.cleaning import MISSING_WORDS
 from test_lab.reading import ReadRefused
+from utils import value_variants as vv
 
 BATCH_COLUMN = "batch"
 MAX_BATCH_NAME = 40
@@ -431,3 +450,508 @@ def write_stacked(stacked: Stacked, out_dir) -> Written:
     (out / LOG_FILE).write_bytes(log_text(stacked).encode("utf-8"))
     written[LOG_FILE] = out / LOG_FILE
     return Written(out, written)
+
+
+# ==== step B: the repeated ids and the choice (TB2) ===============================================================================
+
+CHOICES_LOG_FILE = "batch_log.txt"                     # PROPOSAL name (TEST_LAB.md section 10, "What is written")
+RECORD_FORMAT = 1
+NOT_KEPT_SUFFIX = "_rows_not_kept"
+LOOKALIKE_KINDS = vv.KINDS + (vv.SIMILAR,)             # the Excel-date kind is no look-alike of another id; PROVISIONAL
+SAME, CHECK = "same", "possible, check"
+MISSING_IN_ORIGINAL = ("A table that takes part in HOME's completion of the ids gets one line for such an id, marked \"missing in original table\"; "
+                       "a table that does not take part (a look-up, the cgMLST pair table) gets none: the id is simply not there.")      # PROPOSAL words
+
+
+class ChoicesOpen(ValueError):
+    """The files are not written: a repeated id has no choice yet (D-1240)."""
+
+
+@dataclass(frozen=True)
+class CombinedType:
+    """One cleaned combined file: `rows` are the cells as read, `lines` the line of each row in the file."""
+    name: str
+    headers: tuple[str, ...]
+    header_line: int
+    rows: tuple[tuple[str, ...], ...]
+    lines: tuple[int, ...]
+    id_index: int
+    batch_index: int
+    sha256: str
+
+    def ids(self) -> list[str]:
+        return [r[self.id_index] for r in self.rows]
+
+
+@dataclass(frozen=True)
+class Combined:
+    """The cleaned combined files given to step B, one per output type (sorted by name), with the batch names in their order."""
+    types: tuple[CombinedType, ...]
+    id_column: str
+    batches: tuple[str, ...]
+    notes: tuple[Note, ...] = ()
+
+
+class ChoicesRefused(StackRefused):
+    """Step B stops with the information (a file is not as step B needs it). Nothing was chosen or written."""
+
+
+def read_combined(files: dict, id_column: str, *, batch_names: Optional[Sequence[str]] = None, metadata: Iterable[str] = (),
+                  encoding: str = "utf-8", separator: str = "\t") -> Combined:
+    """Read the cleaned combined files (`files`: output type name -> path). Stops, listing every problem with file and line, when a file cannot be read, has a header name twice,
+    a row of another width, no `batch` column, no `id_column`, a row with no batch value, a batch name that is not in `batch_names` (the names step A gave, PROPOSAL), or, for a
+    type named in `metadata`, an id repeated inside one batch (D-0775, D-0828). The cells are kept as read."""
+    problems: list[Problem] = []
+    notes: list[Note] = []
+    meta = set(metadata)
+    types: list[CombinedType] = []
+    seen_batches: list[str] = []
+    if not files:
+        problems.append(Problem("no_type", "No combined file was given. Nothing was written."))
+    for name in sorted(files):
+        path = Path(files[name])
+        try:
+            read = reading.read_text(path, encoding, separator, name=name)
+        except ReadRefused as exc:
+            problems.append(Problem("read", f"{name}: {exc.message} Nothing was written.", file=name, line=exc.line))
+            continue
+        heads = read.headers
+        label = name
+        ok = True
+        for h in sorted({h for h in heads if heads.count(h) > 1}):
+            problems.append(Problem("header_twice", f"{label}, line {read.header_line}: the column name `{reading.spell(h)}` is written twice. Nothing was written.", file=name, line=read.header_line))
+            ok = False
+        if BATCH_COLUMN not in heads:
+            problems.append(Problem("no_batch_column", f"{label} has no column called `{BATCH_COLUMN}`. Give step B the combined files made by step A (cleaned in between). Nothing was written.", file=name))
+            ok = False
+        if id_column not in heads:
+            problems.append(Problem("no_id_column", f"{label} has no column called `{reading.spell(id_column)}`. Nothing was written.", file=name))
+            ok = False
+        for line, width in read.width_problems:
+            problems.append(Problem("width", f"{label}, line {line}: the row has {width} field(s) and the header has {len(heads)}. Nothing was padded or cut. Nothing was written.", file=name, line=line))
+            ok = False
+        if not ok:
+            continue
+        bi, ii = heads.index(BATCH_COLUMN), heads.index(id_column)
+        for row, line in zip(read.rows, read.lines):
+            b = row[bi]
+            if b == "":
+                problems.append(Problem("batch_cell", f"{label}, line {line}: the row has no batch name. Nothing was written.", file=name, line=line))
+                ok = False
+            elif b not in seen_batches:
+                seen_batches.append(b)
+        if name in meta:
+            first: dict = {}
+            for row, line in zip(read.rows, read.lines):
+                if row[ii] == "":
+                    continue
+                key = (row[bi], row[ii])
+                if key in first:
+                    problems.append(Problem("metadata_repeat", f"{label}, lines {first[key]} and {line}: the id `{reading.spell(row[ii])}` is written twice in batch {row[bi]} of the metadata. "
+                                                               f"A metadata file holds an id once. Nothing was written.", file=name, line=line, batch=row[bi]))
+                    ok = False
+                else:
+                    first[key] = line
+        if not read.rows:
+            notes.append(Note("no_rows", f"{label} has a header and no rows.", file=name))
+        if ok:
+            types.append(CombinedType(name, heads, read.header_line, read.rows, read.lines, ii, bi, hashlib.sha256(path.read_bytes()).hexdigest()))
+    order = tuple(batch_names) if batch_names is not None else tuple(seen_batches)
+    if batch_names is not None:
+        for b in seen_batches:
+            if b not in order:
+                problems.append(Problem("batch_name", f"The batch name `{reading.spell(b)}` is not one of the batches of step A ({', '.join(order)}). Nothing was written.", batch=b))
+    if problems:
+        raise ChoicesRefused(problems, notes)
+    return Combined(tuple(types), id_column, order, tuple(notes))
+
+
+@dataclass(frozen=True)
+class IdRows:
+    """The rows of one id in one output type of one batch: `lines` are the lines in the combined file."""
+    type: str
+    batch: str
+    lines: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class RepeatedId:
+    """An id that is in two or more batches (D-1238). `batches` are in the order of the batches; `rows` show each batch with its rows per output type (D-1241)."""
+    id: str
+    spelled: str
+    batches: tuple[str, ...]
+    rows: tuple[IdRows, ...]
+
+    def count(self, type_: str, batch: str) -> int:
+        return sum(len(r.lines) for r in self.rows if r.type == type_ and r.batch == batch)
+
+
+@dataclass(frozen=True)
+class LookalikeMember:
+    value: str
+    spelled: str
+    batches: tuple[str, ...]
+    places: tuple[tuple[str, int], ...]
+
+
+@dataclass(frozen=True)
+class Lookalike:
+    """Ids that still look alike after the cleaning, listed and never merged (D-1239). `label` is "same" for a strong kind and "possible, check" for every other kind;
+    `sentence` is the shared sentence (`utils.value_variants.group_sentence`)."""
+    id: str
+    kind: str
+    strength: str
+    label: str
+    members: tuple[LookalikeMember, ...]
+    sentence: str
+
+
+@dataclass(frozen=True)
+class NoId:
+    type: str
+    lines: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class OneTypeOnly:
+    """An id that is in some output types and not in all (PROPOSAL: listed, because a sample must not mix batches between types)."""
+    id: str
+    spelled: str
+    types: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Analysis:
+    repeated: tuple[RepeatedId, ...]
+    lookalikes: tuple[Lookalike, ...]
+    lookalikes_skipped: Optional[str]
+    no_id: tuple[NoId, ...]
+    one_type_only: tuple[OneTypeOnly, ...]
+
+
+def analyse(combined: Combined) -> Analysis:
+    """List the repeated ids, the look-alike ids, the rows with no id and the ids that are in some output types only. Changes nothing, merges nothing."""
+    rank = {b: i for i, b in enumerate(combined.batches)}
+    where: dict[str, dict] = {}                      # id -> (type, batch) -> [lines]
+    places: dict[str, list] = {}
+    no_id: list[NoId] = []
+    for t in combined.types:
+        missing = [line for row, line in zip(t.rows, t.lines) if row[t.id_index] == ""]
+        if missing:
+            no_id.append(NoId(t.name, tuple(missing)))
+        for row, line in zip(t.rows, t.lines):
+            i = row[t.id_index]
+            if i == "":
+                continue
+            where.setdefault(i, {}).setdefault((t.name, row[t.batch_index]), []).append(line)
+            places.setdefault(i, []).append((t.name, line))
+    repeated = []
+    for i in sorted(where):
+        batches = sorted({b for _, b in where[i]}, key=lambda b: rank[b])
+        if len(batches) >= 2:
+            rows = tuple(IdRows(t, b, tuple(ls)) for (t, b), ls in sorted(where[i].items(), key=lambda kv: (rank[kv[0][1]], kv[0][0])))
+            repeated.append(RepeatedId(i, vv.spelled(i), tuple(batches), rows))
+    names = [t.name for t in combined.types]
+    one_type = tuple(OneTypeOnly(i, vv.spelled(i), tuple(sorted({t for t, _ in where[i]}))) for i in sorted(where) if len({t for t, _ in where[i]}) < len(names))
+    groups, skipped = vv.lookalike_groups({i: places[i] for i in where}, names, LOOKALIKE_KINDS)
+    looks = []
+    for g in groups:
+        members = tuple(LookalikeMember(m.value, vv.spelled(m.value), tuple(sorted({b for (_, b) in where[m.value]}, key=lambda b: rank[b])), tuple(places[m.value])) for m in g.members)
+        looks.append(Lookalike(g.id, g.kind, g.strength, SAME if g.strength == vv.STRONG else CHECK, members, vv.group_sentence(g, "sample")))
+    return Analysis(tuple(repeated), tuple(looks), skipped, tuple(no_id), one_type)
+
+
+# ---- the choices ------------------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class TypeSummary:
+    """What the choices do to one output type (D-1244): rows read, rows dropped, rows kept, the ids left with no rows in this type, the rows with no id (kept)."""
+    type: str
+    rows: int
+    dropped: int
+    kept: int
+    ids_left_without_rows: tuple[str, ...]
+    no_id_rows: int
+
+
+@dataclass(frozen=True)
+class Summary:
+    types: tuple[TypeSummary, ...]
+    open_ids: tuple[str, ...]
+    decided: int
+    repeated: int
+
+    def text(self) -> str:
+        lines = [f"{self.repeated} repeated id(s): {self.decided} decided, {len(self.open_ids)} open."]
+        for t in self.types:
+            lines.append(f"{t.type}: {t.rows} row(s), {t.dropped} dropped (not kept), {t.kept} kept; {t.no_id_rows} row(s) with no id kept as they are.")
+            if t.ids_left_without_rows:
+                shown = ", ".join(f"`{vv.spelled(i)}`" for i in t.ids_left_without_rows)
+                lines.append(f"  Ids left with no rows in {t.type}: {shown}. {MISSING_IN_ORIGINAL}")
+        return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Filled:
+    """What `keep_batch_for_all` did: the ids it chose, the ids that have no rows in that batch (left as they were, shown), the ids it did not touch because they had a choice."""
+    batch: str
+    chosen: tuple[str, ...]
+    no_rows_in_batch: tuple[str, ...]
+    already_chosen: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReuseEntry:
+    id: str
+    kept: str
+    applies: bool
+    reason: str
+
+
+@dataclass(frozen=True)
+class ReusePlan:
+    """What an earlier record would do if the user says yes (nothing is applied by the plan): `files` are (type, "same" or "changed" or "new") by the digest; an earlier choice
+    applies only for an id with the same batches and row counts in every type (D-1220)."""
+    entries: tuple[ReuseEntry, ...]
+    files: tuple[tuple[str, str], ...]
+    note: Optional[str]
+
+    @property
+    def applies(self) -> int:
+        return sum(1 for e in self.entries if e.applies)
+
+
+@dataclass(frozen=True)
+class OutFile:
+    name: str
+    headers: tuple[str, ...]
+    rows: tuple[tuple[str, ...], ...]
+
+    def to_bytes(self) -> bytes:
+        return tsv_bytes(self.headers, self.rows)
+
+
+@dataclass(frozen=True)
+class Applied:
+    """The result of `apply`: for each type the combined file and the file of the rows not kept, the summary, the choices and what the log needs."""
+    kept: tuple[OutFile, ...]
+    not_kept: tuple[OutFile, ...]
+    summary: Summary
+    choices: tuple[tuple[str, str, tuple[tuple[str, str, int], ...]], ...]       # (id, batch kept, ((type, batch, rows), ...))
+    combined: Combined
+    notes: tuple[Note, ...] = ()
+
+
+@dataclass(frozen=True)
+class ChoicesWritten:
+    folder: Path
+    files: dict
+    sha256: dict
+
+
+def _not_kept_name(type_name: str) -> str:
+    return Path(type_name).stem + NOT_KEPT_SUFFIX + ".tsv"
+
+
+class Choices:
+    """The user's choices of the batch to keep for each repeated id. Nothing is preselected and there is no keep-all (D-1241, D-1215); one choice holds for every output type
+    (D-1214). A choice is changed by choosing again before writing (D-1243)."""
+
+    def __init__(self, combined: Combined, analysis: Optional[Analysis] = None):
+        self._combined = combined
+        self._analysis = analysis or analyse(combined)
+        self._by_id = {r.id: r for r in self._analysis.repeated}
+        self._choices: dict[str, str] = {}
+
+    @property
+    def analysis(self) -> Analysis:
+        return self._analysis
+
+    @property
+    def choices(self) -> dict:
+        return dict(self._choices)
+
+    def open_ids(self) -> tuple[str, ...]:
+        return tuple(r.id for r in self._analysis.repeated if r.id not in self._choices)
+
+    def choose(self, id_: str, batch: str) -> None:
+        """Keep `batch` for the repeated id `id_`. Refused for an id that is not repeated and for a batch the id is not in (nothing is guessed)."""
+        rep = self._by_id.get(id_)
+        if rep is None:
+            raise ValueError(f"`{vv.spelled(id_)}` is not a repeated id: it is in one batch only. Nothing was chosen.")
+        if batch not in rep.batches:
+            raise ValueError(f"`{vv.spelled(id_)}` has no rows in batch {batch} (it is in {', '.join(rep.batches)}). Nothing was chosen.")
+        self._choices[id_] = batch
+
+    def clear(self, id_: str) -> None:
+        """Take a choice back: the id is open again."""
+        self._choices.pop(id_, None)
+
+    def keep_batch_for_all(self, batch: str, *, overwrite: bool = False) -> Filled:
+        """The one button "keep batch X for every repeated id" (D-1242), for the user's click: it chooses `batch` only for the ids that have rows in it; the others stay open and
+        are returned. An id that already has a choice keeps it unless `overwrite` is true. Nothing else is chosen."""
+        if batch not in self._combined.batches:
+            raise ValueError(f"Batch {batch} is not one of the batches ({', '.join(self._combined.batches)}). Nothing was chosen.")
+        chosen, none, kept = [], [], []
+        for r in self._analysis.repeated:
+            if batch not in r.batches:
+                none.append(r.id)
+            elif r.id in self._choices and not overwrite:
+                kept.append(r.id)
+            else:
+                self._choices[r.id] = batch
+                chosen.append(r.id)
+        return Filled(batch, tuple(chosen), tuple(none), tuple(kept))
+
+    def _dropped(self, t: CombinedType) -> list[bool]:
+        out = []
+        for row in t.rows:
+            i = row[t.id_index]
+            keep = self._choices.get(i)
+            out.append(keep is not None and row[t.batch_index] != keep)
+        return out
+
+    def summary(self) -> Summary:
+        """The summary before writing (D-1244): per file the rows dropped and the ids left with no rows; the ids still open are not counted."""
+        out = []
+        for t in self._combined.types:
+            dropped = self._dropped(t)
+            kept_ids = {row[t.id_index] for row, d in zip(t.rows, dropped) if not d}
+            had = {row[t.id_index] for row in t.rows if row[t.id_index] != ""}
+            left = tuple(sorted(i for i in had if i in self._choices and i not in kept_ids))
+            out.append(TypeSummary(t.name, len(t.rows), sum(dropped), len(t.rows) - sum(dropped), left, sum(1 for row in t.rows if row[t.id_index] == "")))
+        return Summary(tuple(out), self.open_ids(), len(self._choices), len(self._analysis.repeated))
+
+    def refusal(self) -> Optional[str]:
+        open_ = self.open_ids()
+        if not open_:
+            return None
+        shown = ", ".join(f"`{vv.spelled(i)}`" for i in open_[:10]) + (", ..." if len(open_) > 10 else "")
+        return f"Not written: {len(open_)} repeated id(s) have no choice yet ({shown}). Choose a batch for each; nothing is chosen for you."
+
+    def apply(self) -> Applied:
+        """The combined files without the rows not kept, and the rows not kept. Refused while a repeated id has no choice (D-1240). Changes no cell and no order."""
+        why = self.refusal()
+        if why:
+            raise ChoicesOpen(why)
+        kept, not_kept = [], []
+        for t in self._combined.types:
+            dropped = self._dropped(t)
+            kept.append(OutFile(t.name, t.headers, tuple(r for r, d in zip(t.rows, dropped) if not d)))
+            not_kept.append(OutFile(_not_kept_name(t.name), t.headers, tuple(r for r, d in zip(t.rows, dropped) if d)))
+        recorded = tuple((r.id, self._choices[r.id], tuple((x.type, x.batch, len(x.lines)) for x in r.rows)) for r in self._analysis.repeated)
+        return Applied(tuple(kept), tuple(not_kept), self.summary(), recorded, self._combined, self._combined.notes)
+
+    # -- reuse of a record (D-1220) --
+    def reuse_plan(self, record) -> ReusePlan:
+        """What the record of an earlier run would do here, without changing anything. An earlier choice applies only for an id that is repeated now with the same batches and
+        the same number of rows in each output type and batch; a changed id is asked again."""
+        data = read_record(record)
+        entries = []
+        for c in data["choices"]:
+            rep = self._by_id.get(c["id"])
+            if rep is None:
+                entries.append(ReuseEntry(c["id"], c["kept"], False, "the id is not a repeated id in these files"))
+                continue
+            now = sorted([x.type, x.batch, len(x.lines)] for x in rep.rows)
+            if now != sorted(list(s) for s in c["seen"]):
+                entries.append(ReuseEntry(c["id"], c["kept"], False, "its batches or row counts changed"))
+            elif c["kept"] not in rep.batches:
+                entries.append(ReuseEntry(c["id"], c["kept"], False, "the kept batch has no rows of it now"))
+            else:
+                entries.append(ReuseEntry(c["id"], c["kept"], True, "the same batches and row counts"))
+        digests = {i["type"]: i["sha256"] for i in data["inputs"]}
+        files = tuple((t.name, "new" if t.name not in digests else ("same" if digests[t.name] == t.sha256 else "changed")) for t in self._combined.types)
+        note = None
+        if data["id_column"] != self._combined.id_column:
+            note = (f"The record used the id column `{data['id_column']}`, these files use `{self._combined.id_column}`. "
+                    f"No earlier choice is applied: choose by hand.")
+            entries = [ReuseEntry(e.id, e.kept, False, "the record used another id column") for e in entries]
+        return ReusePlan(tuple(entries), files, note)
+
+    def reuse(self, plan: ReusePlan) -> tuple[str, ...]:
+        """Apply the choices of a plan that apply, after the user said yes. An id that already has a choice keeps it. Returns the ids that were chosen."""
+        done = []
+        for e in plan.entries:
+            if e.applies and e.id not in self._choices:
+                self.choose(e.id, e.kept)
+                done.append(e.id)
+        return tuple(done)
+
+
+# ---- the log and the files --------------------------------------------------------------------------------------------------------
+
+def choices_log_text(applied: Applied, outputs: Optional[dict] = None) -> str:
+    """The ONE log of the run (D-1246, D-1253; PROVISIONAL form): sentences for a person, then lines that start with `@` for a program (`read_record`): the id column, the batch
+    column, the batches, each input with its SHA-256, each choice with what the id looked like (type, batch, rows), and each written file with its SHA-256. No time: the same
+    files and choices give the same text. `outputs` maps a written file name to its SHA-256."""
+    comb = applied.combined
+    lines = ["Stack batches, step B: the repeated ids were chosen by the user. Nothing was chosen for the user. Your files were not changed; the rows not kept are in their own files.",
+             f"Id column: {comb.id_column}; batch column: {BATCH_COLUMN}; batches: {', '.join(comb.batches)}",
+             "", applied.summary.text()]
+    for o in applied.not_kept:
+        lines.append(f"Rows not kept of {o.name}: {len(o.rows)} (file {o.name}).")
+    if applied.choices:
+        lines += ["", "The choices (id, batch kept):"]
+        lines += [f"  {vv.spelled(i)}: {b}" for i, b, _ in applied.choices]
+    no_id = [(t.name, [line for row, line in zip(t.rows, t.lines) if row[t.id_index] == ""]) for t in comb.types]
+    no_id = [(n, ls) for n, ls in no_id if ls]
+    if no_id:
+        lines += ["", "Rows with no id (kept as they are, in no choice): " + "; ".join(f"{n} line {', '.join(str(x) for x in ls)}" for n, ls in no_id)]
+    if applied.notes:
+        lines += ["", "Warnings:"] + [f"  {n.message}" for n in applied.notes]
+    lines += ["", f"@format {RECORD_FORMAT}", f"@id_column {json.dumps(comb.id_column, ensure_ascii=True)}", f"@batch_column {json.dumps(BATCH_COLUMN)}",
+              f"@batches {json.dumps(list(comb.batches), ensure_ascii=True)}"]
+    for t in comb.types:
+        lines.append("@input " + json.dumps({"type": t.name, "sha256": t.sha256, "rows": len(t.rows)}, ensure_ascii=True))
+    for i, b, seen in applied.choices:
+        lines.append("@choice " + json.dumps({"id": i, "kept": b, "seen": [list(s) for s in seen]}, ensure_ascii=True))
+    for name, digest in sorted((outputs or {}).items()):
+        lines.append("@output " + json.dumps({"name": name, "sha256": digest}, ensure_ascii=True))
+    return "\n".join(lines) + "\n"
+
+
+def read_record(record) -> dict:
+    """Read the `@` lines of a log (text, or the path of a file). Returns `format`, `id_column`, `batch_column`, `batches`, `inputs`, `choices`, `outputs`. A line that cannot be read
+    is refused (nothing is guessed)."""
+    text = Path(record).read_text(encoding="utf-8") if isinstance(record, Path) else record
+    out = {"inputs": [], "choices": [], "outputs": []}
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.startswith("@"):
+            continue
+        key, _, rest = line[1:].partition(" ")
+        try:
+            value = json.loads(rest)
+        except ValueError as exc:
+            raise ValueError(f"The record cannot be read: line {n} is not in the format of the log. Nothing was applied.") from exc
+        if key in ("input", "choice", "output"):
+            out[key + "s"].append(value)
+        elif key in ("format", "id_column", "batch_column", "batches"):
+            out[key] = value
+        else:
+            raise ValueError(f"The record cannot be read: line {n} starts with an unknown mark `@{key}`. Nothing was applied.")
+    if out.get("format") != RECORD_FORMAT or "id_column" not in out:
+        raise ValueError("The record cannot be read: it is not a log of step B of this tool. Nothing was applied.")
+    return out
+
+
+def write_choices(applied: Applied, out_dir) -> ChoicesWritten:
+    """Write the combined files without the rows not kept, the files of the rows not kept and the one log into `out_dir`, which must be new or empty (your files are never written
+    over). Refuses a name that two files would share or that is the name of the log."""
+    out = Path(out_dir)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise ValueError(f"Not written: the folder {out} is not empty. Choose a new or empty folder; your files are never written over.")
+    contents: dict[str, bytes] = {}
+    for f in (*applied.kept, *applied.not_kept):
+        if f.name in contents or f.name == CHOICES_LOG_FILE:
+            raise ValueError(f"Not written: two files would be called {f.name}" + (", the name of the log" if f.name == CHOICES_LOG_FILE else "") + ". Rename a file and try again.")
+        contents[f.name] = f.to_bytes()
+    sha = {n: hashlib.sha256(b).hexdigest() for n, b in contents.items()}
+    log = choices_log_text(applied, sha).encode("utf-8")
+    out.mkdir(parents=True, exist_ok=True)
+    files = {}
+    for n, b in {**contents, CHOICES_LOG_FILE: log}.items():
+        (out / n).write_bytes(b)
+        files[n] = out / n
+    sha[CHOICES_LOG_FILE] = hashlib.sha256(log).hexdigest()
+    return ChoicesWritten(out, files, sha)

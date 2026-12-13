@@ -1,4 +1,4 @@
-"""The run of an audit copy without a screen (piece A5 of slice A, changed over to the second list `audit_steps` in piece C-1 of slice C of the HOME audit redesign): `app/modules/audit_run.py`.
+"""The run of an audit copy without a screen (piece A5 of slice A; D-1280: an audit step is a plain step of the tier's `steps` with an audit id and its reason in `comment`): `app/modules/audit_run.py`.
 
 The copy is handed to the SAME engine functions as the original (`DataOrchestrator.materialize_tier1`, `materialize_tier2`, `materialize_tier3`, through
 their `loaded` argument). "Nothing is ever copied: a stage is either reused or recomputed": a table whose key equals the original's is read from the
@@ -12,19 +12,20 @@ What is proved:
   tier 3 of its own), a `modif_filter` or a `polars_drop` at tier 1, tier 2 and tier 3: only the tables and plots after the step change, the others are reused
   (asserted by the result AND by which files appear in the audit folder), and the stored tables of the original are byte-identical before and after;
 - a filter that removes nothing moves a key and no row: its plots are not affected; a step that changes the table affects its plots and no other;
-- the engine runs the author's `steps`, THEN the `audit_steps` of the tier (proved on data with an author's step whose result depends on the order);
+- the engine runs the steps of a tier in the order written: the author's, then the audit steps the app wrote at the end (proved on data with an author's step whose result depends on the order);
 - removing the step gives the original back: the audit folder is emptied, the result is all reused;
 - a second run of the same copy builds nothing; a step that cannot be applied is refused naming its id and its place (never skipped), also when the list
   holds several audit steps; a copy that is not the original plus audit steps does not run, nor one whose audit step lost its reason or is not an allowed action;
-  an `audit_steps` list in a recipe that is not an audit copy is refused by the engine's own reading; the two folders must differ and neither lies inside the other (symlinks followed);
+  the removed `audit_steps` key is refused by the engine's own reading whatever way the recipe came, naming the new form; the two folders must differ and neither lies inside the other (symlinks followed);
 - the orchestrator takes a recipe that is not its file only when it is handed one: existing callers read the file as before.
 
 Mutation index (each seen failing, see the report): MUTATION R1 the run always reads the original's table (it never builds); MUTATION K1 (in
-`test_audit_keys.py`) the audit part is left out of the keys; MUTATION C1 (in `libs/utils/tests/test_audit_copy.py`) `without_audit_steps` leaves an audit list; MUTATION R2 the engine runs `audit_steps` before `steps`.
+`test_audit_keys.py`) the audit part is left out of the keys; MUTATION C1 (in `libs/utils/tests/test_audit_copy.py`) `without_audit_steps` leaves an audit list; MUTATION R2 the engine runs the audit steps before the author's.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_run.py -q
 """
 import copy
+import functools
 import hashlib
 import json
 from pathlib import Path
@@ -41,7 +42,7 @@ from app.shared.build import TIER1_KEY_META, tier1_path_for
 from app.tests.test_table_keys import FILTER_A, ROOT, Staged, recipe, stores_during
 from transformer.anchor import read_anchor_if_key
 from utils.audit_copy import AuditCopy, add_step, all_audit_steps, remove_step, start_audit
-from utils.recipe_tiers import AUDIT_COMMENT, AUDIT_STEPS
+from utils.recipe_tiers import OLD_AUDIT_LIST, audit_steps_of, author_steps
 
 AUD = "1a2b3c4d"
 ID1, ID2, ID3 = f"audit_{AUD}_1", f"audit_{AUD}_2", f"audit_{AUD}_3"
@@ -418,38 +419,50 @@ FILTER_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A
 # =====================================================================================================================
 
 
-def test_the_engine_refuses_an_audit_steps_list_in_a_recipe_that_is_not_an_audit_copy(world):
-    """The checker refuses it when a file is loaded (profile run); the engine refuses it too, whatever way the recipe came, with a plain error and no table built."""
+def test_the_engine_refuses_the_removed_audit_steps_key_whatever_way_the_recipe_came_and_names_the_new_form(world):
+    """D-1280: the key of the two-list form is refused by the engine's own reading, in a recipe that is an audit copy and in one that is not, with a plain error and no table built."""
     import dataclasses
     from types import SimpleNamespace
     from utils.errors import DataAnalysisRecipeError
     original = load_data_analysis_recipe(world.recipes / "staged.yaml")
-    audit = world.copy_with(("T1:A", KEEP_S1), ("T2:J", DROP_GROUP_B), ("T3:pa", KEEP_S1))
-    as_a_copy = loaded_from_resolved(original, audit.recipe)
-    assert as_a_copy.is_audit_copy and not original.is_audit_copy
-    ordinary = dataclasses.replace(as_a_copy, config=SimpleNamespace(raw_config=audit.recipe, loaded_files=()))
-    assert not ordinary.is_audit_copy
+    audit = world.copy_with(("T1:A", KEEP_S1))
+    old_form = copy.deepcopy(audit.recipe)
+    for tier, body in (("tier1", old_form["data_schemas"]["A"]), ("tier2", old_form["joins"]["J"])):
+        body.setdefault(tier, {"steps": []})[OLD_AUDIT_LIST] = []
+    old_form["analysis_groups"]["g"]["plots"]["pa"]["tier3"][OLD_AUDIT_LIST] = []
+    as_a_copy = loaded_from_resolved(original, old_form)
+    ordinary = dataclasses.replace(as_a_copy, config=SimpleNamespace(raw_config=old_form, loaded_files=()))
+    assert as_a_copy.is_audit_copy and not ordinary.is_audit_copy
     target = world.root / "refused" / "A.parquet"
     target.parent.mkdir()
-    for call in (lambda: world.orch.materialize_tier1("staged", "A", target, loaded=ordinary),
-                 lambda: world.orch.materialize_tier2("staged", "J", target, loaded=ordinary),
-                 lambda: world.orch.materialize_tier3("staged", "pa", target.parent, loaded=ordinary)):
-        with pytest.raises(DataAnalysisRecipeError, match="only an audit recipe has audit steps"):
-            call()
+    for loaded in (as_a_copy, ordinary):
+        for call in (functools.partial(world.orch.materialize_tier1, "staged", "A", target, loaded=loaded),
+                     functools.partial(world.orch.materialize_tier2, "staged", "J", target, loaded=loaded),
+                     functools.partial(world.orch.materialize_tier3, "staged", "pa", target.parent, loaded=loaded)):
+            with pytest.raises(DataAnalysisRecipeError, match="not used any more.*plain step"):
+                call()
     assert list(target.parent.iterdir()) == []
 
 
-def test_a_recipe_file_with_an_audit_steps_list_is_refused_by_the_load_gate_and_by_the_engine(world):
-    """Two lines of defence: the checker (profile run, HOME's gate) and the engine's own reading when it builds from the file."""
+def test_a_recipe_file_with_the_removed_audit_steps_key_is_refused_by_the_load_gate_and_by_the_engine(world):
+    """Two lines of defence: the checker (profile run, HOME's gate) and the engine's own reading when it builds from the file; both name the new form."""
     from app.shared.gate import validate_data_analysis_recipe
     from utils.errors import DataAnalysisRecipeError
     before = world.original_files()
-    world.write_recipe(**{"data_schemas/A/tier1/audit_steps": [{**KEEP_S1, "id": ID1, AUDIT_COMMENT: "x"}]})
+    world.write_recipe(**{"data_schemas/A/tier1/audit_steps": [{**KEEP_S1, "id": ID1, "audit_comment": "x"}]})
     problems = validate_data_analysis_recipe(world.recipes / "staged.yaml", name_check=None)
-    assert problems and any("only an audit recipe has audit steps" in str(p) for p in problems)
-    with pytest.raises(DataAnalysisRecipeError, match="only an audit recipe has audit steps"):
+    assert problems and any("not used any more" in str(p) and "plain step" in str(p) for p in problems)
+    with pytest.raises(DataAnalysisRecipeError, match="not used any more"):
         world.orch.materialize_tier1("staged", "A", world.anchor("A"))
     assert world.original_files() == before, "nothing was built or stored"
+
+
+def test_a_recipe_file_with_an_audit_id_is_refused_by_the_load_gate_because_it_is_not_an_audit_recipe(world):
+    """D-1280: the gate (not the engine) tells an audit recipe from an original: an audit id in a recipe that is not an audit recipe is refused, with the id and the place."""
+    from app.shared.gate import validate_data_analysis_recipe
+    world.write_recipe(**{"data_schemas/A/tier1/steps": [{**KEEP_S1, "id": ID1, "comment": "x"}]})
+    problems = validate_data_analysis_recipe(world.recipes / "staged.yaml", name_check=None)
+    assert any(ID1 in str(p) and "not an audit recipe" in str(p) for p in problems), problems
 
 
 def test_the_run_reads_the_audit_steps_of_tier_2_of_a_table_that_has_none_of_its_own(world):
@@ -499,26 +512,26 @@ def test_a_sound_copy_handed_directly_is_run_as_before(world):
 
 
 @pytest.mark.parametrize("tier, place", [("tier1", ("data_schemas", "A")), ("tier2", ("joins", "J")), ("tier3", None)])
-def test_an_audit_steps_that_is_not_a_list_is_refused_at_every_tier_by_every_build(world, tier, place):
-    """Before: at tier 1 it raised and at tier 2 and tier 3 the engine read it as an empty list and ran nothing, silently."""
+def test_the_removed_audit_steps_key_is_refused_at_every_tier_by_every_build_whatever_it_holds(world, tier, place):
+    """Before D-1280 a value that was not a list was read as an empty list at tier 2 and tier 3 and ran nothing, silently; now the key is refused at every tier, whatever its value."""
     audit = world.copy_with()
     body = audit.recipe["analysis_groups"]["g"]["plots"]["pa"] if place is None else audit.recipe[place[0]][place[1]]
-    body[tier] = {**body.get(tier, {"steps": []}), AUDIT_STEPS: "not a list"}
+    body[tier] = {**body.get(tier, {"steps": []}), OLD_AUDIT_LIST: "not a list"}
     outcome = build_each_tier(world, handed(world, audit.recipe))
-    assert all(text and "is not a list" in text for text in outcome.values()), outcome
+    assert all(text and "not used any more" in text for text in outcome.values()), outcome
 
 
 def test_a_copy_built_by_hand_with_an_action_that_is_not_allowed_is_refused(world):
     audit = world.copy_with(("T1:A", KEEP_S1))
-    audit.recipe["data_schemas"]["A"]["tier1"][AUDIT_STEPS][0].update(action="polars_sort", by=["sample_id"])
+    audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0].update(action="polars_sort", by=["sample_id"])
     outcome = build_each_tier(world, handed(world, audit.recipe))
     assert all(text and "an audit step is one of modif_filter, polars_drop" in text for text in outcome.values()), outcome
 
 
-def test_a_copy_built_by_hand_with_no_reason_or_with_the_reason_in_comment_is_refused(world):
+def test_a_copy_built_by_hand_with_no_reason_is_refused(world):
     audit = world.copy_with(("T1:A", KEEP_S1))
-    step = audit.recipe["data_schemas"]["A"]["tier1"][AUDIT_STEPS][0]
-    step["comment"] = step.pop(AUDIT_COMMENT)
+    step = audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0]
+    step["audit_comment"] = step.pop("comment")
     outcome = build_each_tier(world, handed(world, audit.recipe))
     assert all(text and "has no reason" in text for text in outcome.values()), outcome
 
@@ -526,7 +539,7 @@ def test_a_copy_built_by_hand_with_no_reason_or_with_the_reason_in_comment_is_re
 def test_a_copy_built_by_hand_that_drops_a_key_column_is_refused_by_every_build(world):
     """ADAPTED (D-0358, D-0297): refused by PLACE; at T1:A the join J still reads `sample_id`, and the sentence names the place and the join."""
     audit = world.copy_with(("T1:A", KEEP_S1))
-    audit.recipe["data_schemas"]["A"]["tier1"][AUDIT_STEPS][0] = {"action": "polars_drop", "columns": ["sample_id"], "id": ID1, AUDIT_COMMENT: "x"}
+    audit.recipe["data_schemas"]["A"]["tier1"]["steps"][-1] = {"action": "polars_drop", "columns": ["sample_id"], "id": ID1, "comment": "x"}
     outcome = build_each_tier(world, handed(world, audit.recipe))
     assert all(text and "Cannot drop the column 'sample_id' at T1:A" in text and "step 1 of T1:J" in text for text in outcome.values()), outcome
 
@@ -536,7 +549,7 @@ def test_a_copy_that_changed_an_author_step_or_holds_audit_steps_where_no_tier_r
     audit.recipe["data_schemas"]["B"]["tier1"]["steps"].append(DROP_GROUP)
     assert all("not the original plus sound audit steps" in (t or "") for t in build_each_tier(world, handed(world, audit.recipe)).values())
     misplaced = world.copy_with()
-    misplaced.recipe["analysis_groups"]["g"]["plots"]["pj"]["tier1"] = {"steps": [], AUDIT_STEPS: []}
+    misplaced.recipe["analysis_groups"]["g"]["plots"]["pj"]["tier1"] = {"steps": [{**KEEP_S1, "id": ID1, "comment": "x"}]}
     assert all("where no tier reads it" in (t or "") for t in build_each_tier(world, handed(world, misplaced.recipe)).values())
 
 
@@ -556,38 +569,39 @@ def test_a_copy_that_is_not_the_original_plus_audit_steps_does_not_run(world):
     audit.recipe["data_schemas"]["B"]["tier1"]["steps"].append(DROP_GROUP)
     with pytest.raises(AuditRunError, match="not the original plus audit steps"):
         world.run(audit)
-    audit = world.copy_with()
-    audit.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(0, {**KEEP_S1, "id": ID1, AUDIT_COMMENT: "x"})
-    with pytest.raises(AuditRunError, match="belongs in audit_steps"):
-        world.run(audit)
     assert world.audit_files() == []
 
 
-def test_a_hand_made_audit_step_between_two_author_steps_is_refused_not_run(world):
-    """The second list says the order; an audit id written among the author's steps (by hand) is named and the copy does not run."""
-    world.write_recipe(**{"data_schemas/A/tier1/steps": [DROP_GROUP_B, DROP_GROUP]})
-    audit = world.copy_with()
-    audit.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(1, {**KEEP_S1, "id": ID1, AUDIT_COMMENT: "x"})
-    with pytest.raises(AuditRunError, match="carries the id"):
-        world.run(audit)
-    assert world.audit_files() == []
+def test_an_audit_step_written_before_an_author_step_runs_in_the_order_written_and_is_another_key_than_the_same_step_at_the_end(world):
+    """D-1280: the app writes an audit step after the author's steps; one written by hand before or between them is not refused (the copy minus its audit steps is still the original),
+    it runs in the order written, and the key carries that order, so a table built with the step at the end is not served for it."""
+    world.write_recipe(**{"data_schemas/A/tier1/steps": [SORT_DESC, HEAD_ONE]})
+    at_the_end = world.copy_with(("T1:A", KEEP_S1))
+    between = world.copy_with()
+    between.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(1, {**KEEP_S1, "id": ID1, "comment": "x"})
+    first = world.copy_with()
+    first.recipe["data_schemas"]["A"]["tier1"]["steps"].insert(0, {**KEEP_S1, "id": ID1, "comment": "x"})
+    keys = {name: world.run(audit).tables["A"].t1_key_audit for name, audit in (("end", at_the_end), ("between", between), ("first", first))}
+    assert len(set(keys.values())) == 3, keys
+    assert world.run(between).tables["A"].t1 == BUILT
 
 
 def test_an_audit_step_that_lost_its_reason_or_is_not_an_allowed_action_does_not_run(world):
-    """A reason can never be lost: moved to `comment` or dropped it is named, and the copy does not run (nothing is built)."""
+    """A reason can never be lost: the step without a `comment` is named, and the copy does not run (nothing is built)."""
     audit = world.copy_with(("T1:A", KEEP_S1))
-    step = audit.recipe["data_schemas"]["A"]["tier1"][AUDIT_STEPS][0]
-    step["comment"] = step.pop(AUDIT_COMMENT)
+    step = audit_steps_of(audit.recipe["data_schemas"]["A"], "tier1")[0]
+    step["audit_comment"] = step.pop("comment")
     with pytest.raises(AuditRunError, match="has no reason"):
         world.run(audit)
-    del step["comment"]
+    step["comment"] = ""
     with pytest.raises(AuditRunError, match="has no reason"):
         world.run(audit)
-    step[AUDIT_COMMENT] = "back"
+    step["comment"] = "back"
     step["action"] = "polars_sort"
     with pytest.raises(AuditRunError, match="is one of modif_filter, polars_drop"):
         world.run(audit)
     assert world.audit_files() == []
+    step.pop("audit_comment")
     step.update(KEEP_S2)
     assert world.run(audit).affected_plots == ["pj", "pa"], "put right, the same copy runs"
 
@@ -723,7 +737,7 @@ def test_the_real_case_of_slice_a_gives_the_same_numbers_in_the_new_form(tmp_pat
     original = load_data_analysis_recipe(PIPELINES / f"{recipe_id}.yaml").raw
     audit = start_audit(original, AUD)
     add_step(audit, "T1:Summary", {"action": "modif_filter", "column": "category", "op": "eq", "value": "cge_phenotype", "na": "remove"}, "the real case")
-    assert audit.recipe["data_schemas"]["Summary"]["tier1"]["steps"] == original["data_schemas"]["Summary"]["tier1"]["steps"], "the author's list is untouched"
+    assert author_steps(audit.recipe["data_schemas"]["Summary"], "tier1") == original["data_schemas"]["Summary"]["tier1"]["steps"], "the author's steps are untouched"
     anchors, audit_dir = tmp_path / "anchors", tmp_path / "audit"
     run = run_audit(orch, recipe_id, audit.recipe, anchors, audit_dir)
     stored = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(anchors.glob("*.parquet"))}

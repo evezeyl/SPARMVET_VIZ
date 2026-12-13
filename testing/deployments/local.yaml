@@ -7,6 +7,8 @@
 # Used when SPARMVET_DEPLOYMENT env var is unset and no user/system deployment exists.
 deployment_type: filesystem
 default_app_features: "developer"
+# One person uses this deployment: the Claude helper may use the Claude login and the system keyring (D-1157; a missing line counts as many).
+users: one
 
 # ADR-094: fallback contact HOME shows when a data analysis recipe's own info.contact is
 # absent and it fails the load gate. Dev deployment points at the repo's own issue tracker.

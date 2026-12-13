@@ -35,6 +35,7 @@ from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firml
 from app.tests.test_shiny_smoke import _open_filters_panel, _wait_for_fb_col_option, _wait_shiny
 from app.tests.test_shiny_step_order import N, PLOT, THRESHOLD, _expect_rows, _filter_step, _start
 from app.tests.home_harness import Home, ViewWorld
+from app.tests.fresh_user_data import ONE_USER
 from utils.example_data import example_data_text
 from utils.recipe_factory import minimal_plot, minimal_recipe, minimal_schema
 
@@ -209,7 +210,7 @@ def staged_app():
     Path(locations["user_data"]).mkdir(exist_ok=True)
     deployment = WORK / "deployment.yaml"
     deployment.write_text(yaml.safe_dump({"deployment_type": "filesystem", "locations": locations,
-                                          "default_data_analysis_recipe": "t", "default_app_features": "qa"}), encoding="utf-8")
+                                          "default_data_analysis_recipe": "t", "default_app_features": "qa", **ONE_USER}), encoding="utf-8")
     port = _free_port()
     with open(WORK / "server.log", "w") as out:
         proc = subprocess.Popen(app_command(port), cwd=REPO, env=app_env(SPARMVET_APP_FEATURES="qa", SPARMVET_DEPLOYMENT=str(deployment)),

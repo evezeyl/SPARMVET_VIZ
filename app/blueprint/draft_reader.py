@@ -11,14 +11,15 @@ Consumed by: `app/blueprint/check_service.py`. If deleted: BLUEPRINT cannot chec
 # @deps
 # provides: class:DraftTableReader, class:NoTableFile
 # consumes: app/shared/build.py (SourceFile, ReadMemo, ingredient_parts, id_report, duplicate_ids_of), app/shared/gate.py (TableReader, the protocol it implements), libs/utils/src/utils/example_data.py (read_example_data, example_data_file_of)
-# consumed_by: app/blueprint/check_service.py, app/tests/test_blueprint_check_service.py
+# consumed_by: app/blueprint/check_service.py, app/blueprint/preview_service.py, app/tests/test_blueprint_check_service.py, app/tests/test_blueprint_preview_service.py, app/blueprint/helper_request.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 4, 5), .claude/knowledge/decision_ledger.md (D-1136, D-1137, D-0968)
 # @end_deps
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional, Union
+from typing import Iterator, Optional, Union
 
 import polars as pl
 
@@ -43,14 +44,34 @@ class DraftTableReader:
         self.recipe_file = Path(recipe_file)
         self.recipe_id = self.recipe_file.stem
         self.memo = ReadMemo()
+        self._look_depth = 0
+        self._look_entries: Optional[dict[str, ExampleEntry]] = None
 
     # -- where a table's file is -------------------------------------------------------------------------------------------------------------------------------
     def listing_file(self) -> Path:
         return example_data_file_of(self.recipe_file)
 
+    @contextmanager
+    def look(self) -> Iterator[None]:
+        """One use of the reader (one check, one look at a place): the example-data file is read once inside it, not once per table asked. Nothing is kept after
+        the outermost `look` ends, so a changed file (or a data file that appeared) is read again at the next use; it nests."""
+        self._look_depth += 1
+        try:
+            yield
+        finally:
+            self._look_depth -= 1
+            if self._look_depth == 0:
+                self._look_entries = None
+
     def entries(self) -> dict[str, ExampleEntry]:
-        """{table: entry} of the example-data file, read now (every listed table); empty when there is no usable file. Read at each call: a draft changes at each edit."""
-        return read_example_data(self.listing_file(), self.recipe_id, None).entries
+        """{table: entry} of the example-data file (every listed table); empty when there is no usable file. Read at each call outside a `look` (a draft changes at each edit),
+        once inside it."""
+        if self._look_depth and self._look_entries is not None:
+            return self._look_entries
+        read = read_example_data(self.listing_file(), self.recipe_id, None).entries
+        if self._look_depth:
+            self._look_entries = read
+        return read
 
     def _why_no_file(self, table: str) -> str:
         listing = self.listing_file()

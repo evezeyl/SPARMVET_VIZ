@@ -11,6 +11,9 @@ a function), none by text search:
    needs comes from `app/shared` and `app/blueprint` (a ratchet: an entry is added when a piece is moved, never removed before S21);
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
+6. (BP-S16b, D-1143, D-1146, D-1152) the Claude helper is off without touching building: the building files of `app/blueprint/` (every file that is not `helper_*.py`)
+   import none of the `helper_*` modules, and the packages `anthropic` and `keyring` are imported only where they are used: `anthropic` in `helper_adapters.py`, `keyring` in
+   `helper_access.py` (so a deployment or a person that switches the helper off never loads them);
 TEST_LAB (design round 4, section 2.3; slice TL0) adds four rules, named T1 to T4 so that they are not mixed with the four above:
 T1. `app/testlab/` and `libs/test_lab/` import nothing of `app.modules`, `app.handlers` or `app.src`;
 T2. `libs/test_lab` imports only utils of the repository's libraries (rule 4 above, which keeps the named exception unused);
@@ -57,7 +60,7 @@ ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
     ("app/src/server.py", "app.modules.wrangle_studio", "S21"),
     ("app/src/server.py", "blueprint_arch.schema_registry", "S7, entry gone in S21"),
     ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
-    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S16"),
+    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S21"),
 )
 
 
@@ -231,6 +234,36 @@ def old_blueprint_problems(root: Path, forbidden: Dict[str, Sequence[str]] = OLD
     return problems
 
 
+# the packages of the Claude helper and the one file that may import each (rule 6)
+HELPER_PREFIX = "app.blueprint.helper_"
+HELPER_PACKAGES = {"anthropic": "app/blueprint/helper_adapters.py", "keyring": "app/blueprint/helper_access.py"}
+
+
+def helper_problems(root: Path) -> List[str]:
+    """Rule 6: the building files of app/blueprint import no helper module; anthropic and keyring are imported only in their one file."""
+    problems: List[str] = []
+    for path in source_files(root, "app/blueprint"):
+        relative = _rel(root, path)
+        if Path(relative).name.startswith("helper_"):
+            continue
+        used = _read(root, path, problems)
+        seen_lines: Set[int] = set()
+        for module, line in sorted((used or {}).items(), key=lambda kv: (kv[1], len(kv[0]))):
+            if module.startswith(HELPER_PREFIX) and line not in seen_lines:
+                seen_lines.add(line)
+                problems.append(f"{relative}:{line}: imports {module} (rule 6). The building code must not import the Claude helper: it must work with the helper off.")
+    for top in ("app", "libs", "assets", "release", "scripts"):
+        for path in source_files(root, top):
+            relative = _rel(root, path)
+            used = _read(root, path, problems, type_checking=False)
+            for package, only in HELPER_PACKAGES.items():
+                for module, line in sorted((used or {}).items(), key=lambda kv: kv[1]):
+                    if (module == package or module.startswith(package + ".")) and relative != only:
+                        problems.append(f"{relative}:{line}: imports {module} (rule 6). {package} is imported only in {only}, so that it is loaded only when it is used.")
+                        break
+    return problems
+
+
 def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]] = None) -> List[str]:
     """Rule 4: utils imports no other library; a domain library imports only utils (and its named exception)."""
     problems: List[str] = []
@@ -256,7 +289,7 @@ def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]
 
 def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_HOME_IMPORTS) -> List[str]:
     return (new_code_problems(root, NEW_BLUEPRINT_DIRS, "1") + new_code_problems(root, SHARED_DIRS, "2")
-            + home_problems(root, allowed) + old_blueprint_problems(root) + library_problems(root))
+            + home_problems(root, allowed) + old_blueprint_problems(root) + library_problems(root) + helper_problems(root))
 
 
 def all_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_TESTLAB_IMPORTS) -> List[str]:
@@ -323,6 +356,22 @@ def test_rule1_new_blueprint_code_importing_home_fails(tmp_path):
     assert any("c.py:1" in p for p in problems)
     assert any("d.py:1" in p for p in problems)
     assert not any("ok.py" in p for p in problems)
+
+
+def test_rule6_building_code_importing_the_helper_or_a_helper_package_elsewhere_fails(tmp_path):
+    root = _tree(tmp_path, {"app/blueprint/preview.py": "from app.blueprint.helper_adapters import CliAdapter\n",
+                            "app/blueprint/export.py": "def f():\n    import app.blueprint.helper_access\n",
+                            "app/blueprint/check.py": "from app.blueprint import helper_request\n",
+                            "app/blueprint/helper_adapters.py": "import anthropic\nfrom app.blueprint.helper_request import x\n",
+                            "app/blueprint/helper_access.py": "def f():\n    import keyring\n",
+                            "app/blueprint/fine.py": "import json\n",
+                            "app/handlers/other.py": "import anthropic\n",
+                            "libs/x/src/x/k.py": "from keyring import errors\n"})
+    problems = helper_problems(root)
+    for needle in ("preview.py:1", "export.py:2", "check.py:1", "other.py:1", "k.py:1"):
+        assert any(needle in p for p in problems), (needle, problems)
+    assert not any(p.startswith(("app/blueprint/helper_", "app/blueprint/fine.py")) for p in problems), problems
+    assert len(problems) == 5, problems
 
 
 def test_rule5_old_blueprint_file_importing_the_home_data_reader_fails(tmp_path):

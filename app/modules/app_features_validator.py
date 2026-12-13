@@ -1,7 +1,7 @@
 """
 @deps
 provides: class:AppFeaturesValidator
-consumes: config/app_features/*.yaml, app/modules/deployment_error.py
+consumes: config/app_features/*.yaml, app/modules/deployment_error.py, app/shared/helper_deployment.py (the helper keys users, backends, key; BP-S16c)
 consumed_by: app/src/server.py (validate_file with the deployment's app_features_override, D-0018), scripts/validate_app_features_config.py, scripts/audit_app_features_flags.py, app/tests/test_app_features_validator.py
 doc: .claude/knowledge/architecture_decisions.md#adr-077, #adr-078, .claude/rules/rules_app_features_flags.md (Rule 6, D-0018)
 """
@@ -10,6 +10,8 @@ from typing import Optional
 import yaml
 
 from app.modules.deployment_error import DeploymentError
+from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
+                                          key_problem, users_problem)
 
 # All feature flags that every template must declare
 _REQUIRED_FLAGS = [
@@ -62,12 +64,16 @@ class AppFeaturesValidator:
     """
 
     def validate(self, template: dict, template_path: str,
-                 flag_overrides: Optional[dict] = None) -> list[DeploymentError]:
+                 flag_overrides: Optional[dict] = None,
+                 deployment_config: Optional[dict] = None) -> list[DeploymentError]:
         """Return a list of DeploymentError records. Empty list means template is valid.
 
         flag_overrides is the deployment's app_features_override block: the flag rules are
         checked on the RESOLVED flags (file plus override), the same ones the app runs with
         (Bootloader.flags), so an override cannot break a rule unseen (D-0018).
+
+        deployment_config is the deployment file as read (BP-S16c, D-1157). Given (even an empty dict: a missing `users` line counts as many), the rules of
+        the Claude helper that depend on who uses the deployment are checked; not given (None, a check of the app features file alone), they are skipped.
 
         Errors carry full operator-facing context (component, problem, location,
         fix, who, reference). Warnings are still printed inline for missing-flag
@@ -176,6 +182,37 @@ class AppFeaturesValidator:
                             related=(master,),
                         ))
 
+        # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. FATAL, never rewritten. The shape of `backends` and `key` is checked whenever they are
+        # written; the rules that depend on who uses the deployment need the deployment file.
+        block = template.get("blueprint_agent") or {}
+        helper_on = bool(features.get("blueprint_agent_enabled", False)) and not (isinstance(block, dict) and block.get("enabled", True) is False)
+        ref8 = ".claude/design/spaces/BLUEPRINT.md (7.3) + D-1157"
+
+        def _helper_error(problem: str, location: str, fix: str, related: tuple) -> None:
+            errors.append(DeploymentError(component="AppFeaturesValidator", problem=problem, location=location, fix=fix, who="operator",
+                                          reference=ref8, related=related))
+
+        if isinstance(block, dict) and "backends" in block and (bad := backends_problem(block["backends"])):
+            _helper_error(bad, f"blueprint_agent.backends in {template_path}",
+                          f"Write backends: [{BACKEND_CLI}, {BACKEND_API}] (or one of them), or remove the line to use the older key backend.", ("backends",))
+        if isinstance(block, dict) and "key" in block and (bad := key_problem(block["key"])):
+            _helper_error(bad, f"blueprint_agent.key in {template_path}", f"Write key: {KEY_DEPLOYMENT} or remove the line.", ("key",))
+        if deployment_config is not None:
+            if "users" in deployment_config and (bad := users_problem(deployment_config["users"])):
+                _helper_error(bad, "users in the deployment file", "Write users: one or users: many (a missing line counts as many).", ("users",))
+            elif helper_on and isinstance(block, dict) and BACKEND_CLI in allowed_backends(block) \
+                    and effective_users(deployment_config.get("users")) != USERS_ONE:
+                _helper_error(
+                    "the Claude login (backend claude_cli) is allowed but the deployment is not for one user: the login belongs to the account that runs "
+                    "the app, so every user would use one person's login",
+                    f"blueprint_agent in {template_path} and users in the deployment file"
+                    + ("" if "users" in deployment_config else " (the line is missing, which counts as many)"),
+                    f"Write users: one in the deployment file if one person uses it, or allow only {BACKEND_API} in blueprint_agent.backends, "
+                    "or set blueprint_agent_enabled: false.", ("users", "backends"))
+        if helper_on and isinstance(block, dict) and block.get("key") == KEY_DEPLOYMENT and BACKEND_API not in allowed_backends(block):
+            warnings.append(f"blueprint_agent.key is '{KEY_DEPLOYMENT}' but {BACKEND_API} is not an allowed backend, so the deployment's own key is never used "
+                            f"(in '{template_path}')")
+
         # Print warnings (non-fatal)
         for w in warnings:
             print(f"[AppFeaturesValidator] WARNING: {w}")
@@ -183,10 +220,11 @@ class AppFeaturesValidator:
         return errors
 
     def validate_file(self, template_path: str,
-                      flag_overrides: Optional[dict] = None) -> list[DeploymentError]:
+                      flag_overrides: Optional[dict] = None,
+                      deployment_config: Optional[dict] = None) -> list[DeploymentError]:
         """Load YAML file and validate. Returns DeploymentError list.
 
-        flag_overrides: the deployment's app_features_override block (see validate()).
+        flag_overrides: the deployment's app_features_override block; deployment_config: the deployment file (see validate()).
 
         Supports !include in app features files (paths relative to the template file).
         Uses a SafeLoader subclass to avoid polluting the global constructor registry.
@@ -237,4 +275,4 @@ class AppFeaturesValidator:
                 who="operator",
                 reference=".claude/rules/rules_app_features_flags.md",
             )]
-        return self.validate(template, template_path, flag_overrides)
+        return self.validate(template, template_path, flag_overrides, deployment_config)

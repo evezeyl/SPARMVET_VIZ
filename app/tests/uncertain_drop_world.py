@@ -26,7 +26,7 @@ from app.modules.orchestrator import DataOrchestrator
 from app.modules.plan_composer import compose_plan_book
 from utils import key_drop
 from utils.audit_copy import AuditStep, add_step, start_audit, with_audit_steps
-from utils.recipe_tiers import AUDIT_COMMENT, collection_bodies, plot_entries
+from utils.recipe_tiers import collection_bodies, plot_entries
 from utils.plan_book import PlanBook
 from utils.recipe_graph import build_graph
 
@@ -93,7 +93,7 @@ class World:
         """An audit copy with the step written by hand, past the gate (what a file or an old session could hold): for the tests that ask what the engine and the run say to it."""
         audit = start_audit(self.original.raw, AUD)
         step_id = f"audit_{AUD}_1"
-        audit.recipe = with_audit_steps(self.original.raw, [AuditStep(place, step_id, {**step, "id": step_id, AUDIT_COMMENT: "because"})])
+        audit.recipe = with_audit_steps(self.original.raw, [AuditStep(place, step_id, {**step, "id": step_id, "comment": "because"})])
         audit.created = 1
         return audit
 

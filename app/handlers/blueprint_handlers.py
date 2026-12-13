@@ -23,7 +23,7 @@ from __future__ import annotations
 # provides: effects:_handle_new_data_analysis_recipe_btn/_handle_new_data_analysis_recipe_submit (BP-NEW-1 — create data analysis recipe from scratch)
 # provides: function:_warn_on_upload, output:bp_validate_ui, effect:_handle_validate (BP-VALIDATE-1 — two checks: validate_data_analysis_recipe (the shared gate: recipe check and engine load, D-1222) + CheckService.data_check (data vs contract))
 # provides: helpers:_draft_key/_write_bp_draft/_read_bp_draft, effect:_autosave_blueprint_draft, output:bp_draft_status_ui (BP-AUTOSAVE-1 — data analysis recipe-draft ghost save/restore)
-# consumes: app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
+# consumes: libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py (node_id_of: the clicked node finds its schema by the id the graph gave it), libs/utils/src/utils/portable_names.py (slug_problem: the id of a new recipe, D-1279, D-1286), app/modules/blueprint_plot_view.py (plot_view: the mapping and layers of a plot node), app/modules/blueprint_tier_refusal.py (other_tier_refusal: the text of the Save refusal, PROVISIONAL), app/modules/plot_defaults_form.py (the plot_defaults form: what it shows and writes), libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py (recipe_structure_of_file), libs/blueprint_arch/src/blueprint_arch/agent_adapter.py, libs/blueprint_arch/src/blueprint_arch/agent_context.py, libs/blueprint_arch/src/blueprint_arch/agent_tools.py, libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py, app/modules/orchestrator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/utils/src/utils/config_loader.py, libs/utils/src/utils/action_names.py, libs/blueprint_arch/src/blueprint_arch/widget_text.py (value_to_text, text_to_value)
 # consumes: app/shared/gate.py (validate_data_analysis_recipe, with name_check of app/modules/name_budget.py — issue #53; checker_advices — J12/J13 shown in the Validate result, never blocking), app/blueprint/check_service.py (CheckService.data_check: the shared data check on the recipe's own example data, D-1136, D-1222), app/modules/data_analysis_recipe_validator.py (uploaded_recipe_report, load_uploaded_recipe, load_config_or_problems — BP-UPLOAD-EXIT-1; no bare ConfigManager call)
 # consumes: app/modules/orchestrator_helpers.py (blueprint_is_open — outputs and effects that read HOME state compute only while BLUEPRINT is open)
 # consumes: libs/utils/src/utils/recipe_check.py (plot_keys), libs/utils/src/utils/recipe_tiers.py (author_steps) — tier keys and plot entry keys of recipe format 1 (D-0250, D-0252)
@@ -50,7 +50,6 @@ import hashlib
 import io
 import json
 import logging
-import re
 import uuid
 import zipfile
 from collections import deque
@@ -71,11 +70,12 @@ from blueprint_arch.data_analysis_recipe_navigator import (
     load_fields_file,
     resolve_fields_for_schema,
 )
-from blueprint_arch.blueprint_mapper import BlueprintMapper
+from blueprint_arch.blueprint_mapper import BlueprintMapper, node_id_of
+from utils import portable_names
 from utils.recipe_structure import recipe_structure_of_file
 from utils.action_names import JOIN
 from utils.recipe_check import plot_keys
-from utils.recipe_tiers import AUDIT_STEPS, author_steps
+from utils.recipe_tiers import OLD_AUDIT_LIST, TWO_LIST_REMOVED, author_steps, is_audit_step
 from app.shared.build import tier1_path_for
 from app.modules.orchestrator_helpers import blueprint_is_open
 from app.modules.blueprint_plot_view import plot_view
@@ -593,9 +593,11 @@ def define_server(input, output, session, *,
                     step["comment"] = comment
                 steps.append(step)
 
-            if isinstance(original, dict) and AUDIT_STEPS in original:
+            if isinstance(original, dict) and any(is_audit_step(held) for held in (original.get("steps") or [])):
                 raise ValueError("This file holds audit steps, so it belongs to an audit recipe. Blueprint edits original recipes only: an audit recipe is changed "
                                  "by the audit, never here. Nothing was saved.")
+            if isinstance(original, dict) and OLD_AUDIT_LIST in original:
+                raise ValueError(f"{TWO_LIST_REMOVED} Nothing was saved.")
             block: dict = {}
             if isinstance(original, dict) and "data_engine" in original:
                 block["data_engine"] = original["data_engine"]
@@ -616,8 +618,8 @@ def define_server(input, output, session, *,
             target = cfg.raw_config.get("joins", {}).get(lid)
         if not target and lid == "metadata_schema":
             target = cfg.raw_config.get("metadata_schema")
-        # The author's steps only: Blueprint edits the ORIGINAL recipe. Its writer builds a NEW block of `data_engine` and `steps` and nothing else, so an audit list
-        # would be dropped by a save: the writer refuses a file that holds one (see `_serialise_component_for_save`).
+        # The author's steps only: Blueprint edits the ORIGINAL recipe. Its writer builds a NEW block of `data_engine` and `steps` from these steps, so an audit step
+        # (a step with an audit id) would be dropped by a save: the writer refuses a file that holds one (see `_serialise_component_for_save`).
         return {tier: author_steps(target, tier) for tier in ("tier1", "tier2")}
 
     def _do_load_component(master_path: str, selected: str,
@@ -1054,7 +1056,7 @@ def define_server(input, output, session, *,
             best_rel: str | None = None
             best_pri: int = 999
             for rel, entry in ctx_map.items():
-                safe_sid = re.sub(r'[^A-Za-z0-9_]', '_', entry.get("schema_id", ""))
+                safe_sid = node_id_of(entry.get("schema_id", ""))
                 if safe_sid != node_id:
                     continue
                 pri = _PRIORITY.get(entry.get("role", ""), 99)
@@ -2642,8 +2644,6 @@ def define_server(input, output, session, *,
     # refreshes the data analysis recipe selector so the user can start editing.
     # ══════════════════════════════════════════════════════════════════════
 
-    _SLUG_RE_NEW = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
-
     @reactive.Effect
     @reactive.event(input.btn_bp_new_data_analysis_recipe)
     def _handle_new_data_analysis_recipe_btn():
@@ -2683,10 +2683,9 @@ def define_server(input, output, session, *,
     def _handle_new_data_analysis_recipe_submit():
         """Write minimal data analysis recipe stub and refresh the selector. BP-NEW-1."""
         slug = (safe_input(input, "bp_new_slug", "") or "").strip()
-        if not slug or not _SLUG_RE_NEW.match(slug):
+        if not slug or portable_names.slug_problem(slug, "recipe"):
             ui.notification_show(
-                "Data analysis recipe ID must be snake_case (letters/digits/underscores, "
-                "start with letter or underscore).",
+                portable_names.slug_problem(slug, "recipe") or "Data analysis recipe ID must not be empty.",
                 type="warning",
             )
             return

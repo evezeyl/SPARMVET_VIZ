@@ -4,6 +4,7 @@ Every view of HOME runs the session's flat copy of its template, so no reader ma
 fails when a file other than the ones listed builds the path of a recipe by itself or loads a recipe from a path that did not come from `recipe_file`.
 
 Why a reading of the source and not only behaviour tests: a reader that was missed gives a right answer while no session runs on a copy, so only a test that looks at the source can see it.
+BLUEPRINT (`app/blueprint/`): a load is accepted only from the draft session's `recipe_file` attribute (the draft session is the authority for the draft's file, D-1137; `app/blueprint` cannot reach the orchestrator, import boundary rule 1).
 Each allowed place has its reason; adding a place here is a decision to be argued in the review, not a way to make the test pass.
 
 Mutation index: M9 `audit_view.py` builds the path from `data_analysis_recipes_dir` again -> test_no_reader_builds_the_path_of_a_recipe_itself;
@@ -82,10 +83,13 @@ def test_no_reader_names_the_recipes_folder_by_location():
     assert not bad, "\n".join(bad)
 
 
-def test_every_load_of_a_recipe_takes_its_path_from_recipe_file():
+BLUEPRINT_SESSION_FILE = re.compile(r"^(self\.)?session\.recipe_file$")
+
+
+def _bad_loads(sources):
     bad = []
     pattern = re.compile(r"(?<![A-Za-z_])load_data_analysis_recipe\(([^)]*)\)")
-    for rel, lines in _sources():
+    for rel, lines in sources:
         if rel in LOAD_ALLOWED:
             continue
         for number, line in enumerate(lines, 1):
@@ -93,10 +97,26 @@ def test_every_load_of_a_recipe_takes_its_path_from_recipe_file():
             if "def load_data_analysis_recipe" in code or "import " in code:
                 continue
             for argument in pattern.findall(code):
-                came_from_recipe_file = "recipe_file(" in argument or (rel == "modules/orchestrator.py" and argument.strip() in {"data_analysis_recipe_path", "path"})
+                if rel.startswith("blueprint/"):
+                    came_from_recipe_file = bool(BLUEPRINT_SESSION_FILE.match(argument.strip()))
+                else:
+                    came_from_recipe_file = "recipe_file(" in argument or (rel == "modules/orchestrator.py" and argument.strip() in {"data_analysis_recipe_path", "path"})
                 if not came_from_recipe_file:
                     bad.append(f"app/{rel}:{number}: {line.strip()}")
+    return bad
+
+
+def test_every_load_of_a_recipe_takes_its_path_from_recipe_file():
+    bad = _bad_loads(_sources())
     assert not bad, "\n".join(bad)
+
+
+def test_blueprint_loads_only_from_its_session_recipe_file():
+    ok = [("blueprint/x.py", ["loaded = load_data_analysis_recipe(self.session.recipe_file)", "a = load_data_analysis_recipe(session.recipe_file)"])]
+    assert _bad_loads(ok) == []
+    for planted in ("load_data_analysis_recipe(some_path)", "load_data_analysis_recipe(self.recipe_file)", "load_data_analysis_recipe(recipe_file(rid))"):
+        assert len(_bad_loads([("blueprint/x.py", [planted])])) == 1, planted
+    assert len(_bad_loads([("handlers/x.py", ["load_data_analysis_recipe(self.session.recipe_file)"])])) == 1
 
 
 def test_the_orchestrator_has_no_other_way_to_a_recipe_file():

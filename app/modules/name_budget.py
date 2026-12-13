@@ -9,6 +9,8 @@ The recipe is measured WITH the suffix of its audit recipe (`<id>_audit`, D-1126
 On EVERY system (D-1120): the same recipe behaves the same everywhere, and the recipe maker on Linux or Mac finds out at once, not when a Windows colleague opens it. The user data folder
 itself is judged at the start by `release/launch.py`.
 
+The length of each stored file name is ALSO judged in bytes (`utils.portable_names.name_length_problem`: 255 UTF-8 bytes on Linux, 255 UTF-16 units on Windows and macOS, D-1286); the path budget above counts characters (UTF-16 units: an NFC Latin letter is one), as Windows does.
+
 Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
 """
@@ -17,7 +19,7 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths
 # consumed_by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
-# consumes: constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
+# consumes: libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps
 
@@ -26,7 +28,7 @@ from typing import Optional
 
 from app.modules.app_root import app_folder
 from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
-from utils import path_length
+from utils import path_length, portable_names
 from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
 
 _USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
@@ -73,7 +75,17 @@ def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_
         longest = longest_paths(raw, measured_id)
     except (ValueError, KeyError, TypeError):
         return None
-    if not longest or len(longest[0][1]) <= budget:
+    if not longest:
+        return None
+    # D-1286: the length of one file name is also judged in BYTES (a Linux file name stops at 255 UTF-8 bytes; a letter takes 2 or 3 bytes), apart from the character budget of the whole path
+    # below, which counts characters (UTF-16 units, as Windows does); the check is made on the name in NFC, the form the app writes
+    for stored, _ in longest:
+        too_long = portable_names.name_length_problem(stored)
+        if too_long:
+            return (f"A name of this recipe is too long as a file name: the app would store '{stored}', and {too_long}.",
+                    "Shorten the recipe id (the file name), the table id or the plot id that make up this name. The rule and the reason are in the user guide, "
+                    "\"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).")
+    if len(longest[0][1]) <= budget:
         return None
     name, path = longest[0]
     over = len(path) - budget

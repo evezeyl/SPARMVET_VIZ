@@ -478,7 +478,7 @@ def test_applied_at_is_the_moment_of_applying_and_the_export_reads_it_with_a_fal
     assert "applied_at" not in tried[0]                                                              # the caller's node is not changed
     record = place_step_records(world.graph, stored)[0]
     assert record["committed_at"] == "2026-11-26T11:30:00"
-    assert "2026-11-26" in recipe_tiers.collection_body(bake_place_steps(world.loaded.raw, stored, world.plans), "ResFinder")["tier1"]["steps"][-1]["comment"]
+    assert recipe_tiers.collection_body(bake_place_steps(world.loaded.raw, stored, world.plans), "ResFinder")["tier1"]["steps"][-1]["comment"] == "a reason", "D-1280: the comment of a written step is the reason; the day is in the record"
     legacy = {k: v for k, v in stored[0].items() if k != "applied_at"}
     assert place_step_records(world.graph, [legacy])[0]["committed_at"] == "2020-01-01T08:00:00"      # a step stored before the key existed
     now = with_applied_at([tried[0]])[0]["applied_at"]

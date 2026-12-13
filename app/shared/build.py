@@ -17,7 +17,8 @@ THE STORE (BP-S8b). `tier1_path_for`, `tier2_path_for`, `tier3_path_for` name a 
 `store_table` writes it with its key in the footer (ADR-089, ADR-101), and the key and cache are the caller's (HOME's keys of its session; BLUEPRINT's own).
 
 THE FAILURE EXPLANATIONS (BP-S8b, BP-S8c). `explain_table_failure`, `explain_join_failure`, `explain_tier2_failure`, `explain_tier3_failure`: a build that failed when its table was computed
-says which table, which tier and which step (D-0176, D-0326), found by running a prefix of the steps at a time (`utils.build_failure`), only after a failure.
+says which table, which tier and which step (D-0176, D-0326), found by running a prefix of the steps at a time (`utils.build_failure`), only after a failure. The plain error carries the same place as data,
+`failed_at` (`FailedAt`: name, tier, step), for BLUEPRINT's preview (BP-S13); the sentence is unchanged.
 `inputs_changed_during_build_notice`: the words for a table built while its inputs changed (STALE-KEY-STORE-1).
 
 THE DRAW (BP-S8c). `draw_plot` draws a plot from its table by the one path: the recipe the plot engine draws from (`utils.plot_render_recipe`, with the
@@ -38,9 +39,9 @@ Consumed by: `app/modules/orchestrator.py` (every read of a source table and eve
 If deleted: no source table is read and no table is built.
 
 # @deps
-# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
-# consumes: libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
-# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py
+# provides: class:SourceFile, class:ReadMemo, constant:IDS_MEMO_LIMIT, function:read_plain, function:read_table, function:table_ids_as_read, function:id_report, function:duplicate_ids_of, constant:TIER1_KEY_META, constant:TIER2_KEY_META, constant:TIER3_KEY_META, constant:STORED_SEPARATOR, function:stored_stem, function:tier1_path_for, function:tier2_path_for, function:tier3_path_for, function:store_table, function:schemas_of, function:ingredient_parts, class:JoinParts, function:join_parts, function:tier2_parts, function:tier3_parts, function:tier3_frames, function:explain_table_failure, function:explain_join_failure, function:explain_tier2_failure, function:explain_tier3_failure, class:FailedAt, function:inputs_changed_during_build_notice, function:draw_plot, function:draw_plot_proof
+# consumes: libs/utils/src/utils/portable_names.py (nfc: the stored name is written in NFC, D-1283), libs/ingestion/src/ingestion/ingestor.py (ingest, validate_read, file_kind), libs/transformer/src/transformer/anchor.py (write_anchor), app/shared/engines.py (data_entry: the engine that runs a tier, D-0219), libs/utils/src/utils/build_failure.py (first_failing_step, step_failure_error, table_failure_error, computed_failure), libs/utils/src/utils/id_completion.py (participants, participant_of, candidate_tables, plan_material, read_ids, union_of, complete_table, build_report, duplicate_ids, declared_id_columns), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry, plot_entries), libs/utils/src/utils/table_keys.py (canonical_hash, tier2_steps, tier3_steps, CACHE_VERSION_META, ENGINE_CACHE_VERSION), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe the plot engine draws from), libs/viz_factory/src/viz_factory/checked_plot.py (draw_checked: the checked draw), libs/utils/src/utils/errors.py
+# consumed_by: app/modules/orchestrator.py, app/modules/plan_composer.py, app/modules/opening_build.py, app/modules/audit_run.py, app/modules/audit_trial.py, app/modules/t3_audit_engine.py, app/modules/name_budget.py, app/modules/data_import_check.py, app/modules/gallery_examples.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, app/handlers/opening_handlers.py, app/src/bootloader.py, assets/scripts/golden_baseline.py, assets/scripts/recipe_pictures.py, assets/scripts/retest_walkthrough.py, app/tests/test_shared_read_table.py, app/tests/test_shared_build_parts.py, app/blueprint/preview_service.py, app/tests/test_blueprint_preview_service.py
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0613, D-1190, D-1034, D-0968, D-0771, D-0219, D-0176, D-0326, D-0343), .claude/rules/rules_data_engine.md
 # @end_deps
 """
@@ -62,6 +63,7 @@ from utils.build_failure import computed_failure, first_failing_step, step_failu
 from utils.errors import DataAnalysisRecipeError, IngestionError, SPARMVET_Error, TransformationError
 from utils.id_completion import (IdReport, Participant, TableIds, build_report, candidate_tables, complete_table, declared_id_columns, duplicate_ids,
                                  participant_of, participants, plan_material, read_ids, union_of)
+from utils import portable_names
 from utils.plot_render_recipe import plot_render_recipe
 from utils.recipe_tiers import collection_body, plot_entries, plot_entry
 from utils.table_keys import CACHE_VERSION_META, ENGINE_CACHE_VERSION, canonical_hash, tier2_steps, tier3_steps
@@ -236,7 +238,8 @@ def stored_stem(recipe_id: str, table: str) -> str:
     for what, text in (("data analysis recipe", recipe_id), ("table", table)):
         if STORED_SEPARATOR in text or not text:
             raise ValueError(f"The {what} id '{text}' cannot be used to name a stored table: an id is not empty and does not hold '{STORED_SEPARATOR}'. Rename it.")
-    return f"{recipe_id}{STORED_SEPARATOR}{table}"
+    # the stored name is written in NFC (D-1283): an id that arrived in the other Unicode form names the same file as the one-piece letter (ids are compared after NFC, D-1286)
+    return f"{portable_names.nfc(recipe_id)}{STORED_SEPARATOR}{portable_names.nfc(table)}"
 
 
 def tier1_path_for(folder: Path, recipe_id: str, table: str) -> Path:
@@ -282,24 +285,23 @@ def schemas_of(recipe: dict) -> dict:
     return schemas
 
 
-def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo,
-                     audit: bool = False) -> tuple[pl.LazyFrame, Any, list]:
+def ingredient_parts(table_id: str, schema: dict, recipe: Optional[dict], locate: Locate, memo: ReadMemo) -> tuple[pl.LazyFrame, Any, list]:
     """(the source table as read, the data engine of its tier 1, the steps of its tier 1): the tier 1 of a source table, before it runs.
 
     The one place that reads a source table and chooses what runs on it: the table is read by `read_table` from the file `locate(table_id, schema)` gives (the
     completion of the ids included when `recipe` is handed in), the engine is the tier's own `data_engine`, else the recipe's (D-0219), and the steps are the
-    engine's validated reading of the tier (the author's, then the audit steps of an audit copy, `audit`). The build runs the steps on the table; the plan of
+    engine's validated reading of the tier (its `steps` as written, an audit step of an audit copy included, D-1280). The build runs the steps on the table; the plan of
     every place (`app/modules/plan_composer.py`, D-0325) reads the columns after each step of the same lists, so the plan and the build cannot differ in what
     they read or run. Nothing is run here."""
     lf = read_table(locate(table_id, schema), table_id, schema, recipe, locate, memo)
     engine = data_entry(recipe, schema, "tier1", where=f"The tier1 of the table '{table_id}'")
-    rules = engine.wrangler.tier_steps(schema, "tier1", audit=audit)
+    rules = engine.wrangler.tier_steps(schema, "tier1")
     return lf, engine, rules
 
 
 @dataclass(frozen=True)
 class JoinParts:
-    """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (the author's, then the audit steps), the ingredient ids in the order
+    """What `join_parts` chose for the tier 1 of a join: the data engine, its steps (as written, an audit step included), the ingredient ids in the order
     written (the first is the base), the assembler the build assembles with, and `new_assembler`, a fresh one over the same ingredients (the assembler keeps
     what it checked; a reader that assembles several prefixes asks for one each time)."""
     engine: Any
@@ -309,15 +311,14 @@ class JoinParts:
     new_assembler: Callable[[], Any]
 
 
-def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict,
-               audit: bool = False) -> JoinParts:
+def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec: dict, ingredients: dict, all_schemas: dict) -> JoinParts:
     """The engine, the steps and the assembler of the tier 1 of one join, from the tier-1 tables of its ingredients (`ingredients`: dataset id -> table).
 
     The one place that chooses what assembles a join and checks that it can: an ingredient that is not a data schema of the recipe, or a join with no
     ingredient, raises the recipe error. The build assembles with it; the plan of every place (`app/modules/plan_composer.py`) reads the columns after each
     prefix of the same steps. Nothing is assembled here."""
     engine = data_entry(recipe, collection_spec, "tier1", where=f"The tier1 of the join '{collection_id}'")
-    steps = engine.wrangler.tier_steps(collection_spec, "tier1", audit=audit)
+    steps = engine.wrangler.tier_steps(collection_spec, "tier1")
 
     ingredient_ids = [
         item.get("dataset_id") if isinstance(item, dict) else item
@@ -338,7 +339,7 @@ def join_parts(recipe_id: str, recipe: dict, collection_id: str, collection_spec
 
 
 def tier2_parts(raw: dict, collection_id: str) -> tuple[Any, list]:
-    """(the data engine of the tier 2 of a collection, its tier-2 steps: the author's, then the audit steps).
+    """(the data engine of the tier 2 of a collection, its tier-2 steps, an audit step included).
 
     The one place that chooses what runs a tier 2. The engine of the tier is chosen also when it has no steps: a tier that names an engine this app has no
     library for is refused, never skipped (D-0050). The build and the plan of every place (`app/modules/plan_composer.py`) read it here."""
@@ -386,42 +387,54 @@ def tier3_frames(runner: Any, lf: pl.LazyFrame, steps: list, recipe_id: str, plo
 # The failure explanations: a build that failed says which table, which tier and which step (D-0176, D-0326; `utils.build_failure`)
 # ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]]) -> Exception:
+@dataclass(frozen=True)
+class FailedAt:
+    """Where a build failed, as the explanation found it: the table, join or plot (`name`), its tier (1, 2 or 3) and the number of the first step that fails
+    (1-based; None when no single step could be named). Carried by the plain error of `explain_*_failure` as `failed_at`, so that a reader can mark the step
+    without reading the sentence (BLUEPRINT's preview, BP-S13). HOME reads only the sentence."""
+    name: str
+    tier: int
+    step: Optional[int]
+
+
+def _explained(exc: BaseException, where: str, tip: str, steps: list, prefix: Optional[Callable[[int], Any]], name: str, tier: int) -> Exception:
     """The plain error: the first step whose prefix fails (`first_failing_step`, a prefix of the steps at a time) named with `where`; without one (no prefix to
-    run, or the search itself failed) the place and the engine's sentence."""
+    run, or the search itself failed) the place and the engine's sentence. The error carries `failed_at` (`FailedAt`)."""
     try:
         found = first_failing_step(prefix, len(steps)) if prefix is not None else None
     except Exception:
         found = None
     if found is None:
-        return table_failure_error(where, exc, tip)
-    return step_failure_error(where, steps, found[0], found[1], tip)
+        error = table_failure_error(where, exc, tip)
+    else:
+        error = step_failure_error(where, steps, found[0], found[1], tip)
+    error.failed_at = FailedAt(name, tier, found[0] if found is not None else None)
+    return error
 
 
-def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo,
-                          audit: bool = False) -> Exception:
+def explain_table_failure(exc: BaseException, recipe_id: str, recipe: dict, table_id: str, schema: dict, locate: Locate, memo: ReadMemo) -> Exception:
     """The plain error for a source table (or a bare table a plot reads) whose tier-1 steps failed when the table was computed: the table, the tier and the
     first step that fails, found by running the steps again a prefix at a time. Without a step: the table and the engine's sentence. Only runs after a failure."""
     where = f"The tier 1 of the table '{table_id}'"
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in the table '{table_id}' of the data analysis recipe '{recipe_id}'."
     try:
-        source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo, audit)
+        source, engine, steps = ingredient_parts(table_id, schema, recipe, locate, memo)
     except Exception:
-        return _explained(exc, where, tip, [], None)
-    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(source, copy.deepcopy(steps[:k])))
+        return _explained(exc, where, tip, [], None, table_id, 1)
+    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(source, copy.deepcopy(steps[:k])), table_id, 1)
 
 
 def explain_join_failure(exc: BaseException, recipe_id: str, recipe: dict, join_id: str, parts: JoinParts, ingredients: dict, all_schemas: dict,
-                         locate: Locate, memo: ReadMemo, audit: bool = False) -> Exception:
+                         locate: Locate, memo: ReadMemo) -> Exception:
     """The plain error for a join whose tier 1 failed when the table was computed. A source table that fails on its own is named first (its table and step);
     else the first step of the join that fails. Only runs after a failure."""
     for ds_id in parts.ingredient_ids:
         if computed_failure(ingredients[ds_id]) is not None:
-            return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo, audit)
+            return explain_table_failure(exc, recipe_id, recipe, ds_id, all_schemas[ds_id], locate, memo)
     where = f"The tier 1 of the join '{join_id}'"
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in the join '{join_id}' of the data analysis recipe '{recipe_id}'."
     steps = parts.steps
-    return _explained(exc, where, tip, steps, lambda k: parts.new_assembler().assemble(copy.deepcopy(steps[:k])))
+    return _explained(exc, where, tip, steps, lambda k: parts.new_assembler().assemble(copy.deepcopy(steps[:k])), join_id, 1)
 
 
 def explain_tier2_failure(exc: BaseException, recipe_id: str, collection_id: str, engine: Any, steps: list, lf_t1: pl.LazyFrame) -> Exception:
@@ -429,7 +442,7 @@ def explain_tier2_failure(exc: BaseException, recipe_id: str, collection_id: str
     time. Only runs after a failure."""
     where = f"The tier 2 of the table '{collection_id}'"
     tip = f"Correct the step the message names, or the values of the column it reads in the data, in the tier 2 of '{collection_id}' of the data analysis recipe '{recipe_id}'."
-    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])))
+    return _explained(exc, where, tip, steps, lambda k: engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])), collection_id, 2)
 
 
 def explain_tier3_failure(exc: BaseException, recipe_id: str, plot_id: str, runner: Any, steps: list, lf_t2: pl.LazyFrame) -> Exception:
@@ -445,7 +458,7 @@ def explain_tier3_failure(exc: BaseException, recipe_id: str, plot_id: str, runn
             frame = runner.run(frame, [copy.deepcopy(step)])
         return frame
 
-    return _explained(exc, where, tip, steps, prefix)
+    return _explained(exc, where, tip, steps, prefix, plot_id, 3)
 
 
 def inputs_changed_during_build_notice(what_changed: str, suggestion: str = "reload the page (F5) to read the current files") -> str:

@@ -1,0 +1,469 @@
+# engine: python-polars (collects the first rows and the row count of a previewed Polars LazyFrame)
+"""BLUEPRINT's preview: the table at a place of a draft recipe, built by HOME's own build (design round 2, section 4; slice BP-S13; D-1137, D-1144, D-0009, D-0068).
+
+WHAT IT SHOWS. A place is a table, a join or a plot of the draft, at a tier, after a step: `Place(name, tier, step)`. Tier 1 and 2 of a table (a data schema, the
+metadata, an additional table) or of a join; tier 3 is the data of a plot. `step` None is the table after the last step of the tier, `step` k the table after its
+first k steps (0: before the first step). `preview(place)` gives the first rows of that table, its row count and its columns (`Preview`), or the plain error of
+the first step that fails, with the table after the step before it (`PreviewFailed`). `step_rows(place)` gives the rows after each step of the tier (only when the
+screen asks: only what is on screen is computed). `draw(plot_id)` draws the plot from its table (`Drawn`, the caller closes the figure).
+
+ONE BUILD (D-1137). Every table is built by the parts of `app/shared/build.py` that HOME's orchestrator calls: `ingredient_parts` (the read as HOME reads it: the
+declared types, the full read check, the completion of the ids; the engine and the steps of tier 1), `join_parts` and its assembler, `tier2_parts`, `tier3_parts`
+and `tier3_frames`, `draw_plot`, and the failure explanations `explain_*_failure` (the table, the tier and the step, D-0176). What this module adds is only
+the order HOME builds in (a source table, or the ingredients then the join; then tier 2; then tier 3) and a prefix of the steps of a tier, the way the failure
+explanations already run one. `app/tests/test_blueprint_preview_service.py` compares the tables with HOME's build on the same files.
+
+ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/audit_trial.py`). The full table of a tier is stored in `<session>/preview/` with the names of
+`tier1_path_for`, `tier2_path_for`, `tier3_path_for` and the keys of `utils.table_keys` (the key in the footer, served again only under the same key, ADR-089,
+ADR-101), so a tier 2 or a plot reads the stored tier 1 and does not build it again. The folder is refused when it does not lie inside the session's own folder
+(a link could point it at HOME's folders); it is emptied when the service starts and when the recipe's files or the data change (the file-set hash of the recipe
+and the hash of the data), at the moment the change is seen. Two sessions have two folders. A table of a prefix is never stored. HOME's folders are never read
+or written: the files are those the draft's example-data file lists (`DraftTableReader.locate`; a table with no file says so in plain words, D-0968).
+
+ERRORS (D-0068). A fault of the recipe or its data (`app.shared.failure_kind`, RECIPE) is shown as the recipe's, with the build's plain words; a failure of the
+machine (no space, no right) as the machine's; anything else as "a fault of the app, not of your recipe: report it". Building is never blocked (D-0009): a
+preview that fails says why and nothing else changes.
+
+PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): the number of rows shown (100, the design's PROPOSAL), the names, every sentence,
+that the folder is emptied when the service starts (two services on one session would empty each other's tables: one service per open session), that a join
+has no step 0 (before its first step there are only its ingredients, each previewed by its own name), and that the tables are stored on disk rather than kept
+in memory (measured on the demo recipe, `app/tests/debug_preview_cost.py`: the write adds about 30 ms to a first look, a second look reads the stored table in
+about 45 ms, and the store is the one HOME uses; `.claude/design/spaces/BLUEPRINT.md` section 4, Built state).
+
+Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py (the screen, slice S18, is next). If deleted: BLUEPRINT has no preview.
+
+# @deps
+# provides: class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, constant:HEAD_ROWS
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, collection_tier2_key, plot_tier3_key), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
+# consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
+# doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
+# @end_deps
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import os
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+import polars as pl
+
+from app.blueprint.draft_reader import DraftTableReader
+from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, FailedAt, explain_join_failure, explain_table_failure, explain_tier2_failure,
+                              explain_tier3_failure, draw_plot, ingredient_parts, join_parts, schemas_of, store_table, tier1_path_for, tier2_parts,
+                              tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
+from app.shared.engines import PlotEngines
+from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
+from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
+from transformer.anchor import read_anchor_if_key
+from utils.table_keys import (DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, collection_tier2_key, data_analysis_recipe_keys, dataset_file_hashes,
+                              load_data_analysis_recipe, plot_tier3_key)
+
+# How many rows of a table the preview shows (design section 4: "the first 100 rows", PROPOSAL there). PROVISIONAL.
+HEAD_ROWS = 100
+
+APP_FAULT = "This is a fault of the app, not of your recipe: report it."     # D-0068 (PROVISIONAL words)
+MACHINE_FAULT = "The computer could not do it (no space, no memory or no right to write in the session's folder); nothing in the recipe is wrong."
+
+
+@dataclass(frozen=True)
+class Place:
+    """A place of the draft: a table, a join or a plot (`name`), a tier (1 and 2 for a table or a join; 3 for the data of a plot) and the step after which the
+    table is shown (None: after the last step of the tier; 0: before the first)."""
+    name: str
+    tier: int
+    step: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Preview:
+    """The table at a place: its first `HEAD_ROWS` rows (`head`), its row count, its columns ((name, type) in order), the number of steps of the tier, the key
+    of the stored table (None for a table after a prefix of the steps, which is never stored)."""
+    place: Place
+    head: pl.DataFrame
+    rows: int
+    columns: tuple
+    steps: int
+    key: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class PreviewFailed:
+    """Why the table at a place cannot be shown. `text` and `tip`: the plain error (the build's own words for a fault of the recipe); `kind`: "recipe",
+    "machine" or "app" (D-0068). `failed_at`: the table, tier and step the build found failing (`app.shared.build.FailedAt`); it may be a place upstream of the
+    one asked (a join whose source table fails names the table), and then the place asked is "not built". `before`: the table after the step before the failing
+    one, when the failing step is in the place asked (design section 4, point 4)."""
+    place: Place
+    text: str
+    tip: str
+    kind: str
+    failed_at: Optional[FailedAt] = None
+    before: Optional[Preview] = None
+
+    @property
+    def not_built(self) -> bool:
+        """True when the failure is upstream of the place asked (another table, or an earlier tier): the place itself was not reached."""
+        at = self.failed_at
+        return at is not None and (at.name, at.tier) != (self.place.name, self.place.tier)
+
+
+@dataclass(frozen=True)
+class StepRows:
+    """The rows after each step of the tier of a place: ((step number, action, rows), ...), from step 0 (the table before the first step). `failed`: the
+    error of the first step that fails; the steps after it have no row count."""
+    place: Place
+    rows: tuple
+    failed: Optional[PreviewFailed] = None
+
+
+@dataclass(frozen=True)
+class Drawn:
+    """The figure of a plot, drawn from its table by `app.shared.build.draw_plot` (the checked draw). The caller owns the figure and closes it."""
+    plot_id: str
+    figure: Any
+
+
+class _Refused(Exception):
+    """A place the preview cannot show for a reason of its own (no such table, a tier a place does not have): told as a fault of the recipe draft."""
+
+    def __init__(self, text: str, tip: str):
+        super().__init__(text)
+        self.text, self.tip = text, tip
+
+
+@dataclass
+class _Tier:
+    """One tier of one place, as the shared parts give it: its steps, the table after the first k steps (`prefix`, never stored), the full table stored under
+    its key (`full`), and the shared plain error of a failure of the tier (`explain`)."""
+    steps: list
+    prefix: Callable[[int], pl.LazyFrame]
+    full: Callable[[], tuple]                      # () -> (the stored table, its key)
+    explain: Callable[[BaseException], Exception]
+    first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only its ingredients, each previewed by its own name)
+
+    @property
+    def actions(self) -> tuple:
+        return tuple(s.get("action") if isinstance(s, dict) else None for s in self.steps)
+
+    def table(self, k: int) -> pl.LazyFrame:
+        """The table after the first k steps, checked: a failure the engine finds when it computes the table is said by the shared explanation."""
+        try:
+            lf = self.prefix(k)
+            lf.collect_schema()
+            return lf
+        except pl.exceptions.PolarsError as exc:
+            raise self.explain(exc) from exc
+
+
+def _at(name: str, tier: int):
+    """Mark an error raised while a table or tier is read or set up (no step can be named) with where it happened, unless the build already did."""
+    @contextlib.contextmanager
+    def marked():
+        try:
+            yield
+        except Exception as exc:
+            if getattr(exc, "failed_at", None) is None:
+                try:
+                    exc.failed_at = FailedAt(name, tier, None)
+                except AttributeError:
+                    pass
+            raise
+    return marked()
+
+
+class PreviewService:
+    """The preview of one open BLUEPRINT session (`DraftSession`). `plot_engines`: the plot engines of the deployment (its palettes), handed in by the caller
+    like the rest of BLUEPRINT's settings (`app.shared.engines.PlotEngines`; default: no deployment palette)."""
+
+    def __init__(self, session: DraftSession, *, plot_engines: Optional[PlotEngines] = None) -> None:
+        self.session = session
+        self.folder = self._own_folder(session)
+        self.reader = DraftTableReader(session.recipe_file)
+        self.plot_engines = plot_engines if plot_engines is not None else PlotEngines()
+        self._signature: Optional[tuple] = None
+        self.empty()
+
+    # -- the folder ---------------------------------------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _own_folder(session: DraftSession) -> Path:
+        """`<session>/preview/`, refused when it would lie outside the session's own folder (a link pointing elsewhere, for example at HOME's folders)."""
+        folder = session.folder / PREVIEW_DIR
+        own = Path(os.path.realpath(session.folder))
+        real = Path(os.path.realpath(folder))
+        if folder.is_symlink() or not real.is_relative_to(own) or real == own:
+            raise ValueError(f"The preview folder of the session '{session.name}' does not lie inside the session's own folder ({folder} is {real}); "
+                             "the preview writes nowhere else. Remove the link and open the session again.")
+        return folder
+
+    def empty(self) -> None:
+        """Remove every table the preview stored (at the start, and when the recipe's files or the data changed)."""
+        shutil.rmtree(self.folder, ignore_errors=True)
+        self.folder.mkdir(parents=True, exist_ok=True)
+
+    def _compute(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys]:
+        """The draft as it is now and its keys (`utils.table_keys`, over the files the draft's example data lists). No side effect."""
+        loaded = load_data_analysis_recipe(self.session.recipe_file)
+        entries = self.reader.entries()
+        files = {table: entry.path for table, entry in entries.items() if entry.usable and table in schemas_of(loaded.raw)}
+        return loaded, data_analysis_recipe_keys(loaded, dataset_file_hashes(files))
+
+    def _state(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys]:
+        """`_compute`, and the folder is emptied when the file set of the recipe or the content of the data changed since the last look."""
+        loaded, keys = self._compute()
+        signature = (keys.data_analysis_recipe_sha256, keys.data_batch_hash)
+        if self._signature is not None and signature != self._signature:
+            self.empty()
+        self._signature = signature
+        return loaded, keys
+
+    # -- the tiers of a place, from the shared parts --------------------------------------------------------------------------------------------------------
+    def _tier(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, name: str, tier: int) -> _Tier:
+        raw, rid = loaded.raw, self.session.recipe_id
+        if tier == 1:
+            return self._tier1(raw, rid, keys, name)
+        if tier == 2:
+            return self._tier2(loaded, keys, name)
+        if tier == 3:
+            return self._tier3(loaded, keys, name)
+        raise _Refused(f"A place has tier 1, 2 or 3, not {tier!r}.", "Choose tier 1 or 2 of a table or a join, or tier 3 (the data) of a plot.")
+
+    def _tier1(self, raw: dict, rid: str, keys: DataAnalysisRecipeKeys, name: str) -> _Tier:
+        """Tier 1 of a join (its ingredients first, each through its own tier 1) or of a source table: HOME's order (`DataOrchestrator._materialize_tier1`)."""
+        schemas = schemas_of(raw)
+        spec = (raw.get("joins") or {}).get(name)
+        locate, memo = self.reader.locate, self.reader.memo
+        path = tier1_path_for(self.folder, rid, name)
+        if spec is None and name not in schemas:
+            raise _Refused(f"The recipe has no table or join '{name}'.", "Choose a table or a join of the recipe, or add it first.")
+
+        if spec is None:
+            with _at(name, 1):
+                source, engine, steps = ingredient_parts(name, schemas[name], raw, locate, memo)
+
+            def prefix(k: int) -> pl.LazyFrame:
+                return engine.wrangler().run(source, copy.deepcopy(steps[:k]))
+
+            def explain(exc: BaseException) -> Exception:
+                return explain_table_failure(exc, rid, raw, name, schemas[name], locate, memo)
+
+            def full() -> tuple:
+                key = keys.tier1_key_of(name)
+                stored = read_anchor_if_key(path, TIER1_KEY_META, key)
+                if stored is not None:
+                    return stored, key
+                with _at(name, 1):
+                    lf = prefix(len(steps))
+                try:
+                    return store_table(lf, path, TIER1_KEY_META, key, still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
+                except pl.exceptions.PolarsError as exc:
+                    raise explain(exc) from exc
+            return _Tier(steps, prefix, full, explain)
+
+        ingredients = {}
+        for item in spec.get("ingredients", []):
+            ds = item.get("dataset_id") if isinstance(item, dict) else item
+            if ds in schemas and ds not in ingredients:
+                with _at(ds, 1):
+                    source, engine, steps = ingredient_parts(ds, schemas[ds], raw, locate, memo)
+                    ingredients[ds] = engine.wrangler().run(source, copy.deepcopy(steps))
+        with _at(name, 1):
+            parts = join_parts(rid, raw, name, spec, ingredients, schemas)
+
+        def prefix(k: int) -> pl.LazyFrame:
+            return parts.new_assembler().assemble(copy.deepcopy(parts.steps[:k]))
+
+        def explain(exc: BaseException) -> Exception:
+            return explain_join_failure(exc, rid, raw, name, parts, ingredients, schemas, locate, memo)
+
+        def full() -> tuple:
+            key = keys.tier1_key_of(name)
+            stored = read_anchor_if_key(path, TIER1_KEY_META, key)
+            if stored is not None:
+                return stored, key
+            with _at(name, 1):
+                lf = parts.assembler.assemble(copy.deepcopy(parts.steps))
+            try:
+                return store_table(lf, path, TIER1_KEY_META, key, join_checks=parts.assembler.join_checks,
+                                   still_valid=self._unchanged(lambda now: now.tier1_key_of(name), key)), key
+            except pl.exceptions.PolarsError as exc:
+                raise explain(exc) from exc
+        return _Tier(parts.steps, prefix, full, explain, first=1)
+
+    def _tier2(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, name: str) -> _Tier:
+        """Tier 2 of a collection on its stored tier 1 (`materialize_tier2`): no steps, T2 is T1 and nothing more is stored."""
+        raw, rid = loaded.raw, self.session.recipe_id
+        t1 = self._tier1(raw, rid, keys, name)
+        with _at(name, 2):
+            engine, steps = tier2_parts(raw, name)
+        path = tier2_path_for(tier1_path_for(self.folder, rid, name))
+
+        def prefix(k: int) -> pl.LazyFrame:
+            lf_t1, _ = t1.full()
+            return engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])) if k else lf_t1
+
+        def explain(exc: BaseException) -> Exception:
+            return explain_tier2_failure(exc, rid, name, engine, steps, t1.full()[0])
+
+        def full() -> tuple:
+            lf_t1, t1_key = t1.full()
+            key = collection_tier2_key(raw, name, t1_key)
+            if not steps:
+                path.unlink(missing_ok=True)       # a stored tier 2 of an earlier text is not the table of this one (as HOME)
+                return lf_t1, key
+            stored = read_anchor_if_key(path, TIER2_KEY_META, key)
+            if stored is not None:
+                return stored, key
+            with _at(name, 2):
+                lf = engine.wrangler().run(lf_t1, copy.deepcopy(steps))
+            try:
+                return store_table(lf, path, TIER2_KEY_META, key, still_valid=self._unchanged(lambda now: now.tier2_key_of(name), key)), key
+            except pl.exceptions.PolarsError as exc:
+                raise explain(exc) from exc
+        return _Tier(steps, prefix, full, explain)
+
+    def _tier3(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, plot_id: str) -> _Tier:
+        """The data of a plot: the tier 2 of its target with the plot's own tier-3 steps, one step at a time (`tier3_frames`, `materialize_tier3`)."""
+        raw, rid = loaded.raw, self.session.recipe_id
+        with _at(plot_id, 3):
+            entry, target, engine, steps = tier3_parts(rid, raw, plot_id)
+        t2 = self._tier2(loaded, keys, target)
+        path = tier3_path_for(self.folder, rid, target, plot_id)
+
+        def run(lf: pl.LazyFrame, k: int) -> pl.LazyFrame:
+            done = 0
+            try:
+                for done, lf in tier3_frames(engine.wrangler(), lf, steps[:k], rid, plot_id):
+                    pass
+            except Exception as exc:
+                exc.failed_at = FailedAt(plot_id, 3, done + 1)      # `tier3_frames` names the step in its sentence; the number is the one after the last good
+                raise
+            return lf
+
+        def prefix(k: int) -> pl.LazyFrame:
+            return run(t2.full()[0], k)
+
+        def explain(exc: BaseException) -> Exception:
+            return explain_tier3_failure(exc, rid, plot_id, engine.wrangler(), steps, t2.full()[0])
+
+        def full() -> tuple:
+            lf_t2, t2_key = t2.full()
+            key = plot_tier3_key(raw, plot_id, t2_key)
+            if not steps:
+                path.unlink(missing_ok=True)       # the plot lost its tier-3 steps: its stored table is not its table any more (as HOME)
+                return lf_t2, key
+            stored = read_anchor_if_key(path, TIER3_KEY_META, key)
+            if stored is not None:
+                return stored, key
+            lf = run(lf_t2, len(steps))
+            try:
+                return store_table(lf, path, TIER3_KEY_META, key, still_valid=self._unchanged(lambda now: now.plot_key_of(plot_id), key)), key
+            except pl.exceptions.PolarsError as exc:
+                raise explain(exc) from exc
+        return _Tier(steps, prefix, full, explain)
+
+    def _unchanged(self, key_of: Callable[[DataAnalysisRecipeKeys], str], key: str) -> Callable[[], bool]:
+        """The last check before a table is stored (STALE-KEY-STORE-1, as HOME): the key of the place as the files are now is still the key it was built under.
+        A table built while its inputs changed is shown and not stored."""
+        def still() -> bool:
+            try:
+                return key_of(self._compute()[1]) == key
+            except Exception:       # noqa: BLE001 - the draft or its data cannot be read now: nothing is stored, the next look tells why
+                return False
+        return still
+
+    # -- what the screen asks -------------------------------------------------------------------------------------------------------------------------------
+    def preview(self, place: Place) -> Preview | PreviewFailed:
+        """The table at `place` (the first rows, the row count, the columns), or why it cannot be shown. Never raises for a fault of the draft or of its data."""
+        with self.reader.look():
+            return self._preview(place)
+
+    def _preview(self, place: Place) -> Preview | PreviewFailed:
+        try:
+            loaded, keys = self._state()
+            tier = self._tier(loaded, keys, place.name, place.tier)
+            count = len(tier.steps)
+            step = _step_of(place, count, tier.first)
+            if step == count:
+                lf, key = tier.full()
+                return _shown(place, lf, count, key)
+            try:
+                return _shown(place, tier.table(step), count)
+            except pl.exceptions.PolarsError as exc:      # a value that fails only when the rows are computed
+                raise tier.explain(exc) from exc
+        except Exception as exc:        # noqa: BLE001 - every failure becomes the plain answer of the place; whose fault it is is said (D-0068)
+            return self._failed(place, exc)
+
+    def step_rows(self, place: Place) -> StepRows:
+        """The rows after each step of the tier of `place` (step 0: before the first), up to the first step that fails."""
+        with self.reader.look():
+            return self._step_rows(place)
+
+    def _step_rows(self, place: Place) -> StepRows:
+        rows: list = []
+        try:
+            loaded, keys = self._state()
+            tier = self._tier(loaded, keys, place.name, place.tier)
+        except Exception as exc:        # noqa: BLE001
+            return StepRows(place, (), self._failed(place, exc))
+        for k in range(min(tier.first, len(tier.steps)), len(tier.steps) + 1):
+            try:
+                try:
+                    n = tier.table(k).select(pl.len()).collect().item()
+                except pl.exceptions.PolarsError as exc:
+                    raise tier.explain(exc) from exc
+            except Exception as exc:    # noqa: BLE001
+                return StepRows(place, tuple(rows), self._failed(Place(place.name, place.tier, None), exc))
+            rows.append((k, tier.actions[k - 1] if k else None, n))
+        return StepRows(place, tuple(rows))
+
+    def draw(self, plot_id: str) -> Drawn | PreviewFailed:
+        """The plot drawn from its table (`draw_plot`, the checked draw HOME uses). The caller closes the figure."""
+        with self.reader.look():
+            return self._draw(plot_id)
+
+    def _draw(self, plot_id: str) -> Drawn | PreviewFailed:
+        place = Place(plot_id, 3)
+        try:
+            loaded, keys = self._state()
+            lf, _ = self._tier(loaded, keys, plot_id, 3).full()
+            return Drawn(plot_id, draw_plot(self.plot_engines, loaded.raw, plot_id, lf))
+        except Exception as exc:        # noqa: BLE001
+            return self._failed(place, exc)
+
+    # -- a failure, said ------------------------------------------------------------------------------------------------------------------------------------
+    def _failed(self, place: Place, exc: BaseException) -> PreviewFailed:
+        if isinstance(exc, _Refused):
+            return PreviewFailed(place, exc.text, exc.tip, RECIPE)
+        kind = failure_kind(exc)
+        if kind == MACHINE:
+            return PreviewFailed(place, f"{MACHINE_FAULT} ({type(exc).__name__}: {exc})", "", MACHINE)
+        if kind != RECIPE:
+            return PreviewFailed(place, f"The preview could not be made ({type(exc).__name__}: {exc}).", APP_FAULT, "app")
+        failed_at = getattr(exc, "failed_at", None)
+        before = None
+        if failed_at is not None and failed_at.step and (failed_at.name, failed_at.tier) == (place.name, place.tier):
+            shown = self.preview(Place(place.name, place.tier, failed_at.step - 1))
+            before = shown if isinstance(shown, Preview) else None
+        return PreviewFailed(place, str(exc), getattr(exc, "tip", None) or "", RECIPE, failed_at, before)
+
+
+def _step_of(place: Place, count: int, first: int = 0) -> int:
+    if place.step is None:
+        return count
+    first = min(first, count)
+    if not isinstance(place.step, int) or isinstance(place.step, bool) or not first <= place.step <= count:
+        if first and place.step == 0:
+            raise _Refused(f"The join '{place.name}' has no table before its first step: its tables are its ingredients.",
+                           f"Preview each ingredient by its own name, or choose a step from 1 to {count}.")
+        raise _Refused(f"The tier {place.tier} of '{place.name}' has {count} step(s); there is no step {place.step!r}.",
+                       f"Choose a step from {first}{' (before the first step)' if not first else ''} to {count}.")
+    return place.step
+
+
+def _shown(place: Place, lf: pl.LazyFrame, steps: int, key: Optional[str] = None) -> Preview:
+    head = lf.head(HEAD_ROWS).collect()
+    rows = lf.select(pl.len()).collect().item()
+    return Preview(place, head, rows, tuple((n, str(t)) for n, t in head.schema.items()), steps, key)

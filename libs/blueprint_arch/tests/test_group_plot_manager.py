@@ -100,7 +100,7 @@ class TestCreateGroup:
     def test_rejects_invalid_id(self, tmp_data_analysis_recipe):
         ok, msg = create_group(tmp_data_analysis_recipe, "has space", "label")
         assert not ok
-        assert "snake_case" in msg
+        assert "may hold Latin letters" in msg
 
     def test_rejects_duplicate(self, tmp_data_analysis_recipe):
         ok, _ = create_group(tmp_data_analysis_recipe, "GroupA", "label")

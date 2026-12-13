@@ -10,14 +10,14 @@ THE NODES THAT ARE WRITTEN AT A PLACE (`place_nodes`, `audit_copy_for`, `nodes_s
 `T2:<table>` or `T3:<plot>`: the three tiers are ONE mechanism) and the plot it was started from (`started_from`), kept in ONE flat list (`home_state["audit_pipeline"]`, FLOW-3 stage B; PROVISIONAL name). A decision written for several plots or
 tables is one node per place, all with the id of the decision (removal by that id removes them all). The audit copy of the recipe (`utils.audit_copy`) is made from them, in the
 order they were committed, by the translation of the node into the registered action (`utils.t3_translator`, the one translation of the export too); the reason of the
-node is the `audit_comment` of the step (D-0329). The copy is the original plus audit steps and nothing else (`add_step` refuses an action that is not a filter or a column drop,
+node is the `comment` of the step, which also carries the audit id (D-1280). The copy is the original plus audit steps and nothing else (`add_step` refuses an action that is not a filter or a column drop,
 a key dropped where a later join reads it, a place that does not exist).
 
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
-# consumes: app/modules/flat_recipe.py (flat_recipe_of: the one-file writer, D-0975), app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
+# provides: function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:own_plot_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:bake_place_steps, function:_recipe_with_audit_steps, function:audit_recipe_of, function:audit_recipe_sentence, function:t3_file_sentence, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# consumes: app/modules/flat_recipe.py (flat_recipe_of: the one-file writer, D-0975), app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step, all_audit_steps), libs/utils/src/utils/recipe_tiers.py (collection_body, plot_entry), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/rules/ui_implementation_contract.md#12g, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
 # @end_deps
@@ -33,7 +33,7 @@ from app.modules.flat_recipe import flat_recipe_of
 from utils import display_names, recipe_tiers
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
-from utils.audit_copy import AuditCopy, AuditCopyError, add_step, start_audit
+from utils.audit_copy import AuditCopy, AuditCopyError, add_step, all_audit_steps, start_audit
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
 
@@ -112,12 +112,13 @@ def nodes_signature(nodes: Iterable[dict]) -> Tuple[Any, ...]:
     return tuple((n.get("id"), *step_key(n)) for n in nodes)
 
 
-def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> AuditCopy:
+def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None, *, with_notes: bool = False) -> AuditCopy:
     """The audit copy of a recipe that holds one audit step for each action of each node, at the place of the node, in the order of the list.
 
     The 8 characters of the ids of the steps come from the ids of the nodes (a label, in no key: `audit_copy.start_audit`). `plans` is the engine's plan book of the ORIGINAL
     recipe, for the rule of a key drop (`add_step`). Raises `AuditCopyError` (a step the app cannot apply: a type it does not know or a step that lacks what it needs, see `renamed_keys.audit_step_defect`; a place that does not exist, an action an audit may not use, a key dropped where a later join reads
-    it, a node without a reason) or `UntranslatableNode` (a node that has no registered action), each with a plain sentence, and builds nothing then."""
+    it, a node without a reason) or `UntranslatableNode` (a node that has no registered action), each with a plain sentence, and builds nothing then.
+    `with_notes`: the export writes the optional note of a place (D-0782 point 1) after the reason in the `comment` of the step ("<reason>; Note at this place: <note>"); HOME's own copy never does."""
     listed = list(nodes)
     label = hashlib.sha256("|".join(str(n.get("id")) for n in listed).encode("utf-8")).hexdigest()[:8]
     audit = start_audit(original_raw, label)
@@ -128,7 +129,8 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.")
         try:
             for step in translate_t3_node(node):
-                add_step(audit, node["place"], step, node.get("reason") or "", plans)
+                note = str(node.get("place_note") or "").strip() if with_notes else ""
+                add_step(audit, node["place"], step, (node.get("reason") or "") + (f"; Note at this place: {note}" if note else ""), plans)
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}") from problem
@@ -208,25 +210,28 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
     ]
 
 
-def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
-    """A deep copy of the recipe in which each node written at a place is a plain step at the END of that tier (`tier1.steps` or `tier2.steps` of its table, `tier3.steps` of its plot), so
-    that the recipe alone, run by the engine with no audit machinery, builds the audited tables and plots (the reproducibility part of the export). The table or plot says so in its `comment`, with
-    the ids of the audit steps (the reasons are in `audit_steps.yaml`). The argument is not changed; the loader's root-level `plots` mirror is left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing reason; `UntranslatableNode`).
-    `plans`: REQUIRED, the engine's plan book of the ORIGINAL recipe, for the rule of a key drop (a caller without the engine passes `declared_plans.declared_plan_book(graph)` on purpose: names only, stricter)."""
-    nodes = list(nodes)
-    audit_copy_for(raw, nodes, plans)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
+def _recipe_with_audit_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
+    """The ONE form (D-1280): the audit copy of HOME itself (`audit_copy_for`) written as one file (`flat_recipe_of`): each audit step is a plain step at the END of its tier, carrying
+    its audit id (`audit_<8 hex>_<k>`, the same ids HOME shows) and its reason as its own `comment` (followed by the optional note of the place, D-0782 point 1); the table or plot says so in its `comment`, with the ids of the audit steps. The day,
+    the verification and the node ids are in `audit_steps.yaml` (`place_step_records`), not in the recipe. The argument is not changed; the loader's root-level `plots` mirror is
+    left out. Raises what `audit_copy_for` raises (`AuditCopyError`: a defective step, a place the recipe does not have, the metadata, a join key dropped where a join reads it, a missing
+    reason; `UntranslatableNode`)."""
+    listed = list(nodes)
+    audit = audit_copy_for(raw, listed, plans, with_notes=True)    # the same checks as "Add to audit pipeline" (one function, no second copy of the rules): a step of an old, edited or damaged session file is refused here, never written
     # the one-file writer (`flat_recipe`): a deep copy without the loader's root-level `plots` mirror (a recipe written with it does not load again), the same writer as the session's copy
-    baked = flat_recipe_of(raw)
+    baked = flat_recipe_of(audit.recipe)
+    made = sorted(all_audit_steps(baked), key=lambda found: int(found.step_id.rsplit("_", 1)[1]))      # the order the steps were created in: the nodes in order, each with the steps it translates to
+    node_of: Dict[str, str] = {}
+    cursor = 0
+    for node in listed:
+        for found in made[cursor:cursor + len(translate_t3_node(node))]:
+            node_of[found.step_id] = str(node.get("id"))
+        cursor += len(translate_t3_node(node))
     written: Dict[Tuple[str, str], List[str]] = {}
-    for node in nodes:
-        tier, name = (node.get("place") or "").split(":", 1)
+    for found in made:
+        tier, _, name = found.place.partition(":")
         tier_key = {"T1": "tier1", "T2": "tier2", "T3": "tier3"}[tier]
-        body = _body_of(baked, tier, name)
-        held = body.get(tier_key) if isinstance(body.get(tier_key), dict) else {}
-        # each audit step stays visible in the recipe at its place with its reason (D-0622: the recipe is the audit recipe): the reason, the id and the date as the step's own `comment`
-        note = _step_comment(node)
-        body[tier_key] = {**held, "steps": list(held.get("steps") or []) + [{**step, "comment": note} for step in translate_t3_node(node)]}
-        written.setdefault((f"{tier}:{name}", tier_key), []).append(str(node.get("id")))
+        written.setdefault((found.place, tier_key), []).append(f"{found.step_id} (step {node_of[found.step_id]} of audit_steps.yaml)")
     for (place, tier_key), ids in written.items():
         tier, name = place.split(":", 1)
         body = _body_of(baked, tier, name)
@@ -235,11 +240,25 @@ def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
     return baked
 
 
-def _step_comment(node: dict) -> str:
-    """What a written audit step says of itself in the recipe: the reason, the id of the audit step and the day it was committed (PROVISIONAL words)."""
-    when = str(node.get("applied_at") or node.get("created_at") or "")[:10]
-    note = str(node.get("place_note") or "").strip()
-    return f"Audit step {node.get('id')}" + (f", {when}" if when else "") + f": {node.get('reason', '')}" + (f" Note at this place: {note}" if note else "")
+def bake_place_steps(raw: dict, nodes: Iterable[dict], plans: PlanBook) -> dict:
+    """A deep copy of the recipe in which each node written at a place is a PLAIN step at the END of that tier (`tier1.steps` or `tier2.steps` of its table, `tier3.steps` of its plot) with its
+    reason as its `comment` and NO audit id, so that the recipe alone, under the id of the original and run by the engine with no audit machinery, builds the audited tables and plots (the
+    reproducibility part of the export). The table or plot names the ids of its audit steps in its `comment` (the records of `audit_steps.yaml` carry the same ids). It is the audit recipe's
+    form (`audit_recipe_of`, D-1280) minus the audit ids: a recipe that is not an audit recipe holds no audit id (ST08), and this one is read as an original recipe. Until the export
+    writes one audit file in one part (D-1268, task EXPORT-REPRODUCIBILITY-TWO-PARTS) the two exist. The argument is not changed. Raises what `audit_copy_for` raises.
+    `plans`: REQUIRED, the engine's plan book of the ORIGINAL recipe, for the rule of a key drop (a caller without the engine passes `declared_plans.declared_plan_book(graph)` on purpose: names only, stricter)."""
+    baked = _recipe_with_audit_steps(raw, nodes, plans)
+    for body in _tier_bodies(baked):
+        for tier in ("tier1", "tier2", "tier3"):
+            held = body.get(tier)
+            if isinstance(held, dict) and isinstance(held.get("steps"), list):
+                held["steps"] = [{k: v for k, v in step.items() if k != "id"} if recipe_tiers.is_audit_step(step) else step for step in held["steps"]]
+    return baked
+
+
+def _tier_bodies(recipe: dict) -> List[dict]:
+    """Every table, join and plot entry of a recipe (the live dictionaries): where a tier is written."""
+    return list(recipe_tiers.collection_bodies(recipe).values()) + list(recipe_tiers.plot_entries(recipe).values())
 
 
 AUDIT_RECIPE_SUFFIX = "_audit"      # the one place that says how the audit recipe is named (D-0977); `name_budget` reads it (D-1126)
@@ -252,17 +271,17 @@ def audit_recipe_id(original_id: str) -> str:
 
 def audit_recipe_of(raw: dict, nodes: Iterable[dict], original_id: str, made_on: str, plans: PlanBook) -> dict:
     """The AUDIT RECIPE of an export made in Audit mode (D-0622, D-0977; PROVISIONAL form): a copy of the session's FLAT recipe (`raw`, the recipe the view runs: the session's copy of
-    its template, flattened once at its import, `recipe_copy`) with every audit step at its place (`bake_place_steps`, each step carrying its reason), under the id `<original id>_audit`
+    its template, flattened once at its import, `recipe_copy`) with every audit step at its place (`_recipe_with_audit_steps`, each step carrying its audit id and its reason), under the id `<original id>_audit`
     (D-0977; the id equals the file name, ADR-092) and an `info` that says in plain words that it is the audit recipe of the original and names it in `info.audit_of`. Nothing is
     resolved again here: the copy is already one file. It is an ordinary recipe of format 1: the app opens it and runs it like any recipe, with the same data references as the
-    original, and running it gives the audited tables and plots. The argument is not changed. Raises what `bake_place_steps` raises."""
-    audit = bake_place_steps(raw, nodes, plans)
+    original, and running it gives the audited tables and plots. The argument is not changed. Raises what `audit_copy_for` raises."""
+    audit = _recipe_with_audit_steps(raw, nodes, plans)
     audit["id"] = audit_recipe_id(original_id)
     info = dict(audit.get("info") or {})
     label = str(info.get("ui_label") or original_id)
     info["ui_label"] = f"{label} (audited)"
     info["audit_of"] = original_id   # D-0354, D-0690: the audit recipe names its original; the set check then reads it as a copy of it (not a clash of plot ids)
-    said = f"This is the audit recipe of '{original_id}', made on {made_on}: the original recipe with the audit steps written at their places, each with its reason in its own comment. Running it gives the audited tables and plots of the export it came with."
+    said = f"This is the audit recipe of '{original_id}', made on {made_on}: the original recipe with the audit steps written at their places, each with its audit id and its reason in its own comment. Running it gives the audited tables and plots of the export it came with."
     info["description"] = f"{said} {info['description']}" if info.get("description") else said
     audit["info"] = info
     return audit

@@ -1,9 +1,9 @@
 # engine: python-polars (reads the stored tables of an audit copy with Parquet scans, counts their rows and compares two tables; hands out the lazy table a plot reads)
-"""A run of an audit copy without a screen: which tables and plots of the copy are the original's and which are rebuilt (piece A5 of slice A, changed over to the second list `audit_steps` in piece C-1 of slice C of the HOME audit redesign).
+"""A run of an audit copy without a screen: which tables and plots of the copy are the original's and which are rebuilt (piece A5 of slice A, changed over to the one form of D-1280: an audit step is a plain step with an audit id, in the `steps` of its tier).
 
 Serves the audit that the next slices put on the screen. Nothing a user sees is wired to it yet.
 
-Inputs: the orchestrator (`DataOrchestrator`), the id of the recipe, the audit copy (`utils.audit_copy`, the resolved dictionary `AuditCopy.recipe`: each tier holds the author's `steps` and the audit's `audit_steps`), the folder of the
+Inputs: the orchestrator (`DataOrchestrator`), the id of the recipe, the audit copy (`utils.audit_copy`, the resolved dictionary `AuditCopy.recipe`: each tier holds the author's steps and, after them, the audit steps, plain steps that carry an audit id), the folder of the
 stored tables (SPARMVET-VIZ_APP/tables) of the ORIGINAL and a SEPARATE folder for the stored tables of the audit ("its own folder, never in the anchors folder",
 `home_audit_steps.md` section 7.1). Output: an `AuditRun`, a plain record of what was reused, what was built and which plots are affected.
 
@@ -13,7 +13,7 @@ is either reused or recomputed":
 - a table whose key in the copy EQUALS its key in the original is not rebuilt and not copied: it is read from the original's stored table (the original's
   table is stored first when it was not, as the app does);
 - a table whose key differs is built into the audit's own folder (its Tier 1 and its Tier 2 separately: a step at tier 2 rebuilds the Tier 2 only and
-  reads the original's Tier 1); the engine runs the author's `steps`, then the `audit_steps` of the tier (`utils.recipe_tiers.step_list`);
+  reads the original's Tier 1); the engine runs the `steps` of the tier as written, the author's, then the audit steps (`utils.recipe_tiers.step_list`);
 - a plot has no stored table (the tier-3 reader is lazy, A4): equal keys mean the same table; different keys mean the two tables are built and compared.
 
 A plot is AFFECTED when the CONTENT of its table differs between the original and the audit run (ADR-101 point 6: "equal keys imply identical data;
@@ -451,7 +451,7 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     """Build every table and every plot table of an audit copy, reusing the original's stored tables where the keys are equal; say which plots are affected.
 
     `original_dir` holds the original's stored tables (`<recipe id>@<table>.parquet`, `<recipe id>@<table>__T2.parquet`); `audit_dir` is the audit's own folder and must be another
-    folder. Raises `AuditRunError` when the copy is not a copy of the original plus audit steps in the `audit_steps` lists (`integrity_errors`), when the
+    folder. Raises `AuditRunError` when the copy is not a copy of the original plus audit steps in the `steps` of their tiers (`integrity_errors`), when the
     folders are the same or one lies inside the other (symlinks followed), or when an audit step cannot be applied (naming its id and its place). Changes neither the original's recipe nor the audit copy. A run that does not finish (a refused step, any error, an interrupt)
     leaves in the audit folder nothing that it built (`_rollback`)."""
     original_dir, audit_dir = Path(original_dir), Path(audit_dir)

@@ -36,7 +36,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
-# consumes: app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
@@ -45,7 +45,6 @@ from __future__ import annotations
 # doc: .claude/knowledge/architecture_decisions.md#ADR-043, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-047, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-073, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/architecture_decisions.md#ADR-097, .claude/knowledge/architecture_decisions.md#ADR-099, .claude/rules/ui_implementation_contract.md#4, .claude/rules/ui_implementation_contract.md#5
 # @end_deps
 
-import re
 import secrets
 from pathlib import Path
 from types import SimpleNamespace
@@ -94,7 +93,7 @@ from app.modules.t3_audit_engine import (
     view_key, viewed_table)
 from utils.recipe_graph import RecipeGraphError, build_graph, source_tables_of_plot
 from utils.lineage_data import lineage_of
-from utils import display_names
+from utils import display_names, portable_names
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
 from app.modules.sidebar_registry import is_panel_active
@@ -119,21 +118,12 @@ _GITHUB_REPO_URL = "https://github.com/evezeyl/SPARMVET_VIZ"
 _DOCS_BUNDLED_HREF = "docs/index.html"
 _DOCS_ONLINE_URL = "https://evezeyl.github.io/SPARMVET_VIZ/"
 
-# ADR-036: Shiny input IDs must match ^[a-zA-Z0-9_]+$ — no spaces, emoji, or
-# punctuation. This sanitiser strips anything outside that set so data analysis recipe
-# group/plot labels can use any characters (including emoji) without breaking
-# the input wiring. Collapses runs of stripped chars into a single underscore,
-# trims leading/trailing underscores, lowercases, and falls back to "group" if
-# the input was entirely non-id-safe.
-_ID_SAFE_RE = re.compile(r"[^a-zA-Z0-9_]+")
-
-
-def _safe_id(label: str) -> str:
-    """Convert any human label into a Shiny-safe input id fragment."""
-    if not label:
-        return "group"
-    out = _ID_SAFE_RE.sub("_", str(label)).strip("_").lower()
-    return out or "group"
+# ADR-036: the id of an element of the page is made from ASCII letters, digits and underscores only (Shiny reads a hyphen as the separator of a module). A group, plot or table id may hold
+# any letter (D-1279, D-1286), so the id of the element is a token made from it, one to one, which the user never sees (the visible names keep their letters).
+def _bid(identifier) -> str:
+    """The browser id of a group, plot or table id: an ASCII token, one to one (`utils.portable_names.ascii_token`), so that ids that differ only in letters (the Nordic ones, D-1279) are two
+    browser ids and the user never sees the token: every visible name keeps its letters. PROVISIONAL form. An id of small ASCII letters, digits and underscores is its own browser id."""
+    return portable_names.ascii_token("" if identifier is None else str(identifier))
 
 
 def group_tab_label(group_id: str, group: dict) -> str:
@@ -447,16 +437,16 @@ def define_server(input, output, session, *,
         parts = [ui.tags.h6("Files this session already holds (read-only, as read, before any step of the recipe)", class_="mt-3 mb-1")]
         for b in blocks:
             if b.file_name is None:
-                parts.append(ui.tags.p(f"{b.table}: {b.problem}", class_="small mb-1", id=f"held_file_{b.table}"))
+                parts.append(ui.tags.p(f"{b.table}: {b.problem}", class_="small mb-1", id=f"held_file_{_bid(b.table)}"))
             elif b.problem:
-                parts.append(ui.tags.p(f"{b.table} ({b.file_name}): {b.problem}", class_="small mb-1", id=f"held_file_{b.table}"))
+                parts.append(ui.tags.p(f"{b.table} ({b.file_name}): {b.problem}", class_="small mb-1", id=f"held_file_{_bid(b.table)}"))
             else:
                 head = ui.tags.tr(*[ui.tags.th(c, class_="pe-3") for c in b.columns])
                 body = [ui.tags.tr(*[ui.tags.td(v, class_="pe-3") for v in row]) for row in b.rows]
                 shown = f"first {len(b.rows)} of {b.total_rows} rows" if b.total_rows and b.total_rows > len(b.rows) else f"{b.total_rows} rows"
                 parts.append(ui.div(ui.tags.p(f"{b.table} ({b.file_name}), {shown}", class_="small fw-semibold mb-0"),
                                     ui.div(ui.tags.table(ui.tags.thead(head), ui.tags.tbody(*body), class_="small"), style="overflow-x:auto;"),
-                                    id=f"held_file_{b.table}", class_="mb-2"))
+                                    id=f"held_file_{_bid(b.table)}", class_="mb-2"))
         return ui.div(*parts, id="home_held_files")
 
     def _open_graph():
@@ -935,7 +925,7 @@ def define_server(input, output, session, *,
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
         this_subtab = f"subtab_{p_id}"
 
-        @output(id=f"plot_group_{p_id}")
+        @output(id=f"plot_group_{_bid(p_id)}")
         @render.plot(alt=f"Plot: {p_id}")
         def _group_plot_handler():
             cfg = active_cfg()
@@ -1031,7 +1021,7 @@ def define_server(input, output, session, *,
     # so the user can see what the audited steps did.
     def _make_cmp_baseline_handler(p_id: str):
         """Factory: renders plot_group_{p_id}_cmp_base WITHOUT audited steps (the original plot of Compare)."""
-        @output(id=f"plot_group_{p_id}_cmp_base")
+        @output(id=f"plot_group_{_bid(p_id)}_cmp_base")
         @render.plot(alt=f"Baseline: {p_id}")
         def _cmp_baseline_handler():
             cfg = active_cfg()
@@ -1111,12 +1101,12 @@ def define_server(input, output, session, *,
     _audit_compare = reactive.Value(False)
 
     def _make_plot_cell_handler(p_id: str):
-        _acc_id = f"plot_acc_{p_id}"
+        _acc_id = f"plot_acc_{_bid(p_id)}"
         _panel_val = f"plot_panel_{p_id}"
         _this_subtab = f"subtab_{p_id}"
-        _reshuffle_output_id = f"plot_reshuffle_{p_id}"
-        _reshuffle_btn_id = f"plot_reshuffle_btn_{p_id}"
-        _unpin_btn_id = f"plot_unpin_btn_{p_id}"
+        _reshuffle_output_id = f"plot_reshuffle_{_bid(p_id)}"
+        _reshuffle_btn_id = f"plot_reshuffle_btn_{_bid(p_id)}"
+        _unpin_btn_id = f"plot_unpin_btn_{_bid(p_id)}"
 
         def _seeds_in_use():
             """The seed of every random layer of this plot as it is drawn (plot_seeds.seed_in_use: the resolver's
@@ -1174,7 +1164,7 @@ def define_server(input, output, session, *,
             overrides[_this_subtab] = plot_overrides
             home_state.set({**hs, "t3_plot_overrides": overrides})
 
-        @output(id=f"plot_seed_{p_id}")
+        @output(id=f"plot_seed_{_bid(p_id)}")
         @render.ui
         def _plot_seed_ui():
             """The seed this plot's random layers use and where it comes from, as one short line with the plot (HTML next
@@ -1218,7 +1208,7 @@ def define_server(input, output, session, *,
                 overrides.pop(_this_subtab, None)
             home_state.set({**hs, "t3_plot_overrides": overrides})
 
-        @output(id=f"plot_badge_{p_id}")
+        @output(id=f"plot_badge_{_bid(p_id)}")
         @render.ui
         def _plot_badge_ui():
             """What the plot shows now (issue #17). Its own output, so that a filter change redraws only
@@ -1238,7 +1228,7 @@ def define_server(input, output, session, *,
                                         upstream_steps=_upstream_step_count(f"subtab_{p_id}"),
                                         table_changed=_plot_table_changed(p_id) if audit and _audited_step_count(f"subtab_{p_id}") else None))
 
-        @output(id=f"plot_cmp_left_label_{p_id}")
+        @output(id=f"plot_cmp_left_label_{_bid(p_id)}")
         @render.ui
         def _plot_cmp_left_label_ui():
             """The label of the left pane of Compare. PROVISIONAL (slice 1, 2026-11-26): "Original (before your audit steps)". Beside a trial (FLOW-1, D-0671) it says "before this step" (the applied steps) or,
@@ -1249,7 +1239,7 @@ def define_server(input, output, session, *,
                 text = "Original (before your audit steps)"
             return ui.tags.div(text, class_="badge bg-secondary mb-1 spv-text-xs")
 
-        @output(id=f"plot_cmp_label_{p_id}")
+        @output(id=f"plot_cmp_label_{_bid(p_id)}")
         @render.ui
         def _plot_cmp_label_ui():
             """The label of the audited pane of Compare: "Audited (after N steps)", N = the committed audit steps that reach this plot (at its own
@@ -1260,7 +1250,7 @@ def define_server(input, output, session, *,
             words = "no steps yet" if n == 0 else ("after 1 step" if n == 1 else f"after {n} steps")
             return ui.tags.div(f"Audited ({words})", class_="badge mb-1 spv-text-xs", style="background:#ffc107; color:#212529;")
 
-        @output(id=f"plot_cell_{p_id}")
+        @output(id=f"plot_cell_{_bid(p_id)}")
         @render.ui
         def _plot_cell_ui():
             _home_visits.get()     # drawn again when HOME returns from another user space, so that the folded plot panel is as the user left it (the browser would replay the last draw)
@@ -1279,14 +1269,14 @@ def define_server(input, output, session, *,
             _is_open = _hs.get("plot_collapse_state", {}).get(p_id, True)
 
             if in_comparison:
-                content = ui.div(ui.output_ui(f"plot_seed_{p_id}"), ui.layout_columns(
+                content = ui.div(ui.output_ui(f"plot_seed_{_bid(p_id)}"), ui.layout_columns(
                     ui.div(
-                        ui.output_ui(f"plot_cmp_left_label_{p_id}"),
-                        ui.output_plot(f"plot_group_{p_id}_cmp_base", height="440px"),
+                        ui.output_ui(f"plot_cmp_left_label_{_bid(p_id)}"),
+                        ui.output_plot(f"plot_group_{_bid(p_id)}_cmp_base", height="440px"),
                     ),
                     ui.div(
-                        ui.output_ui(f"plot_cmp_label_{p_id}"),
-                        ui.output_plot(f"plot_group_{p_id}", height="440px"),
+                        ui.output_ui(f"plot_cmp_label_{_bid(p_id)}"),
+                        ui.output_plot(f"plot_group_{_bid(p_id)}", height="440px"),
                     ),
                     col_widths=[6, 6],
                     class_="spv-compare-panes",
@@ -1294,12 +1284,12 @@ def define_server(input, output, session, *,
             else:
                 content = ui.div(
                     ui.div(
-                        ui.output_ui(f"plot_badge_{p_id}"),
-                        ui.output_ui(f"plot_reshuffle_{p_id}"),
+                        ui.output_ui(f"plot_badge_{_bid(p_id)}"),
+                        ui.output_ui(f"plot_reshuffle_{_bid(p_id)}"),
                         class_="d-flex justify-content-between align-items-start",
                     ),
-                    ui.output_ui(f"plot_seed_{p_id}"),
-                    ui.output_plot(f"plot_group_{p_id}", height="480px"),
+                    ui.output_ui(f"plot_seed_{_bid(p_id)}"),
+                    ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
                 )
 
             return ui.accordion(
@@ -1631,7 +1621,7 @@ def define_server(input, output, session, *,
                     plot_subtabs.append(
                         ui.nav_panel(
                             tab_label,
-                            ui.output_plot(f"plot_group_{p_id}", height="480px"),
+                            ui.output_plot(f"plot_group_{_bid(p_id)}", height="480px"),
                             value=f"subtab_{p_id}"
                         )
                     )
@@ -1660,20 +1650,20 @@ def define_server(input, output, session, *,
             _saved_p_id = _saved_subtab.removeprefix("subtab_")
             for _gid, _gspec in groups.items():
                 if _saved_p_id in _gspec.get("plots", {}):
-                    _saved_group = f"group_{_safe_id(_gid)}"
+                    _saved_group = f"group_{_bid(_gid)}"
                     break
 
         group_nav_panels = []
         for group_id, group_spec in groups.items():
             # ADR-036 ID sanitation
-            safe_sub_id = _safe_id(group_id)
+            safe_sub_id = _bid(group_id)
             group_label = group_tab_label(group_id, group_spec)
             plot_ids = list(group_spec.get("plots", {}).keys())
 
             plot_subtabs = []
             for p_id in plot_ids:
                 tab_label = plot_tab_label(p_id, group_spec["plots"][p_id])
-                plot_cell = ui.output_ui(f"plot_cell_{p_id}")
+                plot_cell = ui.output_ui(f"plot_cell_{_bid(p_id)}")
 
                 plot_subtabs.append(
                     ui.nav_panel(
@@ -1738,7 +1728,7 @@ def define_server(input, output, session, *,
         names = display_names.shown_names(cfg.raw_config)
         if shown.shown_plot:
             name = display_names.shown_name(names, display_names.PLOT, shown.shown_plot)
-            return _audit_area_frame(plot_area_title(name), ui.output_ui(f"plot_cell_{shown.shown_plot}"), extra=ui.output_ui("trial_plot_label_ui", inline=True))
+            return _audit_area_frame(plot_area_title(name), ui.output_ui(f"plot_cell_{_bid(shown.shown_plot)}"), extra=ui.output_ui("trial_plot_label_ui", inline=True))
         if shown.tier == "Source":
             # a source file opened to be seen (D-0842): the figure area says so and nothing else
             return _audit_area_frame("Source file shown", ui.p(BAND_LINE, class_="spv-view-note m-0"))
@@ -2305,7 +2295,7 @@ def define_server(input, output, session, *,
             _set_open_subtab(val)
 
         for group_id in groups:
-            safe_sub_id = _safe_id(group_id)
+            safe_sub_id = _bid(group_id)
             # Prioritise the active group's subtab
             if active_group and active_group != f"group_{safe_sub_id}":
                 continue
@@ -2315,7 +2305,7 @@ def define_server(input, output, session, *,
                 return
         # Fallback: accept any non-None subtab value from groups
         for group_id in groups:
-            safe_sub_id = _safe_id(group_id)
+            safe_sub_id = _bid(group_id)
             val = safe_input(input, f"subtabs_{safe_sub_id}", None)
             if val:
                 _set_active(val)

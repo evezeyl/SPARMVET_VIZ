@@ -36,6 +36,18 @@ from typing import Dict, Iterable, List, Optional
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _load_release_module(name: str):
+    """release/<name>.py loaded by path (it is not a package): the name rule must be the one the release itself reports with."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, ROOT / "release" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+normalise = _load_release_module("isolation_report").normalise
 RECIPE = "1_test_data_ST22_dummy"
 GROUP = ".nav-link:has-text('Quality Control')"
 
@@ -132,7 +144,7 @@ def parse_requirements(text: str) -> Dict[str, str]:
     for line in text.splitlines():
         if line and not line.startswith(("#", " ", "-")) and "==" in line:
             name, rest = line.split("==", 1)
-            found[name.strip().lower().replace("_", "-")] = rest.split()[0].rstrip(";")
+            found[normalise(name.strip())] = rest.split()[0].rstrip(";")
     return found
 
 

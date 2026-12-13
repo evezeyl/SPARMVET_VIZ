@@ -266,13 +266,15 @@ def test_the_plot_with_the_letters_in_its_title_is_drawn_without_a_missing_glyph
     assert not [m for m in messages if "missing from font" in m.lower() or "glyph" in m.lower()], messages
 
 
-def test_the_export_label_is_sanitised_and_said(world, monkeypatch):
-    """PINS today's behaviour (reported as an open choice): the label of the bundle keeps ASCII letters only, so a letter becomes an underscore and two labels that differ only in these letters give the same name."""
+def test_the_export_label_keeps_its_letters_and_two_labels_stay_two_names(world, monkeypatch):
+    """D-1279: the label of the bundle is a name with its letters; it was reduced to ASCII (a letter became `_`, so two labels gave one name; the pinned behaviour of NORWEGIAN-CHARS-TEST-1)."""
     z = _bundle(world, monkeypatch, extra_values={"export_user_name": "Troms" + OE + "_" + UAA + "se"})
     top = {n.split("/")[0] for n in z.namelist()}
-    joined = " ".join(top)
-    assert "Troms" + OE not in joined, "the letter is not kept in the folder name today"
-    assert "Troms_" in joined
+    assert any(("Troms" + OE + "_" + UAA + "se") in t for t in top), top
+    z2 = _bundle(world, monkeypatch, extra_values={"export_user_name": "Troms" + OE + "_" + UOE + "se"})
+    top2 = {n.split("/")[0] for n in z2.namelist()}
+    assert any(("Troms" + OE + "_" + UOE + "se") in t for t in top2), top2
+    assert not (top & top2) or all(UAA not in t for t in top2)
 
 
 # ---------------------------------------------------------------- session copies
@@ -345,12 +347,25 @@ def test_a_name_one_character_over_the_budget_is_refused_in_plain_words():
     assert problem is not None and "too long for Windows" in problem[0] and "1 more" in problem[0]
 
 
-def test_the_other_unicode_form_counts_two_characters_so_the_check_is_the_stricter_one():
+def test_the_other_unicode_form_is_stored_in_one_form_so_it_counts_as_the_one_piece_letter():
+    """D-1283: the stored name is written in NFC, so the two-piece form of a letter counts and is written as the one-piece letter (it was counted as two characters before)."""
     nfd = unicodedata.normalize("NFD", AA)
     assert len(nfd) == 2
-    a = longest_paths(_raw("t" + AA * 5), "w")[0][1]
-    b = longest_paths(_raw("t" + nfd * 5), "w")[0][1]
-    assert len(b) == len(a) + 5, "the two-piece form is counted as two characters: never under-counted"
+    a = longest_paths(_raw("t" + AA * 5), "w")[0]
+    b = longest_paths(_raw("t" + nfd * 5), "w")[0]
+    assert a == b
+    assert unicodedata.is_normalized("NFC", b[0])
+
+
+def test_a_stored_name_is_also_judged_in_bytes_for_linux():
+    """D-1286: 85 letters of three bytes each (U+1EB9) are 85 characters, well under the character budget of a roomy path, but over the 255 bytes a Linux file name may have; the same number of
+    two-byte letters (the Nordic ones) is not. The path budget counts characters (UTF-16 units, as Windows does); this check counts the bytes of each name."""
+    three_bytes = "\u1eb9"
+    roomy = path_length.USER_DATA_RELATIVE_BUDGET + 200
+    problem = name_problem(_raw("t" + three_bytes * 85), "w", budget=roomy)
+    assert problem is not None and "bytes" in problem[0] and "255" in problem[0]
+    assert name_problem(_raw("t" + OE * 85), "w", budget=roomy) is None
+    assert len(("t" + three_bytes * 85)) < 100 and len(("t" + three_bytes * 85).encode("utf-8")) > 250
 
 
 def test_the_release_starts_keep_utf8_mode_on_windows():
@@ -385,10 +400,8 @@ def test_a_recipe_with_the_letters_is_read_right_without_utf_8_mode_on_a_non_utf
     assert _label_read_under(tmp_path, "af_ZA.iso88591", False) == LABEL
 
 
-@pytest.mark.xfail(reason="DEFECT (open choice): the default marker of a table is `<table id>_not_in_original_data` and the marker must be ASCII (E06), but the recipe check does not refuse a table id with a "
-                          "letter, so a table with such an id and the default marker is refused with a message about the marker, not the id. Either the table id is limited to ASCII with its own "
-                          "message, or the default marker is made from an ASCII form of the id. Not decided; reported.", strict=True)
 def test_a_table_id_with_a_letter_and_its_default_marker_passes_the_check():
+    """D-1279: a letter is allowed in a table id, and the default marker `<id>_not_in_original_data` that follows from it passes E06 (it was the xfail of NORWEGIAN-CHARS-TEST-1)."""
     from utils.recipe_check import check_recipe
     recipe = minimal_recipe("w", schemas={"t" + OE + "b": minimal_schema({"sample_id": "String"}, entity_key="sample_id", table_id="t" + OE + "b")})
     problems = check_recipe(recipe).errors

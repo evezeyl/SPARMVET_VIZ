@@ -31,7 +31,7 @@ If deleted: the walk and the gate of a key drop have no engine plan, only the na
 
 # @deps
 # provides: function:compose, function:compose_plan_book, function:composition_order, function:compose_candidate_plan_book, class:Composition, class:PlanComposerBug, function:plan_book_for_the_gate
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_audit_steps_outside_an_audit, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of: the parts of the build, BP-S8b, BP-S8c), app/modules/orchestrator.py (refuse_an_unsound_audit_form, DataOrchestrator.locator, read_memo), app/modules/opening_build.py (plan_places), libs/utils/src/utils/build_failure.py (step_failure_error), libs/utils/src/utils/plan_book.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/audit_copy.py
 # consumed_by: app/tests/test_plan_composer.py, app/modules/audit_run.py, libs/utils/src/utils/table_keys.py, app/modules/session_manager.py, app/handlers/filter_and_audit_handlers.py
 # doc: .claude/knowledge/decision_ledger.md (D-0325, D-0351, D-0358, D-0195, D-0326, D-0342, D-0176)
 # @end_deps
@@ -45,7 +45,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.build_failure import step_failure_error
 from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
-from app.modules.orchestrator import DataOrchestrator, refuse_audit_steps_outside_an_audit
+from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
 from utils.plan_book import Plan, PlanBook, PlanFailure
@@ -116,7 +116,6 @@ class _Composer:
         self.recipe_id = recipe_id
         self.loaded = loaded
         self.raw = loaded.raw
-        self.audit = loaded.is_audit_copy
         self.graph = graph
         self.schemas = schemas_of(self.raw)
         self.locate = orchestrator.locator(recipe_id)   # the file of each table in this view (HOME's half of the read)
@@ -195,7 +194,7 @@ class _Composer:
     def _read(self, schema_id: str) -> Any:
         if schema_id not in self.sources:
             try:
-                self.sources[schema_id] = ingredient_parts(schema_id, self.schemas[schema_id], self.raw, self.locate, self.orch.read_memo, audit=self.audit)
+                self.sources[schema_id] = ingredient_parts(schema_id, self.schemas[schema_id], self.raw, self.locate, self.orch.read_memo)
             except Exception as error:
                 self.sources[schema_id] = error
         found = self.sources[schema_id]
@@ -253,7 +252,7 @@ class _Composer:
                 self._fail_from(nid, 0, end)
                 return
             ingredients[ds_id] = self.frames[f"T1:{ds_id}"]
-        parts = join_parts(self.recipe_id, self.raw, node.name, spec, ingredients, self.schemas, audit=self.audit)
+        parts = join_parts(self.recipe_id, self.raw, node.name, spec, ingredients, self.schemas)
         mismatch = self._steps_agree(node, parts.steps)
         if mismatch:
             self._fail_from(nid, 0, mismatch)
@@ -333,7 +332,7 @@ def compose(orchestrator: DataOrchestrator, recipe_id: str, loaded: Any, graph: 
     graph = graph or build_graph(loaded.raw)
     composer = _Composer(orchestrator, recipe_id, loaded, graph, reuse)
     try:
-        refuse_audit_steps_outside_an_audit(loaded, recipe_id)
+        refuse_an_unsound_audit_form(loaded, recipe_id)
     except Exception as error:   # the engine refuses every build of this recipe: every place is the same failure
         failure = _failure(error, "", None)
         return Composition(recipe_id, PlanBook({(nid, k): failure for nid in graph.nodes() for k in range(len(graph.node(nid).steps) + 1)}), loaded.raw, graph, {})
