@@ -49,7 +49,7 @@ analysis_groups_structure:
   note: "This is the ONLY authoring format for plots. A flat 'plots:' key at the data analysis recipe root is refused."
   format: |
     analysis_groups:
-      <group_id>:                         # snake_case, no spaces, no emoji
+      <group_id>:                         # free text (D-1305): spaces, emoji, any language; not / \ : * ? " < > | or a space or dot at the end
         ui_label: "Short name of the tab"
         plots:
           <plot_id>:                      # snake_case; unique within this recipe (another recipe may use the same id)

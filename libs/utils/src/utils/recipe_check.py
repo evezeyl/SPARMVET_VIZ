@@ -1190,7 +1190,9 @@ class _Check:
     def id_names(self, raw: dict) -> None:
         """N01 and N02: the ids become file and folder names (the stored tables, the export, the audit recipe), so each id is of the portable set (Latin letters with accents such as the Nordic ones,
         digits, `_`, `-`), is not a name Windows reserves and is not too long as a name (N01), and no two ids of one kind are the same id: they differ only by capitals or only by the Unicode form,
-        which a file system that ignores capitals (Windows, macOS) or stores the other form (macOS) would put in one place (N02). The id is judged in NFC and never changed. PROVISIONAL words."""
+        which a file system that ignores capitals (Windows, macOS) or stores the other form (macOS) would put in one place (N02). The id is judged in NFC and never changed. PROVISIONAL words.
+        The group id is the exception (D-1305, replaces D-1286 for group ids only): free text, so N01 refuses only a character no file name can hold, a space or dot at the end, a reserved name and
+        a length over the limits; N02 still refuses two group ids that are one id by capitals or Unicode form. A `ui_label` is never checked here."""
         def judge(identifier: Any, path: str, kind: str) -> None:
             problem = portable_names.id_problem(identifier, kind=kind, free_text=kind == "group id")
             if problem:

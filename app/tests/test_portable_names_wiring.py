@@ -94,3 +94,14 @@ def test_the_download_header_of_the_framework_carries_the_letters_as_rfc_5987():
     from shiny.session import _session
     source = inspect.getsource(_session)
     assert "filename*=utf-8''" in source and "quote(" in source
+
+
+def test_d1310_the_page_element_id_of_a_free_text_group_id_is_ascii_x_hex_x_and_one_to_one():
+    """A group id is free text (D-1305); the id of its page elements stays `X<HEX>X` (D-1310), so a space, an emoji or CJK never reaches a browser id."""
+    from app.handlers.home_theater import _bid
+    ids = ["Quality Control", "Cat \U0001f431", "QA Canaries", "AMR Integration", "\u8d28\u91cf", "a b", "a_b", "a-b", "gr" + AE]
+    tokens = [_bid(i) for i in ids]
+    assert len(set(tokens)) == len(ids), "one to one"
+    for ident, token in zip(ids, tokens):
+        assert token.isascii() and token.replace("_", "").isalnum(), (ident, token)
+    assert _bid("Cat \U0001f431") == "catX20XX1F431X" and _bid("a b") == "aX20Xb"

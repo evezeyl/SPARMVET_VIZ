@@ -196,7 +196,7 @@ analysis_groups:
       multi_resistance_by_country: !include 1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml   # the file holds the whole plot entry
 ```
 
-- `group_id` and `plot_id`: snake_case only, no spaces, no emoji.
+- `plot_id`: snake_case only, no spaces, no emoji. `group_id`: free text, except characters no file name can hold (D-1305; `rules_data_analysis_recipe_structure.md` section 8).
 - `plot_id` must be **unique within its recipe** (D-0771, D-1168); two recipes may use the same plot ids (there is no check across recipes since 2026-12-11).
 
 ### 3-E. The published columns: the last `polars_select`

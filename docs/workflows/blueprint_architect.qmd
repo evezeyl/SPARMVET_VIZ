@@ -375,6 +375,11 @@ What MVP-1 actually ships:
 | **Help** | Resolves an action's documentation from the installed library at runtime via Python `__doc__` (air-gap safe, always matches the installed version). | BP-HELP-1 |
 | **Draft autosave** | Persists the in-progress data analysis recipe draft + undo history to disk and restores it on reload/crash, modelled on HOME's ghost-save. SHA256-guarded — a draft is discarded if the data analysis recipe changed underneath it. Gated on `automation.ghost_save.enabled`. | BP-AUTOSAVE-1 |
 
+
+### Which ids become file names, and which do not
+
+A table, join, plot or recipe id names files and folders, so it may hold only Latin letters (with accents, such as the Nordic ones), digits, `_` and `-`; a plot id is also snake_case (small letters). The recipe check refuses anything else (N01, P03), and BLUEPRINT's forms refuse it with the same words. A **group id is the exception**: it is free text as you write it (`Quality Control`, `Cat 🐱`, any language), because it names no file; only a character that no file name can hold (`/ \ : * ? " < > |` and control characters), a space or dot at the end, a name Windows reserves and a very long name are refused. Two group ids that differ only by capitals or by the Unicode form of a letter are one id and are refused (N02). Every `ui_label` (the name shown for a recipe, group, plot or table) is free text.
+
 ---
 
 ## 9. Where the Code Lives
