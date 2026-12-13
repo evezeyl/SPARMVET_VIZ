@@ -42,7 +42,7 @@ exists into one consolidated, human-checkable record.
 `export_handlers.py`'s Methods-section generator (the function starting "Return QMD lines for
 the auto-generated Methods section", ~line 290) already turns every T3 node into a plain
 sentence: `"Rows were filtered where **column** is at least "value"."`, with the node's
-`reason` appended (`ui_implementation_contract.md §12f`). This already satisfies "a simple
+`reason` appended (`export_specification.md` (old §12f)). This already satisfies "a simple
 description of the T3 steps, readable for a paper" — nothing new needed for that half of
 chunk D below. What's missing is the *machine-executable* counterpart (§4D).
 
@@ -81,7 +81,7 @@ to live wherever Export already lives (`export_enabled`), as an **Import**, not 
 ### 1g. Export scope today
 
 Three-way `export_scope`: `global` / `group` (active analysis group) / `plot` (active plot
-sub-tab) — `ui_implementation_contract.md §7.2`. Relevant to §4B: a reproducibility export
+sub-tab) — `export_specification.md` (old §7.2). Relevant to §4B: a reproducibility export
 can't be partial, so it forces `global`.
 
 ---
@@ -296,7 +296,7 @@ join's tier2 is empty (T2≡T1), the fork's tier2 is just `[<translated T3 steps
 correct, tier2 runs after tier1 whether it holds 0 or N steps.
 
 **Correctness across multiple plots (Eve, 2026-11-09 — the single-plot example above isn't
-enough on its own):** `ui_implementation_contract.md §12g`'s propagation model (a node can
+enough on its own):** the propagation model of the old §12g (now `spaces/HOME.md` sections 8, 11, 13) (a node can
 target "this plot only" / "all plots" / "all plots except...", and propagated copies share one
 `id` but each lives in that plot's own ordered `t3_audit_steps_by_plot[plot_id]` list) means
 the fork can't be keyed by "which plots received a given node":
@@ -361,7 +361,7 @@ every other session rendering the same recipe.
 Confirmed by reading the code, not assumed: `export_handlers.py`'s provenance dict has never
 had a `audit_steps_sha256` field — `grep -n "audit_steps_sha256" app/handlers/export_handlers.py`
 returns nothing, even though the *original* design spec's own example front-matter
-(`ui_implementation_contract.md §12f`) already specified one: `audit_steps_sha256: "b7c1..."
+(`export_specification.md` (old §12f)) already specified one: `audit_steps_sha256: "b7c1..."
 # SHA256 of the serialized audit steps`. Designed once, never wired up.
 
 The same gap exists on ordinary session reopen, not just reproducibility export/import:

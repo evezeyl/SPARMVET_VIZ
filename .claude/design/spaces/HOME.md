@@ -741,7 +741,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 
 - Two kinds of file in a session (rules line 15): `audits/<audit id>/audit_{timestamp}.json`
 - The Gatekeeper (rules line 36): `home_theater.py:2948`
-- Mode and data choice (D-0016, D-0019, D-0310, D-0327; built 2026-11-20 (rules line 72): `ui_implementation_contract.md §2/§5`
+- Mode and data choice (D-0016, D-0019, D-0310, D-0327; built 2026-11-20 (rules line 72): old rules §2/§5 (now sections 2 to 14 of this page)
 
 **From `rules_app_structure.md`** (moved 2026-12-12 when the rules file was reduced to rules; the prose of these places is in the sections of this page; only names, tests, file references and verbatim statements that no page held are listed):
 

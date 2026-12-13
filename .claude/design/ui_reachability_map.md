@@ -9,7 +9,7 @@ would have been unreachable there even before anyone noticed it was never mounte
 deployment is running — error/diagnostic panels, anything the project calls "always visible" —
 check this table first. It answers one question only: *which structural containers exist in every
 configuration, and which don't.* It does not replace `rules_app_features_flags.md` (the
-authoritative flag matrix and cascade rules) or `ui_implementation_contract.md §11` (the sidebar
+authoritative flag matrix and cascade rules) or `app_features_scoping_guide.md` sections 2 to 4 (the sidebar
 slot registry) — it is a derived quick-reference built from both, kept narrow on purpose.
 
 **Does not duplicate:** `.claude/design/app_features_capability_matrix.md` and
@@ -35,7 +35,7 @@ about the app features's DOM, not about a genuinely static page with no reactive
 
 | Container | Present in every app features? | Absent in | Why |
 |---|---|---|---|
-| **Left sidebar** | **Yes, always** | — | Never excluded by any shipped app features file (`grep -rn "left_sidebar" config/app_features/ config/ui/sidebars/` finds no `visible: false`). Its *panel list* varies by the slot registry (`ui_implementation_contract.md §11`), but the container itself is unconditional. |
+| **Left sidebar** | **Yes, always** | — | Never excluded by any shipped app features file (`grep -rn "left_sidebar" config/app_features/ config/ui/sidebars/` finds no `visible: false`). Its *panel list* varies by the slot registry (`app_features_scoping_guide.md` sections 2 to 4), but the container itself is unconditional. |
 | **"Home" nav tab** | **Yes, always** | — | `sidebar_nav_ui` (`home_theater.py`) adds `ui.nav_panel("Home", ...)` with no flag check — the only nav item not gated. Blueprint/Test Lab/Gallery nav tabs are each gated on their own `*_enabled` flag. |
 | **Right sidebar** | No | `pipeline-static`, `pipeline-exploration-simple` | `rules_app_features_flags.md` Group B: `workspaces.home.right_sidebar.visible` is `false` for these two — structural exclusion (the container is never created), not CSS-hidden. |
 | **Native toast** (`ui.notification_show`, via `make_notifier()`) | **Yes, always** | — | Client-side Shiny mechanism, independent of DOM structure. Fires regardless of which sidebar exists. The transient part of every `_notify()` call always reaches the user; only the *persistent log* (see Alerts, below) depends on a sidebar existing to display it. |
@@ -45,7 +45,7 @@ about the app features's DOM, not about a genuinely static page with no reactive
 
 | Surface | Lives in | Reachable everywhere? | Comment |
 |---|---|---|---|
-| Filters, Export, Session Management, Data Import panels | Left sidebar (gated per-panel by their own flag, per `ui_implementation_contract.md §11d`) | Reachable wherever their own flag is on | Correct pattern already — gated by *feature* flag, not by container absence. |
+| Filters, Export, Session Management, Data Import panels | Left sidebar (gated per-panel by their own flag, per `app_features_scoping_guide.md` sections 2 to 4) | Reachable wherever their own flag is on | Correct pattern already — gated by *feature* flag, not by container absence. |
 | Pipeline Audit / T3 audit stack | Right sidebar, gated `t3_sandbox_enabled` | No, by design | Correct: T3 audit genuinely doesn't exist as a concept in `pipeline-static`/`pipeline-exploration-simple` (no T3 sandbox there at all per the flag matrix), so the container absence matches the feature absence. Not a bug. |
 | Alerts (`notification_log_panel_ui`) — persistent notification history | **Fixed, 2026-11-08: left sidebar**, between Navigation and the panel accordion. Moved off Home's right-sidebar slot (`home_standard_right.yaml`) onto its left-sidebar slot (`home_standard_left.yaml`), ahead of `data_analysis_recipe_info` — Eve's call, so it's seen before anything else, not buried below the accordion | **Yes, everywhere** — same `test_every_app_features_starts.py` assertion pattern as Processing Issues, mutation-tested the same way | Found live while testing (not a design-time guess) — same shape of gap as Processing Issues, fixed the same way, same day. Scoped to Home only; BLUEPRINT/GALLERY/TEST_LAB keep their own right-sidebar Alerts unchanged (those spaces' app features all have a right sidebar, so no reachability gap exists there). |
 | Processing Issues (`processing_issues_ui`, was "Pipeline Issues" / `pipeline_issues_ui` — renamed, F-26) | **Fixed, 2026-11-08: left sidebar**, new `processing_issues` panel type (`sidebar_registry.py`), `gate_flag: None`, added to the shared `home_standard_left.yaml` used by all 8 app features | **Yes, everywhere** — proven by `test_every_app_features_starts.py`'s per-app-features assertion, mutation-tested (removed the slot, confirmed `pipeline-static` fails, restored, confirmed it passes) | The finding that prompted this map. Previously built for the right sidebar and never mounted at all; also renamed throughout (code, UI label, ADRs, docs) to resolve the collision with `CTX-1`'s "Analysis pipeline" external actor. |

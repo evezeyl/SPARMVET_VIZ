@@ -417,7 +417,7 @@ HOME test plan items). Checked list, to re-verify before the code starts.
 
 **Rules, knowledge, docs (text to rewrite when built)**
 
-`ui_implementation_contract.md` (tier toggle, gatekeeper, section 12 audit trace), `rules_ui_dashboard.md`
+`ui_implementation_contract.md` (tier toggle, gatekeeper; the audit trace is in `spaces/HOME.md` sections 8, 11, 13), `rules_ui_dashboard.md`
 (sections 1-2: T3 scope, gatekeeper), `rules_app_features_flags.md` (Group B cascade), `rules_data_engine.md`
 (section 1 lifecycle: audit stages), `rules_app_structure.md`, `rules_verification_testing.md` (new suite),
 `app_features_traceability_matrix.md`, `project_conventions.md`, `.claude/design/` maps (`ui_panel_map_current`,

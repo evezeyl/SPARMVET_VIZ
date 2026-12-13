@@ -3,7 +3,7 @@ title: "The Data Lifecycle & Comparison Theater"
 subtitle: "A User's Guide to Safe & Rapid Exploration"
 draft: true
 ---
-<!-- ARCHIVED: Superseded by user_guide/audit_pipeline.qmd and ui_implementation_contract §5 (Comparison Mode). Preserved for historical reference. -->
+<!-- ARCHIVED: Superseded by user_guide/audit_pipeline.qmd and old ui_implementation_contract §5, Comparison Mode, now `.claude/design/spaces/HOME.md` sections 2 to 14. Preserved for historical reference. -->
 
 > **History, not the current flow.** This page describes the earlier "Tier 3 / Active Pane / Comparison Theater" design. The current text is [The Audit Pipeline](../user_guide/audit_pipeline.qmd) (Exploration and Audit mode, the places, "Confirm and add").
 
