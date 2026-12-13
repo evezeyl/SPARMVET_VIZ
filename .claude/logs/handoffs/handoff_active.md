@@ -3,8 +3,9 @@
 ## OPEN STATE 2026-12-13 (read this first; newest)
 
 - **combined-6 landed on dev b33e2d6f (merge of `task/combined-6`) and pushed.** In it: BP-S13, BP-S16, BP-S16b, BP-S16c (Claude helper, on/off and key, deployment keys users, backends, key), TB2 (repeated ids of stacked batches), NORDIC-NAMES-END-TO-END, AUDIT-ONE-FORM. Ticked in `tasks.md` with the landing note. Checks on 14f6c296: headless 18689 passed, 0 failed, 17 skipped, 31 xfailed (`tmpAI/reports/combined-6_check.md`); whole browser list 97 files: 96 passed, 1 passed on retry (`app/tests/test_audit_shown_browser.py`, new task AUDIT-SHOWN-STAGE-WAIT).
-- New open tasks (2026-12-13): AUDIT-SHOWN-STAGE-WAIT, TEST-DEPLOYMENT-SCRIPT-USERS (waits for Eve's answer on the helper without `users: one`), UML-AUDIT-RECIPE-ONE-FORM.
-- **combined-7** (`task/combined-7`, worktree `.claude/worktrees/combined-7`): encoding UTF-8 reads, table folder guard, test data in place, sort and Excel limits, import legs event, doc fixes of 2026-12-12, T3 file for every plot. It is in its whole browser run. One failure there (`app/tests/test_audit_places_browser.py:165`) is a wrong comparison in the test; it is fixed on `task/export-t3-every-plot` 98a02ec3, to merge after the run.
+- **Waiting for Eve** (`FOR_EVE/QUESTIONS.md`): the missing values in plots; the BLUEPRINT helper without users: one (BP-S16c; TEST-DEPLOYMENT-SCRIPT-USERS waits for it); O13 form 3; the opening blocking other users; questions 192 to 205.
+- **Next (open state):** follow-ups AUDIT-SHOWN-STAGE-WAIT, EXPORT-READY-BUSY-WAIT-ROBUST, DOC-POINTERS-SWEEP-1, UML-AUDIT-RECIPE-ONE-FORM, TEST-DEPLOYMENT-SCRIPT-USERS. DOC-FIXES-2026-12-12 stays open (item (k)).
+- **combined-7 landed on dev e58ae075 (merge of `task/combined-7`) and pushed.** In it: encoding UTF-8 reads, table folder guard, test data in place (TEST-DATA-IN-PLACE-1), sort and Excel limits, import legs event, T3 file for every plot, doc fixes of 2026-12-12 (DOC-FIXES not ticked: item (k) is open). Checks: headless 18700 passed after the one-reader count fix; whole browser list 97 files: 94 passed, 2 passed on retry (test_exploration_apply_browser, test_export_ready_button), 1 failed (`test_audit_places_browser:165`, a wrong comparison in the test, fixed by 98a02ec3; rerun 5 passed). Tasks ticked in `tasks.md` with the landing notes.
 
 ## OPEN STATE 2026-12-12
 
