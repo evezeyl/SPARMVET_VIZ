@@ -235,6 +235,12 @@ def test_only_the_files_that_allow_the_command_line_need_users_one(capsys):
     assert said == ["developer"]                                                          # the only shipped file with the helper on and claude_cli
 
 
+def test_the_demo_deployment_names_one_user():
+    # D-1314: the demo is run by one person; a missing line would count as many (D-1300).
+    demo = yaml.safe_load((REPO / "testing" / "deployments" / "202612_demo_deployment.yaml").read_text(encoding="utf-8")) or {}
+    assert demo.get("users") == "one"
+
+
 def _deployment_files():
     return sorted((REPO / "testing" / "deployments").glob("*.yaml")) + sorted((REPO / "config" / "deployment").glob("*/*.yaml"))
 
