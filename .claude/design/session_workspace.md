@@ -2,7 +2,7 @@
 
 **Status (2026-12-02, third version, with D-0959 to D-0977).** Design page of task SESSION-WORKSPACE-BUILD, written before the demo as Eve asked (D-0957). The build is after the demo (D-0954, D-0957). It builds on the sessions code of branch `task/session-d5` (slices S3, S6, S6b, S9, S10), which is merged into `dev` first (D-0957). Every `file:line` below was READ on `task/session-d5` at commit `029fcef9` unless it says `dev` (read at `a08be7aa`). It folds in the tasks RECIPE-NO-DATA-PATH, PIPELINE-DATA-HANDOFF, RECIPE-FLAT-COPY and ZIP-LIMIT-RAISE (section 5).
 **Tags.** DECIDED (a ledger line taken by EVE), PROPOSED (the author's; Eve accepts or changes it; nothing is built from it before she does), OPEN (a question for Eve, section 6). **Evidence words:** READ (file:line), RAN (a command was run), REASONED.
-**Read with:** `.claude/design/session_register.md` (the register, the store, the slices S1 to S11), `.claude/design/recipe_format_spec.md` (the `source` field, :387), ADR-107 (the recipe gate of HOME), ADR-089 and ADR-101 (keys by content), `.claude/design/home_audit_what_is_true_now.md` (the audit). Inputs: `tmpAI/reports/session_workspace_scout.md`, `tmpAI/reports/data_manifest_scout.md`, `tmpAI/panel/session_workspace/`, `tmpAI/panel/data_manifest/` (main checkout).
+**Read with:** `.claude/design/session_register.md` (the register, the store, the slices S1 to S11), `.claude/design/recipe_format_spec.md` (the `source` field, :387), ADR-107 (the recipe gate of HOME), ADR-089 and ADR-101 (keys by content), `.claude/design/home_audit_what_is_true_now.md` (the audit). Inputs: `tmpAI/reports/session_workspace_scout.md`, `tmpAI/reports/data_manifest_scout.md`, `tmpAI/panel/session_workspace/`, `tmpAI/panel/data_manifest/` (main checkout). <!-- audit:allow-old-word -->
 
 ## 1. The model in seven sentences
 
@@ -132,8 +132,8 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 **W5 (the recipe holds no data path; no fallback; identity by hash)**
 - Spec and checker: `.claude/design/recipe_format_spec.md:387`; `libs/utils/src/utils/recipe_check.py:449-463` (S05), `:1374-1381` (GP06); `libs/utils/src/utils/recipe_paths.py:1-40` (PA01 moved to the example-data file; PA02 removed, D-1225); `libs/utils/src/utils/config_loader.py:226`, `:235` (`dev`).
 - Readers: `app/modules/orchestrator.py:273-289` (`_declared_path`, `file_place` and its `raw_data/<id>.tsv` fallback, D-0968; branch `:304-320`), `:353` (`dev`, the production branch); `libs/utils/src/utils/recipe_graph.py:265`, `:280-281` (D-0969); `libs/utils/src/utils/table_keys.py:294` (`dev`, "NOFILE", D-0970), `:140-146`.
-- Writers of a path: `libs/test_lab/src/test_lab/bootstrapper.py:103-128`, `libs/utils/src/utils/recipe_factory.py:87`, `libs/viz_gallery/src/viz_gallery/example_recipe.py:94`, `:113`, `libs/test_lab/src/test_lab/scaffolder.py`, `assets/scripts/convert_gallery_examples.py` (from the data-manifest scout, `dev`).
-- Data: 12 top-level recipes with 31 `source.path` lines (`data_manifest_scout.md` section 3), plus the Gallery examples (`example_data.tsv`, GP06) and the test recipes of the libraries (not counted).
+- Writers of a path: `libs/test_lab/src/test_lab/bootstrapper.py:103-128`, `libs/utils/src/utils/recipe_factory.py:87`, `libs/viz_gallery/src/viz_gallery/example_recipe.py:94`, `:113`, `libs/test_lab/src/test_lab/scaffolder.py`, `assets/scripts/convert_gallery_examples.py` (from the data-manifest scout, `dev`). <!-- audit:allow-old-word -->
+- Data: 12 top-level recipes with 31 `source.path` lines (`data_manifest_scout.md` section 3), plus the Gallery examples (`example_data.tsv`, GP06) and the test recipes of the libraries (not counted). <!-- audit:allow-old-word -->
 
 **W6 (pipeline data handoff)**
 - `app/src/bootloader.py:137` (`data_lookup`), `:374-379`; `testing/deployments/pipeline_test.yaml:19-28`; `libs/ingestion/src/ingestion/ingestor.py:19-32` `find_dataset_file` (`dev`).

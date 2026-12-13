@@ -22,7 +22,7 @@ Pin this file. Written 2026-11-28 from `CLAUDE.md` section 4.3 and `my-mentoring
 |---|---|
 | `-coordinate` | This session becomes the COORDINATOR (plans, orders, dispatches agents, reviews reports, merges; it writes no code). A guard hook enforces it. Any model can coordinate; you choose the model in the drop-down. Rules: `.claude/workflows/agent_dispatch_howto.md`. |
 | `-solo` | Leaves coordinator mode: a normal session again. |
-| `-researcher <persona>` | A research session as one persona: `scientist`, `architect`, `developer`, `user` or `statistician`. One round, at most 250 words plus sources, written to `tmpAI/panel/<topic>/<persona>.md`. It edits no repository file. |
+| `-researcher <persona>` | A research session as one persona: `scientist`, `architect`, `developer`, `user` or `statistician`. One round, at most 250 words plus sources, written to `tmpAI/panel/<topic>/<persona>.md`. It edits no repository file. <!-- audit:allow-old-word --> |
 | `-handoff` | The session writes its state (done, open, next) to `.claude/logs/handoffs/handoff_active.md`. Use it before you close a session. |
 | `-update-all` | Updates rules, workflows, knowledge, tasks, plan, ADRs, README and docs, and records the decisions. |
 | `-review` | A review session like the one we have worked in: relays your decisions, asks you one question at a time. Instructions: `.claude/workflows/review_session.md`. |

@@ -260,8 +260,8 @@ more of this content or different content.
 ## 5. Decision D — one file to adjust what the agent may do, and which role it plays
 
 Eve asked for "a file where we can adjust what it can do and not do in an easy manner and what
-'persona' it has." Worth naming carefully: **this repo already retired "persona" as a word for
-app-level config** (ADR-091 — what used to be called a persona is now an "app features" file,
+'persona' it has." Worth naming carefully: **this repo already retired "persona" as a word for <!-- audit:allow-old-word -->
+app-level config** (ADR-091 — what used to be called a persona is now an "app features" file, <!-- audit:allow-old-word -->
 specifically to stop that word meaning two different things). What Eve means here is a
 different, legitimate concept — the agent's own role/character, the same idea as `@dasharch`
 and `@bioscientist` in `.claude/rules/`, which CLAUDE.md §4 already calls **"Agent Roles."**

@@ -17,7 +17,7 @@ Tags: [DECIDED] = a ledger line taken by the owner or an accepted ADR. [TO CONFI
 
 ### 1. Start a recipe
 - Wants: a new recipe with a name, a description, its engines and its entity (what one row is about).
-- Design: "Create new manifest from scratch" is in the first version. [DECIDED: ADR-082] The engines and the entity are written in the recipe. [DECIDED: D-0029] "The usual start is a boilerplate template". [DECIDED: ADR-082 Q3 text]
+- Design: "Create new manifest from scratch" is in the first version. [DECIDED: ADR-082] The engines and the entity are written in the recipe. [DECIDED: D-0029] "The usual start is a boilerplate template". [DECIDED: ADR-082 Q3 text] <!-- audit:allow-old-word -->
 - Today: "+ New" writes an empty stub: info only, no table, no join, no plot. It answers only when the AI-agent switch is on. [TODAY: partly, read] No control for engines, entity or contact. [TODAY: not built, read]
 - Open: how a whole recipe is started and filled. [OPEN] The info form reads "name"; the stub writes "label". [TODAY: read] [OPEN]
 
@@ -172,7 +172,7 @@ Every item below is [OPEN]: two sources say different things. G1 to G13 are in t
 - G7 Join rule. D-0065: "One pure join-key rule". The code: two copies.
 - G8 The button. D-0305: it "stays". Branch: gone; dev: shown, and dev still shows the "Forward clear" hint that D-0307 removes.
 - G9 Done or not. ADR-082: preview and undo "DONE". Code: plot preview not mounted; undo has no caller.
-- G10 Agent tool. ADR-076: "propose_manifest_diff". The prompt: another name; no code registers either.
+- G10 Agent tool. ADR-076: "propose_manifest_diff". The prompt: another name; no code registers either. <!-- audit:allow-old-word -->
 - G11 Advise or enforce. ADR-082: "advise-only, NEVER blocking". BLUEPRINT.md: "enforces good practices".
 - G12 Escape hatch. rules_ui_dashboard.md: it "emits a developer_raw_yaml T3 node"; the same file: "never authors T3"; the branch removed it.
 - G13 Old key. developer_workflow.md: `final_contract` is "the developer's job". ADR-100 point 5: removed.

@@ -28,7 +28,7 @@ All facts READ (search and file:line). Items marked NOT CHECKED were not searche
 - NOT CHECKED: the export (`report.qmd`, plot files), the gallery preview generator.
 
 ## 4. Records
-- ADRs: ADR-008 (Plotnine primary), ADR-019 (decorator plot registry), ADR-020 (data-agnostic plotting manifest), ADR-036 (parity mandate), ADR-081 (palette registry), ADR-083 (canonical plot model, `factory_id` removed), ADR-086 (plot to show against data to show), ADR-090 (same picture). Gallery ADRs: 025, 028, 033, 035, 037, 057, 059, 061, 063, 093.
+- ADRs: ADR-008 (Plotnine primary), ADR-019 (decorator plot registry), ADR-020 (data-agnostic plotting manifest), ADR-036 (parity mandate), ADR-081 (palette registry), ADR-083 (canonical plot model, `factory_id` removed), ADR-086 (plot to show against data to show), ADR-090 (same picture). Gallery ADRs: 025, 028, 033, 035, 037, 057, 059, 061, 063, 093. <!-- audit:allow-old-word -->
 - Rule files: `.claude/rules/rules_viz_factory.md`, `rules_gallery_standards.md`, `rules_data_analysis_recipe_structure.md` sections 8 and 10. Workflow: `.claude/workflows/viz_factory_implementation.md`.
 - Spec `.claude/design/recipe_format_spec.md`: `plot_engine` at `:28`, `:223`, `:525`; the DEC rows below; line `:465` on `facet_by` and filters with R1 open.
 - `tasks.md`: `:41` (N9), `:97` (HOME-EXPLORE-8: plot-spec keys dropped to `_meta`), `:167` (gallery 33 examples), `:256-259` (MAP-A-DOCS-1 touches the library README). No task named VIZFAC-* found open.

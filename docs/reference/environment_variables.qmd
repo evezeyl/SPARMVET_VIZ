@@ -28,7 +28,7 @@ All are read by `app/src/bootloader.py` at startup. The app prints which deploym
 | `SPARMVET_GALLERY_DIR` | No | `locations.gallery` | the same | The folder of the Gallery examples (optional; may be read-only). A deployment can lock it with `locked_locations: [gallery]`; the variable is then refused at the start. |
 | `SPARMVET_HOST` | No | the start's own: `127.0.0.1` (zip), `0.0.0.0` (container; `127.0.0.1` under Apptainer) | the same | The address the release listens on. The option `--host` of the start wins over the variable. |
 | `SPARMVET_PORT` | No | the first free port from 8000 (zip, Apptainer), `8000` (container) | the same | The port the release listens on; `0` is the first free port from 8000. The option `--port` wins over the variable. A value that is not a whole number from 0 to 65535 stops the start. |
-| `SPARMVET_CONNECTOR` | removed | none | none | **Removed** by ADR-091. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. | <!-- audit:allow-old-word -->
+| `SPARMVET_CONNECTOR` | removed | none | none | **Removed** by ADR-091. The app stops at startup if it is set. The development fallback is `testing/deployments/local.yaml`; use `SPARMVET_DEPLOYMENT` for another deployment file. <!-- audit:allow-old-word --> |
 | `SPARMVET_IRIDA_TOKEN` | Only for IRIDA deployments | none — raises `AuthenticationError` if unset | IRIDA platform at container launch | OAuth2 bearer token for `IridaConnector`. **Never store in any file** — IRIDA injects this at runtime only. |
 
 ---

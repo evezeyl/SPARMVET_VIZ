@@ -24,7 +24,7 @@ NOT VERIFIED (no code found to prove it either way).
 
 **Status:** DRAFT, awaiting @evezeyl. Decisions taken by Eve on 2026-11-11 to 2026-11-13 (dates per row). Authority: @dasharch.
 **Source:** `.claude/design/recipe_format_spec.md` sections 2.1 (DEC01 to DEC49) and 3 to 18; issues #73 (parent), #74 to #89.
-**Supersedes:** ADR-013 (Dual-Validation Manifests) and ADR-014 (Identity Logic for Wrangling), DEC23.
+**Supersedes:** ADR-013 (Dual-Validation Manifests) and ADR-014 (Identity Logic for Wrangling), DEC23. <!-- audit:allow-old-word -->
 **Amends:** ADR-090, wording of the order rules (DEC34; text below).
 **Consistent with:** ADR-041 (container forms, DEC08), ADR-099 point 16 (development rules; DEC02 cites 16(a)).
 

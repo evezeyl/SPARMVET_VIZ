@@ -1,7 +1,7 @@
 # Terminology Reference
 # Authority: ADR-003, ADR-029b, ADR-091 (names), issue evezeyl/SPARMVET_VIZ#29 (the word "project")
 
-This document defines the authoritative nomenclature for the **SPARMVET_VIZ** platform. To ensure universal schema compatibility, all components use the following generic terminology. The word "project" is not used for the data analysis recipe, because IRIDA and Galaxy have their own projects (groups of samples). <!-- audit:allow-old-word -->
+This document defines the authoritative nomenclature for the **SPARMVET_VIZ** platform. To ensure universal schema compatibility, all components use the following generic terminology. The word "project" is not used for the data analysis recipe, because IRIDA and Galaxy have their own projects (groups of samples).
 
 ## Core Operational Units
 

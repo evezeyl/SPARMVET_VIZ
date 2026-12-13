@@ -8,7 +8,7 @@ When navigating the documentation or talking to developers, learning the SPARMVE
 
 Here are the core terms you will encounter. If you ever see these words highlighted in the documentation, you can hover over them for a quick definition!
 
-*   **Data analysis recipe**: A YAML file containing the blueprints for your data. It explicitly lists where your data lives, how to clean it, and what plots to build.
+*   **Data analysis recipe**: A YAML file containing the blueprints for your data. It explicitly lists where your data lives, how to clean it, and what plots to build. "Recipe" is the short form of "data analysis recipe".
 *   **Anchor**: The central piece of data — the Tier 1 trunk, shared by every plot in your data analysis recipe. If you are studying *E. coli* infections in pigs, the spreadsheet listing the pigs is your Anchor.
 *   **Ingredient**: Supplemental data joined onto the Anchor (the data analysis recipe calls this a `right_ingredient`). Continuing the example, if you have a separate spreadsheet defining the weather in the cities where those pigs live, that is an Ingredient. We attach (join) Ingredients to the Anchor.
 *   **Tier 1**: The initial stage. It takes your raw Excel/CSV data and converts it into a super-fast Parquet file.
