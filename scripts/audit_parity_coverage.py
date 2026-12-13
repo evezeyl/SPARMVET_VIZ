@@ -111,7 +111,7 @@ def get_plotnine_symbols(python_bin: Path) -> set[str]:
     )
     result = subprocess.run(
         [str(python_bin), "-c", script],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode != 0:
         return set()
@@ -121,7 +121,7 @@ def get_plotnine_symbols(python_bin: Path) -> set[str]:
 def get_plotnine_version(python_bin: Path) -> str:
     result = subprocess.run(
         [str(python_bin), "-c", "import plotnine; print(plotnine.__version__)"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 
@@ -150,7 +150,7 @@ def get_polars_expr_methods(python_bin: Path) -> dict[str, list[str]]:
     )
     result = subprocess.run(
         [str(python_bin), "-c", script],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     if result.returncode != 0:
         return {}
@@ -164,7 +164,7 @@ def get_polars_expr_methods(python_bin: Path) -> dict[str, list[str]]:
 def get_polars_version(python_bin: Path) -> str:
     result = subprocess.run(
         [str(python_bin), "-c", "import polars; print(polars.__version__)"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8",
     )
     return result.stdout.strip() if result.returncode == 0 else "unknown"
 

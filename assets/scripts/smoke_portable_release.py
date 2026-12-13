@@ -135,7 +135,7 @@ def make_decoy_quarto(base: Path) -> dict:
 
 def locked_versions() -> Dict[str, str]:
     """{name: version} of the libraries of uv.lock for the app (what the build installs): `uv export` of the lock, the same call as the build."""
-    text = subprocess.run(["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-header", "--project", str(ROOT)], capture_output=True, text=True, check=True).stdout
+    text = subprocess.run(["uv", "export", "--frozen", "--no-dev", "--no-emit-project", "--no-header", "--project", str(ROOT)], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return parse_requirements(text)
 
 
@@ -536,7 +536,7 @@ def run(args: argparse.Namespace) -> None:
         print("documentation answers at /docs/index.html")
         check_vendor_files(url)
         print("Cytoscape and the other vendored scripts are served by the app")
-        report_run = subprocess.run(start_command(release, args.port + 1, ["--isolation-report"]), cwd=release, env=env, capture_output=True, text=True, timeout=300)
+        report_run = subprocess.run(start_command(release, args.port + 1, ["--isolation-report"]), cwd=release, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
         problems = isolation_problems(read_isolation_report(report_run.stdout + report_run.stderr), [str(release)], locked_versions(), decoys["folders"], decoys["marker"])
         if problems:
             raise SmokeError("The release is not isolated from the computer:\n  " + "\n  ".join(problems))

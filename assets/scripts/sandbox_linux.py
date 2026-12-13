@@ -68,7 +68,7 @@ def diagram(browser, name):
     run_env = {**os.environ, "QUARTO_CHROMIUM": str(browser), "HOME": str(work), "XDG_DATA_HOME": str(work / "xdg")}
     quarto_install.put_on_path(root, run_env)      # what launch.py does: Quarto first on the PATH, and the stand-in `which` last when the system has none (D-1124)
     if browser.name == "bare-browser": run_env["LD_LIBRARY_PATH"] = str(chromium / "lib")
-    r = subprocess.run(["quarto", "render", str(qmd), "--output", name], cwd=work, env=run_env, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(["quarto", "render", str(qmd), "--output", name], cwd=work, env=run_env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if not (work / name).exists(): print("QUARTO_FAIL", r.stderr[-300:].replace("\n", " ")); return -1
     with zipfile.ZipFile(work / name) as z:
         media = [n for n in z.namelist() if n.startswith("word/media/")]
@@ -114,7 +114,7 @@ class Box:
 
     def podman(self, *args: str, check: bool = False, timeout: float = 600, user: Optional[str] = None) -> subprocess.CompletedProcess:
         cmd = ["podman", *args]
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=check)
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout, check=check)
 
     def build_image(self) -> None:
         """The distribution plus unzip, curl and certificates (what a Linux computer of a tester has), and the user `tester`."""

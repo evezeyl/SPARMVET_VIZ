@@ -132,7 +132,7 @@ def group_of(path: str) -> str:
 
 
 def tracked_files(root: Path):
-    listing = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\n")
+    listing = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\n")
     return [f for f in listing if f and not f.endswith(SKIP_SUFFIXES) and f not in EXCLUDED]
 
 
@@ -324,7 +324,7 @@ SITE_REGEX = re.compile(rf"\(\?:?({'|'.join(FAMILIES)})|\^({'|'.join(FAMILIES)})
 def find_sites(root: Path):
     """(path, line, call, detail) for every test of a component name by its start or its parts, under libs/, app/, assets/scripts/."""
     found = set()
-    for path in subprocess.run(["git", "ls-files", *CODE_ROOTS], cwd=root, capture_output=True, text=True, check=True).stdout.split():
+    for path in subprocess.run(["git", "ls-files", *CODE_ROOTS], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True).stdout.split():
         if not path.endswith(".py") or path in EXCLUDED:
             continue
         try:

@@ -59,7 +59,7 @@ def probe(browser: Path) -> dict:
         forced = "\n".join(f'echo "{name}|{package}" >> /out/used.txt' for package, names in FORCED.items() for name in names)
         script.write_text(PROBE % {"packages": PACKAGES, "forced": forced}, encoding="utf-8")
         result = subprocess.run(["podman", "run", "--rm", "-v", f"{browser.resolve()}:/c:ro,z", "-v", f"{work}:/out:z", IMAGE, "sh", "/out/probe.sh"],
-                                capture_output=True, text=True, timeout=1800)
+                                capture_output=True, text=True, encoding="utf-8", timeout=1800)
         if not (out / "finished").is_file():
             sys.exit("The probe did not finish:\n" + (result.stderr or result.stdout)[-1500:])
         missing = [line for line in (out / "ldd.txt").read_text(encoding="utf-8").splitlines() if "not found" in line]

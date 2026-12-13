@@ -113,7 +113,7 @@ def transform(token: str, pairs, keep):
 
 
 def tracked_files():
-    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return [f for f in out.split("\n") if f and not audit.is_excluded(f) and f != "tree.txt"]
 
 
