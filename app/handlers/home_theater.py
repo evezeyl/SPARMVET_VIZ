@@ -1004,7 +1004,7 @@ def define_server(input, output, session, *,
                 # try below and reach the user as a raw error. `show_draw_errors` draws the one-form message in the
                 # place of the plot and reports it to the alerts panel; the plot itself is drawn once, by Shiny.
                 return show_draw_errors(
-                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, aesthetic_override=_t3_overrides),
+                    viz_factory.render(lf, synthetic_data_analysis_recipe, p_id, seed_pin=_t3_overrides),
                     on_error=_report_draw_error, on_warning=_report_plot_warning)
             except Exception as e:
                 _report_draw_error(e)

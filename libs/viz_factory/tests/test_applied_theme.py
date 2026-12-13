@@ -21,7 +21,7 @@ def draw(spec_extra=None, plot_defaults=None, override=None):
     recipe = {"plot_engine": "python-plotnine", "plots": {"p": {"mapping": {"x": "x"}, "layers": [BAR], **(spec_extra or {})}}}
     if plot_defaults:
         recipe["plot_defaults"] = plot_defaults
-    return VizFactory().render(DF, recipe, "p", aesthetic_override=override)
+    return VizFactory().render(DF, recipe, "p", seed_pin=override)
 
 
 def components(record):

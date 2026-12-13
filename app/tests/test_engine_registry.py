@@ -382,8 +382,8 @@ def test_the_default_engine_of_the_recipe_selects_the_factory_when_the_plot_name
 def test_the_arguments_of_the_call_reach_the_factory(plot_stand_in):
     recipe = plot_recipe(p={"plot_engine": "python-recorder"})
     dispatcher = PlotEngines()
-    dispatcher.render(TABLE, recipe, "p", aesthetic_override={"alpha": 0.5})
-    assert Recorder.built[0].calls[0][2] == {"aesthetic_override": {"alpha": 0.5}}
+    dispatcher.render(TABLE, recipe, "p", seed_pin={"alpha": 0.5})
+    assert Recorder.built[0].calls[0][2] == {"seed_pin": {"alpha": 0.5}}
 
 
 def test_a_factory_is_built_once_for_all_the_plots_of_its_engine(plot_stand_in):

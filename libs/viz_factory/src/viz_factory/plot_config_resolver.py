@@ -10,7 +10,7 @@
 #              libs/viz_factory/tests/test_plot_config_resolver.py,
 #              libs/viz_factory/tests/test_plot_spec_roundtrip.py
 # doc: .claude/design/plot_config_cascade.md, .claude/design/plot_authoring_model.md,
-#      ADR-097 (aesthetic_override.random_state, REPRO-SEED-1)
+#      ADR-097 (seed_pin.random_state, REPRO-SEED-1)
 # @end_deps
 """
 Five-tier plot configuration cascade resolver (ADR-024 / cascade design 2026-05-10).
@@ -560,7 +560,7 @@ def resolve_plot_config(
     plot_defaults: dict,
     df_collected,  # pandas DataFrame | None
     *,
-    aesthetic_override: dict | None = None,
+    seed_pin: dict | None = None,
 ) -> dict:
     """Resolve the five-tier cascade to a single flat config dict.
 
@@ -573,7 +573,7 @@ def resolve_plot_config(
     df_collected : pd.DataFrame | None
         Materialised DataFrame used by the L3 optimisation layer.
         Pass None to skip optimisation (testing / headless contexts).
-    aesthetic_override : dict | None
+    seed_pin : dict | None
         The per-plot override of HOME (L5). Only its `random_state` (the Reshuffle pin) is read.
 
     Returns
@@ -706,8 +706,8 @@ def resolve_plot_config(
     # jitter-capable layer this plot has, overriding whatever the recipe itself set.
     # Mutates the already-appended L1-L4 layers in place, before dedup; a plot with no
     # jitter at all has no layer to match, so this is a no-op for it.
-    if aesthetic_override and "random_state" in aesthetic_override:
-        apply_pin_to_layers(all_layers, aesthetic_override["random_state"])
+    if seed_pin and "random_state" in seed_pin:
+        apply_pin_to_layers(all_layers, seed_pin["random_state"])
         provenance["random_state"] = "L5"
 
     # ── Deduplicate layers ───────────────────────────────────────────────────

@@ -115,7 +115,7 @@ class TestAuditStepsSha256:
         assert s1["audit_steps_sha256"] != s2["audit_steps_sha256"] != prov_t3()["audit_steps_sha256"]
 
     def test_aesthetic_overrides_are_part_of_the_hash(self):
-        """A seed pin (aesthetic_override.random_state, REPRO-SEED-1) is reproducibility-
+        """A seed pin (seed_pin random_state, REPRO-SEED-1) is reproducibility-
         critical content, not cosmetic-only — it must change the hash."""
         p1 = prov_t3(t3_aesthetic_overrides={"subtab_p1": {"random_state": 1}})
         p2 = prov_t3(t3_aesthetic_overrides={"subtab_p1": {"random_state": 2}})

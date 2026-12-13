@@ -175,7 +175,7 @@ class VizFactory:
         return self._random_state
 
     def render(self, df: Any, data_analysis_recipe: Dict[str, Any], plot_id: str,
-               aesthetic_override: dict | None = None):
+               seed_pin: dict | None = None):
         """
         Main entry point for rendering a single plot by ID from a data analysis recipe.
         Supports both Polars LazyFrame and DataFrame.
@@ -187,7 +187,7 @@ class VizFactory:
         are no longer called from this path (VIZFAC-RENDER-WIRE-1); the axis text is
         set by compute_optimisation_layer (plot_config_resolver.py).
 
-        aesthetic_override : dict | None
+        seed_pin : dict | None
             The seed pin of this plot (`random_state`, the Reshuffle). Supplied by home_theater from
             home_state['t3_plot_overrides'][plot_id]. No other key is read: the recipe decides the colours (D-1304).
         """
@@ -270,7 +270,7 @@ class VizFactory:
         # 3. Resolve five-tier cascade (L1 built-ins through L5 seed pin).
         try:
             resolved = resolve_plot_config(raw_spec, plot_defaults, df_pandas,
-                                           aesthetic_override=aesthetic_override)
+                                           seed_pin=seed_pin)
         except VisualizationError as exc:
             raise plot_failure(plot_id, exc.message, exc.tip) from exc
 

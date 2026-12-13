@@ -35,7 +35,7 @@ def layer_names(plot):
 @pytest.mark.parametrize("key", sorted(OLD_KEYS))
 def test_an_old_colour_key_in_the_override_does_not_change_the_drawn_plot(key):
     plain = VizFactory().render(DF, recipe(), "p")
-    stored = VizFactory().render(DF, recipe(), "p", aesthetic_override={key: OLD_KEYS[key]})
+    stored = VizFactory().render(DF, recipe(), "p", seed_pin={key: OLD_KEYS[key]})
     assert layer_names(stored) == layer_names(plain)
     assert applied_theme(stored) == applied_theme(plain)
     assert "scale_fill_manual" not in {type(s).__name__.lower() for s in stored.scales}
@@ -43,7 +43,7 @@ def test_an_old_colour_key_in_the_override_does_not_change_the_drawn_plot(key):
 
 def test_the_recipe_theme_is_the_theme_drawn_even_when_the_override_holds_another():
     plot = VizFactory().render(DF, recipe(layers=[BAR, {"name": "theme_bw", "params": {}}]), "p",
-                               aesthetic_override={"theme": "theme_classic", "fill_palette": "nvi_official"})
+                               seed_pin={"theme": "theme_classic", "fill_palette": "nvi_official"})
     names = [c["component"] for c in applied_theme(plot)["components"] if c["component"].startswith("theme")]
     assert names == ["theme_bw"]
 
@@ -52,7 +52,7 @@ def test_the_seed_pin_still_changes_the_random_layer_next_to_old_keys():
     jitter = {"name": "geom_jitter", "params": {}}
     rec = recipe(layers=[jitter])
     def points(override):
-        fig = VizFactory().render(DF, rec, "p", aesthetic_override=override).draw()
+        fig = VizFactory().render(DF, rec, "p", seed_pin=override).draw()
         return np.concatenate([c.get_offsets().data.ravel() for ax in fig.axes for c in ax.collections])
     a, b = points({"random_state": 1, "fill_palette": "nvi_official"}), points({"random_state": 2})
     assert not np.array_equal(a, b), "a different pin gives other positions"

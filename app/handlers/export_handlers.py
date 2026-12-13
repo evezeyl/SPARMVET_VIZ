@@ -1502,10 +1502,9 @@ def define_export_server(input, output, session, *,
 
                         # lf is the table of the audit copy when an audit step reaches the plot: the same table as HOME's table and plot
 
-                        # the seed pin of the plot (Reshuffle) is the only per-plot override the render reads
-                        _plot_override = _t3_aesthetic_overrides.get(p_id)
+                        # the seed pin of the plot (Reshuffle) is the only per-plot setting the render reads
                         fig = viz_factory.render(lf, synthetic_data_analysis_recipe, p_id,
-                                                 **render_seed_args(_plot_seeds[p_id], _plot_override))
+                                                 **render_seed_args(_plot_seeds[p_id]))
                         # the record comes from the plot that was just drawn, by the dispatcher that drew it (D-0248)
                         drawn_records[p_id] = viz_factory.record_of(fig, synthetic_data_analysis_recipe, p_id)
                         # WHY: a failure to read the warnings must not lose the picture; it is named in the bundle

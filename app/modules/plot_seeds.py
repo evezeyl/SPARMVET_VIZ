@@ -51,17 +51,14 @@ def seed_pins_from_home_state(home_state: dict | None, plot_ids) -> dict[str, ob
     return pins
 
 
-def render_seed_args(seeds: Seeds, t3_overrides: dict | None) -> dict:
+def render_seed_args(seeds: Seeds) -> dict:
     """The keyword arguments of `VizFactory.render` that carry the seeds of an exported plot.
 
-    An audit pin goes into the L5 override (it beats the recipe on every random layer). Nothing else is passed: a
+    Only an audit pin is passed, as `seed_pin` (it beats the recipe on every random layer). Nothing else is passed: a
     layer that writes a number keeps it and a layer that writes none uses the factory's seed.
     """
-    override = dict(t3_overrides) if t3_overrides else None
     audit = next((ls.seed for ls in seeds if ls.source == "audit"), None)
-    if audit is not None:
-        override = {**(override or {}), "random_state": audit}
-    return {"aesthetic_override": override}
+    return {"seed_pin": {"random_state": audit} if audit is not None else None}
 
 
 def export_plot_seeds(plots: dict[str, dict], audit_pins: dict[str, object], *, default,

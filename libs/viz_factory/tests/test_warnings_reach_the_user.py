@@ -46,7 +46,7 @@ def test_the_unknown_key_warning_is_the_same_for_every_plot_of_the_recipe():
 
 def test_the_old_fill_colour_and_fill_palette_override_keys_give_no_warning_and_no_effect():
     """D-1304: the keys are not read, so the mutex warning of the earlier code is gone too."""
-    plot = VizFactory().render(DF, recipe(), "p", aesthetic_override={"fill_color": "#ff0000", "fill_palette": "Blues"})
+    plot = VizFactory().render(DF, recipe(), "p", seed_pin={"fill_color": "#ff0000", "fill_palette": "Blues"})
     assert plot_warnings(plot) == []
     draw_checked(plot)
 
