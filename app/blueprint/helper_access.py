@@ -16,8 +16,8 @@ remembered in the system keyring (only when the deployment is for one user: the 
 environment variable (only when the caller names it: the deployment says so, design 7.3). `keyring` is imported only where it is offered (D-1152). A failing keyring
 is told in a plain sentence that never holds the key.
 
-THE DEPLOYMENT KEYS (slice S16c, D-1157; read by `app/shared/helper_deployment.py`, refused at start by the validator): `users` (top level of the deployment file; a
-missing line counts as many) decides that the keyring is offered only on `one` and that the command line is refused on `many`; `backends` lists the allowed
+THE DEPLOYMENT KEYS (slice S16c, D-1157; read by `app/shared/helper_deployment.py`, checked at start by the validator): `users` (top level of the deployment file; a
+missing line counts as many) decides that the keyring is offered only on `one` and that the command line is not used on `many` (the app starts with the helper off and says why, D-1300); `backends` lists the allowed
 backends (absent: the one the older key `backend` names); `key: deployment` says that the deployment's own key is used. `deployment_helper` takes `users` from
 the caller (the deployment file) and `key_holder` makes the holder from them. No file names the folder of the preferences file (the caller gives the path).
 The deployment's `instructions_file` is NOT read here:
@@ -97,7 +97,7 @@ def deployment_helper(agent_flag: bool, agent_config: Optional[Mapping[str, Any]
     """The deployment's side. `agent_flag`: `is_enabled("blueprint_agent_enabled")`; `agent_config`: the `blueprint_agent:` block; `blueprint_enabled`: the agent needs
     BLUEPRINT (the validator refuses the other case at start, Rule 7; checked again here so that no adapter is made without it); `users`: the `users` line of the
     deployment file (None when it is missing: counts as many, D-1157). The allowed backends are the list `backends`, or the one the key `backend` names when
-    there is no list (S16c). The command line is never allowed on a deployment for many users (the validator refuses that at start; checked again here)."""
+    there is no list (S16c). The command line is never allowed on a deployment for many users (the app starts with the helper off and says why, D-1300; checked again here)."""
     if not agent_flag:
         return DeploymentHelper(False, reason="The Claude helper is not offered by this deployment.")
     if not blueprint_enabled:

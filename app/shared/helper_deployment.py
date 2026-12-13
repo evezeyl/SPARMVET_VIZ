@@ -4,7 +4,8 @@ One place that reads and judges the three keys, so that the startup validator (`
 (`app/blueprint/helper_access.py`) say the same thing. Pure functions, no Shiny, no `anthropic`, no `keyring`.
 
 - `users` (top level of the DEPLOYMENT file, D-1157): `one` or `many`; a missing line counts as `many`. The keyring is offered only on `one` (D-1152); the command
-  line (the login of the account that runs the app) is refused on `many`.
+  line (the login of the account that runs the app) is not offered on `many`: the app starts with the helper OFF for the run and says why (D-1300; it no longer
+  refuses to start, `helper_off_reason`).
 - `backends` (in the block `blueprint_agent:` of the app features file, D-1157): the list of the allowed backends, `claude_cli` and/or `claude_api`.
   Absent: the one backend the older key `backend` names, as before (the old chat panel still reads `backend` until slice S21 retires it).
 - `key` (in the same block; PROVISIONAL, the form of the design is a proposal that Eve has not confirmed): `deployment` says that the deployment's own key
@@ -13,9 +14,9 @@ One place that reads and judges the three keys, so that the startup validator (`
 Words the operator sees are PROVISIONAL.
 
 # @deps
-# provides: function:users_problem, function:backends_problem, function:key_problem, function:effective_users, function:allowed_backends, constant:BACKEND_CLI, constant:BACKEND_API, constant:USERS_ONE, constant:USERS_MANY, constant:KEY_DEPLOYMENT
+# provides: function:helper_off_reason, function:users_problem, function:backends_problem, function:key_problem, function:effective_users, function:allowed_backends, constant:BACKEND_CLI, constant:BACKEND_API, constant:USERS_ONE, constant:USERS_MANY, constant:KEY_DEPLOYMENT
 # consumes: none
-# consumed_by: app/modules/app_features_validator.py, app/blueprint/helper_access.py, app/tests/test_helper_deployment_keys.py
+# consumed_by: app/modules/app_features_validator.py, app/src/bootloader.py, app/handlers/home_theater.py, app/blueprint/helper_access.py, app/tests/test_helper_deployment_keys.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7.3), .claude/knowledge/decision_ledger.md (D-1146, D-1152, D-1157)
 # @end_deps
 """
@@ -76,3 +77,15 @@ def allowed_backends(block: Optional[Mapping[str, Any]]) -> Tuple[str, ...]:
         return tuple(b for b in BACKENDS if b in config["backends"])
     backend = config.get("backend")
     return (backend,) if backend in BACKENDS else ()
+
+
+def helper_off_reason(block: Optional[Mapping[str, Any]], users_value: Any, helper_on: bool) -> str:
+    """D-1300: '' when nothing is wrong; else the one plain sentence that says why the Claude helper is OFF for this run: the helper is on, the command line
+    (the Claude login of the account that runs the app) is allowed, and the deployment does not say `users: one` (a missing line counts as many). A `users`
+    value the app does not know is not this case (the validator refuses it); the same for a bad `backends` list. Words PROVISIONAL."""
+    if not helper_on or users_problem(users_value) and users_value is not None:
+        return ""
+    if BACKEND_CLI not in allowed_backends(block) or effective_users(users_value) == USERS_ONE:
+        return ""
+    return ("The Claude helper is off: this deployment does not say `users: one`, and the Claude login of the account that runs the app would be shared by every user. "
+            f"Add `users: one` to the deployment file for a single-user computer, or allow only the API key (`backends: [{BACKEND_API}]`).")

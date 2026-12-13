@@ -11,7 +11,7 @@ import yaml
 
 from app.modules.deployment_error import DeploymentError
 from app.shared.helper_deployment import (BACKEND_API, BACKEND_CLI, KEY_DEPLOYMENT, USERS_ONE, allowed_backends, backends_problem, effective_users,
-                                          key_problem, users_problem)
+                                          helper_off_reason, key_problem, users_problem)
 
 # All feature flags that every template must declare
 _REQUIRED_FLAGS = [
@@ -182,7 +182,7 @@ class AppFeaturesValidator:
                             related=(master,),
                         ))
 
-        # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. FATAL, never rewritten. The shape of `backends` and `key` is checked whenever they are
+        # Rule 8 (BP-S16c, D-1146, D-1152, D-1157): the Claude helper's keys. A wrong value is FATAL, never rewritten; the one case that is not (D-1300): the helper on, the command line allowed and `users` not `one` only warns, the Bootloader switches the helper off for the run. The shape of `backends` and `key` is checked whenever they are
         # written; the rules that depend on who uses the deployment need the deployment file.
         block = template.get("blueprint_agent") or {}
         helper_on = bool(features.get("blueprint_agent_enabled", False)) and not (isinstance(block, dict) and block.get("enabled", True) is False)
@@ -200,15 +200,10 @@ class AppFeaturesValidator:
         if deployment_config is not None:
             if "users" in deployment_config and (bad := users_problem(deployment_config["users"])):
                 _helper_error(bad, "users in the deployment file", "Write users: one or users: many (a missing line counts as many).", ("users",))
-            elif helper_on and isinstance(block, dict) and BACKEND_CLI in allowed_backends(block) \
-                    and effective_users(deployment_config.get("users")) != USERS_ONE:
-                _helper_error(
-                    "the Claude login (backend claude_cli) is allowed but the deployment is not for one user: the login belongs to the account that runs "
-                    "the app, so every user would use one person's login",
-                    f"blueprint_agent in {template_path} and users in the deployment file"
-                    + ("" if "users" in deployment_config else " (the line is missing, which counts as many)"),
-                    f"Write users: one in the deployment file if one person uses it, or allow only {BACKEND_API} in blueprint_agent.backends, "
-                    "or set blueprint_agent_enabled: false.", ("users", "backends"))
+            elif helper_on and isinstance(block, dict) and (why := helper_off_reason(block, deployment_config.get("users"), helper_on)):
+                # D-1300: not fatal; the app starts with the helper off (Bootloader) and says why here and in BLUEPRINT
+                warnings.append(why + f" (blueprint_agent in {template_path}"
+                                + ("; the users line is missing, which counts as many)" if "users" not in deployment_config else ")"))
         if helper_on and isinstance(block, dict) and block.get("key") == KEY_DEPLOYMENT and BACKEND_API not in allowed_backends(block):
             warnings.append(f"blueprint_agent.key is '{KEY_DEPLOYMENT}' but {BACKEND_API} is not an allowed backend, so the deployment's own key is never used "
                             f"(in '{template_path}')")
