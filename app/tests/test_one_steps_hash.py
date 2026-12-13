@@ -74,11 +74,18 @@ def test_a_session_saved_with_the_old_code_has_no_mismatch():
     assert audit_steps_hash(None, None) == audit_steps_hash([], {})
 
 
+SKIP_DIR_NAMES = {"tests", ".venv", "build", "dist", "__pycache__"}
+
+
+def _is_skipped_dir(name: str) -> bool:
+    return name in SKIP_DIR_NAMES or name.endswith(".egg-info") or name.startswith(".")
+
+
 def _py_files():
+    """The project's own source files: git-ignored build copies (`build/`, `dist/`, `*.egg-info`) and hidden folders are not judged."""
     for top in ("app", "libs", "assets", "scripts"):
         for p in (ROOT / top).rglob("*.py"):
-            rel = p.relative_to(ROOT)
-            if "tests" in rel.parts or ".venv" in rel.parts:
+            if any(_is_skipped_dir(part) for part in p.relative_to(ROOT).parts[:-1]):
                 continue
             yield p
 
@@ -89,13 +96,13 @@ def test_no_second_definition_of_the_steps_hash_exists():
     offenders = []
     for p in _py_files():
         text = p.read_text(encoding="utf-8")
-        if "audit_pipeline" not in text and "audit_steps_sha256" not in text:
+        if not any(word in text for word in ("audit_pipeline", "audit_steps_sha256", "audit_steps_hash")):
             continue
         if p.relative_to(ROOT).as_posix() == "libs/utils/src/utils/table_keys.py":
             continue      # the one definition
         tree = ast.parse(text)
         for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef) and node.name in {"audit_steps_sha256", "steps_hash"}:
+            if isinstance(node, ast.FunctionDef) and node.name in {"audit_steps_hash", "audit_steps_sha256", "steps_hash"}:
                 offenders.append(f"{p}:{node.lineno} def {node.name}")
             if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "canonical_hash":
                 for arg in node.args:
