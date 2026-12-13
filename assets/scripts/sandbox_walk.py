@@ -558,9 +558,6 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
         with w.check("EXPORT (with an audit step): audit recipe, audit steps with the reason, audit log"):
             names = archive.namelist()
             assert any("audit_recipe/" in n and n.endswith(".yaml") for n in names), "no audit_recipe/*.yaml"
-            for n in names:                       # R5: keep the audit recipe of the export, to put it in the recipes folder (D-1126)
-                if "audit_recipe/" in n and n.endswith(".yaml"):
-                    (w.out / Path(n).name).write_bytes(archive.read(n))
             steps = [n for n in names if n.endswith("audit_steps.yaml")]
             assert steps and REASON in archive.read(steps[0]).decode("utf-8", errors="replace"), "audit_steps.yaml missing or without the reason typed in the walk"
             assert any(n.endswith("audit_log.jsonl") for n in names), "no audit_log.jsonl"
