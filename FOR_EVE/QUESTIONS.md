@@ -68,6 +68,31 @@ What changes for a user: the zip is one layout; a hand-edited or old file is ref
 Recommendation: confirm all. You can answer "confirmed" or name the points you object to.
 Your answer:
 
+### 217. Missing values in a plot: how the order is fixed, and the words of the figshare recipe
+
+Source: `tmpAI/reports/plot_missing_values_builder.md`, `tmpAI/panel/plot_missing_values/architect.md`, `tmpAI/panel/plot_missing_values/scientist.md`; branch `task/plot-missing-values` (179070b1), parked until her answer.
+Ledger checked: D-1299, D-1284, D-0004, D-0458. None of them answers how the order is fixed (D-1299 says the recipe names its missing values; D-0004 says the same data and recipe give the same picture).
+Plain context: plotnine itself, not our code (plotnine 0.15.4 `_utils/__init__.py:357-360`, the same in the latest 0.15.9), orders the groups of a text column with a missing value by a random hash, so the grey missing segment moves in about 1 run of 6.
+
+Choice 1, how to fix it:
+- (a) a patch: our code replaces that one private plotnine function at start (built); the bug is reported to plotnine; a task removes the patch when plotnine fixes it; a test fails when plotnine's code changes, so an upgrade forces a review. Pro: the same picture in every process (13 processes tested; without the patch 7 differ), one place, covers layers and facets. Con: it is a shim on a private function of a pinned library.
+- (b) our code makes the column an ordered category before plotnine. Checked by running it: the missing group then goes to the TOP of the stack, against D-1299 ("missing last"). Rejected by the architect.
+- (c) report upstream only: fixes nothing now.
+Recommendation: (a) with the upstream report, the removal task and the guard test.
+
+Choice 2, the figshare recipe names its missing values (D-1299):
+- A: one word "not stated" for all. Rejected by the scientist: the 3371 empty cells are plasmid replicons (about 31% of the bars); a replicon has no resistance-gene family, so "not stated" hides what they are.
+- B: two words, "plasmid replicon (no family)" for the 3371 empty cells (they have a gene identifier) and "family not stated" for the 14 real genes with an unknown family (`NA`, no gene identifier). The step goes in the plot's own tier 2 (a tier 1 step would change the column for every plot of the joined table). The order of the levels is declared: the families, then the two words last.
+Recommendation: B, in tier 2.
+
+Smaller points, recommended: accept as they are (stable; written in `current_limits.md`):
+- with an ordered category declared by the recipe, plotnine puts the missing values at the top (moving them needs a second patch);
+- a column that is entirely missing shows no legend and one dark grey bar;
+- `limits` change the legend but not the stack order, so D-1284's wording is half true for stacked bars.
+What changes for a user: the same recipe gives the same picture in every run; the figshare bars carry two plain words instead of an empty label.
+Recommendation summary: 1a, 2B, smaller points accepted.
+Your answer:
+
 ## Counts
 
-2026-12-13, after the answers: open questions 3 (196, asked 2026-12-12; 215 and 216, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 4 (196, asked 2026-12-12; 215, 216 and 217, asked 2026-12-13). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
