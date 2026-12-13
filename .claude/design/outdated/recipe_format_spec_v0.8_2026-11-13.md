@@ -146,7 +146,7 @@ There is **one format**. A recipe is checked in one of two **profiles** that dif
 | `analysis_groups` | yes | mapping `group id -> group` (6.7) | HOME tabs |
 | `plot_defaults` | no | mapping (6.8) | plot engine |
 
-**Refused at the top level, with the replacement the message names** (section 9; a missing `format_version` is the first of them, 4b): `plots`, `wrangling`, `input_fields`, `output_fields`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`, and every other unknown key (did-you-mean by spelling).
+**Refused at the top level, with the replacement the message names** (section 9; a missing `format_version` is the first of them, 4b): `plots`, `wrangling`, `input_fields`, `output_fields`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`, and every other unknown key (did-you-mean by spelling). <!-- audit:allow-old-word -->
 
 ## 4b. The format version `[MINE: name and form; the idea is yours]`
 
@@ -527,7 +527,7 @@ Mechanism: `utils/legacy_keys.py` (today three dictionaries of renamed keys, `le
 | top level | `name`, `pipeline_id` | `info.label`, `id` |
 | top level | `metadata` | `metadata_schema` |
 | top level | `plots`, `wrangling`, `input_fields`, `output_fields` | inside a group / inside a data schema |
-| top level | `type`, `join_manifests` | removed / `joins` (exist today) |
+| top level | `type`, `join_manifests` | removed / `joins` (exist today) | <!-- audit:allow-old-word -->
 | data schema | `info` (`category`, `sub_category`, `comment`) | `category`, `sub_category`, `comment` directly on the schema (`info:` itself is refused) |
 | data schema | `fields` | `input_fields` |
 | data schema | `id` (inside the schema) | removed (the key is the id) |

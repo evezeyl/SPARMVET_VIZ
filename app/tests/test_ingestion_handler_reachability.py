@@ -40,7 +40,7 @@ def test_only_the_handler_names_the_ingest_ids():
 @pytest.mark.parametrize("display", ["QA / Test Harness", "Web Demo"])
 def test_a_display_name_is_not_a_launch_value(display, monkeypatch):
     monkeypatch.chdir(REPO)
-    for var in ("SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE"):
+    for var in ("SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE"):  # audit:allow-old-word
         monkeypatch.delenv(var, raising=False)
     with pytest.raises(SystemExit):
         Bootloader(app_features=display)

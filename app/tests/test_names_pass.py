@@ -163,7 +163,7 @@ def test_a_renamed_app_features_key_is_refused_with_the_new_name(old, new):
     assert len(errors) == 1 and f"renamed to '{new}'" in errors[0].problem
 
 
-@pytest.mark.parametrize("old", ["name", "persona_id", "ui_title"])
+@pytest.mark.parametrize("old", ["name", "persona_id", "ui_title"])  # audit:allow-old-word
 def test_a_removed_app_features_key_is_refused_as_removed(old):
     errors = rk.renamed_app_features_key_errors({old: "x"}, "f.yaml")
     assert len(errors) == 1 and "was removed" in errors[0].problem and old in errors[0].problem

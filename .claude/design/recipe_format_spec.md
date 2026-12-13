@@ -280,7 +280,7 @@ The counts are those of 2026-11-13. The test `app/tests/test_every_recipe_follow
 | `analysis_groups` | yes | mapping `group id -> group` (7.7) | HOME tabs |
 | `plot_defaults` | no | mapping (7.8) | plot engine |
 
-Refused at the top level, with the replacement named (section 12): `plots`, `wrangling`, `input_fields`, `output_fields`, `final_contract`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`, and any other unknown key (with a did-you-mean by spelling).
+Refused at the top level, with the replacement named (section 12): `plots`, `wrangling`, `input_fields`, `output_fields`, `final_contract`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`, and any other unknown key (with a did-you-mean by spelling). <!-- audit:allow-old-word -->
 
 ### 4.1 The format version
 
@@ -802,7 +802,7 @@ Refused at once; the message names the new form. Mechanism (the old-to-new table
 | top level | `name`, `pipeline_id` | `info.ui_label`, `id` |
 | top level | `metadata` | `metadata_schema` |
 | top level | `plots`, `wrangling`, `input_fields`, `output_fields` | inside a group / inside a schema (`wrangling` is not a key of a schema either since 2026-11-17: write `tier1` and `tier2`) |
-| top level | `type`, `join_manifests` | removed / `joins` |
+| top level | `type`, `join_manifests` | removed / `joins` | <!-- audit:allow-old-word -->
 | schema | `info` (with `category`, `sub_category`, `comment`) | removed: write `description` (what the table is) and `comment` (why) directly on the schema |
 | schema | `fields` | `input_fields` |
 | schema | `id` (inside the schema) | removed (the key is the id) |

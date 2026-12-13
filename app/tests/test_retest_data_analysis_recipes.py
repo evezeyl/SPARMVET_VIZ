@@ -202,8 +202,8 @@ def test_rt31_edit_makes_the_recipe_pass_the_data_check_and_keeps_the_three_colu
 
 def test_the_load_gate_refuses_the_two_broken_recipes_and_gives_the_reasons_of_the_procedure(tmp_path, monkeypatch):
     """What the tester reads beneath the recipe selector: the two refused recipes, each with its reason."""
-    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE",
-                "SPARMVET_CONNECTOR", "SPARMVET_DATA_ANALYSIS_RECIPE"):
+    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE",  # audit:allow-old-word
+                "SPARMVET_CONNECTOR", "SPARMVET_DATA_ANALYSIS_RECIPE"):  # audit:allow-old-word
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()

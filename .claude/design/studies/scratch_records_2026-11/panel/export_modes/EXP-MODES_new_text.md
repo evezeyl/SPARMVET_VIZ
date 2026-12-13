@@ -4,7 +4,7 @@ Task EXP-MODES-TEXT-1. I changed nothing in the model, nothing in StarUML, no tr
 Her statement: ledger `D-0187` to `D-0193` (2026-11-16, her turns #2807, #2825, #2843).
 Names used as she uses them: Publication (mode 1), Reproducibility (mode 2), `original_recipe`, `audit_recipe`.
 
-How I read the diagram: with the StarUML bridge. The open project file is `docs/UML/app.mdj` (project info checked). I looked at the picture of `EXP-MODES` (id `AAAAAAGhwIL8VRe2olw=`) and read every element from the file (JSON). Both agree.
+How I read the diagram: with the StarUML bridge. The open project file is `docs/UML/app.mdj` (project info checked). I looked at the picture of `EXP-MODES` (id `AAAAAAGhwIL8VRe2olw=`) and read every element from the file (JSON). Both agree. <!-- audit:allow-old-word -->
 
 ## 1. Element by element
 

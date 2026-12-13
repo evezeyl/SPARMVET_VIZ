@@ -232,7 +232,7 @@ def test_a_stop_of_the_opening_itself_is_told_and_home_goes_on(tmp_path, monkeyp
 def gate(tmp_path, monkeypatch):
     """A real Bootloader whose recipes folder holds ONE recipe (`tiny`, 3 rows) that passes the gate, with a plot on a column the data does not have only
     when `break_plot()` is called."""
-    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE", "SPARMVET_CONNECTOR", "SPARMVET_DATA_ANALYSIS_RECIPE"):
+    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE", "SPARMVET_CONNECTOR", "SPARMVET_DATA_ANALYSIS_RECIPE"):  # audit:allow-old-word
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir()

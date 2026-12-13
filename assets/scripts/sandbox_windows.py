@@ -733,7 +733,7 @@ Get-Content C:\Users\tester\too_deep.txt
         """Explorer's Extract All into the Documents folder of the user (the profile folder of this Windows has a 22-character name: `tester.WIN-...`, so the folder is longer than for a person with a
         short name), the first start, the demo recipe (Continue), an export, an upload in Data Import (a new session), an export. Round 2: Continue did nothing here (D1)."""
         target = r"C:\Users\tester\Documents"
-        profile = self.box.run("profile_name", "$env:USERNAME; $env:USERPROFILE", 30).split()
+        profile = self.box.run("profile_name", "$env:USERNAME; $env:USERPROFILE", 30).split()  # audit:allow-old-word
         self.info("the user of this test", f"user name {profile[0] if profile else '?'} ({len(profile[0]) if profile else 0} characters), profile folder {profile[1] if len(profile) > 1 else '?'}")
         started = time.time()
         v = self.unpack(self.args.zip.name, target, "documents", timeout=1800)

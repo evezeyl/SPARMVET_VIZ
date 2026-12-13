@@ -29,25 +29,25 @@
 |---|---|---|
 | 1043-1046 | Status, context: four contexts, one Docker image | the page section 9 |
 | 1050-1056 | 1. `config/connectors/` renamed `config/deployment/` | built (`config/deployment/` exists): the page section 2.1 |
-| 1060-1069 | 2. Four deployment contexts, how config is communicated, "all contexts run the same image"; env var `SPARMVET_PROFILE`, `profile.yaml` | the page section 9 and 2.2; the statement "the same Docker image" is kept for the contexts of an institutional server only (section 9, institutional server row); the names are replaced (`SPARMVET_DEPLOYMENT`, `deployment.yaml`: ADR-091); Posit Connect added later (section 9) |
-| 1073-1110 | 3. Deployment profile schema: `deployment_type`, `deployment_name`, `default_manifest`, `default_persona`, `project_root`, five `locations`, `irida` block, `runtime.python_interpreter`; required and optional fields | the page section 2.3, with replaced names: `deployment_name` removed (D-0479), `default_manifest` is `default_data_analysis_recipe`, `default_persona` is `default_app_features`, three locations (D-0731, D-1102), `python_interpreter` removed by D-0263 (Built differs 1); the required keys (`deployment_type`, `project_root`, `locations` with three required keys) and the key `irida.project_id` (the template and docs say `data_analysis_recipe_id`: Built differs 15) are in sections 2.3 and the Built differs table |
+| 1060-1069 | 2. Four deployment contexts, how config is communicated, "all contexts run the same image"; env var `SPARMVET_PROFILE`, `profile.yaml` | the page section 9 and 2.2; the statement "the same Docker image" is kept for the contexts of an institutional server only (section 9, institutional server row); the names are replaced (`SPARMVET_DEPLOYMENT`, `deployment.yaml`: ADR-091); Posit Connect added later (section 9) | <!-- audit:allow-old-word -->
+| 1073-1110 | 3. Deployment profile schema: `deployment_type`, `deployment_name`, `default_manifest`, `default_persona`, `project_root`, five `locations`, `irida` block, `runtime.python_interpreter`; required and optional fields | the page section 2.3, with replaced names: `deployment_name` removed (D-0479), `default_manifest` is `default_data_analysis_recipe`, `default_persona` is `default_app_features`, three locations (D-0731, D-1102), `python_interpreter` removed by D-0263 (Built differs 1); the required keys (`deployment_type`, `project_root`, `locations` with three required keys) and the key `irida.project_id` (the template and docs say `data_analysis_recipe_id`: Built differs 15) are in sections 2.3 and the Built differs table | <!-- audit:allow-old-word -->
 | 1114-1137 | 4. The four-level resolution chain; logged at start | the page section 2.2 (built; the file names `deployment.yaml`) |
-| 1141-1163 | 5. The connector library: `base.py`, `filesystem.py`, `irida.py`, `galaxy.py`; interface `resolve_paths`, `fetch_data`, `get_manifest_path`, `get_default_persona`; "after `fetch_data()` every path is local" | the page sections 2.3 and 5 (`libs/connector`: `get_connector`, `fetch_data`, `resolve_paths`; the two getters are not in the interface now: not verified); IRIDA fetch not built |
+| 1141-1163 | 5. The connector library: `base.py`, `filesystem.py`, `irida.py`, `galaxy.py`; interface `resolve_paths`, `fetch_data`, `get_manifest_path`, `get_default_persona`; "after `fetch_data()` every path is local" | the page sections 2.3 and 5 (`libs/connector`: `get_connector`, `fetch_data`, `resolve_paths`; the two getters are not in the interface now: not verified); IRIDA fetch not built | <!-- audit:allow-old-word -->
 | 1167-1173 | 6. Multiple pipelines, one image: one deployment per pipeline, or a shared server with the selector | the page section 9 (institutional server) |
 | 1177-1185 | 7. Manifest selection table: dedicated deployment hides the selector; general server shows it; lower sets never see it | replaced by ADR-091 point 3 and D-0765/D-0767: the page section 2.2; the selector is a flag of the app features file |
 | 1189-1197 | 8. IRIDA: REST only; token in `SPARMVET_IRIDA_TOKEN`; fetch into `local_cache`; optional POST back of results (point 5, a later phase) | the page section 9, IRIDA row, including the optional POST back (not built; token assumption unchecked, task CONFIG-IRIDA-CHECK-1) |
 | 1201-1208 | 9. Deferred Phase 23 scope: rename, libs, Galaxy XML wrappers, IRIDA, template, admin docs | renamed and libs done; Galaxy wrapper templates and IRIDA: not found (not checked); admin docs: `docs/deployment/` |
-| 1212-1217 | 10. Relationship to ADR-031, 004, 003 and the persona templates | dropped: relations; "persona = who the user is, deployment = where it runs" is the page section 2.1 |
+| 1212-1217 | 10. Relationship to ADR-031, 004, 003 and the persona templates | dropped: relations; "persona = who the user is, deployment = where it runs" is the page section 2.1 | <!-- audit:allow-old-word -->
 | 1221-1235 | 11. Amendment: the connector lifecycle at start (`get_connector`, `fetch_data`, `resolve_paths`), `get_location` reads the resolved output, class-level cache | the page section 5 (built) |
 | 1237-1253 | 12. Amendment: `prefer_discovery` strips `source` blocks and finds files by name | replaced by D-0967, D-0968 (no data path in a recipe, no lookup by name) and D-1007 (`pipeline_data`): `prefer_discovery` is refused with its replacement (`renamed_keys.py:20`) |
 
-## ADR-052 Left sidebar restructure and persona template extensions (lines 1479-1592): the app features parts
+## ADR-052 Left sidebar restructure and persona template extensions (lines 1479-1592): the app features parts <!-- audit:allow-old-word -->
 
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 1481-1507 | Status table, deviations (Quarto, `audit_report_enabled`, Export buttons), open work 25-L and 25-M | dropped: implementation record; `audit_report_enabled` does not exist now |
 | 1513-1517 | 52-1: the right sidebar container excluded at build time | the page section 4 (ADR-073 rule 5) |
-| 1519-1531 | 52-2: `manifest_selector.visible` and `fixed_manifest`; the persona validator checks that a hidden selector has a fixed manifest | the page sections 2.2 and 3.1: `data_analysis_recipe_selector.visible`; `fixed_manifest` left the app features files (ADR-091 point 3); the check "hidden selector needs a named recipe" is a start error in the bootloader (`bootloader.py:791-866`) |
+| 1519-1531 | 52-2: `manifest_selector.visible` and `fixed_manifest`; the persona validator checks that a hidden selector has a fixed manifest | the page sections 2.2 and 3.1: `data_analysis_recipe_selector.visible`; `fixed_manifest` left the app features files (ADR-091 point 3); the check "hidden selector needs a named recipe" is a start error in the bootloader (`bootloader.py:791-866`) | <!-- audit:allow-old-word -->
 | 1533-1542 | 52-3: `testing_mode`; pipeline sets always production mode | the page section 3.1 |
 | 1544-1556 | 52-4: left accordion restructure | belongs to HOME (HOME checklist) |
 | 1558-1560 | 52-5: Gallery enabled for the independent set | the page section 3.2 (standalone has Gallery) |
@@ -68,7 +68,7 @@
 |---|---|---|
 | 1619-1621 | Status; the bootloader is the single authority for deployment resolution, flags, paths | the page section 5 |
 | 1625-1634 | 1. Startup sequence (profile resolution, load, connector lifecycle, persona resolution, load and cascade, project discovery) | the page section 5 (names updated; "project discovery" is now the recipe gate: HOME.md section 3) |
-| 1636-1647 | 2. Public API table: `is_enabled`, `get_location`, `get_manifest_selector`, `get_testing_mode`, `get_automation_setting`, `persona`, `deployment_level`, `available_projects` | the page section 5 lists the accessors that exist: `is_enabled`, `get_location`, `get_sidebar_config`, `get_session_import_limits`, `get_session_growth_limits`, `get_testing_mode` (`bootloader.py:1135`), `get_automation_setting` (`:1139`), `get_data_analysis_recipe_selector` (`:1113`, the renamed `get_manifest_selector`), `get_palettes`, `get_contact`; `persona`, `deployment_level` and `available_projects` are renamed or removed |
+| 1636-1647 | 2. Public API table: `is_enabled`, `get_location`, `get_manifest_selector`, `get_testing_mode`, `get_automation_setting`, `persona`, `deployment_level`, `available_projects` | the page section 5 lists the accessors that exist: `is_enabled`, `get_location`, `get_sidebar_config`, `get_session_import_limits`, `get_session_growth_limits`, `get_testing_mode` (`bootloader.py:1135`), `get_automation_setting` (`:1139`), `get_data_analysis_recipe_selector` (`:1113`, the renamed `get_manifest_selector`), `get_palettes`, `get_contact`; `persona`, `deployment_level` and `available_projects` are renamed or removed | <!-- audit:allow-old-word -->
 | 1649-1656 | 3. Caching: class-level, keyed by persona and profile path, no invalidation | the page section 5 |
 | 1658-1668 | 4. Persona id and file path coupling (known limitation) | replaced: ADR-054 amendment (7) and ADR-091 point 2 (a name is a file in the folder, a path is a path) |
 | 1670-1676 | 5. Flag cascade: Group B and C soft; deployment override | the page section 3.1 (`audit_report_enabled` and `export_enabled` are no longer forced: export is independent) |
@@ -160,7 +160,7 @@
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 4263-4266 | Status: accepted; amends ADR-048 and ADR-052; not implemented (history; replaced by ADR-091) | dropped: history |
-| 4268-4272 | Context: four mismatches (persona word, ignored `default_manifest`, a non-existent startup error, undocumented `prefer_discovery`) | dropped: history; fixed by ADR-091 |
+| 4268-4272 | Context: four mismatches (persona word, ignored `default_manifest`, a non-existent startup error, undocumented `prefer_discovery`) | dropped: history; fixed by ADR-091 | <!-- audit:allow-old-word -->
 | 4274-4283 | Point 1: the three kinds and the rename; point 2: automated rename | replaced by ADR-091 points 1 and 7: the page section 2.1 |
 | 4284-4290 | Points 3 and 4: manifest identity; which manifest opens at start | replaced by ADR-091 point 3: the page section 2.2 |
 | 4291 | Point 5: `source.path` is the default data; `prefer_discovery` ignores it | replaced by D-0967, D-0968, D-1007 (the page section 2.5) |
@@ -176,10 +176,10 @@
 | 4408-4420 | Context: settings in the wrong file; "profile" and "persona" ambiguous; "manifest" overloaded | dropped: history of the names study |
 | 4424-4432 | Point 1: the three names and the table | the page section 2.1 |
 | 4433 | Point 2: variable values (a bare name is a file; a path has `/` or `.yaml`); one constant prefix; an old variable stops the app | the page sections 2.1 and 2.2 |
-| 4434-4442 | Point 3: where each setting lives; the three orders; `fixed_manifest` left; `default_data_analysis_recipe` takes effect | the page section 2.2 |
+| 4434-4442 | Point 3: where each setting lives; the three orders; `fixed_manifest` left; `default_data_analysis_recipe` takes effect | the page section 2.2 | <!-- audit:allow-old-word -->
 | 4443 | Point 4: paths accept `~` and `${VAR}`; an unset variable stops the app naming it | the page section 2.4 |
 | 4444 | Point 5: "persona" retired | the page section 2.1 |
-| 4445 | Point 6: dead and vestigial keys are deleted (`logic_access`, `persona_name`, `data_import_panel_visible`) | the page Built differs 13 (the vestigial flag is gone; the rules text is stale) |
+| 4445 | Point 6: dead and vestigial keys are deleted (`logic_access`, `persona_name`, `data_import_panel_visible`) | the page Built differs 13 (the vestigial flag is gone; the rules text is stale) | <!-- audit:allow-old-word -->
 | 4446-4452 | Points 7 and 8: one pass, no hybrid; mechanics (a script, a mapping table approved by Eve) | dropped: the mechanics of a finished pass |
 | 4454-4464 | Names considered and rejected | dropped: history of the names study |
 | 4466 | External checks (twelve-factor, Hydra, Galaxy) | dropped: the sources behind the decision, kept in the ADR text until the log is removed (a reference, not a rule) |

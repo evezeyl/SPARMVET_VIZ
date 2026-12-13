@@ -125,14 +125,14 @@ For this case: the not-detected are counted among the analysed entities only (s2
 
 ### B2P (NEW as an option; was (f2)). The metadata first, then a table of the analysed entities: the initial population in three states
 
-**The author writes** (fragment, not run; `AMR_manifest` is a table with one row per entity the analysis ran on; its tier 1 stamps `analysed: pl.lit(True)`; `ResFinder_per_entity` is the count table of option B):
+**The author writes** (fragment, not run; `AMR_manifest` is a table with one row per entity the analysis ran on; its tier 1 stamps `analysed: pl.lit(True)`; `ResFinder_per_entity` is the count table of option B): <!-- audit:allow-old-word -->
 ```yaml
 joins:
   AMR_per_entity:
-    ingredients: [{dataset_id: metadata_schema}, {dataset_id: AMR_manifest}, {dataset_id: ResFinder_per_entity}]
+    ingredients: [{dataset_id: metadata_schema}, {dataset_id: AMR_manifest}, {dataset_id: ResFinder_per_entity}] <!-- audit:allow-old-word -->
     tier1:
       steps:
-        - {action: polars_join, right_ingredient: AMR_manifest, 'on': [sample_id], how: left, maintain_order: left_right}
+        - {action: polars_join, right_ingredient: AMR_manifest, 'on': [sample_id], how: left, maintain_order: left_right} <!-- audit:allow-old-word -->
         - {action: polars_join, right_ingredient: ResFinder_per_entity, 'on': [sample_id], how: left, maintain_order: left_right}
         - {action: polars_fill_null, columns: [analysed], value: false}
         - action: polars_with_columns

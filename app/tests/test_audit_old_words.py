@@ -16,11 +16,18 @@ def _rx(*names):
 
 def test_counts_word_in_path_and_content(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "persona_notes.md").write_text("a Persona and another PERSONA\nnothing\n")
+    (tmp_path / "persona_notes.md").write_text("persona_id and SPARMVET_PERSONA\nnothing\n")
     counts, hits, _ = audit.scan(["persona_notes.md"], _rx("persona"), False)
     assert counts[("persona", "path", "persona_notes.md")] == 1
     assert counts[("persona", "content", "persona_notes.md")] == 2
     assert [h[3] for h in hits if h[1] == "content"] == [1]
+
+
+def test_the_current_meanings_are_not_counted(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.md").write_text("check_recipe(profile='audit'), the AI agent persona, VENDOR_MANIFEST.md\n")
+    counts, _, _ = audit.scan(["a.md"], _rx("persona", "manifest", "profile"), False)
+    assert not counts
 
 
 def test_bare_word_recipe_is_not_a_retired_word():
@@ -39,7 +46,7 @@ def test_excluded_history_is_skipped_unless_asked(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     hist = tmp_path / ".claude" / "logs"
     hist.mkdir(parents=True)
-    (hist / "old.md").write_text("persona\n")
+    (hist / "old.md").write_text("persona_id\n")
     path = ".claude/logs/old.md"
     assert audit.is_excluded(path)
     counts, _, _ = audit.scan([path], _rx("persona"), False)
@@ -64,3 +71,11 @@ def test_the_archive_of_outdated_files_is_excluded(tmp_path, monkeypatch):
     assert audit.is_excluded(path)
     counts, _, _ = audit.scan([path], _rx("persona"), False)
     assert not counts
+
+
+def test_no_retired_word_is_left_in_the_repository(monkeypatch):
+    """The check of ADR-091 on the tracked files: a hit is a retired meaning outside the exclusions."""
+    monkeypatch.chdir(Path(__file__).resolve().parents[2])
+    words = {w: re.compile(rx, re.IGNORECASE) for w, rx in audit.WORDS.items()}
+    counts, hits, _ = audit.scan(audit.git_files(False, False), words, False)
+    assert not counts, "\n".join(f"[{w}] {p}:{n}: {t}" for w, _, p, n, t in hits[:20])

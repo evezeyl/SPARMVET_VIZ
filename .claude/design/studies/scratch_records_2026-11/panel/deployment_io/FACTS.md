@@ -50,7 +50,7 @@ VERIFIED = read at the file:line given. NOT VERIFIED = inferred or only knowable
 - No BioBlend client (the name appears only in an error message, `bootloader.py:143-144`). No HTTP client in the app code. **Nothing can receive data or a recipe through an API or a URL today.**
 
 **Environment variables**
-- Read by the code: `SPARMVET_DEPLOYMENT`, `SPARMVET_APP_FEATURES`, `SPARMVET_DATA_ANALYSIS_RECIPE`, `SPARMVET_IRIDA_TOKEN`. The removed `SPARMVET_PERSONA`, `SPARMVET_PROFILE`, `SPARMVET_CONNECTOR` stop the app (`renamed_keys.py:10-14, 76-93`). Not in the docs: `_GALAXY_JOB_HOME_DIR`, `GALAXY_SLOTS_DIR`, `SPARMVET_IMAGE_REF`.
+- Read by the code: `SPARMVET_DEPLOYMENT`, `SPARMVET_APP_FEATURES`, `SPARMVET_DATA_ANALYSIS_RECIPE`, `SPARMVET_IRIDA_TOKEN`. The removed `SPARMVET_PERSONA`, `SPARMVET_PROFILE`, `SPARMVET_CONNECTOR` stop the app (`renamed_keys.py:10-14, 76-93`). Not in the docs: `_GALAXY_JOB_HOME_DIR`, `GALAXY_SLOTS_DIR`, `SPARMVET_IMAGE_REF`. <!-- audit:allow-old-word -->
 
 ## 2. How the app is shipped (VERIFIED unless stated)
 - Deployment files: local, retest, connect_template, web-demo, demo-vetinst, pipeline_test, deployment_template, README (see `ANSWERS_A_AND_B.md` for the table).

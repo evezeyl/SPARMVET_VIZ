@@ -40,7 +40,7 @@ Privacy note: the demo recipe's `info.contact` line holds a personal contact. It
 2. `libs/utils/src/utils/config_loader.py` (class ConfigManager, read 100-270): the engine loader. Its own structural refusals: root `plots:` (179-191, message "Root-level 'plots:' key is not a valid authoring format"), missing `analysis_groups` (193-205), `data_schemas` not a mapping (207-216), a schema without `source` (231-242). It then flattens plots (248-254). It does not read `spec_version`.
 3. HOME load gate, read: `app/modules/data_analysis_recipe_validator.py:402-414` `validate_data_analysis_recipe`: first `checker_problems(path, profile)` (check_recipe, profile "run"); only if that is empty, `engine_load_problems` (417-, which calls ConfigManager, 430, and checks that `id` equals the file name, 437-443).
 4. BLUEPRINT: `app/modules/data_analysis_recipe_validator.py:296-311` `uploaded_recipe_report`: whole recipes go through `check_recipe` in the given profile (default "build"); fragments through `_fragment_report`. Advice lines are never blocking.
-5. Legacy keys of a file, read: `libs/utils/src/utils/legacy_keys.py:9-16` (`join_manifests` -> `joins`; join key `recipe` -> `steps`; top-level `type` removed); refused in `config_loader.py:176` via `renamed_data_analysis_recipe_file_key_errors` (25-57).
+5. Legacy keys of a file, read: `libs/utils/src/utils/legacy_keys.py:9-16` (`join_manifests` -> `joins`; join key `recipe` -> `steps`; top-level `type` removed); refused in `config_loader.py:176` via `renamed_data_analysis_recipe_file_key_errors` (25-57). <!-- audit:allow-old-word -->
 
 Profiles of `check_recipe` (recipe_check.py:61): `run`, `build`, `gallery`, `audit`. Callers (grep): `run` in the load gate and in `assets/scripts/create_data_analysis_recipe.py:213`; `gallery` in `libs/viz_gallery/.../gallery_manager.py:250` and `assets/scripts/convert_gallery_examples.py:155`; `build` is the default of `uploaded_recipe_report`. **No production caller passes `profile="audit"`** (grep, non-test files). The audit profile is reached only by tests.
 
@@ -49,7 +49,7 @@ Profiles of `check_recipe` (recipe_check.py:61): `run`, `build`, `gallery`, `aud
 - Required in the spec: `id, spec_version, data_engine, plot_engine, info, data_schemas, analysis_groups`. Optional: `entity, additional_datasets_schemas, metadata_schema, joins, plot_defaults`.
 - The checker raises T04 for each missing required key (`top_level`, 242-244) but skips `spec_version` there; a missing `spec_version` gives V01 ("old format 0") instead (`version`, 248-252).
 - `id` must equal the file name: T05 (246). The loader also checks this (`engine_load_problems`, data_analysis_recipe_validator.py:439-443).
-- Any other top-level key: T03 via `unknown_keys` (241), with the "renamed" text when the key is in the renamed map (`recipe_spec.yaml:84-95`: `plots`, `wrangling`, `input_fields`, `output_fields`, `final_contract`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`).
+- Any other top-level key: T03 via `unknown_keys` (241), with the "renamed" text when the key is in the renamed map (`recipe_spec.yaml:84-95`: `plots`, `wrangling`, `input_fields`, `output_fields`, `final_contract`, `name`, `pipeline_id`, `description`, `metadata`, `type`, `join_manifests`). <!-- audit:allow-old-word -->
 - `plots` at the root: T08 (239-240) and the loader refusal (config_loader.py:179-191). Read.
 - Engine values: `data_engine` / `plot_engine` are checked against `utils/engines.py` (T06, `engine_value` 266-275). Not read in detail: engines.py.
 
@@ -249,7 +249,7 @@ Codes that the checker reads from elsewhere: J08 and X7 need the recipe graph (d
 | `ui_title` on a plot is read by the report | yes, first (see section 3) | `export_handlers.py:390` |
 | `display_name` on info | refused I03 | `recipe_check.py:316` |
 | `type` at top level | refused (legacy_keys REMOVED) | `legacy_keys.py:13-16` |
-| `join_manifests` / join `recipe` | refused (legacy_keys RENAMED) | `legacy_keys.py:9-10` |
+| `join_manifests` / join `recipe` | refused (legacy_keys RENAMED) | `legacy_keys.py:9-10` | <!-- audit:allow-old-word -->
 | `dataset_id` as a join key | refused: the key is `right_ingredient` (J05 unknown key: the form in `join_steps` 884-890) | recipe_check (not read in full) |
 | `factory_id` in the rule file is marked DEPRECATED with a removal task | the rule file says "Engine raises PipelineError when `factory_id` is present"; the checker raises P01 instead | `rules_data_analysis_recipe_structure.md:172` vs `recipe_check.py:1127` |
 
@@ -439,12 +439,12 @@ Dry-run result: not run here.
 
 ### 3.3 Old keys refused today (`app/modules/renamed_keys.py`, read in full)
 
-- Environment variables: `SPARMVET_PERSONA` -> `SPARMVET_APP_FEATURES`; `SPARMVET_PROFILE` -> `SPARMVET_DEPLOYMENT`; `SPARMVET_CONNECTOR` removed (10-14, 76-93).
-- Deployment keys: `default_persona`, `default_manifest`, `prefer_discovery`, `data_ingestion_enabled` (17-22, 96-119). Locations: `curated_data`, `user_sessions`, `manifests` (25-29).
-- App features top keys: `persona_id` -> `name`, `features` -> `flags`, `manifest_selector` -> `data_analysis_recipe_selector`, `theme_css`, `ui_banner` -> `branding` (32-38, 122-166). Selector keys `fixed_data_analysis_recipe`, `fixed_manifest` (134-144).
-- Flags: `show_persona_badge`, `manifest_edit_enabled` (41-44); retired `wrangle_studio_enabled`, `developer_mode_enabled` (47-50).
-- App features names: `project-independent` -> `standalone` (53-55). Panel types: `project_info` -> `data_analysis_recipe_info` (58-60).
-- Session keys: `manifest_id`, `manifest_sha256`, `t3_recipe`, `t3_recipe_by_plot`, `t3_recipe_sha256` (63-69, 169-176).
+- Environment variables: `SPARMVET_PERSONA` -> `SPARMVET_APP_FEATURES`; `SPARMVET_PROFILE` -> `SPARMVET_DEPLOYMENT`; `SPARMVET_CONNECTOR` removed (10-14, 76-93). <!-- audit:allow-old-word -->
+- Deployment keys: `default_persona`, `default_manifest`, `prefer_discovery`, `data_ingestion_enabled` (17-22, 96-119). Locations: `curated_data`, `user_sessions`, `manifests` (25-29). <!-- audit:allow-old-word -->
+- App features top keys: `persona_id` -> `name`, `features` -> `flags`, `manifest_selector` -> `data_analysis_recipe_selector`, `theme_css`, `ui_banner` -> `branding` (32-38, 122-166). Selector keys `fixed_data_analysis_recipe`, `fixed_manifest` (134-144). <!-- audit:allow-old-word -->
+- Flags: `show_persona_badge`, `manifest_edit_enabled` (41-44); retired `wrangle_studio_enabled`, `developer_mode_enabled` (47-50). <!-- audit:allow-old-word -->
+- App features names: `project-independent` -> `standalone` (53-55). Panel types: `project_info` -> `data_analysis_recipe_info` (58-60). <!-- audit:allow-old-word -->
+- Session keys: `manifest_id`, `manifest_sha256`, `t3_recipe`, `t3_recipe_by_plot`, `t3_recipe_sha256` (63-69, 169-176). <!-- audit:allow-old-word -->
 - Audit step types: `developer_raw_yaml` refused as removed (185-187, 204-205); a step with an unknown type or missing parts refused (195-234).
 - Recipe keys: section 1.15 (`legacy_keys.py`).
 - Not refused by `renamed_keys.py`: the names `display_name` (app features), `name` (app features, read), `deployment_name`, banner `title`/`subtitle`, `ui_title` of app features (read), `info.name`, `info.ui_title`.

@@ -425,7 +425,7 @@ Facts that are defects or stale texts of today. None needs a decision of structu
 3. `docs/workflows/ui_app_features.qmd:198` names `config/ui/agents/blueprint_agent.md`; the shipped file is `blueprint_default.md` (`developer.yaml:57`). Same file, `:208`: "the qa app features always uses backend: disabled"; `qa.yaml:61-63` says to flip it for manual runs.
 4. `docs/troubleshooting/index.qmd:93` and `:111`, `bootloader.py:310` and `:688` name `local.yaml.example`; no such file exists.
 5. `app/src/ui.py:343` has a stale comment naming a key (`ui_banner` in the app features file) that is now refused.
-6. `.claude/design/recipe_format_spec.md:841` says `renamed_keys.py` "names a choice manifest_paths"; `renamed_keys.py:20` names `data_lookup`. Stale.
+6. `.claude/design/recipe_format_spec.md:841` says `renamed_keys.py` "names a choice manifest_paths"; `renamed_keys.py:20` names `data_lookup`. Stale. <!-- audit:allow-old-word -->
 7. `.claude/knowledge/architecture_decisions.md:2244` cites `docs/user_guide/deployment_personas.qmd`, which does not exist (survey, glob). ADR-048 (`:1113-1130`, `:1236-1250`) names `local_profile.yaml` and `pipeline_test_profile.yaml`; the files are `local.yaml` and `pipeline_test.yaml`.
 8. `config/deployment/README.md:54` and `libs/connector/README.md:31` list one Galaxy variable; `galaxy.py:35` also reads `GALAXY_SLOTS_DIR`. The Galaxy variables are not in `environment_variables.qmd`. `GALAXY_URL` and `GALAXY_API_KEY` have no reader. `SPARMVET_IMAGE_REF` is read (`export_handlers.py:186-194`) and not documented.
 9. `config/deployment/README.md:9-19` leaves out the `demo/` folder and `retest.yaml` (customized-deployments survey).

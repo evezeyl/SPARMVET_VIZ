@@ -109,16 +109,16 @@ Some ADR entries are marked by an agent only ("Authority: @dasharch"); a point w
 |---|---|---|
 | 1383-1478 | Split into a coordinator and handlers (Two-Category Law); file list; shared state protocol; verification and line counts | belongs to the code documents: HOME.md section 24 (modules) and `rules_app_structure.md` sections 2 and 6; the line counts are history |
 
-## ADR-052 Left sidebar restructure and persona template extensions (lines 1479-1592)
+## ADR-052 Left sidebar restructure and persona template extensions (lines 1479-1592) <!-- audit:allow-old-word -->
 
 | Line(s) | Element | Disposition |
 |---|---|---|
 | 1481-1503 | Status table, deviations (Quarto instead of Pandoc, `audit_report_enabled`, per-session export buttons removed) | history: implementation record. Quarto: export format |
 | 1508-1514 | 52-1: the right sidebar container excluded at build time (read from an environment variable) | replaced by ADR-073 rule 5 (the slot config `visible`, no persona name check): HOME.md section 22; app features document |
-| 1516-1527 | 52-2: `manifest_selector.visible` and `fixed_manifest` | HOME.md section 3 and section 22 (`data_analysis_recipe_selector.visible`; hidden means the deployment names the template); the names were changed by ADR-091 |
+| 1516-1527 | 52-2: `manifest_selector.visible` and `fixed_manifest` | HOME.md section 3 and section 22 (`data_analysis_recipe_selector.visible`; hidden means the deployment names the template); the names were changed by ADR-091 | <!-- audit:allow-old-word -->
 | 1529-1535 | 52-3: `testing_mode`; pipeline personas always production mode | HOME.md section 22 (`testing_mode`, PROVISIONAL use under D-1057); app features document |
 | 1537-1547 | 52-4: left accordion split into Manifest Choice, Data Import, Global Export, Session Management, Single Graph Export | HOME.md section 2 (left panel list), sections 16, 17, 18; Single Graph Export was removed (D-0292, contract section 7.3) |
-| 1549-1551 | 52-5: Gallery enabled for project-independent persona | belongs to app features document |
+| 1549-1551 | 52-5: Gallery enabled for project-independent persona | belongs to app features document | <!-- audit:allow-old-word -->
 | 1553-1555 | 52-6: "Dev Studio" renamed "Test Lab" | belongs to TEST_LAB document |
 | 1557-1559 | 52-7: Quarto report rendering | belongs to export format document |
 | 1561-1573 | 52-8: capability columns `passive_exploration` and `t3_audit` per persona | replaced by D-0016, D-0019, D-0018 (Exploration and Audit modes, flags): HOME.md sections 4, 22 |
