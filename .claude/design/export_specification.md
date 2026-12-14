@@ -240,24 +240,13 @@ The browser download stays. When an export is complete (the results bundle and t
 
 ## 13. Importing a bundle
 
-**What the import is (ADR-097 decisions 6 and 7; D-0013, D-0030, D-0435, D-1053; `bundle_importer.py` header, built).**
-- Import is its own function, on only by the configuration and for an authorised person (D-0030; the gating flag: built state not checked). It is file-based: it never injects bundle content into a live object.
-- **An imported bundle becomes its OWN SESSION** of the template it was made from (same id), made the way an upload makes one: the session folder holds the bundle's recipe as its flat copy and the bundle's data files as its own copies (source "bundle", event `bundle_imported`). Nothing is written into the templates folder and no other folder is made. The data is copied into the session folder like an upload (D-1053; session_register.md states it built 2026-12-06; `current_limits.md` row 74 is the older, stale line).
-- The same bundle imported twice, or into the app that exported it with no audit step, finds the session that holds that recipe copy and those files: none is made, and the message says "This bundle is already a session here ... Find it in the Session Management panel."
-- A zip without a session folder is refused in plain words (D-1315; every export holds one, D-1321 builds it temporarily when no session was saved).
-
-**Refusals (the import stops):** not a bundle; the recipe is invalid (the same validation as HOME's gate: a recipe made by another version, an unknown key or action, a name over the path budget (the importer calls the name check), blocks the import with the reason and the replacement; HOME.md "Import"); old plot component names: the app converts nothing, tells the bundle was made by another version, gives the two ways (use the updated recipe and reproduce the audit filters in the app, or use the old app version named in the export) and where to find the contact (D-0207); a bundle made with another app, polars or plotnine version, as for a session zip (D-0961, W8; the commit is never compared); a zip over 500 MB or 2 GB unpacked (D-0972, D-0973; deployment settings `session_import.max_zip_mb`, `max_unpacked_mb`; key names PROVISIONAL).
-
-**Verification only informs (D-0013, ADR-097 decision 7, D-1272).** No acknowledgment is asked (D-1272, 2026-12-12; it replaces in part D-1271, the acknowledgment class of 2026-11-13): the imported recipe and data are recalculated in the bundle's own session, so an acknowledgment adds nothing the import does not show; the import goes on, as built. Each leg is reported `match`, `mismatch` or `not_checked`:
-
-| Leg | Meaning |
-|---|---|
-| **data** | Always checkable: the files carried in `data_reproducibility/` are hashed and compared with the hash the bundle recorded; a file the recipe does not name is listed, not hashed; a dataset the recipe names and the bundle lacks is listed as missing. |
-| **engine** | This machine's installed versions and commit against what the bundle recorded. |
-| **recipe** | Checked only when the template of the same name is in this app: flattened the way the session's copy was (comments, layout of includes and the id do not count) and compared with the copy the figures ran on; else `not_checked`, never a false mismatch. |
-| **t3_steps** (the audit steps) | Recorded for a field-by-field comparison with another `effective_run.yaml`; not re-derivable from one bundle. A bundle with the old name `t3_audit_steps_sha256` is not compared, and the leg says so. The refusal of D-1296 (a hash that does not match, or none) is built for a session file at Restore and for a session zip; it is NOT built for a bundle, which does not carry the hashed content (the stored list and the seed pins), only the records of `audit_steps.yaml`. The files of an export are not to be edited by hand (README and the user book say so). |
-
-The mark of the user after import: "Imported as a session of '<template>': see Session Management"; open it with Restore, or choose the template and Continue. If the app has no template of that name, the session still runs on its own copy.
+**What the import is (ADR-108; D-1317, D-1324, D-1325; `app/modules/session_import.py`, built in ES-3).**
+- ONE reader, `session_import.import_zip`, reads every import: the session zip of Session Management and the export bundle of the Export panel (both controls hand it the file; `session_handlers.py` handles both). `bundle_importer.py` and its four verification legs (data, engine, recipe, t3_steps) were removed.
+- The import is all or nothing: every check runs before anything is written, and a refusal writes nothing. An export bundle holds the session part (`session/<session id>/`, D-1315, D-1321), so the import writes that session into `SPARMVET-VIZ_APP/sessions/`; nothing is written into the templates folder.
+- Checks that refuse (rows of `session_import.py`): the file is a readable zip within the size limits (`session_import.max_zip_mb`, `max_unpacked_mb`); safe member names; one session folder (a zip with none, or a zip of the older layout `data_analysis_recipes_reproducibility/`, is refused in plain words, D-1298); the format number of the register and of every save; the app, polars and plotnine versions (D-0961); every save equals the checksum of its audit steps (D-1296); every copy the register names is present with its recorded content; the recipe copy passes the original check, the recipe check with the profile `audit` and HOME's gate (D-1313); every save was made on that recipe copy and on the data of the register.
+- For a bundle (it holds `effective_run.yaml`): row 9 (C8, D-1324) compares the run record's `session.recipe_sha256`, `session.main_data_hash` and `audit_steps_sha256` with the session part, and the output fingerprints of the run record are checked for `audit_steps.yaml`, every output file and every file of the session part; a mismatch refuses the import and names what differs. Files of an export must not be edited by hand.
+- The same recipe, data and audit steps as a stored session is refused as a duplicate (D-1325); the same session id with other content asks the user (rows 12 and 12b).
+- The imported register gets the event `imported`; for a bundle it also holds `from_export` and `export_run` (the run record's hashes; field names PROVISIONAL). The import never opens the session; the user sees one line and opens it with Restore.
 
 ---
 
@@ -266,13 +255,13 @@ The mark of the user after import: "Imported as a session of '<template>': see S
 | Component | Place |
 |---|---|
 | Export UI and bundle builder | `app/handlers/export_handlers.py` (`system_tools_ui`, `export_bundle_download`) |
-| Import and the verification legs | `app/modules/bundle_importer.py` |
+| Import (one reader for the session zip and the bundle) | `app/modules/session_import.py` |
 | The audit steps and the audit copy | `app/modules/audit_places.py`, `audit_view.py`, `audit_add.py` |
 | The audit log | `app/modules/audit_log.py`, `audit_log_use.py` |
 | The report template | `app/assets/report_template.qmd` (the layout filter: `app/modules/report_pdf_layout.py`) |
 | The lineage diagrams | `app/modules/lineage_diagrams.py` |
 | Session size and zip limits | `app/modules/session_manager.py`, `session_growth.py` |
-| Tests named by the sources | `test_export_provenance.py`, `test_export_view_consistency.py`, `test_export_download.py`, `test_export_unread_tables.py`, `test_audit_places_export.py`, `test_export_audited_tables.py`, `test_audit_log.py`, `test_export_audit_coverage.py`, `test_bundle_importer.py`, `test_zip_limits.py` |
+| Tests named by the sources | `test_export_provenance.py`, `test_export_view_consistency.py`, `test_export_download.py`, `test_export_unread_tables.py`, `test_audit_places_export.py`, `test_export_audited_tables.py`, `test_audit_log.py`, `test_export_audit_coverage.py`, `test_session_import_one_reader.py`, `test_zip_limits.py` |
 
 ---
 
@@ -345,7 +334,7 @@ Code task candidates (the design is written above as the rule; the code file:lin
 | C7 | One tick, not two: the design has two ticks (Publication and Reproducibility, D-0298); the code has one tick, "Also include a reproducibility/reimport bundle". The user guide, `current_limits.md` row 45 and `HOME.md` line 59 describe the one tick, so they are right for the code (task EXPORT-TWO-TICKS-D0298) | `app/handlers/export_handlers.py:803`; D-0298 |
 | C8 | The audit recipe is written twice (`audit_recipe/` and `data_analysis_recipes_reproducibility/`); D-1268 wants one file in `final_audited/` | `export_handlers.py:1805`; task EXPORT-REPRODUCIBILITY-TWO-PARTS |
 | C9 | BUILT (EXPORT-T3-FILE-EVERY-PLOT): `T3_data_<plot>.tsv` for every plot (D-1269); test `app/tests/test_export_t3_every_plot.py` | done |
-| C10 | BUILT 2026-12-13 (field names PROVISIONAL): the result of the four import checks is recorded in the field `legs` of the `bundle_imported` event of the session, beside the toast and the report (D-0435 point 1). Only when the bundle names the session it came from | `app/modules/bundle_importer.py` (`_legs_record`); `session_register.md` section on the bundle as a session |
+| C10 | REPLACED by ES-3: there are no import legs and no `legs` field; the `imported` event holds `from_export` and `export_run` (field names PROVISIONAL) and a failed check refuses the import | `app/modules/session_import.py` (`_note_import`); `session_register.md` section on the bundle as a session |
 | C11 | The bundle's lineage file stays as built (D-1273); the file made from the recipe graph is not built | task EXPORT-LINEAGE-GRAPH-KEEP (waits for P3) |
 
 Documentation fixes (not code): D1 this page table lists a recipe folder the code does not write; D2 this page, old rules 3 and 4 name `audited_frame` and `plot_content_rules`, which are gone; D4 `current_limits.md` row 74 (already refreshed by commit 341ce4a5); the T3 rule "audited plots only" (fixed by D-1269).
