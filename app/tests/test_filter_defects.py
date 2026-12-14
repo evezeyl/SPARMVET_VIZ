@@ -8,7 +8,7 @@ be removed in the commit that fixes it. The expected values are the decided rule
   #62  an integer column with a non-integer threshold: compare as numbers; `>= 90.5` keeps 91 only.
        The recipe filter (`modif_filter`, what filter_range, filter_lt, filter_gt and filter_eq became) is the reference
        and already do this; the engine truncates (`int(float(value))`), so the figure and the
-       reproducibility bundle disagree.
+       recipe actions disagree.
   #63  the NA rule decided by Eve on 2026-11-14 (M65): the engine follows Polars. Every operator removes
        a row with a missing value (null), `!=` and none-of included; NaN is a number larger than every number
        (kept by `!=`, none-of, `>`, `>=`, removed by `<`); `na: keep` of `modif_filter` adds the null rows
@@ -75,7 +75,7 @@ def test_eq_a_non_integer_threshold_matches_nothing(ints):
 
 
 def test_the_registered_actions_already_compare_integers_to_a_non_integer_threshold(ints):
-    """The reference of #62: the recipe actions the reproducibility export runs."""
+    """The reference of #62: the recipe actions that a recipe run uses."""
     rows = lambda fn, spec: fn(ints, spec).collect()["s"].to_list()
     assert rows(action_filter_range, {"columns": ["x"], "min": 90.5}) == ["c"]
     assert rows(action_filter_gt, {"columns": ["x"], "value": 90.5}) == ["c"]

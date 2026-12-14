@@ -153,7 +153,7 @@ def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
 
 
 def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
-    """Export with the reproducibility bundle, import it (the re-run) and compare the re-run's tier-2 table of
+    """Export, import it (the re-run) and compare the re-run's tier-2 table of
     ResFinder with the Result table that HOME shows for the original recipe."""
     import shutil
     import polars as pl

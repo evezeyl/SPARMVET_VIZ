@@ -14,7 +14,7 @@ keys, the export, HOME's badge, the checker and the Blueprint lineage all read t
 rule exists once.
 
 AUDIT STEPS (D-1280, 2026-12-12: ONE form). An audit step is a PLAIN step in the `steps` list of its tier, marked by its audit id (`id: audit_<8 hex>_<k>`) and carrying
-its reason in `comment`; the audit copy HOME runs and the audit recipe the export writes are the same form. There is no second list and no `audit_comment`. `is_audit_step`
+its reason in `comment`; the audit copy HOME runs is this form (the export writes no audit recipe, D-1311). There is no second list and no `audit_comment`. `is_audit_step`
 tells an audit step from the recipe's own by the id. `step_list(body, tier)` is the ONE reading that RUNS a tier (every step of `steps`, in the order written); `author_steps` and
 `audit_steps_of` give the recipe's own steps and the audit steps apart (the keys of the stored tables, the audit copy, the right panel and the Blueprint writer need them apart;
 an audit step stands after every own step, `audit_before_own` finds one that does not (D-1294)). The old two-list keys are refused with a plain line that names the new form (`OLD_AUDIT_LIST`, `OLD_AUDIT_REASON`,
@@ -45,7 +45,7 @@ AUDIT_ID = re.compile(r"^audit_[0-9a-f]{8}_\d+$")
 OLD_AUDIT_LIST = "audit_steps"
 OLD_AUDIT_REASON = "audit_comment"
 TWO_LIST_REMOVED = (f"{OLD_AUDIT_LIST} and {OLD_AUDIT_REASON} are not used any more (D-1280): an audit step is a plain step in the steps of its tier, with "
-                    "id: audit_<8 hex>_<k> and its reason in comment; the app writes it, and the audit recipe of an export has this form. "
+                    "id: audit_<8 hex>_<k> and its reason in comment; the app writes it, and the audit steps of a session have this form. "
                     f"To fix a recipe that still has the old keys: move each step of {OLD_AUDIT_LIST} to the end of steps, write its {OLD_AUDIT_REASON} as comment and keep its id.")
 
 

@@ -220,8 +220,8 @@ class WrangleStudio:
                     # anywhere, give it a name specific enough not to repeat this.
                     "📤 Recipe File Exchange",
                     ui.tags.small(
-                        "The recipe YAML only — not a reproducibility bundle. To import/export "
-                        "a reproducibility bundle (data + recipe + hashes), use the Export panel "
+                        "The recipe YAML only — not an export bundle. To import/export "
+                        "a whole session with its results, use the Export panel "
                         "in HOME instead.",
                         class_="text-muted d-block mb-1",
                     ),

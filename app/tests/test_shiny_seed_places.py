@@ -7,8 +7,8 @@ CALL them and put nothing between (a flag, a replaced number, a dropped argument
   1. a seed written in the recipe (123) holds in HOME (two sessions show the same picture), in the comparison
      original pane of Compare, in the export and its record
   2. a recipe that writes no seed: 0 in every place, so two sessions show the SAME arrangement, the reference
-     pane shows the same as the audited plot, and the export records seed 0 as `default` and writes it into the
-     reproducibility recipe
+     pane shows the same as the audited plot, and the export records seed 0 as `default` in `effective_run.yaml` (no recipe is
+     written with it, D-1311)
   3. Reshuffle belongs to Audit mode (D-0341): in Audit mode the pin reaches HOME and the export, and the export lists it as a
      step (audit_steps.yaml, report); in Exploration, and in a setup with the audit off (`pipeline-exploration-simple`), the
      button is not shown and the plot is the recipe's plot
