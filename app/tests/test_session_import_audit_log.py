@@ -139,3 +139,32 @@ def test_a_zip_with_no_log_copy_imports_without_a_made_up_log(tmp_path, monkeypa
     importing.import_session_zip(stripped, limits=BIG)
     assert not _log_of(importing, sid).path.exists()
     assert_refused(empty_app(tmp_path, "imp_bundle_none"), rewrite(bundle, {_log_member(bundle, sid): None}))
+
+
+def test_replacing_a_session_with_a_zip_that_holds_no_log_does_not_keep_the_old_log(tmp_path, monkeypatch):
+    """D-1318: the old session's log must not continue under the new content (removed on success, restored when the import fails). MUTATION L4 (the old log is left) fails here."""
+    from app.tests.test_session_part_writer import make_session, step
+    from app.tests.test_session_import_one_reader import Wide
+    world = Wide(tmp_path / "exporting")
+    first = [step("T1:T")]
+    manager, sid = make_session(world, first)
+    zip_one = manager.export_session_zip(sid)
+    manager.write_t3_ghost(sid, first + [step("T3:p", reason="drop s2", value="B")], {})
+    zip_two = manager.export_session_zip(sid)      # no log was ever written for this session: no log copy in either zip
+    assert not any(n.endswith(".audit_log.jsonl") for n in names_of(zip_two))
+    importing = empty_app(tmp_path, "replacing")
+    importing.import_session_zip(zip_one, limits=BIG)
+    old = _log_of(importing, sid)
+    old.open_if_new(sid, "tiny", "r" * 64, "b" * 64, "test")      # the stored session has a log of its own
+    old_bytes = old.path.read_bytes()
+    from app.modules import session_import as si
+    def boom(*a, **k):
+        raise OSError("disk full")
+    # a failing import puts the old log back
+    monkeypatch.setattr(si, "_note_import", boom)
+    with pytest.raises(OSError):
+        importing.import_session_zip(zip_two, limits=BIG, on_exists="replace")
+    assert old.path.read_bytes() == old_bytes
+    monkeypatch.undo()
+    assert importing.import_session_zip(zip_two, limits=BIG, on_exists="replace") == sid
+    assert not old.path.exists(), "the replaced session's log does not continue under the new content"

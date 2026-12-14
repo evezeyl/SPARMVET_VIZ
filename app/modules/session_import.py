@@ -416,6 +416,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
     made: list[Path] = []
     backup: Path | None = None
     old_audit: bytes | None = None
+    old_audit_path: Path | None = None
     try:
         staged = work / session_id
         for info in infos:
@@ -456,11 +457,14 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_bytes(id_log_bytes)
             made.append(log)
+        audit_target = audit_log_path(app_folder(manager.location_4, "audit_logs"), stored_key)
+        if audit_target.exists():      # the stored session this import replaces: its log is set aside (restored if the import fails)
+            old_audit, old_audit_path = audit_target.read_bytes(), audit_target
+            if audit_bytes is None:      # the zip holds no log: the old session's log must not continue under the new content (D-1318)
+                audit_target.unlink()
         if audit_bytes is not None:      # ES-4, D-1318: the carried log is restored under the stored key and goes on with ONE record "imported"
-            alog = AuditLog(audit_log_path(app_folder(manager.location_4, "audit_logs"), stored_key))
+            alog = AuditLog(audit_target)
             alog.path.parent.mkdir(parents=True, exist_ok=True)
-            if alog.path.exists():
-                old_audit = alog.path.read_bytes()
             alog.path.write_bytes(audit_bytes)
             made.append(alog.path)
             carried = alog.read()
@@ -480,9 +484,9 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
                 shutil.rmtree(path, ignore_errors=True)
             else:
                 path.unlink(missing_ok=True)
-        if old_audit is not None:      # a replaced session keeps its own audit log when the import fails
-            (log_path := audit_log_path(app_folder(manager.location_4, "audit_logs"), session_id)).parent.mkdir(parents=True, exist_ok=True)
-            log_path.write_bytes(old_audit)
+        if old_audit is not None and old_audit_path is not None:      # a replaced session keeps its own audit log when the import fails
+            old_audit_path.parent.mkdir(parents=True, exist_ok=True)
+            old_audit_path.write_bytes(old_audit)
         if backup is not None and backup.exists():
             backup.rename(target)
         raise
