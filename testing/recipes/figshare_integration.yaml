@@ -42,7 +42,7 @@ data_schemas:
 
   fg_genotypes:
     ui_label: "fg genotypes"
-    description: "One row per resistance gene line reported for a sample, with the gene type, identifier, gene family and resistance class; the same gene can appear on more than one row of a sample."
+    description: "One row per resistance gene line reported for a sample, with the gene type, identifier, gene family and resistance class; the same gene can appear on more than one row of a sample. Reading removes spaces and tabs at the start and the end of a text (strip: true), so a family written with a hidden leading tab is one value with the same family written without it."
     source:
       type: local_tsv
     null_values: []
