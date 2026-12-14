@@ -251,7 +251,7 @@ The bundle's `effective_run.yaml` carries a block `session` (session id, audit i
 
 ### 10.4 A bundle as a session (D-1053, built 2026-12-06)
 
-An imported reproducibility bundle becomes its OWN session of the template it was made from. The bundle's recipe becomes the session's flat copy and its data files the session's own copies (source `bundle`, event `bundle_imported`). Nothing is written into the templates folder. A bundle of another app, polars or plotnine version is refused as a zip is. A bundle with no recipe or data is refused with a plain line. The event `bundle_imported` holds the result of the four import checks in its field `legs` (D-0435 point 1; built 2026-12-13; field names PROVISIONAL): `legs: {data, engine, recipe, t3_steps}`, each `{status: match | mismatch | not_checked, recorded, actual, detail}`, the same values the toast and the report show. A mismatch is recorded and blocks nothing (D-1272). The register format number is unchanged: an event of an older register has no `legs` and reads as before. Only written when a session is made and the bundle names the session it came from. The same bundle imported twice finds the session that already holds it and makes none. The import is all or nothing, and the `imports` folder and the `imports_dir` reading of the orchestrator are removed: the bundle's data are the session's own copies (BUNDLE-IMPORT-GAPS, built 2026-12-12); data left in an `imports/` folder by earlier imports is not read.
+An export bundle holds the session part (`session/<session id>/`), so importing it is importing a session: `app/modules/session_import.py` (`import_zip`) is the one reader for the session zip of Session Management and the bundle of the Export panel (ES-3, D-1317); both controls hand it the file. The imported session is written into `SPARMVET-VIZ_APP/sessions/` all or nothing, with the event `imported`; for a bundle the event also holds `from_export` (the bundle folder name) and `export_run` (`effective_run_sha256`, `recipe_sha256`, `data_batch_hash`, `audit_steps_sha256` of the run record; field names PROVISIONAL). Nothing is written into the templates folder. The bundle checks (row 9: the session part is the one the results were made from; the output fingerprints of `effective_run.yaml`) refuse the import, they do not only inform. The import event holds no `legs` field and no event `bundle_imported` is written (`EVENT_BUNDLE_IMPORTED` stays defined in `session_register.py`). The same recipe, data and audit steps already stored are refused as a duplicate (D-1325). The `imports` folder and the `imports_dir` reading of the orchestrator are removed: the bundle's data are the session's own copies (BUNDLE-IMPORT-GAPS, built 2026-12-12); data left in an `imports/` folder by earlier imports is not read.
 
 ## 11. Deletion, retention, growth, the index
 
@@ -264,7 +264,7 @@ An imported reproducibility bundle becomes its OWN session of the template it wa
 ## 12. The id log and the audit log per session
 
 - **Id log** (D-0748, D-0582 to D-0585 for its content; built in S9). One file per session, `logs/id_logs/<session id>.id_log.yaml`. One entry per state of recipe and data (a new data file or metadata version is a new entry); the same state again adds nothing. The click "I have read this" is an entry of the same file and holds for that session only. The export reads the log of the session the view is on and adds the entry of the export. Older per-recipe logs are not read or deleted. Deleting a session deletes its id log (D-0982); the zip carries a copy (D-0983).
-- **Audit log** (D-0679 to D-0689, D-0748, D-0894). One history file per session, `logs/audit_logs/<session id>.audit_log.jsonl`, a record for each event of a closed list, with a chain of hashes. Who is the initials typed once per session, not checked (D-0677). A log that cannot be written never stops a step. A size warning never cuts or blocks.
+- **Audit log** (D-0679 to D-0689, D-0748, D-0894). One history file per session, `logs/audit_logs/<session id>.audit_log.jsonl`, a record for each event of a closed list, with a chain of hashes. Who is the initials typed once per session, not checked (D-0677). A log that cannot be written never stops a step. A size warning never cuts or blocks. **Carried and continued at import (ES-4, D-1318, built):** the session part of an export and the session zip hold a full copy of the log (`<session id>.audit_log.jsonl`); the import (`session_import.py`, row 13) checks its hash chain before any write (a broken chain refuses the whole import with one plain line), restores it in the app folder under the stored key and adds ONE record of the new kind `imported` (`from_session_id`, `from_export`, `export_run`, `carried_records`, `carried_last_hash`; PROVISIONAL names) whose chain links to the carried log. A zip with no log copy (an older session zip) is imported with no log made up. Deleting the session deletes the restored log.
 - Both logs are in the app folder, not inside the session folder; the older text that placed the id log inside the session folder is replaced by D-0748 and D-0894.
 
 ## 13. Versions
@@ -289,7 +289,7 @@ BLUEPRINT uses the same verbs as HOME: new, rename, restore, export, import, del
 | The session panel and the list | `session_handlers.py`, `session_list_handlers.py`, `session_choice.py` |
 | Example and pipeline data | `example_data_use.py`, `pipeline_data.py`, `pipeline_data_handlers.py` |
 | The id log, the audit log | `id_log.py`, `id_check_run.py`; `audit_log.py`, `audit_log_use.py` |
-| Bundle as a session | `bundle_importer.py`, `export_handlers.py` |
+| Bundle as a session | `session_import.py` (one reader for the session zip and the export bundle), `export_handlers.py` |
 
 A reader never builds a session folder path itself: it asks `SessionManager.folder_of`, and the file a view runs comes from `DataOrchestrator.recipe_file` (`test_recipe_file_authority.py`). Every reader of the data asks `locate_dataset_file`. These module names are as the sources state them; their code was not read in this consolidation.
 
@@ -355,7 +355,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
 - Refused, nothing applied (rules line 584): `scan_t3_ghosts`, `session_metadata_change`
 - Session list view (rules line 590): `saved_at`
 - Export session (rules line 599): `SPARMVET-VIZ_APP/sessions/{session_id}/`
-- Nothing is written into the templates folder (rules line 601): `app/tests/test_bundle_importer.py`, `test_bundle_import_failures.py`, `test_bundle_import_session_browser.py`, `test_bundle_reimport.py`
+- Nothing is written into the templates folder (rules line 601): `app/tests/test_session_import_one_reader.py`, `test_bundle_import_session_browser.py`
 - Delete session (rules line 602): `app/tests/test_delete_open_session_steps.py`, `session_handlers.view_after_delete`
 - T3 ghost format stores audit_pipeline: [nodes] (written by audit_sessi (rules line 733): `__legacy__`, `audit_pipeline: [nodes]`, `audit_session_save.save_audit_session`
 

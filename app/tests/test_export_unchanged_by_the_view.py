@@ -50,8 +50,8 @@ def _content(bundle: zipfile.ZipFile) -> dict:
     out = {}
     for full in bundle.namelist():
         name = full.split("/", 1)[-1]   # the first folder is named with the time of the export
-        if name.startswith("audit_recipe/"):
-            continue                    # only an export made in Audit mode holds it (D-0622): compared on its own below
+        if name.startswith("session/"):
+            continue                    # the session part has its own tests (test_session_part_writer.py); its folder is named with the time of its making
         data = bundle.read(full)
         if name.endswith(".png"):
             out[name] = Image.open(io.BytesIO(data)).convert("RGB").tobytes()
@@ -72,7 +72,7 @@ def test_the_content_does_not_depend_on_the_view(tmp_path, monkeypatch):
     for other in contents[1:]:
         assert other == contents[0], "the export differs with the view on screen"
     holds = [any(n.startswith("audit_recipe/") or "/audit_recipe/" in n for n in b.namelist()) for b in bundles]
-    assert holds == [False, True, True], "the audit recipe is in the exports made in Audit mode and in no other"
+    assert holds == [False, False, False], "no export writes an audit recipe any more (D-1311)"
 
 
 def test_the_readme_records_the_mode_and_the_data_choice(tmp_path, monkeypatch):
@@ -89,6 +89,6 @@ def test_the_readme_differs_only_in_the_timestamp_and_the_screen_view_line(tmp_p
         bundle = _export(tmp_path, monkeypatch, text)   # the same folder: the keys hold the path of the data file
         readme = bundle.read(next(n for n in bundle.namelist() if n.endswith("/README.txt"))).decode().splitlines()
         # the one sentence about the table files names the mode (the Audit mode writes audited table files where a step changes a table: here none does)
-        lines.append([l for l in readme if not l.startswith(("Timestamp", "Screen view")) and "table files" not in l and "audited table" not in l and "Exploration mode" not in l
+        lines.append([l for l in readme if not l.startswith(("Timestamp", "Screen view", "Session part")) and "table files" not in l and "audited table" not in l and "Exploration mode" not in l
                       and "no audit step changes a table" not in l and "audit_recipe" not in l and "audit recipe" not in l])
     assert lines[0] == lines[1]

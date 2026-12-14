@@ -922,6 +922,18 @@ def define_server(input, output, session, *,
         disc_y = {y_col} if y_col and "scale_y_discrete" in layer_names else set()
         return disc_x, disc_y
 
+    def _save_pins_of_session() -> None:
+        """D-1337 (Eve's answer to question 224): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
+        is not refused by the steps check (ES-2, C4). Repeated clicks do not pile up saved versions: the save replaces the newest save when that one was a Reshuffle's too
+        (`write_t3_ghost(from_reshuffle=True)`), so the last arrangement and its seed stay saved. Only where a session exists and saving is on (ghost_save; off in qa: then no save exists and the export builds its session part
+        at export instead). A failed save is told, never silent (D-0050)."""
+        state = home_state.get()
+        if not state.get("session_id"):
+            return
+        warning = _save_session_after_step(state, from_reshuffle=True)
+        if warning:
+            _notify(warning, type="warning", duration=12)
+
     def _make_group_plot_handler(p_id: str):
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
         this_subtab = f"subtab_{p_id}"
@@ -1164,6 +1176,7 @@ def define_server(input, output, session, *,
             plot_overrides["random_state"] = new_seed
             overrides[_this_subtab] = plot_overrides
             home_state.set({**hs, "t3_plot_overrides": overrides})
+            _save_pins_of_session()
 
         @output(id=f"plot_seed_{_bid(p_id)}")
         @render.ui
@@ -1208,6 +1221,7 @@ def define_server(input, output, session, *,
             else:
                 overrides.pop(_this_subtab, None)
             home_state.set({**hs, "t3_plot_overrides": overrides})
+            _save_pins_of_session()
 
         @output(id=f"plot_badge_{_bid(p_id)}")
         @render.ui
@@ -3390,13 +3404,11 @@ def define_server(input, output, session, *,
         home_state=home_state,
         safe_input=safe_input,
         notification_log=notification_log,
-        areas_epoch=result_areas_epoch,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
         audited_plot_table=_audited_t3_lf,
         in_audit=_in_audit,
         audit_run=_audit_run_for_export,
-        session_list_version=_session_list_version,
         session_manager=session_manager,
     )
 
@@ -3466,12 +3478,12 @@ def define_server(input, output, session, *,
         trial_alive=lambda: trial_state.get() is not None,
     )
 
-    def _save_session_after_step(state: dict):
+    def _save_session_after_step(state: dict, from_reshuffle: bool = False):
         """Write the session file (`audit_session_save.save_audit_session`); a plain warning when it could not be written, None when it was
         or when ghost save is off. Called by "Add to audit pipeline" after the step is in the state."""
         if session_manager is None or not bootloader.get_automation_setting("ghost_save", "enabled"):
             return None
-        return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])
+        return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [], from_reshuffle=from_reshuffle)
 
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the marks, the reason, the Add, the discard and the ends of a trial are here) ──
     define_trial_server(

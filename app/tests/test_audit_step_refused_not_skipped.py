@@ -1,7 +1,7 @@
 """A step the app cannot apply is refused with a plain message, never skipped in silence (PLOT-TABLE-ORDER-1, review round 3).
 
 # @deps
-# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, app/modules/bundle_importer.py
+# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py
 # @end_deps
 
 Eve's rule. A step is refused when its type is not one of the known ones (`filter_row`, `exclusion_row`, `drop_column`; the seed pin `random_seed` is known to the report and the bundle record),
@@ -24,7 +24,6 @@ import polars as pl
 import pytest
 import yaml
 
-from app.modules.bundle_importer import BundleImportError, import_bundle
 from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
@@ -135,37 +134,3 @@ def test_an_imported_session_zip_refuses_it_and_extracts_nothing(tmp_path, name)
     with pytest.raises(LegacySessionError, match="audit step 1"):
         target.import_session_zip(source.export_session_zip(key))
     assert not list(target.root.glob("*"))
-
-
-# -- an imported bundle ------------------------------------------------------------------------------------------------
-
-def _bundle(steps: list) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
-        zf.writestr("b/audit_steps.yaml", yaml.safe_dump({"steps_by_place": steps}))
-    return buf.getvalue()
-
-
-BUNDLE_BAD = {
-    "an unknown type": {"action": "mystery_step", "reason": "r"},
-    "a name like the removed one": {"action": REMOVED + "2", "reason": "r"},
-    "a filter without a column": {"action": "filter_row", "op": "ge", "value": 2, "reason": "r"},
-    "a drop without a column": {"action": "drop_column", "reason": "r"},
-    "a removed colour step": {"action": "aesthetic_override", "reason": ""},
-}
-
-
-@pytest.mark.parametrize("name", sorted(BUNDLE_BAD))
-def test_an_imported_bundle_refuses_a_step_the_app_cannot_apply(name):
-    good = {"action": "filter_row", "column": "x", "op": "ge", "value": 2, "reason": "r"}
-    with pytest.raises(BundleImportError, match=r"audit step 2 \(") as caught:
-        import_bundle(_bundle([good, BUNDLE_BAD[name]]), bootloader=None)
-    assert "new session" in str(caught.value)
-
-
-def test_a_bundle_record_may_hold_the_seed_pin():
-    record = [{"action": "filter_row", "column": "x", "op": "ge", "value": 2, "reason": "r"},
-              {"action": "random_seed", "seed": 5, "layers": [0], "reason": "pinned"}]
-    with pytest.raises(BundleImportError, match="no reproducibility recipe"):   # it goes on to its own checks
-        import_bundle(_bundle(record), bootloader=None)

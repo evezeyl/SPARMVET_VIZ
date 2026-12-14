@@ -31,6 +31,7 @@ The expected rows are computed in the test with polars from the same recipe and 
 MUTATION (seen failing, then restored): the stage 4 count assertion fails when `PlaceAudit` hands back the original table (HOME never reads the audited table: the rows do not drop).
 """
 import io
+import json
 import zipfile
 from pathlib import Path
 
@@ -246,8 +247,11 @@ def stage_export(page: Page, expected: dict) -> None:
     assert "written at 1 of 1 place" in readme and "PARTIAL" not in readme, "README says, for each decision, at how many places it is written (D-0782 point 5)"
     report = z.read(next(n for n in names if n.endswith("report.qmd"))).decode()
     assert "written at 1 of 1 place" in report
-    recipes = [n for n in names if "/audit_recipe/" in n and n.endswith("_audit.yaml")]
-    assert len(recipes) == 1, f"the audit recipe is in the bundle: {recipes}"
+    # D-1292, D-1315: the export writes no audit recipe; the steps the walk added are in the session part, the save of the session itself
+    assert not [n for n in names if "audit_recipe/" in n], "the bundle holds no audit recipe"
+    saves = [json.loads(z.read(n)) for n in names if "/session/" in n and "/audits/" in n and n.rsplit("/", 1)[-1].startswith("audit_") and n.endswith(".json")]
+    saved_reasons = {st.get("reason") for save in saves for st in save.get("audit_pipeline", [])}
+    assert {REASON, REASON_NEW, REASON_DROP} <= saved_reasons, f"the session part holds the steps of the walk with their reasons: {saved_reasons}"
 
 
 def stage_clean_up(page: Page, expected: dict) -> None:

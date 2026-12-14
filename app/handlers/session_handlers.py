@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/session_import.py (imported_line: the one line after an import; the ONE reader runs inside SessionManager.import_session_zip), app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -422,15 +422,16 @@ def define_session_server(input, output, session, *,
         if data_refresh_trigger is not None:
             # the sessions list of the open template (`session_list_handlers`) looks again when this moves
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
+        # ES-3 (D-0950): the import never opens the session; the line says where to find it (PROVISIONAL words)
+        from app.modules.session_import import imported_line
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
-        _notify(f"✅ Session imported: {restored_key}" + (f" ({what})" if what else ""), type="message", duration=6)
+        _notify(f"✅ {imported_line(session_manager, restored_key)}" + (f" ({what})" if what else ""), type="message", duration=10)
 
-    @reactive.Effect
-    @reactive.event(input.session_import_upload)
-    def _handle_session_import():
+    def _start_import(file_info) -> None:
+        """ONE import (D-1317): the same reader takes the file of either import button, a bundle zip or a session zip."""
         if session_manager is None:
+            _notify("Sessions are not available in this app, so nothing was imported.", type="warning", duration=8)
             return
-        file_info = input.session_import_upload()
         if not file_info:
             return
         _waiting_import.clear()
@@ -440,6 +441,16 @@ def define_session_server(input, output, session, *,
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
         _finish_import(None, zip_bytes)
+
+    @reactive.Effect
+    @reactive.event(input.session_import_upload)
+    def _handle_session_import():
+        _start_import(input.session_import_upload())
+
+    @reactive.Effect
+    @reactive.event(input.import_bundle_upload)
+    def _handle_bundle_import():
+        _start_import(input.import_bundle_upload())
 
     def _answer_import(on_exists: str | None) -> None:
         zip_bytes = _waiting_import.pop("zip", None)

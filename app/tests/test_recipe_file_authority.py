@@ -30,7 +30,6 @@ FOLDER_ALLOWED = {
     "modules/orchestrator.py": "defines recipe_file and recipe_disk_file",
     "src/bootloader.py": "finds the recipes on disk at start (the gate of the recipes on disk)",
     "src/server.py": "hands the folder to the orchestrator it makes",
-    "modules/bundle_importer.py": "writes the recipe of an imported bundle on disk",
 }
 # `get_location("data_analysis_recipes")` is the same folder: allowed where the folder (not a recipe file of a view) is the point
 LOCATION_ALLOWED = {
@@ -164,6 +163,7 @@ def test_every_reader_of_a_view_reads_the_sessions_copy(tmp_path):
 # W4a (D-1034): files that may build the folder of a session from the sessions folder (`<sessions>/<session id>`), with the reason
 SESSION_FOLDER_ALLOWED = {
     "modules/session_manager.py": "defines folder_of (and session_dir, the folder made for a new register or a zip)",
+    "modules/session_import.py": "the writer of an import: it stores a zip under the key the zip names, which folder_of refuses when the key is not a session id (a zip of an older kind)",
 }
 
 

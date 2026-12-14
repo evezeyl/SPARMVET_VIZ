@@ -496,7 +496,7 @@ def check_cgmlst(w: Walk) -> None:
     w.info("cgMLST: the message a colleague reads", " / ".join(sentences)[:600])
 
 
-def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False, report_format: str = "html") -> Optional[zipfile.ZipFile]:
+def check_export(w: Walk, audit: bool = False, report_format: str = "html") -> Optional[zipfile.ZipFile]:
     """Download the bundle of the demo recipe and look inside. `audit`: an audit step exists in the session, so the bundle must hold it with its reason."""
     page = w.page
     tag = ("with an audit step" if audit else "no audit step") + ("" if report_format == "html" else f", report {report_format.upper()}")
@@ -508,9 +508,6 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
             page.locator("#nav_accordion").get_by_text("Export").first.click()
             w.idle()
         page.locator("#export_user_name").fill("sandbox")
-        if with_reproducibility:
-            page.locator("#export_include_reproducibility").check(force=True)
-            w.idle()
         page.locator(f"input[name='export_report_format'][value='{report_format}']").check(force=True)
         w.idle()
         w.page.wait_for_function("() => { const b = document.querySelector('#export_bundle_download'); return b && !b.classList.contains('disabled') && !b.disabled; }", timeout=60_000)
@@ -550,14 +547,15 @@ def check_export(w: Walk, with_reproducibility: bool = True, audit: bool = False
                 body = archive.read(n).decode("utf-8", errors="replace")
                 for bad in ("/home/evezeyl", "SPARMVET_VIZ/.claude"):
                     assert bad not in body, f"{n} contains '{bad}'"
-    if with_reproducibility and archive is not None:
-        with w.check(f"EXPORT ({tag}): the reproducibility part is there (recipe and data copies)"):
+    if archive is not None:
+        with w.check(f"EXPORT ({tag}): the session part is there (the register, the copy of the recipe, the data copies) and no old reproducibility folder"):
             names = archive.namelist()
-            assert any("reproducibility" in n for n in names), "no data_analysis_recipes_reproducibility / data_reproducibility folder"
+            assert any("/session/" in n and n.endswith("/session.json") for n in names), "no session/<id>/session.json"
+            assert not any("reproducibility" in n or "/audit_recipe/" in n for n in names), "an old reproducibility or audit_recipe folder is in the bundle"
     if audit and archive is not None:
-        with w.check("EXPORT (with an audit step): audit recipe, audit steps with the reason, audit log"):
+        with w.check("EXPORT (with an audit step): the saves of the session, audit steps with the reason, audit log"):
             names = archive.namelist()
-            assert any("audit_recipe/" in n and n.endswith(".yaml") for n in names), "no audit_recipe/*.yaml"
+            assert any("/session/" in n and "/audits/" in n and n.endswith(".json") for n in names), "no save of the audit steps in the session part"
             steps = [n for n in names if n.endswith("audit_steps.yaml")]
             assert steps and REASON in archive.read(steps[0]).decode("utf-8", errors="replace"), "audit_steps.yaml missing or without the reason typed in the walk"
             assert any(n.endswith("audit_log.jsonl") for n in names), "no audit_log.jsonl"
@@ -655,9 +653,9 @@ def first_part(w: Walk) -> None:
     w.fresh_page()
     check_export(w)                   # leaves the page on the demo recipe: the audit step goes on from there
     w.fresh_page()
-    check_export(w, with_reproducibility=False, report_format="pdf")
+    check_export(w, report_format="pdf")
     w.fresh_page()
-    check_export(w, with_reproducibility=False, report_format="docx")
+    check_export(w, report_format="docx")
     w.fresh_page()
     w.home(DEMO)
     w.continue_on_example_data()
@@ -675,7 +673,7 @@ def word_part(w: Walk, repeats: int = 5) -> None:
     for n in range(1, repeats + 1):
         w.fresh_page()
         started = time.time()
-        archive = check_export(w, with_reproducibility=False, report_format="docx")
+        archive = check_export(w, report_format="docx")
         w.info(f"WORD repeat {n} of {repeats}", f"{time.time() - started:.0f} s, bundle {'arrived' if archive is not None else 'DID NOT ARRIVE'}")
 
 

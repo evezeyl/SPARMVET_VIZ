@@ -165,7 +165,7 @@ Ids, hashes, sample values and times below are invented. Which tables get an `_a
             │   ├── b7e2a0d9c815.tsv             AMR_phenotype_reference
             │   └── 68d3c5f1e9a4.tsv             metadata (metadata_schema, QA_year_types, QA_aggregated_no_key)
             ├── s_20261213T094512_3fa9c2.id_log.yaml      copy of the id log (as the session zip does today, D-0983)
-            └── s_20261213T094512_3fa9c2.audit_log.jsonl  copy of the audit log, full (OPEN O3; today not carried)
+            └── s_20261213T094512_3fa9c2.audit_log.jsonl  copy of the audit log, full (built, ES-4, D-1318)
 ```
 
 What is gone from the zip: `audit_recipe/`, `data_analysis_recipes_reproducibility/`, `data_reproducibility/`. Nothing in the zip holds an audit id inside a recipe.
@@ -183,7 +183,7 @@ What is gone from the zip: `audit_recipe/`, `data_analysis_recipes_reproducibili
 │       ├── audits/a1/audit_20261213T100845662190.json
 │       └── data/  (the same 12 files)
 ├── logs/
-│   ├── audit_logs/s_20261213T094512_3fa9c2.audit_log.jsonl   ← copied into the zip's session folder (OPEN O3)
+│   ├── audit_logs/s_20261213T094512_3fa9c2.audit_log.jsonl   ← copied into the zip's session folder (built, ES-4)
 │   └── id_logs/s_20261213T094512_3fa9c2.id_log.yaml          ← copied into the zip's session folder (D-0983)
 ├── tables/  audit_tables/  audit_trial/         stored Parquet tables: rebuilt by key, never exported
 └── exports/20261213_101500_st22_check_results.zip            the server copy of the export (D-1100)
@@ -210,13 +210,13 @@ Every check runs **before anything is written**; the first refusal stops the imp
 | 6 | Every copy the register names (the recipe copy, every data file, every metadata version) is inside the folder, present, with its recorded sha256 | as today: "... its copy of <file, date> is not the file the session recorded (its content changed after the zip was made)" | built |
 | 7 | **Every save's steps match their hash**: `audit_steps_sha256` recomputed from `audit_pipeline` and `t3_plot_overrides`; a save with no hash, or an empty one, is refused the same way (D-1296, no exception for older files) | "The audit steps in <save file, date> do not match their recorded checksum: the file was changed after the app wrote it. Files of a session or an export must not be edited by hand. Nothing was written." / "... have no recorded checksum, so they cannot be checked. Nothing was written." | new (DECIDED, D-1296) |
 | 8 | Every save belongs to this session and this copy: its recipe hash equals the copy's, its main data hash equals the register's | "The audit steps in <save> were made on another recipe copy (or other data) than the one in this session. Nothing was written." | checked at Restore today (`session_register.md` 8); moved forward to import (CONFIRM) |
-| 9 | When the zip is an export (it holds `effective_run.yaml`): the session folder is the one the results were made from: recipe copy hash, data batch hash and the newest save's steps hash equal the run record | "The session in this zip is not the one its results were made from (<which: recipe, data, audit steps> differs from effective_run.yaml). Nothing was written." | new (CONFIRM C8) |
+| 9 | When the zip is an export (it holds `effective_run.yaml`): the session folder is the one the results were made from: the run record's `session.recipe_sha256` equals the hash of the session's recipe copy, its `session.main_data_hash` equals the register's main data hash, and its `audit_steps_sha256` equals the steps hash of the newest save (D-1324 names no fields; these are the fields as built) | "The session in this zip is not the one its results were made from (<which: recipe, data, audit steps> differs from effective_run.yaml). Nothing was written." | new (CONFIRM C8) |
 | 10 | The recipe copy is an original: it holds no audit id, no `info.audit_of`, no old two-list key (D-1290, D-1280) | "The recipe copy of this session holds audit steps written into it. A session keeps the original recipe; its audit steps are kept apart, in audits/. Nothing was written." | new (DECIDED, D-1290) |
 | 11 | The recipe copy passes HOME's gate (structure, names, actions; the same check the bundle import calls today, `engine_load_problems` with `name_check`) | "The recipe of this session could not be loaded: <reason>. Nothing was written." (D-0207 wording for old plot names) | built in the bundle import; moved |
 | 12 | A stored session with the same recipe, the same main data AND the same audit steps exists (D-1325, which refines D-0743, D-1062) | as today: names the stored session; "use it, or delete it and import again" | built for recipe and data; the audit-steps part is new (D-1325) |
 | 12b | A stored session with the same id but other content (differing audit steps can be kept both, D-1325) | as today: replace, keep both, or cancel | built |
 
-**Then it writes (all or nothing):** unpack into a scratch folder; add the register event `imported` (from which session id; from which export name with the hashes of its run record, PROVISIONAL fields); restore the id log copy and the audit log copy into the app folder under the session's id (OPEN O3); move the folder into `sessions/`. A failure at any point removes everything it made (as the session zip import does today).
+**Then it writes (all or nothing):** unpack into a scratch folder; add the register event `imported` (from which session id; from which export name with the hashes of its run record, PROVISIONAL fields); restore the id log copy and the audit log copy into the app folder under the session's id (built, ES-4: the chain of the carried log is checked before any write, a broken chain refuses the whole import with check row 13; the restored log goes on with ONE record of the kind `imported`: `from_session_id`, `from_export`, `export_run`, `carried_records`, `carried_last_hash`, PROVISIONAL field names; a zip that holds no log copy is imported with no log made up, the next step opens a new one); move the folder into `sessions/`. A failure at any point removes everything it made (as the session zip import does today).
 
 **What the user sees:** "Imported as a session of '<template label>' (<session label>). Find it in Session Management and press Restore." (PROVISIONAL). The import never opens the session (D-0950).
 

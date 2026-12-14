@@ -25,7 +25,7 @@ from app.tests.test_shiny_smoke import _choose_recipe, _open_app, _wait_shiny
 A = "1_test_data_ST22_dummy"
 B = "3_test_no_joins"   # one plot; it was `2_test_data_ST22_dummy` (3 plots) until that recipe was dropped on 2026-11-29. RE-POINTED, NOT RUN in the builder session (a browser run was in progress).
 BTN = "#export_bundle_download"
-DEFAULTS = {"label": "", "box": False, "preset": "web", "plot_format": "svg", "report_format": "html",
+DEFAULTS = {"label": "", "preset": "web", "plot_format": "svg", "report_format": "html",
             "width": "8", "height": "5"}
 
 
@@ -38,7 +38,6 @@ def _open_export_panel(page: Page) -> None:
 def _fields(page: Page) -> dict:
     return {
         "label": page.locator("#export_user_name").input_value(),
-        "box": page.locator("#export_include_reproducibility").is_checked(),
         "preset": page.locator("input[name=export_preset]:checked").get_attribute("value"),
         "plot_format": page.locator("input[name=export_plot_format]:checked").get_attribute("value"),
         "report_format": page.locator("input[name=export_report_format]:checked").get_attribute("value"),
@@ -47,9 +46,8 @@ def _fields(page: Page) -> dict:
     }
 
 
-def _set(page: Page, *, label="", box=False, preset="web", plot_format="svg", report_format="html", width="8", height="5"):
+def _set(page: Page, *, label="", preset="web", plot_format="svg", report_format="html", width="8", height="5"):
     page.locator("#export_user_name").fill(label)
-    (page.locator("#export_include_reproducibility").check if box else page.locator("#export_include_reproducibility").uncheck)(force=True)
     page.locator(f"input[name=export_preset][value={preset}]").check(force=True)
     page.locator(f"input[name=export_plot_format][value={plot_format}]").check(force=True)
     page.locator(f"input[name=export_report_format][value={report_format}]").check(force=True)
@@ -66,7 +64,7 @@ def _expect_fields(page: Page, expected: dict, why: str) -> None:
             """(e) => {
                 const v = (s) => document.querySelector(s);
                 const c = (n) => { const r = document.querySelector(`input[name=${n}]:checked`); return r && r.value; };
-                return v('#export_user_name').value === e.label && v('#export_include_reproducibility').checked === e.box
+                return v('#export_user_name').value === e.label
                     && c('export_preset') === e.preset && c('export_plot_format') === e.plot_format
                     && c('export_report_format') === e.report_format && v('#export_plot_width').value === e.width
                     && v('#export_plot_height').value === e.height;
@@ -115,7 +113,7 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
     page = on_a
     # a first visit shows the defaults (SVG and HTML, D-0294)
     _expect_fields(page, DEFAULTS, "first visit of A")
-    chosen_a = {"label": "labelA", "box": True, "preset": "publication", "plot_format": "png", "report_format": "docx",
+    chosen_a = {"label": "labelA", "preset": "publication", "plot_format": "png", "report_format": "docx",
                 "width": "9", "height": "6"}
     _set(page, **chosen_a)
     _expect_fields(page, chosen_a, "A as set")
@@ -123,7 +121,7 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
     # recipe B: its own session, its own (default) fields, an empty label
     _choose_recipe(page, B)
     _expect_fields(page, DEFAULTS, "B must start from the defaults: nothing of A leaks into B, and the label is empty")
-    chosen_b = {"label": "labelB", "box": False, "preset": "web", "plot_format": "pdf", "report_format": "html",
+    chosen_b = {"label": "labelB", "preset": "web", "plot_format": "pdf", "report_format": "html",
                 "width": "11", "height": "5"}
     _set(page, **chosen_b)
 
@@ -162,21 +160,21 @@ def test_the_fields_follow_the_session_and_the_label_is_never_remembered(on_a):
     assert set(pictures) == _plot_ids_of(A), "the bundle holds ALL plots of the recipe"
     readme = _readme(z)
     assert "publication (DPI=600, 9.0×6.0 in)" in readme and "Plot format      : png" in readme
-    assert "Reproducibility  : included" in readme
-    assert any("data_analysis_recipes_reproducibility/" in n for n in names), "the mode tick of A is in the bundle"
+    assert "Session part     : session/" in readme
+    assert any("/session/" in n and n.endswith("session.json") for n in names), "every bundle holds the session part"
     assert any(n.endswith("report.docx") or n.endswith("report_RENDER_FAILED.txt") and "report.docx" in z.read(n).decode()
                for n in names), "the report format of A (docx) is in the bundle"
 
 
-def test_the_mode_tick_does_not_change_which_plots_are_exported(on_a):
+def test_two_exports_in_a_row_hold_every_plot(on_a):
     page = on_a
     _choose_recipe(page, B)
     _open_export_panel(page)
-    _set(page, label="plain", box=False)
+    _set(page, label="plain")
     plain = _pictures(_download(page))
-    _set(page, label="ticked", box=True)
+    _set(page, label="second")
     ticked = _pictures(_download(page))
-    _set(page, box=False)
+    _set(page)
     assert set(plain) == set(ticked) == _plot_ids_of(B), (plain, ticked)
 
 
@@ -199,7 +197,7 @@ def test_a_value_set_by_the_server_greys_the_button_until_the_server_holds_it(on
     page = on_a
     _choose_recipe(page, A)
     _open_export_panel(page)
-    _set(page, label="", box=False, plot_format="png")
+    _set(page, label="", plot_format="png")
     downloads = []
     page.on("download", lambda d: downloads.append(d))
     page.evaluate(_HOOK)

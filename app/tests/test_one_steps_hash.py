@@ -112,18 +112,26 @@ def test_no_second_definition_of_the_steps_hash_exists():
 
 
 def test_save_export_and_restore_call_the_one_function():
-    """Save and export call `audit_steps_hash`; Restore (and the import of a session zip) reach it through `steps_hash_refusal` (D-1296), which lives in session_manager and calls it."""
-    def _calls(rel, called):
-        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    """Save, the export record and the session part compute the hash with `audit_steps_hash`; Restore and the ONE import reader (`session_import.import_zip`, ES-3) compare it through
+    `steps_hash_refusal` (D-1296), which lives in session_manager and calls `audit_steps_hash`; the import reader also computes it for its fingerprint."""
+    def _tree(rel):
+        return ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+
+    def _calls(rel, called, in_function=None):
+        tree = _tree(rel)
+        if in_function:
+            tree = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == in_function)
         return any(isinstance(n, ast.Call) and getattr(n.func, "id", "") in called for n in ast.walk(tree))
     names = {
         "app/modules/session_manager.py": _calls("app/modules/session_manager.py", {"audit_steps_hash"}),
         "app/handlers/export_handlers.py": _calls("app/handlers/export_handlers.py", {"audit_steps_hash"}),
+        "app/modules/session_part.py": _calls("app/modules/session_part.py", {"audit_steps_hash"}),
+        "app/modules/session_import.py (fingerprint)": _calls("app/modules/session_import.py", {"audit_steps_hash"}),
+        "app/modules/session_import.py (import_zip compares)": _calls("app/modules/session_import.py", {"steps_hash_refusal"}, "import_zip"),
         "app/handlers/session_handlers.py (Restore)": _calls("app/handlers/session_handlers.py", {"steps_hash_refusal"}),
     }
     assert all(names.values()), names
-    sm_tree = ast.parse((ROOT / "app/modules/session_manager.py").read_text(encoding="utf-8"))
-    refusal = next(n for n in ast.walk(sm_tree) if isinstance(n, ast.FunctionDef) and n.name == "steps_hash_refusal")
+    refusal = next(n for n in ast.walk(_tree("app/modules/session_manager.py")) if isinstance(n, ast.FunctionDef) and n.name == "steps_hash_refusal")
     assert any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "audit_steps_hash" for n in ast.walk(refusal))
-    imp = next(n for n in ast.walk(sm_tree) if isinstance(n, ast.FunctionDef) and n.name == "import_session_zip")
-    assert any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "steps_hash_refusal" for n in ast.walk(imp))
+    delegate = next(n for n in ast.walk(_tree("app/modules/session_manager.py")) if isinstance(n, ast.FunctionDef) and n.name == "import_session_zip")
+    assert any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "import_zip" for n in ast.walk(delegate))

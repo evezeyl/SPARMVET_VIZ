@@ -90,12 +90,14 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
 
         # a plain import through the real file input: the session is listed again, the same id, its files back
         page.set_input_files("#session_import_upload", str(zip_path))
-        _notices(page, "import", "Session imported", 1)
+        _notices(page, "import", "Imported as a session of", 1)
         _free(page, "import")
         assert (sm.root / sid / "session.json").is_file()
         assert [r["session_id"] for r in registers_of_recipe(sm.root, DEMO)] == [sid]
         back = sorted(str(p.relative_to(sm.root)).replace("\\", "/") for p in (sm.root / sid).rglob("*") if p.is_file())
-        assert back == sorted(n for n in names if not n.endswith("/")), "the imported folder is not the exported one"
+        # the copy of the id log and of the audit log beside the session files are not stored in the folder: the id log is restored into the app folder (D-0983), the audit log is ES-4
+        stored = sorted(n for n in names if not n.endswith("/") and not n.endswith((".id_log.yaml", ".audit_log.jsonl")))
+        assert back == stored, "the imported folder is not the exported one"
         assert "imported" in [e["kind"] for e in sm.read_register(sid)["events"]]
 
         # the demo recipe on a fresh page: HOME lists the imported session and opens none by itself (D-1058); the page fixture clicks "Continue this session" (`auto_continue`), which is the

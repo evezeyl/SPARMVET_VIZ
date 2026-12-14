@@ -11,14 +11,14 @@ itself is judged at the start by `release/launch.py`.
 
 The length of each stored file name is ALSO judged in bytes (`utils.portable_names.name_length_problem`: 255 UTF-8 bytes on Linux, 255 UTF-16 units on Windows and macOS, D-1286); the path budget above counts characters (UTF-16 units: an NFC Latin letter is one), as Windows does.
 
-Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
+Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
 """
 from __future__ import annotations
 
 # @deps
 # provides: function:name_problem, function:longest_paths
-# consumed_by: app/src/bootloader.py, app/modules/bundle_importer.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
+# consumed_by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
 # consumes: libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps

@@ -1,0 +1,9 @@
+Replaced 2026-12-14 (ES-3 review): `app/modules/bundle_importer.py` and the bundle import legs were removed; every import (the session zip and the export bundle) is read by `app/modules/session_import.py` (`import_zip`, one reader, ES-3, D-1317). Live file: `.claude/design/session_register.md`.
+
+Old wording:
+
+| Bundle as a session | `bundle_importer.py`, `export_handlers.py` |
+
+`app/tests/test_bundle_importer.py`, `test_bundle_import_failures.py`, `test_bundle_import_session_browser.py`, `test_bundle_reimport.py`
+
+An imported reproducibility bundle becomes its OWN session of the template it was made from. The bundle's recipe becomes the session's flat copy and its data files the session's own copies (source `bundle`, event `bundle_imported`). Nothing is written into the templates folder. A bundle of another app, polars or plotnine version is refused as a zip is. A bundle with no recipe or data is refused with a plain line. The event `bundle_imported` holds the result of the four import checks in its field `legs` (D-0435 point 1; built 2026-12-13; field names PROVISIONAL): `legs: {data, engine, recipe, t3_steps}`, each `{status: match | mismatch | not_checked, recorded, actual, detail}`, the same values the toast and the report show. A mismatch is recorded and blocks nothing (D-1272). The register format number is unchanged: an event of an older register has no `legs` and reads as before. Only written when a session is made and the bundle names the session it came from. The same bundle imported twice finds the session that already holds it and makes none. The import is all or nothing, and the `imports` folder and the `imports_dir` reading of the orchestrator are removed: the bundle's data are the session's own copies (BUNDLE-IMPORT-GAPS, built 2026-12-12); data left in an `imports/` folder by earlier imports is not read.

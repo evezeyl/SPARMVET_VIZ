@@ -126,12 +126,11 @@ def test_an_export_that_is_refused_is_not_in_the_log_as_made(tmp_path, monkeypat
     assert L.EVENT_EXPORT not in [r["event"] for r in live], "MUTATION E1: written before the refusal, it would be here"
 
 
-def test_the_note_of_a_place_is_in_the_steps_file_and_the_comment_of_the_audit_recipe_and_only_at_its_place(tmp_path, monkeypatch):
+def test_the_note_of_a_place_is_in_the_steps_file_and_only_at_its_place(tmp_path, monkeypatch):
     """D-0782 point 1. MUTATION N4 (`place_step_records` drops it) fails here."""
     [noted] = stamp_added([step("T1:T", reason="keep A")], "2026-12-01T09:00:00", "AB", ["T1:T"], {"T1:T": _Effect()}, "second plate, check")
     other = _written("T1:T", ["T1:T"])
     members, _ = export(tmp_path, monkeypatch, [noted, other], in_audit=True)
     steps = {s["id"]: s for s in yaml.safe_load(members["audit_steps.yaml"])["steps_by_place"]}
     assert steps[noted["id"]]["place_note"] == "second plate, check" and "place_note" not in steps[other["id"]]
-    recipe = members["audit_recipe/tiny_audit.yaml"].decode()
-    assert recipe.count("Note at this place: second plate, check") == 1
+    assert not any(n.startswith("audit_recipe/") for n in members), "D-1311: no audit recipe is written"

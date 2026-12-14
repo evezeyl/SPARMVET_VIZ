@@ -23,7 +23,7 @@ import ast
 from pathlib import Path
 
 HANDLER = Path(__file__).resolve().parents[1] / "handlers" / "export_handlers.py"
-BOX_ID = "export_include_reproducibility"
+BOX_ID = "export_preset"  # the tick "export_include_reproducibility" is gone (D-1315); another field of the same panel stands for it
 RERENDER_TRIGGERS = {"active_cfg", "home_state", "_session_key"}
 
 
@@ -85,12 +85,12 @@ def test_the_panel_that_holds_the_box_reads_what_it_is_not_allowed_to_read_is_fo
     assert _reads_outside_isolate(_function(tree, "h")) == {"home_state"}
 
 
-def test_the_export_panel_exists_and_holds_the_reproducibility_box():
+def test_the_export_panel_exists_and_holds_its_fields():
     func = _function(ast.parse(HANDLER.read_text()), "system_tools_ui")
     assert _mounts_the_box(func), "the box is no longer mounted by system_tools_ui: update this test (EXPORT-FLAKE-1)"
 
 
-def test_the_panel_that_holds_the_reproducibility_box_does_not_depend_on_the_plot_tab():
+def test_the_panel_that_holds_the_fields_does_not_depend_on_the_plot_tab():
     func = _function(ast.parse(HANDLER.read_text()), "system_tools_ui")
     assert _mounts_the_box(func)
     assert _reads_outside_isolate(func) == set()

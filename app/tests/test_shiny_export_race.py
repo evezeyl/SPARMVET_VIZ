@@ -38,7 +38,7 @@ SET_OF = {P: P_SET, Q: Q_SET}
 
 
 def _shown(values: dict) -> dict:
-    return {"label": "", "box": False, **values}
+    return {"label": "", **values}
 
 
 # Switch the recipe the way the page does (the select's own events), wait `delay` ms in the page, then press Export the way a

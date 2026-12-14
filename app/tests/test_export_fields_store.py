@@ -24,16 +24,16 @@ def test_a_first_visit_shows_the_defaults_and_the_defaults_are_the_decided_ones(
     assert got == EXPORT_FIELD_DEFAULTS
     assert got["export_plot_format"] == "svg", "D-0294: plot format SVG"
     assert got["export_report_format"] == "html", "D-0294: report format HTML"
-    assert got["export_include_reproducibility"] is False
+    assert "export_include_reproducibility" not in got, "D-1315: no tick, every bundle is whole"
 
 
 def test_the_fields_of_a_session_read_back_as_set():
     store = _store(A)
     store.remember(A, "export_preset", "publication")
     store.remember(A, "export_plot_width", 12)
-    store.remember(A, "export_include_reproducibility", True)
+    store.remember(A, "export_plot_height", 7)
     got = store.fields_for(A)
-    assert (got["export_preset"], got["export_plot_width"], got["export_include_reproducibility"]) == ("publication", 12, True)
+    assert (got["export_preset"], got["export_plot_width"], got["export_plot_height"]) == ("publication", 12, 7)
     assert got["export_plot_format"] == "svg", "a field that was not set keeps its default"
 
 

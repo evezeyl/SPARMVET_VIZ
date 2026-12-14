@@ -134,7 +134,7 @@ def _stage_and_apply_step_at_resfinder(page: Page) -> None:
 
 def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe_that_builds_it(ready: Page, expected):
     """Demo step 4: the exported data file of the plot is the audited table of HOME (same rows), audit_steps.yaml, README and report say where the step is written and why, the
-    other plot has no T3 file, and the reproducibility recipe holds the step as a plain step at the end of the tier 1 of ResFinder."""
+    other plot has no T3 file, and the session part holds the step in its newest save of the audit steps."""
     import io
     import zipfile
     from pathlib import Path
@@ -148,8 +148,6 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         if not page.locator("#export_bundle_download").is_visible():
             page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()   # not get_by_text: the reminder of the Filters panel says "exported" too
             _wait_shiny(page)
-        page.locator("#export_include_reproducibility").check(force=True)
-        _wait_shiny(page)
         page.locator("#export_user_name").fill("autotest")
         with page.expect_download(timeout=180_000) as info:
             page.locator("#export_bundle_download").click()
@@ -178,9 +176,12 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         assert "Audit steps, each at the place it is written" in readme and "Table ResFinder (tier 1)" in readme and REASON in readme
         qmd = next(z.read(n).decode() for n in names if n.endswith("report.qmd"))
         assert "## Audit steps" in qmd and "Table ResFinder (tier 1)" in qmd and "it applies to every plot built from there" in qmd
-        recipe = yaml.safe_load(next(z.read(n).decode() for n in names if "data_analysis_recipes_reproducibility/" in n and n.endswith(".yaml")))
-        last = recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-        assert last["action"] == "modif_filter" and last["column"] == "identity" and last["op"] == "lt"
+        assert not any("audit_recipe/" in n or "reproducibility/" in n for n in names), "D-1311: no recipe is baked with the step"
+        saves = sorted(n for n in names if "/session/" in n and "/audits/" in n and n.endswith(".json"))
+        assert saves, "the session part holds a save of the audit steps"
+        import json
+        saved = json.loads(z.read(saves[-1]).decode())["audit_pipeline"]
+        assert any((st.get("params") or {}).get("column") == "identity" for st in saved), saved
         run = yaml.safe_load(next(z.read(n).decode() for n in names if n.endswith("effective_run.yaml")))
         assert len(run["audit_steps_sha256"]) == 64
     finally:
