@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -39,17 +39,17 @@ import yaml
 from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
+from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
-    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, _S_IFMT, _S_IFDIR, _S_IFREG, _KEY_CHARS, _mark_as_imported_copy,
-    _shown, _timestamp, _not_a_mapping_line,
+    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, S_IFMT, S_IFDIR, S_IFREG, KEY_CHARS, mark_as_imported_copy,
+    shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
 from utils.id_log import log_path as id_log_path
 from utils.table_keys import audit_steps_hash
 
-SESSION_PART_DIR = "session"      # the folder of an export bundle that holds `<session id>/` (the same name as `session_part.SESSION_PART_DIR`)
 RUN_FILE = "effective_run.yaml"
 AUDIT_STEPS_FILE = "audit_steps.yaml"
 _OLD_BUNDLE_FOLDER = "data_analysis_recipes_reproducibility/"      # what an export bundle of the older layout held (D-1298)
@@ -99,7 +99,7 @@ def _member_problem(info: zipfile.ZipInfo, seen: set[str]) -> str | None:
         return "a name that appears twice in the zip"
     if "\x00" in name:
         return "a name with a null character"
-    if ((info.external_attr >> 16) & _S_IFMT) not in (0, _S_IFREG, _S_IFDIR):
+    if ((info.external_attr >> 16) & S_IFMT) not in (0, S_IFREG, S_IFDIR):
         return "a link or a special file"
     return None
 
@@ -111,7 +111,7 @@ def _safe_names(infos: list[zipfile.ZipInfo]) -> None:
         problem = _member_problem(info, seen)
         seen.add(info.filename)
         if problem:
-            raise SessionImportRefused(f"{_REFUSED}: the member '{_shown(info.filename)}' is {problem}. A session zip holds only plain files inside one session folder; a bundle only plain files inside one folder.")
+            raise SessionImportRefused(f"{_REFUSED}: the member '{shown_name(info.filename)}' is {problem}. A session zip holds only plain files inside one session folder; a bundle only plain files inside one folder.")
 
 
 def _top_folder(infos: list[zipfile.ZipInfo], layout: ZipLayout) -> None:
@@ -128,24 +128,24 @@ def _top_folder(infos: list[zipfile.ZipInfo], layout: ZipLayout) -> None:
             first = parts[0]
             if not first or first.startswith("."):
                 problem = "a folder name that is empty or starts with a dot" if bundle else "a session folder name that is empty or starts with a dot"
-            elif not bundle and not _KEY_CHARS.fullmatch(first):
-                problem = f"in a session folder named '{_shown(first)}'; a session folder name may hold only letters, digits, '_' and ':'"
+            elif not bundle and not KEY_CHARS.fullmatch(first):
+                problem = f"in a session folder named '{shown_name(first)}'; a session folder name may hold only letters, digits, '_' and ':'"
             elif top is None:
                 top = first
             elif first != top:
                 problem = f"a path outside the folder {top}" if bundle else f"a path outside the session folder {top}"
         if problem:
             holds = "only plain files inside one folder" if bundle else "only plain files inside one session folder"
-            raise SessionImportRefused(f"{_REFUSED}: the member '{_shown(info.filename)}' is {problem}. {what} holds {holds}.")
+            raise SessionImportRefused(f"{_REFUSED}: the member '{shown_name(info.filename)}' is {problem}. {what} holds {holds}.")
 
 
 def _json_of(zf: zipfile.ZipFile, name: str) -> dict:
     try:
         data = json.loads(zf.read(name))
     except ValueError as exc:
-        raise SessionImportRefused(f"{_REFUSED}: the file {_shown(name)} is not readable JSON ({exc}).") from exc
+        raise SessionImportRefused(f"{_REFUSED}: the file {shown_name(name)} is not readable JSON ({exc}).") from exc
     if not isinstance(data, dict):
-        raise SessionImportRefused(f"{_REFUSED}: " + _not_a_mapping_line(f"the file {_shown(name)}", data))
+        raise SessionImportRefused(f"{_REFUSED}: " + not_a_mapping_line(f"the file {shown_name(name)}", data))
     return data
 
 
@@ -214,9 +214,9 @@ def _fingerprint_refusal(zf: zipfile.ZipFile, layout: ZipLayout, run: dict) -> s
     for name in sorted(recorded):
         member = f"{layout.top}/{name}"
         if member not in members:
-            return f"{_REFUSED}: the file {_shown(name)} of this export is missing, and {RUN_FILE} records it. Files of an export must not be changed by hand."
+            return f"{_REFUSED}: the file {shown_name(name)} of this export is missing, and {RUN_FILE} records it. Files of an export must not be changed by hand."
         if hashlib.sha256(zf.read(member)).hexdigest() != recorded[name]:
-            return f"{_REFUSED}: the file {_shown(name)} of this export does not match its fingerprint in {RUN_FILE} (it was changed after the export was made). Files of an export must not be edited by hand."
+            return f"{_REFUSED}: the file {shown_name(name)} of this export does not match its fingerprint in {RUN_FILE} (it was changed after the export was made). Files of an export must not be edited by hand."
     return None
 
 
@@ -304,8 +304,8 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             raise SessionImportRefused(f"{_REFUSED}: this zip holds no session, so it cannot be imported.")
         _top_folder(infos, layout)
         prefix, session_id = layout.prefix, layout.session_id
-        if layout.kind == "bundle" and not _KEY_CHARS.fullmatch(session_id):
-            raise SessionImportRefused(f"{_REFUSED}: the session folder is named '{_shown(session_id)}'; a session folder name may hold only letters, digits, '_' and ':'.")
+        if layout.kind == "bundle" and not KEY_CHARS.fullmatch(session_id):
+            raise SessionImportRefused(f"{_REFUSED}: the session folder is named '{shown_name(session_id)}'; a session folder name may hold only letters, digits, '_' and ':'.")
         in_part = [n for n in names if n.startswith(prefix)]
         register_name = prefix + sr.REGISTER_FILE
         save_names = sorted(n for n in in_part if "/audit_" in n[len(prefix) - 1:] and n.endswith(".json"))
@@ -330,17 +330,17 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             inner = data.get("session_id")
             if inner is not None and inner != session_id:
                 raise SessionImportRefused(
-                    f"{_REFUSED}: the session folder is named '{_shown(session_id)}' but the session id inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
+                    f"{_REFUSED}: the session folder is named '{shown_name(session_id)}' but the session id inside {shown_name(name)} is '{shown_name(str(inner))}'. The two must be the same.")
         if manager.root.exists():
             for other in manager.root.iterdir():
                 if other.name != session_id and not other.name.startswith(".") and session_input_id_part(other.name) == session_input_id_part(session_id):
                     raise SessionImportRefused(
-                        f"{_REFUSED}: the session folder '{_shown(session_id)}' would look the same on the screen as the stored session '{_shown(other.name)}'. Rename the folder inside the zip.")
+                        f"{_REFUSED}: the session folder '{shown_name(session_id)}' would look the same on the screen as the stored session '{shown_name(other.name)}'. Rename the folder inside the zip.")
         # row 7 (D-1296): every save matches the checksum of its audit steps; a save with none is refused too
         for name, save in zip([n for n in save_names], saves):
             hash_refusal = steps_hash_refusal({"session_id": session_id}, save, "imported")
             if hash_refusal:
-                raise SessionImportRefused(f"{_REFUSED} ({_shown(name)}). {hash_refusal}")
+                raise SessionImportRefused(f"{_REFUSED} ({shown_name(name)}). {hash_refusal}")
         # row 6 (W4a, D-1034, D-0981): every copy the register names is inside the folder, present, with its recorded content
         members = set(names)
         copy_text = None
@@ -348,7 +348,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             try:
                 session_data.path_in(Path("."), copy["copy_path"])
             except ValueError as exc:
-                raise SessionImportRefused(f"{_REFUSED}: the register {_shown(register_name)} names a copy ({copy['name']}) at a place outside the session folder ({exc}).") from exc
+                raise SessionImportRefused(f"{_REFUSED}: the register {shown_name(register_name)} names a copy ({copy['name']}) at a place outside the session folder ({exc}).") from exc
             member = prefix + copy["copy_path"]
             if member not in members:
                 raise SessionImportRefused(
@@ -370,10 +370,10 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
         for name, save in zip(save_names, saves):
             saved = str(save.get("data_analysis_recipe_sha256") or "")
             if saved and copy_text is not None and saved != copy_sha:
-                raise SessionImportRefused(f"{_REFUSED}: the audit steps in {_shown(name)} were made on another recipe copy than the one in this session.")
+                raise SessionImportRefused(f"{_REFUSED}: the audit steps in {shown_name(name)} were made on another recipe copy than the one in this session.")
             data_refusal = save_data_refusal(zipped, save)
             if data_refusal:
-                raise SessionImportRefused(f"{_REFUSED}: the audit steps in {_shown(name)} were made on other data than the one in this session. {data_refusal}")
+                raise SessionImportRefused(f"{_REFUSED}: the audit steps in {shown_name(name)} were made on other data than the one in this session. {data_refusal}")
         # row 9 (C8) and the output fingerprints (question 223): when the zip is an export
         run, run_bytes = _run_record(zf, layout)
         if layout.kind == "bundle":
@@ -402,7 +402,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
     session_id, prefix = layout.session_id, layout.prefix
     root = manager.root
     target = root / session_id
-    stamp = _timestamp()
+    stamp = now_timestamp()
     work = root / f".i{uuid.uuid4().hex[:8]}"      # short (D-1115): the unpacked session sits below it
     made: list[Path] = []
     backup: Path | None = None
@@ -426,7 +426,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
         keep_both = on_exists == "keep_both" and target.exists()
         if keep_both:
             stored_key = f"{session_id}_imported_{stamp}"
-            _mark_as_imported_copy(staged, stored_key, session_id)
+            mark_as_imported_copy(staged, stored_key, session_id)
         _note_import(staged, session_id, layout, run, run_bytes)
         if keep_both:
             staged.rename(root / stored_key)

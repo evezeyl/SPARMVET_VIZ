@@ -83,7 +83,7 @@ def test_a_foreign_error_number_is_also_tried_again(tmp_path):
 
 
 def test_the_export_handler_uses_no_plain_temporary_directory():
-    """The two scratch folders of the export (the bundle's files, the report's render) go through `temporary_folder`; a plain TemporaryDirectory would bring the defect back."""
+    """The three scratch folders of the export (the bundle's files, the report's render, the temporary session of D-1321) go through `temporary_folder`; a plain TemporaryDirectory would bring the defect back."""
     source = (Path(__file__).resolve().parents[1] / "handlers" / "export_handlers.py").read_text(encoding="utf-8")
     assert "TemporaryDirectory(" not in source
-    assert source.count("with temporary_folder() as") == 2
+    assert source.count("with temporary_folder() as") == 3

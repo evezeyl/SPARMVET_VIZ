@@ -2286,8 +2286,7 @@ def define_export_server(input, output, session, *,
                     session_manager.write_session_part(zf, _session_id_now, prefix=_session_prefix)
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_session_id_now}"
                 else:
-                    import tempfile as _tempfile
-                    with _tempfile.TemporaryDirectory(prefix="sparmvet_export_session_") as _scratch:
+                    with temporary_folder() as _scratch:
                         _temp_manager, _temp_id = build_temporary_session(
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)

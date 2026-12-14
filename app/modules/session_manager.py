@@ -416,7 +416,7 @@ def data_source_of(orchestrator, recipe_id: str) -> str:
     return sr.SOURCE_EXAMPLE
 
 
-def _not_a_mapping_line(where: str, data) -> str:
+def not_a_mapping_line(where: str, data) -> str:
     """The plain line for a session file whose JSON is not a mapping (a list, a number, text), naming the file."""
     kind = {list: "a list", dict: "a mapping", str: "text", bool: "true or false", int: "a number", float: "a number",
             type(None): "nothing (null)"}.get(type(data), type(data).__name__)
@@ -518,7 +518,7 @@ class SessionManager:
         from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError(_not_a_mapping_line(f"{label} ({path.name})", data))
+            raise ValueError(not_a_mapping_line(f"{label} ({path.name})", data))
         problem = (session_format_problem(data, f"{label} ({path.name})")
                    or legacy_session_problem(data, f"{label} ({path.name})")
                    or refused_audit_step_in_ghost(data, f"{label} ({path.name})"))
@@ -719,7 +719,7 @@ class SessionManager:
         if register is None:
             raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
         steps = normalise_audit_steps(audit_steps or [])
-        ts = _timestamp()
+        ts = now_timestamp()
         _overrides = t3_plot_overrides or {}
         audit = sr.current_audit(register)
         audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
@@ -1149,10 +1149,10 @@ def _human_bytes(n: int) -> str:
     return f"{n} bytes"
 
 
-_S_IFMT, _S_IFLNK, _S_IFREG, _S_IFDIR = 0o170000, 0o120000, 0o100000, 0o040000
+S_IFMT, S_IFLNK, S_IFREG, S_IFDIR = 0o170000, 0o120000, 0o100000, 0o040000
 
 
-_KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")
+KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")
 
 
 def session_input_id_part(session_id: str) -> str:
@@ -1203,12 +1203,12 @@ def duplicate_session_ids(sessions) -> set[str]:
     return {sid for ids in groups.values() if len(ids) > 1 for sid in ids}
 
 
-def _shown(text: str, limit: int = 60) -> str:
+def shown_name(text: str, limit: int = 60) -> str:
     """A name shortened for a message (a hostile zip may hold a very long one)."""
     return text if len(text) <= limit else text[:limit] + "... (shortened)"
 
 
-def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
+def mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:
     """Make the unpacked copy a session of its own: its files carry the new id, its audits link to it, and the label says it was imported.
 
     PROVISIONAL (D-0281 "keep both"): the list, Restore and Delete find a session by the id inside its register.
@@ -1238,7 +1238,7 @@ def _reason(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {' '.join(str(exc).split()) or 'no message'}"
 
 
-def _timestamp() -> str:
+def now_timestamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
 
 

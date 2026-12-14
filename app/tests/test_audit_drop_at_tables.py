@@ -23,6 +23,7 @@ Mutation index (each seen failing): MUTATION D1 `DROP_PLACE_PREFIXES` is `("T3:"
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_drop_at_tables.py -q
 """
 import io
+import json
 import zipfile
 
 import polars as pl
@@ -238,9 +239,12 @@ def test_the_export_writes_the_audited_table_without_the_column_lists_the_step_a
     record = yaml.safe_load(members["audit_steps.yaml"])
     step = record["steps_by_place"][0]
     assert (step["written_at"], step["action"], step["column"], step["reason"]) == ("T1:U", "drop_column", "weight", "weight is not needed")
-    recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
-    last = recipe["data_schemas"]["U"]["tier1"]["steps"][-1]
-    assert last["action"] == "polars_drop" and last["columns"] == ["weight"], last
+    # D-1292: the export writes no audit recipe; the audit steps are in the session part (`session/<id>/audits/<audit>/audit_*.json`), the file the session itself saved
+    saves = [json.loads(members[n]) for n in sorted(members) if n.startswith("session/") and "/audits/" in n and n.endswith(".json")]
+    assert len(saves) == 1, sorted(members)
+    saved = saves[0]["audit_pipeline"]
+    assert len(saved) == 1 and (saved[0]["node_type"], saved[0]["params"]["column"], saved[0]["place"], saved[0]["reason"]) == ("drop_column", "weight", "T1:U", "weight is not needed"), saved
+    assert not any(n.startswith("audit_recipe/") for n in members), "the export holds no audit recipe (D-1292)"
     clear_data_analysis_recipe_cache()
 
 
