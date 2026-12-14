@@ -42,7 +42,7 @@ Options:
 - (C) After a metadata update, show no samples count, only a line that it must be counted again. Pro: no stale number. Con: it loses information.
 Recommendation: (B). The report should describe one state of the data, and the build is small.
 Until you answer, the export keeps (A) with the note, which is truthful (PROVISIONAL).
-Your answer: open.
+Your answer: B. After a metadata update the audit steps count as applied anew: rows removed and samples removed are both recounted. What matters is the change that the audit steps make compared with what the original recipe would give, not the difference from the previous upload.
 
 ### 226. When a session becomes the same as another one by a save (OPEN)
 
@@ -55,10 +55,23 @@ Options:
 - (C) Refuse the save. Pro: no duplicate can exist. Con: the last change of the user is not saved and may be lost when the app closes; it is surprising.
 Recommendation: (B). It tells the user and never loses work.
 Until you answer, (A): nothing is checked at save (PROVISIONAL).
-Your answer: open.
+Your answer: A, and copies are allowed: no check at save. The aim is to avoid importing unnecessary duplicates (import still refuses them). If two identical sessions happen otherwise, they can stay: both are listed and the user picks which to continue, with no request to delete one. The app must say that they are identical.
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
+### 227. The name of the control that imports an export (OPEN)
+
+What you see today (text in the branch `task/es7-docs`, not merged yet): in the Export panel the file control that brings an export back into the app is labelled "Reproducibility bundle (.zip)" (`app/handlers/export_handlers.py` line 821). Above it is the heading "Import a bundle". The Export button is labelled "Export Bundle" (line 885). In Session Management the session zip control has no label of its own; its note says "Import a .zip session" (`app/handlers/session_handlers.py` lines 239 to 243).
+Since ADR-108 an export holds a session, and the import opens it as a session (the one reader, ES-3). The old word "reproducibility bundle" names the old export. The open point C12 of `export_specification.md` says the label is "a code word that D-1315 retires".
+Checked: D-1315 (one export, no tick boxes, can be imported again), D-1316 (the second selection export, not reimportable), ADR-108, and the ledger as a whole: no decision names this control. So this is your choice.
+Options:
+- (A) "Import an export (.zip)". Pro: clear for a user who is not a developer; it matches the word "Export" of the Export panel. Con: it does not say that the result is a session.
+- (B) "Open an export as a session (.zip)". Pro: it says what happens, and it matches the word "session" of Session Management. Con: longer; "open" is not exact, because the app stores the session and does not open it (you press Restore, D-1057).
+- (C) Keep "Reproducibility bundle (.zip)". Pro: no change. Con: the word names the old export; the Export button and the session import use other words.
+Recommendation: (A), with the note under it saying that the export becomes a session in Session Management. It uses the same word as the Export panel and the note says what happens.
+Until you answer, the label stays as it is (PROVISIONAL).
+Your answer: open.
+
 ## Counts
 
-2026-12-14, later: open questions 3 (196; 225; 226, asked 2026-12-14, a duplicate session at save). Earlier on 2026-12-14, in the evening: open questions 2 (196, asked 2026-12-12, waits for the hyphen test of channel M761; 225, asked 2026-12-14, the samples removed after a metadata update). Earlier on 2026-12-14, after the answers: open questions 1 (196, asked 2026-12-12; it waits for the hyphen test of channel M761). Answered on 2026-12-14: 220 to 224 (ledger D-1332 to D-1337). Earlier, 2026-12-13, open questions were 6 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import; 224, asked 2026-12-14, saving the session at a Reshuffle). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-14, latest: open questions 4 (196; 225; 226; 227, asked 2026-12-14, the name of the import control). Earlier state, 2026-12-14, later: open questions 3 (196; 225; 226, asked 2026-12-14, a duplicate session at save). Earlier on 2026-12-14, in the evening: open questions 2 (196, asked 2026-12-12, waits for the hyphen test of channel M761; 225, asked 2026-12-14, the samples removed after a metadata update). Earlier on 2026-12-14, after the answers: open questions 1 (196, asked 2026-12-12; it waits for the hyphen test of channel M761). Answered on 2026-12-14: 220 to 224 (ledger D-1332 to D-1337). Earlier, 2026-12-13, open questions were 6 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import; 224, asked 2026-12-14, saving the session at a Reshuffle). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
