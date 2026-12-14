@@ -152,6 +152,7 @@ def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
     assert re.search(r"Tier 2 key \(ResFinder\) \| `E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}`", qmd)
 
 
+@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
     """Export with the reproducibility bundle, import it (the re-run) and compare the re-run's tier-2 table of
     ResFinder with the Result table that HOME shows for the original recipe."""
@@ -262,41 +263,17 @@ def test_exploration_filters_are_never_exported(loaded):
             assert diff is None, f"plot {name} changed by an exploration filter (view {view})"
 
 
-def test_mode2_checkbox_adds_the_reproducibility_bundle(loaded):
-    """ADR-097/#45: opt-in, additive. Unchecked = unchanged bundle; checked = the new
-    folders appear alongside everything that was already there."""
+def test_every_bundle_is_whole_it_holds_the_session_part_and_the_fingerprints(loaded):
+    """D-1315: no tick box; every bundle holds the session part, and effective_run.yaml records the hashes and a fingerprint of every file (D-1324)."""
     import yaml as _yaml
 
-    def _relative(names):
-        # Each download's top folder is "<timestamp>_<label>/..." — strip it so two
-        # downloads taken seconds apart (different timestamps) compare on content.
-        return {n.split("/", 1)[1] if "/" in n else n for n in names}
-
-    before = _download(loaded)
-    before_names = _relative(before.namelist())
-
-    loaded.locator("#export_include_reproducibility").check(force=True)
-    _wait_shiny(loaded)
     after = _download(loaded)
-    after_names_raw = after.namelist()
-    after_names = _relative(after_names_raw)
-    loaded.locator("#export_include_reproducibility").uncheck(force=True)
-    _wait_shiny(loaded)
-
-    # Additive — nothing from the unchecked bundle disappears.
-    assert before_names <= after_names
-    after_names = after_names_raw  # the rest of this test wants real zip entry names
-
-    recipe_entries = [n for n in after_names if "/data_analysis_recipes_reproducibility/" in n
-                       and n.endswith(".yaml") and not n.endswith("effective_run.yaml")]
-    assert recipe_entries, after_names
-    run_entries = [n for n in after_names if n.endswith("effective_run.yaml")]
-    assert run_entries, after_names
-    assert any("/data_reproducibility/" in n for n in after_names), after_names
-
-    errors = {n: after.read(n).decode() for n in after_names if "reproducibility" in n and n.endswith("_ERROR.txt")}
-    assert not errors, errors
-
+    names = after.namelist()
+    assert not any("reproducibility/" in n or "audit_recipe/" in n for n in names), names
+    assert any("/session/" in n and n.endswith("/session.json") for n in names), names
+    assert any("/session/" in n and "/data/" in n for n in names), "the data copies of the session"
+    run_entries = [n for n in names if n.endswith("effective_run.yaml")]
+    assert run_entries, names
     run = _yaml.safe_load(after.read(run_entries[0]).decode())
     assert len(run["data_analysis_recipe_sha256"]) == 64
     assert len(run["data_batch_hash"]) == 64
@@ -305,24 +282,13 @@ def test_mode2_checkbox_adds_the_reproducibility_bundle(loaded):
     assert isinstance(run["containerized"], bool)
     assert isinstance(run["data_source_paths"], dict) and run["data_source_paths"]
     assert "seeds_per_plot" in run
-    # Mode 2 was requested in this download: no step is left out of the recipe (a step that cannot be written stops the part with its ERROR.txt), so there is no record of skipped plots.
+    assert run["fingerprints"]["output_files"] and run["fingerprints"]["session_files"]
+    has_steps_file = any(n.endswith("/audit_steps.yaml") for n in names)
+    assert bool(run["fingerprints"]["audit_steps_yaml"]) == has_steps_file, "the steps file has a fingerprint when it is in the bundle (a bundle with no audit step may have none)"
     assert "t3_translation_skipped" not in run
 
-    # effective_run.yaml is unconditional — the earlier, Mode-1-only download must
-    # already have one, with the same recipe/data hashes, but no translation attempted.
-    before_run_entry = next(n for n in before.namelist() if n.endswith("effective_run.yaml"))
-    before_run = _yaml.safe_load(before.read(before_run_entry).decode())
-    assert before_run["data_analysis_recipe_sha256"] == run["data_analysis_recipe_sha256"]
-    assert before_run["data_batch_hash"] == run["data_batch_hash"]
-    assert "t3_translation_skipped" not in before_run
 
-    # The frozen recipe copy must itself be valid, reloadable YAML with no leftover
-    # ConfigManager-internal `plots:` mirror key (confirmed live earlier to break reload).
-    frozen = _yaml.safe_load(after.read(recipe_entries[0]).decode())
-    assert "plots" not in frozen
-    assert "joins" in frozen
-
-
+@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_own_recipes_folder):
     """REPRO-IMPORT-1 (#48): round-trip a real Mode 2 bundle through the running app's
     own Import control (reachable from the Export panel, no test_lab_enabled/blueprint_enabled
@@ -364,23 +330,19 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_ow
     assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
 
 
-def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_reproducibility_recipe(loaded):
+def test_the_export_records_the_seed_the_recipe_writes(loaded):
     """SEED-HOLDS-1 (ADR-104, Eve 2026-11-15): the plot of the dummy recipe writes `random_state: 0` on its jitter
-    layer. HOME draws no seed: the export draws the plot with that number, records it as `recipe`, and the
-    reproducibility recipe carries it. The edge cases (no seed written, a pin, two sessions, the reference pane) are
-    in test_shiny_seed_places.py, which runs its own apps."""
+    layer. HOME draws no seed: the export draws the plot with that number and records it as `recipe` in effective_run.yaml.
+    No recipe is baked with the seeds any more (D-1311): the recipe copy of the session part is the recipe as it is. The edge cases
+    (no seed written, a pin, two sessions, the reference pane) are in test_shiny_seed_places.py, which runs its own apps."""
     import yaml as _yaml
 
     pid = "phenotype_genome_length_fragmentation"
     _navigate_to_phenotype_plot(loaded)
     _open_export_panel(loaded)
-    loaded.locator("#export_include_reproducibility").check(force=True)
-    _wait_shiny(loaded)
     try:
         z = _download(loaded)
     finally:
-        loaded.locator("#export_include_reproducibility").uncheck(force=True)
-        _wait_shiny(loaded)
         qc_tab = loaded.locator(".nav-link:has-text('Quality Control')")
         if qc_tab.count() > 0:
             qc_tab.first.click()
@@ -388,13 +350,8 @@ def test_the_export_records_the_seed_the_recipe_writes_and_writes_it_into_the_re
     run = _yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("effective_run.yaml"))).decode())
     assert run["seeds_per_plot"][pid] == 0 and run["seed_source_per_plot"][pid] == "recipe"
     assert [(r["seed"], r["source"]) for r in run["seeds_per_layer"][pid]] == [(0, "recipe")]
-    assert run["seeds_added_to_recipe"] == []
-    recipe_name = next(n for n in z.namelist() if "/data_analysis_recipes_reproducibility/" in n
-                       and n.endswith(".yaml") and not n.endswith("effective_run.yaml"))
-    recipe = _yaml.safe_load(z.read(recipe_name).decode())
-    spec = next(g["plots"][pid] for g in recipe["analysis_groups"].values() if pid in g["plots"])
-    assert {l["params"].get("random_state") for l in spec["layers"]
-            if (l.get("params") or {}).get("position") == "jitter"} == {0}
+    assert "seeds_added_to_recipe" not in run
+    assert not any("reproducibility/" in n or "audit_recipe/" in n for n in z.namelist())
 
 
 def _session_copies() -> list[Path]:

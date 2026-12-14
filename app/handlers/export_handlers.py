@@ -2384,7 +2384,7 @@ def define_export_server(input, output, session, *,
             # ── The session part (EXPORT-AS-SESSION, ES-2; D-1292, D-1315, D-1317, D-1321): `session/<session id>/`, the session folder byte for byte, the copies of the id log and the
             # audit log beside it, written by the ONE writer that the session zip of Session Management uses too. With no saved session the folder is built here in a temporary place and removed again.
             _session_prefix = f"{bundle_dir}/{SESSION_PART_DIR}/"
-            _session_part_record: dict = {"folder": None, "built_at_export": _session_mode == "temporary", "error": None}
+            _session_part_record: dict = {"folder": None, "built_at_export": _session_mode == "temporary"}
             try:
                 if _session_mode == "real":
                     session_manager.write_session_part(zf, _session_id_now, prefix=_session_prefix)
@@ -2396,13 +2396,14 @@ def define_export_server(input, output, session, *,
                             Path(_scratch), orchestrator, data_analysis_recipe_id, _view_steps, _view_overrides, recipe_sha256=prov["data_analysis_recipe_sha256"])
                         _temp_manager.write_session_part(zf, _temp_id, prefix=_session_prefix)
                     _session_part_record["folder"] = f"{SESSION_PART_DIR}/{_temp_id}"
-            except Exception as _se:      # the bundle is given and says so: a bundle without its session part cannot be imported (D-0050, D-0581)
-                _session_part_record["error"] = f"{type(_se).__name__}: {_se}"
-                _lost("the session part (session/)", _se)
-                zf.writestr(f"{bundle_dir}/{SESSION_PART_DIR}_ERROR.txt", str(_se))
-                _later("⚠️ " + notice("The session part of this export could not be built, so the bundle cannot be imported again",
-                                      "the rest of the bundle is complete; fix the cause and export again", _se), duration=15)
-
+            except Exception as _se:      # D-1315, D-1321: every bundle holds the session part and can be imported again; a bundle without it is not made
+                _session_text = notice(
+                    "The session part of this export could not be built, so nothing was exported: a bundle without it cannot be imported again",
+                    "fix the cause (the user folder must be readable and the session files present) and export again", _se)
+                with reactive.isolate():
+                    _notify("⚠️ " + _session_text, type="error", duration=None)
+                yield blocked_export_zip(_session_text)
+                return
 
             readme_lines = [
                 "SPARMVET-VIZ Export Bundle",
@@ -2417,10 +2418,8 @@ def define_export_server(input, output, session, *,
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",
                 f"Screen view      : {prov['screen_view']}",
                 f"Plot format      : {plot_fmt}",
-                ("Session part     : NOT built, so this bundle cannot be imported again; the reason is in session_ERROR.txt"
-                 if _session_part_record["error"] else
-                 f"Session part     : {_session_part_record['folder']}/ ("
-                 + ("built at export: no session was saved for these audit steps" if _session_part_record["built_at_export"] else "the saved session, copied as it is") + ")"),
+                f"Session part     : {_session_part_record['folder']}/ ("
+                + ("built at export: no session was saved for these audit steps" if _session_part_record["built_at_export"] else "the saved session, copied as it is") + ")",
                 f"Plots            : {prov['plot_count']} (all plots of the recipe are exported)",
                 (f"Plot warnings    : {sum(len(v) for v in _plot_warning_rows.values())} (listed under 'Plot warnings' below)"
                  if _plot_warning_rows else "Plot warnings    : none"),

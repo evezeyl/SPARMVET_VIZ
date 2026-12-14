@@ -922,6 +922,17 @@ def define_server(input, output, session, *,
         disc_y = {y_col} if y_col and "scale_y_discrete" in layer_names else set()
         return disc_x, disc_y
 
+    def _save_pins_of_session() -> None:
+        """PROVISIONAL (question 224, recommendation 1): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
+        is not refused by the steps check (ES-2, C4). Only where a session exists and saving is on (ghost_save; off in qa: then no save exists and the export builds its session part
+        at export instead). A failed save is told, never silent (D-0050)."""
+        state = home_state.get()
+        if not state.get("session_id"):
+            return
+        warning = _save_session_after_step(state)
+        if warning:
+            _notify(warning, type="warning", duration=12)
+
     def _make_group_plot_handler(p_id: str):
         """Factory: returns a @render.plot fn that renders plot_group_{p_id}."""
         this_subtab = f"subtab_{p_id}"
@@ -1164,6 +1175,7 @@ def define_server(input, output, session, *,
             plot_overrides["random_state"] = new_seed
             overrides[_this_subtab] = plot_overrides
             home_state.set({**hs, "t3_plot_overrides": overrides})
+            _save_pins_of_session()
 
         @output(id=f"plot_seed_{_bid(p_id)}")
         @render.ui
@@ -1208,6 +1220,7 @@ def define_server(input, output, session, *,
             else:
                 overrides.pop(_this_subtab, None)
             home_state.set({**hs, "t3_plot_overrides": overrides})
+            _save_pins_of_session()
 
         @output(id=f"plot_badge_{_bid(p_id)}")
         @render.ui

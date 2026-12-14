@@ -164,27 +164,22 @@ def open_export_panel(page: Page) -> None:
 
 
 def export_run_and_png(page: Page, with_recipe: bool = False):
+    """`with_recipe` is kept only for the callers' sake; every bundle is whole (D-1315) and holds the session part with the recipe copy."""
     open_export_panel(page)
-    box = page.locator("#export_include_reproducibility")
-    if with_recipe:
-        box.check(force=True)
     _wait_shiny(page)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)   # the picture is compared as a PNG
     page.locator("#export_user_name").fill("autotest")
     with page.expect_download(timeout=DOWNLOAD_WAIT_MS) as info:
         page.locator("#export_bundle_download").click()
     z = zipfile.ZipFile(io.BytesIO(Path(info.value.path()).read_bytes()))
-    if with_recipe:
-        box.uncheck(force=True)
-        _wait_shiny(page)
     run = yaml.safe_load(z.read(next(n for n in z.namelist() if n.endswith("effective_run.yaml"))).decode())
     png = next(z.read(n) for n in z.namelist() if n.endswith(f"/plots/{PID}.png"))
     return run, png, z
 
 
 def recipe_seeds(z: zipfile.ZipFile) -> set:
-    """The `random_state` written on the jitter layers of the plot in the bundle's reproducibility recipe."""
-    name = next(n for n in z.namelist() if "/data_analysis_recipes_reproducibility/" in n and n.endswith("1_test_data_ST22_dummy.yaml"))
+    """The `random_state` written on the jitter layers of the plot in the recipe copy of the bundle's session part (the recipe as it is: nothing is baked into it, D-1311)."""
+    name = next(n for n in z.namelist() if "/session/" in n and n.endswith("1_test_data_ST22_dummy.yaml"))
     recipe = yaml.safe_load(z.read(name).decode())
     spec = next(g["plots"][PID] for g in recipe["analysis_groups"].values() if PID in g["plots"])
     return {l["params"].get("random_state") for l in spec["layers"] if (l.get("params") or {}).get("position") == "jitter"}
@@ -237,7 +232,6 @@ def test_a_seed_written_in_the_recipe_holds_in_home_the_original_pane_and_the_ex
     for run, _png, _z in runs:
         assert run["seeds_per_plot"][PID] == 123 and run["seed_source_per_plot"][PID] == "recipe"
         assert [r["seed"] for r in run["seeds_per_layer"][PID]] == [123]
-        assert run["seeds_added_to_recipe"] == []
     assert same_picture(runs[0][1], runs[1][1]), "the export of two sessions differs although the recipe fixes the seed"
     assert recipe_seeds(runs[0][2]) == {123}
 
@@ -273,8 +267,7 @@ def test_without_a_seed_in_the_recipe_every_place_uses_zero_and_two_sessions_sho
             page.close()
     assert run["seeds_per_plot"][PID] == 0 and run["seed_source_per_plot"][PID] == "default"
     assert [(r["seed"], r["source"]) for r in run["seeds_per_layer"][PID]] == [(0, "default")]
-    assert [(a["plot"], a["seed"], a["recipe_wrote"]) for a in run["seeds_added_to_recipe"]] == [(PID, 0, None)]
-    assert recipe_seeds(z) == {0}, "every seed used is written in the reproducibility recipe"
+    assert "seeds_added_to_recipe" not in run and not any("reproducibility/" in n for n in z.namelist()), "no recipe is baked with the seeds (D-1311): the seed used is recorded in effective_run.yaml"
 
 
 def test_reshuffle_is_not_offered_in_exploration_nor_when_the_audit_is_off(browser, tmp_path):
@@ -388,4 +381,3 @@ def test_a_recipe_default_seed_is_shown_holds_and_hides_reshuffle(browser, tmp_p
         finally:
             page.close()
     assert run["seeds_per_plot"][PID] == 5 and run["seed_source_per_plot"][PID] == "recipe default"
-    assert run["seeds_added_to_recipe"] == []

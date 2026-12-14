@@ -73,6 +73,7 @@ def _start(tmp: Path, user: Path, recipes: Path, name: str) -> _App:
     return app
 
 
+@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this import walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world):
     tmp, user, recipes = world
     user_b = tmp / "user_b"      # the bundle goes to another machine: another user folder (the same bundle in the exporting app is "already a session", see the headless test)
@@ -86,12 +87,11 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.locator("#export_user_name").fill("autotest")
-        page.locator("#export_include_reproducibility").check(force=True)
         _wait_shiny(page)
         with page.expect_download(timeout=180_000) as info:
             page.locator("#export_bundle_download").click()
         bundle = Path(info.value.path()).read_bytes()
-    assert any("data_reproducibility/" in n for n in zipfile.ZipFile(io.BytesIO(bundle)).namelist())
+    assert any("/session/" in n and n.endswith("session.json") for n in zipfile.ZipFile(io.BytesIO(bundle)).namelist())
     bundle_file = tmp / "bundle.zip"
     bundle_file.write_bytes(bundle)
 

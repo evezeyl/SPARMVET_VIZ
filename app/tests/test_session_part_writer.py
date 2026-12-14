@@ -296,3 +296,43 @@ def test_the_members_of_a_part_are_in_a_fixed_order_and_a_log_is_never_written_t
     with zipfile.ZipFile(io.BytesIO(), "w") as zf:
         written = session_part.write_session_part(zf, folder, "s_1", audit_log=log, prefix="p/")
         assert set(written) == {"p/s_1/audits/a1/audit_1.json", "p/s_1/session.json", "p/s_1/s_1.audit_log.jsonl"}
+
+
+def test_a_session_part_that_cannot_be_built_refuses_the_export(tmp_path, monkeypatch):
+    """D-1315, D-1321: every bundle holds the session part; when it cannot be written nothing is exported (EXPORT_NOT_CREATED.txt, a plain line), no session_ERROR.txt."""
+    from unittest import mock
+    world = Wide(tmp_path)
+    monkeypatch.setattr("app.handlers.export_handlers.build_temporary_session", mock.Mock(side_effect=ValueError("cannot build")))
+    members, yielded = export(world, monkeypatch, [step("T1:T")])
+    assert list(members) == ["EXPORT_NOT_CREATED.txt"] and len(yielded) == 1
+    text = members["EXPORT_NOT_CREATED.txt"].decode()
+    assert "session part" in text and "cannot build" in text and "nothing was exported" in text and "Suggestion" in text
+    monkeypatch.undo()
+    ok, _ = export(Wide(tmp_path / "ok"), monkeypatch, [step("T1:T")])
+    assert "EXPORT_NOT_CREATED.txt" not in ok, "the control"
+
+
+def test_after_a_reshuffle_saved_as_the_handler_saves_it_the_export_is_made_and_its_steps_hash_is_the_newest_save(tmp_path, monkeypatch):
+    """PROVISIONAL (question 224): the Reshuffle saves the session, through `save_audit_session`, the function the handler calls; C4 then does not refuse."""
+    from app.modules.audit_session_save import save_audit_session
+    world = Wide(tmp_path)
+    saved = [step("T1:T")]
+    manager, sid = make_session(world, saved, overrides={})
+    pins = {"p": {"random_state": 5}}
+    assert save_audit_session({"session_id": sid, "audit_pipeline": saved, "t3_plot_overrides": pins}, manager) is None
+    members, _ = export(world, monkeypatch, saved, manager, sid, overrides=pins)
+    assert "EXPORT_NOT_CREATED.txt" not in members
+    newest = manager.list_t3_ghosts(sid)[0]
+    assert newest["audit_steps_sha256"] == audit_steps_hash(saved, pins), "the newest save holds the pin"
+    assert run_of(members)["audit_steps_sha256"] == newest["audit_steps_sha256"]
+
+
+def test_the_reshuffle_and_the_unpin_handlers_save_the_session():
+    """The wiring: both handlers call `_save_pins_of_session` after they set the pins (the browser walk of the Reshuffle runs with saving off, so this is checked here)."""
+    import ast
+    src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
+    tree = ast.parse(src)
+    for name in ("_handle_reshuffle", "_handle_unpin"):
+        funcs = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
+        assert funcs, name
+        assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_save_pins_of_session" for c in ast.walk(funcs[0])), name

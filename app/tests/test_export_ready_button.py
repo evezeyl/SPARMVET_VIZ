@@ -102,7 +102,6 @@ def clean(loaded):
     yield loaded
     _open_export_panel(loaded)          # a test may leave the panel folded (after a visit to another user space the left panels come back as they were)
     expect(loaded.locator("#export_user_name")).to_be_visible(timeout=30_000)
-    loaded.locator("#export_include_reproducibility").uncheck(force=True)
     loaded.locator("#export_user_name").fill("")
     loaded.locator("input[name=export_plot_format][value=png]").check(force=True)
     loaded.locator("input[name=export_preset][value=web]").check(force=True)
@@ -111,16 +110,15 @@ def clean(loaded):
 
 @pytest.mark.parametrize("run", range(8))
 def test_change_then_export_with_no_pause_holds_the_new_choices(clean, run):
-    """The box and the label are changed and Export is pressed at once: the bundle holds both."""
+    """The plot format and the label are changed and Export is pressed at once: the bundle holds both."""
     page = clean
     label = f"race{run}"
     z = _change_and_press_at_once(page, [
-        {"id": "export_include_reproducibility", "kind": "check", "value": True},
+        {"id": "export_plot_format", "kind": "radio", "value": "svg"},
         {"id": "export_user_name", "kind": "text", "value": label}])
     names = z.namelist()
-    assert any("data_analysis_recipes_reproducibility/" in n for n in names), "the tick was lost"
     assert any(label in n for n in names), f"the label was lost: {names[:3]}"
-    assert "Reproducibility  : included" in _readme(z)
+    assert "Plot format      : svg" in _readme(z), "the plot format was lost"
 
 
 def test_two_quick_changes_in_a_row_both_arrive(clean):

@@ -131,14 +131,14 @@ def test_the_generator_tells_which_pictures_got_no_keys(tmp_path, monkeypatch):
 
 # -- place 13: the session part (it replaces the reproducibility step, D-1311, D-1315) ----------------------------------------------
 
-def test_a_session_part_that_fails_is_told(tmp_path, monkeypatch):
-    """MUTATION E6 fails here. Before: only session_ERROR.txt inside the zip and nothing on the screen."""
+def test_a_session_part_that_fails_refuses_the_export_and_says_so(tmp_path, monkeypatch):
+    """MUTATION E6 fails here. D-1315: no bundle without its session part; the user is told on the screen and the zip holds only EXPORT_NOT_CREATED.txt."""
     monkeypatch.setattr("app.handlers.export_handlers.build_temporary_session", mock.Mock(side_effect=ValueError("cannot build")))
     notes = []
     archive = _bundle(World(tmp_path), notes, monkeypatch)
-    assert any(n.endswith("session_ERROR.txt") for n in archive.namelist()), "as before"
-    warnings = [m for m in _texts(notes, "warning") + _texts(notes, "error") if "session part" in m and "cannot build" in m]
-    assert warnings and any(". Suggestion:" in w for w in warnings), notes   # a second note sums up the incomplete bundle (D-0050)
+    assert [n for n in archive.namelist()] == ["EXPORT_NOT_CREATED.txt"]
+    errors = [m for m in _texts(notes, "error") if "session part" in m and "cannot build" in m]
+    assert len(errors) == 1 and ". Suggestion:" in errors[0], notes
 
 
 def test_a_session_part_that_works_is_not_told(tmp_path, monkeypatch):
