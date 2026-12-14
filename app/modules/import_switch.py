@@ -1,0 +1,38 @@
+"""The switches of the two imports of a finished result (D-1322, D-1334; words PROVISIONAL).
+
+Two kinds: the bundle import (the control of the Export panel) and the session zip import (the control of the Session Management panel).
+Each is one app features flag, set per setup and lockable by the deployment (`app_features_override`). A flag that is not written counts as on.
+Off means the control is not created (positive inclusion, ADR-071) and the server refuses a request that reaches the handler anyway: both
+go through the one question `import_allowed` and the one sentence `import_refusal`. Data Import has its own settings (`data_ingestion_enabled`,
+`metadata_ingestion_enabled`) and is not touched here. No Shiny import: usable from tests and scripts.
+
+# @deps
+# provides: rule:import_switch
+# consumes: config/app_features/*.yaml (bundle_import_enabled, session_zip_import_enabled)
+# consumed_by: app/handlers/session_handlers.py, app/handlers/export_handlers.py
+# doc: .claude/rules/rules_app_features_flags.md
+# @end_deps
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+IMPORT_KINDS: dict[str, str] = {
+    "bundle": "bundle_import_enabled",
+    "session_zip": "session_zip_import_enabled",
+}
+
+_KIND_WORDS = {"bundle": "a reproducibility bundle", "session_zip": "a session zip"}
+
+
+def import_allowed(is_enabled: Callable[[str], bool], kind: str) -> bool:
+    """True when this kind of import is switched on in this setup. An unknown kind is a bug, not a default."""
+    return bool(is_enabled(IMPORT_KINDS[kind]))
+
+
+def import_refusal(is_enabled: Callable[[str], bool], kind: str) -> str | None:
+    """The plain sentence that says an import is refused here, or None when the import is allowed."""
+    if import_allowed(is_enabled, kind):
+        return None
+    return (f"This setup does not accept the import of {_KIND_WORDS[kind]}, so nothing was imported. "
+            f"Suggestion: ask the person who runs this app to switch {IMPORT_KINDS[kind]} on in the deployment.")

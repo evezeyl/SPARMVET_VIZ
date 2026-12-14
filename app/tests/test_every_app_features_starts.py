@@ -121,6 +121,20 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")
             _wait_opening_done(page)
             time.sleep(4)
+            # D-1334 (EXPORT-IMPORT-SWITCH-PER-SETUP): each import control exists only when its panel exists AND its own switch is on (off means not created)
+            want_bundle = bool(flags.get("export_enabled")) and bool(flags.get("bundle_import_enabled", True))
+            want_zip = bool(flags.get("session_management_enabled")) and bool(flags.get("session_zip_import_enabled", True))
+            # wait for the panel itself first (a condition), so that "0" means "the panel is there without the control", not "the panel is not drawn yet"
+            # (the output of a closed accordion panel is not drawn: open each panel that the setup has)
+            accordion = page.locator("#nav_accordion")
+            if flags.get("export_enabled"):
+                accordion.get_by_text("Export / Import", exact=True).click()
+                expect(page.locator("#export_user_name")).to_have_count(1, timeout=60_000)
+            if flags.get("session_management_enabled"):
+                accordion.get_by_text("Session Management", exact=True).click()
+                expect(page.locator(".upload-row, #session_delete_all_btn, :text('No saved sessions')").first).to_be_attached(timeout=60_000)
+            expect(page.locator("#import_bundle_upload"), "the bundle import control does not follow bundle_import_enabled").to_have_count(1 if want_bundle else 0)
+            expect(page.locator("#session_import_upload"), "the session zip import control does not follow session_zip_import_enabled").to_have_count(1 if want_zip else 0)
             tab = page.get_by_text("Blueprint Architect", exact=True)
             if app_features in WITH_BLUEPRINT:
                 tab.first.click()

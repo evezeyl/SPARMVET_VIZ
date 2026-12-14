@@ -48,6 +48,7 @@ from app.modules.session_manager import (
     split_key_drops,
 )
 from app.src.bootloader import bootloader
+from app.modules.import_switch import import_allowed, import_refusal
 from app.modules.plan_composer import PlanComposerBug
 
 
@@ -235,6 +236,7 @@ def define_session_server(input, output, session, *,
         header = ui.div(
             ui.p("Session Management", class_="ultra-small fw-bold mb-1"),
             export_active_btn,
+            # D-1334: off means the control is not created
             ui.div(
                 ui.input_file(
                     "session_import_upload", None,
@@ -242,7 +244,7 @@ def define_session_server(input, output, session, *,
                 ),
                 ui.tags.small("Import a .zip session", class_="text-muted"),
                 class_="upload-row mb-1",
-            ),
+            ) if import_allowed(bootloader.is_enabled, "session_zip") else ui.div(),
         )
 
         growth = session_manager.growth()      # one quiet line above the cards, one warning above the limits; never blocks (D-0722; PROVISIONAL limits and words)
@@ -428,8 +430,18 @@ def define_session_server(input, output, session, *,
         what = {"replace": "replaced the stored session", "keep_both": "stored next to the existing one, listed as imported"}.get(on_exists)
         _notify(f"✅ {imported_line(session_manager, restored_key)}" + (f" ({what})" if what else ""), type="message", duration=10)
 
-    def _start_import(file_info) -> None:
-        """ONE import (D-1317): the same reader takes the file of either import button, a bundle zip or a session zip."""
+    def _start_import(file_info, kind: str) -> None:
+        """ONE import (D-1317): the same reader takes the file of either import button, a bundle zip or a session zip.
+
+        `kind` is the button the file came from. Its switch is asked here too, on the server, so a request that reaches the handler although the
+        control is not created is refused (D-1322, D-1334; PROVISIONAL words).
+        """
+        refusal = import_refusal(bootloader.is_enabled, kind)
+        if refusal:
+            if file_info:
+                _waiting_import.clear()
+                _notify(refusal, type="warning", duration=10)
+            return
         if session_manager is None:
             _notify("Sessions are not available in this app, so nothing was imported.", type="warning", duration=8)
             return
@@ -446,12 +458,12 @@ def define_session_server(input, output, session, *,
     @reactive.Effect
     @reactive.event(input.session_import_upload)
     def _handle_session_import():
-        _start_import(input.session_import_upload())
+        _start_import(input.session_import_upload(), "session_zip")
 
     @reactive.Effect
     @reactive.event(input.import_bundle_upload)
     def _handle_bundle_import():
-        _start_import(input.import_bundle_upload())
+        _start_import(input.import_bundle_upload(), "bundle")
 
     def _answer_import(on_exists: str | None) -> None:
         zip_bytes = _waiting_import.pop("zip", None)
