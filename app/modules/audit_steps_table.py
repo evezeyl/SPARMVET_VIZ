@@ -1,0 +1,103 @@
+"""What the README, the report and `audit_steps.yaml` say of each audit step: what was done, where, why, the rows removed, the samples removed, the plots affected and the date (D-1292, D-1320, D-1335).
+
+Pure: no Shiny, no file, no engine call.
+
+The two counts are NOT the same thing (D-1335): ROWS removed is `rows_before - rows_after` at the place, stored with the step; SAMPLES removed is the number of sample ids that lost ALL their rows at that place,
+and it is read from the `step_added` record of the audit log (`removed_ids.distinct`, written when the step was added, `audit_run.removed_ids`): there is no second definition and no new computation at export.
+A row condition at tier 1 that removes some rows of a sample and keeps others removes rows and no sample. Where the number cannot be given the row says why in plain words (a column drop removes no
+sample; a place with no sample id column; a step the audit log has no record of), never an invented number.
+
+Consumed by: app/handlers/export_handlers.py (README.txt, report.qmd, audit_steps.yaml), app/tests/test_audit_steps_table.py. If deleted: the three files lose the counts and the words of a step.
+
+# @deps
+# provides: function:step_facts, function:rows_removed_words, function:samples_removed_words, function:readme_line
+# consumes: app/modules/audit_try.py (stage_sentence: the one sentence of a condition), app/modules/audit_log.py (EVENT_ADDED)
+# consumed_by: app/handlers/export_handlers.py, app/tests/test_audit_steps_table.py
+# doc: .claude/design/studies/export_as_session_2026-12/DESIGN.md section 4
+# @end_deps
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, List, Mapping, Optional, Sequence
+
+from app.modules.audit_log import EVENT_ADDED
+from app.modules.audit_try import stage_sentence
+
+DROP = "drop_column"
+NO_LOG = "not given: the audit log has no record of this step (it was written before the log existed, or the log could not be read)"
+DROP_WHY = "a column drop removes no row, so no sample"
+
+
+def what_words(record: Mapping[str, Any]) -> str:
+    """The one sentence of the step: the words of the condition, or the column that is dropped (the same words the audit log records)."""
+    params = record.get("params") or {}
+    if record.get("action") == DROP:
+        return f"drop the column {params.get('column')}"
+    try:
+        return stage_sentence(params)
+    except (KeyError, TypeError):
+        return f"{record.get('action', 'step')} {params}"
+
+
+def _count(value: Any) -> Optional[int]:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _log_record(audit_records: Sequence[Mapping[str, Any]], step_id: Any, place: Any) -> Optional[Mapping[str, Any]]:
+    """The `step_added` record of a step at a place (the last one when it was added again after a removal)."""
+    found = None
+    for record in audit_records:
+        if record.get("event") == EVENT_ADDED and record.get("step_id") == step_id and record.get("place") == place:
+            found = record
+    return found
+
+
+def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """One dict per step record (`audit_places.place_step_records`), in the same order: `what`, `where`, `why` (the reason, then the note of the place), `rows_removed` (int or None), `samples_removed`
+    (int or None), `samples_note` (why the number is not given, or what it means; "" when it is a plain count), `plots`, `date` (the day), `committed_at`."""
+    facts: List[Dict[str, Any]] = []
+    for record in records:
+        before, after = _count(record.get("rows_before")), _count(record.get("rows_after"))
+        rows = before - after if before is not None and after is not None else None
+        samples: Optional[int] = None
+        note = ""
+        if record.get("action") == DROP:
+            rows = 0 if rows is None else rows
+            samples, note = 0, DROP_WHY
+        else:
+            logged = _log_record(audit_records, record.get("id"), record.get("place"))
+            if logged is None:
+                note = NO_LOG
+            else:
+                removed = logged.get("removed_ids") or {}
+                if removed.get("ids") is None:
+                    note = f"not given: {removed.get('why') or 'the audit log gives no ids for this step'}"
+                else:
+                    samples = _count(removed.get("distinct"))
+                    note = f"by the column {removed.get('column')}"
+        reason = str(record.get("reason") or "")
+        why = f"{reason} Note at this place: {record['place_note']}" if record.get("place_note") else reason
+        stamp = str(record.get("committed_at") or "")
+        facts.append({
+            "what": what_words(record), "where": record.get("place_words") or record.get("place") or "", "why": why, "rows_removed": rows, "samples_removed": samples,
+            "samples_note": note, "plots": list(record.get("plots") or []), "date": stamp[:10], "committed_at": stamp,
+        })
+    return facts
+
+
+def rows_removed_words(fact: Mapping[str, Any]) -> str:
+    return str(fact["rows_removed"]) if fact.get("rows_removed") is not None else "not recorded"
+
+
+def samples_removed_words(fact: Mapping[str, Any]) -> str:
+    """The cell of the samples removed: the count, or the plain reason it is not given."""
+    if fact.get("samples_removed") is None:
+        return str(fact.get("samples_note") or "not given")
+    return f"{fact['samples_removed']} ({fact['samples_note']})" if fact.get("samples_note") else str(fact["samples_removed"])
+
+
+def readme_line(number: int, fact: Mapping[str, Any]) -> str:
+    """One step of the README: what, where, why, the two counts, the plots and the date."""
+    plots = ", ".join(fact["plots"]) or "none"
+    return (f"  {number}. {fact['what']} -- where: {fact['where']} -- why: {fact['why'] or '(no reason)'} -- rows removed: {rows_removed_words(fact)} -- samples removed: {samples_removed_words(fact)}"
+            f" -- plots affected: {plots} -- date: {fact['date'] or 'not recorded'}")
