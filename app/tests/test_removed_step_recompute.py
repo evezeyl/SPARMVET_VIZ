@@ -4,18 +4,18 @@ Her words (D-0817): "verify removed from the audit_recipe and that all calculati
 (`audit_stack._handle_delete`, driven here through the real handler, `Screen` of test_removed_applied_step_is_saved.py). What remains is handed to the readers HOME and the export use.
 
 What is proved, on the small staged recipe of `test_audit_run.World` (A and B, the join J with a tier 2, X, plots pj, px, pa; pa has a tier 3 of its own), never on the demo recipe:
-- the audit recipe the export writes (`audit_places.audit_recipe_of`) and `steps_by_place` of `audit_steps.yaml` (`place_step_records`, `steps_by_place_yaml`) hold no trace of the removed step (its id, its
-  reason) and equal what they are made from a list the step was never added to; run alone by a fresh orchestrator, the recipe gives the tables HOME shows;
+- the audit copy (`audit_places.audit_copy_for`) and `steps_by_place` of `audit_steps.yaml` (`place_step_records`, `steps_by_place_yaml`) hold no trace of the removed step (its id, its
+  reason) and equal what they are made from a list the step was never added to;
 - every table at T1 and T2 and every plot table (T3) that the step reached is recomputed without it: after the removal each equals the same table computed with the step never added, on a fresh folder;
   a table the step did not reach is untouched; this for the only step, for one of two steps at different tiers (the other still applies) and for a step written at several places (every copy goes);
 - the audited table of the old list, still stored in the shared audit folder, is not served for the new list (the key in its footer is not the key now wanted), and a run made for the old list
   that is read later still builds its own table (the key check, ADR-089).
 Existing tests this builds on: test_audit_run.py (`remove_step` on the audit copy: the original back, one of two steps), test_audit_view.py (the folder is emptied with the last step),
-test_removed_applied_step_is_saved.py (the session file and the count of saves), test_audit_recipe_runs_alone.py (the recipe run alone, with the steps still there), test_audit_shared_folder.py (the key
+test_removed_applied_step_is_saved.py (the session file and the count of saves), test_audit_shared_folder.py (the key
 check between two sessions).
 
 Mutation index (each seen failing): MUTATION D1 `_handle_delete` removes nothing; MUTATION D2 `PlaceAudit.run_of` keys its memo without the steps (the run of the old list is served); MUTATION D3 `AuditRun._stored_scan` serves
-the stored file with no key check; MUTATION D4 `bake_place_steps` bakes the steps it was handed from the first list.
+the stored file with no key check; MUTATION D4 `audit_copy_for` writes the steps it was handed from the first list.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removed_step_recompute.py -q
 
@@ -26,15 +26,12 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removed_step_recom
 """
 import asyncio
 
-import polars as pl
 import pytest
-from app.tests.listed_data import copy_listing
 import yaml
 
-from app.modules.audit_places import audit_recipe_of, place_step_records, steps_by_place_yaml
+from app.modules.audit_places import audit_copy_for, place_step_records, steps_by_place_yaml
 from app.modules.audit_view import PlaceAudit
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.modules.orchestrator import DataOrchestrator
 from app.shared.build import TIER2_KEY_META
 from app.modules.session_manager import make_audit_step
 from app.tests.test_audit_run import World
@@ -130,7 +127,7 @@ def reactive_isolate():
 def export_texts(world, nodes):
     """What the export writes of the steps: the audit recipe and the `steps_by_place` of `audit_steps.yaml`, as the YAML text the files hold."""
     raw = world.original_raw()
-    recipe = audit_recipe_of(raw, nodes, RECIPE, "2026-11-29", None)
+    recipe = audit_copy_for(raw, nodes, None).recipe
     records = place_step_records(build_graph(raw), nodes)
     return recipe, steps_by_place_yaml(records)
 
@@ -148,23 +145,6 @@ def assert_no_trace(world, nodes_before, removed_ids, remaining):
     return recipe
 
 
-def run_recipe_alone(world, recipe, tmp_path):
-    folder = tmp_path / "audit_recipe"
-    folder.mkdir()
-    (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    # W5 (D-0967): the audit recipe names no data file; to run it alone, the original's files are listed next to it
-    copy_listing(world.recipes / "staged.data.yaml", folder / f"{recipe['id']}.data.yaml", recipe["id"])
-    clear_data_analysis_recipe_cache()
-    orch = DataOrchestrator(folder, example_base=world.orch.example_base)
-    found = {}
-    for table in TABLES:
-        found[(table, "T1")] = orch.materialize_tier1(recipe["id"], table, tmp_path / "alone" / f"{table}.parquet").collect()
-        found[(table, "T2")] = orch.materialize_tier2(recipe["id"], table, tmp_path / "alone" / f"{table}.parquet").collect() if table in ("J", "X") else found[(table, "T1")]
-    for plot in PLOTS:
-        found[(plot, "T3")] = orch.materialize_tier3(recipe["id"], plot, tmp_path / "alone").collect()
-    return found
-
-
 def test_removing_the_only_step_gives_the_original_everywhere_and_leaves_nothing_in_the_export(world, tmp_path, monkeypatch):
     step = drop_sample("T1:A", "s1")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
@@ -179,7 +159,7 @@ def test_removing_the_only_step_gives_the_original_everywhere_and_leaves_nothing
     assert equal_views(after, originals) == [], "every table and plot table is the original again"
     assert world.audit_files() == [] and not world.audit.exists(), "what the step built is removed with it"
     recipe = assert_no_trace(world, [step], {step["id"]}, remaining)
-    assert recipe["data_schemas"]["A"]["tier1"]["steps"] == world.original_raw()["data_schemas"]["A"]["tier1"]["steps"], "no step is baked"
+    assert recipe["data_schemas"]["A"]["tier1"]["steps"] == world.original_raw()["data_schemas"]["A"]["tier1"]["steps"], "no step is written in a recipe of the original"
 
 
 def test_removing_one_of_two_steps_at_different_tiers_recomputes_what_it_reached_and_the_other_still_applies(world, tmp_path, monkeypatch):
@@ -193,9 +173,7 @@ def test_removing_one_of_two_steps_at_different_tiers_recomputes_what_it_reached
     assert equal_views(after, both), "the removal changed something (sanity)"
     assert "s1" in after[("A", "T1")]["sample_id"].to_list() and "s1" in after[("J", "T1")]["sample_id"].to_list(), "what the removed step took out is back in the table it was written at and below"
     assert "s2" not in after[("J", "T2")]["sample_id"].to_list(), "the other step still applies"
-    recipe = assert_no_trace(world, [t1_a, t2_j], {t1_a["id"]}, remaining)
-    alone = run_recipe_alone(world, recipe, tmp_path)
-    assert equal_views(alone, after) == [], "the audit recipe of what remains, run alone, gives the tables HOME shows"
+    assert_no_trace(world, [t1_a, t2_j], {t1_a["id"]}, remaining)
 
 
 def test_removing_the_other_step_instead_keeps_the_first_and_recomputes_the_tier_3_table(world, tmp_path, monkeypatch):

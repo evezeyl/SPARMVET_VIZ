@@ -1,29 +1,24 @@
-"""What the export says and writes of audit steps written at a table (HOME audit, demo step 4): `audit_places.place_step_records`, `bake_place_steps`.
+"""What the export says of audit steps written at a table (HOME audit, demo step 4): `audit_places.place_step_records`, and what HOME's audit copy (`audit_places.audit_copy_for`) writes.
+
+The export writes no recipe with the steps baked in any more (ES-6, ADR-108, D-1311): the steps travel as the saved steps of the session part.
 
 Proved on the demo `1_test_data_ST22_dummy` (the engine builds the tables):
 - the record of a step names its place in words, the plot it was started from, the reason and the plots built from the place (the graph's, not a guess);
-- the recipe baked for the reproducibility part holds the step as a plain step at the END of that tier of the table, says so in the table's comment, and changes nothing else
-  (the argument is not changed); a recipe written from it, run by the engine with no audit machinery, builds for the plot the SAME table as the audit copy (the table of HOME's
-  audited plot, the table of the exported data file);
-- two steps at two tables are both baked, in order; a step at a table the recipe does not have is refused (KeyError) and nothing is written;
-- an empty list bakes a copy equal to the recipe.
+- a step at a table the recipe does not have, or a defective step, is refused with its id and place; the plan book reaches the key-drop rule;
+- the comment of a step is reason, note and date (D-1291).
 
-Mutation index (each seen failing): MUTATION X1 `bake_place_steps` puts the step at the START of the list (the order of the author's steps and the audit's is lost: the rebuilt
-table differs); MUTATION X2 `place_step_records` lists no plot.
+Mutation index (each seen failing): MUTATION X2 `place_step_records` lists no plot.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places_export.py -q
 """
-import copy
 from pathlib import Path
 
-import polars as pl
 import pytest
 from app.tests.listed_data import copy_listing
 import yaml
 
 from utils.audit_copy import AuditCopyError, all_audit_steps
-from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
-from app.modules.audit_view import PlaceAudit
+from app.modules.audit_places import audit_copy_for, place_step_records, place_words
 from utils.declared_plans import declared_plan_book
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.modules.orchestrator import DataOrchestrator
@@ -62,49 +57,17 @@ def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_fro
     assert place_step_records(world["graph"], []) == []
 
 
-def test_a_baked_recipe_holds_the_step_at_the_end_of_the_tier_and_changes_nothing_else(world):
-    raw = world["loaded"].raw
-    before = yaml.safe_dump(raw, sort_keys=False)
-    baked = bake_place_steps(raw, [node(), node(place="T2:ResFinder", column="overlap", value=50)], world["plans"])
-    assert yaml.safe_dump(raw, sort_keys=False) == before, "the argument is not changed"
-    table = baked["data_schemas"]["ResFinder"]
-    assert table["tier1"]["steps"][-1]["action"] == "modif_filter" and table["tier1"]["steps"][-1]["column"] == "identity"
-    assert table["tier1"]["steps"][:-1] == raw["data_schemas"]["ResFinder"]["tier1"]["steps"], "the author's steps come first, unchanged"
-    assert table["tier2"]["steps"][-1]["column"] == "overlap" and table["tier2"]["steps"][:-1] == raw["data_schemas"]["ResFinder"]["tier2"]["steps"]
-    assert "audit steps" in table["comment"] and table["comment"].count("Written by the export") == 2
-    # D-1280: the reproducibility recipe keeps the id of the original and is read as an original recipe, so its steps are PLAIN (no audit id; an audit id is for an audit recipe, ST08);
-    # the reason is the step's own comment, and the table names the ids of the audit steps and the steps of audit_steps.yaml
-    added = [table["tier1"]["steps"][-1], table["tier2"]["steps"][-1]]
-    assert all("id" not in step and step["comment"] == "keep the hits below 99 for this check" for step in added), added
-    assert "audit_" in table["comment"] and "of audit_steps.yaml" in table["comment"]
-    untouched = {k: v for k, v in baked["data_schemas"].items() if k != "ResFinder"}
-    assert untouched == {k: v for k, v in raw["data_schemas"].items() if k != "ResFinder"}
-    assert bake_place_steps(raw, [], world["plans"]) == {k: v for k, v in raw.items() if k != "plots"}, "an empty list bakes a copy equal to the recipe, without the loader's mirror `plots`"
-    assert "plots" not in bake_place_steps(raw, [node()], world["plans"]), "a written recipe never carries the loader's mirror of analysis_groups (a root `plots:` does not load again)"
-
-
-def test_the_baked_recipe_is_refused_by_the_checker_when_its_steps_carry_an_audit_id_and_the_recipe_is_not_an_audit_recipe(world):
-    """MUTATION R5: `bake_place_steps` leaves the audit ids on the steps; the recipe, written under the original's id (no `info.audit_of`), then fails the load gate."""
-    from utils.recipe_check import check_recipe
-    baked = bake_place_steps(world["loaded"].raw, [node()], world["plans"])
-    assert [p for p in check_recipe(baked, "run").problems if p.code in ("ST08", "AU05")] == []
-    with_ids = copy.deepcopy(baked)
-    step = with_ids["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-    step["id"] = "audit_1a2b3c4d_1"
-    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code in ("ST08", "AU05")] == ["AU05"]
-
-
-def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
-    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export and in HOME's copy (D-1291)."""
+def test_the_audit_copy_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
+    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment of HOME's audit copy (D-1291)."""
     noted = {**node(), "place_note": "second plate"}
-    step = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    step = audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
     assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"   # no verified_at on this node: no date part
-    assert bake_place_steps(world["loaded"].raw, [node()], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
+    assert audit_copy_for(world["loaded"].raw, [node()], world["plans"]).recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
 
 
 def test_a_step_at_a_table_the_recipe_does_not_have_is_refused(world):
     with pytest.raises(AuditCopyError, match="no_such_table"):
-        bake_place_steps(world["loaded"].raw, [node(place="T1:no_such_table")], world["plans"])
+        audit_copy_for(world["loaded"].raw, [node(place="T1:no_such_table")], world["plans"])
 
 
 # ------------------------------------------------------------------ the export re-checks every step as "Add to audit pipeline" did
@@ -119,36 +82,15 @@ def _bad_steps(world):
 
 
 @pytest.mark.parametrize("case", ["join key drop", "step at the metadata", "empty reason", "table gone"])
-def test_a_defective_step_is_refused_by_both_written_recipes_with_its_id_and_place(world, case):
+def test_a_defective_step_is_refused_by_the_audit_copy_with_its_id_and_place(world, case):
     bad, word = _bad_steps(world)[case]
-    for write in (lambda n: bake_place_steps(world["loaded"].raw, n, world["plans"]),
-                  lambda n: audit_recipe_of(world["loaded"].raw, n, RECIPE_ID, "2026-11-29", world["plans"])):
-        with pytest.raises(AuditCopyError) as err:
-            write([node(), bad])
-        assert bad["id"] in str(err.value) and word in str(err.value), str(err.value)
+    with pytest.raises(AuditCopyError) as err:
+        audit_copy_for(world["loaded"].raw, [node(), bad], world["plans"])
+    assert bad["id"] in str(err.value) and word in str(err.value), str(err.value)
 
 
-def test_a_valid_list_is_still_written(world):
-    nodes = [node()]
-    assert bake_place_steps(world["loaded"].raw, nodes, world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["column"] == "identity"
-    assert audit_recipe_of(world["loaded"].raw, nodes, RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audit"
-
-
-def test_the_recipe_built_from_the_baked_one_gives_the_plot_the_table_of_the_audit_copy(world, tmp_path):
-    """The reproducibility part: the baked recipe, run by the engine as any recipe, builds what HOME's audited plot and the exported data file hold."""
-    nodes = [node()]
-    clear_data_analysis_recipe_cache()
-    anchors = tmp_path / "anchors"
-    audited = PlaceAudit(world["orch"], anchors, tmp_path / "audit").plot_lazy(RECIPE_ID, "amr_heatmap", nodes, world["plans"]).collect()
-    baked = bake_place_steps(world["loaded"].raw, nodes, world["plans"])
-    folder = tmp_path / "pipelines"
-    folder.mkdir()
-    (folder / f"{RECIPE_ID}.yaml").write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    copy_listing(PIPELINES / f"{RECIPE_ID}.data.yaml", folder / f"{RECIPE_ID}.data.yaml")      # W5: the recipe names no data file; its listing does
-    clear_data_analysis_recipe_cache()
-    rebuilt = DataOrchestrator(folder, example_base=ROOT).materialize_tier3(RECIPE_ID, "amr_heatmap", tmp_path / "rebuilt").collect()
-    assert audited.height < 74 and rebuilt.equals(audited), "the recipe alone builds the audited table"
-    clear_data_analysis_recipe_cache()
+def test_a_valid_list_still_makes_the_audit_copy(world):
+    assert audit_copy_for(world["loaded"].raw, [node()], world["plans"]).recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["column"] == "identity"
 
 
 # ------------------------------------------------------------------ the session keeps a step written at a table
@@ -202,18 +144,17 @@ def test_restore_judges_a_stored_key_drop_at_its_own_place_and_keeps_the_filter(
     assert [r["id"] for r in refused] == [drop_key["id"]] and "sample_id" in refused[0]["problem"]
 
 
-def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
-    """MUTATION P1 (seen failing): `audit_recipe_of` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
+def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world):
+    """MUTATION P1 (seen failing): `audit_copy_for` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
     drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
     raw = world["loaded"].raw
-    assert audit_recipe_of(raw, [drop], RECIPE_ID, "2026-11-29", world["plans"])["id"] == f"{RECIPE_ID}_audit"
-    assert bake_place_steps(raw, [drop], world["plans"])
+    assert audit_copy_for(raw, [drop], world["plans"]).recipe
     with pytest.raises(AuditCopyError):
-        bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))
+        audit_copy_for(raw, [drop], declared_plan_book(world["graph"]))
 
 
-def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
-    """D-1280, D-1290: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows. It no longer opens in the recipes
+def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
+    """D-1280, D-1290: an audit recipe (HOME's audit copy, `audit_copy_for` with the engine's plan book, under the id `<id>_audit` with `info.audit_of`; the export writes none now, ADR-108) holds a drop of a key the plan follows. It no longer opens in the recipes
     folder: the gate refuses it as an audit recipe (AU05) and on no other ground (a session opens it). The key-drop part of ST08 is judged in the profile `audit` only, where an audit
     step is accepted: by the plan when it is given, else by names, as AU04 did. Before D-1290 `run` also judged it, so that the app's own export passed HOME's gate.
     MUTATION K1 (seen failing): `is_audit_recipe` is true in every profile -> the run check judges the drop (ST08) and the gate does not name AU05."""
@@ -221,7 +162,9 @@ def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_th
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
     drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
-    exported = audit_recipe_of(world["loaded"].raw, [drop], RECIPE_ID, "2026-12-12", world["plans"])
+    exported = audit_copy_for(world["loaded"].raw, [drop], world["plans"]).recipe
+    exported["id"] = f"{RECIPE_ID}_audit"
+    exported["info"] = {**(exported.get("info") or {}), "audit_of": RECIPE_ID}
     st08 = lambda result: [p for p in result.problems if p.code == "ST08"]          # noqa: E731
     assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop (it refuses the audit step as such, AU05)"
     assert st08(check_recipe(exported, "build")) == []
@@ -304,25 +247,20 @@ def test_a_date_of_spaces_gives_no_date_part_and_a_non_string_note_gives_clean_t
 
 
 def test_audit_copy_for_refuses_a_blank_reason_in_a_node_list(world):
-    from app.modules.audit_places import audit_copy_for
     n = {**node(), "reason": "  "}
     with pytest.raises(AuditCopyError, match="needs its reason"):
         audit_copy_for({"id": "x", "data_schemas": {}}, [n])
 
 
-def test_the_copy_and_the_baked_recipe_write_the_same_comment_in_both_forms(world):
-    """D-1280 one form: HOME's copy and the export write the same comment (note and date included)."""
-    from app.modules.audit_places import audit_copy_for
+def test_the_audit_copy_writes_the_comment_with_the_note_and_the_date(world):
+    """D-1280 one form: the comment of a step of HOME's audit copy holds the reason, the note and the date."""
     noted = {**node(), "place_note": "second plate", "verified_at": WHEN}
-    want = f"{REASON}; Note at this place: second plate; {DAY}"
     (found,) = all_audit_steps(audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe)
-    assert found.step["comment"] == want
-    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-    assert baked["comment"] == want
+    assert found.step["comment"] == f"{REASON}; Note at this place: second plate; {DAY}"
 
 
 def test_the_note_and_the_date_are_not_in_the_user_verified_record_only_in_the_comment(world):
     """"User verified" stays in audit_steps.yaml: the recipe step carries no `user_verified` key."""
     noted = {**node(), "place_note": "n", "verified_at": WHEN, "user_verified": True}
-    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    baked = audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
     assert "user_verified" not in baked and "verified_at" not in baked and "verified_by" not in baked

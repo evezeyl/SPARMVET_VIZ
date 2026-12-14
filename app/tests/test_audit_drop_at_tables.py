@@ -31,7 +31,7 @@ import pytest
 import yaml
 
 import app.handlers.trial_handlers as trial_handlers
-from app.modules.audit_places import audit_recipe_of
+from app.modules.audit_places import audit_copy_for
 from app.modules.audit_shown import request_to_show
 from app.modules.audit_trial import NO_ROW_CHANGED, TABLE_CHANGED, PlaceTrial
 from app.modules.audit_try import drop_fit_problem, trial_places
@@ -207,9 +207,9 @@ def test_nothing_shown_or_a_source_is_refused_with_the_plain_sentence(monkeypatc
 
 # ---- the audit copy, the audit recipe and the export -----------------------------------------------------------------------------
 
-def test_the_audit_recipe_holds_the_drop_at_the_end_of_its_tier_with_the_reason(world):
+def test_the_audit_copy_holds_the_drop_at_the_end_of_its_tier_with_the_reason(world):
     node = drop(AMR_T1, reason="no one reads the overlap of this table")
-    recipe = audit_recipe_of(world.loaded.raw, [node], RECIPE_ID, "2026-11-30", world.plans)
+    recipe = audit_copy_for(world.loaded.raw, [node], world.plans).recipe
     steps = recipe["data_schemas"]["QA_AMR_per_sample"]["tier1"]["steps"] if "QA_AMR_per_sample" in recipe.get("data_schemas", {}) else recipe["joins"]["QA_AMR_per_sample"]["tier1"]["steps"]
     last = steps[-1]
     assert last["action"] == "polars_drop" and last["columns"] == [COLUMN], last

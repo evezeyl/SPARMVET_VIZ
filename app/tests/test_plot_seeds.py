@@ -9,7 +9,6 @@ Places (the pure parts live in app/modules/plot_seeds.py, outside the Shiny hand
   gallery / Blueprint     VizFactory.render(layers)                                          (nothing offered)
   bundle                  export_seed_plan + render_seed_args                                (export_handlers.py)
   record                  seeds_per_layer_record                                             (effective_run.yaml)
-  re-run                  bake_plot_seeds -> the recipe the reproducibility export carries, rendered as written
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_plot_seeds.py -q
 """
@@ -25,14 +24,11 @@ matplotlib.use("Agg")
 
 from app.modules.plot_seeds import (
     audit_pin_of,
-    bake_plot_seeds,
     export_plot_seeds,
     export_seed_plan,
     render_seed_args,
     seed_pins_from_home_state,
-    seed_recipe_note,
     seed_sources_per_plot,
-    seeds_added_to_recipe,
     seeds_per_layer_record,
     seeds_per_plot_record,
     seed_pin_steps,
@@ -63,11 +59,6 @@ def jl(**params):
 
 def jitter_layers(**params):
     return [jl(**params)]
-
-
-def recipe_with(layers):
-    """A recipe with one plot, in the shape the engine carries (analysis_groups)."""
-    return {"analysis_groups": {"grp": {"plots": {"p": {"ui_label": "P", "mapping": {"x": "g", "y": "v"}, "layers": layers}}}}}
 
 
 def positions(df, layers, plot_defaults=None, **render_kwargs):
@@ -124,10 +115,8 @@ def all_places(df, layers, pin):
     plan = export_seed_plan({"p": {"layers": layers}}, home_state, default=DEFAULT)
     bundle = positions(df, layers, **render_seed_args(plan["p"]))
     from_record = positions(df, render_layers(layers, [r["seed"] for r in seeds_per_layer_record(plan)["p"]]))
-    baked = bake_plot_seeds(recipe_with(layers), plan)
-    rerun = positions(df, baked["analysis_groups"]["grp"]["plots"]["p"]["layers"])
     direct = positions(df, layers)                                     # gallery, Blueprint: nothing offered
-    return {"HOME": home, "reference pane": reference, "bundle": bundle, "record": from_record, "re-run": rerun,
+    return {"HOME": home, "reference pane": reference, "bundle": bundle, "record": from_record,
             "gallery / Blueprint": direct}, plan
 
 
@@ -229,91 +218,6 @@ def test_the_record_per_layer_names_each_layer_its_seed_and_its_source():
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# the recipe the reproducibility export carries
-# ---------------------------------------------------------------------------
-
-def baked_layers(layers, plan):
-    return bake_plot_seeds(recipe_with(layers), plan)["analysis_groups"]["grp"]["plots"]["p"]["layers"]
-
-
-def test_baking_does_not_change_the_recipe_it_is_given():
-    recipe = recipe_with(jitter_layers())
-    before = copy.deepcopy(recipe)
-    bake_plot_seeds(recipe, export_plot_seeds({"p": {"layers": jitter_layers()}}, {}, default=DEFAULT))
-    assert recipe == before
-
-
-def test_baking_writes_the_default_so_that_every_seed_used_is_written():
-    assert [l["params"]["random_state"] for l in baked_layers(jitter_layers(), export_plot_seeds({"p": {"layers": jitter_layers()}}, {}, default=DEFAULT))] == [DEFAULT]
-
-
-def test_baking_keeps_a_number_the_recipe_wrote_and_fills_the_others():
-    layers = [jl(random_state=11), jl(), {"name": "geom_bar"}]
-    plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
-    assert [l.get("params", {}).get("random_state") for l in baked_layers(layers, plan)] == [11, DEFAULT, None]
-
-
-def test_baking_two_different_numbers_keeps_both():
-    layers = [jl(random_state=11), jl(random_state=22)]
-    plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
-    assert [l["params"]["random_state"] for l in baked_layers(layers, plan)] == [11, 22]
-
-
-def test_baking_an_audit_pin_overrides_every_random_layer():
-    layers = [jl(random_state=11), jl()]
-    plan = export_plot_seeds({"p": {"layers": layers}}, {"p": 777}, default=DEFAULT)
-    assert [l["params"]["random_state"] for l in baked_layers(layers, plan)] == [777, 777]
-
-
-def test_baking_a_plot_the_recipe_does_not_have_is_an_error_not_a_silent_skip():
-    plan = export_plot_seeds({"ghost": {"layers": jitter_layers()}}, {}, default=DEFAULT)
-    with pytest.raises(KeyError, match="ghost"):
-        bake_plot_seeds(recipe_with(jitter_layers()), plan)
-
-
-def test_baking_a_layer_the_recipe_does_not_have_is_an_error():
-    plan = export_plot_seeds({"p": {"layers": [jl(), jl()]}}, {}, default=DEFAULT)
-    with pytest.raises(KeyError, match="layer 1"):
-        bake_plot_seeds(recipe_with([jl()]), plan)
-    with pytest.raises(KeyError, match="layer 0"):
-        bake_plot_seeds(recipe_with([{"name": "geom_bar"}]), plan)
-
-
-def test_baking_leaves_plots_without_random_layers_untouched():
-    layers = [{"name": "geom_bar"}]
-    plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
-    recipe = recipe_with(layers)
-    assert bake_plot_seeds(recipe, plan) == recipe
-
-
-# ---------------------------------------------------------------------------
-# what the export tells about the seeds it wrote into the recipe
-# ---------------------------------------------------------------------------
-
-def test_the_seeds_added_to_the_recipe_are_listed_with_what_the_recipe_wrote():
-    layers = [jl(random_state=11), jl()]
-    plots = {"p": {"layers": layers}, "q": {"layers": jitter_layers(random_state=3)}}
-    plan = export_plot_seeds(plots, {}, default=DEFAULT)
-    assert seeds_added_to_recipe(plan, plots) == [
-        {"plot": "p", "layer_index": 1, "layer": "geom_point", "seed": DEFAULT, "source": "default", "recipe_wrote": None},
-    ]
-    pinned = export_plot_seeds(plots, {"q": 9}, default=DEFAULT)
-    assert seeds_added_to_recipe(pinned, plots)[-1] == {
-        "plot": "q", "layer_index": 0, "layer": "geom_point", "seed": 9, "source": "audit", "recipe_wrote": 3}
-
-
-def test_the_note_for_the_readme_names_every_added_seed_and_is_empty_when_none_was_added():
-    plots = {"p": {"layers": [jl(random_state=11), jl()]}}
-    note = "\n".join(seed_recipe_note(export_plot_seeds(plots, {}, default=DEFAULT), plots))
-    assert "plot p, layer 1" in note and f"random_state {DEFAULT}" in note and "no number" in note
-    assert "layer 0" not in note, "a number the recipe wrote is not an added seed"
-    fixed = {"p": {"layers": jitter_layers(random_state=1)}}
-    assert seed_recipe_note(export_plot_seeds(fixed, {}, default=DEFAULT), fixed) == []
-    over = "\n".join(seed_recipe_note(export_plot_seeds(fixed, {"p": 9}, default=DEFAULT), fixed))
-    assert "recipe wrote 1" in over
-
-
-# ---------------------------------------------------------------------------
 # an audit pin reaches the render even when the other overrides are absent
 # ---------------------------------------------------------------------------
 
@@ -375,31 +279,17 @@ def test_the_methods_text_names_the_pinned_seed():
 
 
 # ---------------------------------------------------------------------------
-# PROVISIONAL (S3): the recipe default, in the export, the record and the re-run
+# PROVISIONAL (S3): the recipe default, in the export and the record
 # ---------------------------------------------------------------------------
 
-def test_the_export_uses_the_recipe_default_records_it_and_does_not_add_it_to_the_recipe(df):
+def test_the_export_uses_the_recipe_default_and_records_it(df):
     layers = [jl(random_state=11), jl()]
     plots = {"p": {"layers": layers}}
     plan = export_plot_seeds(plots, {}, default=DEFAULT, recipe_default=7)
     assert [(ls.seed, ls.source) for ls in plan["p"]] == [(11, "recipe"), (7, "recipe default")]
     assert seeds_per_plot_record(plan) == {"p": [11, 7]} and seed_sources_per_plot(plan) == {"p": "mixed"}
-    assert seeds_added_to_recipe(plan, plots) == [], "plot_defaults is in the recipe already"
-    assert seed_recipe_note(plan, plots) == []
     shown = positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"]))
     assert np.array_equal(shown, positions(df, render_layers(layers, [11, 7])))
-
-
-def test_the_rerun_of_a_recipe_with_a_recipe_default_draws_the_exported_picture(df):
-    layers = jitter_layers()
-    plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT, recipe_default=7)
-    recipe = recipe_with(layers)
-    recipe["plot_defaults"] = {"random_state": 7}
-    baked = bake_plot_seeds(recipe, plan)
-    assert baked["plot_defaults"] == {"random_state": 7}
-    assert baked["analysis_groups"]["grp"]["plots"]["p"]["layers"] == layers, "the layers stay as written"
-    assert np.array_equal(positions(df, baked["analysis_groups"]["grp"]["plots"]["p"]["layers"], plot_defaults=baked["plot_defaults"]),
-                          positions(df, layers, plot_defaults={"random_state": 7}, **render_seed_args(plan["p"])))
 
 
 def test_an_audit_pin_beats_the_recipe_default_in_the_export():
@@ -502,9 +392,6 @@ def test_a_pin_of_zero_beats_a_written_seed_in_every_place(df):
     assert np.array_equal(pinned, positions(df, render_layers(layers, [0])))
     assert not np.array_equal(pinned, positions(df, layers))                                    # the recipe's 5 does not win
     assert np.array_equal(positions(df, layers, **render_seed_args(plan["p"])), pinned)   # bundle
-    baked = baked_layers(layers, plan)                                                          # re-run
-    assert [l["params"]["random_state"] for l in baked] == [0]
-    assert np.array_equal(positions(df, baked), pinned)
 
 
 def test_a_written_seed_of_zero_holds_over_the_default_and_the_recipe_default_in_every_place(df):
@@ -514,10 +401,8 @@ def test_a_written_seed_of_zero_holds_over_the_default_and_the_recipe_default_in
     assert seed_caption(seeds) == "seed 0, written in the recipe" and reshuffle_offered(seeds) is False
     plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT, recipe_default=7)
     assert seeds_per_plot_record(plan) == {"p": 0} and seed_sources_per_plot(plan) == {"p": "recipe"}
-    assert seeds_added_to_recipe(plan, {"p": {"layers": layers}}) == []
     assert np.array_equal(positions(df, layers, plot_defaults={"random_state": 7}), positions(df, render_layers(layers, [0])))
     assert not np.array_equal(positions(df, layers, plot_defaults={"random_state": 7}), positions(df, render_layers(layers, [7])))
-    assert [l["params"]["random_state"] for l in baked_layers(layers, plan)] == [0]
 
 
 def test_a_recipe_default_of_zero_is_a_seed_in_every_place(df):
@@ -529,10 +414,6 @@ def test_a_recipe_default_of_zero_is_a_seed_in_every_place(df):
     assert seeds_per_plot_record(plan) == {"p": 0} and seed_sources_per_plot(plan) == {"p": "recipe default"}
     assert seed_caption(seed_in_use(layers, {"random_state": 0}, None, "p", default=9)) == "seed 0, recipe default (plot_defaults)"
     assert reshuffle_offered(seed_in_use(layers, {"random_state": 0}, None, "p", default=9)) is False
-    assert seeds_added_to_recipe(plan, {"p": {"layers": layers}}) == []
-    recipe = recipe_with(layers)
-    recipe["plot_defaults"] = {"random_state": 0}
-    assert bake_plot_seeds(recipe, plan)["plot_defaults"] == {"random_state": 0}
     # a factory whose own seed is 9: only the recipe default 0 gives the 0 picture
     spec = {"mapping": {"x": "g", "y": "v"}, "layers": layers}
 
@@ -551,14 +432,11 @@ def test_a_recipe_default_of_zero_is_a_seed_in_every_place(df):
     {"name": "stat_summary", "params": {"fun_data": "mean_cl_boot"}},
     {"name": "geom_pointrange", "params": {"stat": "summary"}},
 ])
-def test_a_bootstrapped_summary_layer_is_recorded_with_its_seed_and_baked_into_the_rerun_recipe(layer):
+def test_a_bootstrapped_summary_layer_is_recorded_with_its_seed(layer):
     layers = [copy.deepcopy(layer)]
     plan = export_plot_seeds({"p": {"layers": layers}}, {}, default=DEFAULT)
     record = seeds_per_layer_record(plan)
     assert record["p"][0]["seed"] == DEFAULT and record["p"][0]["source"] == "default"
-    baked = bake_plot_seeds(recipe_with(layers), plan)
-    spec = next(iter(next(iter(baked["analysis_groups"].values()))["plots"].values()))   # the plot entry is the plot (D-0237)
-    assert spec["layers"][0]["params"]["random_state"] == DEFAULT
 
 
 def test_a_non_random_summary_layer_has_no_seed_in_the_record():

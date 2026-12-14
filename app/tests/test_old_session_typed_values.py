@@ -19,7 +19,7 @@ from app.tests.audit_nodes import audited_lf as audited_frame
 from app.tests.audit_nodes import filter_nodes, home_plot_data
 from app.modules.t3_audit_engine import _apply_filter_rows
 from app.tests.audit_nodes import filter_rows_of as filter_rows_from_nodes
-from app.modules.audit_places import bake_place_steps
+from app.modules.audit_places import audit_copy_for
 from utils.declared_plans import declared_plan_book
 from utils.recipe_graph import build_graph
 from utils.t3_translator import translate_t3_node
@@ -80,7 +80,7 @@ def test_the_exported_recipe_is_written_with_typed_values():
     raw = {"data_schemas": {"t": table}, "analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "target_dataset": "j"}}}},
            "joins": {"j": {"ingredients": [{"dataset_id": "t"}], "tier1": {"steps": []}, "tier2": {"steps": []}}}}
     nodes = [{**n, "place": "T3:p"} for n in NODES]
-    baked = bake_place_steps(raw, nodes, declared_plan_book(build_graph(raw)))
+    baked = audit_copy_for(raw, nodes, declared_plan_book(build_graph(raw))).recipe
     written = [s["value"] for s in baked["analysis_groups"]["g"]["plots"]["p"]["tier3"]["steps"]]
     assert written == [2000, 90.5, [2003, 2004], ["NO", "SE"], [True]]
 
