@@ -1,5 +1,14 @@
 # Handoff: active state (last update 2026-12-12)
 
+## OPEN STATE 2026-12-14 (coordinator c610056c; newest, read first)
+
+- **Export-as-session plan done except the UML boxes.** Merged and pushed on dev: ES-6 eed35ace, ES-7 92c96259 (docs fixed a833e497), METADATA-UPDATE-EXPORT-CONTENT-TEST 0ab003a1, JOIN-IDENTITY-GOLDEN-STALE-PARTS 09959d99. Full headless 18861 passed, 0 failed.
+- **In progress:** SESSION-DUPLICATE-BY-AUDIT-STEPS (branch task/session-duplicate; browser run finishing) and EXPORT-IMPORT-SWITCH-PER-SETUP (branch task/import-switch2; the old task/import-switch is replaced).
+- **Next:** merge those two, then FULL-BROWSER-RUN-AFTER-EXPORT-PLAN on dev.
+- **UML (open):** UML-AUDIT-RECIPE-RUNS-ALONE is widened to about 28 stale boxes; it needs the main checkout with StarUML open there.
+- **Open questions for Eve:** 196, 225, 226, 227 (227: the name of the import control of the Export panel).
+- The older blocks below are history of the same day; where they say ES-6 or ES-7 is in progress, this block wins.
+
 ## OPEN STATE 2026-12-13 (coordinator c610056c)
 
 - **combined-10 landed:** dev 7c9b74d1 (merge of `task/combined-10`, pushed). Checks: headless 18829 passed (two stale tests updated to D-1290 and reviewed); browser list 94 passed, 1 flaky, 2 failed under load and passed alone. Tasks ticked in `tasks.md` (done 2026-12-13): AUDIT-COMMENT-FORM, DOC-WINDOWS-UTF8-GUIDE, NAMES-GROUP-ID-FREE-TEXT, AUDIT-IDS-ONLY-IN-SESSION, SESSION-COPY-CHECK-AT-RESTORE-IMPORT, SEED-PLACES-WAIT-MARGIN, DEMO-DEPLOYMENT-USERS-ONE.
