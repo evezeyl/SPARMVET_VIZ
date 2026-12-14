@@ -137,7 +137,7 @@ def _registers(app):
 
 def _open_panel(page: Page, title: str, probe: str) -> None:
     if page.locator(probe).count() == 0 or not page.locator(probe).first.is_visible():
-        page.locator("#nav_accordion").get_by_text(title).first.click()
+        page.locator("#nav_accordion .accordion-button").filter(has_text=title).first.click()
         _wait_shiny(page)
 
 
@@ -302,8 +302,6 @@ def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
     _one(page, "you already have a session for this recipe on this data with the same audit steps")
     _gone(page, "Imported as", "The data of this session is loaded")
     assert len(_registers(app)) == 2, "no new session was made"
-    _choose(page, OTHER)
-    _choose(page, RECIPE)
 
     # another machine (a second app, a fresh user folder): the same bundle becomes a session there, and it continues
     with _make_app(tmp_path / "second") as app2:
