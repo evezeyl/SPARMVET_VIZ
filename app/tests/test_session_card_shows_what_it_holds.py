@@ -15,7 +15,7 @@ def test_a_session_with_no_audit_says_so_and_shows_its_data(tmp_path, monkeypatc
     screen = Screen(tmp_path, monkeypatch, {})
     text = _card_text(screen)
     assert "amr.tsv (" in text and "bytes" in text, "the data names with their date and size"
-    assert "Audit of " in text and ": none yet" in text and "last used" in text
+    assert "Audit of " in text and ": none yet" in text and "last changed" in text and "by not recorded" in text
 
 
 def test_a_session_with_saved_steps_shows_how_many(tmp_path, monkeypatch):

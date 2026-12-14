@@ -34,6 +34,7 @@ class SessionRow:
     steps: int
     last_used: str         # "YYYY-MM-DD HH:MM" or ""
     older_template: bool
+    changed_by: str = ""   # who last changed it: "not recorded" while the app has no user identity (D-1325)
 
 
 def _when(text: str) -> str:
@@ -57,7 +58,8 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
         sid = s["session_id"]
         recorded = sr.copy_content_of(registers.get(sid) or {}) or ""
         rows.append(SessionRow(session_id=sid, label=(s.get("label") or "").strip() or sid, data=tuple(s.get("data_names") or ()),
-                               metadata=s.get("metadata_version") or "", steps=int(s.get("step_count") or 0), last_used=_when(s.get("latest_t3_saved_at") or s.get("last_used") or ""),
+                               metadata=s.get("metadata_version") or "", steps=int(s.get("step_count") or 0), last_used=_when(s.get("last_changed_at") or s.get("latest_t3_saved_at") or s.get("last_used") or ""),
+                               changed_by=s.get("last_changed_by") or sr.WHO_NOT_RECORDED,
                                older_template=bool(recorded and template_content and recorded != template_content)))
     return rows, refused
 
@@ -68,7 +70,7 @@ def row_lines(row: SessionRow) -> list[str]:
              "Data: " + ("; ".join(row.data) if row.data else "none recorded"),
              (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
              f"Audit steps: {row.steps}",
-             f"Last used: {row.last_used or 'not recorded'}"]
+             f"Last changed: {row.last_used or 'not recorded'}, by {row.changed_by or 'not recorded'}"]
     if row.older_template:
         lines.append(OLDER_WORDS[0].upper() + OLDER_WORDS[1:] + ".")
     return lines

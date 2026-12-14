@@ -240,6 +240,7 @@ def define_server(input, output, session, *,
 
     from app.shared.notices import make_notifier
     _notify = make_notifier(notification_log)
+    _notify_session = make_notifier(notification_log, "session")      # the result line of the session panel: a later result of that panel (a Restore) replaces it
     _notify_data_changed = make_notifier(notification_log, "data_import", "changed")      # a consequence of a Data Import (or of a change outside the app): a part of that panel's result
 
     # How many tables were built and returned without being stored since the app started (inputs changed during the build). A table
@@ -2115,11 +2116,11 @@ def define_server(input, output, session, *,
         with reactive.isolate():
             _notify(text, type=type_, duration=duration)
 
-    def _tell_provenance_failure(stage: str, text: str) -> None:
+    def _tell_provenance_failure(stage: str, text: str, notify=None) -> None:
         if _provenance_told[stage] != text:
             _provenance_told[stage] = text
             with reactive.isolate():      # `_notify` reads and sets the notification log: the effect must not depend on it
-                _notify(text, type="error", duration=12)
+                (notify or _notify)(text, type="error", duration=12)
 
     def _follow_session_copy(recipe_id: str, register, run) -> str | None:
         """W2: after the register of the session of this data is found or made, the view runs THAT session's flat copy of the template (D-0954, D-0999). Returns the recipe hash of the
@@ -2243,10 +2244,16 @@ def define_server(input, output, session, *,
                     # the record could not be read or written: the view stays on the session it was on while the data and the recipe are the same (the steps are not taken away because of a disk error)
                     if cur.get("data_batch_hash") == new_dbh and _steps_recipe["id"] in (None, data_analysis_recipe_id):
                         new_session_id = cur.get("session_id") or ""
-                    _tell_provenance_failure("record", "⚠️ " + notice(
-                        "The record of this session could not be written, so the session cannot be exported or restored "
-                        "from the Session Management panel", "check that the user data folder can be written, then change "
-                        "the recipe or data box again (the record is written again at every change)", exc))
+                    from app.modules.session_manager import DuplicateSessions as _DuplicateSessions
+                    if isinstance(exc, _DuplicateSessions):
+                        # D-1325: several sessions on this data. Not a disk error: the line of the exception says what to do, with no suffix about the folder. It is the result line of the
+                        # session panel (one fixed id), so the Restore of one of the sessions replaces it (rules: "Result lines of the panels")
+                        _tell_provenance_failure("record", "⚠️ " + str(exc), _notify_session)
+                    else:
+                        _tell_provenance_failure("record", "⚠️ " + notice(
+                            "The record of this session could not be written, so the session cannot be exported or restored "
+                            "from the Session Management panel", "check that the user data folder can be written, then change "
+                            "the recipe or data box again (the record is written again at every change)", exc))
             fields = {"data_analysis_recipe_sha256": new_msig, "data_batch_hash": new_dbh, "data_files": new_data_files, "primary_keys": new_pks}
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
             if target != cur:

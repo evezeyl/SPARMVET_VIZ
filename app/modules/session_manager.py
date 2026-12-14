@@ -295,6 +295,13 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
 
 
+def steps_hash_of_save(save: dict | None) -> str:
+    """THE checksum of the audit steps of a save (D-1330, D-1325): `utils.table_keys.audit_steps_hash` of the steps and the Reshuffle seed pins as the save stores them; the checksum of no
+    steps when there is no save. The duplicate rule of the import and the session list ask it, and no other place spells the rule."""
+    save = save or {}
+    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
+
+
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
     """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
 
@@ -557,6 +564,26 @@ class SessionManager:
         return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
                 "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
 
+    def steps_hash_of_session(self, register: dict) -> str:
+        """The checksum of the audit steps of a stored session's newest save (`steps_hash_of_save`); an unreadable session gets a unique value (it equals no other session)."""
+        try:
+            saves = self.list_t3_ghosts(str(register.get("session_id")))
+        except Exception:      # noqa: BLE001 - a stored session whose saves cannot be read is not a duplicate of anything
+            return "unreadable:" + uuid.uuid4().hex
+        return steps_hash_of_save(saves[0] if saves else None)
+
+    def _refuse_several(self, recipe_id: str, found: list) -> None:
+        """D-1325 (option b, PROVISIONAL): with more than one stored session on this recipe, template content and data, a pair with the same audit steps is a duplicate (`DuplicateSessions`, the
+        old line); sessions that differ only in their audit steps are all kept, and the app opens none of them by itself (D-1057, D-1058): `DuplicateSessions` with the line that says to continue one."""
+        if len(found) < 2:
+            return
+        hashes = [self.steps_hash_of_session(r) for r in found]
+        if len(set(hashes)) < len(hashes):
+            raise DuplicateSessions(self._duplicates_line(recipe_id, found))
+        names = "; ".join(f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']})" for r in found)
+        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored and their audit steps differ: {names}. The app does not choose between them. "
+                                "Continue the one you want from the list of sessions (Session Management).")
+
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
         with that content: a changed template on the same data is another session. Raises `DuplicateSessions` when more than one is stored (an error state, told
@@ -564,8 +591,7 @@ class SessionManager:
         if not self.writable:
             return None
         found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files), content_sha256=content_sha256)
-        if len(found) > 1:
-            raise DuplicateSessions(self._duplicates_line(recipe_id, found))
+        self._refuse_several(recipe_id, found)
         return found[0] if found else None
 
     def version_refusal_of(self, register: dict) -> str | None:
@@ -609,9 +635,7 @@ class SessionManager:
             skipped: list = []
             found = sr.find_registers(self.root, recipe_id, data_hash, skipped, content_sha256=content)
             self.skipped_registers = skipped      # the folders that were not used (unreadable, other format, copied by hand): the caller tells the user, never in silence
-            if len(found) > 1:
-                # one session per recipe and main data (small point 3, D-0999): more than one is an error state, told plainly, never a choice made in silence
-                raise DuplicateSessions(self._duplicates_line(recipe_id, found))
+            self._refuse_several(recipe_id, found)      # more than one: told plainly, never a choice made in silence (D-0999; D-1325: other audit steps are kept apart)
             register = found[0] if found else None
         if register is None:
             # W4a (D-1034): the new session's folder is made first and holds its own copy of the template and of every file of the view's intake it reads; the register is written
@@ -883,6 +907,9 @@ class SessionManager:
                     "step_count": steps,
                     "audit_name": sr.audit_display_name(register, sr.current_audit(register) or {}),      # D-0728: "Audit of <session label>" unless the audit has a name of its own
                     "last_used": register.get("last_used", ""),
+                    "last_changed_at": sr.last_change(register, latest_t3)[0],
+                    "last_changed_by": sr.last_change(register, latest_t3)[1],
+                    "steps_hash": steps_hash_of_save(t3_ghosts[0] if t3_ghosts else None),
                     "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
                     "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),
                     "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),
@@ -1223,7 +1250,7 @@ def duplicate_session_ids(sessions) -> set[str]:
     for s in sessions:
         if s.get("legacy_problem") or not s.get("main_data_hash"):
             continue
-        groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash")), []).append(s["session_id"])
+        groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash"), s.get("steps_hash")), []).append(s["session_id"])      # D-1325: the same audit steps too
     return {sid for ids in groups.values() if len(ids) > 1 for sid in ids}
 
 

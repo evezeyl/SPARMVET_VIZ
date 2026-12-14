@@ -320,7 +320,8 @@ def define_session_server(input, output, session, *,
                             ),
                             ui.tags.small(
                                 (f"{s.get('audit_name') or 'Audit'}: {s.get('step_count', 0)} step(s), saved {t3_count} time(s)" if t3_count else f"{s.get('audit_name') or 'Audit'}: none yet")
-                                + (f" · last used {s['last_used'][:10]}" if s.get("last_used") else ""),
+                                + (f" · last changed {str(s.get('last_changed_at') or s['last_used'])[:16].replace('T', ' ')} by {s.get('last_changed_by') or 'not recorded'}"
+                                   if (s.get("last_changed_at") or s.get("last_used")) else ""),
                                 class_="text-muted d-block",
                                 style="font-size:0.7em;",
                             ),
