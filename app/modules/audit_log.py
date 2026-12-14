@@ -20,7 +20,7 @@ PROVISIONAL (the builder's words and choices; the owner reads them): every sente
 sits in `logs/audit_logs` (the design said "in the session folder"; D-0748 puts the logs in the app's logs folder, D-0683 says it goes with the session, which `delete_for_session` does).
 
 # @deps
-# provides: class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
+# provides: function:check_chain_bytes, constant:EVENT_IMPORTED, class:AuditLog, class:AuditLogError, function:step_added_record, function:step_removed_record, function:render_view, function:log_path, function:delete_for_session, function:size_level, function:size_line, function:delete_notice, constant:EVENTS, constant:LIMITS
 # consumes: app/modules/app_root.py (app_folder: the folder of the audit logs)
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/audit_stack.py, app/handlers/export_handlers.py, app/handlers/session_handlers.py, app/tests/test_audit_log.py
 # doc: .claude/knowledge/decision_ledger.md (D-0673, D-0677 to D-0679, D-0681, D-0683, D-0684, D-0688, D-0689, D-0748, D-0817, D-0928, D-0929)
@@ -48,7 +48,8 @@ EVENT_RESTORED = "session_restored"
 EVENT_EXPORT = "export_made"
 EVENT_METADATA = "metadata_changed"         # S7, D-1017: the metadata the session reads changed: which version, why, the tables built again
 EVENT_REAPPLIED = "steps_reapplied"         # S7, D-1019: after a metadata change the steps were applied again: re-measured, set aside or back
-EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT, EVENT_METADATA, EVENT_REAPPLIED)   # the closed list: nothing else is ever written (D-0679; widened by D-1017, D-1019)
+EVENT_IMPORTED = "imported"                 # ES-4, D-1318: the session was imported from a zip; the carried log goes on with this record (from which session id and export name, the run record's hashes; PROVISIONAL fields)
+EVENTS = (EVENT_OPENED, EVENT_ADDED, EVENT_REMOVED, EVENT_RESTORED, EVENT_EXPORT, EVENT_METADATA, EVENT_REAPPLIED, EVENT_IMPORTED)   # the closed list: nothing else is ever written (D-0679; widened by D-1017, D-1019, D-1318)
 
 LOG_SUFFIX = ".audit_log.jsonl"
 NOT_RECORDED = "not recorded"
@@ -78,6 +79,17 @@ def delete_for_session(folder: Path, session_id: str) -> bool:
         return True
     except FileNotFoundError:
         return False
+
+
+def check_chain_bytes(data: bytes, scratch: Path) -> List[Dict[str, Any]]:
+    """The records of a log given as bytes (a copy carried in a zip), after the same chain check as `AuditLog.read` (D-1318, ES-4). `scratch` is a folder the caller owns and removes.
+    Raises `AuditLogError` (naming the line) for a line that is not a record, a broken chain or a changed record; also for bytes that are not UTF-8."""
+    path = Path(scratch) / "carried.audit_log.jsonl"
+    path.write_bytes(data)
+    try:
+        return AuditLog(path).read()
+    except UnicodeDecodeError as error:
+        raise AuditLogError(f"The audit log is not readable text ({error}). The log is not used as it is; nothing was changed in it.") from error
 
 
 def delete_notice(session_id: str) -> str:
@@ -339,6 +351,11 @@ def render_view(records: Sequence[Mapping[str, Any]], *, session_label: str = ""
                 rows = f"rows {x.get('rows_before')} -> {x.get('rows_after')}" if x.get("rows_before") is not None else "no rows"
                 before = f" (before: {x.get('previous_rows_before')} -> {x.get('previous_rows_after')})" if x.get("previous_rows_before") is not None else ""
                 lines.append(f"      {str(x.get('id'))[:8]} at {x.get('place')}: {state}, {rows}{before}" + (f"; why: {x.get('reason')}" if x.get("reason") else ""))
+        elif r["event"] == EVENT_IMPORTED:
+            source = f" from the export {r.get('from_export')}" if r.get("from_export") else " from a session zip"
+            lines.append(f"{stamp}  SESSION IMPORTED  session {r.get('from_session_id')}{source}  the carried log ended on hash {r.get('carried_last_hash') or 'none'} ({r.get('carried_records')} records)")
+            if r.get("export_run"):
+                lines.append(f"      run record sha256 {r['export_run'].get('effective_run_sha256')}  audit steps sha256 {r['export_run'].get('audit_steps_sha256')}")
         elif r["event"] == EVENT_EXPORT:
             ended = f"  the bundle's copy of this log ends on hash {r.get('bundle_log_last_hash')}" if r.get("bundle_log_last_hash") else ""
             lines.append(f"{stamp}  EXPORT MADE  steps in force: {', '.join(str(s)[:8] for s in (r.get('steps_in_force') or [])) or 'none'}  recipe sha256 {r.get('recipe_sha256')}{ended}")

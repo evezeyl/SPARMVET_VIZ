@@ -9,7 +9,7 @@ What is proved (decisions: D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1
 - an old bundle is recognised and refused with its own line; a bundle with two sessions or none too;
 - the round trip on an export with two audit steps: export, import into an empty app folder, restore the way Restore reads the session, export again: every `T3_data_<plot>.tsv` and every
   `*_audited.tsv` equals the file of the first zip (it replaces `test_audit_recipe_runs_alone`); the other computer's own data is different, so only the session's own copies can give the result;
-- the event `imported` names the export and the hashes of its run record; the id log copy is restored; the audit log copy is NOT stored (slice ES-4);
+- the event `imported` names the export and the hashes of its run record; the id log copy is restored; the audit log copy is restored and continued only when the zip holds one (ES-4);
 - a failed write removes everything it made, and a failed replace puts the stored session back.
 
 Mutation index (each seen failing, see tmpAI/reports/es3.md): MUTATION I1 the reader skips the fingerprint check; MUTATION I2 the reader skips row 9; MUTATION I3 the reader reads the whole zip (the results are
@@ -241,8 +241,8 @@ def test_the_event_imported_names_the_export_and_the_hashes_of_its_run_record(tm
     assert "from_export" not in other.read_register(sid)["events"][-1], "a session zip has no export"
 
 
-def test_the_id_log_copy_is_restored_and_the_audit_log_copy_is_not_stored(tmp_path, monkeypatch):
-    """D-0983 restored; ES-4 will carry the audit log. MUTATION I6 (the id log is not restored) fails here."""
+def test_the_id_log_copy_is_restored_and_the_audit_log_copy_is_restored_not_stored_in_the_folder(tmp_path, monkeypatch):
+    """D-0983 restored; the audit log copy is restored in the app folder and continued (test_session_import_audit_log.py, ES-4). MUTATION I6 (the id log is not restored) fails here."""
     world = Wide(tmp_path / "exporting")
     nodes = [step("T1:T")]
     manager, sid = make_session(world, nodes)
@@ -257,7 +257,9 @@ def test_the_id_log_copy_is_restored_and_the_audit_log_copy_is_not_stored(tmp_pa
         assert restored.read_text(encoding="utf-8") == "checks: [one]\n"
         inside = [p.name for p in (importing.root / sid).rglob("*") if p.is_file()]
         assert not any(n.endswith(".id_log.yaml") or n.endswith(".audit_log.jsonl") for n in inside), inside
-        assert not (app_folder(importing.location_4, "audit_logs")).exists() or not list(app_folder(importing.location_4, "audit_logs").iterdir()), "the audit log is ES-4's"
+        from app.modules.audit_log import AuditLog, EVENT_IMPORTED, log_path as audit_log_path
+        records = AuditLog(audit_log_path(app_folder(importing.location_4, "audit_logs"), sid)).read()      # the export wrote a log; it is restored and continued (ES-4)
+        assert records and records[-1]["event"] == EVENT_IMPORTED
 
 
 # ---- row 1: the file ------------------------------------------------------------------------------------------------------------------------------------------------------------------
