@@ -6,8 +6,8 @@ outputs, they are not read; they are only cross-checked through the fingerprints
 
 Every check of `.claude/design/studies/export_as_session_2026-12/DESIGN.md` section 3 (rows 1 to 12b) runs BEFORE anything is written; the first refusal stops the import, writes nothing and
 is one plain line. Then it writes all or nothing: the session is unpacked into a scratch folder, the event `imported` is added to its register, the id log copy is restored (D-0983), the
-folder is moved into `sessions/`; a failure removes everything it made. The audit log copy is NOT restored here (slice ES-4); the copy that the zip holds beside the session files is
-not stored.
+audit log copy is restored under the stored key and continued with ONE record `imported` (ES-4, D-1318; its chain is checked first, row 13), the folder is moved into `sessions/`;
+a failure removes everything it made. The copies of the two logs that the zip holds beside the session files are not stored in the folder.
 
 PROVISIONAL (the builder's words): every sentence of a refusal, the fields of the event `imported`, the line the user sees after an import.
 
@@ -15,7 +15,7 @@ Pure of Shiny.
 
 # @deps
 # provides: function:import_zip, function:session_zip_layout, function:imported_line, class:ZipLayout
-# consumes: app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
+# consumes: app/modules/audit_log.py (check_chain_bytes, AuditLog, EVENT_IMPORTED: ES-4), app/modules/session_manager.py (SessionManager, the refusals and checks that Restore shares: steps_hash_refusal, session_version_refusal, save_data_refusal, check_zip_limits, SessionImportRefused), app/modules/session_part.py (SESSION_PART_DIR), app/modules/session_register.py (REGISTER_FILE, EVENT_IMPORTED, find_registers, add_event), app/modules/session_data.py (copies_of_register, path_in), app/modules/recipe_copy.py (FlatCopy, copy_check_refusal: D-1313, copy_file_name), app/shared/gate.py (checker_problems: check 10, engine_load_problems: check 11), app/modules/name_budget.py (name_problem), app/modules/renamed_keys.py (legacy_session_problem, refused_audit_step_in_ghost), libs/utils/src/utils/table_keys.py (audit_steps_hash)
 # consumed_by: app/modules/session_manager.py (SessionManager.import_session_zip), app/handlers/session_handlers.py, app/tests/test_session_import_one_reader.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-108, .claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3), .claude/knowledge/decision_ledger.md (D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330)
 # @end_deps
@@ -48,6 +48,7 @@ from app.modules.session_manager import (
 )
 from utils import timestamps
 from utils.id_log import log_path as id_log_path
+from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
 from utils.table_keys import audit_steps_hash
 
 RUN_FILE = "effective_run.yaml"
@@ -382,6 +383,14 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             for refusal in (_run_mismatch_refusal(run, copy_sha, zipped, newest), _fingerprint_refusal(zf, layout, run)):
                 if refusal:
                     raise SessionImportRefused(refusal)
+        # row 13 (ES-4, D-1318): the audit log copy the session part carries has an unbroken chain; a broken one refuses the whole import like a changed file
+        log_member = f"{prefix}{session_id}.audit_log.jsonl"
+        if log_member in members:
+            with temporary_folder() as scratch:
+                try:
+                    check_chain_bytes(zf.read(log_member), Path(scratch))
+                except AuditLogError as exc:
+                    raise SessionImportRefused(f"{_REFUSED} ({shown_name(log_member)}). {exc}") from exc
         # rows 12 and 12b: the same recipe, data AND audit steps is a duplicate (refused); the same id with other content asks the user
         same = _stored_duplicate(manager, zipped, _steps_hash_of(newest))
         if same is not None:
@@ -406,6 +415,7 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
     work = root / f".i{uuid.uuid4().hex[:8]}"      # short (D-1115): the unpacked session sits below it
     made: list[Path] = []
     backup: Path | None = None
+    old_audit: bytes | None = None
     try:
         staged = work / session_id
         for info in infos:
@@ -421,7 +431,9 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
         id_log_copy = staged / id_log_path(Path("."), session_id).name
         id_log_bytes = id_log_copy.read_bytes() if id_log_copy.is_file() else None
         id_log_copy.unlink(missing_ok=True)      # the id log lives in the app folder (D-0894); the copy in the zip is restored there below
-        (staged / f"{session_id}.audit_log.jsonl").unlink(missing_ok=True)      # the audit log copy is carried and continued by ES-4, not stored here
+        audit_copy = staged / f"{session_id}.audit_log.jsonl"
+        audit_bytes = audit_copy.read_bytes() if audit_copy.is_file() else None
+        audit_copy.unlink(missing_ok=True)      # the audit log lives in the app folder (D-0748); the copy is restored there below and continued (ES-4, D-1318)
         stored_key = session_id
         keep_both = on_exists == "keep_both" and target.exists()
         if keep_both:
@@ -444,6 +456,20 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_bytes(id_log_bytes)
             made.append(log)
+        if audit_bytes is not None:      # ES-4, D-1318: the carried log is restored under the stored key and goes on with ONE record "imported"
+            alog = AuditLog(audit_log_path(app_folder(manager.location_4, "audit_logs"), stored_key))
+            alog.path.parent.mkdir(parents=True, exist_ok=True)
+            if alog.path.exists():
+                old_audit = alog.path.read_bytes()
+            alog.path.write_bytes(audit_bytes)
+            made.append(alog.path)
+            carried = alog.read()
+            fields: dict[str, Any] = {"from_session_id": session_id, "carried_records": len(carried), "carried_last_hash": carried[-1]["hash"] if carried else ""}
+            if layout.kind == "bundle" and run is not None:
+                fields["from_export"] = layout.top
+                fields["export_run"] = {"effective_run_sha256": hashlib.sha256(run_bytes).hexdigest(), "recipe_sha256": run.get("data_analysis_recipe_sha256"),
+                                        "data_batch_hash": run.get("data_batch_hash"), "audit_steps_sha256": run.get("audit_steps_sha256")}
+            alog.append(EVENT_IMPORTED, fields)
         if backup is not None:
             shutil.rmtree(backup, ignore_errors=True)
             backup = None
@@ -454,6 +480,9 @@ def _write(manager: SessionManager, zf: zipfile.ZipFile, infos: list[zipfile.Zip
                 shutil.rmtree(path, ignore_errors=True)
             else:
                 path.unlink(missing_ok=True)
+        if old_audit is not None:      # a replaced session keeps its own audit log when the import fails
+            (log_path := audit_log_path(app_folder(manager.location_4, "audit_logs"), session_id)).parent.mkdir(parents=True, exist_ok=True)
+            log_path.write_bytes(old_audit)
         if backup is not None and backup.exists():
             backup.rename(target)
         raise
