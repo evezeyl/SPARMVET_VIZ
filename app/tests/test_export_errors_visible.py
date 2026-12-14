@@ -129,24 +129,24 @@ def test_the_generator_tells_which_pictures_got_no_keys(tmp_path, monkeypatch):
     assert ". Suggestion:" in warnings[0]
 
 
-# -- place 13: the reproducibility step ------------------------------------------------------------------------------
+# -- place 13: the session part (it replaces the reproducibility step, D-1311, D-1315) ----------------------------------------------
 
-def test_a_reproducibility_step_that_fails_is_told(tmp_path, monkeypatch):
-    """MUTATION E6 fails here. Before: ERROR.txt inside the zip and nothing on the screen."""
-    monkeypatch.setattr("app.handlers.export_handlers.bake_place_steps", mock.Mock(side_effect=ValueError("cannot translate")))
+def test_a_session_part_that_fails_is_told(tmp_path, monkeypatch):
+    """MUTATION E6 fails here. Before: only session_ERROR.txt inside the zip and nothing on the screen."""
+    monkeypatch.setattr("app.handlers.export_handlers.build_temporary_session", mock.Mock(side_effect=ValueError("cannot build")))
     notes = []
-    archive = _bundle(World(tmp_path), notes, monkeypatch, {"export_include_reproducibility": True})
-    assert any(n.endswith("data_analysis_recipes_reproducibility/ERROR.txt") for n in archive.namelist()), "as before"
-    warnings = [m for m in _texts(notes, "warning") + _texts(notes, "error") if "reproducibility" in m and "cannot translate" in m]
-    assert len(warnings) == 1 and ". Suggestion:" in warnings[0], notes
+    archive = _bundle(World(tmp_path), notes, monkeypatch)
+    assert any(n.endswith("session_ERROR.txt") for n in archive.namelist()), "as before"
+    warnings = [m for m in _texts(notes, "warning") + _texts(notes, "error") if "session part" in m and "cannot build" in m]
+    assert warnings and any(". Suggestion:" in w for w in warnings), notes   # a second note sums up the incomplete bundle (D-0050)
 
 
-def test_a_reproducibility_step_that_works_is_not_told(tmp_path, monkeypatch):
+def test_a_session_part_that_works_is_not_told(tmp_path, monkeypatch):
     """The control."""
     notes = []
-    archive = _bundle(World(tmp_path), notes, monkeypatch, {"export_include_reproducibility": True})
-    assert any("data_analysis_recipes_reproducibility/tiny.yaml" in n for n in archive.namelist())
-    assert not [m for m in notes if "could not be built" in m[1]]
+    archive = _bundle(World(tmp_path), notes, monkeypatch)
+    assert any("/session/" in n and n.endswith("session.json") for n in archive.namelist())
+    assert not [m for m in notes if "session part" in m[1]]
 
 
 # -- place 14: Quarto ----------------------------------------------------------------------------------------------------

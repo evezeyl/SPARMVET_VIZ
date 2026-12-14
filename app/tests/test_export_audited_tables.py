@@ -148,58 +148,27 @@ def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table
     assert tsv(members, "C/T2_data_audited.tsv").height == tsv(members, "C/T1_data_audited.tsv").height - 1, "the step at tier 2 of C removes s1 there and no more"
 
 
-# -------------------------------------------------------------------------------------- the audit recipe of the bundle (D-0622)
-def test_an_export_made_in_audit_mode_holds_the_audit_recipe_and_running_it_alone_gives_the_exported_tables(tmp_path, monkeypatch):
-    """The recipe in `audit_recipe/`, written to a folder of its own and run by a fresh orchestrator, builds the audited tables and the table of the plot that the bundle holds."""
-    import yaml
-    from utils import recipe_tiers
-    from utils.table_keys import load_data_analysis_recipe
-    from app.modules.orchestrator import DataOrchestrator
+# -------------------------------------------------------------------------------------- no audit recipe in the bundle (D-1311)
+def test_an_export_made_in_audit_mode_holds_no_audit_recipe_and_its_steps_are_in_the_session_part(tmp_path, monkeypatch):
+    """D-1311: the export stops writing `audit_recipe/`; the steps are the saved audit steps of the session part (D-1317) and `audit_steps.yaml`."""
+    import json
     nodes = [step("T1:T", column="group", value="A", reason="keep group A"), step("T2:C", column="sample_id", op="ne", value="s1", reason="s1 failed"),
              step("T3:p", column="sample_id", op="ne", value="s2", reason="s2 failed")]
-    members, world = export(tmp_path / "audit", monkeypatch, nodes, in_audit=True)
-    assert [n for n in members if n.startswith("audit_recipe/")] == ["audit_recipe/tiny_audit.yaml"]
-    folder = tmp_path / "from_the_bundle"
-    folder.mkdir()
-    (folder / "tiny_audit.yaml").write_bytes(members["audit_recipe/tiny_audit.yaml"])
-    recipe = yaml.safe_load(members["audit_recipe/tiny_audit.yaml"])
-    assert recipe["id"] == "tiny_audit" and "audit recipe of 'tiny'" in recipe["info"]["description"]
-    for node, words in zip(nodes, ("keep group A", "s1 failed", "s2 failed")):
-        # D-1280: the step is a plain step with its audit id and its reason as its own comment; the node id of audit_steps.yaml is named in the comment of its table or plot
-        assert any(recipe_tiers.is_audit_step(s) and s.get("comment") == words for s in _all_steps(recipe)), f"the step of '{words}' is visible with its audit id and its reason"
-        assert node["id"] in yaml.safe_dump(recipe), f"the step {node['id']} of audit_steps.yaml is named in the recipe"
-    # W5 (D-0967): the audit recipe names no data file; its data is listed next to it (here the world's own files) to run it alone
-    copy_listing(world.data_analysis_recipes_dir / "tiny.data.yaml", folder / "tiny_audit.data.yaml", "tiny_audit")
-    clear_data_analysis_recipe_cache()
-    fresh = DataOrchestrator(folder, example_base=world.root)
-    anchors = tmp_path / "alone"
-    t1_c = fresh.materialize_tier1("tiny_audit", "C", anchors / "C.parquet").collect()
-    t2_c = fresh.materialize_tier2("tiny_audit", "C", anchors / "C.parquet").collect()
-    plot = fresh.materialize_tier3("tiny_audit", "p", anchors).collect()
-    as_text = lambda frame: frame.with_columns(pl.all().cast(pl.String))
-    assert as_text(t1_c).equals(tsv(members, "C/T1_data_audited.tsv")) and as_text(t2_c).equals(tsv(members, "C/T2_data_audited.tsv"))
-    assert as_text(plot).equals(tsv(members, "C/T3_data_p.tsv")), "the table of the plot, from the audit recipe alone, is the exported T3 file"
-    assert load_data_analysis_recipe(folder / "tiny_audit.yaml").raw["id"] == "tiny_audit"
-    clear_data_analysis_recipe_cache()
+    members, _world = export(tmp_path / "audit", monkeypatch, nodes, in_audit=True)
+    assert not any(n.startswith("audit_recipe/") for n in members)
+    saves = [n for n in members if n.startswith("session/") and "/audits/" in n and n.endswith(".json")]
+    assert saves, "the session part holds a save of the audit steps"
+    text = members[sorted(saves)[-1]].decode()
+    saved_reasons = {step_["reason"] for step_ in json.loads(text)["audit_pipeline"]} if "audit_pipeline" in json.loads(text) else set()
+    assert {"keep group A", "s1 failed", "s2 failed"} <= saved_reasons or all(n["id"] in text for n in nodes)
 
 
-def _all_steps(recipe):
-    for body in list(recipe.get("data_schemas", {}).values()) + list(recipe.get("joins", {}).values()):
-        for tier in ("tier1", "tier2"):
-            yield from (body.get(tier) or {}).get("steps", [])
-    for group in recipe.get("analysis_groups", {}).values():
-        for entry in group["plots"].values():
-            yield from (entry.get("tier3") or {}).get("steps", [])
-
-
-def test_the_readme_and_the_report_say_where_the_audit_recipe_is_and_that_it_is_not_for_the_recipes_folder(tmp_path, monkeypatch):
+def test_the_readme_and_the_report_do_not_speak_of_an_audit_recipe_file(tmp_path, monkeypatch):
     members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     for text in (readme, report):
-        assert "audit_recipe/tiny_audit.yaml is the audit recipe of 'tiny'" in text
-        assert "it is not a recipe to put in the recipes folder, which holds templates only" in text, "D-1290: no text tells the user to put the audit recipe in the recipes folder"
-        assert "put the file in the recipes folder" not in text and "the app opens it" not in text and "<audit id>.data.yaml" not in text
-    assert "audit_recipe/<id>_audit.yaml" in readme.split("Contents:")[1]
+        assert "audit_recipe/" not in text and "put the file in the recipes folder" not in text
+    assert "session/" in readme.split("Contents:")[1]
 
 
 def test_no_audit_recipe_in_an_export_with_no_step_or_made_in_exploration_mode(tmp_path, monkeypatch):

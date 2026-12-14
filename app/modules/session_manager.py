@@ -21,10 +21,10 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
-# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
+# provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
-# consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
+# consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
@@ -890,20 +890,23 @@ class SessionManager:
     # 22-A-12: Export session as zip
     # ------------------------------------------------------------------
 
+    def write_session_part(self, zf: "zipfile.ZipFile", session_id: str, prefix: str = "") -> dict[str, str]:
+        """THE writer of the session part of a zip, for the session zip (no prefix) and for the export bundle (`<bundle>/session/`): the session folder byte for byte, then the id log
+        and the audit log of the session beside its files (D-0983, D-1318). Returns `{member name: sha256}` (`session_part.write_session_part`)."""
+        from app.modules.audit_log import log_path as audit_log_path
+        from app.modules.session_part import write_session_part
+        return write_session_part(zf, self.session_dir(session_id), session_id, prefix=prefix,
+                                  id_log=id_log_path(app_folder(self.location_4, "id_logs"), session_id),
+                                  audit_log=audit_log_path(app_folder(self.location_4, "audit_logs"), session_id))
+
     def export_session_zip(self, session_id: str) -> bytes:
-        """Zip {session_id}/ into in-memory bytes for download."""
+        """Zip {session_id}/ into in-memory bytes for download: the same session part as the export bundle (one writer, D-1317)."""
         if not self.writable:
             raise SessionsNotWritable(self.not_writable_text())
         import io
-        d = self.session_dir(session_id)
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            for f in d.rglob("*"):
-                if f.is_file():
-                    zf.write(f, arcname=f.relative_to(self.root))
-            idl = id_log_path(app_folder(self.location_4, "id_logs"), session_id)
-            if idl.is_file():      # D-0983: the zip carries a copy of the id log; the app folder stays its place
-                zf.write(idl, arcname=f"{session_id}/{idl.name}")
+            self.write_session_part(zf, session_id)
         return buf.getvalue()
 
     # ------------------------------------------------------------------

@@ -21,9 +21,8 @@ EXPORT_LABEL_FIELD = "export_user_name"
 EXPORT_LABEL_DEFAULT = ""
 
 # The fields that are remembered per session, with the value a first visit shows (D-0294: plot format SVG, report format HTML).
-# `export_include_reproducibility` is the mode tick (D-0295: it stays as built).
+# There is no mode tick any more: every bundle holds everything (D-1315 replaces D-0298 and D-0295).
 EXPORT_FIELD_DEFAULTS: dict = {
-    "export_include_reproducibility": False,
     "export_preset": "web",
     "export_plot_format": "svg",
     "export_report_format": "html",
