@@ -374,3 +374,25 @@ def test_a_reshuffle_never_replaces_the_save_of_a_step_and_a_step_after_it_start
     _reshuffle(manager, sid, two_steps, 6)
     assert len(_saves_on_disk(manager, sid)) == 4, "the save of the step stays between the two reshuffles' saves: nothing is replaced"
     assert len(manager.list_t3_ghosts(sid)) == 4
+
+
+def test_after_a_metadata_update_with_saving_on_the_newest_save_equals_the_view_and_the_steps_check_passes(tmp_path):
+    """D-1337 (the session is saved in its final state), C4, D-1324: the metadata update re-applies the steps (`remeasured` and `measured_on` are put on them) and then saves through
+    `_save_session_after_step` (the handler's `save_session`). With saving on, the newest save then holds the steps the view shows, so the export is not refused. With the save left out
+    (what a setup with saving off, such as qa, does) the steps check refuses: MUTATION M1 (the save removed) fails the first assert of the second half."""
+    import ast
+    from app.modules import metadata_update as mu
+    from app.modules.audit_session_save import save_audit_session
+    manager, sid = make_session(Wide(tmp_path), [step("T1:T")], overrides={})
+    before = [step("T1:T")]
+    result = mu.reapply(before, lambda applied, node: (10, 7), version="m2", metadata_sha256="abc", now="2026-12-14T10:00:00")
+    view = list(result.nodes)
+    assert view[0].get("remeasured"), "the re-applied step carries the new measure: the view differs from the older save"
+    assert session_part.steps_check(manager, sid, view, {})[0] == "refused", "before the save the newest save is the older one"
+    assert save_audit_session({"session_id": sid, "audit_pipeline": view, "t3_plot_overrides": {}}, manager) is None
+    assert session_part.steps_check(manager, sid, view, {})[0] == "real"
+    # the wiring: the handler's effect saves after it sets the new state (read from the source)
+    src = (Path(__file__).resolve().parents[1] / "handlers" / "metadata_update_handlers.py").read_text()
+    effect = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_apply_steps_again_on_new_metadata")
+    calls = [n.func.id for n in ast.walk(effect) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+    assert "save_session" in calls, "the effect saves the session after the steps are applied again"
