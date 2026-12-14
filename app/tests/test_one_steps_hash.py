@@ -74,7 +74,7 @@ def test_a_session_saved_with_the_old_code_has_no_mismatch():
     assert audit_steps_hash(None, None) == audit_steps_hash([], {})
 
 
-SKIP_DIR_NAMES = {"tests", ".venv", "build", "dist", "__pycache__"}
+SKIP_DIR_NAMES = {"tests", "build", "dist", "__pycache__"}
 
 
 def _is_skipped_dir(name: str) -> bool:
