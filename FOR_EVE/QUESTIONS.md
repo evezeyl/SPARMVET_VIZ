@@ -84,6 +84,17 @@ Recommendation: (A). A row condition at T1 can take some rows of a sample and ke
 
 What changes for a user with (A): the report's audit table has two count columns instead of one.
 
+### 223. Import: what happens when the fingerprint of an output file does not match
+
+Every bundle gives a fingerprint to the audit steps, to the readable list `audit_steps.yaml`, and to the output files (tables, plots, report) (D-1324). You decided that audit steps that do not match their hash are refused (D-1296). No decision says what the import does when the fingerprint of `audit_steps.yaml` or of an output file does not match. The import reads only the session part (C6); the tables and plots are built again at Restore from it.
+Options:
+- (A) Refuse the whole import when any fingerprint does not match, with a plain line naming the file. Pro: the same rule as D-1296 (the files of an export are not edited by hand); an altered bundle is never taken in. Con: a bundle whose session part is intact is refused because, for example, someone opened and saved a plot picture.
+- (B) Refuse when `audit_steps.yaml` does not match (it must say the same as the saves); for an output file, import and show a line naming the file that changed.
+- (C) Check only the session part; the output fingerprints are for a reader who checks the bundle outside the app.
+Recommendation: (A). It keeps one rule for every file of an export, and the line tells the user which file was changed.
+
+What changes for a user with (A): a bundle with any changed file is refused, and the line names the file.
+
 ## Counts
 
-2026-12-13, after the answers: open questions 4 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 5 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
