@@ -113,7 +113,7 @@ def test_no_second_definition_of_the_steps_hash_exists():
 
 def test_save_export_and_restore_call_the_one_function():
     """Save, the export record and the session part compute the hash with `audit_steps_hash`; Restore and the ONE import reader (`session_import.import_zip`, ES-3) compare it through
-    `steps_hash_refusal` (D-1296), which lives in session_manager and calls `audit_steps_hash`; the import reader also computes it for its fingerprint."""
+    `steps_hash_refusal` (D-1296), which lives in session_manager and calls `audit_steps_hash`; the import reader computes it for its fingerprint and the duplicate rule through `steps_hash_of_save` (session_manager, D-1325), which is the only caller of `audit_steps_hash` there: import -> `steps_hash_of_save` -> `audit_steps_hash`."""
     def _tree(rel):
         return ast.parse((ROOT / rel).read_text(encoding="utf-8"))
 
@@ -126,7 +126,9 @@ def test_save_export_and_restore_call_the_one_function():
         "app/modules/session_manager.py": _calls("app/modules/session_manager.py", {"audit_steps_hash"}),
         "app/handlers/export_handlers.py": _calls("app/handlers/export_handlers.py", {"audit_steps_hash"}),
         "app/modules/session_part.py": _calls("app/modules/session_part.py", {"audit_steps_hash"}),
-        "app/modules/session_import.py (fingerprint)": _calls("app/modules/session_import.py", {"audit_steps_hash"}),
+        "app/modules/session_import.py (fingerprint, through steps_hash_of_save)": _calls("app/modules/session_import.py", {"steps_hash_of_save"}),
+        "app/modules/session_import.py (no second copy: it does not call audit_steps_hash itself)": not _calls("app/modules/session_import.py", {"audit_steps_hash"}),
+        "app/modules/session_manager.py (steps_hash_of_save)": _calls("app/modules/session_manager.py", {"audit_steps_hash"}, "steps_hash_of_save"),
         "app/modules/session_import.py (import_zip compares)": _calls("app/modules/session_import.py", {"steps_hash_refusal"}, "import_zip"),
         "app/handlers/session_handlers.py (Restore)": _calls("app/handlers/session_handlers.py", {"steps_hash_refusal"}),
     }
