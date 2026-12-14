@@ -234,20 +234,12 @@ def _gate_refusal(copy_file: Path) -> str | None:
     return None
 
 
-def _steps_of_stored(manager: SessionManager, register: dict) -> str:
-    try:
-        saves = manager.list_t3_ghosts(str(register.get("session_id")))
-    except Exception:      # noqa: BLE001 - a stored session whose saves cannot be read is not a duplicate of anything
-        return "unreadable:" + uuid.uuid4().hex
-    return steps_hash_of_save(saves[0] if saves else None)
-
-
 def _stored_duplicate(manager: SessionManager, zipped: dict, zip_steps: str) -> dict | None:
     """Rows 12 and 12b (D-1325, which refines D-0743 and D-1062): the stored register with the same recipe, the same main data (and the same copy of the template) AND the same audit steps, or None.
     A stored session that differs in its audit steps is no duplicate: both can be kept."""
     found = manager.registers_equal_to(zipped)
     for register in found:
-        if _steps_of_stored(manager, register) == zip_steps:
+        if manager.steps_hash_of_session(register) == zip_steps:
             return register
     return None
 
