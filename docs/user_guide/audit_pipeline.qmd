@@ -131,7 +131,7 @@ When you export while you are in **Audit** mode, every table that an audit step 
 
 ### The audit recipe of an export made in Audit mode
 
-An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It is a recipe like any other: put the file in the recipes folder with the data it reads (its data references are the original's, the data files are not copied) and the app opens it and runs it on its own, with no session. Running it gives the audited tables at every tier and the audited Result data (T3) of every plot of that export. The README and the report say where it is.
+An export made in **Audit** mode also holds the **audit recipe**, in the folder `audit_recipe/`, as `<recipe id>_audit.yaml`. It is a copy of your session's recipe (the copy of the template the session works on, one file) with every audit step written at its place (the end of the tier you wrote it at), each step with its reason, its audit id and its day in its own comment, so no step is hidden. It records what was done in that export. It is not a recipe to put in the recipes folder, which holds templates only: the app refuses a recipe that holds audit steps or `info.audit_of` there and in BLUEPRINT (check AU05), and accepts it only inside a session. The README and the report say where it is.
 
 ### Writing good reasons {#writing-good-reasons}
 
@@ -223,6 +223,9 @@ The panel has these actions (the words are as built):
 - **Export Active Session (.zip)**: downloads the session folder (its register and its saves, no data) for archiving or sharing.
 - **Import a .zip session**: loads a session exported by another person or another machine. If the app already has a session for the same recipe content and the same data, the import is refused and the app names the stored session: use it, or delete it and import again. You are asked to choose Replace, Keep both or Cancel only when the same session key comes with different data.
 - **Delete Session** and **Delete All Sessions**: both ask for confirmation first. They remove the session and its saves. The copies of data you uploaded that only this session used are removed too, and the dialog names them with their size.
+
+**Do not edit the files of a session or of an export by hand.** Every save records a checksum of its audit steps. At Restore and when you import a session .zip, a save whose audit steps do not match their checksum, or a save that has no checksum (for example one written by an older version), is refused with a plain line, and nothing is applied or written. To work again, restore from a copy of the session folder or start a new session.
+
 
 If the template file has changed since the session was made, the app tells you before it builds anything from the changed file. **Keep my copy** goes on with the old session on its own copy of the template; **Start a new session on the new template** begins a new session on data you choose, with no audit steps. The old session is not deleted: it stays in the list and you can continue it later. A changed template on the same data is always a new session.
 

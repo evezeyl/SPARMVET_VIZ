@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app.modules.data_import_check import apply_import, check_candidates
-from app.shared.file_check import SEPARATOR, TEST_LAB_WAY_OUT
+from app.shared.file_check import SEPARATOR, TEST_LAB_WAY_OUT, UTF8_GUIDE_POINTER
 from app.tests.test_data_import_check import T_OWN, World
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,7 +33,8 @@ def test_without_test_lab_the_words_are_the_ingestions_own_and_name_the_line(tmp
     message, _, way_out = v.error.partition(SEPARATOR)
     assert not v.ok and "not UTF-8 text" in message and "Windows-1252" in message
     assert "line 3" in message and "Tromsø" in message                            # the line of the first bad byte and how it reads
-    assert way_out == "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files."
+    assert way_out == "Save the file as UTF-8 text (tab-separated) and upload it again; the app does not convert files." + UTF8_GUIDE_POINTER
+    assert "Saving a File as UTF-8 on Windows" in way_out                        # the pointer to the user guide (D-1297)
     assert "Test Lab" not in v.error
 
 
@@ -41,7 +42,7 @@ def test_with_test_lab_the_way_out_says_that_it_converts_the_file(tmp_path):
     w = World(tmp_path)
     off, on = check(w, w.upload("T.tsv", CP1252, "T"), False), check(w, w.upload("T2.tsv", CP1252, "T"), True)
     assert on.error.partition(SEPARATOR)[0].replace("T2.tsv", "T.tsv") == off.error.partition(SEPARATOR)[0]      # the reason is the same
-    assert on.error.partition(SEPARATOR)[2] == TEST_LAB_WAY_OUT and "Test Lab converts it to UTF-8" in on.error
+    assert on.error.partition(SEPARATOR)[2] == TEST_LAB_WAY_OUT + UTF8_GUIDE_POINTER and "Test Lab converts it to UTF-8" in on.error
 
 
 @pytest.mark.parametrize("raw", [T_OWN.encode("utf-16"), T_OWN.encode("utf-32")], ids=["utf16", "utf32"])

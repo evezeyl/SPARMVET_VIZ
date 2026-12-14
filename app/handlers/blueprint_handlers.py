@@ -2465,7 +2465,12 @@ def define_server(input, output, session, *,
         _grp_modal_ctx.set({"path": path})
         ui.modal_show(
             ui.modal(
-                ui.input_text("bp_new_group_id", "Group ID (snake_case)", ""),
+                ui.input_text("bp_new_group_id", "Group ID", "",
+                              placeholder="e.g. Quality Control"),
+                ui.tags.small(
+                    'Free text. Not allowed: / \\ : * ? " < > | and a space or dot at the end.',
+                    class_="text-muted d-block mb-1",
+                ),
                 ui.input_text("bp_new_group_label", "Label (optional)", ""),
                 ui.input_action_button(
                     "btn_bp_grp_submit", "Create",

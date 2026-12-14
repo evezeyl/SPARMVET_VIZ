@@ -483,19 +483,37 @@ def _insert_after_top_level_anchor(raw: str, anchor: str, block_text: str) -> st
     return None
 
 
+def _line_key(line: str) -> str | None:
+    """The mapping key a line `<key>:` holds, as YAML reads it (plain, 'single' or "double" quoted), else None.
+
+    A group id is free text (D-1305): one that YAML must quote (`#tag`, `yes`, `123`, `- x`) is written quoted, so a match on the text `<id>:` would miss it.
+    The key is compared as text (`yes` read as a boolean by YAML 1.1 is still the group `yes` when it is quoted, as the app writes it)."""
+    text = _key_line(line).strip()
+    if not text.endswith(":"):
+        return None
+    try:
+        parsed = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return None
+    if isinstance(parsed, dict) and len(parsed) == 1 and next(iter(parsed.values())) is None:
+        return str(next(iter(parsed)))
+    return None
+
+
 def _insert_into_group_plots(raw: str, group_id: str, block_text: str) -> str | None:
-    """Insert block_text after the `plots:` line nested under `  <group_id>:`."""
+    """Insert block_text after the `plots:` line nested under the group `group_id` (indent 2), whatever way YAML writes its key."""
     lines = raw.split("\n")
     in_group = False
     for i, line in enumerate(lines):
         stripped = _key_line(line).strip()
+        indent2 = line.startswith("  ") and not line.startswith("   ")
         # group header at indent 2
-        if line.startswith("  ") and not line.startswith("   ") and stripped == f"{group_id}:":
+        if indent2 and _line_key(line) == group_id:
             in_group = True
             continue
         if in_group:
             # a new indent-2 sibling ends the group before we found plots:
-            if line.startswith("  ") and not line.startswith("   ") and stripped.endswith(":"):
+            if indent2 and stripped.endswith(":"):
                 if stripped != "plots:":
                     return None
             if stripped == "plots:":

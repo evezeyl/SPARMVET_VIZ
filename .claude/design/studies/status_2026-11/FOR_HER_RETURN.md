@@ -41,7 +41,7 @@ One list, fewest first by what each touches. Each has options and a recommendati
 
 | 21 | Two browser tabs on the same recipe and data share one audit folder: an apply in one tab can change what the other tab's remembered result reads (existed before today; found by the review of the trial engine) | a key check each time a stored audit table is read (a mismatch says "this table was rebuilt by another session, reload") / an audit folder per session (costs rebuilding) / leave | the key check, built with the slice that wires the trial into HOME |
 | 22 | Two app processes sharing one user place: at start, the clean-up of tried steps removes every trial folder, also another process's | a mark of the process in the folder name / separate user places per process / leave (no such deployment today) | leave until a deployment needs it; noted in the code |
-| 23 | The boundary rule says agents strictly respect `.aiignore`; the archive is now ignored, but a manifest in it is meant to be read when a task names it | add one sentence to the rule file / leave | add the sentence |
+| 23 | The boundary rule says agents strictly respect `.aiignore`; the archive is now ignored, but a manifest in it is meant to be read when a task names it | add one sentence to the rule file / leave | add the sentence <!-- audit:allow-old-word --> |
 
 ## C2. New from slice 3a (the shown item; built, in review 2026-11-26 evening)
 | # | Question | Options | Built as (provisional) |

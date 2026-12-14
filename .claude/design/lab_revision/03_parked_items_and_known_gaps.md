@@ -153,7 +153,7 @@ State: **R** = I confirmed it by reading now; **run** = confirmed by a probe now
 | `TEST_LAB.md:836-840` (Code Modules) | `test_lab_studio.py` as "UI and server handlers for all TEST_LAB tools"; `reconciler.py` "is migrated" and `libs/id_reconciliation/` "to be created" | the handlers are in `H`; the library exists |
 | `TEST_LAB.md:862-875` (Open Questions) | "All design questions resolved 2026-05-22. No open items." | the open choices of `02` section M |
 | `.claude/rules/rules_test_lab.md` | section 4b known bugs (fixed); 4c action list; 3d `load_scenario()`; 8 file layout (`steps.py`, missing `recipe_steps.py` and three test files); 9 the `ConfigManager.load()` gate; 1 "Closing a tool panel resets it"; 10 two greps that fail on harmless files | `02` sections H, K |
-| ADR-084 | format 0 words (`join_manifests`, `ManifestBootstrapper`, `type:`); its own banner says "Partly stale" | `architecture_decisions.md:4006` |
+| ADR-084 | format 0 words (`join_manifests`, `ManifestBootstrapper`, `type:`); its own banner says "Partly stale" | `architecture_decisions.md:4006` <!-- audit:allow-old-word --> |
 | `.claude/design/developer_workflow.md:89` | `final_contract` | ADR-100 |
 | `docs/workflows/test_lab_sdk.qmd` | ADR-084 for the rename (ADR-068); the extractor as "Stage A"; "990 lines" | read |
 | `docs/appendix/test_lab_rationale.qmd` | "never authors `tier1`/`tier2`" | read |

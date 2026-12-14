@@ -119,11 +119,11 @@ def test_a_filter_on_a_column_an_earlier_audit_step_dropped_is_not_judged_by_the
 
 
 def test_an_audit_step_in_a_recipe_that_is_not_an_audit_recipe_is_refused_by_the_id_check_and_its_value_is_judged_like_any_step():
-    """D-1280: an audit step is a plain step, so its value is judged like every step's; outside an audit recipe its audit id is refused (ST08)."""
+    """D-1280: an audit step is a plain step, so its value is judged like every step's; outside the profile `audit` (a session) its audit id is refused (AU05, D-1290)."""
     audit = start_audit(recipe(), AUD)
     add_step(audit, "T1:A", FILTER_WRONG, "why")
     found = codes(check(audit.recipe, "run"))
-    assert "ST08" in found and "ST12" in found
+    assert "AU05" in found and "ST12" in found
 
 
 # ---- point 3: a key column cannot be dropped through the audit ----------------------------------------------------------------------------------------

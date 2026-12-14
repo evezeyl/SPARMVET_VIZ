@@ -304,9 +304,9 @@ def test_two_recipes_with_the_same_plot_id_in_one_folder_both_pass_every_check(t
             assert run_check("data_check", path) == [], (path.name, "data_check")
 
 
-def test_an_audit_recipe_beside_its_original_passes_the_check(tmp_path):
-    """The audit recipe as `audit_recipe_of` writes it (with a step at tier 1 of ResFinder) passes the recipe check with `info.audit_of` (D-0354), beside its original in one
-    folder; it keeps the original's plot ids, which is no clash: a plot id is unique per recipe (D-0771, D-1168)."""
+def test_an_audit_recipe_beside_its_original_is_refused_by_the_recipes_folder_check(tmp_path):
+    """The audit recipe as `audit_recipe_of` writes it (with a step at tier 1 of ResFinder) is an audit recipe, and the recipes folder holds templates only (D-1290): the check of the
+    folder refuses it (AU05) at the key and at the step, and its original passes. It keeps the original's plot ids, which is no clash: a plot id is unique per recipe (D-0771, D-1168)."""
     import yaml
     from app.modules.audit_places import audit_recipe_of
     from utils.table_keys import load_data_analysis_recipe
@@ -320,7 +320,9 @@ def test_an_audit_recipe_beside_its_original_passes_the_check(tmp_path):
     assert recipe["info"]["audit_of"] == "1_test_data_ST22_dummy"
     target = work / f"{recipe['id']}.yaml"
     target.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    assert run_check("recipe_check", target) == [] and run_check("recipe_check", original) == []
+    refused = run_check("recipe_check", target)
+    assert len(refused) == 2 and all("AU05" in line for line in refused), refused
+    assert run_check("recipe_check", original) == []
 
 
 def test_an_empty_yaml_file_in_a_recipe_folder_is_reported(tmp_path):

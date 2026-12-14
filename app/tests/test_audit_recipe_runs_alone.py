@@ -3,10 +3,10 @@
 Proved on the demo `1_test_data_ST22_dummy` and its real data, with audit steps at tier 1 and tier 2 of ResFinder and at tier 3 of `amr_heatmap` together:
 - the recipe, written to a folder of its own and run by a FRESH orchestrator with no session and no audit machinery, gives EVERY table at tier 1 and tier 2 and EVERY plot table the
   same rows and columns as the audit copy HOME shows (a table no step changes is the original's), and the audited tables really differ from the originals;
-- it passes the recipe check and the data check (the load gate's two checks) with no problem;
+- it passes the recipe check (profile `audit`, the session's) and the data check with no problem;
 - its `id` equals its file name and differs from the original's (`<original id>_audit`, D-0977); its `info` says in plain words that it is the audit recipe of the original, with the date;
 - each audit step is visible in the recipe at its place (the end of the tier it was written at) as a PLAIN step with its audit id (`audit_<8 hex>_<k>`) and its reason as its own comment (D-1280); the original's own steps come first;
-- the round trip: the audit recipe written as YAML and read again holds the same audit steps at the same places, with the same ids and reasons; without `info.audit_of` the same file is refused (an audit id is for an audit recipe only);
+- the round trip: the audit recipe written as YAML and read again holds the same audit steps at the same places, with the same ids and reasons; the recipes folder refuses the file, at its `info.audit_of` and at each audit id (AU05, D-1290: an audit recipe lives in a session only);
 - the recipe it was made from is not changed; with no step it is the original (with the id and the info only).
 
 Mutation index (each seen failing): MUTATION R5 `bake_place_steps` leaves its audit ids on the steps (test_audit_places_export.py: the reproducibility recipe is read as an original and is refused); MUTATION R6 the audit recipe has no audit id on its steps (the round trip finds no audit step); MUTATION R1 `audit_recipe_of` bakes no step (the audited tables are the originals); MUTATION R2 the step carries no comment (the reason is missing);
@@ -111,7 +111,8 @@ def test_the_audit_recipe_passes_the_recipe_check_and_the_data_check_and_its_id_
     path = tmp_path / f"{recipe['id']}.yaml"
     path.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
     assert recipe["id"] == f"{RECIPE_ID}_audit" and recipe["id"] == path.stem and recipe["id"] != RECIPE_ID
-    assert validate_data_analysis_recipe(path, name_check=None) == []
+    assert validate_data_analysis_recipe(path, "audit", name_check=None) == [], "inside a session (profile audit) the audit recipe passes"
+    assert {p.location for p in validate_data_analysis_recipe(path, name_check=None)} >= {"info.audit_of"}, "in the recipes folder (profile run) it is refused (AU05, D-1290)"
     _list_the_demo_data(tmp_path, recipe["id"])
     assert validate_data_analysis_recipe_data(path) == []
     clear_data_analysis_recipe_cache()
@@ -177,8 +178,8 @@ def test_the_audit_recipe_is_the_sessions_flat_copy_plus_the_steps(world, tmp_pa
     clear_data_analysis_recipe_cache()
 
 
-def test_the_audit_recipe_written_and_read_again_holds_the_same_audit_steps_at_the_same_places_and_is_refused_without_the_info_that_names_its_original(world, tmp_path):
-    """D-1280 round trip: ids of the form `audit_<8 hex>_<k>`, each used once, the reason as the step's own comment; the checker accepts them in an audit recipe (info.audit_of) and in no other."""
+def test_the_audit_recipe_written_and_read_again_holds_the_same_audit_steps_at_the_same_places_and_is_refused_in_the_recipes_folder(world, tmp_path):
+    """D-1280 round trip: ids of the form `audit_<8 hex>_<k>`, each used once, the reason as the step's own comment; the checker accepts them in the profile `audit` (a session) and refuses them in the recipes folder and in BLUEPRINT (AU05, D-1290)."""
     import re
     from app.shared.gate import validate_data_analysis_recipe
     from utils.audit_copy import all_audit_steps
@@ -195,14 +196,17 @@ def test_the_audit_recipe_written_and_read_again_holds_the_same_audit_steps_at_t
     ids = [i for _, i, _ in written]
     assert len(set(ids)) == 3 and all(re.fullmatch(r"audit_[0-9a-f]{8}_[1-3]", i) for i in ids), ids
     assert [recipe_tiers.is_audit_step(step) for step in recipe_tiers.step_list(recipe["data_schemas"]["ResFinder"], "tier1")][-1] is True
-    assert validate_data_analysis_recipe(path, name_check=None) == []
+    assert validate_data_analysis_recipe(path, "audit", name_check=None) == []
+    refused = validate_data_analysis_recipe(path, name_check=None)
+    assert any("AU05" in str(p) and ids[0] in str(p) for p in refused) and any(p.location == "info.audit_of" for p in refused), refused
     no_info = copy.deepcopy(recipe)
     del no_info["info"]["audit_of"]
     other = tmp_path / "other"
     other.mkdir()
     (other / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(no_info, sort_keys=False, allow_unicode=True), encoding="utf-8")
     refused = validate_data_analysis_recipe(other / f"{recipe['id']}.yaml", name_check=None)
-    assert any("not an audit recipe" in str(p) and ids[0] in str(p) for p in refused), refused
+    assert any("AU05" in str(p) and ids[0] in str(p) for p in refused), "an audit id on a step is refused without the key, too"
+    assert not any(p.location == "info.audit_of" for p in refused)
     clear_data_analysis_recipe_cache()
 
 
@@ -213,3 +217,33 @@ def test_an_audit_recipe_with_no_audit_step_holds_no_audit_id_and_a_step_with_no
     with_step = audit_recipe_of(world.loaded.raw, three_tiers(world), RECIPE_ID, "2026-12-12", world.plans)
     own = recipe_tiers.author_steps(with_step["data_schemas"]["ResFinder"], "tier1")
     assert own == world.loaded.raw["data_schemas"]["ResFinder"]["tier1"]["steps"], "the recipe's own steps are what they were, apart from the audit steps"
+
+
+def test_the_audit_recipe_with_notes_and_dates_in_its_comments_runs_alone_without_audit_steps_yaml(world, tmp_path):
+    """D-1291: the recipe works on its own. The folder holds the recipe and its example-data file and NO `audit_steps.yaml`; the comments carry reason, note and date (text for people, never
+    read back), and the tables and plots equal the ones HOME shows."""
+    nodes = [{**n, "place_note": "a note; with a semicolon", "verified_at": "2026-12-13T10:20:30+01:00"} for n in three_tiers(world)]
+    _, shown = home_audited(world, nodes)
+    folder = tmp_path / "audit_recipe"
+    folder.mkdir()
+    recipe = audit_recipe_of(world.loaded.raw, nodes, RECIPE_ID, "2026-12-13", world.plans)
+    steps = [step for step in recipe_tiers_all(recipe) if recipe_tiers.is_audit_step(step)]
+    assert len(steps) == 3 and all(s["comment"].endswith("; 2026-12-13") and "; Note at this place: a note; with a semicolon; " in s["comment"] for s in steps), steps
+    (folder / f"{recipe['id']}.yaml").write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _list_the_demo_data(folder, recipe["id"])
+    assert not list(folder.rglob("audit_steps.yaml"))
+    clear_data_analysis_recipe_cache()
+    alone = tables_and_plots(DataOrchestrator(folder), recipe["id"], recipe, tmp_path / "alone")
+    for key, frame in shown.items():
+        assert alone[key].equals(frame), key
+    clear_data_analysis_recipe_cache()
+
+
+def recipe_tiers_all(recipe):
+    """Every step of every tier of every table and plot of a recipe."""
+    for body in recipe["data_schemas"].values():
+        for tier in ("tier1", "tier2"):
+            yield from (body.get(tier) or {}).get("steps", [])
+    for group in recipe["analysis_groups"].values():
+        for plot in group["plots"].values():
+            yield from (plot.get("tier3") or {}).get("steps", [])

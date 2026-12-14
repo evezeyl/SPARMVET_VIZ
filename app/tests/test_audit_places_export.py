@@ -21,7 +21,7 @@ import pytest
 from app.tests.listed_data import copy_listing
 import yaml
 
-from utils.audit_copy import AuditCopyError
+from utils.audit_copy import AuditCopyError, all_audit_steps
 from app.modules.audit_places import audit_recipe_of, bake_place_steps, place_step_records, place_words
 from app.modules.audit_view import PlaceAudit
 from utils.declared_plans import declared_plan_book
@@ -87,18 +87,18 @@ def test_the_baked_recipe_is_refused_by_the_checker_when_its_steps_carry_an_audi
     """MUTATION R5: `bake_place_steps` leaves the audit ids on the steps; the recipe, written under the original's id (no `info.audit_of`), then fails the load gate."""
     from utils.recipe_check import check_recipe
     baked = bake_place_steps(world["loaded"].raw, [node()], world["plans"])
-    assert [p for p in check_recipe(baked, "run").problems if p.code == "ST08"] == []
+    assert [p for p in check_recipe(baked, "run").problems if p.code in ("ST08", "AU05")] == []
     with_ids = copy.deepcopy(baked)
     step = with_ids["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
     step["id"] = "audit_1a2b3c4d_1"
-    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code == "ST08"] == ["ST08"]
+    assert [p.code for p in check_recipe(with_ids, "run").problems if p.code in ("ST08", "AU05")] == ["AU05"]
 
 
 def test_the_baked_recipe_of_a_list_with_a_note_at_the_place_carries_it_after_the_reason(world):
-    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export only."""
+    """D-0782 point 1: the optional note of a place is written with the reason in the step's comment, in the export and in HOME's copy (D-1291)."""
     noted = {**node(), "place_note": "second plate"}
     step = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
-    assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"
+    assert step["comment"] == "keep the hits below 99 for this check; Note at this place: second plate"   # no verified_at on this node: no date part
     assert bake_place_steps(world["loaded"].raw, [node()], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]["comment"] == "keep the hits below 99 for this check"
 
 
@@ -212,23 +212,117 @@ def test_the_plan_book_reaches_the_key_drop_rule_of_both_written_recipes(world):
         bake_place_steps(raw, [drop], declared_plan_book(world["graph"]))
 
 
-def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_passes_the_run_check_and_homes_gate(world, tmp_path):
-    """D-1280: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows; the file must open in HOME. The key-drop part of ST08
-    judges a recipe of `run` or `build` only when the plan is given (by names alone it is stricter than the plan that accepted the drop at export). In the profile `audit` it judges by names, as AU04 did.
-    MUTATION K1 (seen failing): the part judges in every profile whatever the plan -> the run check and the gate refuse the app's own file."""
+def test_an_exported_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes_folder_only_as_an_audit_recipe(world, tmp_path):
+    """D-1280, D-1290: the audit recipe the app's own export writes (`audit_recipe_of`, with the engine's plan book) holds a drop of a key the plan follows. It no longer opens in the recipes
+    folder: the gate refuses it as an audit recipe (AU05) and on no other ground (a session opens it). The key-drop part of ST08 is judged in the profile `audit` only, where an audit
+    step is accepted: by the plan when it is given, else by names, as AU04 did. Before D-1290 `run` also judged it, so that the app's own export passed HOME's gate.
+    MUTATION K1 (seen failing): `is_audit_recipe` is true in every profile -> the run check judges the drop (ST08) and the gate does not name AU05."""
     from app.modules.name_budget import name_problem
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
     drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
     exported = audit_recipe_of(world["loaded"].raw, [drop], RECIPE_ID, "2026-12-12", world["plans"])
     st08 = lambda result: [p for p in result.problems if p.code == "ST08"]          # noqa: E731
-    assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop without the plan"
+    assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop (it refuses the audit step as such, AU05)"
     assert st08(check_recipe(exported, "build")) == []
     path = tmp_path / f"{exported['id']}.yaml"
     path.write_text(yaml.safe_dump(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
     copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", tmp_path / f"{exported['id']}.data.yaml", RECIPE_ID)
     problems = validate_data_analysis_recipe(path, name_check=name_problem)
-    assert [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)] == [], [str(p) for p in problems]
-    # the rule is still there: with a plan given it judges, and the profile `audit` judges by names, as AU04 did
-    assert st08(check_recipe(exported, "run", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
+    assert [p.location for p in problems if "AU05" in str(p)] and not [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)], "D-1290: the recipes folder refuses it as an audit recipe (AU05), on no other ground"
+    # the rule is still there, in the profile of a session: with a plan given it judges, and without one it judges by names, as AU04 did
+    assert st08(check_recipe(exported, "audit", plans=declared_plan_book(world["graph"]))), "names-only plan: the drop is refused when the plan is given"
     assert st08(check_recipe(exported, "audit")), "profile audit without a plan judges by names (AU04)"
+
+
+# --- D-1291: the comment of an audit step is "<reason>; Note at this place: <note>; <date>" ---------------------------------------------------------------------------------
+WHEN = "2026-12-13T10:20:30+01:00"
+DAY = "2026-12-13"
+REASON = "keep the hits below 99 for this check"
+
+
+@pytest.mark.parametrize("fields, expected", [
+    ({}, REASON),                                                                                        # no note, no date (an unstamped node)
+    ({"verified_at": WHEN}, f"{REASON}; {DAY}"),                                                        # no note: the note part is left out
+    ({"place_note": "second plate", "verified_at": WHEN}, f"{REASON}; Note at this place: second plate; {DAY}"),
+    ({"place_note": "second plate"}, f"{REASON}; Note at this place: second plate"),
+    ({"place_note": "   ", "verified_at": WHEN}, f"{REASON}; {DAY}"),                                   # a note of spaces only is no note
+    ({"place_note": "", "verified_at": WHEN}, f"{REASON}; {DAY}"),
+    ({"place_note": "  padded  ", "verified_at": WHEN}, f"{REASON}; Note at this place: padded; {DAY}"),
+    ({"place_note": "a; b", "verified_at": WHEN}, f"{REASON}; Note at this place: a; b; {DAY}"),       # "; " inside the note: nothing splits the comment back
+])
+def test_the_comment_of_an_audit_step_is_reason_note_date(fields, expected):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), **fields}) == expected
+
+
+@pytest.mark.parametrize("when, day", [
+    ("2026-12-13T23:59:30+01:00", "2026-12-13"),    # just before local midnight: the local day, not the UTC one
+    ("2026-12-13T00:00:30+01:00", "2026-12-13"),    # just after local midnight (UTC is the 12th)
+    ("2026-12-13T23:59:30-08:00", "2026-12-13"),
+    ("2026-12-13", "2026-12-13"),
+    ("2026-12-13T10:20:30", "2026-12-13"),
+])
+def test_the_date_is_the_local_day_of_verified_at(when, day):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": when}) == f"{REASON}; {day}"
+
+
+@pytest.mark.parametrize("when", ["yesterday", "2026-13-45T10:00:00", "13/12/2026", "2026-12-1", "2026-12-13T99:00:00"])
+def test_an_invalid_verified_at_leaves_the_date_out_never_a_broken_date(when):
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": when}) == REASON
+
+
+def test_a_reason_with_a_semicolon_is_kept_whole():
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({"reason": "low quality; resequenced", "verified_at": WHEN}) == f"low quality; resequenced; {DAY}"
+
+
+@pytest.mark.parametrize("reason", ["", "   ", "\t\n", None, 5])
+@pytest.mark.parametrize("extra", [{}, {"place_note": "a note"}, {"verified_at": WHEN}, {"place_note": "a note", "verified_at": WHEN}])
+def test_a_blank_or_missing_reason_is_refused_before_the_comment_is_built(reason, extra):
+    from app.modules.audit_places import audit_comment
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_comment({**node(), "reason": reason, **extra})
+
+
+def test_a_node_without_a_reason_key_is_refused():
+    from app.modules.audit_places import audit_comment
+    n = node()
+    n.pop("reason", None)
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_comment(n)
+
+
+def test_a_date_of_spaces_gives_no_date_part_and_a_non_string_note_gives_clean_text():
+    """A missing `verified_at` leaves the date part out, so spaces only do too; a note that is not text is written as text, None is no note (never the word None)."""
+    from app.modules.audit_places import audit_comment
+    assert audit_comment({**node(), "verified_at": "   "}) == REASON
+    assert audit_comment({**node(), "place_note": None, "verified_at": None}) == REASON
+    assert audit_comment({**node(), "place_note": 7}) == f"{REASON}; Note at this place: 7"
+
+
+def test_audit_copy_for_refuses_a_blank_reason_in_a_node_list(world):
+    from app.modules.audit_places import audit_copy_for
+    n = {**node(), "reason": "  "}
+    with pytest.raises(AuditCopyError, match="needs its reason"):
+        audit_copy_for({"id": "x", "data_schemas": {}}, [n])
+
+
+def test_the_copy_and_the_baked_recipe_write_the_same_comment_in_both_forms(world):
+    """D-1280 one form: HOME's copy and the export write the same comment (note and date included)."""
+    from app.modules.audit_places import audit_copy_for
+    noted = {**node(), "place_note": "second plate", "verified_at": WHEN}
+    want = f"{REASON}; Note at this place: second plate; {DAY}"
+    (found,) = all_audit_steps(audit_copy_for(world["loaded"].raw, [noted], world["plans"]).recipe)
+    assert found.step["comment"] == want
+    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    assert baked["comment"] == want
+
+
+def test_the_note_and_the_date_are_not_in_the_user_verified_record_only_in_the_comment(world):
+    """"User verified" stays in audit_steps.yaml: the recipe step carries no `user_verified` key."""
+    noted = {**node(), "place_note": "n", "verified_at": WHEN, "user_verified": True}
+    baked = bake_place_steps(world["loaded"].raw, [noted], world["plans"])["data_schemas"]["ResFinder"]["tier1"]["steps"][-1]
+    assert "user_verified" not in baked and "verified_at" not in baked and "verified_by" not in baked

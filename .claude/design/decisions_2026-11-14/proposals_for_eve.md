@@ -223,7 +223,7 @@ A scout read the records (READ, file:line below; nothing run). **Main finding: s
 | C11. ADR-099 | `architecture_decisions.md:4958`: "ACCEPTED in principle (2026-11-11). Not built." Items marked [confirm] in `home_audit_steps.md` section 16 need your OK | | Those [confirm] items. |
 | C12. FORMULA-SAFETY-1 | options A to D and a recommendation exist: `home_evidence/actions_and_polars_2026-11-13.md:89-94` | `tasks.md:86`: "Decision: Eve" | Keep formulas with a safe workaround, or block them now. A panel is asked (batch 3b). |
 
-**Coordinator's recommendation.** Answer C1, C3, C4, C9 first: they are one-word confirmations, and C1 alone unlocks three builds (NA-RULE-63, FILTER-DTYPES-1, the start of P1). Then C8, because the whole graph work waits for a definition nobody can find. C7 and C10 need your reading time; I can have the viewpoints review the stage-2 spec (design-review personas) if you want that before you read it.
+**Coordinator's recommendation.** Answer C1, C3, C4, C9 first: they are one-word confirmations, and C1 alone unlocks three builds (NA-RULE-63, FILTER-DTYPES-1, the start of P1). Then C8, because the whole graph work waits for a definition nobody can find. C7 and C10 need your reading time; I can have the viewpoints review the stage-2 spec (design-review personas) if you want that before you read it. <!-- audit:allow-old-word -->
 
 ---
 

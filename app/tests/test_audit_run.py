@@ -457,12 +457,13 @@ def test_a_recipe_file_with_the_removed_audit_steps_key_is_refused_by_the_load_g
     assert world.original_files() == before, "nothing was built or stored"
 
 
-def test_a_recipe_file_with_an_audit_id_is_refused_by_the_load_gate_because_it_is_not_an_audit_recipe(world):
-    """D-1280: the gate (not the engine) tells an audit recipe from an original: an audit id in a recipe that is not an audit recipe is refused, with the id and the place."""
+def test_a_recipe_file_with_an_audit_id_is_refused_by_the_load_gate_with_au05(world):
+    """D-1280, D-1290: the gate (not the engine) refuses an audit id in a recipe outside a session's copy (profile other than `audit`), with code AU05, the id and the place."""
     from app.shared.gate import validate_data_analysis_recipe
+    from utils.recipe_check import AU05_TEXT
     world.write_recipe(**{"data_schemas/A/tier1/steps": [{**KEEP_S1, "id": ID1, "comment": "x"}]})
     problems = validate_data_analysis_recipe(world.recipes / "staged.yaml", name_check=None)
-    assert any(ID1 in str(p) and "not an audit recipe" in str(p) for p in problems), problems
+    assert any(ID1 in str(p) and "[AU05]" in str(p) and AU05_TEXT.split("{what}")[1] in str(p) for p in problems), problems
 
 
 def test_the_run_reads_the_audit_steps_of_tier_2_of_a_table_that_has_none_of_its_own(world):

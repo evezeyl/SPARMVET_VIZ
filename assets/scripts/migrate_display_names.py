@@ -753,10 +753,10 @@ APP_FEATURES_NAME_KEY = "name (app features file)"
 APP_FEATURES_NAME_PLACES = (
     ("app/modules/app_features_validator.py", (r'template\.get\("name"', r"Rule 2", r"contains underscores", r'"_" in app_features_id'), "code"),
     ("app/src/bootloader.py", (r'self\.config\.get\("name"\)',), "code"),
-    ("app/modules/renamed_keys.py", (r'"persona_id": "name"',), "code"),
+    ("app/modules/renamed_keys.py", (r'"persona_id": "name"',), "code"),  # audit:allow-old-word
     ("app/modules/sidebar_validator.py", (r'template\.get\("name"',), "code"),
     ("app/tests/test_app_features_validator.py", (r'"name":', r"Rule 2", r"underscore"), "test"),
-    ("app/tests/test_bootloader_launch.py", (r"persona_id",), "test"),
+    ("app/tests/test_bootloader_launch.py", (r"persona_id",), "test"),  # audit:allow-old-word
     (".claude/rules/ui_implementation_contract.md", (r"App features IDs use hyphens",), "doc"),
     ("docs/troubleshooting/index.qmd", (r"app-features-id-underscore", r"hyphens only"), "doc"),
     ("docs/reference/environment_variables.qmd", (r"`name` field",), "doc"),

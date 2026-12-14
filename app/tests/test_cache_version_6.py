@@ -217,7 +217,7 @@ def _deployment(tmp_path):
 
 @pytest.fixture
 def launch(tmp_path, monkeypatch):
-    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE", "SPARMVET_CONNECTOR",
+    for var in ("SPARMVET_DEPLOYMENT", "SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE", "SPARMVET_CONNECTOR",  # audit:allow-old-word
                 "SPARMVET_DATA_ANALYSIS_RECIPE"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))

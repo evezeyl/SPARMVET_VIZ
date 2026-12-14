@@ -192,12 +192,13 @@ def _all_steps(recipe):
             yield from (entry.get("tier3") or {}).get("steps", [])
 
 
-def test_the_readme_and_the_report_say_where_the_audit_recipe_is_and_what_running_it_gives(tmp_path, monkeypatch):
+def test_the_readme_and_the_report_say_where_the_audit_recipe_is_and_that_it_is_not_for_the_recipes_folder(tmp_path, monkeypatch):
     members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
     readme, report = members["README.txt"].decode(), members["report.qmd"].decode()
     for text in (readme, report):
         assert "audit_recipe/tiny_audit.yaml is the audit recipe of 'tiny'" in text
-        assert "a recipe like any other" in text and "gives the audited tables and plots of this export" in text
+        assert "it is not a recipe to put in the recipes folder, which holds templates only" in text, "D-1290: no text tells the user to put the audit recipe in the recipes folder"
+        assert "put the file in the recipes folder" not in text and "the app opens it" not in text and "<audit id>.data.yaml" not in text
     assert "audit_recipe/<id>_audit.yaml" in readme.split("Contents:")[1]
 
 

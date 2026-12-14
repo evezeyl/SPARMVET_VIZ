@@ -5,7 +5,7 @@ Written 2026-11-21 by a worker of TESTLAB-REVIEW-1 (D-0396: "TEST_LAB: a review 
 ## Summary (10 lines)
 
 1. The three ideas are one line in `tasks.md:347`: "extract a pilot recipe (reconstruct a lineage), a tool-specific recipe (for example a single-sheet variant), combine recipes (format detection, common datasets, branching)". The order asks to place them in the guide "by size of decision" (the relaying session's sentence, `ORDER.md`).
-2. They are older than the recipe format: first written on 2026-05-05 as three "TO DISCUSS: lab script" lines about "manifests" (the old word for a data analysis recipe), from the owner's own git account. No ledger line describes them. What she meant is not written anywhere; this file gives readings, not her intent.
+2. They are older than the recipe format: first written on 2026-05-05 as three "TO DISCUSS: lab script" lines about "manifests" (the old word for a data analysis recipe), from the owner's own git account. No ledger line describes them. What she meant is not written anywhere; this file gives readings, not her intent. <!-- audit:allow-old-word -->
 3. Idea 1, "extract a pilot recipe": most likely reading, cut out of a large recipe the part one plot, one group or one tool's results need, by walking the lineage back, and write it as a smaller recipe to reuse. Other readings exist (section 2).
 4. Idea 2, "a tool-specific recipe (single-sheet variant)": most likely reading, a recipe for the results of one bioinformatics tool (one table, or one sheet of a workbook); the shipped recipes already keep their fields per tool (`ResFinder_input_fields.yaml`, ...).
 5. Idea 3, "combine recipes": merge two or more recipes into one, finding the tables they share, recognising which files have the same shape, and branching where they differ.
@@ -25,19 +25,19 @@ Labels: **read** = I read it now (2026-11-21), file:line, in this worktree (bran
 
 | When | Where | Text | Label |
 |---|---|---|---|
-| 2026-05-05 06:39 | commit `652ee833`, file `.antigravity/tasks/tasks.md` (the task list of that time), under "REVIEW tasks - design discussions needed (2026-05-04)"; the commit's author is the owner's own git account | "TO DISCUSS: lab script : extract pilot manifest (reconstitution of lineage) - improve reusability (eg manifest for results from specific tool)" / "TO DISCUSS: [lab script] create tool specific manifest (eg a single sheet) variant of above" / "TO DISCUSS: lab script: combine manifest -> format - detection common datasets, branching..." | git: `git log -S "create tool specific manifest" --all`; `git show 652ee833` |
-| 2026-05-05 07:13 | commit `835081f5` ("fix: tasks recovery") | rewritten: "Extract pilot manifest (reconstitution of lineage) — improve reusability (e.g. manifest for results from a specific tool)"; "Create tool-specific manifest (e.g. single-sheet variant of above)"; "Combine manifests — format detection, common datasets, branching" | git: `git show 835081f5` |
-| 2026-11-13 | `tasks_before_sort_2026-11-13.md:347-349`; `tasks_backlog_details_2026-11-13.md:108-118` | "manifest" replaced by "data analysis recipe"; then the three lines "merged into TESTLAB-IDEAS-1" and into TESTLAB-REVIEW-1 | read |
+| 2026-05-05 06:39 | commit `652ee833`, file `.antigravity/tasks/tasks.md` (the task list of that time), under "REVIEW tasks - design discussions needed (2026-05-04)"; the commit's author is the owner's own git account | "TO DISCUSS: lab script : extract pilot manifest (reconstitution of lineage) - improve reusability (eg manifest for results from specific tool)" / "TO DISCUSS: [lab script] create tool specific manifest (eg a single sheet) variant of above" / "TO DISCUSS: lab script: combine manifest -> format - detection common datasets, branching..." | git: `git log -S "create tool specific manifest" --all`; `git show 652ee833` <!-- audit:allow-old-word --> |
+| 2026-05-05 07:13 | commit `835081f5` ("fix: tasks recovery") | rewritten: "Extract pilot manifest (reconstitution of lineage) — improve reusability (e.g. manifest for results from a specific tool)"; "Create tool-specific manifest (e.g. single-sheet variant of above)"; "Combine manifests — format detection, common datasets, branching" | git: `git show 835081f5` <!-- audit:allow-old-word --> |
+| 2026-11-13 | `tasks_before_sort_2026-11-13.md:347-349`; `tasks_backlog_details_2026-11-13.md:108-118` | "manifest" replaced by "data analysis recipe"; then the three lines "merged into TESTLAB-IDEAS-1" and into TESTLAB-REVIEW-1 | read <!-- audit:allow-old-word --> |
 | 2026-11-13 to now | `tasks.md:347` (TESTLAB-REVIEW-1) | "which of these ideas are wanted: extract a pilot recipe (reconstruct a lineage), a tool-specific recipe (for example a single-sheet variant), combine recipes (format detection, common datasets, branching)" | read |
 | 2026-11-18 | `.claude/design/exploration/2026-11-18_test_lab_review.md:174` | names them, item 15, "After items 1 to 12, not before" | read |
 | 2026-11-20 | `ORDER.md` (relaying session's text, not her words) | "The ideas already in the task (extract a pilot recipe, tool-specific recipe, combine recipes) are to be placed in the guide by size of decision." | read |
 
 What these sources establish:
-- "manifest" is the old word for a data analysis recipe (ADR-091 vocabulary note: "manifest -> **data analysis recipe**", `architecture_decisions.md:5`, read). So all three ideas are about recipes.
+- "manifest" is the old word for a data analysis recipe (ADR-091 vocabulary note: "manifest -> **data analysis recipe**", `architecture_decisions.md:5`, read). So all three ideas are about recipes. <!-- audit:allow-old-word -->
 - "lab script" places them in the Test Lab, or in scripts of the lab, in May 2026 (reading: "script" may mean a command-line script, like those of `assets/scripts/`, not a screen).
 - The May lines were committed from the owner's account, so they are likely her notes; they are not ledger lines, so they are quoted here as a document and never as her decision.
 - "variant of above" ties idea 2 to idea 1: a tool-specific recipe is a kind of extracted recipe (reading).
-- The parenthesis of idea 1 in May, "eg manifest for results from specific tool", ties idea 1 to idea 2 again.
+- The parenthesis of idea 1 in May, "eg manifest for results from specific tool", ties idea 1 to idea 2 again. <!-- audit:allow-old-word -->
 - Nothing else in the repository describes them: no design file, no ledger line, no ADR (read-1: `01` section 10; grep now over `*.md`, `*.qmd`, `*.py`, `*.yaml` for "pilot recipe", "pilot data analysis recipe", "single-sheet", "tool-specific recipe", "combine recipes", "reconstruct a lineage" finds only `tasks.md`, the two outdated task files and the review of 2026-11-18).
 
 ---
@@ -98,7 +98,7 @@ Medium. It touches: the recipe places and names (open study, D-0394); the plot-i
 
 | Reading | In plain words | Why it fits |
 |---|---|---|
-| 2a. One bioinformatics tool | A recipe for the results of ONE tool (ResFinder, MLST, Quast, ...): its table, its fields, its cleaning, a few standard plots; any user with that tool's output can use it | May text: "manifest for results from specific tool"; the shipped fragments are per tool |
+| 2a. One bioinformatics tool | A recipe for the results of ONE tool (ResFinder, MLST, Quast, ...): its table, its fields, its cleaning, a few standard plots; any user with that tool's output can use it | May text: "manifest for results from specific tool"; the shipped fragments are per tool <!-- audit:allow-old-word --> |
 | 2b. One sheet of a workbook | When a pipeline gives one Excel workbook with a sheet per tool, a recipe (or a recipe variant) that reads one sheet | "eg a single sheet" |
 | 2c. One Test Lab tool | A recipe that a Test Lab tool writes for its own purpose (for example the recipe of a synthetic data set) | "tool-specific" inside a Test Lab task; weakest reading |
 
@@ -145,7 +145,7 @@ Small to medium. 2b is small (a documented chain: reformat, then scaffold or app
 |---|---|---|
 | 3a. Merge recipes | Put two or more recipes together into one: find the tables they share (for example the same metadata), keep one copy of each, and branch where they diverge | "combine", "common datasets", "branching" |
 | 3b. Assemble from known parts | Given new data files, recognise each file's format (which tool made it), find the existing recipe parts that read that format, and put them together in one recipe | "format detection", "common datasets" |
-| 3c. Combine data, not recipes | Join the data of several runs or several tools into one table | "common datasets"; weaker, because the words say "combine manifests" |
+| 3c. Combine data, not recipes | Join the data of several runs or several tools into one table | "common datasets"; weaker, because the words say "combine manifests" <!-- audit:allow-old-word --> |
 
 ### 4.2 What exists that it could use
 
