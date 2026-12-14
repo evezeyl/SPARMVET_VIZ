@@ -184,6 +184,17 @@ def add_event(register: dict, kind: str, now: str | None = None, **fields) -> di
     return event
 
 
+def last_change(register: dict, latest_save_at: str = "") -> tuple[str, str]:
+    """`(when, who)` of the last change of a session (D-1325; words PROVISIONAL): the newer of the last write of its register (`last_used`) and its newest audit save, and the `who` of the newest
+    event of the register. `who` is `WHO_NOT_RECORDED` while the app has no identity of a user (initials are not typed anywhere yet): the list says so and invents nothing.
+    `(\"\", WHO_NOT_RECORDED)` when nothing is recorded."""
+    stamps = [t for t in (register.get("last_used"), latest_save_at) if t]
+    when = max(stamps, key=sort_key) if stamps else ""
+    events = register.get("events") or []
+    who = (events[-1].get("who") if events else None) or WHO_NOT_RECORDED
+    return when, who
+
+
 def _metadata_record(version_id: str, record: dict, now: str, tables: list[str] | None = None, table_files: Mapping | None = None) -> dict:
     out = {"id": version_id, "added": now, **{k: record.get(k) for k in ("original_name", "original_path", "date", "size", "sha256", "source")}, "stored": bool(record.get("copy_path")),
            "tables": list(tables or [])}      # D-1018: the other tables that read this metadata file (a Restore reads them from the same copy)

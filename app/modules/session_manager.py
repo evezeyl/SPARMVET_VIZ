@@ -295,6 +295,13 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
 
 
+def steps_hash_of_save(save: dict | None) -> str:
+    """THE checksum of the audit steps of a save (D-1330, D-1325): `utils.table_keys.audit_steps_hash` of the steps and the Reshuffle seed pins as the save stores them; the checksum of no
+    steps when there is no save. The duplicate rule of the import and the session list ask it, and no other place spells the rule."""
+    save = save or {}
+    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
+
+
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
     """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
 
@@ -883,6 +890,9 @@ class SessionManager:
                     "step_count": steps,
                     "audit_name": sr.audit_display_name(register, sr.current_audit(register) or {}),      # D-0728: "Audit of <session label>" unless the audit has a name of its own
                     "last_used": register.get("last_used", ""),
+                    "last_changed_at": sr.last_change(register, latest_t3)[0],
+                    "last_changed_by": sr.last_change(register, latest_t3)[1],
+                    "steps_hash": steps_hash_of_save(t3_ghosts[0] if t3_ghosts else None),
                     "data_analysis_recipe_id": register.get("data_analysis_recipe_id", ""),
                     "data_analysis_recipe_sha256": register.get("data_analysis_recipe_sha256", ""),
                     "main_data_hash": (register.get("main_data") or {}).get("data_hash", ""),

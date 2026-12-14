@@ -43,13 +43,12 @@ from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
     LegacySessionError, SessionIdExists, SessionsNotWritable, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister,
-    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, S_IFMT, S_IFDIR, S_IFREG, KEY_CHARS, mark_as_imported_copy,
+    check_zip_limits, save_data_refusal, session_input_id_part, session_version_refusal, steps_hash_refusal, steps_hash_of_save, S_IFMT, S_IFDIR, S_IFREG, KEY_CHARS, mark_as_imported_copy,
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
-from utils.table_keys import audit_steps_hash
 
 RUN_FILE = "effective_run.yaml"
 AUDIT_STEPS_FILE = "audit_steps.yaml"
@@ -156,12 +155,6 @@ def _newest(saves: list[dict]) -> dict | None:
     return ranked[1] if ranked else None
 
 
-def _steps_hash_of(save: dict | None) -> str:
-    """The checksum of the audit steps of a save (D-1330); the checksum of no steps when there is no save."""
-    save = save or {}
-    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
-
-
 def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, bytes]:
     """`(effective_run.yaml parsed, its bytes)` of an export bundle; `(None, b"")` for a session zip."""
     if layout.kind != "bundle":
@@ -189,7 +182,7 @@ def _run_mismatch_refusal(run: dict, copy_sha: str, register: dict, newest: dict
     # `session.main_data_hash`, which the register holds too, so that one is compared (reported to the coordinator: the design page names "data batch hash")
     if str((run.get("session") or {}).get("main_data_hash") or "") != str((register.get("main_data") or {}).get("data_hash") or ""):
         differing.append("data")
-    if str(run.get("audit_steps_sha256") or "") != _steps_hash_of(newest):
+    if str(run.get("audit_steps_sha256") or "") != steps_hash_of_save(newest):
         differing.append("audit steps")
     if not differing:
         return None
@@ -246,7 +239,7 @@ def _steps_of_stored(manager: SessionManager, register: dict) -> str:
         saves = manager.list_t3_ghosts(str(register.get("session_id")))
     except Exception:      # noqa: BLE001 - a stored session whose saves cannot be read is not a duplicate of anything
         return "unreadable:" + uuid.uuid4().hex
-    return _steps_hash_of(saves[0] if saves else None)
+    return steps_hash_of_save(saves[0] if saves else None)
 
 
 def _stored_duplicate(manager: SessionManager, zipped: dict, zip_steps: str) -> dict | None:
@@ -392,7 +385,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                 except AuditLogError as exc:
                     raise SessionImportRefused(f"{_REFUSED} ({shown_name(log_member)}). {exc}") from exc
         # rows 12 and 12b: the same recipe, data AND audit steps is a duplicate (refused); the same id with other content asks the user
-        same = _stored_duplicate(manager, zipped, _steps_hash_of(newest))
+        same = _stored_duplicate(manager, zipped, steps_hash_of_save(newest))
         if same is not None:
             raise SessionSameRegister(same, zipped)
         target = manager.root / session_id
