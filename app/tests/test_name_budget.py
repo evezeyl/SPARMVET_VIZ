@@ -17,7 +17,7 @@ import pytest
 from app.modules import name_budget
 from app.shared.gate import validate_data_analysis_recipe
 from app.tests.test_every_recipe_follows_the_spec import recipe_folders
-from app.modules.audit_places import AUDIT_RECIPE_SUFFIX, audit_recipe_id
+from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
 from utils import path_length
 from utils.recipe_loader import load_recipe
 
@@ -74,9 +74,9 @@ def test_the_limit_is_exact_a_path_at_the_budget_with_the_audit_suffix_passes_an
 
 
 def _audit_copy(original: Path, stem: str) -> Path:
-    """What the export writes: the same recipe under `<id>_audit` with `info.audit_of` (audit_places.audit_recipe_of); the text is edited, the fragments are shared."""
-    text = original.read_text(encoding="utf-8").replace(f"id: {stem}", f"id: {audit_recipe_id(stem)}", 1).replace("info:\n", f"info:\n  audit_of: {stem}\n", 1)
-    target = original.parent / f"{audit_recipe_id(stem)}.yaml"
+    """What a session holds as its audit copy: the same recipe under `<id>_audit` with `info.audit_of` (the in-memory audit copy; no file is written any more, ADR-108); the text is edited, the fragments are shared."""
+    text = original.read_text(encoding="utf-8").replace(f"id: {stem}", f"id: {stem}{AUDIT_RECIPE_SUFFIX}", 1).replace("info:\n", f"info:\n  audit_of: {stem}\n", 1)
+    target = original.parent / f"{stem}{AUDIT_RECIPE_SUFFIX}.yaml"
     target.write_text(text, encoding="utf-8")
     return target
 

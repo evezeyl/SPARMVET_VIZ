@@ -11,8 +11,8 @@ Verifies:
 
 What is NOT here any more (demo step 7, the third tier went through the audit copy): `translate_plot_steps` and `build_mode2_recipe` (the fork of a join per plot, its
 dedup, its `skipped` dict and its `_t3_origin`-style comment) are gone; the steps of every tier are written at their place (`app/modules/audit_places.py`:
-`audit_copy_for`, `bake_place_steps`) and those are tested in `app/tests/test_audit_places.py`, `test_audit_places_export.py`, `test_step_order.py` (order, re-run equals the
-audit table) and `test_writers_emit_format_one.py` (the baked recipe is a format 1 recipe that loads and runs).
+`audit_copy_for`) and those are tested in `app/tests/test_audit_places.py`, `test_audit_places_export.py`, `test_step_order.py` (order, the run of the copy equals the
+audit table).
 
 Run from project root:
     PYTHONPATH=. .venv/bin/python -m pytest libs/utils/tests/test_t3_translator.py -v

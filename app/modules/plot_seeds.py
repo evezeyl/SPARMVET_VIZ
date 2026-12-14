@@ -3,27 +3,24 @@ The seed of a plot's random layers in the export, outside the Shiny handlers (Tw
 
 SEED-HOLDS-1 (ADR-104, Eve 2026-11-15): a seed written in the recipe holds; a layer that writes none uses the
 factory's seed, 0, in EVERY place (HOME, the comparison reference pane, the gallery, Blueprint, the results bundle,
-the reproducibility export and its re-run); HOME draws no seed; an audit pin is the same everywhere. The order of
+the session part of the export); HOME draws no seed; an audit pin is the same everywhere. The order of
 precedence itself is one function in the cascade resolver (`viz_factory.plot_config_resolver.resolve_layer_seeds`,
 one seed per random LAYER: a layer's number never flows to another layer). HOME only passes the audit pin it holds
-in `home_state` to the render; this module shapes what the export hands to the render and to the record, and writes
-the used seeds into the reproducibility recipe, so that every seed used is written (recipe or audit pin).
+in `home_state` to the render; this module shapes what the export hands to the render and to the record (`effective_run.yaml`) and
+the audit pin as a step of the audit trail; no recipe is written with the seeds baked in (ADR-108, D-1311).
 """
 from __future__ import annotations
 
 # @deps
 # provides: function:audit_pin_of, function:seed_pins_from_home_state, function:render_seed_args,
 #           function:export_plot_seeds, function:export_seed_plan, function:seeds_per_plot_record,
-#           function:seed_sources_per_plot, function:seeds_per_layer_record, function:seeds_added_to_recipe,
-#           function:seed_recipe_note, function:bake_plot_seeds,
+#           function:seed_sources_per_plot, function:seeds_per_layer_record,
 #           function:seed_pin_steps, function:with_seed_steps, function:seed_in_use, function:reshuffle_offered,
 #           function:seed_caption, constant:RESHUFFLE_TITLE
 # consumes: libs/viz_factory/src/viz_factory/plot_config_resolver.py (resolve_layer_seeds, LayerSeed)
 # consumed_by: app/handlers/export_handlers.py, app/tests/test_plot_seeds.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-104, .claude/rules/rules_viz_factory.md#8
 # @end_deps
-
-import copy
 
 from viz_factory.plot_config_resolver import resolve_layer_seeds
 
@@ -115,76 +112,6 @@ def seeds_per_layer_record(seeds: dict[str, Seeds]) -> dict[str, list[dict]]:
         pid: [{"layer_index": ls.index, "layer": ls.layer, "seed": ls.seed, "source": ls.source} for ls in layer_seeds]
         for pid, layer_seeds in seeds.items() if layer_seeds
     }
-
-
-def _written_in_recipe(plots: dict[str, dict], plot_id: str, index: int):
-    layers = ((plots.get(plot_id) or {}).get("layers")) or []
-    return (layers[index].get("params") or {}).get("random_state") if index < len(layers) else None
-
-
-def seeds_added_to_recipe(seeds: dict[str, Seeds], plots: dict[str, dict]) -> list[dict]:
-    """The seeds the export wrote into the reproducibility recipe: every layer whose seed does not come from
-    a number the recipe already writes, with what the recipe wrote there (null when nothing)."""
-    return [
-        {"plot": pid, "layer_index": ls.index, "layer": ls.layer, "seed": ls.seed, "source": ls.source,
-         "recipe_wrote": _written_in_recipe(plots, pid, ls.index)}
-        for pid, layer_seeds in seeds.items() for ls in layer_seeds if ls.source not in ("recipe", "recipe default")
-    ]
-
-
-def seed_recipe_note(seeds: dict[str, Seeds], plots: dict[str, dict]) -> list[str]:
-    """Plain lines, for the README and the report, naming the seeds the export added to the reproducibility
-    recipe (a YAML comment would be lost by the dump). Empty when it added none."""
-    added = seeds_added_to_recipe(seeds, plots)
-    if not added:
-        return []
-    lines = [
-        "Random scatter (jitter) seeds the export wrote into the reproducibility recipe, so that the re-run",
-        "draws the exported picture. The recipe you started from did not hold these numbers",
-        "(also in effective_run.yaml: seeds_added_to_recipe, seeds_per_layer):",
-    ]
-    for a in added:
-        was = "no number" if a["recipe_wrote"] in (None, "random") else f"recipe wrote {a['recipe_wrote']}"
-        lines.append(f"  plot {a['plot']}, layer {a['layer_index']} ({a['layer']}): random_state {a['seed']} "
-                     f"[{a['source']}; {was}]")
-    return lines
-
-
-def bake_plot_seeds(recipe_cfg: dict, seeds: dict[str, Seeds]) -> dict:
-    """A copy of the recipe in which every random layer carries the seed it was exported with.
-
-    This is how the re-run reproduces the exported picture: the recipe is the scientific document, so the
-    seed is written there, not left to a default. A number the recipe wrote on a layer holds (it is the same
-    number); an audit pin replaces it; a layer without a number gets the default it was exported with. A plot or
-    layer that is not in the recipe, or is not a random layer there, is an error: nothing is skipped
-    silently (ADR-104).
-    """
-    baked = copy.deepcopy(recipe_cfg)
-    # the plot entry is the plot content (D-0237): its layers are in the entry itself
-    specs = {
-        pid: entry
-        for group in (baked.get("analysis_groups") or {}).values()
-        for pid, entry in (group.get("plots") or {}).items()
-    }
-    for plot_id, layer_seeds in seeds.items():
-        if not layer_seeds:
-            continue
-        spec = specs.get(plot_id)
-        if spec is None:
-            raise KeyError(
-                f"Plot '{plot_id}' is not in the recipe, so its seed cannot be written into the "
-                "reproducibility recipe."
-            )
-        layers = spec.get("layers", [])
-        for ls in layer_seeds:
-            if ls.index >= len(layers) or layers[ls.index].get("name") != ls.layer:
-                raise KeyError(
-                    f"Plot '{plot_id}': layer {ls.index} ({ls.layer}) is not in the recipe, so its seed "
-                    f"{ls.seed} cannot be written into the reproducibility recipe."
-                )
-            if ls.source not in ("recipe", "recipe default"):  # a recipe default is written in plot_defaults already
-                layers[ls.index]["params"] = {**(layers[ls.index].get("params") or {}), "random_state": ls.seed}
-    return baked
 
 
 def seed_pin_steps(seeds: dict[str, Seeds]) -> dict[str, list[dict]]:

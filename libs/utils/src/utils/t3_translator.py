@@ -4,7 +4,7 @@ Audit node -> recipe-action translator (ADR-097 decision 4, REPRO-TRANSLATOR-1, 
 
 Translates ONE committed audit node of HOME (a row filter, an exclusion by key or a column drop) into the registered wrangling action (or actions) that stand for it. The audit
 copy of the recipe (`utils.audit_copy`, built by `app/modules/audit_places.py`) writes the result as the audit step of the node, at the place of the node (the tier 1 or tier 2
-of a table, the tier 3 of a plot); the reproducibility part of the export writes the same actions as plain steps at the same places (`audit_places.bake_place_steps`). The three
+of a table, the tier 3 of a plot); the saved steps of a session hold the same nodes (the export writes no recipe with them baked in, ADR-108). The three
 tiers are one mechanism: the former fork of a join per plot (`build_mode2_recipe`, which wrote the steps of a plot into a private copy of its join) is gone, and with it the
 "skipped" plots: a node that cannot be translated raises `UntranslatableNode` where the step is written, so no step is ever left out.
 
@@ -22,7 +22,7 @@ from utils.na_choice import na_of
 # @deps
 # provides: function:translate_t3_node, class:UntranslatableNode
 # consumes: libs/utils/src/utils/na_choice.py (stdlib only), libs/utils/src/utils/filter_values.py
-# consumed_by: app/modules/audit_places.py (audit_copy_for, bake_place_steps), libs/utils/tests/test_t3_translator.py
+# consumed_by: app/modules/audit_places.py (audit_copy_for), libs/utils/tests/test_t3_translator.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/reproducible_export_design.md#4D
 # @end_deps
 

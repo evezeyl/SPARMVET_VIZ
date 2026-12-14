@@ -5,22 +5,18 @@ Each writer is run for real, and what it wrote is judged three ways:
   2. the loader of the app (`validate_data_analysis_recipe`, which loads through `ConfigManager`);
   3. where the recipe has data, the engine (`validate_data_analysis_recipe_data`, `DataOrchestrator`).
 
-The writers: `utils.recipe_factory` (the shared helper), the baked recipe of an export (`bake_place_steps`, written
-the way `export_handlers.py` writes it), Blueprint's new-recipe form (`new_recipe_draft`), Blueprint's branch
+The writers: `utils.recipe_factory` (the shared helper), Blueprint's new-recipe form (`new_recipe_draft`), Blueprint's branch
 (`generate_branch_plan`) and the scripts `assets/scripts/create_data_analysis_recipe.py` and `SF_create_data_analysis_recipe.py`.
 The Test Lab writers have their own tests in `libs/test_lab/tests` (they run the checker on what they write).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_writers_emit_format_one.py -q
 """
-import os
 import ast
 import importlib.util
 from pathlib import Path
 
 import pytest
 import yaml
-from utils.declared_plans import declared_plan_book
-from utils.recipe_graph import build_graph
 
 import transformer.actions  # noqa: F401  (registers the actions)
 import viz_factory.viz_factory  # noqa: F401  (registers the plot components)
@@ -30,10 +26,8 @@ from app.shared.catalogues import checker_catalogs
 from app.modules.orchestrator import DataOrchestrator
 from blueprint_arch.data_analysis_recipe_navigator import generate_branch_plan
 from blueprint_arch.new_recipe import new_recipe_draft
-from app.modules.audit_places import bake_place_steps
 from utils import action_names
-from utils.config_loader import ConfigManager
-from utils.example_data import example_data_file_of, example_data_text, read_example_data
+from utils.example_data import example_data_file_of, read_example_data
 from utils.recipe_factory import minimal_join, minimal_plot, minimal_recipe, minimal_schema, write_recipe
 from utils.recipe_loader import check_recipe_file, load_recipe
 
@@ -112,61 +106,7 @@ def test_the_default_recipe_of_the_factory_passes_the_checker_with_the_real_regi
     assert validate_data_analysis_recipe(path, name_check=None) == []
 
 
-# -- 2. the baked recipe of an export (the audit steps are the plot's own tier-3 steps)
-
-T3_OF_THE_PLOT = [
-    {"id": "n1", "node_type": "filter_row", "params": {"column": "country", "op": "eq", "value": "NO"}, "reason": "one country", "place": "T3:tiny_plot"},
-    {"id": "n2", "node_type": "exclusion_row", "params": {"column": "sample_id", "op": "not_in", "value": ["s9"]}, "reason": "a bad sample", "place": "T3:tiny_plot"},
-    {"id": "n3", "node_type": "drop_column", "params": {"column": "country"}, "reason": "not needed", "place": "T3:tiny_plot"},
-]
-
-
-def export_baked(project: Path, nodes: list) -> Path:
-    """What the export does (export_handlers.py, "Mode 2 add-on"): load, bake the audit steps into their places, write as YAML into the bundle."""
-    source = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
-    raw = ConfigManager(str(source)).raw_config
-    baked = bake_place_steps(raw, nodes, declared_plan_book(build_graph(raw)))
-    bundle = project / "bundle" / "data_analysis_recipes_reproducibility"
-    bundle.mkdir(parents=True)
-    path = bundle / "tiny.yaml"
-    path.write_text(yaml.safe_dump(baked, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    # the bundle carries no data file and the recipe names none (W5): the test lists the project's file next to it, to run it
-    listed = {t: Path(os.path.relpath((project / "recipes" / p).resolve(), path.parent.resolve())).as_posix() for t, p in TINY_DATA.items()}      # from the bundle's folder (D-1148)
-    example_data_file_of(path).write_text(example_data_text("tiny", listed), encoding="utf-8")
-    return path
-
-
-def test_the_baked_recipe_of_an_export_passes_the_checker_and_loads(project, catalogs):
-    path = export_baked(project, T3_OF_THE_PLOT)
-    assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path, name_check=None) == []
-    text = path.read_text(encoding="utf-8")
-    assert text.startswith("id: tiny\nspec_version: 1\n")
-    assert not [word for word in OLD_WORDS if word in text]
-
-
-def test_the_baked_recipe_gives_the_audited_table_when_it_is_run(project, catalogs):
-    """The steps of the audit are the plot's own tier-3 steps, so the engine alone rebuilds what the user validated."""
-    path = export_baked(project, T3_OF_THE_PLOT)
-    raw, problems = load_recipe(path)
-    assert problems == []
-    assert raw["analysis_groups"]["main"]["plots"]["tiny_plot"]["target_dataset"] == "C", "the join is not forked: the plot still reads it"
-    orchestrator = DataOrchestrator(path.parent)
-    anchors = project / "anchors"
-    assert rows(orchestrator.materialize_tier3("tiny", "tiny_plot", anchors)) == [{"sample_id": "s3"}]
-    # the join the plot reads is still there and gives the table without the audit steps
-    assert rows(orchestrator.materialize_tier2("tiny", "C", project / "anchors" / "C.parquet")) == [
-        {"sample_id": "s2", "country": "SE"}, {"sample_id": "s3", "country": "NO"}]
-
-
-def test_an_export_without_audit_steps_writes_the_recipe_unchanged(project, catalogs):
-    path = export_baked(project, [])
-    assert judged(path, catalogs) == []
-    raw, _ = load_recipe(path)
-    assert raw == tiny_recipe()
-
-
-# -- 3. Blueprint's new-recipe form
+# -- 2. Blueprint's new-recipe form
 
 def new_draft(project: Path) -> Path:
     recipe = new_recipe_draft("my_analysis", "My analysis", description="", author="", created="2026-11-14")
@@ -188,7 +128,7 @@ def test_the_new_recipe_of_blueprint_loads_through_the_loader_of_the_app(project
     assert validate_data_analysis_recipe(new_draft(project), name_check=None) == []
 
 
-# -- 4. Blueprint's branch
+# -- 3. Blueprint's branch
 
 def apply_plan(master: Path, plan: dict) -> None:
     assert plan["ok"], plan["error"]
@@ -221,7 +161,7 @@ def test_a_join_branch_runs_and_gives_the_table_of_its_base(project, catalogs):
     assert table.collect_schema().names() == ["sample_id", "country", "reads", "samples_not_in_original_data"]   # the table of its base, with the marker column of the completion of the ids
 
 
-# -- 5. the script create_data_analysis_recipe.py
+# -- 4. the script create_data_analysis_recipe.py
 
 def run_script(*arguments: str) -> int:
     try:
@@ -373,13 +313,12 @@ def test_the_help_of_the_script_says_what_it_writes(capsys):
     assert "format 1" in text and "--data_files" in text and "--out_file" in text
 
 
-# -- 6. every writer is a safe dumper that keeps the order of keys (BP-SAVE-TUPLE-1)
+# -- 5. every writer is a safe dumper that keeps the order of keys (BP-SAVE-TUPLE-1)
 
 # Files that write something that is not a recipe, or a document for a person: named here with the reason.
 NOT_A_RECIPE_WRITER = {
     "libs/id_reconciliation/src/id_reconciliation/data_structures.py": "an id transformation file, not a recipe",
     "libs/id_reconciliation/src/id_reconciliation/id_transformation.py": "an id transformation file, not a recipe",
-    "app/assets/report_template.qmd": "text of a report cell, read by a person",
 }
 
 
@@ -432,7 +371,7 @@ def test_the_writer_scan_can_fail():
     assert not writer_faults("import yaml\nclass D(yaml.SafeDumper): pass\nyaml.dump({}, f, Dumper=D, sort_keys=False)\nyaml.safe_dump({}, sort_keys=False)\n")
 
 
-# -- 7. the script SF_create_data_analysis_recipe.py
+# -- 6. the script SF_create_data_analysis_recipe.py
 
 sf_script = _load_script("SF_create_data_analysis_recipe")
 

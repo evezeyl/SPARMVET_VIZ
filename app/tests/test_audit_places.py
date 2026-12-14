@@ -18,7 +18,7 @@ import pytest
 from utils.audit_copy import AuditCopyError
 from utils.declared_plans import declared_plan_book
 
-from app.modules.audit_places import bake_place_steps, nodes_reaching_plot, own_plot_place, place_step_records, place_words, plots_below
+from app.modules.audit_places import audit_copy_for, nodes_reaching_plot, own_plot_place, place_step_records, place_words, plots_below
 from utils.recipe_graph import build_graph
 
 
@@ -101,15 +101,14 @@ def test_the_words_and_the_records_name_the_plot_place():
     assert [(r["id"], r["place_words"], r["plots"]) for r in records] == [("x1", "Plot P (tier 3)", ["P"]), ("x2", "Table A (tier 1)", ["P"])]
 
 
-def test_a_step_at_a_plot_is_baked_into_the_tier3_of_that_plot_and_nowhere_else_and_the_original_is_untouched():
+def test_a_step_at_a_plot_is_written_into_the_tier3_of_that_plot_and_nowhere_else_and_the_original_is_untouched():
     raw = small()
     before = repr(raw)
-    baked = bake_place_steps(raw, [_node("T3:P", column="id", node_id="a1"), _node("T1:A", column="id", node_id="a2"), _node("T3:P", "drop_column", "a", "a3")], PLANS(raw))
+    baked = audit_copy_for(raw, [_node("T3:P", column="id", node_id="a1"), _node("T1:A", column="id", node_id="a2"), _node("T3:P", "drop_column", "a", "a3")], PLANS(raw)).recipe
     assert repr(raw) == before, "the argument is not changed"
     plot = baked["analysis_groups"]["g"]["plots"]["P"]
     assert [s["action"] for s in plot["tier3"]["steps"]] == ["modif_filter", "polars_drop"], "in the order the nodes were written"
-    assert "a1" in plot["comment"] and "a3" in plot["comment"] and "a2" not in plot["comment"]
     assert "tier3" not in baked["analysis_groups"]["g"]["plots"]["Q"], "another plot is not touched"
     assert baked["data_schemas"]["A"]["tier1"]["steps"][-1]["action"] == "modif_filter", "the step at the table is still baked at the table"
     with pytest.raises(AuditCopyError, match="nope"):
-        bake_place_steps(raw, [_node("T3:nope")], PLANS(raw))
+        audit_copy_for(raw, [_node("T3:nope")], PLANS(raw))
