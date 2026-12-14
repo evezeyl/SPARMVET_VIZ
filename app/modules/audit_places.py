@@ -239,7 +239,8 @@ def steps_by_place_yaml(records: Iterable[dict]) -> List[Dict[str, Any]]:
          "plots_built_from_it": r["plots"],
          **({"user_verified": r["user_verified"], **({"verified_at": r["verified_at"]} if r.get("verified_at") else {}), **({"verified_by": r["verified_by"]} if "verified_by" in r else {})}
             if "user_verified" in r else {}),
-         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside") if k in r}}
+         **{k: r[k] for k in ("decision_places", "rows_before", "rows_after", "columns_before", "columns_after", "place_note", "remeasured", "set_aside",
+                       "what", "rows_removed", "samples_removed", "samples_removed_note", "date") if k in r}}
         for r in records
     ]
 

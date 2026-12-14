@@ -13,7 +13,7 @@ from __future__ import annotations
 # @deps
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
-# consumes: app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
+# consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -61,6 +61,7 @@ from app.modules.audit_log import BUNDLE_NOTE as AUDIT_LOG_BUNDLE_NOTE
 from app.modules.audit_log_use import log_of as _audit_log_of, record_export as _record_audit_export
 from app.modules.metadata_update import set_aside_nodes
 from app.modules.session_manager import normalise_audit_steps
+from app.modules.audit_steps_table import step_facts, readme_line, rows_removed_words, samples_removed_words
 from app.modules.audit_places import steps_by_place_yaml, t3_file_sentence, place_step_records, place_words, plots_below, steps_changing_table, place_nodes as _committed_place_nodes_of
 from utils.recipe_graph import build_graph
 from utils.engines import plot_engine_slot
@@ -1582,6 +1583,31 @@ def define_export_server(input, output, session, *,
                         )
                         unread_rows[ds_key] = {"folder": safe_ds, "rows": None, "columns": None, "error": str(e)}
 
+                # ── The audit log of the session (D-0679, D-0681, D-0748): this export is an EVENT of it; the log is read back and its last hash is written in the run file (a block of its own) ──
+                _audit_records: list = []
+                _audit_jsonl = ""
+                _audit_log_error = None
+                _audit_log_session = ""
+                _audit_export_args = None
+                try:
+                    _audit_state = home_state.get() if home_state is not None else {}
+                    _audit_log_session = str((_audit_state or {}).get("session_id") or "")
+                    _audit_user_data = bootloader.get_location("user_data")
+                    # The export is recorded in the log only AFTER the bundle is complete and handed over (`_record_audit_export_made`, below): a bundle that is refused or fails is never in the log as made.
+                    # The copy of the log inside the bundle therefore ends BEFORE its own export; the run file and the README name the hash it ends on, and the EXPORT MADE record names the same hash.
+                    _audit_export_args = (_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
+                    _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
+                    if _alog is not None:
+                        _audit_records = _alog.read()
+                        _audit_jsonl = _alog.path.read_text(encoding="utf-8")
+                except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
+                    _audit_log_error = f"{type(_ale).__name__}: {_ale}"
+                    _lost("the audit log", _ale)
+                _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
+                _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
+                # D-1292, D-1320, D-1335: what, where, why, rows removed, samples removed (from the audit log, no second definition), plots and date of each step, for audit_steps.yaml, the README and the report
+                _step_facts = step_facts(_place_records, _audit_records)
+
                 # ── audit_steps.yaml (when T3 has committed changes) — Mode 1 content: the
                 # human-readable audit record backing the Methods prose, not the recipe. ──
                 if _plot_seed_steps or _place_records or _set_aside_records:
@@ -1606,7 +1632,9 @@ def define_export_server(input, output, session, *,
                             }
                         # the audit steps, at every tier: where each is written (a table's tier 1 or tier 2, a plot's tier 3), its reason and the plots built from there
                         if _place_records:
-                            t3_steps_data["steps_by_place"] = steps_by_place_yaml(_place_records)
+                            t3_steps_data["steps_by_place"] = steps_by_place_yaml([
+                                {**_r, "what": _f["what"], "rows_removed": _f["rows_removed"], "samples_removed": _f["samples_removed"], "samples_removed_note": _f["samples_note"], "date": _f["date"]}
+                                for _r, _f in zip(_place_records, _step_facts)])
                             # D-0782 point 5: for each decision the places written and not written, with the rows before and after at each place written; `partial` flags a decision applied at only some places
                             t3_steps_data["decisions"] = [{k: d[k] for k in ("id", "title", "reason", "intended", "written", "not_written", "set_aside", "partial")} | {"rows_before_after": {p: list(v) for p, v in d["rows"].items()}}
                                                           for d in decisions(_place_records + _set_aside_records, set_aside=_set_aside_pairs)]
@@ -1630,28 +1658,6 @@ def define_export_server(input, output, session, *,
             # explains a result difference, not a problem with the analysis). Comparison
             # is per-field, not a single collapsed code and not eyeball-only — #48's
             # per-leg verify logic is the actual comparison tool.
-            # ── The audit log of the session (D-0679, D-0681, D-0748): this export is an EVENT of it; the log is read back and its last hash is written in the run file (a block of its own) ──
-            _audit_records: list = []
-            _audit_jsonl = ""
-            _audit_log_error = None
-            _audit_log_session = ""
-            _audit_export_args = None
-            try:
-                _audit_state = home_state.get() if home_state is not None else {}
-                _audit_log_session = str((_audit_state or {}).get("session_id") or "")
-                _audit_user_data = bootloader.get_location("user_data")
-                # The export is recorded in the log only AFTER the bundle is complete and handed over (`_record_audit_export_made`, below): a bundle that is refused or fails is never in the log as made.
-                # The copy of the log inside the bundle therefore ends BEFORE its own export; the run file and the README name the hash it ends on, and the EXPORT MADE record names the same hash.
-                _audit_export_args = (_audit_user_data, _audit_state or {}, data_analysis_recipe_id, list(decision_ids(_place_nodes_all)), prov["data_analysis_recipe_sha256"], prov["data_batch_hash"])
-                _alog = _audit_log_of(_audit_user_data, _audit_state or {}, data_analysis_recipe_id)
-                if _alog is not None:
-                    _audit_records = _alog.read()
-                    _audit_jsonl = _alog.path.read_text(encoding="utf-8")
-            except Exception as _ale:      # AuditLogError or a disk error: the export goes on, the bundle says so (D-0581: nothing blocks)
-                _audit_log_error = f"{type(_ale).__name__}: {_ale}"
-                _lost("the audit log", _ale)
-            _audit_recorded = {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_ADDED} - {(r.get("step_id"), r.get("place")) for r in _audit_records if r["event"] == _audit_log_mod.EVENT_REMOVED}
-            _audit_unrecorded = sum(1 for n in _place_nodes_all if (n.get("id"), n.get("place")) not in _audit_recorded)
             _audit_last_hash = _audit_records[-1]["hash"] if _audit_records else ""
             import yaml as _yaml
             _contact = export_contact_record(
@@ -2074,19 +2080,18 @@ def define_export_server(input, output, session, *,
             if _place_records or _plot_seed_steps:
                 qmd_lines += ["## Audit steps", "",
                               "Each step below was written at the table or plot named; every table and plot built from that place is built again from it, and the figures and data files of this bundle are those.", "",
-                              "| Step | Written at | Action | Details | Justification | Plots built from it |",
-                              "|--|--------|-------|---------------|---------------|--------|"]
-                for _i, _r in enumerate(_place_records, 1):
-                    _details = _qp("; ".join(f"{k}={v}" for k, v in _r["params"].items())) if _r["params"] else "—"
-                    _plots = _qp(", ".join(_r["plots"]) or "none")
-                    qmd_lines.append(f"| {_i} | {_qp(_r['place_words'])} | {_qc(_r['action'], True)} | {_details} | {_qp(_r['reason'] or '—')} | {_plots} |")
+                              "| Step | What | Where | Why | Rows removed | Samples removed | Plots affected | Date |",
+                              "|--|--------|-------|---------------|-----|-----------|--------|-----|"]
+                for _i, (_r, _f) in enumerate(zip(_place_records, _step_facts), 1):
+                    _plots = _qp(", ".join(_f["plots"]) or "none")
+                    qmd_lines.append(f"| {_i} | {_qp(_f['what'])} | {_qp(_f['where'])} | {_qp(_f['why'] or '—')} | {_qp(rows_removed_words(_f))} | {_qp(samples_removed_words(_f))} | {_plots} | {_qp(_f['date'] or '—')} |")
                 # the seed pin of a plot (Reshuffle) is a row of the same table: it is written at the plot, and changes only its picture
                 _seed_rows = [(_pid, _n) for _pid, _seed_nodes in _plot_seed_steps.items() for _n in _seed_nodes]
                 for _i, (_pid, _n) in enumerate(_seed_rows, len(_place_records) + 1):
                     _plot_name = _qp(next((plot_report_name(s, _pid) for p, s in all_plots if p == _pid), _pid))
                     _params = _n.get("params", {})
                     _details = _qp("; ".join(f"{k}={v}" for k, v in _params.items())) if _params else "—"
-                    qmd_lines.append(f"| {_i} | Plot {_plot_name} | {_qc(_n.get('node_type', '?'), True)} | {_details} | {_qp(_n.get('reason') or '—')} | {_plot_name} |")
+                    qmd_lines.append(f"| {_i} | {_qc(_n.get('node_type', '?'), True)} {_details} | Plot {_plot_name} | {_qp(_n.get('reason') or '—')} | none (the picture only) | none (the picture only) | {_plot_name} | {_qp(str(_n.get('created_at') or '')[:10] or '—')} |")
                 qmd_lines.append("")
             if _set_aside_records:
                 qmd_lines += [_qp(_SET_ASIDE_HEADING), ""] + [f"- {_qp(_line)}" for _line in _set_aside_lines(_set_aside_records)] + [""]
@@ -2352,8 +2357,7 @@ def define_export_server(input, output, session, *,
                 *([f"  {_p}: {sum(1 for _r in _place_records if _p in _r['plots'])} step(s), see audit_steps.yaml (steps_by_place) and the report"
                    for _p in sorted(audited_plots)] or ["  none"]),
                 *(["", "Audit steps, each at the place it is written (every table and plot built from that place is built again from it; always applied):",
-                   *[f"  {_r['place_words']}: {_r['action']} {', '.join(f'{k}={v}' for k, v in _r['params'].items())} -- reason: {_r['reason']} -- plots built from it: "
-                     f"{', '.join(_r['plots']) or 'none'}" for _r in _place_records],
+                   *[readme_line(_i, _f) for _i, _f in enumerate(_step_facts, 1)],
                    *[f"  {_v}" for _v in coverage_sentences(_place_records + _set_aside_records, place_words, _set_aside_pairs)],
                    "  The T3 file of every plot built from a place holds the audited table, and the figures are drawn from it. (see audit_steps.yaml, steps_by_place, and the report)",
                    *(["  This export was made in Audit mode: the audited table of every table a step changes is written BESIDE its original (a table no step changes has only its original):",
@@ -2389,6 +2393,12 @@ def define_export_server(input, output, session, *,
                 rendered_note,
                 "  README.txt        — this file",
                 "  Do not edit the files of this export by hand: a changed file no longer matches the hashes recorded in effective_run.yaml, and the app refuses a session whose audit steps do not match their hash.",
+                "",
+                "The session (session/<session id>/)",
+                "  This folder is the session as the app kept it: the original recipe, unchanged, the data files, and the audit steps, each save with its checksum.",
+                "  The app builds the audited tables and plots from the original recipe and the audit steps; there is no separate audited recipe file.",
+                "  To work on this analysis again, import this zip in the Session Management panel and press Restore.",
+                "  Do not edit any file of this folder by hand: the app refuses a changed file at import and at Restore.",
                 "",
                 "IMPORTANT — keep the folder structure intact.",
                 "  The report contains relative links to the dataset subfolders.",
