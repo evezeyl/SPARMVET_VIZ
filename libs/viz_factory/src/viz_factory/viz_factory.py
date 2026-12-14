@@ -9,6 +9,7 @@ from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.random_layers import is_random_layer, is_seed_value, position_of
 from viz_factory.font_check import font_problems, family_text, settings_text
+from viz_factory.group_order import install_deterministic_groups
 from viz_factory.checked_plot import (
     CheckedPlot, PlotContext, Step, draw_checked, explain_build_failure, plot_environment, plot_warnings, show_draw_errors)
 from viz_factory.errors import layer_label, plot_failure
@@ -23,10 +24,13 @@ import difflib
 
 # @deps
 # provides: class:VizFactory, function:VizFactory.render, constant:DEFAULT_RANDOM_STATE, function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)
-# consumes: libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
+# consumes: libs/viz_factory/src/viz_factory/group_order.py, libs/viz_factory/src/viz_factory/registry.py, libs/viz_factory/src/viz_factory/plot_config_resolver.py, libs/viz_factory/src/viz_factory/checked_plot.py, libs/viz_factory/src/viz_factory/font_check.py, libs/viz_factory/src/viz_factory/errors.py, libs/utils/src/utils/errors.py, libs/utils/src/utils/pipeline_error.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/engines.py, libs/utils/src/utils/missing_values.py, libs/utils/src/utils/na_choice.py
 # consumed_by: libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py, HOME, the export, Blueprint and the gallery through PlotEngines), app/handlers/home_theater.py (show_draw_errors), app/modules/wrangle_studio.py (show_draw_errors), app/tests/test_render_every_plot.py, libs/viz_factory/tests/
 # doc: .claude/rules/rules_viz_factory.md, .claude/knowledge/architecture_decisions.md (ADR-081, ADR-090, ADR-094, ADR-106)
 # @end_deps
+
+# The order of the groups of a plot (the stack of a bar, the missing values last) is the same in every process (D-1299; group_order.py).
+install_deterministic_groups()
 
 # Default seed of every random plot component (jitter). With a fixed default the same data and the
 # same data analysis recipe give the same picture, which reports and audits need. A layer can set its own

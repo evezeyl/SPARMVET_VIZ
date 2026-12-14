@@ -113,6 +113,11 @@ CHANGES_BY_THE_COMPLETION = {
     ("1_test_data_ST22_dummy", "virulence_bar"): {"rows": 617, "set": {"status": {EMPTY: None, "no hit": 31}}},
     ("1_test_data_ST22_dummy", "virulence_variants"): {"rows": 617, "set": {"status": {EMPTY: None, "no hit": 31}}},
 }
+# D-1327 (Eve, 2026-12-13): the figshare recipe names the missing values of the gene family in the tier 2 of its join: the 63283 rows with no family are 63017 rows of plasmid replicons (they have a
+# gene identifier) and 266 rows of genes whose family the file does not state (the text NA); the counts of every other family are the ones recorded before.
+FIGSHARE_FAMILY_NAMED = {"rows": 203146, "set": {"gene_name_family": {EMPTY: None, "plasmid replicon": 63017, "family not stated": 266}}}
+for _plot in ("plot_a_phenotype_bar", "plot_b_genotype_bar", "plot_c_resistance_class"):
+    CHANGES_BY_THE_COMPLETION[("figshare_integration", _plot)] = FIGSHARE_FAMILY_NAMED
 
 
 # D-0757, D-0758, D-0759 (Eve, 2026-11-29): the hit tables keep only the best hit per sample and gene, with identity above 90 and overlap above 80, before they are joined. The plots that read

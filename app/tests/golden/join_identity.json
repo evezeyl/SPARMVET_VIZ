@@ -2972,7 +2972,10 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-5d0c5106542c464343ed55fd7eda9a31"
+       "rC-134ab803e9bfdc458724c5b2fa5d480b"
+      ],
+      "s2": [
+       "s2-3b7c2cc73879ab441c7cafce282999b8"
       ]
      },
      "plot_b_genotype_bar": {
@@ -2983,7 +2986,10 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-5d0c5106542c464343ed55fd7eda9a31"
+       "rC-134ab803e9bfdc458724c5b2fa5d480b"
+      ],
+      "s2": [
+       "s2-3b7c2cc73879ab441c7cafce282999b8"
       ]
      },
      "plot_c_resistance_class": {
@@ -2994,22 +3000,25 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-5d0c5106542c464343ed55fd7eda9a31"
+       "rC-134ab803e9bfdc458724c5b2fa5d480b"
+      ],
+      "s2": [
+       "s2-3b7c2cc73879ab441c7cafce282999b8"
       ]
      }
     },
     "raw": [
-     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-04303a288cb714beab5ced61dbf261cc.rC-5d0c5106542c464343ed55fd7eda9a31.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-f56742fa0deda00445cdd11a096b713d.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-f56742fa0deda00445cdd11a096b713d.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-91345b43fddd4026cd0d7a485d33aef9.rC-a912f7551ec082c30fd378cf1724eacb.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-91345b43fddd4026cd0d7a485d33aef9.rC-a912f7551ec082c30fd378cf1724eacb.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-d5ffc17d87ca7eca9856664b02db093b.rC-4fd544bff479d0079dd1542c0526dd86.dC-319f940b299d3f633ebaa74593c58c8a",
-     "E-d5ffc17d87ca7eca9856664b02db093b.rC-4fd544bff479d0079dd1542c0526dd86.dC-319f940b299d3f633ebaa74593c58c8a"
+     "E-04303a288cb714beab5ced61dbf261cc.rC-134ab803e9bfdc458724c5b2fa5d480b.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-134ab803e9bfdc458724c5b2fa5d480b.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-134ab803e9bfdc458724c5b2fa5d480b.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-134ab803e9bfdc458724c5b2fa5d480b.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
+     "E-04303a288cb714beab5ced61dbf261cc.rC-134ab803e9bfdc458724c5b2fa5d480b.dC-319f940b299d3f633ebaa74593c58c8a.s2-3b7c2cc73879ab441c7cafce282999b8",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-5d55904da7ca228655abe74087dd2823.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-1ac7f2def4709cad9df5a57a80563ee7.rC-5d55904da7ca228655abe74087dd2823.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-91345b43fddd4026cd0d7a485d33aef9.rC-e88391bd704f2f0bfa9a5b6d3e649fc2.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-91345b43fddd4026cd0d7a485d33aef9.rC-e88391bd704f2f0bfa9a5b6d3e649fc2.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-d5ffc17d87ca7eca9856664b02db093b.rC-e3532da9b1bc8bf5e3d14ef4210a95ad.dC-319f940b299d3f633ebaa74593c58c8a",
+     "E-d5ffc17d87ca7eca9856664b02db093b.rC-e3532da9b1bc8bf5e3d14ef4210a95ad.dC-319f940b299d3f633ebaa74593c58c8a"
     ],
     "tier1": {
      "fg_genotypes": {
@@ -3020,7 +3029,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-4fd544bff479d0079dd1542c0526dd86"
+       "rC-e3532da9b1bc8bf5e3d14ef4210a95ad"
       ]
      },
      "fg_phenotypes": {
@@ -3031,7 +3040,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-a912f7551ec082c30fd378cf1724eacb"
+       "rC-e88391bd704f2f0bfa9a5b6d3e649fc2"
       ]
      },
      "figshare_triple_join": {
@@ -3042,7 +3051,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-5d0c5106542c464343ed55fd7eda9a31"
+       "rC-134ab803e9bfdc458724c5b2fa5d480b"
       ]
      },
      "metadata_schema": {
@@ -3053,7 +3062,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-f56742fa0deda00445cdd11a096b713d"
+       "rC-5d55904da7ca228655abe74087dd2823"
       ]
      }
     },
@@ -3066,7 +3075,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-4fd544bff479d0079dd1542c0526dd86"
+       "rC-e3532da9b1bc8bf5e3d14ef4210a95ad"
       ]
      },
      "fg_phenotypes": {
@@ -3077,7 +3086,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-a912f7551ec082c30fd378cf1724eacb"
+       "rC-e88391bd704f2f0bfa9a5b6d3e649fc2"
       ]
      },
      "figshare_triple_join": {
@@ -3088,7 +3097,10 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-5d0c5106542c464343ed55fd7eda9a31"
+       "rC-134ab803e9bfdc458724c5b2fa5d480b"
+      ],
+      "s2": [
+       "s2-3b7c2cc73879ab441c7cafce282999b8"
       ]
      },
      "metadata_schema": {
@@ -3099,7 +3111,7 @@
        "dC-319f940b299d3f633ebaa74593c58c8a"
       ],
       "rC": [
-       "rC-f56742fa0deda00445cdd11a096b713d"
+       "rC-5d55904da7ca228655abe74087dd2823"
       ]
      }
     }
@@ -3127,7 +3139,7 @@
        "metadata_schema_not_in_original_data:Boolean"
       ],
       "rows": 203146,
-      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
      },
      "plot_b_genotype_bar": {
       "columns": [
@@ -3150,7 +3162,7 @@
        "metadata_schema_not_in_original_data:Boolean"
       ],
       "rows": 203146,
-      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
      },
      "plot_c_resistance_class": {
       "columns": [
@@ -3173,7 +3185,7 @@
        "metadata_schema_not_in_original_data:Boolean"
       ],
       "rows": 203146,
-      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
      }
     },
     "t1": {
@@ -3223,7 +3235,7 @@
        "metadata_schema_not_in_original_data:Boolean"
       ],
       "rows": 203146,
-      "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+      "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
      }
     }
    },

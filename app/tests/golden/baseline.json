@@ -907,7 +907,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 203146,
-     "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
     },
     "plot_b_genotype_bar": {
      "columns": [
@@ -930,7 +930,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 203146,
-     "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
     },
     "plot_c_resistance_class": {
      "columns": [
@@ -953,7 +953,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 203146,
-     "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
     }
    },
    "t1": {
@@ -1003,7 +1003,7 @@
       "metadata_schema_not_in_original_data:Boolean"
      ],
      "rows": 203146,
-     "sha256": "8185b2a70b04fdcd3f4bfe1387e70477abd667ab08790f0e08b6066b2759e4e7"
+     "sha256": "2da5f50263f3be3ad213a563cb1c53a528927cfe9747b716d80c4af302e7c01c"
     }
    }
   },
