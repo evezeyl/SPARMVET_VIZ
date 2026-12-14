@@ -1097,7 +1097,7 @@ class Bootloader:
 
     # Features that default TRUE when not declared in an app features file.
     # Everything else defaults False (opt-in).
-    _FEATURES_DEFAULT_TRUE = {"show_app_features_badge"}
+    _FEATURES_DEFAULT_TRUE = {"show_app_features_badge", "bundle_import_enabled", "session_zip_import_enabled"}
 
     def is_enabled(self, feature: str) -> bool:
         """Checks if a UI feature is enabled."""

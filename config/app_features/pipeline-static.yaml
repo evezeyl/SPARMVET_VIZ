@@ -25,6 +25,10 @@ flags:
   t3_sandbox_enabled: false
   # Can the user export results (bundle zip + scope toggle)?
   export_enabled: true
+  # Can the user import a reproducibility bundle (Export panel)? A flag that is not written counts as on (D-1334; PROVISIONAL)
+  bundle_import_enabled: false
+  # Can the user import a session zip (Session Management panel; the panel itself needs session_management_enabled)? (D-1334; PROVISIONAL)
+  session_zip_import_enabled: false
   # Can the user export the consolidated audit report (HTML/PDF/DOCX)?
   # Can the user upload replacement metadata (triggers T1 rebuild)?
   metadata_ingestion_enabled: false

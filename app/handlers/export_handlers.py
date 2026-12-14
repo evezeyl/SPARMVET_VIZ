@@ -45,6 +45,7 @@ from app.modules.export_fields_store import (
 from app.modules.plot_issue_reporter import plot_warning_text
 from viz_factory.checked_plot import plot_warnings
 from app.modules.export_refusal import export_refusal
+from app.modules.import_switch import import_allowed
 from app.modules.recipe_copy import recipe_run_words
 from app.modules.session_part import SESSION_PART_DIR, build_temporary_session, steps_check
 from app.modules.id_check_run import export_log_text, id_log_folder, run_id_checks
@@ -813,25 +814,28 @@ def define_export_server(input, output, session, *,
             # position, not just DOM presence — mutation-tested against exactly this ordering
             # regressing. If you reorder these two blocks, that test will fail; update it
             # deliberately, don't just delete it.
-            ui.div(
-                ui.tags.div(
-                    "⬇ Import a bundle",
-                    style="font-weight:700;font-size:0.85em;margin-bottom:4px;",
-                ),
-                ui.input_file(
-                    "import_bundle_upload", "Reproducibility bundle (.zip)",
-                    accept=[".zip"], multiple=False,
-                ),
-                ui.tags.small(
-                    "Either zip can be imported here, a bundle or a session zip: both are read by the same check, "
-                    "and the session is stored in Session Management (it is not opened: press Restore there).",
-                    class_="text-muted d-block mb-1",
-                    style="font-size:0.7em;",
-                ),
-                class_="upload-row",
-                style="background:#f8f9fa;border-radius:4px;padding:6px 8px;margin-bottom:8px;",
+            *(
+                [ui.div(
+                    ui.tags.div(
+                        "⬇ Import a bundle",
+                        style="font-weight:700;font-size:0.85em;margin-bottom:4px;",
+                    ),
+                    ui.input_file(
+                        "import_bundle_upload", "Reproducibility bundle (.zip)",
+                        accept=[".zip"], multiple=False,
+                    ),
+                    ui.tags.small(
+                        "Either zip can be imported here, a bundle or a session zip: both are read by the same check, "
+                        "and the session is stored in Session Management (it is not opened: press Restore there).",
+                        class_="text-muted d-block mb-1",
+                        style="font-size:0.7em;",
+                    ),
+                    class_="upload-row",
+                    style="background:#f8f9fa;border-radius:4px;padding:6px 8px;margin-bottom:8px;",
+                ), ui.hr(class_="my-2")]
+                # D-1334: off means the whole block is not created, not hidden (ADR-071)
+                if import_allowed(bootloader.is_enabled, "bundle") else []
             ),
-            ui.hr(class_="my-2"),
             ui.div(
                 ui.tags.div(
                     "⬆ Export",

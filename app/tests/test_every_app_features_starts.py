@@ -121,6 +121,11 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")
             _wait_opening_done(page)
             time.sleep(4)
+            # D-1334 (EXPORT-IMPORT-SWITCH-PER-SETUP): each import control exists only when its panel exists AND its own switch is on (off means not created)
+            want_bundle = bool(flags.get("export_enabled")) and bool(flags.get("bundle_import_enabled", True))
+            want_zip = bool(flags.get("session_management_enabled")) and bool(flags.get("session_zip_import_enabled", True))
+            assert page.locator("#import_bundle_upload").count() == (1 if want_bundle else 0), "the bundle import control does not follow bundle_import_enabled"
+            assert page.locator("#session_import_upload").count() == (1 if want_zip else 0), "the session zip import control does not follow session_zip_import_enabled"
             tab = page.get_by_text("Blueprint Architect", exact=True)
             if app_features in WITH_BLUEPRINT:
                 tab.first.click()
