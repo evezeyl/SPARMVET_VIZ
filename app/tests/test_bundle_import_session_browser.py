@@ -73,7 +73,6 @@ def _start(tmp: Path, user: Path, recipes: Path, name: str) -> _App:
     return app
 
 
-@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this import walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world):
     tmp, user, recipes = world
     user_b = tmp / "user_b"      # the bundle goes to another machine: another user folder (the same bundle in the exporting app is "already a session", see the headless test)
@@ -100,8 +99,8 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.set_input_files("#import_bundle_upload", str(bundle_file))
-        expect(page.locator("#import_bundle_report")).to_contain_text("Session Management", timeout=120_000)
-        report = page.locator("#import_bundle_report").inner_text()
+        expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)      # ES-3: ONE line (PROVISIONAL words); the session is not opened (D-0950)
+        report = page.locator(".shiny-notification").first.inner_text()
         assert RECIPE in report and "Imported as a session" in report and "eload" not in report and "F5" not in report, report
         assert _tree(recipes) == before, "the import wrote into the templates folder"
         app_b.user = user_b
@@ -112,7 +111,7 @@ def test_export_import_makes_a_session_and_survives_a_restart(page: Page, world)
         # is also in the message of the import above it, and a click on that text opens nothing (a first version of this test clicked it and saw a blank panel)
         page.locator("#nav_accordion .accordion-button:has-text('Session Management')").first.click()
         expect(page.locator("#session_management_ui")).to_contain_text(RECIPE, timeout=60_000)
-        expect(page.locator("#session_management_ui")).to_contain_text("hamming.tsv", timeout=30_000)      # the card of the new session shows its data
+        expect(page.locator("#session_management_ui")).to_contain_text("hamming_distance.tsv", timeout=30_000)      # the card of the new session shows its data
 
     with _start(tmp, user_b, recipes, "b2") as app2:      # restart on the same folders
         _open_app(page, app2.url)

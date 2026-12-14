@@ -32,7 +32,8 @@ pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # shared per-test f
 
 
 def _as_other_main_data(zip_bytes: bytes) -> bytes:
-    """The same session zip with another main data hash in its register: it has the key of the stored session but is NOT the same register (same recipe and same main data is refused, D-0743)."""
+    """The same session zip made on other main data (the hash in its register AND in every save): it has the key of the stored session but is NOT the same register (same recipe and same
+    main data is refused, D-0743). The saves are changed too, because the import checks that every save was made on the data of its register (row 8)."""
     import io
     import json
     import zipfile
@@ -44,6 +45,10 @@ def _as_other_main_data(zip_bytes: bytes) -> bytes:
                 reg = json.loads(data)
                 reg["main_data"]["data_hash"] = "f" * 64
                 data = json.dumps(reg).encode()
+            elif "/audits/" in info.filename and info.filename.endswith(".json"):
+                save = json.loads(data)
+                save["main_data_hash"] = "f" * 64
+                data = json.dumps(save).encode()
             dst.writestr(info.filename, data)
     return out.getvalue()
 

@@ -4,17 +4,15 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_zip_limits.py -q
 """
 # @deps
 # provides: test:zip_limits
-# consumes: app/modules/session_manager.py, app/modules/bundle_importer.py, app/tests/test_bundle_importer.py
+# consumes: app/modules/session_manager.py, app/modules/session_import.py
 # @end_deps
 import io
 import zipfile
 
 import pytest
 
-from app.modules.bundle_importer import BundleImportError, import_bundle
 from app.modules.session_manager import (SessionImportLimits, SessionImportRefused, SessionManager,
                                          export_size_warning, session_import_limits_from)
-from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader
 
 MB = 1024 * 1024
 
@@ -35,31 +33,22 @@ def test_bad_value_refused_in_plain_words(bad):
         session_import_limits_from({"session_import": {"max_unpacked_mb": bad}}, "dep.yaml")
 
 
-def test_bundle_over_zip_limit_is_refused(tmp_path):
-    zb, _run, _orig = _build_bundle(tmp_path)
-    assert len(zb) > 1000
-    small = SessionImportLimits(max_zip_bytes=1000, max_unpacked_bytes=10**9, where="session_import.max_zip_mb in the deployment file x.yaml")
-    with pytest.raises(BundleImportError, match=r"limit for an imported bundle zip.*session_import\.max_zip_mb"):
-        import_bundle(zb, bootloader=_fresh_bootloader(tmp_path), limits=small)
-    assert not list(tmp_path.rglob("*_imported_*"))     # nothing written
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path), limits=SessionImportLimits.default())   # the default accepts it
-    assert result.session_id and result.created
-
-
 def _bomb(prefix: str = "") -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(prefix + "session.json", "{}")      # the member that makes the layout (a session zip, or a bundle when the prefix holds `/session/<id>/`)
         zf.writestr(prefix + "effective_run.yaml", "x: 1\n")
         zf.writestr(prefix + "pad.bin", b"\0" * (5 * MB))       # a few KB zipped, 5 MB unpacked
     return buf.getvalue()
 
 
 def test_bundle_unpacked_limit_refuses_small_zip(tmp_path):
-    data = _bomb()
+    data = _bomb("20261214_000000_x/session/s_20260101T000000_abc123/")
     assert len(data) < 50_000
     limits = SessionImportLimits(max_zip_bytes=10**9, max_unpacked_bytes=2 * MB, where="session_import.max_unpacked_mb in the deployment file x.yaml")
-    with pytest.raises(BundleImportError, match=r"would unpack to.*session_import\.max_unpacked_mb"):
-        import_bundle(data, bootloader=_fresh_bootloader(tmp_path), limits=limits)
+    mgr = SessionManager(tmp_path / "app")
+    with pytest.raises(SessionImportRefused, match=r"would unpack to.*session_import\.max_unpacked_mb"):
+        mgr.import_session_zip(data, limits=limits)
 
 
 def test_session_unpacked_limit_refuses_small_zip(tmp_path):
@@ -108,9 +97,6 @@ def test_forged_declared_size_fails_safely_and_writes_nothing(tmp_path):
         mgr.import_session_zip(data, limits=limits)
     assert not isinstance(err.value, AttributeError)
     assert sorted(tmp_path.rglob("*")) == root_before   # nothing was written
-    with pytest.raises((BundleImportError, zipfile.BadZipFile)):   # the bundle import fails safely too
-        import_bundle(data, bootloader=_fresh_bootloader(tmp_path), limits=limits)
-    assert sorted(tmp_path.rglob("*")) == root_before or not list(tmp_path.rglob("*_imported_*"))
 
 
 def test_export_over_the_limit_warns_and_still_delivers_the_zip(tmp_path, monkeypatch):

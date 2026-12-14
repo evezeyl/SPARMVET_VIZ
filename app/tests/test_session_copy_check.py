@@ -18,7 +18,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_copy_check
 
 # @deps
 # provides: test:session_copy_check
-# consumes: app/modules/recipe_copy.py (copy_check_refusal), app/modules/session_manager.py (import_session_zip), app/modules/bundle_importer.py, app/handlers/session_handlers.py
+# consumes: app/modules/recipe_copy.py (copy_check_refusal), app/modules/session_manager.py (import_session_zip), app/handlers/session_handlers.py
 # consumed_by: CI
 # doc: .claude/design/session_register.md, .claude/design/home_guardrails.md
 # @end_deps
@@ -37,11 +37,9 @@ from shiny import reactive
 from app.modules import recipe_copy as rc
 from app.modules import session_data
 from app.modules import session_register as sr
-from app.modules.bundle_importer import BundleImportError, import_bundle
 from app.modules.session_data import put, session_intake
 from app.modules.session_manager import SessionImportLimits, SessionImportRefused, SessionManager
 from app.tests.register_seed import a_step, data_files, tiny_recipe_text
-from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _tree
 from app.tests.test_session_copy_restore import DEMO, _template
 from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
@@ -59,6 +57,10 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
     yield
     clear_data_analysis_recipe_cache()
+
+
+def _tree(root: Path) -> set[str]:
+    return {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()} if root.exists() else set()
 
 
 def _with_steps(text: str, *steps: dict, own_after: dict | None = None) -> str:
@@ -212,65 +214,28 @@ def _source(tmp_path, text):
     return sm
 
 
-def test_a_session_zip_with_a_good_copy_is_imported(tmp_path):
-    sm = _source(tmp_path, _with_steps(tiny_recipe_text("tiny"), GOOD_STEP))
+def test_a_session_zip_with_a_copy_of_the_original_recipe_is_imported(tmp_path):
+    sm = _source(tmp_path, tiny_recipe_text("tiny"))
     other = SessionManager(tmp_path / "dst" / "user")
     assert other.import_session_zip(sm.export_session_zip(KEY), limits=BIG) == KEY
 
 
-def test_a_session_zip_whose_copy_fails_the_check_is_refused_and_writes_nothing(tmp_path):
-    sm = _source(tmp_path, _with_steps(tiny_recipe_text("tiny"), _no_reason(GOOD_STEP)))
+def test_a_session_zip_whose_copy_holds_audit_steps_is_refused_and_writes_nothing(tmp_path):
+    """D-1290 (ES-3, row 10): an audit step lives in the saves, never in the recipe copy; the copy of a session is an original."""
+    sm = _source(tmp_path, _with_steps(tiny_recipe_text("tiny"), GOOD_STEP))
     other = SessionManager(tmp_path / "dst" / "user")
     before = _tree(tmp_path / "dst")
-    with pytest.raises(SessionImportRefused, match=r"nothing was written.*does not pass the recipe check.*\[ST08\]"):      # MUTATION C2 fails here
+    with pytest.raises(SessionImportRefused, match=r"nothing was written.*holds audit steps written into it.*\[AU05\]"):
         other.import_session_zip(sm.export_session_zip(KEY), limits=BIG)
     assert _tree(tmp_path / "dst") == before and other.read_register(KEY) is None
 
 
-def test_a_session_zip_whose_copy_fails_the_check_leaves_the_stored_session_of_the_same_key_as_it_was(tmp_path):
+def test_a_session_zip_whose_copy_is_refused_leaves_the_stored_session_of_the_same_key_as_it_was(tmp_path):
     good = _source(tmp_path / "a", tiny_recipe_text("tiny"))
     bad = _source(tmp_path / "b", _with_steps(tiny_recipe_text("tiny"), _no_reason(GOOD_STEP)))
     other = SessionManager(tmp_path / "dst" / "user")
     other.import_session_zip(good.export_session_zip(KEY), limits=BIG)
     stored = other.read_register(KEY)
-    with pytest.raises(SessionImportRefused, match="does not pass the recipe check"):
+    with pytest.raises(SessionImportRefused, match="holds audit steps written into it"):
         other.import_session_zip(bad.export_session_zip(KEY), limits=BIG, on_exists="replace")
     assert other.read_register(KEY) == stored
-
-
-@NEEDS_ST16
-def test_a_session_zip_with_an_audit_step_before_an_own_step_is_refused(tmp_path):
-    own = {"action": "polars_unique", "keep": "first", "maintain_order": True}
-    sm = _source(tmp_path, _with_steps(tiny_recipe_text("tiny"), GOOD_STEP, own_after=own))
-    with pytest.raises(SessionImportRefused, match=r"\[ST16\]"):
-        SessionManager(tmp_path / "dst" / "user").import_session_zip(sm.export_session_zip(KEY), limits=BIG)
-
-
-# -- the import of a bundle ----------------------------------------------------------------------------------------------------------
-
-def _bundle_with_recipe(zb: bytes, change) -> bytes:
-    out = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(zb)) as zin, zipfile.ZipFile(out, "w") as zout:
-        for info in zin.infolist():
-            data = zin.read(info.filename)
-            if "/data_analysis_recipes_reproducibility/" in info.filename:
-                data = change(data.decode("utf-8")).encode("utf-8")
-            zout.writestr(info, data)
-    return out.getvalue()
-
-
-def _tiny_step_text(step):
-    return lambda text: _with_steps(text, step)
-
-
-def test_a_bundle_whose_recipe_has_a_good_audit_step_is_imported(tmp_path):
-    zb, _run, _orig = _build_bundle(tmp_path)
-    result = import_bundle(_bundle_with_recipe(zb, _tiny_step_text(GOOD_STEP)), bootloader=_fresh_bootloader(tmp_path))
-    assert result.session_id
-
-
-def test_a_bundle_whose_recipe_fails_the_check_is_refused_and_leaves_nothing(tmp_path):
-    zb, _run, _orig = _build_bundle(tmp_path)
-    with pytest.raises(BundleImportError, match=r"does not pass the recipe check.*\[ST08\]"):      # MUTATION C3 fails here
-        import_bundle(_bundle_with_recipe(zb, _tiny_step_text(_no_reason(GOOD_STEP))), bootloader=_fresh_bootloader(tmp_path))
-    assert list((tmp_path / "recipes").iterdir()) == [] and _tree(tmp_path / "user_data") == set()

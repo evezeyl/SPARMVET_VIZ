@@ -152,21 +152,15 @@ def test_a_table_plotted_directly_has_its_t2_table_and_a_real_tier2_key(loaded):
     assert re.search(r"Tier 2 key \(ResFinder\) \| `E-[0-9a-f]{32}\.rC-[0-9a-f]{32}\.dC-[0-9a-f]{32}\.s2-[0-9a-f]{32}`", qmd)
 
 
-@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(loaded, tmp_path, monkeypatch):
     """Export with the reproducibility bundle, import it (the re-run) and compare the re-run's tier-2 table of
     ResFinder with the Result table that HOME shows for the original recipe."""
     import shutil
     import polars as pl
     from app.modules.orchestrator import DataOrchestrator
-    from app.modules.bundle_importer import import_bundle
     from app.src.bootloader import bootloader as _bl
 
-    loaded.locator("#export_include_reproducibility").check(force=True)
-    _wait_shiny(loaded)
-    z = _download(loaded)
-    loaded.locator("#export_include_reproducibility").uncheck(force=True)
-    _wait_shiny(loaded)
+    z = _download(loaded)      # every bundle holds the session part (ADR-108): there is no switch for it any more
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
         for name in z.namelist():
@@ -175,13 +169,13 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
     # D-1053: the import makes a SESSION in the user folder of this process's bootloader (no recipe file is written); the re-run reads the session's own copy and data.
     # The user folder is a scratch one, so the app of `loaded` (another process) and the tracked folders are not touched.
     from app.modules.recipe_copy import CopyOpener
-    from app.modules.session_manager import SessionManager
+    from app.modules.session_manager import SessionImportLimits, SessionManager
     recipes_dir = Path(_bl.data_analysis_recipes_dir)
     before = sorted(p.name for p in recipes_dir.rglob("*"))
-    monkeypatch.setattr(_bl, "get_location", lambda key, _orig=_bl.get_location: tmp_path / "user" if key == "user_data" else _orig(key))
-    result = import_bundle(buf.getvalue(), bootloader=_bl)
+    sm = SessionManager(tmp_path / "user")
+    session_id = sm.import_session_zip(buf.getvalue(), limits=SessionImportLimits.default())      # ES-3: the ONE reader (the session part of the bundle)
     assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
-    assert result.recipe_id == original_id and result.created
+    assert (sm.read_register(session_id) or {}).get("data_analysis_recipe_id") == original_id
     work = Path(__import__("tempfile").mkdtemp(prefix="rerun_t2_"))
     try:
         home_orch = DataOrchestrator(recipes_dir)
@@ -190,8 +184,7 @@ def test_the_rerun_of_a_directly_plotted_table_equals_the_result_table_of_home(l
                                               keys=home_keys) if home_orch.materialize_tier1(
             original_id, "ResFinder", work / "home.parquet", keys=home_keys) is not None else None
         home_df = home_t2.collect()
-        sm = SessionManager(tmp_path / "user")
-        register = sm.read_register(result.session_id)
+        register = sm.read_register(session_id)
         re_orch = DataOrchestrator(recipes_dir, copy_opener=CopyOpener(sm), intake_dir=sm.new_intake_dir())
         sm.follow_session_data(re_orch, original_id, register)
         re_orch.set_recipe_run(original_id, sm.run_of_session(register))      # the order HOME's sync uses
@@ -288,20 +281,11 @@ def test_every_bundle_is_whole_it_holds_the_session_part_and_the_fingerprints(lo
     assert "t3_translation_skipped" not in run
 
 
-@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this walk is rewritten with it (EXPORT-AS-SESSION)")
-def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_own_recipes_folder):
-    """REPRO-IMPORT-1 (#48): round-trip a real Mode 2 bundle through the running app's
-    own Import control (reachable from the Export panel, no test_lab_enabled/blueprint_enabled
-    needed) and confirm it reports all four verification legs."""
-    loaded.locator("#export_include_reproducibility").check(force=True)
-    _wait_shiny(loaded)
+def test_import_a_bundle_through_the_import_control_gives_one_line_and_never_opens_the_session(loaded, tmp_path, _app_has_its_own_recipes_folder):
+    """ES-3 (D-1317, D-0950): round-trip a real bundle through the running app's Import control of the Export panel. The ONE reader checks the session part and stores a session:
+    the user sees ONE line (a new session, or the session that is already there), nothing is written into the recipes folder and no recipe file of an import is made."""
     z = _download(loaded)
-    loaded.locator("#export_include_reproducibility").uncheck(force=True)
-    _wait_shiny(loaded)
-
     bundle_path = tmp_path / "bundle.zip"
-    # Rebuild the zip bytes from the already-open ZipFile's entries (it doesn't expose
-    # its original source bytes directly).
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
         for name in z.namelist():
@@ -312,22 +296,16 @@ def test_import_a_bundle_reports_the_four_legs(loaded, tmp_path, _app_has_its_ow
     before = sorted(p.name for p in recipes_dir.rglob("*"))
     loaded.locator("#import_bundle_upload").set_input_files(str(bundle_path))
     loaded.wait_for_function(
-        "() => document.querySelector('#import_bundle_report') && "
-        "document.querySelector('#import_bundle_report').textContent.includes('Session Management')",
+        "() => Array.from(document.querySelectorAll('.shiny-notification')).some(n => n.textContent.includes('Imported as a session') || n.textContent.includes('already have a session') || n.textContent.includes('was refused'))",
         timeout=60_000,
     )
     _wait_shiny(loaded)
-    report_text = loaded.locator("#import_bundle_report").inner_text()
-    for leg in ("data", "engine", "recipe", "t3 steps"):
-        assert leg in report_text.lower(), report_text
-    # D-1053: the result is a SESSION (here the exporting session itself: same recipe copy, same files, so none is made and the message says so);
-    # nothing is written into the recipes folder and no folder of imports is made
-    assert "Imported as a session" in report_text or "already a session" in report_text, report_text
-    assert "reload" not in report_text.lower() and "F5" not in report_text, report_text
+    text = " ".join(loaded.locator(".shiny-notification").all_inner_texts())
+    assert "Imported as a session of" in text or "already have a session" in text, text      # PROVISIONAL words (DESIGN.md section 3)
+    assert "was refused" not in text or "already have a session" in text, text      # a refusal is only the duplicate
+    assert "reload" not in text.lower() and "F5" not in text, text
     assert sorted(p.name for p in recipes_dir.rglob("*")) == before, "the import wrote into the templates folder"
     assert not list(recipes_dir.glob("*_imported_*")), "no recipe file of an import"
-    # the importing user sees the data leg as match: the hash covers the files the recipe reads
-    assert re.search(r"data\s*:\s*match", report_text, re.IGNORECASE), report_text
 
 
 def test_the_export_records_the_seed_the_recipe_writes(loaded):

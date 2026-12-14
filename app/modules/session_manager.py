@@ -24,7 +24,7 @@ from __future__ import annotations
 # provides: method:SessionManager.write_session_part (ES-2: the ONE writer of the session part of a zip, used by export_session_zip and by the export bundle), function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/session_part.py (write_session_part), app/modules/audit_log.py (log_path: the audit log is carried in the session part, D-1318), app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
-# consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
+# consumed_by: app/modules/session_part.py (SessionManager, files_now, data_source_of, normalise_audit_steps), app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/session_import.py (LegacySessionError)
 # doc: .claude/design/session_register.md, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
 
@@ -910,179 +910,23 @@ class SessionManager:
         return buf.getvalue()
 
     # ------------------------------------------------------------------
-    # 22-A-13: Import session zip
+    # 22-A-13: Import a zip (a session zip or an export bundle): ONE reader, `app/modules/session_import.py` (ES-3, D-1317)
     # ------------------------------------------------------------------
 
-    def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None,
-                           on_exists: str | None = None) -> str:
-        """Unpack a session zip into SPARMVET-VIZ_APP/sessions/. Returns the session id it is stored under.
+    def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None, on_exists: str | None = None) -> str:
+        """Unpack the session part of a zip into SPARMVET-VIZ_APP/sessions/ and return the key it is stored under. Both import buttons call this: the zip may be a session zip or an export
+        bundle; every check runs before anything is written (`session_import.import_zip`)."""
+        from app.modules.session_import import import_zip
+        return import_zip(self, zip_bytes, limits=limits, on_exists=on_exists)
 
-        Order (D-0281, D-0283): the file size, then every member name, then the declared unpacked size, then the
-        content, are checked BEFORE anything is written. A key that already exists is never written over silently:
-        with `on_exists=None` this raises `SessionIdExists` and writes nothing; the caller asks the user and calls again
-        with "replace" (the stored session is replaced) or "keep_both" (the zip is stored under
-        `<key>_imported_<time>`, PROVISIONAL naming, its own session_id and a label that says it was imported).
-        A zip that is refused, or an import that fails, leaves no file behind.
-        """
-        if not self.writable:
-            raise SessionsNotWritable(self.not_writable_text())
-        import io
-        limits = limits or SessionImportLimits.default()
-        if on_exists not in (None, "replace", "keep_both"):
-            raise ValueError(f"on_exists must be None, 'replace' or 'keep_both', not {on_exists!r}")
-        check_zip_limits(zip_bytes, None, limits, "session")
-        try:
-            zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
-        except zipfile.BadZipFile as exc:
-            raise SessionImportRefused(f"The file is not a readable zip ({exc}).") from exc
-        with zf:
-            infos = zf.infolist()
-            session_id = _checked_member_names(infos)
-            check_zip_limits(zip_bytes, infos, limits, "session")
-            names = [i.filename for i in infos if not i.is_dir()]
-            assembly_files = [n for n in names if n.endswith("/" + sr.REGISTER_FILE)]
-            t3_files = [n for n in names if "/audit_" in n and n.endswith(".json")]
-            if not assembly_files and any(n.endswith("/assembly.json") for n in names):
-                raise LegacySessionError("The zip holds a session saved by an older version of the app and cannot be opened. Nothing was written.")
-            if not assembly_files and not t3_files:
-                raise ValueError("ZIP does not contain a valid session (no session.json or audit_*.json found; a file of the older name t3_*.json is not read: such a session is refused, D-0823).")
-            if not assembly_files:
-                # A session is its register (D-0716): saves with no session.json would be stored as a folder that the list does not show and that
-                # the same-register check cannot compare, so it is refused here, before anything is written.
-                raise SessionImportRefused(
-                    "The zip was refused and nothing was written: it holds saves of audit steps but no session.json, the register that makes it a session.")
-            from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
-            for name in assembly_files + t3_files:
-                try:
-                    data = json.loads(zf.read(name))
-                except ValueError as exc:
-                    raise SessionImportRefused(
-                        f"The zip was refused and nothing was written: the file {_shown(name)} is not readable JSON ({exc}).") from exc
-                if not isinstance(data, dict):
-                    raise SessionImportRefused(
-                        "The zip was refused and nothing was written: "
-                        + _not_a_mapping_line(f"the file {_shown(name)}", data))
-                problem = (session_format_problem(data, f"Imported session file {name}")
-                           or legacy_session_problem(data, f"Imported session file {name}")
-                           or refused_audit_step_in_ghost(data, f"Imported session file {name}"))
-                if problem:
-                    raise LegacySessionError(problem)
-            # W8 (D-0961, D-0962): a session made with another app, polars or plotnine version is refused here, before anything is written; the commit is never compared; a session with
-            # no recorded versions is refused too (question 66 option b)
-            saves_in_zip = [json.loads(zf.read(n)) for n in t3_files]
-            newest_save = max(saves_in_zip, key=lambda sv: timestamps.sort_key(sv.get("saved_at") or ""), default=None)
-            for name in assembly_files:
-                refusal = session_version_refusal(json.loads(zf.read(name)), newest_save, "imported")
-                if refusal:
-                    raise SessionImportRefused(refusal)
-            for name in assembly_files:
-                inner = json.loads(zf.read(name)).get("session_id")
-                if inner is not None and inner != session_id:
-                    raise SessionImportRefused(
-                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_id)}' "
-                        f"but the session id inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
-            for name in t3_files:
-                inner = json.loads(zf.read(name)).get("session_id")
-                if inner is not None and inner != session_id:
-                    raise SessionImportRefused(
-                        f"The zip was refused and nothing was written: the session folder is named '{_shown(session_id)}' "
-                        f"but the session id inside {_shown(name)} is '{_shown(str(inner))}'. The two must be the same.")
-            if self.root.exists():
-                for other in self.root.iterdir():
-                    if other.name != session_id and not other.name.startswith(".") \
-                            and session_input_id_part(other.name) == session_input_id_part(session_id):
-                        raise SessionImportRefused(
-                            f"The zip was refused and nothing was written: the session folder '{_shown(session_id)}' "
-                            f"would look the same on the screen as the stored session '{_shown(other.name)}'. "
-                            "Rename the folder inside the zip.")
-            # D-1296: every save of the zip must match the checksum of its audit steps (a save with none is refused too), before anything is written
-            for name, save in zip(t3_files, saves_in_zip):
-                hash_refusal = steps_hash_refusal({"session_id": session_id}, save, "imported")
-                if hash_refusal:
-                    raise SessionImportRefused(f"The zip was refused and nothing was written ({_shown(name)}). {hash_refusal}")
-            members = {i.filename for i in infos if not i.is_dir()}
-            for name in assembly_files:
-                zipped = json.loads(zf.read(name))
-                # W4a (D-1034, D-0981): the zip is the session folder, so it holds every copy the register names (its template copy, its data files, every metadata version), each with
-                # the content recorded when it was copied in. A copy outside the folder, missing from the zip or with other content refuses the whole zip before anything is written.
-                for copy in session_data.copies_of_register(zipped):
-                    try:
-                        session_data.path_in(Path("."), copy["copy_path"])
-                    except ValueError as exc:
-                        raise SessionImportRefused(
-                            f"The zip was refused and nothing was written: the register {_shown(name)} names a copy ({copy['name']}) at a place outside the session folder ({exc}).") from exc
-                    member = f"{session_id}/{copy['copy_path']}"
-                    if member not in members:
-                        raise SessionImportRefused(
-                            f"The zip was refused and nothing was written: it does not hold {copy['name']}, which the session holds in its folder. A session zip made by the app holds "
-                            "every file of the session folder; make the zip again from the Session Management panel.")
-                    if hashlib.sha256(zf.read(member)).hexdigest() != copy["sha256"]:
-                        raise SessionImportRefused(
-                            f"The zip was refused and nothing was written: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
-                    if copy["what"] == "recipe":
-                        # D-1313: the copy is judged by the recipe check with the profile `audit` before anything is written; a copy that fails refuses the whole zip
-                        with tempfile.TemporaryDirectory() as scratch:
-                            judged = Path(scratch) / member.rsplit("/", 1)[-1]
-                            judged.write_bytes(zf.read(member))
-                            check_refusal = copy_check_refusal(judged, "imported")
-                        if check_refusal:
-                            raise SessionImportRefused(f"The zip was refused and nothing was written. {check_refusal}")
-                same = self._stored_register_equal_to(zipped)
-                if same is not None:
-                    raise SessionSameRegister(same, zipped)
-            target = self.root / session_id
-            if target.exists() and on_exists is None:
-                raise SessionIdExists(session_id)
-            stamp = _timestamp()
-            work = self.root / f".i{uuid.uuid4().hex[:8]}"      # short (D-1115): the unpacked session sits below it
-            try:
-                staged = work / session_id
-                for info in infos:
-                    dest = work / info.filename
-                    if info.is_dir():
-                        dest.mkdir(parents=True, exist_ok=True)
-                        continue
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    with zf.open(info) as src, open(dest, "wb") as out:
-                        shutil.copyfileobj(src, out)
-                if on_exists == "keep_both" and target.exists():
-                    stored_key = f"{session_id}_imported_{stamp}"
-                    _mark_as_imported_copy(staged, stored_key, session_id)
-                    self._note_import(staged, session_id)
-                    staged.rename(self.root / stored_key)
-                    return stored_key
-                self._note_import(staged, session_id)
-                if target.exists():
-                    backup = self.root / f".r{uuid.uuid4().hex[:8]}"
-                    target.rename(backup)
-                    try:
-                        staged.rename(target)
-                    except Exception:
-                        backup.rename(target)
-                        raise
-                    shutil.rmtree(backup, ignore_errors=True)
-                else:
-                    staged.rename(target)
-                return session_id
-            finally:
-                shutil.rmtree(work, ignore_errors=True)
-
-    def _note_import(self, staged: Path, zip_session_id: str) -> None:
-        """S10: write the event `imported` into the register of the unpacked session (before it is moved into place). W4a: the zip is the session folder and carries every copy (checked
-        before anything is written), so the event only says where the session came from. The register is otherwise as it was in the zip (events are append only)."""
-        register = json.loads((staged / sr.REGISTER_FILE).read_text(encoding="utf-8"))
-        sr.add_event(register, sr.EVENT_IMPORTED, from_session_id=zip_session_id,
-                     detail="imported from a session zip, which holds the whole session folder: the register, the saves, the copy of the template and the data files")
-        sr.write_register(staged, register)
-
-    def _stored_register_equal_to(self, zipped: dict) -> dict | None:
-        """D-0743: the stored register with the same recipe and the same main data as the register of an imported zip, or None. A folder that cannot be read is not a match."""
+    def registers_equal_to(self, zipped: dict) -> list[dict]:
+        """D-0743, D-1062: the stored registers with the same recipe and the same main data (and the same template content) as the register of an imported zip, the one touched last first.
+        A zip with no recorded recipe, data or content equals none. D-1325: the caller also compares the audit steps."""
         recipe_id = zipped.get("data_analysis_recipe_id")
         data_hash = (zipped.get("main_data") or {}).get("data_hash")
         if not recipe_id or not data_hash:
-            return None
-        found = sr.find_registers(self.root, recipe_id, data_hash, content_sha256=sr.copy_content_of(zipped) or "")      # D-1062: the same template content too; a zip with no recorded content equals none
-        return found[0] if found else None
+            return []
+        return sr.find_registers(self.root, recipe_id, data_hash, content_sha256=sr.copy_content_of(zipped) or "")      # D-1062: the same template content too; a zip with no recorded content equals none
 
     # ------------------------------------------------------------------
     # 22-A-14: Delete session
@@ -1224,7 +1068,7 @@ class SessionSameRegister(SessionImportRefused):
         files = (stored.get("main_data") or {}).get("files") or {}
         data = "; ".join(sr.file_words(files[t]) for t in sorted(files)) or "no data files recorded"
         self.stored_session_id = stored.get("session_id")
-        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data: "
+        self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
                      "Use that session, or delete it in the Session Management panel and import the zip again.")
         super().__init__(self.text)
@@ -1362,58 +1206,6 @@ def duplicate_session_ids(sessions) -> set[str]:
 def _shown(text: str, limit: int = 60) -> str:
     """A name shortened for a message (a hostile zip may hold a very long one)."""
     return text if len(text) <= limit else text[:limit] + "... (shortened)"
-
-
-def _checked_member_names(infos: list) -> str:
-    """Refuse the whole zip at the first member that is not a plain file or folder inside ONE session folder.
-
-    Returns the session key (the one top folder). Nothing has been written when this runs.
-    """
-    top = None
-    seen: set[str] = set()
-    for info in infos:
-        name = info.filename
-        parts = name.replace("\\", "/").split("/")
-        problem = None
-        if not name:
-            problem = "an empty name"
-        elif name.startswith(("/", "\\")) or (len(name) > 1 and name[1] == ":" and name[0].isalpha() and (len(name) == 2 or name[2] in "/\\")):
-            problem = "an absolute path or a drive"
-        elif ".." in parts:
-            problem = "a path with a '..' part that goes up"
-        elif "\\" in name:
-            problem = "a name with a backslash"
-        elif len(name) > 500 or any(len(p.encode("utf-8", "replace")) > 200 for p in parts):
-            problem = "a name that is too long"
-        elif name in seen:
-            problem = "a name that appears twice in the zip"
-        elif "\x00" in name:
-            problem = "a name with a null character"
-        else:
-            kind = (info.external_attr >> 16) & _S_IFMT
-            if kind not in (0, _S_IFREG, _S_IFDIR):
-                problem = "a link or a special file"
-            elif len(parts) < 2 and not info.is_dir():
-                problem = "a file outside a session folder"
-            else:
-                first = parts[0]
-                if not first or first.startswith("."):
-                    problem = "a session folder name that is empty or starts with a dot"
-                elif not _KEY_CHARS.fullmatch(first):
-                    problem = (f"in a session folder named '{_shown(first)}'; a session folder name may hold only letters, "
-                               "digits, '_' and ':'")
-                elif top is None:
-                    top = first
-                elif first != top:
-                    problem = f"a path outside the session folder {top}"
-        seen.add(name)
-        if problem:
-            raise SessionImportRefused(
-                f"The zip was refused and nothing was written: the member '{_shown(name)}' is {problem}. A session zip holds "
-                "only plain files inside one session folder.")
-    if top is None:
-        raise ValueError("ZIP does not contain a valid session (no session.json or audit_*.json found; a file of the older name t3_*.json is not read: such a session is refused, D-0823).")
-    return top
 
 
 def _mark_as_imported_copy(folder: Path, new_id: str, original_id: str) -> None:

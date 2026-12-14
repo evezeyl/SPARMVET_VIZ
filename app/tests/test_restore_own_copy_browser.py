@@ -31,7 +31,6 @@ pytestmark = pytest.mark.skipif(not all((DATA / "small" / n).is_file() for n in 
                                 reason="the owner's small cgMLST files are not on this machine (USER_DIRECTORY/demo_data/converted)")
 
 
-@pytest.mark.skip(reason="ES-3: the importer that reads the session part replaces bundle_importer; this import walk is rewritten with it (EXPORT-AS-SESSION)")
 def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: Page, tmp_path_factory):
     tmp = tmp_path_factory.mktemp("restore_own_copy")
     user_a, user_c = tmp / "user_a", tmp / "user_c"
@@ -75,7 +74,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.set_input_files("#import_bundle_upload", str(bundle_file))
-        expect(page.locator("#import_bundle_report")).to_contain_text("Session Management", timeout=120_000)
+        expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)      # ES-3: the one line of the import
         app_c.user = user_c
         assert len(_registers(app_c)) == 1
         page.locator("#nav_accordion .accordion-button:has-text('Session Management')").first.click()

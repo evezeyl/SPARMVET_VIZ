@@ -139,7 +139,7 @@ def test_delete_the_open_session_then_import_its_zip_and_restore_without_a_reloa
         _nothing_of_the_deleted_session_is_shown(page, shiny_app, before)
 
         page.set_input_files("#session_import_upload", str(zip_path))
-        _notices(page, "import", "Session imported", 1)
+        _notices(page, "import", "Imported as a session of", 1)
         _free(page, "import")
         # D-1058: the imported session is listed with the sessions of the open template and the view does not read it by itself: the list waits for "Continue this session" and the question
         # of the example data waits behind it; nothing is built until the user acts
@@ -158,7 +158,7 @@ def test_delete_the_open_session_answer_replace_it_then_import_and_restore(page:
         answer(page, "replace")                   # no example data: the tables wait for the user's files, and the session of the zip is not followed by itself
         _wait_shiny(page, OPENING_MS)
         page.set_input_files("#session_import_upload", str(zip_path))
-        _notices(page, "import", "Session imported", 1)
+        _notices(page, "import", "Imported as a session of", 1)
         _free(page, "import")
         _restore(page, sid, 1, card=False)        # the Restore itself changes the files of the view: its readers must be told
     finally:

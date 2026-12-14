@@ -3403,13 +3403,11 @@ def define_server(input, output, session, *,
         home_state=home_state,
         safe_input=safe_input,
         notification_log=notification_log,
-        areas_epoch=result_areas_epoch,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
         audited_plot_table=_audited_t3_lf,
         in_audit=_in_audit,
         audit_run=_audit_run_for_export,
-        session_list_version=_session_list_version,
         session_manager=session_manager,
     )
 

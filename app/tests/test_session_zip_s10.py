@@ -14,7 +14,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_zip_s10.py
 
 # @deps
 # provides: test:session_zip_s10
-# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/session_data.py, app/modules/recipe_copy.py, app/modules/bundle_importer.py
+# consumes: app/modules/session_manager.py, app/modules/session_register.py, app/modules/session_data.py, app/modules/recipe_copy.py
 # consumed_by: CI
 # doc: .claude/design/session_register.md#9g
 # @end_deps
@@ -32,11 +32,9 @@ from shiny import reactive
 from app.modules import session_data
 from app.modules import recipe_copy as rc
 from app.modules import session_register as sr
-from app.modules.bundle_importer import import_bundle
 from app.modules.session_data import put, session_intake
 from app.modules.session_manager import LegacySessionError, SessionImportLimits, SessionImportRefused, SessionManager, SessionSameRegister
 from app.tests.register_seed import a_step, data_files, tiny_recipe_text
-from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_effective_run
 from app.tests.test_session_data import TinyView
 from app.tests.test_session_errors_visible import KEY, RESTORE, Screen
 
@@ -206,24 +204,7 @@ def test_the_import_handler_says_no_more_than_imported(tmp_path, monkeypatch):
     screen.input.values["session_import_upload"] = [{"datapath": str(tmp_path / "s.zip")}]
     screen.run("_handle_session_import")
     assert not screen.texts("warning") and not screen.texts("error"), screen.notes
-    assert any("Session imported" in m for m in screen.texts()), screen.notes
+    assert any("Imported as a session of" in m and "press Restore" in m for m in screen.texts()), screen.notes
 
 
 # -- the bundle ------------------------------------------------------------------------------------------------------------
-
-def test_a_bundle_made_from_a_session_is_imported_with_that_session_named_in_an_event(tmp_path):
-    zb, run, _ = _build_bundle(tmp_path)
-    run = dict(run, session={"session_id": "s_20261201T100000_abc123", "audit_id": "a1", "metadata_version": "m2", "events": [{"id": "e1"}, {"id": "e2"}]})
-    zb = _rewrite_effective_run(zb, run)
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
-    register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
-    [event] = [e for e in register["events"] if e["kind"] == sr.EVENT_BUNDLE_IMPORTED]       # MUTATION M5 fails here
-    assert event["exported_session_id"] == "s_20261201T100000_abc123" and event["exported_audit_id"] == "a1" and event["exported_metadata_version"] == "m2" and event["exported_events"] == 2
-    assert register["session_id"] != "s_20261201T100000_abc123", "the import makes its own session, never the exporter's"
-
-
-def test_a_bundle_with_no_session_block_is_imported_as_before(tmp_path):
-    zb, run, _ = _build_bundle(tmp_path)
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
-    register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
-    assert not [e for e in register["events"] if e["kind"] == sr.EVENT_BUNDLE_IMPORTED]

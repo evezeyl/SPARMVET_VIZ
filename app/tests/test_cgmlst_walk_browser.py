@@ -45,7 +45,7 @@ LIST = "#home_session_list"
 SMALL_NAMES = ("2026-11-27_Streptococcus_uberis_hamming_distance.tsv", "2026-11-27_Streptococcus_uberis_additional_information.tsv")
 LARGE_NAMES = ("2026-11-27_Streptococcus_dysgalactiae_hamming_distance.tsv", "2026-11-27_Streptococcus_dysgalactiae_additional_information.tsv")
 SHOTS = REPO / "tmpAI" / "cgmlst_walk"
-RESULT_AREAS = "'.shiny-notification, #import_bundle_report, #data_import_result, .modal-dialog, #home_template_notice'"
+RESULT_AREAS = "'.shiny-notification, #data_import_result, .modal-dialog, #home_template_notice'"
 
 
 def _main_checkout() -> Path:
@@ -296,22 +296,14 @@ def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
     assert "#d62828" in joined or "rgb(214,40,40)" in joined, "the export keeps the red of the colours (SVG fill)"
     assert "#345beb" in joined or "rgb(52,91,235)" in joined, "the export keeps the blue of the points"
     assert any("/session/" in n and n.endswith("session.json") for n in names), "the session part"
-    pytest.skip("ES-3: the importer that reads the session part replaces bundle_importer; the import half of this walk is rewritten with it (EXPORT-AS-SESSION)")
     page.set_input_files("#import_bundle_upload", str(zpath))
-    # the same app, the same data: the bundle IS a session already (decided behaviour, PROVISIONAL): none is made
-    _shows(page, "This bundle is already a session here", timeout=120_000)
-    expect(page.locator("#import_bundle_report")).to_contain_text("recipe", timeout=30_000)
-    report = page.locator("#import_bundle_report").inner_text()
-    assert re.search(r"recipe\s*:\s*match", report), report
-    _one(page, "This bundle is already a session here")
+    # the same app, the same data, the same audit steps: the bundle IS a session already (row 12, D-1325): none is made, ONE line says so
+    _shows(page, "you already have a session for this recipe on this data with the same audit steps", timeout=120_000)
+    _one(page, "you already have a session for this recipe on this data with the same audit steps")
     _gone(page, "Imported as", "The data of this session is loaded")
     assert len(_registers(app)) == 2, "no new session was made"
-
-    # an Export result belongs to the recipe it was made for: another recipe takes the report away
     _choose(page, OTHER)
-    assert page.locator("#import_bundle_report").inner_text().strip() == "", "the report of the import is gone when the recipe changes"
     _choose(page, RECIPE)
-    assert page.locator("#import_bundle_report").inner_text().strip() == ""
 
     # another machine (a second app, a fresh user folder): the same bundle becomes a session there, and it continues
     with _make_app(tmp_path / "second") as app2:
@@ -324,7 +316,7 @@ def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
             page2.set_input_files("#import_bundle_upload", str(zpath))
             _shows(page2, "Imported as a session of 'cgmlst_hamming'", timeout=120_000)
             _one(page2, "Imported as a session of 'cgmlst_hamming'")
-            _gone(page2, "This bundle is already a session here")
+            _gone(page2, "you already have a session")
             assert len(_registers(app2)) == 1, "the bundle made one session in the second app"
             _choose(page2, OTHER)
             _choose(page2, RECIPE)

@@ -11,8 +11,8 @@ decorators only. It MUST NOT be imported by non-Shiny contexts.
 from __future__ import annotations
 
 # @deps
-# provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, output:import_bundle_report, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
-# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/bundle_importer.py (import_bundle, BundleImportError — REPRO-IMPORT-1), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
+# provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, function:tables_no_plot_reads, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
+# consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; collection_tier2_key: the tier-2 key recorded per table, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
 # consumes: app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
@@ -725,13 +725,11 @@ def define_export_server(input, output, session, *,
                          screen_view,
                          home_state, safe_input,
                          notification_log=None,
-                         areas_epoch=None,
                          session_processing_issues=None,
                          view_keys=None,
                          audited_plot_table=None,
                          in_audit=None,
                          audit_run=None,
-                         session_list_version=None,
                          session_manager=None):
     """Register export-bundle + system-tools handlers.
 
@@ -824,14 +822,11 @@ def define_export_server(input, output, session, *,
                     accept=[".zip"], multiple=False,
                 ),
                 ui.tags.small(
-                    "Every bundle can be imported. Verifies what it can against "
-                    "this machine, per leg, and writes a new recipe + session (never into "
-                    "the live app, ADR-093). Reload (F5) afterwards to see it in the Data "
-                    "analysis recipe selector.",
+                    "Either zip can be imported here, a bundle or a session zip: both are read by the same check, "
+                    "and the session is stored in Session Management (it is not opened: press Restore there).",
                     class_="text-muted d-block mb-1",
                     style="font-size:0.7em;",
                 ),
-                ui.output_ui("import_bundle_report"),
                 class_="upload-row",
                 style="background:#f8f9fa;border-radius:4px;padding:6px 8px;margin-bottom:8px;",
             ),
@@ -992,105 +987,6 @@ def define_export_server(input, output, session, *,
         if not stored and key:
             _notify("An Export choice was made for a session this app did not announce and was not remembered: check the Export "
                     "fields before you export.", type="warning", duration=10)
-
-    # ── REPRO-IMPORT-1 (#48, ADR-097): import + per-leg verification ────────────
-    def _import_where(result) -> str:
-        """Where the result of an import went (D-1053; PROVISIONAL words): a session, never a template."""
-        if not result.created:
-            return (f"This bundle is already a session here (a session of '{result.recipe_id}' on the same recipe copy and the same data files): none was made. "
-                    "Find it in the Session Management panel.")
-        where = (f"Imported as a session of '{result.recipe_id}': see Session Management" + (" or choose the template to continue it." if result.template_listed else "."))
-        if not result.template_listed:
-            where += f" No template '{result.recipe_id}' is in this deployment: the session still runs on its own copy of the recipe (Restore in Session Management)."
-        return where
-
-    _import_bundle_state = reactive.Value(None)   # ("error", str) | ("ok", ImportResult) | None
-
-    # Result lines of the panels (`app/shared/notices.py`): the report of an import belongs to the recipe, the mode and the session it was made in, and to the action
-    # before the next one: a change of those, or the start of an export, takes it away.
-    @reactive.Effect
-    def _forget_the_import_report():
-        if areas_epoch is not None:
-            areas_epoch.get()
-        _import_bundle_state.set(None)
-
-    @reactive.Effect
-    @reactive.event(lambda: safe_input(input, "export_started", None), ignore_none=True)
-    def _forget_the_import_report_at_an_export():
-        _import_bundle_state.set(None)
-
-    @reactive.Effect
-    @reactive.event(input.import_bundle_upload)
-    @_notify.as_one_result
-    def _handle_import_bundle_upload():
-        file_info = input.import_bundle_upload()
-        if not file_info:
-            return
-        from app.modules.bundle_importer import BundleImportError, import_bundle
-        try:
-            zip_bytes = Path(file_info[0]["datapath"]).read_bytes()
-            result = import_bundle(zip_bytes, bootloader=bootloader, limits=bootloader.get_session_import_limits())
-        except BundleImportError as e:
-            _import_bundle_state.set(("error", str(e)))
-            _notify(f"❌ Import failed: {e}", type="error", duration=10)
-            return
-        except Exception as e:
-            _import_bundle_state.set(("error", str(e)))
-            _notify(f"❌ Import failed unexpectedly: {e}", type="error", duration=10)
-            return
-        _import_bundle_state.set(("ok", result))
-        if session_list_version is not None:
-            session_list_version.set(session_list_version.get() + 1)      # D-1053: the imported session is in the Session Management panel now
-        n_mismatch = sum(1 for leg in result.legs.values() if leg.status == "mismatch")
-        problems = list(getattr(result, "problems", None) or [])
-        _notify(
-            f"✅ {_import_where(result)} "
-            + (f"{n_mismatch} leg(s) mismatch — see the report below." if n_mismatch
-               else "A leg could not be checked — see the next message." if problems
-               else "All checked legs match.")
-            ,
-            type="warning" if (n_mismatch or problems) else "message", duration=12,
-        )
-        for problem in problems:
-            _notify("⚠️ " + problem, type="warning", duration=12)
-
-    @output
-    @render.ui
-    def import_bundle_report():
-        state = _import_bundle_state.get()
-        if state is None:
-            return ui.div()
-        kind, payload = state
-        if kind == "error":
-            return ui.div(
-                ui.tags.b("Import failed", style="color:#d62828;"),
-                ui.tags.div(payload, style="font-size:0.85em;"),
-                style=(
-                    "background:#ffe0e0;color:#d62828;border-radius:4px;"
-                    "padding:6px 8px;margin-top:4px;"
-                ),
-            )
-
-        result = payload
-        _leg_color = {"match": "#0b6358", "mismatch": "#d62828", "not_checked": "#6c757d"}
-        rows = [
-            ui.div(
-                ui.tags.b(leg_name.replace("_", " "), style=f"color:{_leg_color[leg.status]};"),
-                f": {leg.status.replace('_', ' ')}",
-                ui.tags.br(),
-                ui.tags.span(leg.detail, class_="text-muted", style="font-size:0.95em;"),
-                class_="mb-1",
-            )
-            for leg_name, leg in result.legs.items()
-        ]
-        return ui.div(
-            ui.tags.small(
-                _import_where(result),
-                class_="d-block mb-1", style="font-weight:600;",
-            ),
-            *rows,
-            class_="mt-1",
-        )
 
     @render.download(filename=lambda: _export_bundle_filename())
     async def export_bundle_download():
