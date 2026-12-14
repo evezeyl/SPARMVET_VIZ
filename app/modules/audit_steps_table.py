@@ -25,6 +25,7 @@ from app.modules.audit_try import stage_sentence
 
 DROP = "drop_column"
 NO_LOG = "not given: the audit log has no record of this step (it was written before the log existed, or the log could not be read)"
+STALE_NOTE = "counted before the metadata update, the rows were measured again after it and the samples were not"
 DROP_WHY = "a column drop removes no row, so no sample"
 
 
@@ -57,7 +58,9 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
     (int or None), `samples_note` (why the number is not given, or what it means; "" when it is a plain count), `plots`, `date` (the day), `committed_at`."""
     facts: List[Dict[str, Any]] = []
     for record in records:
-        before, after = _count(record.get("rows_before")), _count(record.get("rows_after"))
+        again = record.get("remeasured") or {}          # the rows measured again after a metadata update win over the rows of the day the step was added (audit_add)
+        remeasured = _count(again.get("rows_before")) is not None and _count(again.get("rows_after")) is not None
+        before, after = (_count(again.get("rows_before")), _count(again.get("rows_after"))) if remeasured else (_count(record.get("rows_before")), _count(record.get("rows_after")))
         rows = before - after if before is not None and after is not None else None
         samples: Optional[int] = None
         note = ""
@@ -75,6 +78,9 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
                 else:
                     samples = _count(removed.get("distinct"))
                     note = f"by the column {removed.get('column')}"
+        if remeasured and samples is not None and record.get("action") != DROP:
+            # the log holds no distinct ids of the re-measure (the `steps_reapplied` record has rows only, metadata_update.event_steps): the count is the one of the day the step was added, said so
+            note = f"{note}; {STALE_NOTE}"
         reason = str(record.get("reason") or "")
         why = f"{reason} Note at this place: {record['place_note']}" if record.get("place_note") else reason
         stamp = str(record.get("committed_at") or "")

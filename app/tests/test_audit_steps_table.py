@@ -163,3 +163,16 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
         result = subprocess.run(["quarto", "render", "report.qmd", "--no-execute", "--to", form], cwd=work, capture_output=True, text=True, timeout=600)
         assert (work / f"report.{form}").exists(), (form, result.stderr[-1500:])
     assert "Samples removed" in (work / "report.html").read_text(encoding="utf-8")
+
+
+def test_a_remeasured_step_uses_the_new_rows_and_says_the_samples_count_is_from_before_the_metadata_update():
+    """The rows are measured again after a metadata update (`remeasured`); the audit log holds no distinct ids of that re-measure (steps_reapplied has rows only), so the samples count is the old one and the row says so."""
+    logged = _logged({"column": "sample_id", "ids": ["S1"], "distinct": 1, "why": ""})
+    again = {"rows_before": 50, "rows_after": 20, "metadata_version": "v2"}
+    [fact] = step_facts([{**_record(rows=(40, 12)), "remeasured": again}], logged)
+    assert fact["rows_removed"] == 30, "the new rows, not 28 of the old measure"
+    assert fact["samples_removed"] == 1 and "before the metadata update" in samples_removed_words(fact)
+    [plain] = step_facts([_record(rows=(40, 12))], logged)
+    assert "before the metadata update" not in samples_removed_words(plain), "a step never re-measured carries no note"
+    [drop] = step_facts([{**_record(action="drop_column", params={"column": "w"}, rows=(40, 40)), "remeasured": {"rows_before": 50, "rows_after": 50}}], [])
+    assert "before the metadata update" not in samples_removed_words(drop)
