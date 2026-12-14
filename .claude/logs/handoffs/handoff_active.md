@@ -1,6 +1,14 @@
-# Handoff: active state (last update 2026-12-12)
+# Handoff: active state (last update 2026-12-14)
 
-## OPEN STATE 2026-12-14 (coordinator c610056c; newest, read first)
+## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
+
+- **Merged on dev today:** export-as-session ES-0 to ES-7 (last ES-7 92c96259); SESSION-DUPLICATE-BY-AUDIT-STEPS be5770a6 (D-1325; load rule PROVISIONAL); EXPORT-IMPORT-SWITCH-PER-SETUP c5de238a (D-1322, D-1334; place and scope PROVISIONAL, question 228). The old worktree import-switch is removed.
+- **Running:** the full browser run on dev c5de238a (FULL-BROWSER-RUN-AFTER-EXPORT-PLAN, started 2026-12-14; nightly worktree). Check its result before any new merge.
+- **Open follow-up:** IMPORT-SWITCH-SESSION-COUPLING (tasks.md, needs Eve's decision; review in tmpAI/reports/review_import_switch.md).
+- **Open questions for Eve** (FOR_EVE/QUESTIONS.md): 196, 225, 226, 227, 228.
+- **Next:** UML-AUDIT-RECIPE-RUNS-ALONE (about 28 stale boxes; needs StarUML with the main checkout's docs/UML/app.mdj open). REMEASURE-SAMPLES-COUNT waits for question 225.
+
+## OPEN STATE 2026-12-14 (coordinator c610056c; earlier block of the day)
 
 - **Export-as-session plan done except the UML boxes.** Merged and pushed on dev: ES-6 eed35ace, ES-7 92c96259 (docs fixed a833e497), METADATA-UPDATE-EXPORT-CONTENT-TEST 0ab003a1, JOIN-IDENTITY-GOLDEN-STALE-PARTS 09959d99. Full headless 18861 passed, 0 failed.
 - **In progress:** SESSION-DUPLICATE-BY-AUDIT-STEPS (branch task/session-duplicate; browser run finishing) and EXPORT-IMPORT-SWITCH-PER-SETUP (branch task/import-switch2; the old task/import-switch is replaced).
