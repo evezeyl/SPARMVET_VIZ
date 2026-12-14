@@ -95,6 +95,17 @@ Recommendation: (A). It keeps one rule for every file of an export, and the line
 
 What changes for a user with (A): a bundle with any changed file is refused, and the line names the file.
 
+### 224. Export after a Reshuffle: save the session when a seed is pinned
+
+The new export (ADR-108) refuses to write a bundle when what you see differs from the newest save of the session (point C4, confirmed in D-1324): the bundle must hold exactly what was saved. The hash of the saved steps includes the Reshuffle seed pins (D-1330). Today a Reshuffle pins a seed in the view but does not save the session (found while building, `app/handlers/home_theater.py` around lines 1162-1210). So after a Reshuffle, the export is refused until something else saves the session.
+Options:
+- (1) Save the session when a Reshuffle pins a seed. Pro: what you see is saved, the export works, the seed is in the bundle. Con: a Reshuffle becomes a saved change (it is already counted in the steps hash).
+- (2) When the view differs from the newest save, build the bundle's session from the view. Con: this replaces C4, which you confirmed.
+- (3) Leave it: after a Reshuffle the export is refused with a line saying to save first. Con: a step the user does not expect.
+Recommendation: (1). It is being built that way, PROVISIONAL, until you answer. How a reshuffle is shown as a step in the audit list stays open (D-0341).
+
+What changes for a user with (1): after a Reshuffle the export works, and the pinned seed travels in the bundle.
+
 ## Counts
 
-2026-12-13, after the answers: open questions 5 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
+2026-12-13, after the answers: open questions 6 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import; 224, asked 2026-12-14, saving the session at a Reshuffle). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
