@@ -103,7 +103,7 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 
 **Z (zip limits)**
 - `app/modules/session_manager.py:1078-1079` (defaults 500 MB / 2048 MB, D-0972, D-0973), `:1127` (`session_import_limits_from`), `:1168` (`check_zip_limits`, shared by the session and the bundle import), `export_size_warning` (D-1004), `app/src/bootloader.py:692` (`get_session_import_limits`), `config/deployment/templates/deployment_template.yaml:88` (`session_import:`).
-- `app/modules/bundle_importer.py`: no size limit at all today (READ: no `limit`, `max_` or `MB` in the file); D-0971 names the bundle zip too.
+- `app/modules/session_import.py` (`import_zip`): the one reader of the session zip and the export bundle; it calls `check_zip_limits` of `session_manager.py` for both (the bundle importer, which had no limit, was removed in ES-3).
 
 **W1 (versions recorded)**
 - `app/modules/session_register.py:224-258` `new_register`; `app/modules/session_manager.py:477-531` `ensure_register`.
@@ -117,7 +117,7 @@ Most readers of the recipe already go through `DataOrchestrator.recipe_file` (`o
 - `app/src/server.py:96-105` `active_cfg`; `app/handlers/recipe_gate_handlers.py:132-154` `usable_config` (`:152` builds the disk path itself); `app/modules/orchestrator.py:218-245`.
 - `app/handlers/home_theater.py:2127-2200` `_sync_session_provenance` (reads `active_cfg()` at `:2150` before the register at `:2177`: the order becomes import, then session, then run, then read).
 - `app/modules/session_manager.py:477-531` `ensure_register` (an existing session follows the disk recipe today: `note_recipe` `:523`, new snapshot `:530`); `app/modules/session_register.py:319` `note_recipe`, `:332` `snapshot_record`.
-- `app/handlers/session_handlers.py:700-705`, `:780-816`, `:848`, `:900` (Restore sets the run); `app/modules/recipe_run.py:147-160` (banner and export record); `app/handlers/export_handlers.py:203`; `app/handlers/opening_handlers.py:102`; `app/modules/bundle_importer.py:349`.
+- `app/handlers/session_handlers.py:700-705`, `:780-816`, `:848`, `:900` (Restore sets the run); `app/modules/recipe_run.py:147-160` (banner and export record); `app/handlers/export_handlers.py:203`; `app/handlers/opening_handlers.py:102`; `app/modules/session_import.py` (the import writes the session, ES-3).
 - Old section 7.2 rule 10 of `.claude/rules/ui_implementation_contract.md` (now `.claude/design/export_specification.md`): the audit recipe of an export.
 
 **W3 (the rename, D-0955)**
@@ -165,7 +165,7 @@ Never in parallel: they share `session_manager.py`, `session_register.py`, `orch
 
 ### Z: zip import limits as deployment settings (D-0971 to D-0973) `[sonnet/low]`
 
-- **What changes.** The defaults of `session_import.max_zip_mb` and `max_unpacked_mb` become 500 and 2048 (D-0972, D-0973); the template documents them. The bundle import (`bundle_importer.py`) gets the same two limits, read from the same deployment keys (BUILT: the existing `session_import` block is read for bundle zips too, so no key is renamed; the export warns above the zip limit, D-1004). Built on branch `task/zip-limits`.
+- **What changes.** The defaults of `session_import.max_zip_mb` and `max_unpacked_mb` become 500 and 2048 (D-0972, D-0973); the template documents them. The bundle import (now `session_import.py`, one reader for bundle and session zip) uses the same two limits, read from the same deployment keys (BUILT: the existing `session_import` block is read for bundle zips too, so no key is renamed; the export warns above the zip limit, D-1004). Built on branch `task/zip-limits`.
 - **Tests that must fail first.** A 2 MB session zip is accepted with the defaults (fails today: 1 MB); a bundle zip over the limit is refused with the plain line naming the deployment key (fails today: no limit); a deployment value overrides the default; the unpacked check still refuses a small zip that unpacks too large.
 - **Risk.** Low. **Must not touch.** The member-name checks (D-0281).
 

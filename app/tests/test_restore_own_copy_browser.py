@@ -1,7 +1,7 @@
 """D-1252: Restore of a session whose template is not in the deployment runs the session on its own copy and says so. Browser, developer app features, one process.
 
 Stated before the run (D-0561), on the template `cgmlst_hamming` and a scratch user folder:
-1. an export bundle (reproducibility box ticked) made in a deployment that has the template is imported in a deployment whose recipes folder does NOT have it;
+1. an export bundle (every bundle is whole, D-1315) made in a deployment that has the template is imported in a deployment whose recipes folder does NOT have it;
 2. Restore of the imported session does not refuse: the selector holds the recipe (labelled as a session copy), the line above the theater says the template itself is
    not in this deployment, and the plots of the session's own copy are drawn;
 3. choosing another recipe takes the entry out of the selector (there is no template to import it from again);
@@ -54,7 +54,6 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.locator("#export_user_name").fill("autotest")
-        page.locator("#export_include_reproducibility").check(force=True)
         _wait_shiny(page)
         with page.expect_download(timeout=180_000) as info:
             page.locator("#export_bundle_download").click()
@@ -75,7 +74,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         page.locator("#nav_accordion").get_by_text("Export").first.click()
         _wait_shiny(page)
         page.set_input_files("#import_bundle_upload", str(bundle_file))
-        expect(page.locator("#import_bundle_report")).to_contain_text("Session Management", timeout=120_000)
+        expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)      # ES-3: the one line of the import
         app_c.user = user_c
         assert len(_registers(app_c)) == 1
         page.locator("#nav_accordion .accordion-button:has-text('Session Management')").first.click()

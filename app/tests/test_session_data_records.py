@@ -269,21 +269,6 @@ def test_home_hands_source_and_intake_to_the_register_and_tells_the_found_file()
     assert "session_manager=session_manager,\n    )" in s      # the export handler gets the manager (the event)
 
 
-def test_a_bundle_import_records_the_bundle_as_the_source_and_the_event_data_kept(tmp_path):
-    from app.modules.bundle_importer import import_bundle
-    from utils.table_keys import clear_data_analysis_recipe_cache
-    from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader
-    clear_data_analysis_recipe_cache()
-    zb, _run, _orig = _build_bundle(tmp_path)
-    bl = _fresh_bootloader(tmp_path)
-    result = import_bundle(zb, bootloader=bl)
-    register = SessionManager(tmp_path / "user_data").read_register(result.session_id)
-    assert {rec["source"] for rec in register["main_data"]["files"].values()} == {"bundle"}
-    kept = [e for e in register["events"] if e["kind"] == "data_kept"]
-    assert len(kept) == 1 and "kept by the app" in kept[0]["detail"]
-    clear_data_analysis_recipe_cache()
-
-
 def test_found_on_disk_belongs_to_one_manager_and_the_manager_is_made_per_browser_session(tmp_path):
     """S4 review F5: `found_on_disk` is instance state; it is safe because `server(input, output, session)` makes its own SessionManager (one per browser session)."""
     import ast

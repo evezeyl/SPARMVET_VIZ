@@ -31,11 +31,12 @@ OLD_KEYS = {
     "_about", "generated", "data_analysis_recipe_sha256", "data_batch_hash", "audit_steps_sha256", "engine_fingerprint",
     "containerized", "image_ref", "uv_lock_sha256", "git_commit", "release_version", "contact", "contact_source",
     "software_versions", "data_source_paths", "seeds_per_plot", "seed_source_per_plot", "seeds_per_layer",
-    "seeds_added_to_recipe", "plot_warnings", "plot_warnings_unreadable",   # the last two: D-0269, dev
+    "plot_warnings", "plot_warnings_unreadable",   # the last two: D-0269, dev
     "data_files",      # S5: the data files read, by original name, date and hash (test_data_store.py)
     "audit_log",       # D-0681: the hash of the last record of the audit log, a block of its own
     "session",         # S10: what the bundle says about the session it was made from
     "recipe_run",      # S6b: the recipe the figures ran on (a kept copy or the recipe on disk)
+    "session_part", "fingerprints",   # ES-2: where the session part is and the fingerprint of every file (D-1317, D-1324)
     "app_version",     # W1: the app version, read from pyproject.toml (D-0961)
 }
 

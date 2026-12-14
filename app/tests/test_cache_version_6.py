@@ -23,11 +23,9 @@ import pytest
 import yaml
 
 from utils import table_keys
-from app.modules.bundle_importer import import_bundle
 from utils.table_keys import CACHE_VERSION_META, STORED_TABLES_REBUILT_NOTICE, clear_data_analysis_recipe_cache
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.modules.session_manager import SessionManager
-from app.tests.test_bundle_importer import _build_bundle, _fresh_bootloader, _rewrite_zip
 from app.tests.test_cache_chain import FILTER_A, OLD_MTIME_NS, World, bump
 from app.tests.test_stale_key_store import change_when_the_tier2_file_is_about_to_be_written
 from transformer.anchor import remove_tables_of_other_version, write_anchor
@@ -316,32 +314,3 @@ def test_a_session_of_version_5_restores_and_its_tables_are_rebuilt_from_the_rec
     clear_data_analysis_recipe_cache()
     assert sm.ensure_register("tiny", files, prefer=session_id)["session_id"] == session_id      # the same session: the cache version is in no session id
     assert len(w.build()) == 3 and w.stored_key() != old_key
-
-
-def test_a_bundle_of_version_5_is_imported_and_its_engine_leg_says_plainly_that_it_does_not_match(tmp_path):
-    zb, run, _orig = _build_bundle(tmp_path)
-    old = dict(run, engine_fingerprint=run["engine_fingerprint"].replace("6|", "5|", 1))
-    assert old["engine_fingerprint"].startswith("5|")
-    zb = _rewrite_zip(zb, drop=("effective_run.yaml",), add={"20261109_120000_autotest/effective_run.yaml": yaml.safe_dump(old)})
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
-    engine = result.legs["engine"]
-    assert engine.status == "mismatch" and engine.recorded.startswith("5|") and engine.actual.startswith("6|")
-    assert "software change" in engine.detail
-    assert result.legs["data"].status == "match"
-
-
-def test_a_bundle_whose_record_has_no_engines_key_is_imported_as_before(tmp_path):
-    zb, run, _orig = _build_bundle(tmp_path)
-    assert "engines" not in run
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
-    assert set(result.legs) == {"data", "engine", "recipe", "t3_steps"}
-
-
-def test_a_bundle_whose_record_has_the_new_engines_key_is_imported_and_reports_the_same_legs(tmp_path):
-    zb, run, _orig = _build_bundle(tmp_path)
-    new = dict(run, engines={"recipe_default": {"data_engine": "python-polars", "plot_engine": "python-plotnine"},
-                             "tables": {}, "plots": {}, "library_versions": {}})
-    zb = _rewrite_zip(zb, drop=("effective_run.yaml",), add={"20261109_120000_autotest/effective_run.yaml": yaml.safe_dump(new)})
-    result = import_bundle(zb, bootloader=_fresh_bootloader(tmp_path))
-    assert set(result.legs) == {"data", "engine", "recipe", "t3_steps"}
-    assert result.legs["data"].status == "match" and result.legs["engine"].status == "match"

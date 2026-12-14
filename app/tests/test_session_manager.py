@@ -475,8 +475,9 @@ def test_a_zip_with_the_id_log_copy_imports(sm, tmp_path, tmp_location):
     assert sm.import_session_zip(data) == sid
 
 
-def test_import_with_the_id_log_copy_leaves_the_app_folder_id_logs_untouched(sm, tmp_path, tmp_location):
-    """D-0983: the copy in the zip is not written into the app folder's logs/id_logs. MUTATION: write the copy there on import and this fails."""
+def test_import_restores_the_id_log_copy_into_the_app_folder_and_not_into_the_session_folder(sm, tmp_path, tmp_location):
+    """D-0983 (ES-3): the id log the zip carries is restored into the app folder's logs/id_logs under the session's key, and the copy is not left inside the stored session folder.
+    MUTATION: do not restore it on import and this fails."""
     from utils.id_log import log_path
     from app.modules.app_root import app_folder
     sid = seed_session(sm, tmp_path / "d1")
@@ -487,4 +488,6 @@ def test_import_with_the_id_log_copy_leaves_the_app_folder_id_logs_untouched(sm,
     sm.delete_session(sid)
     assert list(folder.iterdir()) == []
     sm.import_session_zip(data)
-    assert list(folder.iterdir()) == []
+    assert [p.name for p in folder.iterdir()] == [log_path(folder, sid).name]
+    assert log_path(folder, sid).read_text() == "checks: []\n"
+    assert not (sm.root / sid / log_path(folder, sid).name).exists()

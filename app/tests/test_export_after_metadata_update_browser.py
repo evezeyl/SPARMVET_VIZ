@@ -40,7 +40,7 @@ def _read(z, suffix: str) -> str:
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="the upload controls only exist for interactive app features files")
-def test_the_export_after_a_metadata_update_holds_the_step_measured_on_the_new_metadata(page: Page, shiny_app: ShinyAppProc, tmp_path):
+def test_the_export_after_a_metadata_update_is_refused_with_the_steps_check_line_when_saving_is_off(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager, make_audit_step, session_input_id_part
     from app.modules.session_register import registers_of_recipe
     from app.src.bootloader import bootloader
@@ -85,22 +85,13 @@ def test_the_export_after_a_metadata_update_holds_the_step_measured_on_the_new_m
         _open_export_panel(page)
         z = _download(page)
         names = z.namelist()
-        refused = [n for n in names if n.endswith("EXPORT_NOT_CREATED.txt")]
-        assert not refused, f"the export was refused: {z.read(refused[0]).decode()[:600]}"
-
-        audit = yaml.safe_load(_read(z, "audit_steps.yaml"))
-        assert not audit.get("steps_set_aside"), audit.get("steps_set_aside")
-        (step_out,) = [x for x in audit["steps_by_place"] if x["reason"] == REASON]
-        assert step_out["written_at"] == "T1:QA_year_types" and "set_aside" not in step_out
-        assert step_out["remeasured"]["rows_after"] == norway_before - 1, (step_out["remeasured"], norway_before)
-        assert step_out["remeasured"]["rows_before"] >= ids - 1, step_out["remeasured"]
-        (decision,) = [d for d in audit["decisions"] if d["reason"] == REASON]
-        assert decision["rows_before_after"]["T1:QA_year_types"][1] == norway_before - 1, decision
-
-        run = yaml.safe_load(_read(z, "effective_run.yaml"))
-        assert run["session"]["metadata_version"] == "m2", run["session"]
-        assert run["data_files"]["metadata_schema"]["original_name"] == update.name, run["data_files"]["metadata_schema"]
-        assert run["data_files"]["metadata_schema"]["read_from"] == "app_copy_of_upload"
+        # qa has automatic saving OFF (config/app_features/qa.yaml), so the metadata update's re-applied steps are not saved: the newest save is the older one and the export's steps check
+        # (C4, D-1324, D-1337) refuses with its plain line and writes nothing. Where saving is on the save follows the update and the export passes: the headless test
+        # `test_session_part_writer.py::test_after_a_metadata_update_with_saving_on_...`; the limit is listed in `.claude/design/current_limits.md` (setup with saving off). The bundle's
+        # content after an update (`remeasured`, the metadata version) is checked headless by `test_metadata_update.py`.
+        assert names == ["EXPORT_NOT_CREATED.txt"], names
+        text = z.read("EXPORT_NOT_CREATED.txt").decode()
+        assert "not the ones saved in the session" in text and "nothing was exported" in text and "Suggestion" in text, text[:600]
     finally:
         page.close()
         for r in registers_of_recipe(sm.root, DEMO):

@@ -118,7 +118,8 @@ def _zip(yielded) -> zipfile.ZipFile:
 
 def _members(z: zipfile.ZipFile) -> dict:
     """{name without the first folder (it holds the time of the export): bytes}"""
-    return {n.split("/", 1)[-1]: z.read(n) for n in z.namelist()}
+    # the session part (`session/<id>/...`, D-1317) has its own tests (test_session_part_writer.py); here the results are compared
+    return {n.split("/", 1)[-1]: z.read(n) for n in z.namelist() if not n.split("/", 1)[-1].startswith("session/")}
 
 
 def _table_tsv(world, table: str, tmp_path) -> bytes:

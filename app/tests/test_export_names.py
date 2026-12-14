@@ -19,6 +19,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_names.py -q
 """
 from __future__ import annotations
 
+import re
 import inspect
 import io
 import shutil
@@ -198,7 +199,8 @@ def test_every_member_name_is_nfc_and_a_utf_8_name_and_the_export_is_repeatable(
     ids = ["t" + AA + "b", "t" + OE + "b"]
     first = _bundle(TwoTables(tmp_path / "a", ids), monkeypatch)
     second = _bundle(TwoTables(tmp_path / "b", ids), monkeypatch)
-    strip = lambda z: sorted(n.split("/", 1)[1] for n in z.namelist() if "/" in n)       # the first part is the time stamp
+    # the first part is the time stamp; the session folder is named with the time of its making
+    strip = lambda z: sorted(re.sub(r"^session/s_[0-9T]+_[0-9a-f]+/", "session/<id>/", n.split("/", 1)[1]) for n in z.namelist() if "/" in n)
     assert strip(first) == strip(second), "the same recipe gives the same names"
     for info in first.infolist():
         assert unicodedata.is_normalized("NFC", info.filename), info.filename

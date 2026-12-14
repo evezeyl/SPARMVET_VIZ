@@ -1,7 +1,7 @@
 """The audit step type `developer_raw_yaml` is removed (AUDIT-RAWYAML-REMOVE-1, Eve 2026-11-12; removal 2026-11-15).
 
 # @deps
-# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, app/modules/bundle_importer.py, libs/utils/src/utils/t3_translator.py
+# consumes: app/modules/renamed_keys.py, app/modules/audit_places.py, app/modules/session_manager.py, libs/utils/src/utils/t3_translator.py
 # @end_deps
 
 Before: nothing created such a step, but a session file, an imported bundle or an audit list could still hold one. HOME's
@@ -10,7 +10,6 @@ refuses it with a message that names the step and says the type was removed:
 
 - the audit list (`audit_copy_for`: the one entry of the audit copy that the table, the plot, the bundle, the export check and the filter dialog read);
 - a stored session file and an imported session zip (`SessionManager`);
-- the audit record `audit_steps.yaml` of an imported bundle (`import_bundle`);
 - the translator has no branch for it any more (an unknown type like any other);
 - and no code path knows the name but the one refusal table (`renamed_keys.py`).
 
@@ -26,7 +25,6 @@ import polars as pl
 import pytest
 import yaml
 
-from app.modules.bundle_importer import BundleImportError, import_bundle
 from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
@@ -106,29 +104,6 @@ def test_an_imported_session_zip_with_the_removed_type_is_refused_and_nothing_is
     assert not list(target.root.glob("*")), "a refused import leaves nothing behind"
 
 
-# -- an imported bundle ------------------------------------------------------------------------------------------------
-
-def _bundle(steps_yaml: dict | None) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
-        if steps_yaml is not None:
-            zf.writestr("b/audit_steps.yaml", yaml.safe_dump(steps_yaml))
-    return buf.getvalue()
-
-
-def test_a_bundle_whose_audit_record_holds_the_removed_type_is_refused_before_anything_is_written():
-    record = {"steps_by_place": [{"action": "filter_row", "column": "x", "op": "ge", "value": 2, "reason": "r"}, {"action": REMOVED, "reason": "old"}]}
-    with pytest.raises(BundleImportError, match=r"audit step 2 \(.*was removed"):
-        import_bundle(_bundle(record), bootloader=None)   # bootloader is never reached
-
-
-def test_a_bundle_without_the_type_goes_on_to_its_own_checks():
-    record = {"steps_by_place": [{"action": "filter_row", "column": "x", "op": "ge", "value": 2, "reason": "r"}]}
-    with pytest.raises(BundleImportError, match="no reproducibility recipe"):
-        import_bundle(_bundle(record), bootloader=None)
-
-
 # -- the code does not know the type any more ---------------------------------------------------------------------------
 
 def test_no_code_path_knows_the_removed_type_but_the_refusal_table():
@@ -146,64 +121,3 @@ def test_no_code_path_knows_the_removed_type_but_the_refusal_table():
 def test_the_screens_do_not_offer_or_label_the_removed_type():
     from app.handlers import audit_stack
     assert REMOVED not in audit_stack._NODE_META     # FLOW-3: `_REASON_REQUIRED` is gone with the reason boxes (a reason is asked at Add for every step)
-
-
-# -- the round trip: what the export writes is what the importer's check reads (B1 of the FLOW-3 review) ------------------
-
-def _real_export_record(steps: list[dict]) -> dict:
-    """The `audit_steps.yaml` content as the export builds it: place_step_records -> steps_by_place_yaml, through yaml like a real file."""
-    from app.modules.audit_places import place_step_records, steps_by_place_yaml
-
-    class _G:
-        def has_node(self, _n):
-            return False
-    records = place_step_records(_G(), steps)
-    return yaml.safe_load(yaml.safe_dump({"steps_by_place": steps_by_place_yaml(records)}))
-
-
-def _node(kind, params, place="T3:p"):
-    return {"id": f"i_{kind}", "node_type": kind, "params": params, "place": place, "reason": "r", "created_at": "2026-11-27", "started_from": "subtab_p"}
-
-
-def test_the_record_the_export_writes_is_accepted_by_the_importer_check():
-    record = _real_export_record([_node("filter_row", {"column": "identity", "op": "ge", "value": 90, "na": "remove"}), _node("drop_column", {"column": "x"}, "T1:t")])
-    with pytest.raises(BundleImportError, match="no reproducibility recipe"):     # past the audit check, on to the next one
-        import_bundle(_bundle(record), bootloader=None)
-
-
-def test_an_unknown_step_type_in_the_real_shape_is_still_refused_in_plain_words():
-    record = _real_export_record([_node("filter_row", {"column": "a", "op": "ge", "value": 1}), _node("mystery", {"column": "a"})])
-    with pytest.raises(BundleImportError, match=r"audit step 2 .*does not know"):
-        import_bundle(_bundle(record), bootloader=None)
-
-
-def test_a_filter_step_without_its_column_in_the_real_shape_is_refused():
-    record = _real_export_record([_node("filter_row", {"op": "ge", "value": 1})])
-    with pytest.raises(BundleImportError, match="needs the column"):
-        import_bundle(_bundle(record), bootloader=None)
-
-
-# -- a complete bundle with an unknown step: nothing is written anywhere (guardrail row "unknown step type", D-0665) -------------
-
-def _full_bundle(record: dict) -> bytes:
-    """A bundle that would import if its audit record were fine: effective_run, the reproducibility recipe and a data file."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("b/effective_run.yaml", yaml.safe_dump({"audit_steps_sha256": "x"}))
-        zf.writestr("b/audit_steps.yaml", yaml.safe_dump(record))
-        zf.writestr("b/data_analysis_recipes_reproducibility/tiny.yaml", yaml.safe_dump({"id": "tiny"}))
-        zf.writestr("b/data_reproducibility/t.tsv", "a\tb\n1\t2\n")
-    return buf.getvalue()
-
-
-def test_a_complete_bundle_with_an_unknown_step_type_writes_nothing_to_the_recipes_or_the_import_folders(tmp_path):
-    """The whole `import_bundle` path with a real (not unreachable) bootloader: after the refusal the folder is empty.
-    MUTATION B1: move the audit-record check in `import_bundle` below the writes and this fails (a file is found)."""
-    from types import SimpleNamespace
-    recipes = tmp_path / "recipes"
-    recipes.mkdir()
-    bootloader = SimpleNamespace(data_analysis_recipes_dir=recipes)
-    record = _real_export_record([_node("filter_row", {"column": "a", "op": "ge", "value": 1}), _node("mystery", {"column": "a"})])
-    with pytest.raises(BundleImportError, match=r"audit step 2 .*does not know"):
-        import_bundle(_full_bundle(record), bootloader=bootloader)
-    assert list(recipes.rglob("*")) == [], "a refused bundle leaves nothing behind"

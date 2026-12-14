@@ -53,7 +53,6 @@ def _fields(page: Page) -> dict:
     """Every field of the Export panel as the page shows it now."""
     return {
         "label": page.locator("#export_user_name").input_value(),
-        "box": page.locator("#export_include_reproducibility").is_checked(),
         "preset": page.locator("input[name=export_preset]:checked").get_attribute("value"),
         "plot_format": page.locator("input[name=export_plot_format]:checked").get_attribute("value"),
         "report_format": page.locator("input[name=export_report_format]:checked").get_attribute("value"),
@@ -68,14 +67,13 @@ def _wait_plot_tab_open(page: Page) -> None:
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=15_000)
 
 
-_DEFAULTS = {"label": "", "box": False, "preset": "web", "plot_format": "svg", "report_format": "html",
+_DEFAULTS = {"label": "", "preset": "web", "plot_format": "svg", "report_format": "html",
              "width": "8", "height": "5"}
 
 
 def _set_defaults(page: Page) -> None:
     """Put every field back (the page is shared by the tests of the module)."""
     page.locator("#export_user_name").fill("")
-    page.locator("#export_include_reproducibility").uncheck(force=True)
     page.locator("input[name=export_preset][value=web]").check(force=True)
     page.locator("input[name=export_plot_format][value=svg]").check(force=True)
     page.locator("input[name=export_report_format][value=html]").check(force=True)
@@ -107,14 +105,13 @@ def test_every_field_of_the_panel_survives_a_plot_tab_change(clean_panel):
     _open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("keepme")
-    page.locator("#export_include_reproducibility").check(force=True)
     page.locator("input[name=export_preset][value=publication]").check(force=True)
     page.locator("input[name=export_plot_format][value=pdf]").check(force=True)
     page.locator("input[name=export_report_format][value=pdf]").check(force=True)
     page.locator("#export_plot_width").fill("9")
     page.locator("#export_plot_height").fill("6")
     _wait_shiny(page)
-    chosen = {"label": "keepme", "box": True, "preset": "publication", "plot_format": "pdf", "report_format": "pdf",
+    chosen = {"label": "keepme", "preset": "publication", "plot_format": "pdf", "report_format": "pdf",
               "width": "9", "height": "6"}
     assert _fields(page) == chosen
 
@@ -132,7 +129,6 @@ def test_the_fields_survive_a_filter_applied_to_the_data(clean_panel):
     _open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("afterfilter")
-    page.locator("#export_include_reproducibility").check(force=True)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)
     _wait_shiny(page)
     _open_filters_panel(page)
@@ -147,7 +143,7 @@ def test_the_fields_survive_a_filter_applied_to_the_data(clean_panel):
         page.locator("#filter_apply").click(); page.wait_for_timeout(2_000); _wait_shiny(page)
         _open_export_panel(page)
         got = _fields(page)
-        assert (got["label"], got["box"], got["plot_format"]) == ("afterfilter", True, "png"), got
+        assert (got["label"], got["plot_format"]) == ("afterfilter", "png"), got
     finally:
         _open_filters_panel(page)
         reset = page.locator("#filter_reset")
@@ -155,33 +151,21 @@ def test_the_fields_survive_a_filter_applied_to_the_data(clean_panel):
             reset.click(); _wait_shiny(page)
 
 
-def test_a_ticked_box_after_a_tab_change_gives_the_reproducibility_part_and_the_bundle_says_so(clean_panel):
-    """What the user would have met: tick, change the tab, download. The recipe and the data files are in the bundle and the
-    README records the choice as the server read it; an unticked download records "not included"."""
+def test_a_bundle_after_a_tab_change_holds_the_session_part_and_the_bundle_says_so(clean_panel):
+    """What the user would have met: change the tab, download. Every bundle is whole (D-1315): the session part is in it and the
+    README records the choices as the server read them."""
     page = clean_panel
     _navigate_to_mlst_plot(page)
     _open_export_panel(page)
     _wait_plot_tab_open(page)
     page.locator("#export_user_name").fill("recorded")
-    unticked = _download(page)
-    readme_off = next(unticked.read(n).decode() for n in unticked.namelist() if n.endswith("README.txt"))
-    assert "Reproducibility  : not included" in readme_off
-    assert "Plot format      : svg" in readme_off
-    assert not any("data_analysis_recipes_reproducibility/" in n for n in unticked.namelist())
-
-    page.locator("#export_include_reproducibility").check(force=True)
     _wait_shiny(page)
     _navigate_to_phenotype_plot(page)
     _wait_plot_tab_open(page)
     page.wait_for_timeout(2_000)
-    expect(page.locator("#export_include_reproducibility")).to_be_checked()
-    _watch_notifications(page)
-    ticked = _download(page)
-    names = ticked.namelist()
-    assert any("data_analysis_recipes_reproducibility/" in n for n in names)
-    assert any("data_reproducibility/" in n for n in names)
-    readme_on = next(ticked.read(n).decode() for n in names if n.endswith("README.txt"))
-    assert "Reproducibility  : included" in readme_on
-    # the confirmation the user sees after the download says it as well
-    page.wait_for_function(
-        "() => (window.__seen_notifications || []).some(t => t.includes('Reproducibility part: included'))", timeout=15_000)
+    bundle = _download(page)
+    names = bundle.namelist()
+    assert any("/session/" in n and n.endswith("session.json") for n in names)
+    assert not any("reproducibility/" in n or "audit_recipe/" in n for n in names)
+    readme = next(bundle.read(n).decode() for n in names if n.endswith("README.txt"))
+    assert "Session part     : session/" in readme and "Plot format      : svg" in readme
