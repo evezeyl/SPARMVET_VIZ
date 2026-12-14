@@ -2594,6 +2594,7 @@ def define_export_server(input, output, session, *,
                 "  report.qmd        — Quarto source (re-render: quarto render report.qmd)",
                 rendered_note,
                 "  README.txt        — this file",
+                "  Do not edit the files of this export by hand: a changed file no longer matches the hashes recorded in effective_run.yaml, and the app refuses a session whose audit steps do not match their hash.",
                 *([
                     "  data_analysis_recipes_reproducibility/<id>.yaml — frozen recipe copy with",
                     "       your audit steps baked in as real wrangling actions, each at its own place",

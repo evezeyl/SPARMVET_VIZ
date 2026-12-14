@@ -136,6 +136,8 @@ Because `effective_run.yaml` is written the same way in every bundle, comparing 
 
 Checking field by field, rather than one collapsed summary, tells you exactly *where* two runs diverge instead of just *that* they diverge.
 
+**Do not edit the files of an export or of a session by hand.** The checksum of the audit steps (`audit_steps_sha256`) is how the app tells that the audit steps are the ones it wrote: a session file whose audit steps do not match their checksum, or that has none, is refused at Restore and at the import of a session .zip.
+
 ---
 
 ## Two things your export can be

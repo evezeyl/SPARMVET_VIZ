@@ -21,7 +21,7 @@ Both kinds of file carry `schema_version` = SESSION_FORMAT_VERSION; every reader
 from __future__ import annotations
 
 # @deps
-# provides: function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
+# provides: function:steps_hash_refusal (D-1296: a save whose audit steps do not match their hash, or have none, is refused at Restore and at the import of a session zip), function:files_now (S5: the files this view reads now), function:found_on_disk_notice, function:found_on_disk_detail, function:session_metadata_words, function:data_source_of, function:session_recipe_refusal (D-0317), function:session_data_refusal (G1), function:save_data_refusal, function:session_metadata_change, class:SessionManager (W4a: folder_of, new_intake_dir, follow_session_data, run_of_session, session_contents; delete_session deletes the folder), class:DeletedSession, typedef:AuditStep, function:make_audit_step, function:normalise_audit_steps, function:extract_primary_keys, function:split_key_drops, function:key_drop_notice, class:SessionImportLimits, function:session_import_limits_from (D-0283), function:session_input_id_part, function:session_input_id_parts (two listed sessions never share a button), exception:SessionImportRefused, exception:SessionIdExists (D-0281)
 # consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check of a session zip's copy, D-1313), app/modules/session_data.py (take_into_session, session_files_of_register, prune_intake, copies_of_register, data_copies, put: the copies in a session folder, W4a), app/modules/app_root.py (app_folder), app/modules/session_register.py (SESSION_FORMAT_VERSION, LegacySessionError, session_format_problem and the register functions), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2, lazy), libs/utils/src/utils/na_choice.py, stdlib (hashlib, json, re, shutil, zipfile, pathlib, datetime, uuid), utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330; batch_hash_of, dataset_file_hashes: the one reading of the data files for the keys, ADR-101)
 # consumes: libs/utils/src/utils/join_keys.py (recipe_join_keys: extract_primary_keys returns it; the join keys of joins.*.tier1 and tier2, read as the engine runs them, D-0250: the warning of a filter on a key), libs/utils/src/utils/key_drop.py (DropGate: split_key_drops asks the rule of a key drop by place, D-0358, D-0297)
 # consumed_by: app/src/bootloader.py (limits), app/tests/test_session_import_safety.py, app/src/server.py, app/handlers/home_theater.py, app/handlers/audit_stack.py, app/handlers/session_handlers.py, app/handlers/filter_and_audit_handlers.py (make_audit_step), app/modules/bundle_importer.py (LegacySessionError)
@@ -293,6 +293,29 @@ def save_data_refusal(register: dict, save: dict) -> str | None:
     what = "does not record the data it was made on" if not got else f"was made on other data (data key {got[:8]}, the session's data key is {want[:8]})"
     return notice(f"The save of {when} of session {name} {what}, so it was not restored: no audit step of it was put into this view",
                   "delete this save file by hand (or the whole session), or restore from a copy of the session folder")
+
+
+def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
+    """The plain line that refuses a SAVE whose audit steps do not match their recorded hash, or None (D-1296; it replaces D-1272 where that let an altered file through).
+
+    The hash is recomputed with the one function `utils.table_keys.audit_steps_hash` from the steps and the Reshuffle seed pins as the file stores them (D-1330) and compared with
+    the `audit_steps_sha256` the save wrote. A save with NO hash is refused like one that does not match: no older file gets an exception. `action` is "restored" or "imported".
+    The files of a session are not to be edited by hand. PROVISIONAL wording, in the form of `save_data_refusal`."""
+    from utils.error_notice import notice
+    name = register.get("label") or register.get("session_id") or "this session"
+    stored = save.get("audit_steps_sha256") or ""
+    if stored and audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {}) == stored:
+        return None
+    when = str(save.get("saved_at") or "")[:16].replace("T", " ") or "an unknown time"
+    what = ("does not record a checksum of its audit steps" if not stored
+            else "holds audit steps that do not match their recorded checksum (the file was changed after the app wrote it)")
+    consequence, remedy = {
+        "restored": ("no audit step of it was put into this view",
+                     "do not edit the files of a session by hand; delete this save file (or the whole session), or restore from a copy of the session folder"),
+        "imported": ("nothing was written: the session is not in this app",
+                     "do not edit the files of a session by hand; make the zip again from the Session Management panel"),
+    }[action]
+    return notice(f"The save of {when} of session {name} {what}, so it was not {action}: {consequence}", remedy)
 
 
 def session_version_refusal(register: dict, save: dict | None = None, action: str = "restored") -> str | None:
@@ -969,6 +992,11 @@ class SessionManager:
                             f"The zip was refused and nothing was written: the session folder '{_shown(session_id)}' "
                             f"would look the same on the screen as the stored session '{_shown(other.name)}'. "
                             "Rename the folder inside the zip.")
+            # D-1296: every save of the zip must match the checksum of its audit steps (a save with none is refused too), before anything is written
+            for name, save in zip(t3_files, saves_in_zip):
+                hash_refusal = steps_hash_refusal({"session_id": session_id}, save, "imported")
+                if hash_refusal:
+                    raise SessionImportRefused(f"The zip was refused and nothing was written ({_shown(name)}). {hash_refusal}")
             members = {i.filename for i in infos if not i.is_dir()}
             for name in assembly_files:
                 zipped = json.loads(zf.read(name))

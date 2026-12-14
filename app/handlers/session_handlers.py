@@ -11,7 +11,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:define_session_server, effect:_sync_panel_inputs (the panel reads only the session key, the apply count and the metadata version of the open session), output:session_management_ui, output:session_export_active, effect:_handle_delete_one_confirmed (D-0378)
-# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, utils.table_keys (audit_steps_hash — REPRO-RESTORE-HASH-1, D-1330), app.modules.session_manager (normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
+# consumes: app/modules/recipe_copy.py (copy_check_refusal: the recipe check with the profile audit on the session's copy at Restore, D-1313), app/modules/session_manager.py (session_metadata_change, session_metadata_words with the save's metadata version: S7), app/modules/session_data.py (session_files_of_register, stored_data_problem: the session's own data at Restore, in its folder, W4a), app.src.bootloader (get_session_import_limits — D-0283), shiny, utils.error_notice (notice, issue_entry — VERIF-FIX-2), app.modules.plot_issue_reporter (make_issue_reporter), pathlib, app.modules.session_manager (steps_hash_refusal: the audit steps of a save against their hash, refused at Restore, D-1296; normalise_audit_steps, split_key_drops, key_drop_notice, session_id_collisions, session_input_id_parts), app.modules.session_manager (session_metadata_words, S4: the metadata change in the user's words; add_event: the event restore)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-097
 # @end_deps
@@ -35,6 +35,7 @@ from app.modules.session_manager import (
     SessionDeleteError,
     key_drop_notice,
     save_data_refusal,
+    steps_hash_refusal,
     session_data_refusal,
     session_metadata_change,
     session_version_refusal,
@@ -1078,6 +1079,15 @@ def define_session_server(input, output, session, *,
                 _notify("❌ " + save_refusal, type="error", duration=20)
                 return
 
+        # D-1296 (REPRO-RESTORE-HASH-1): the audit steps of the save must match their recorded hash, and a save with no hash is refused too; refused before anything is applied,
+        # as the data and the recipe are. The files of a session are not to be edited by hand.
+        if t3_ghosts:
+            hash_refusal = steps_hash_refusal(ghost, t3_ghosts[0])
+            if hash_refusal:
+                _record_restore(session_id, "refused", "refused: the audit steps of the save do not match their checksum (nothing was applied)")
+                _notify("❌ " + hash_refusal, type="error", duration=20)
+                return
+
         # The metadata is updatable (Eve 2026-11-28): when only it differs the session is restored and the user is told; the recipe is run again with the new
         # metadata and the audit steps are applied again (a step that cannot run is shown by the audit's own error, never dropped).
         _saved_version = (t3_ghosts[0].get("metadata_version") if t3_ghosts else None) or None
@@ -1095,28 +1105,8 @@ def define_session_server(input, output, session, *,
             latest = t3_ghosts[0]
             steps = latest.get("audit_pipeline") or []
 
-            # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d): self-consistency check, not a
-            # comparison against "current" T3 — there is no independent current copy to
-            # compare against, restore is about to replace it with exactly this. Recompute
-            # the hash from the ghost's own content and compare to its own stored field;
-            # a mismatch means the ghost file was corrupted or hand-edited outside the app.
-            # Empty stored hash = a ghost written before this field existed — nothing to
-            # check, not a mismatch.
-            from utils.table_keys import audit_steps_hash as _audit_steps_hash
-            _saved_t3_sha = latest.get("audit_steps_sha256", "")
-            if _saved_t3_sha:
-                _recomputed = _audit_steps_hash(steps, latest.get("t3_plot_overrides", {}))
-                if _recomputed != _saved_t3_sha:
-                    _notify(
-                        "⚠️ This session's T3 steps do not match their own recorded "
-                        "checksum — the saved file may have been edited or corrupted "
-                        "outside the app. Review the restored audit steps before trusting "
-                        "them.",
-                        type="warning", duration=10,
-                    )
-
             # NA-RULE-63: steps made before the choice `na` existed are carried as "remove", what they always
-            # did. After the checksum above, which is over the file as it was written.
+            # did.
             steps = normalise_audit_steps(steps)
             _switch_recipe_run()      # W2: the key-drop rule below reads the recipe the steps are applied to (the session's copy)
             # D-0297, by place (D-0358): a stored step that drops a column a join still needs is not restored (a file saved before the rule, or written by hand); the rest
