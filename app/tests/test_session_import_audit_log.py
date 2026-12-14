@@ -15,6 +15,8 @@ import io
 import json
 import zipfile
 
+from pathlib import Path
+
 import pytest
 
 from app.modules import audit_log as L
@@ -158,13 +160,20 @@ def test_replacing_a_session_with_a_zip_that_holds_no_log_does_not_keep_the_old_
     old.open_if_new(sid, "tiny", "r" * 64, "b" * 64, "test")      # the stored session has a log of its own
     old_bytes = old.path.read_bytes()
     from app.modules import session_import as si
-    def boom(*a, **k):
-        raise OSError("disk full")
-    # a failing import puts the old log back
-    monkeypatch.setattr(si, "_note_import", boom)
+    real_rmtree = si.shutil.rmtree
+    calls = []
+    def boom(path, *a, **k):
+        # the removal of the set-aside old session (`.r<hex>`) comes AFTER the old log was removed (the zip holds no log);
+        # failing there is a failure after the old log is gone, so the test exercises the restore of the old log (a failure at `_note_import` would come before)
+        if Path(path).name.startswith(".r") and not calls:
+            calls.append(path)
+            raise OSError("disk full")
+        return real_rmtree(path, *a, **k)
+    monkeypatch.setattr(si.shutil, "rmtree", boom)
     with pytest.raises(OSError):
         importing.import_session_zip(zip_two, limits=BIG, on_exists="replace")
-    assert old.path.read_bytes() == old_bytes
+    assert calls, "the failure must be raised after the old log was removed"
+    assert old.path.read_bytes() == old_bytes, "a failed replace puts the old log back"
     monkeypatch.undo()
     assert importing.import_session_zip(zip_two, limits=BIG, on_exists="replace") == sid
     assert not old.path.exists(), "the replaced session's log does not continue under the new content"
