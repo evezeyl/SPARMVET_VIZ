@@ -19,6 +19,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_part_write
 """
 import hashlib
 import io
+import json
 import tempfile
 import zipfile
 from pathlib import Path
@@ -313,7 +314,7 @@ def test_a_session_part_that_cannot_be_built_refuses_the_export(tmp_path, monkey
 
 
 def test_after_a_reshuffle_saved_as_the_handler_saves_it_the_export_is_made_and_its_steps_hash_is_the_newest_save(tmp_path, monkeypatch):
-    """PROVISIONAL (question 224): the Reshuffle saves the session, through `save_audit_session`, the function the handler calls; C4 then does not refuse."""
+    """D-1337 (question 224): the Reshuffle saves the session, through `save_audit_session`, the function the handler calls; C4 then does not refuse."""
     from app.modules.audit_session_save import save_audit_session
     world = Wide(tmp_path)
     saved = [step("T1:T")]
@@ -336,3 +337,40 @@ def test_the_reshuffle_and_the_unpin_handlers_save_the_session():
         funcs = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == name]
         assert funcs, name
         assert any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "_save_pins_of_session" for c in ast.walk(funcs[0])), name
+
+
+def _saves_on_disk(manager, sid):
+    return sorted(p.name for p in (manager.root / sid).rglob("audit_*.json"))
+
+
+def _reshuffle(manager, sid, steps, seed):
+    from app.modules.audit_session_save import save_audit_session
+    state = {"session_id": sid, "audit_pipeline": steps, "t3_plot_overrides": {"p": {"random_state": seed}}}
+    assert save_audit_session(state, manager, from_reshuffle=True) is None
+
+
+def test_two_reshuffles_leave_one_save_with_the_last_seed(tmp_path):
+    """D-1337: repeated clicks do not pile up saved versions; the last arrangement and its seed stay saved. MUTATION R1 (the replace removed) leaves three saves."""
+    manager, sid = make_session(Wide(tmp_path), [step("T1:T")], overrides={})
+    assert len(_saves_on_disk(manager, sid)) == 1
+    _reshuffle(manager, sid, [step("T1:T")], 11)
+    _reshuffle(manager, sid, [step("T1:T")], 22)
+    files = _saves_on_disk(manager, sid)
+    assert len(files) == 2, "the save of the step stays, the two reshuffles are ONE save"
+    newest = manager.list_t3_ghosts(sid)[0]
+    assert newest["t3_plot_overrides"] == {"p": {"random_state": 22}}
+    register = json.loads((manager.root / sid / "session.json").read_text())
+    assert sorted(Path(s).name for a in register["audits"] for s in a["saves"]) == files, "the register names exactly the files on disk"
+
+
+def test_a_reshuffle_never_replaces_the_save_of_a_step_and_a_step_after_it_starts_a_new_save(tmp_path):
+    from app.modules.audit_session_save import save_audit_session
+    manager, sid = make_session(Wide(tmp_path), [step("T1:T")], overrides={})
+    first = _saves_on_disk(manager, sid)
+    _reshuffle(manager, sid, [step("T1:T")], 5)
+    assert set(first) < set(_saves_on_disk(manager, sid)) and len(_saves_on_disk(manager, sid)) == 2
+    two_steps = [step("T1:T"), step("T1:U", reason="second")]
+    assert save_audit_session({"session_id": sid, "audit_pipeline": two_steps, "t3_plot_overrides": {"p": {"random_state": 5}}}, manager) is None
+    _reshuffle(manager, sid, two_steps, 6)
+    assert len(_saves_on_disk(manager, sid)) == 4, "the save of the step stays between the two reshuffles' saves: nothing is replaced"
+    assert len(manager.list_t3_ghosts(sid)) == 4

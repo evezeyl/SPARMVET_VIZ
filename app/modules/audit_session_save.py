@@ -21,7 +21,7 @@ from utils.error_notice import notice
 from utils.pipeline_error import PipelineError
 
 
-def save_audit_session(state: dict, session_manager, notif_log: list | None = None) -> str | None:
+def save_audit_session(state: dict, session_manager, notif_log: list | None = None, *, from_reshuffle: bool = False) -> str | None:
     """Write the save of the audit steps; returns a user-facing warning string on failure, None on success.
 
     The save goes into the session the view is on (`state["session_id"]`, the register of the recipe on its main data) and into its active audit: addressed by the register id, never by a
@@ -48,6 +48,7 @@ def save_audit_session(state: dict, session_manager, notif_log: list | None = No
             t3_plot_overrides=state.get("t3_plot_overrides", {}),
             notification_log=notif_log or [],
             recipe_sha256=state.get("data_analysis_recipe_sha256") or "",
+            from_reshuffle=from_reshuffle,      # D-1337: the save of a Reshuffle replaces the newest save when that one is a Reshuffle's too
         )
     except Exception as exc:
         pe = PipelineError(

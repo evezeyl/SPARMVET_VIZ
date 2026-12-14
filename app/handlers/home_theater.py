@@ -923,13 +923,14 @@ def define_server(input, output, session, *,
         return disc_x, disc_y
 
     def _save_pins_of_session() -> None:
-        """PROVISIONAL (question 224, recommendation 1): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
-        is not refused by the steps check (ES-2, C4). Only where a session exists and saving is on (ghost_save; off in qa: then no save exists and the export builds its session part
+        """D-1337 (Eve's answer to question 224): a Reshuffle or the removal of a pin saves the session, so that the newest save holds the pins and an export made after it
+        is not refused by the steps check (ES-2, C4). Repeated clicks do not pile up saved versions: the save replaces the newest save when that one was a Reshuffle's too
+        (`write_t3_ghost(from_reshuffle=True)`), so the last arrangement and its seed stay saved. Only where a session exists and saving is on (ghost_save; off in qa: then no save exists and the export builds its session part
         at export instead). A failed save is told, never silent (D-0050)."""
         state = home_state.get()
         if not state.get("session_id"):
             return
-        warning = _save_session_after_step(state)
+        warning = _save_session_after_step(state, from_reshuffle=True)
         if warning:
             _notify(warning, type="warning", duration=12)
 
@@ -3477,12 +3478,12 @@ def define_server(input, output, session, *,
         trial_alive=lambda: trial_state.get() is not None,
     )
 
-    def _save_session_after_step(state: dict):
+    def _save_session_after_step(state: dict, from_reshuffle: bool = False):
         """Write the session file (`audit_session_save.save_audit_session`); a plain warning when it could not be written, None when it was
         or when ghost save is off. Called by "Add to audit pipeline" after the step is in the state."""
         if session_manager is None or not bootloader.get_automation_setting("ghost_save", "enabled"):
             return None
-        return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [])
+        return save_audit_session(state, session_manager, notif_log=notification_log.get() if notification_log is not None else [], from_reshuffle=from_reshuffle)
 
     # ── FLOW-1: Try an audit step before it is applied; FLOW-2: add it (the button is in the Filters panel; the answer, the marks, the reason, the Add, the discard and the ends of a trial are here) ──
     define_trial_server(

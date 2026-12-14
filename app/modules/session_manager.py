@@ -704,6 +704,7 @@ class SessionManager:
         notification_log: list | None = None,
         *,
         recipe_sha256: str = "",
+        from_reshuffle: bool = False,
     ) -> Path:
         """Write a timestamped save of the audit steps, `audits/<audit id>/audit_<time>.json`, into the session, in the ACTIVE audit of its register.
 
@@ -711,6 +712,10 @@ class SessionManager:
         has none (it carries `audit_of`, the link to its original session, and the main data hash and metadata version it is made on, M727). The steps are ONE flat list `audit_pipeline` in
         the order they were added, each with its `place` (FLOW-3, D-0665); the file name `audit_<time>.json` is the name of the kind of file (D-0823; a file of the older name `t3_<time>.json` is not read). A session with no register cannot be saved into
         (FileNotFoundError): the record is made when the recipe and its data are loaded.
+
+        `from_reshuffle` (D-1337): the save is the one a Reshuffle (or the removal of a pin) makes. It is marked `from_reshuffle` in the file, and when the newest save of the active audit is
+        marked too, the new save REPLACES it (the file and its line in the register): repeated clicks do not pile up saved versions, the last arrangement and its seed stay saved. A save of
+        a step, or a save that is not marked, is never replaced.
         """
         if not self.writable:
             return None
@@ -718,6 +723,7 @@ class SessionManager:
         register = sr.read_register(folder, f"Session {session_id}")
         if register is None:
             raise FileNotFoundError(f"The session {session_id} has no record ({sr.REGISTER_FILE}), so the audit steps cannot be saved into it.")
+        replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
         steps = normalise_audit_steps(audit_steps or [])
         ts = now_timestamp()
         _overrides = t3_plot_overrides or {}
@@ -744,6 +750,8 @@ class SessionManager:
             # that export and restore call too, so a save, an export and a restore of the same session agree.
             "audit_steps_sha256": audit_steps_hash(steps, _overrides),
         }
+        if from_reshuffle:
+            ghost["from_reshuffle"] = True      # optional field (D-1337): the format number does not change; no reader or hash looks at it
         path = folder / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(ghost, indent=2), encoding="utf-8")
@@ -752,6 +760,8 @@ class SessionManager:
             current = sr.current_audit(reg) or sr.start_audit(reg)
             if current["id"] != audit_id:
                 raise sr.StaleRegister(f"The active audit of the session {session_id} changed while it was saved.")
+            if replaced and replaced != rel and replaced in current["saves"]:
+                current["saves"].remove(replaced)
             if rel not in current["saves"]:
                 current["saves"].append(rel)
         try:
@@ -759,7 +769,21 @@ class SessionManager:
         except BaseException:
             path.unlink(missing_ok=True)      # a save that the register does not name is not left behind
             raise
+        if replaced and replaced != rel:
+            (folder / replaced).unlink(missing_ok=True)      # the register no longer names it
         return path
+
+    @staticmethod
+    def _newest_reshuffle_save(folder: Path, register: dict) -> str | None:
+        """The register line of the newest save of the active audit when that save is marked `from_reshuffle`, else None (an unreadable file is not replaced)."""
+        audit = sr.current_audit(register)
+        saves = list((audit or {}).get("saves") or [])
+        if not saves:
+            return None
+        try:
+            return saves[-1] if json.loads((folder / saves[-1]).read_text(encoding="utf-8")).get("from_reshuffle") is True else None
+        except (OSError, ValueError, AttributeError):
+            return None
 
     # ------------------------------------------------------------------
     # 22-A-10: List the saves of the active audit of a session
