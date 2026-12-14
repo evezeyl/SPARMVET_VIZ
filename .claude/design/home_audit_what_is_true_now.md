@@ -22,7 +22,7 @@ One page. A new session reads this first and trusts it over any older text on th
 | original / audited / trial (the three states of a table or figure) | |
 
 ## Built (on `dev`)
-- Audit steps at any tier: every step is a node with its place; HOME builds an audit copy of the recipe from the applied steps and reads its tables; the export writes the audited tables, the audit recipe and the per-place list of steps.
+- Audit steps at any tier: every step is a node with its place; HOME builds an audit copy of the recipe from the applied steps and reads its tables; the export writes the audited tables and the per-place list of steps (`audit_steps.yaml`, README, report) and holds the session itself, with every save of the steps, in `session/<session id>/`; it writes no audit recipe file (D-1292, D-1311, ES-6).
 - The lineage as data and the panel "Path of the data" in Audit mode: a list and a map, one place per independent graph, pan and zoom, resizable, graph numbers, level headings (a column of the map is a level, not a tier), plain names ("<name>: Table, T1").
 - The right panel lists the audit steps under "My Adjustments", each with "Written at <name>: Table, T1" or the plot's Result data.
 - Plain wording of a filter step ("rows with no <column> records are removed / kept", D-0811).

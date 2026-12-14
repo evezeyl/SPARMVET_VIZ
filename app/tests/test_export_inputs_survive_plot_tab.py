@@ -1,8 +1,8 @@
 """EXPORT-FLAKE-1 in the browser: what the user sets in the Export panel stays set.
 
 The Export panel used to be drawn again every time the plot tab changed (or `active_cfg()` updated) and every field of it
-came back with its default: a ticked "Also include a reproducibility/reimport bundle" went back to unticked, and the
-download then held no recipe and no data files while nothing on screen said so. These tests set every field of the panel,
+came back with its default: a ticked box (then "Also include a reproducibility/reimport bundle", removed by D-1315) went back to unticked, and the
+download then held a different export than the one set on screen. These tests set every field of the panel,
 change the plot tab, apply an exploration filter, wait, and read the fields back; one of them downloads the bundle and
 reads what it records.
 

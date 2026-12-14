@@ -14,7 +14,7 @@ Places where a drop is CREATED or ENTERS the app, and what each one does:
   1. the trial of the column drop (`trial_handlers._try_drop`, `audit_try.tried_drop_nodes`)  asks the rule with each place of the trial (these tests; `test_trial_panel_dependencies.py`)
   2. a RESTORED session (`session_handlers._restore_session`)                               asks the rule for each stored drop with its place (these tests)
   3. an IMPORTED session zip, then restored                                                  the same as 2 (the zip is only unpacked)
-  4. an imported reproducibility bundle                                                      holds no audit steps of the app: the audit is written into the frozen recipe by the export
+  4. an imported export bundle                                                                is imported as a session (`session_import.import_zip`, the same as 3)
   5. the export (the audit copy)                                                            applies the steps it is given; it is given the steps of the view
 
 `test_only_one_place_creates_a_column_drop` fails when a second place that makes a `drop_column` step appears: a new place must

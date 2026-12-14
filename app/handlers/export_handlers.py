@@ -275,8 +275,7 @@ def build_export_provenance(
             data_files = data_file_records(orchestrator, data_analysis_recipe_id, data_source_paths)
         except Exception as exc:
             problems.append(notice(
-                "The paths of the data files could not be read, so this export records no data file paths (and a "
-                "reproducibility bundle holds no data files)",
+                "The paths of the data files could not be read, so this export records no data file paths",
                 "reload the page (F5), check that the data folder of the recipe can be read and export again", exc))
 
     # Decision hashes per dataset from Parquet metadata (EXPORT-HASH-2)
@@ -1955,9 +1954,9 @@ def define_export_server(input, output, session, *,
                 "",
                 "> The full verification record — recipe/data/T3-steps/engine hashes, per-plot",
                 "> seeds, environment — is in **`effective_run.yaml`**, included in this bundle.",
-                "> It is written identically whether or not the reproducibility bundle (the",
-                "> recipe + actual data files) was also requested, so a copy from a separately",
-                "> exported bundle can be diffed against this one, field by field, to confirm",
+                "> Every export is written the same way (it holds the whole session, data files",
+                "> included), so a copy from a separately exported bundle can be diffed against",
+                "> this one, field by field, to confirm",
                 "> they are the same analysis (ADR-097).",
                 "",
                 "| Hash | Value | Meaning |",

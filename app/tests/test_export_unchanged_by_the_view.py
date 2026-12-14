@@ -2,8 +2,7 @@
 
 The two things the mode decides are the AUDITED TABLE FILES (owner, 2026-11-24): an export made in Audit mode writes, beside the original, the audited table of every table
 an audit step changes (here the only step is written at the tier 3 of a plot, which changes no table, so there is no such file in any mode; `test_export_audited_tables.py` holds the
-cases with a step at a table), and the AUDIT RECIPE folder `audit_recipe/` (D-0622), which only an export made in Audit mode holds; it is left out of the comparison here and its presence
-by mode is asserted on its own.
+cases with a step at a table), and (until ES-6) the folder `audit_recipe/`. No audit recipe is written any more (D-1311, ADR-108): the comparison below also holds for it.
 
 The real export generator (run as `test_export_download_path.py` runs it) is called three times on the same recipe, data and audited steps with a
 different record of the screen (`screen_view`): "Exploration mode, data view T3", "Audit mode, data view Source (table 'T')", "Audit mode, data

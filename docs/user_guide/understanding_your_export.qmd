@@ -9,11 +9,11 @@ When you click **Export Bundle** in the Export panel, SPARMVET_VIZ always produc
 
 The export shows what you see. The plots and tables in the archive are the Result, exactly like the Result plot in the app: each plot is drawn from its Result data (T3), the table it reads. If the recipe writes its own `tier3` steps for a plot (data prepared for that one plot only), the plot is drawn from its Result data, the same table the app uses, and its data is saved as `T3_data_<plot>.tsv` even when you audited nothing. Steps you have sent to audit (a filter, an exclusion or a column drop with a reason, for example to remove poor quality data) are always applied to the exported plot and its data, and the data of that plot is saved as `T3_data_<plot>.tsv`. Filters you only tried while exploring are never exported.
 
-**The audit recipe.** When you export in **Audit** mode, the bundle holds `audit_recipe/<recipe id>_audit.yaml`: a copy of your session's recipe (its own copy of the template) with each audit step written at its place, with its reason in its comment. It records what was done in that export. Do not put it in the recipes folder: that folder holds templates only, and the app refuses a recipe that holds audit steps there and in BLUEPRINT. See [the audit pipeline](audit_pipeline.qmd).
+**There is no separate audited recipe file.** When you export in **Audit** mode, your audit steps are listed in `audit_steps.yaml`, in the README and in the report (what each step did, where it was written, why, how many rows and samples it removed, which plots it changes and the date), and they are in the session part of the bundle (below). The app builds the audited tables and plots from your session's own copy of the template and your audit steps; it never writes a recipe with the audit steps inside. A recipe that holds audit steps is refused in the recipes folder, in BLUEPRINT, and at import. See [the audit pipeline](audit_pipeline.qmd).
 
-**This standard bundle never contains your original data analysis recipe or your raw data files.** It is built for the person reading your paper who wants to check what was done and verify it matches — not for someone who wants to re-run your pipeline. If you also want to hand over something re-runnable (the recipe with your audited steps baked in, plus the actual data files), tick **"Also include a reproducibility/reimport bundle"** in the Export panel before downloading — see [Two things your export can be](#two-things-your-export-can-be) below.
+**Every bundle holds your whole session, and so your raw data files.** The folder `session/<session id>/` of the bundle is the session exactly as the app keeps it: the register, the copy of your template as the session works on it (unchanged, with no audit step), the data files and every save of your audit steps, each with its checksum, and a copy of the audit log and of the log of the ids. There is no tick box: the bundle is always whole, and it can always be imported again as a session (see [Importing an export](#importing-an-export) below). Because the data files are in it, check that they may be shared before you send the bundle on (the Export panel says so beside the button).
 
-Every bundle — with or without that checkbox — contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, and environment details. This page explains what each entry means and why it is there.
+Every bundle contains a file called **`effective_run.yaml`** at its top level. This is the full verification record: hashes, per-plot random seeds, a fingerprint of every other file of the bundle, and environment details. This page explains what each entry means and why it is there.
 
 ```yaml
 data_analysis_recipe_sha256: 8b2b554ec00a6c2b0e2485750255812a30fb37c9...
@@ -29,7 +29,6 @@ seed_source_per_plot:
 seeds_per_layer:
   multi_resistance_by_country:
     - {layer_index: 1, layer: geom_point, seed: 20261109143012, source: audit}
-seeds_added_to_recipe: []              # the seeds written into the reproducibility recipe, with what your recipe wrote
 engines:                               # which engine ran each table tier and drew each plot (section 6)
   recipe_default: {data_engine: python-polars, plot_engine: python-plotnine}
   tables: ...
@@ -37,7 +36,7 @@ engines:                               # which engine ran each table tier and dr
   library_versions: ...
 ```
 
-`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. `seeds_added_to_recipe` lists the seeds the export wrote into the reproducibility recipe (the file does not show which numbers were added). A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `audit_steps.yaml` and in the audit trail of the report.
+`seeds_per_plot` holds, for every exported plot that uses random scatter (jitter), the seed that was really used to draw it. `seed_source_per_plot` says where it comes from; see [Reproducible plots](reproducible_plots.qmd). `seeds_per_layer` has one entry per jitter layer. The Reshuffle numbers you pinned travel in the saves of the session part; a number your recipe fixes stays in the session's copy of the recipe. A plot marked `default` has no number in your recipe (its seed was 0): write the number there. A seed fixed by an audit step is also a `random_seed` step in `audit_steps.yaml` and in the audit trail of the report.
 
 These are **fingerprints** — mathematical summaries of a file, a set of files, or a decision. This page explains what each one means and why your export includes them.
 
@@ -65,7 +64,7 @@ This is the fingerprint of the **data analysis recipe file** — the YAML config
 
 **What it guarantees:** If someone else runs the same analysis with a data analysis recipe that has the same SHA256, they will get the same plots (assuming the same raw data). The fingerprint covers the data analysis recipe file **and every file it includes** (wrangling, audit trails, plots). If any of them was edited — even a single line — this fingerprint will be different.
 
-**When to use it:** When sharing your export with a colleague or submitting as supplementary material to a paper. If they later get the reproducibility add-on bundle too (see below), they can verify its recipe file hashes to the same value recorded here.
+**When to use it:** When sharing your export with a colleague or submitting as supplementary material to a paper. If they import your export as a session (see below), the app checks that its recipe copy is the one recorded here.
 
 ---
 
@@ -115,7 +114,7 @@ The **Tier 1 key** is made for each table. It is built from the processing rules
 
 ### 6. engines — "Which engine ran each step, and which drew each plot?"
 
-A data analysis recipe names its engines: `data_engine` and `plot_engine` at its top are the defaults, and a tier or a plot may name its own. A standard export does not contain the data analysis recipe, so `effective_run.yaml` is the only place where the engine of the export is written. The entry `engines` holds:
+A data analysis recipe names its engines: `data_engine` and `plot_engine` at its top are the defaults, and a tier or a plot may name its own. `effective_run.yaml` is the place where the engine of the export is written, beside the recipe copy of the session part. The entry `engines` holds:
 
 - `recipe_default`: the two engines the data analysis recipe writes at its top;
 - `tables`: for every table or join the exported plots read, the engine of each tier that ran (tier 2 is "none (T2 equals T1)" when it has no steps);
@@ -140,41 +139,31 @@ Checking field by field, rather than one collapsed summary, tells you exactly *w
 
 ---
 
-## Two things your export can be
+## What the session part is for
 
-Every export always contains the plots, the Tier 1/Tier 2 data tables, the audit trail and `effective_run.yaml`. That alone is enough for a reader to **verify** your results: check the hashes, read the Methods section, see what was filtered and why.
+Every export always contains the plots, the Tier 1/Tier 2 data tables, the audit trail, `effective_run.yaml` and the session part. The first group is enough for a reader to **verify** your results: check the hashes, read the Methods section, see what was filtered and why. The session part is for the reader who wants to **work on** your analysis again, a collaborator continuing the work or a reviewer who wants to reproduce a number: they import the zip as a session and the app rebuilds the same tables and plots from the same data and the same audit steps (the T3 and audited files it makes equal the ones in the zip).
 
-Ticking **"Also include a reproducibility/reimport bundle"** in the Export panel adds, on top of all of that:
+`effective_run.yaml` also holds, under `fingerprints`, the checksum of `audit_steps.yaml`, of every output file and of every file of the session part, and, under `session_part`, the folder of the session and whether it was saved or built when you exported. If you never saved your session, the export builds the session part for you at export time (the README says "built at export") and removes the scratch copy afterwards.
 
-- `data_analysis_recipes_reproducibility/<id>.yaml` — a copy of your data analysis recipe with every audited T3 step (filters, exclusions, column drops) rewritten as real wrangling actions, so it can be loaded and re-run, not just read.
-- `data_reproducibility/` — the actual raw data files that fed the analysis.
-
-This add-on is for the reader who wants to **re-run** your analysis, not just check it — a collaborator continuing the work, or a reviewer who wants to reproduce a number themselves. It is never a replacement for the always-included content; checking the box only adds to the bundle, it changes nothing in what was already there (and `effective_run.yaml` is identical either way, which is how you can prove the two are the same analysis — see the field-by-field comparison above).
-
-Every audited step is written into the recipe as a real recipe action, at the place where you wrote it: the tier 1 or tier 2 of a table, or the own steps of a plot (the join is not copied per plot any more). If a step cannot be written as an action, the reproducibility part stops with an error file (`ERROR.txt`) and the README says so; no step is left out in silence. Older bundles may name plots in `effective_run.yaml`'s `t3_translation_skipped` field; the import still reads it.
+If the audit steps you see on the screen differ from the newest save of your session, the export is refused with a note (`EXPORT_NOT_CREATED.txt`): save, or reload, and export again. A session whose copy of the template cannot be used is refused too.
 
 ---
 
-## Importing someone else's reproducibility bundle
+## Importing an export
 
-The same Export panel has an **Import** control for the other direction: receiving a reproducibility/reimport bundle (from a colleague, a reviewer, or your own past export) and checking whether it still reproduces.
+The Export panel and the Session Management panel each have an **Import** control, and **both accept either zip**: an export bundle or a session zip. One check reads both. It looks only at the session part, never at your plots or report, and it is all or nothing: if any check fails, nothing is written and you get one plain line.
 
-Upload the `.zip` there. It creates its own session, listed in Session Management, and writes nothing into the folder of your recipe templates — it never changes anything you currently have open. A bundle that this app already holds as a session (the same recipe copy and the same data files) is not imported twice: the app says "This bundle is already a session here" and points to the Session Management panel. The import reports, per field:
+An import is refused when the zip is not a readable zip within the size limits, holds no session or one made by an older version of the app (an old bundle with `data_analysis_recipes_reproducibility/` is not read), was made with other versions of the app, Polars or plotnine, when a save of the audit steps does not match its checksum (or has none), when the copy of the template does not pass the recipe checks, or when any file differs from the fingerprint recorded in the export (`effective_run.yaml`). A carried audit log whose chain is broken is refused too. Files of an export are not to be edited by hand.
 
-- **data** — always checkable: the data files inside the bundle are re-hashed and compared against the hash the bundle itself recorded.
-- **engine** — this machine's installed software versions and commit, compared against what the bundle recorded.
-- **recipe** — checked only if the template with the same name is in this app: it is flattened the way the session's copy was (comments, the layout of its included files and its id do not count) and compared with the copy the figures ran on; otherwise reported as "not checked" rather than a false mismatch.
-- **t3_steps** — reported for reference; not independently re-derivable from a single bundle (compare it against another `effective_run.yaml` of the same session instead).
-
-A mismatch is never a reason the import is refused — every leg's status is shown, and you decide what it means. After importing, the app says "Imported as a session of '<template>': see Session Management". Open it there with **Restore**, or choose the template and press "Continue this session"; no reload is needed. If this app has no template of that name, the session is still in Session Management and runs on its own copy of the recipe.
+A session with the same recipe, the same data **and** the same audit steps as one you already hold is refused, and the app names the stored session. The same session id with other content asks you: replace the stored session, keep both, or cancel. An imported session never opens by itself: the app says "Imported as a session of '<template>'. Find it in Session Management and press Restore." It writes nothing into the folder of your recipe templates. The audit log of the session comes with it and goes on with one record, "imported", that names where it came from.
 
 ---
 
 ## Before you include your raw data
 
-The reproducibility add-on copies your **actual raw data files** into the bundle — not hashes of them, the files themselves. Anyone who receives that bundle receives the data.
+Every export copies your **actual raw data files** into the bundle, in the session part — not hashes of them, the files themselves. Anyone who receives that bundle receives the data.
 
-If your data could identify a person, a farm, a patient, or anything else that should not travel with a shared file: **anonymise it before you ever load it into SPARMVET_VIZ**, not at export time. The app has no anonymisation step of its own — by the time a file reaches the app, whatever it contains is what ends up in a reproducibility bundle if you tick the checkbox.
+If your data could identify a person, a farm, a patient, or anything else that should not travel with a shared file: **anonymise it before you ever load it into SPARMVET_VIZ**, not at export time. The app has no anonymisation step of its own — by the time a file reaches the app, whatever it contains is what ends up in the export.
 
 A simple approach that keeps your own ability to trace results back to real identities: before loading data, replace identifying values (sample names, farm IDs, patient codes) with arbitrary codes, and keep the mapping from code back to real identity in a separate file, **stored outside the SPARMVET_VIZ project folders entirely** — not in `raw_data`, not anywhere that could be swept into a session export or a bundle. That mapping file is yours alone; nothing in the app reads it, writes it, or needs to know it exists.
 
@@ -194,7 +183,7 @@ The fingerprints together answer:
 | Did the data cleaning logic change? | Tier 1 key and Tier 2 key |
 | Did the software itself change between two runs? | `engine_fingerprint` / `git_commit` |
 
-When you publish a figure, these values together are your audit trail. Anyone with the reproducibility add-on bundle (recipe + data) can regenerate the exact same result — and anyone with just the standard export can verify it using the fingerprints in `effective_run.yaml`.
+When you publish a figure, these values together are your audit trail. Anyone who imports your export (the session part holds the recipe copy and the data) can regenerate the same result — and anyone who only reads it can verify it using the fingerprints in `effective_run.yaml`. The fingerprints show a change made by hand; they cannot stop someone who recomputes them.
 
 ---
 

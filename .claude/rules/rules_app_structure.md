@@ -49,7 +49,8 @@ app/
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
 │   ├── exporter.py             # SubmissionExporter — gallery submission (imported only by tests today, F-20).
 │   ├── session_manager.py      # SessionManager — session ghost files, legacy format refusal.
-│   ├── bundle_importer.py      # import_bundle() — reproducibility bundle import + 4-leg hash verification (ADR-097, #48).
+│   ├── session_import.py       # import_zip() — the ONE reader of every import, an export bundle or a session zip: all checks first, then all or nothing; the audit log carried and continued (ADR-108, ES-3, ES-4; it replaced bundle_importer.py).
+│   ├── session_part.py         # the ONE writer of the session part of a zip (export bundle `session/<id>/` and session zip), the steps check of the export (C4), the temporary session built at export (ADR-108, ES-2).
 │   ├── sidebar_registry.py     # PANEL_REGISTRY — panel type → gate flag → label (ADR-073).
 │   ├── sidebar_validator.py    # SidebarValidator — startup check of the slot registry.
 │   ├── app_features_validator.py # AppFeaturesValidator — startup check of the flags.
@@ -102,8 +103,7 @@ app/
 │   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
 │
 └── assets/                # Static/utility scripts (no Shiny).
-    ├── normalize_data_analysis_recipe_fields.py
-    └── report_template.qmd    # Quarto template for the export bundle's report.qmd.
+    └── normalize_data_analysis_recipe_fields.py   # (the export's report.qmd is written by `app/handlers/export_handlers.py`; the template file was removed in ES-6)
 ```
 
 ---
@@ -188,7 +188,8 @@ def define_server(input, output, session, *,
 | What Try, the marks, the reason and Add to audit pipeline do (a condition or a column drop), the fold-out | `app/handlers/trial_handlers.py` (rules: `app/modules/audit_try.py`, `audit_add.py`; engine: `audit_trial.py`) |
 | Data preview column selector | `app/handlers/home_theater.py` |
 | Export results bundle (zip / plots / data / Quarto) | `app/handlers/export_handlers.py` |
-| Import a reproducibility bundle + per-leg hash verification (ADR-097, #48) | `app/modules/bundle_importer.py` (pure logic) / `app/handlers/export_handlers.py` (Import control in the Export panel) |
+| Import an export bundle or a session zip (one reader, all checks before anything is written, ADR-108) | `app/modules/session_import.py` (pure logic) / `app/handlers/session_handlers.py` (both Import controls hand it the file) |
+| The session part of an export bundle and of a session zip (one writer), the steps check of an export | `app/modules/session_part.py` (the writer itself: `SessionManager.write_session_part`) |
 | Session save / restore / import / delete | `app/handlers/session_handlers.py` |
 | Data Import panel (upload, assign, replace metadata) | `app/handlers/data_import_handlers.py` |
 | The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |

@@ -8,8 +8,8 @@ You can send your figures to a colleague, a reviewer or a journal. They (or you,
 
 - **Every random layer has one seed, and it is the same everywhere.** A number you write on the layer in your data analysis recipe holds in the app, in the comparison panes, in the gallery and Blueprint, in the export bundle and when someone re-runs the exported recipe. If you write no number the seed is **0**. The app draws nothing per session: open the same recipe tomorrow and the scatter looks the same.
 - **A number fixed by an audit step is the same everywhere too.** If you fix an arrangement with "Reshuffle", the plot, the export bundle, the record and the re-run all use that number, and the export lists it as a step of the audit trail.
-- **Write the number you want in the recipe**, for example `random_state: 0`. The export writes every seed it used into the recipe of the reproducibility bundle, so nothing is left to a default there.
-- Your standard export always contains `effective_run.yaml` with the seed of every random layer. It does **not** contain a copy of your data analysis recipe; see [Understanding Your Export](understanding_your_export.qmd) for what the standard export holds versus the opt-in reproducibility/reimport bundle (which does include the recipe, with the seeds written in).
+- **Write the number you want in the recipe**, for example `random_state: 0`. The export records every seed it used in `effective_run.yaml` (`seeds_per_plot`, `seeds_per_layer`), so nothing is left to a default there.
+- Your standard export always contains `effective_run.yaml` with the seed of every random layer. Its session part holds the copy of your recipe as the session works on it, and the Reshuffle numbers you pinned are in the saves of the session; see [Understanding Your Export](understanding_your_export.qmd).
 
 ## Random scatter ("jitter") and other random layers
 
@@ -60,7 +60,7 @@ Every export writes `effective_run.yaml` with a `seeds_per_plot` entry for every
 | `random_state: 123` in the recipe | `123` (`recipe`) | **Yes**, always: the recipe fixes it. |
 | nothing about the seed | `0` (`default`) | **Yes**, with the same SPARMVET version; write the number to make the recipe say it. |
 
-The opt-in reproducibility/reimport bundle (see [Understanding Your Export](understanding_your_export.qmd)) carries the number each plot was exported with, written on its random layers in the recipe copy. A number you wrote yourself stays; a layer that said nothing now has the number that was recorded (0). The numbers the export added are listed in `seeds_added_to_recipe` (with what your recipe wrote there), in the bundle's `README.txt` and in `report.qmd`, because the recipe file itself does not show which numbers were added.
+The export records the number each plot was drawn with in `effective_run.yaml` (`seeds_per_plot`, with `seed_source_per_plot` saying where it comes from), and no longer writes a number into any recipe: a number you wrote yourself stays in your recipe, a layer that said nothing was drawn with the default (0) and the record says `default`. A number you pinned with Reshuffle is in the saves of the session part (see [Understanding Your Export](understanding_your_export.qmd)).
 
 ## The order of rows
 

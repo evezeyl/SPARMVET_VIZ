@@ -1,10 +1,10 @@
-"""EXPORT-FLAKE-1: the Export panel is drawn again on every plot tab change, and the box "Also include a reproducibility/reimport
-bundle" (`#export_include_reproducibility`, with every other field of the panel) goes back to its default.
+"""EXPORT-FLAKE-1: the Export panel is drawn again on every plot tab change, and a box of the panel (then "Also include a reproducibility/reimport
+bundle", `#export_include_reproducibility`, removed by D-1315; every other field is the same case) goes back to its default.
 
 Found by running the app (browser probes, 2026-11-16, diagnosis only): `system_tools_ui` in `app/handlers/export_handlers.py` reads
 `active_home_subtab` and `active_cfg()`, so Shiny draws the whole panel again each time the plot tab changes, and the checkbox is
 drawn with `value=False`. A user who ticks the box and then changes the plot tab finds it unticked; if they do not look, the download
-holds `effective_run.yaml` (which says "not attempted") and no `data_analysis_recipes_reproducibility/` folder.
+holds `effective_run.yaml` (which says "not attempted") and no data files of the session part.
 
 This was a defect a user could meet. The wire log of the failing run of
 `test_export_download.py::test_the_export_records_the_seed_...` shows the same redraw (the page sent the box's default again four

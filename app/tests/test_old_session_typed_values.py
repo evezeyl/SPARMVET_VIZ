@@ -75,7 +75,7 @@ def test_the_export_writes_the_values_typed_not_as_the_text_of_the_session():
 
 
 def test_the_exported_recipe_is_written_with_typed_values():
-    """The reproducibility recipe holds the steps written at the tier 3 of the plot (`bake_place_steps`), with the values typed from their dtype."""
+    """The audit copy of the recipe holds the steps written at the tier 3 of the plot, with the values typed from their dtype (the export writes no such recipe file, D-1311)."""
     table = {"source": {"type": "local_tsv", "path": "t.tsv"}, "input_fields": {"sample_id": {"type": "String"}}, "tier1": {"steps": []}}   # the graph needs the table the join reads
     raw = {"data_schemas": {"t": table}, "analysis_groups": {"g": {"plots": {"p": {"ui_label": "P", "target_dataset": "j"}}}},
            "joins": {"j": {"ingredients": [{"dataset_id": "t"}], "tier1": {"steps": []}, "tier2": {"steps": []}}}}
