@@ -27,7 +27,6 @@ import io
 import json
 import re
 import shutil
-import tempfile
 import uuid
 import zipfile
 from dataclasses import dataclass
@@ -39,6 +38,7 @@ import yaml
 from app.modules import session_data
 from app.modules import session_register as sr
 from app.modules.app_root import app_folder
+from app.modules.temp_folder import temporary_folder
 from app.modules.session_part import SESSION_PART_DIR
 from app.modules.recipe_copy import FlatCopy, copy_check_refusal, copy_file_name
 from app.modules.session_manager import (
@@ -358,7 +358,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                 raise SessionImportRefused(f"{_REFUSED}: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
             if copy["what"] == "recipe":
                 copy_text = zf.read(member).decode("utf-8", "replace")
-                with tempfile.TemporaryDirectory() as scratch:
+                with temporary_folder() as scratch:
                     judged = Path(scratch) / copy_file_name(str(zipped.get("data_analysis_recipe_id") or session_id))
                     judged.write_bytes(zf.read(member))
                     # row 10 (D-1290), then D-1313 (the recipe check with the profile `audit`), then row 11 (HOME's gate)

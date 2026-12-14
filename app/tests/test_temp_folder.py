@@ -87,3 +87,12 @@ def test_the_export_handler_uses_no_plain_temporary_directory():
     source = (Path(__file__).resolve().parents[1] / "handlers" / "export_handlers.py").read_text(encoding="utf-8")
     assert "TemporaryDirectory(" not in source
     assert source.count("with temporary_folder() as") == 3
+
+
+def test_the_session_import_and_the_session_part_use_no_plain_temporary_directory():
+    """The import reader's scratch folder (the recipe copy judged before anything is written) goes through `temporary_folder` too (ES-3 review)."""
+    modules = Path(__file__).resolve().parents[1] / "modules"
+    for name in ("session_import.py", "session_part.py"):
+        source = (modules / name).read_text(encoding="utf-8")
+        assert "TemporaryDirectory(" not in source and "mkdtemp(" not in source, name
+    assert "with temporary_folder() as" in (modules / "session_import.py").read_text(encoding="utf-8")
