@@ -3,8 +3,7 @@
 ├── app
 │   ├── assets
 │   │   ├── __init__.py
-│   │   ├── normalize_data_analysis_recipe_fields.py
-│   │   └── report_template.qmd
+│   │   └── normalize_data_analysis_recipe_fields.py
 │   ├── handlers
 │   │   ├── audit_stack.py
 │   │   ├── blueprint_handlers.py
