@@ -28,13 +28,13 @@ def test_the_several_sessions_notice_has_its_own_words_and_a_restore_replaces_it
         # notice from the first load on
         page.add_init_script("document.addEventListener('DOMContentLoaded', " + _RECORD_NOTICES + ");")
         page.goto(shiny_app.url)
-        page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('audit steps differ'))", timeout=60_000)
-        text = next(t for t in page.evaluate("() => window.__seenNotices") if "audit steps differ" in t)
+        page.wait_for_function("() => (window.__seenNotices || []).some(t => t.includes('Several sessions'))", timeout=60_000)
+        text = next(t for t in page.evaluate("() => window.__seenNotices") if "Several sessions" in t)
         assert "Continue the one you want" in text
         assert "can be written" not in text, text
         # (2) the notice is the result line of the session panel: it carries that panel's fixed id, so the next result of the panel (the Restore below) replaces it on the screen
         from app.shared.notices import result_id
-        ids = page.evaluate("() => [...document.querySelectorAll('.shiny-notification')].filter(e => e.textContent.includes('audit steps differ')).map(e => e.id)")
+        ids = page.evaluate("() => [...document.querySelectorAll('.shiny-notification')].filter(e => e.textContent.includes('Several sessions')).map(e => e.id)")
         assert ids == ["shiny-notification-" + result_id("session")], ids
         _wait_shiny(page, 60_000)
         page.locator("#nav_accordion").get_by_text("Session Management").first.click()
@@ -43,7 +43,7 @@ def test_the_several_sessions_notice_has_its_own_words_and_a_restore_replaces_it
             page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_restore_{b}")).first.locator(".accordion-button").click()
         page.locator(f"#session_restore_{b}").click()
         page.wait_for_function("() => [...document.querySelectorAll('.shiny-notification-content-text')].some(e => e.textContent.includes('restored'))", timeout=60_000)
-        left = [t for t in page.evaluate(_TEXTS) if "audit steps differ" in t]
+        left = [t for t in page.evaluate(_TEXTS) if "Several sessions" in t]
         assert left == [], f"the red notice stayed after the Restore: {left}"
     finally:
         for k in (a, b):

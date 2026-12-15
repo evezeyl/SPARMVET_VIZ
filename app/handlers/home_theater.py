@@ -2203,7 +2203,7 @@ def define_server(input, output, session, *,
                     # S4: where the files came from, recorded in the register: opened at the recipe's place, delivered by a pipeline or carried by a bundle, unless this view reads
                     # a copy the app kept of an upload (S5: the per-session mapping of THIS recipe, used for a file only while the file read still has that hash; the record of
                     # an upload therefore never labels a table of another recipe, finding F4 of the S4 review).
-                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256) is None:
+                    if _run is not None and _run.session_id and session_manager.find_session(data_analysis_recipe_id, new_data_files, _run.content_sha256, prefer=cur.get("session_id") or None) is None:
                         # W2, D-1006: the data now read has no session yet, and the view still runs the copy of the session of the data it read before (a file changed on disk):
                         # the new session starts from the template as it is now, never from another session's copy
                         orchestrator.set_recipe_run(data_analysis_recipe_id, None)
@@ -2246,7 +2246,7 @@ def define_server(input, output, session, *,
                         new_session_id = cur.get("session_id") or ""
                     from app.modules.session_manager import DuplicateSessions as _DuplicateSessions
                     if isinstance(exc, _DuplicateSessions):
-                        # D-1325: several sessions on this data. Not a disk error: the line of the exception says what to do, with no suffix about the folder. It is the result line of the
+                        # D-1325, D-1339: several sessions on this data (identical or not). Not a disk error: the line of the exception says what to do, with no suffix about the folder. It is the result line of the
                         # session panel (one fixed id), so the Restore of one of the sessions replaces it (rules: "Result lines of the panels")
                         _tell_provenance_failure("record", "⚠️ " + str(exc), _notify_session)
                     else:

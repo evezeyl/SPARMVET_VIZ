@@ -42,7 +42,7 @@ from app.modules.session_manager import (
     session_metadata_words,
     session_recipe_refusal,
     normalise_audit_steps,
-    duplicate_session_ids,
+    identical_sessions,
     session_id_collisions,
     session_input_id_parts,
     split_key_drops,
@@ -270,7 +270,8 @@ def define_session_server(input, output, session, *,
         id_parts = session_input_id_parts([s["session_id"] for s in sessions])
         collisions = session_id_collisions([s["session_id"] for s in sessions])
         clashing = {k for g in collisions for k in g}
-        duplicated = duplicate_session_ids(sessions)      # W2: the same template on the same data in more than one session: the app runs none of them
+        identical = identical_sessions(sessions)      # D-1339: identical sessions stay, both listed; the card says so, the user picks which to continue
+        names_of = {s["session_id"]: (s.get("label") or s["session_id"]) for s in sessions}
         notice_box = ui.div()
         if collisions:
             # PROVISIONAL wording. Nothing silent (D-0050): the user is told why two cards look alike.
@@ -307,9 +308,9 @@ def define_session_server(input, output, session, *,
                             ui.tags.small(f"Folder: {sk}", class_="text-danger d-block", style="font-size:0.7em;")
                             if sk in clashing else ui.div(),
                             # PROVISIONAL words: the id is what tells two sessions of one label and one day apart; the message of HOME and of the export names the same id
-                            ui.tags.small(f"Session id: {sk}. Another session holds this template on the same data, so none of them runs: delete the ones you do not need.",
-                                          class_="text-danger d-block", style="font-size:0.7em;")
-                            if sk in duplicated else ui.div(),
+                            ui.tags.small(f"Session id: {sk}. Same as {', '.join(f'session {names_of[o]} (id {o})' for o in identical[sk])}: same recipe, data and audit steps. You can continue either one.",
+                                          class_="text-muted d-block", style="font-size:0.7em;")
+                            if sk in identical else ui.div(),
                             ui.tags.small(
                                 f"Data: {', '.join(s.get('data_names') or []) or batch_short} · {_size_text(s.get('data_size', 0))}",
                                 class_="text-muted d-block",
