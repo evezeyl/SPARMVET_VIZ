@@ -20,6 +20,9 @@ from playwright.sync_api import Page, expect
 REPO = Path(__file__).resolve().parents[2]
 LOCAL = "testing/deployments/local.yaml"
 PIPELINE = "testing/deployments/pipeline_test.yaml"
+# The opening of the default recipe blocks the server (a stated limit, D-1303, task OPENING-BLOCKS-THE-SERVER): the banner took 34-44 s under
+# load 9-13, the same on c5de238a and on dev (measured 2026-12-15). A 40 s wait failed by chance, so both waits for the opening use this budget.
+OPENING_WAIT_MS = 120_000
 CASES = [
     ("developer", LOCAL),
     ("qa", LOCAL),
@@ -98,7 +101,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
                     time.sleep(1)
             page.goto(url)
             # the data analysis recipe title banner or a plot group tab proves that Home was built
-            expect(page.locator(".view-title-banner, .nav-link").first).to_be_visible(timeout=40_000)
+            expect(page.locator(".view-title-banner, .nav-link").first).to_be_visible(timeout=OPENING_WAIT_MS)
             # F-26 / PROCESSING-ISSUES-RENAME-1: the regression this guards against is a real one —
             # processing_issues_ui (then pipeline_issues_ui) was defined but never mounted in any
             # app features, for every app features, since the original commit. Left sidebar, not
@@ -115,7 +118,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             flags = _flags(app_features)
             interactive, audit = bool(flags.get("interactivity_enabled")), bool(flags.get("t3_sandbox_enabled"))
             # the default recipe of the demo opens (30 tables, 20 plots drawn once, D-0326) before the strip is drawn: a long wait, as in test_shiny_smoke
-            expect(page.locator("#data_view")).to_have_count(1 if interactive else 0, timeout=120_000)
+            expect(page.locator("#data_view")).to_have_count(1 if interactive else 0, timeout=OPENING_WAIT_MS)
             assert page.locator("#home_mode").count() == (1 if interactive and audit else 0), "the mode switch follows the audit flag"
             assert page.locator("#audit_compare").count() == 0, "Compare is not shown in Exploration"
             print(f"HEADER {app_features}: data choice={interactive} mode switch={interactive and audit}")
