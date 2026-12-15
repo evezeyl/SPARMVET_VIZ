@@ -2,8 +2,10 @@
 
 ## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
 
-- **2026-12-15 (UML):** UML export boxes corrected (9534efaa, 05b14aac), model check clean. Open now: questions 196, 225, 226, 227, 228 (FOR_EVE/QUESTIONS.md); FLAKY-TWO-PLACES-UNDER-LOAD waits for a reoccurrence; IMPORT-SWITCH-SESSION-COUPLING waits for Eve; REMEASURE-SAMPLES-COUNT waits for 225. Nothing running.
-- **2026-12-15:** FLAKY-AUDIT-TRY-AND-RETURN-STATE merged 68dd57aa; FLAKY-TRIAL-ENDS-NOTICE and BROWSER-MAP-INCOMPLETE-COVERAGE running (builder, worktrees .claude/worktrees/flaky-notice and map-coverage).
+- **2026-12-15 merges on dev (today):** REMEASURE-SAMPLES-COUNT 89f650c1 (D-1338); NAME-BUDGET-EXPORT-MEMBERS fa8c4f12 (D-1343; plot id at most 237 bytes); SESSION-IDENTICAL-KEEP-BOTH aaf212fb (D-1339); IMPORT-ONE-KIND-PER-BUTTON 8d3d3217 (D-1340, D-1342; panels "Reproducibility bundle" and "Session"; refusal wording PROVISIONAL); HEADLESS-FIX ea18c844; PLOT-ID-HYPHEN 04f31571 (D-1344); PIPELINE-START-WAIT abdf6663. FLAKY-TWO-PLACES-UNDER-LOAD not reproduced (3 of 3 runs, quiet and under load).
+- **Running now:** full browser run and headless run on dev 8d3d3217, in .claude/worktrees/nightly.
+- **Waiting for Eve:** question 196 (the names, five points); question 229 (Windows release, long paths in the zip; RELEASE-WINDOWS-LONG-PATHS); IMPORT-SWITCH-SESSION-COUPLING; the optional samples count in the Data Import notice.
+- **New task:** UML-IMPORT-PANEL-NAMES [sonnet/low] (needs StarUML with the project open).
 
 - **2026-12-15 (latest):** 325bdad5 notice flake fixed (FLAKY-TRIAL-ENDS-NOTICE), 56c9825a one-notice count (TRIAL-ONE-NOTICE-COUNT); NIGHTLY-MAP-LIBS-PATH closed (no change needed). Open: FLAKY-TWO-PLACES-UNDER-LOAD (waits for a reoccurrence), UML-AUDIT-RECIPE-RUNS-ALONE (needs StarUML), questions 196, 225 to 228.
 - **2026-12-15 (later):** BROWSER-MAP-INCOMPLETE-COVERAGE merged 00d4e323; FLAKY-TRIAL-ENDS-NOTICE fixed in test (68ba707b, branch task/flaky-notice) and in review; new open tasks NIGHTLY-MAP-LIBS-PATH and FLAKY-TWO-PLACES-UNDER-LOAD (tasks.md).
