@@ -13274,7 +13274,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292).",
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13315,7 +13315,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13735,7 +13735,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292)."
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
 							"_type": "WFText",
@@ -13744,7 +13744,7 @@
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete"
+							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFText",
@@ -13839,7 +13839,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "EXP-MODES Export bundle contents by mode",
+							"name": "EXP-MODES Export bundle (one bundle, D-1315)",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13890,42 +13890,6 @@
 									}
 								},
 								{
-									"_type": "FCDecisionView",
-									"_id": "AAAAAAGhwIRb5RiWvVE=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhwIRb5hiXNCg=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRb5RiWvVE="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 427,
-											"top": 1342,
-											"width": 95,
-											"height": 52,
-											"text": "Modes ticked? (D-0298, planned)",
-											"wordWrap": true
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 379.5,
-									"top": 1316,
-									"width": 190,
-									"height": 104,
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRb5hiXNCg="
-									}
-								},
-								{
 									"_type": "FCProcessView",
 									"_id": "AAAAAAGhwIRb+Rie+Ro=",
 									"_parent": {
@@ -13946,8 +13910,8 @@
 											"left": 236,
 											"top": 1051.5,
 											"width": 120,
-											"height": 13,
-											"text": "Mode 1: Publication",
+											"height": 39,
+											"text": "Export bundle: results + session (D-1315)",
 											"wordWrap": true
 										}
 									],
@@ -13956,81 +13920,9 @@
 									"left": 226,
 									"top": 1041.5,
 									"width": 140,
-									"height": 48,
+									"height": 59,
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRb+RifLL8="
-									}
-								},
-								{
-									"_type": "FCProcessView",
-									"_id": "AAAAAAGhwIRcDBimwXc=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhwIRcDBinYBg=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRcDBimwXc="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 738,
-											"top": 1206,
-											"width": 120,
-											"height": 26,
-											"text": "Both (recommended)",
-											"wordWrap": true
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 728,
-									"top": 1196,
-									"width": 140,
-									"height": 48,
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRcDBinYBg="
-									}
-								},
-								{
-									"_type": "FCProcessView",
-									"_id": "AAAAAAGhwIRcIhiu73g=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhwIRcIhivjiI=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRcIhiu73g="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 686.5,
-											"top": 1047.5,
-											"width": 130,
-											"height": 26,
-											"text": "Mode 2: Reproducibility",
-											"wordWrap": true
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 676.5,
-									"top": 1037.5,
-									"width": 150,
-									"height": 56,
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRcIhivjiI="
 									}
 								},
 								{
@@ -14178,78 +14070,6 @@
 									}
 								},
 								{
-									"_type": "FCDocumentView",
-									"_id": "AAAAAAGhwIRc4xjW6zE=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRc4xjUxF4="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhwIRc4xjXLzs=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRc4xjW6zE="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 705,
-											"top": 811,
-											"width": 219.6796875,
-											"height": 34,
-											"text": "data_analysis_recipes_reproducibility/",
-											"wordWrap": true
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 695,
-									"top": 801,
-									"width": 239.6796875,
-									"height": 64,
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRc4xjXLzs="
-									}
-								},
-								{
-									"_type": "FCDataView",
-									"_id": "AAAAAAGhwIRdBRjesjc=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRdBRjc8Xs="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhwIRdBRjf1Fg=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRdBRjesjc="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 973,
-											"top": 811,
-											"width": 94,
-											"height": 26,
-											"text": "data_reproducibility/ (data files)",
-											"wordWrap": true
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 935,
-									"top": 801,
-									"width": 170,
-									"height": 64,
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRdBRjf1Fg="
-									}
-								},
-								{
 									"_type": "FCProcessView",
 									"_id": "AAAAAAGhwIRdJxjmLjQ=",
 									"_parent": {
@@ -14283,291 +14103,6 @@
 									"height": 56,
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRdJxjn4zw="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRdUxjuXZc=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRdUxjsjBk="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRdUxjvubc=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRdUxjuXZc="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRdUxjsjBk="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 459,
-											"top": 1420,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRdUxjuXZc="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRb5RiWvVE="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRbyxiOvgM="
-									},
-									"lineStyle": 3,
-									"points": "474:1433;474:1421",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRdUxjvubc="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRdhBj3HV0=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRdhBj18Og="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRdhBj4pbA=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRdhBj3HV0="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRdhBj18Og="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 230,
-											"top": 1213,
-											"width": 63.59716796875,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRdhBj3HV0="
-											},
-											"edgePosition": 1,
-											"text": "Publication"
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRb+Rie+Ro="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRb5RiWvVE="
-									},
-									"lineStyle": 3,
-									"points": "379:1339;276:1307;276:1220;276:1133;289:1091",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRdhBj4pbA="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRdvxkA5hI=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRdvxj+Sdw="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRdvxkBOIM=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRdvxkA5hI="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRdvxj+Sdw="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 363,
-											"top": 1214,
-											"width": 167.62890625,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": -60,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRdvxkA5hI="
-											},
-											"edgePosition": 1,
-											"text": "Reproducibility only (D-0298)"
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRcIhiu73g="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRb5RiWvVE="
-									},
-									"lineStyle": 3,
-									"points": "398:1315;387:1307;387:1220;387:1133;676:1079",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRdvxkBOIM="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRd+hkJsiM=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRd+hkH7JE="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRd+hkKl+o=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRd+hkJsiM="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRd+hkH7JE="
-											},
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 770,
-											"top": 1300,
-											"width": 26.74267578125,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRd+hkJsiM="
-											},
-											"edgePosition": 1,
-											"text": "Both"
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRcDBimwXc="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRb5RiWvVE="
-									},
-									"lineStyle": 3,
-									"points": "571:1350;798:1307;798:1245",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRd+hkKl+o="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIReKBkS1Pg=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIReJxkQj5Q="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIReKBkTE5Q=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIReKBkS1Pg="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIReJxkQj5Q="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 437,
-											"top": 1140,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIReKBkS1Pg="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRb+Rie+Ro="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRcDBimwXc="
-									},
-									"lineStyle": 3,
-									"points": "727:1203;444:1133;352:1091",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIReKBkTE5Q="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIReVRkbw7s=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIReVRkZk/A="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIReVRkcRdc=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIReVRkbw7s="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIReVRkZk/A="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 796,
-											"top": 1136,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIReVRkbw7s="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRcIhiu73g="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRcDBimwXc="
-									},
-									"lineStyle": 3,
-									"points": "801:1195;808:1133;776:1095",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIReVRkcRdc="
 									}
 								},
 								{
@@ -14612,56 +14147,9 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "250:1041;170:998;266:866",
+									"points": "243:1041;170:998;266:866",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRegxkl/Rw="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIReyRktEHg=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIReyRkr2qY="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIReyRkuhD0=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIReyRktEHg="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIReyRkr2qY="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 394,
-											"top": 1000,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIReyRktEHg="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRcPxi2TzY="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRcIhiu73g="
-									},
-									"lineStyle": 3,
-									"points": "676:1050;407:998;313:866",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIReyRkuhD0="
 									}
 								},
 								{
@@ -14706,7 +14194,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "257:1041;190:998;118:866",
+									"points": "252:1041;190:998;118:866",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRfBxk3y28="
 									}
@@ -14753,7 +14241,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "303:1041;316:998;433:854",
+									"points": "304:1041;316:998;433:854",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRfNRlAjGo="
 									}
@@ -14800,103 +14288,9 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "329:1041;387:998;557:866",
+									"points": "334:1041;387:998;557:866",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwIRfZBlJXyY="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRfkxlR9RI=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRfkxlPiFQ="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRfkxlScx8=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRfkxlR9RI="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRfkxlPiFQ="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 737,
-											"top": 986,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRfkxlR9RI="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRc4xjW6zE="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRcIhiu73g="
-									},
-									"lineStyle": 3,
-									"points": "751:1037;752:998;802:866",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRfkxlScx8="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwIRfwhlajN0=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwIRfwhlYUdA="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwIRfwhlbJao=",
-											"_parent": {
-												"$ref": "AAAAAAGhwIRfwhlajN0="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwIRfwhlYUdA="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 994,
-											"top": 990,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwIRfwhlajN0="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwIRdBRjesjc="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRcIhiu73g="
-									},
-									"lineStyle": 3,
-									"points": "828:1045;1009:998;1018:866",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwIRfwhlbJao="
 									}
 								},
 								{
@@ -14967,9 +14361,9 @@
 											"parentStyle": true,
 											"left": 830.5,
 											"top": 456.5,
-											"width": 120,
-											"height": 26,
-											"text": "Import & Verify (#48)",
+											"width": 151.00439453125,
+											"height": 39,
+											"text": "Import: session_import.import_zip (ES-3)",
 											"wordWrap": true
 										}
 									],
@@ -14977,8 +14371,8 @@
 									"parentStyle": false,
 									"left": 820.5,
 									"top": 446.5,
-									"width": 140,
-									"height": 48,
+									"width": 171.00439453125,
+									"height": 59,
 									"nameLabel": {
 										"$ref": "AAAAAAGhwLg4khqQX+Y="
 									}
@@ -15005,7 +14399,7 @@
 											"top": 116,
 											"width": 150,
 											"height": 27,
-											"text": "Writes a NEW recipe + session",
+											"text": "Writes the session; user presses Restore",
 											"wordWrap": true
 										}
 									],
@@ -15041,7 +14435,7 @@
 											"top": 112,
 											"width": 120,
 											"height": 26,
-											"text": "Verify legs: match/mismatch/not_checked",
+											"text": "Checks before any write (D-1324)",
 											"wordWrap": true
 										}
 									],
@@ -15053,100 +14447,6 @@
 									"height": 64,
 									"nameLabel": {
 										"$ref": "AAAAAAGhwLg4txqgP5s="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwLg4xxqnl+w=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwLg4xhql/+k="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwLg4xxqoaHE=",
-											"_parent": {
-												"$ref": "AAAAAAGhwLg4xxqnl+w="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwLg4xhql/+k="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 739,
-											"top": 653,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwLg4xxqnl+w="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwLg4khqPkUI="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRc4xjW6zE="
-									},
-									"lineStyle": 3,
-									"points": "802:800;752:668;872:496",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwLg4xxqoaHE="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhwLg43hqvbCM=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIL8VRe2olw="
-									},
-									"model": {
-										"$ref": "AAAAAAGhwLg43hqtQmI="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhwLg43hqwXus=",
-											"_parent": {
-												"$ref": "AAAAAAGhwLg43hqvbCM="
-											},
-											"model": {
-												"$ref": "AAAAAAGhwLg43hqtQmI="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 996,
-											"top": 669,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhwLg43hqvbCM="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhwLg4khqPkUI="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhwIRdBRjesjc="
-									},
-									"lineStyle": 3,
-									"points": "1018:800;1009:668;905:496",
-									"nameLabel": {
-										"$ref": "AAAAAAGhwLg43hqwXus="
 									}
 								},
 								{
@@ -15191,7 +14491,7 @@
 										"$ref": "AAAAAAGhwLg4khqPkUI="
 									},
 									"lineStyle": 3,
-									"points": "880:446;812:273;812:163",
+									"points": "892:446;812:273;812:163",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwLg47xq4o7I="
 									}
@@ -15238,7 +14538,7 @@
 										"$ref": "AAAAAAGhwLg4khqPkUI="
 									},
 									"lineStyle": 3,
-									"points": "900:446;968:273;1015:167",
+									"points": "915:446;968:273;1015:167",
 									"nameLabel": {
 										"$ref": "AAAAAAGhwLg5ABrA1zY="
 									}
@@ -15337,7 +14637,7 @@
 											"top": 927,
 											"width": 180.6796875,
 											"height": 27,
-											"text": "audit_recipe/<id>_audited.yaml",
+											"text": "session/<session id>/ (session, as it is)",
 											"wordWrap": true
 										}
 									],
@@ -15409,7 +14709,7 @@
 											"top": 867,
 											"width": 190,
 											"height": 27,
-											"text": "Planned: original recipe as baseline (D-0324)",
+											"text": "Original recipe copy, in the session part",
 											"wordWrap": true
 										}
 									],
@@ -15501,7 +14801,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "225:1061;-154:1042;-114:744",
+									"points": "225:1066;-154:1042;-114:744",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFmA9R1Tgwps="
 									}
@@ -15548,7 +14848,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "225:1061;-128:1042;-190:854",
+									"points": "225:1066;-128:1042;-190:854",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFmA9SlTmQOE="
 									}
@@ -15595,7 +14895,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "225:1063;-200:1050;-225:974",
+									"points": "225:1068;-200:1050;-225:974",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFmA9TFTsXyA="
 									}
@@ -15642,7 +14942,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "225:1065;-104:1065",
+									"points": "225:1070;-104:1066",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFmA9TlTyJ5g="
 									}
@@ -15891,7 +15191,7 @@
 										"$ref": "AAAAAAGhwIRb+Rie+Ro="
 									},
 									"lineStyle": 3,
-									"points": "278:1091;226:1162;-104:1181",
+									"points": "273:1102;226:1162;-104:1181",
 									"nameLabel": {
 										"$ref": "AAAAAAGiFpC3IGOEJBQ="
 									}
@@ -15991,6 +15291,101 @@
 									"nameLabel": {
 										"$ref": "AAAAAAGiFpC3ImOUSkM="
 									}
+								},
+								{
+									"_type": "FCFlowView",
+									"_id": "AAAAAAGid9mbif9ATTw=",
+									"_parent": {
+										"$ref": "AAAAAAGhwIL8VRe2olw="
+									},
+									"model": {
+										"$ref": "AAAAAAGid9mbif8+F04="
+									},
+									"subViews": [
+										{
+											"_type": "EdgeLabelView",
+											"_id": "AAAAAAGid9mbif9BCyQ=",
+											"_parent": {
+												"$ref": "AAAAAAGid9mbif9ATTw="
+											},
+											"model": {
+												"$ref": "AAAAAAGid9mbif8+F04="
+											},
+											"visible": false,
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 292,
+											"top": 1427,
+											"height": 13,
+											"alpha": 1.5707963267948966,
+											"distance": 15,
+											"hostEdge": {
+												"$ref": "AAAAAAGid9mbif9ATTw="
+											},
+											"edgePosition": 1
+										}
+									],
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"head": {
+										"$ref": "AAAAAAGhwIRb+Rie+Ro="
+									},
+									"tail": {
+										"$ref": "AAAAAAGhwIRbyxiOvgM="
+									},
+									"lineStyle": 2,
+									"points": "444:1434;307:1434;307:1101",
+									"nameLabel": {
+										"$ref": "AAAAAAGid9mbif9BCyQ="
+									}
+								},
+								{
+									"_type": "FCFlowView",
+									"_id": "AAAAAAGid9mbmP9GPzw=",
+									"_parent": {
+										"$ref": "AAAAAAGhwIL8VRe2olw="
+									},
+									"model": {
+										"$ref": "AAAAAAGid9mbmP9EyzU="
+									},
+									"subViews": [
+										{
+											"_type": "EdgeLabelView",
+											"_id": "AAAAAAGid9mbmP9HedQ=",
+											"_parent": {
+												"$ref": "AAAAAAGid9mbmP9GPzw="
+											},
+											"model": {
+												"$ref": "AAAAAAGid9mbmP9EyzU="
+											},
+											"font": "Arial;13;0",
+											"parentStyle": false,
+											"left": 756,
+											"top": 910,
+											"width": 123.55078125,
+											"height": 13,
+											"alpha": 1.5707963267948966,
+											"distance": 15,
+											"hostEdge": {
+												"$ref": "AAAAAAGid9mbmP9GPzw="
+											},
+											"edgePosition": 1,
+											"text": "import reads only this"
+										}
+									],
+									"font": "Arial;13;0",
+									"parentStyle": false,
+									"head": {
+										"$ref": "AAAAAAGhwLg4khqPkUI="
+									},
+									"tail": {
+										"$ref": "AAAAAAGiFmAZ7lSXei8="
+									},
+									"lineStyle": 2,
+									"points": "-134:917;832:917;832:506",
+									"nameLabel": {
+										"$ref": "AAAAAAGid9mbmP9HedQ="
+									}
 								}
 							]
 						},
@@ -16004,19 +15399,6 @@
 							"ownedElements": [
 								{
 									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRdUxjsjBk=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRbyxiMbI8="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRbyxiMbI8="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									}
-								},
-								{
-									"_type": "FCFlow",
 									"_id": "AAAAAAGiFpC3ImOROeU=",
 									"_parent": {
 										"$ref": "AAAAAAGhwIRbyxiMbI8="
@@ -16028,63 +15410,22 @@
 									"target": {
 										"$ref": "AAAAAAGiFpC3HmN77UY="
 									}
-								}
-							],
-							"documentation": "BUILT: the Export panel of HOME (export_handlers.py, download export_bundle_download). Original box text: \"User clicks Export Bundle\"."
-						},
-						{
-							"_type": "FCDecision",
-							"_id": "AAAAAAGhwIRb5RiUJ0w=",
-							"_parent": {
-								"$ref": "AAAAAAGhwIL8VRe1/BM="
-							},
-							"name": "Modes ticked? (D-0298, planned)",
-							"ownedElements": [
+								},
 								{
 									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRdhBj18Og=",
+									"_id": "AAAAAAGid9mbif8+F04=",
 									"_parent": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
+										"$ref": "AAAAAAGhwIRbyxiMbI8="
 									},
-									"name": "Publication",
 									"source": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
+										"$ref": "AAAAAAGhwIRbyxiMbI8="
 									},
 									"target": {
 										"$ref": "AAAAAAGhwIRb+Ric0kk="
 									}
-								},
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRdvxj+Sdw=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									},
-									"name": "Reproducibility only (D-0298)",
-									"documentation": "PLANNED (D-0298): Reproducibility without the Publication part is not built; as built the Reproducibility part is added to Mode 1 (the tick). Original label: \"Reproducibility\".",
-									"source": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									}
-								},
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRd+hkH7JE=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									},
-									"name": "Both",
-									"source": {
-										"$ref": "AAAAAAGhwIRb5RiUJ0w="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									}
 								}
 							],
-							"documentation": "PLANNED (D-0298, 2026-11-18): the mode is chosen with two ticks, Publication and Reproducibility, and ONE Export button; one or both on, at least one; both on = one zip with both parts. AS BUILT: there is no such control. The Publication content (plots, report, data, effective_run.yaml) is always written, and ONE tick, 'Also include a reproducibility/reimport bundle' (export_include_reproducibility, export_handlers.py), adds the reproducibility part. Task EXPORT-MODE-TWO-TICKS-1 is open. Original box text: \"Mode selected?\"."
+							"documentation": "BUILT: the Export panel of HOME (export_handlers.py, download export_bundle_download). Original box text: \"User clicks Export Bundle\"."
 						},
 						{
 							"_type": "FCProcess",
@@ -16092,7 +15433,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "Mode 1: Publication",
+							"name": "Export bundle: results + session (D-1315)",
 							"ownedElements": [
 								{
 									"_type": "FCFlow",
@@ -16212,94 +15553,7 @@
 									}
 								}
 							],
-							"documentation": "The paper-facing facet. BUILT: always written, with or without the tick (ADR-097 decision 1; export_handlers.py). Original box text: \"Mode 1: Publication / the paper-facing facet\"."
-						},
-						{
-							"_type": "FCProcess",
-							"_id": "AAAAAAGhwIRcDBikGjA=",
-							"_parent": {
-								"$ref": "AAAAAAGhwIL8VRe1/BM="
-							},
-							"name": "Both (recommended)",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIReJxkQj5Q=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRb+Ric0kk="
-									}
-								},
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIReVRkZk/A=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRcDBikGjA="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									}
-								}
-							],
-							"documentation": "One zip, the two facets together. BUILT as the tick 'Also include a reproducibility/reimport bundle' switched on. D-0298 (planned) makes it a choice of its own (both ticks on). Original box text: \"Both (recommended) / one zip - the two facets together\"."
-						},
-						{
-							"_type": "FCProcess",
-							"_id": "AAAAAAGhwIRcIhisW8U=",
-							"_parent": {
-								"$ref": "AAAAAAGhwIL8VRe1/BM="
-							},
-							"name": "Mode 2: Reproducibility",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIReyRkr2qY=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRcPhi0GnI="
-									}
-								},
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRfkxlPiFQ=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRc4xjUxF4="
-									}
-								},
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwIRfwhlYUdA=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRcIhisW8U="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwIRdBRjc8Xs="
-									}
-								}
-							],
-							"documentation": "The dig-in-and-rerun facet. BUILT as an add-on to Mode 1 (tick on): the frozen recipe and the data files are added, the Publication content stays (export_handlers.py). PLANNED (D-0298): Reproducibility alone, without the Publication part; the code comment at export_handlers.pysays this stricter split is an open question and it is not built. Original box text: \"Mode 2: Reproducibility / the dig-in-and-rerun facet\"."
+							"documentation": "BUILT (ES-2): one Export button, no tick boxes (D-1315 replaces D-0298). Every bundle holds the results (plots, tables, report, audit steps list, logs, README, run record) and the whole session part (session/<session id>/). It can be imported again. Old box texts: 'Mode 1: Publication'."
 						},
 						{
 							"_type": "FCDocument",
@@ -16324,7 +15578,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT: written in every export, the same content either way (export_handlers.py). Holds: E = engine_fingerprint with git_commit, container image reference and uv_lock_sha256; D = data_batch_hash; R = data_analysis_recipe_sha256; A = audit_steps_sha256; data_source_paths; software versions; engines; per-plot seeds (seeds_per_plot, seed_source_per_plot, seeds_per_layer, seeds_added_to_recipe); plot warnings; contact. PLANNED, not built as far as read: AR = audit recipe hash (D-0333 says the hash is also written in the run file), Rec = record hash, series key of every node (original and audit), one sha256 per data and recipe file, hashes of the exported files and the attrition table (all shown in DM-KEYS-HOME-AUDIT; D-0333 covers only the audit recipe hash; no ledger number found for the others: the owner to say). REMOVED: the 'skipped list' (t3_translation_skipped) is no longer written: audit steps are baked into the recipe and a step that cannot be written stops the reproducibility part with an ERROR.txt (ui_implementation_contract.md section 7.2 rule 8). Detail: DM-KEYS-HOME-AUDIT. Original box text: \"effective_run.yaml / E, D, R (+ file lists), AR, A, Rec, node keys (original and audit), file hashes + git_commit / + per-plot seeds + skipped list / ALWAYS written, identical content either way. Detail: DM-KEYS-HOME-AUDIT\"."
+							"documentation": "BUILT: written in every export, identical content. Holds: engine_fingerprint with git_commit, image reference and uv.lock hash; data_batch_hash; data_analysis_recipe_sha256; audit_steps_sha256 (audit steps plus Reshuffle pins, D-1330); a session block (recipe_sha256, main_data_hash); fingerprints of the output files and of the session part (D-1324); versions; engines; per-plot seeds. No hash of an audit recipe: no audit recipe file exists (D-1292). No skipped list, no ERROR.txt for a step (the steps are applied by the import, not written into a recipe). Detail: DM-KEYS-HOME-AUDIT."
 						},
 						{
 							"_type": "FCDocument",
@@ -16370,61 +15624,13 @@
 							"documentation": "BUILT: README.txt (export_handlers.py) says what the bundle holds, the keys, the mode on screen and where effective_run.yaml is. Original box text: \"README.txt / points to effective_run.yaml\"."
 						},
 						{
-							"_type": "FCDocument",
-							"_id": "AAAAAAGhwIRc4xjUxF4=",
-							"_parent": {
-								"$ref": "AAAAAAGhwIL8VRe1/BM="
-							},
-							"name": "data_analysis_recipes_reproducibility/",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwLg4xhql/+k=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRc4xjUxF4="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRc4xjUxF4="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwLg4kRqNiN0="
-									}
-								}
-							],
-							"documentation": "BUILT, only when the tick is on: the frozen recipe, with every audit step baked in as a real step at its own place (tier 1 or tier 2 of a table, tier 3 of a plot; audit_places.bake_place_steps) and the plot seeds written in (export_handlers.py). The old words 'T3 baked in' are replaced: steps are baked at their own place since 2026-11-24. Original box text: \"data_analysis_recipes_reproducibility/ / frozen recipe, T3 baked in as real steps\"."
-						},
-						{
-							"_type": "FCData",
-							"_id": "AAAAAAGhwIRdBRjc8Xs=",
-							"_parent": {
-								"$ref": "AAAAAAGhwIL8VRe1/BM="
-							},
-							"name": "data_reproducibility/ (data files)",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhwLg43hqtQmI=",
-									"_parent": {
-										"$ref": "AAAAAAGhwIRdBRjc8Xs="
-									},
-									"source": {
-										"$ref": "AAAAAAGhwIRdBRjc8Xs="
-									},
-									"target": {
-										"$ref": "AAAAAAGhwLg4kRqNiN0="
-									}
-								}
-							],
-							"documentation": "BUILT, only when the tick is on: the actual data files the recipe reads, copied (export_handlers.py); a file that cannot be copied gives <name>_ERROR.txt. Original box text: \"data_reproducibility/ / actual data files, copied\"."
-						},
-						{
 							"_type": "FCProcess",
 							"_id": "AAAAAAGhwIRdJxjkV9c=",
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "Compare two exports by hand",
-							"documentation": "A use of the bundles, by hand, not a function of the app: two separately exported bundles are compared field by field in effective_run.yaml; when recipe, data and audit steps match and only engine_fingerprint or git_commit differ, a software change explains the difference, not the analysis. The app itself compares a bundle with THIS machine (the import check, #48; bundle_importer.py), not two bundles. Original box text: \"two SEPARATE exports: diff effective_run.yaml field by field (#48 per-leg verify) / recipe/data/T3 match, engine_fingerprint or git_commit differ / = a software change explains the difference, not the analysis\"."
+							"documentation": "A use of the bundles, by hand, not a function of the app: two separately exported bundles are compared field by field in effective_run.yaml; when recipe, data and audit steps match and only engine_fingerprint or git_commit differ, a software change explains the difference, not the analysis. The app's import does not compare two bundles: it reads one as a session (session_import.import_zip) and checks it against its own recorded hashes (D-1324)."
 						},
 						{
 							"_type": "FCProcess",
@@ -16432,7 +15638,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "Import & Verify (#48)",
+							"name": "Import: session_import.import_zip (ES-3)",
 							"ownedElements": [
 								{
 									"_type": "FCFlow",
@@ -16461,7 +15667,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT (REPRO-IMPORT-1, #48): upload a reproducibility bundle (.zip) in the Export panel; the app checks what it can against this machine (bundle_importer.py import_bundle). Only a bundle exported with the tick on can be imported. Original box text: \"Import & Verify (#48) / upload a bundle, checks what it can against this machine\"."
+							"documentation": "BUILT (ES-3, ADR-108, D-1317): ONE reader for the export bundle (Export panel) and the session zip (Session Management); each import button accepts either zip. The import reads only the session part, as a session. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL, the setting name is not in the ledger); off also refuses on the server side. The old bundle_importer.py and its four legs are removed."
 						},
 						{
 							"_type": "FCDocument",
@@ -16469,8 +15675,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "Writes a NEW recipe + session",
-							"documentation": "BUILT (ADR-093): the import writes a new recipe file, the data files of the bundle in a folder of their own and a new session; it never writes into the live app state; the recipe can be chosen only after a reload (F5). Original box text: \"Writes a NEW recipe + session / never into live app state (ADR-093) / selectable only after reload (F5)\"."
+							"name": "Writes the session; user presses Restore",
+							"documentation": "BUILT (ES-3): all or nothing, the import writes the session into SPARMVET-VIZ_APP/sessions/ and nothing into the templates folder; it never opens the session: the user sees one line and presses Restore. A duplicate (same recipe, data and audit steps) is refused (D-1325). Old box text: 'Writes a NEW recipe + session'."
 						},
 						{
 							"_type": "FCData",
@@ -16478,8 +15684,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "Verify legs: match/mismatch/not_checked",
-							"documentation": "BUILT, four legs, each reported match, mismatch or not_checked, never blocking (bundle_importer.py): engine (this machine against the bundle), data (hash of the files of the bundle), recipe (checkable only when the original recipe is still here by id), t3_steps (always not_checked on import; kept for a field-by-field comparison of two bundles). PLANNED (DM-KEYS-HOME-AUDIT): the legs audit recipe, record, node keys part by part, files and attrition; no ledger number found for these (D-0333 covers the audit recipe hash only). Original box text: \"legs: engine, data, recipe, audit recipe, steps, record, and each part of every node key | match / mismatch / not_checked - never blocks. Detail: DM-KEYS-HOME-AUDIT\"."
+							"name": "Checks before any write (D-1324)",
+							"documentation": "BUILT (ES-3): every check runs before anything is written and the first refusal stops the import with one plain line: zip and sizes, one session folder, format and versions, every copy against its recorded sha256, every save's audit steps against their hash (D-1296), recipe copy is an original and passes HOME's gate, saves made on this copy and data, and for a bundle the run record against the session part. No match / mismatch / not_checked legs any more. Words PROVISIONAL."
 						},
 						{
 							"_type": "FCDocument",
@@ -16505,7 +15711,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "audit_recipe/<id>_audited.yaml",
+							"name": "session/<session id>/ (session, as it is)",
 							"ownedElements": [
 								{
 									"_type": "FCFlow",
@@ -16532,9 +15738,23 @@
 									"target": {
 										"$ref": "AAAAAAGiFmAZ8FSnufQ="
 									}
+								},
+								{
+									"_type": "FCFlow",
+									"_id": "AAAAAAGid9mbmP9EyzU=",
+									"_parent": {
+										"$ref": "AAAAAAGiFmAZ7lSV/Og="
+									},
+									"name": "import reads only this",
+									"source": {
+										"$ref": "AAAAAAGiFmAZ7lSV/Og="
+									},
+									"target": {
+										"$ref": "AAAAAAGhwLg4kRqNiN0="
+									}
 								}
 							],
-							"documentation": "BUILT, in an export made in Audit mode with committed audit steps, no tick: the recipe with every audit step written as a plain step at the end of the tier of its place, one file, a recipe the app opens and runs on its own (export_handlers.py; ui_implementation_contract.md section 7.2 rule 10; D-0622, D-0535). audit_recipe/ERROR.txt when it cannot be written. The form is PROVISIONAL."
+							"documentation": "BUILT (ES-2, D-1292, D-1315, D-1321): the session folder byte for byte (session.json, the copy of the ORIGINAL recipe, the data copies, every save of the audit steps) plus copies of the id log and the audit log; the same folder as on disk. Built at export in a temporary place when no session was saved. No audited recipe file is written (D-1311). Replaces the old audit_recipe/<id>_audited.yaml, which is no longer written (D-1292, D-1311; there is no independent run of an audit)."
 						},
 						{
 							"_type": "FCData",
@@ -16551,8 +15771,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
-							"name": "Planned: original recipe as baseline (D-0324)",
-							"documentation": "DECIDED, not built (D-0324): when audit steps exist, the original recipe may be added beside the audit recipe as the baseline, in a way that says plainly which file is which. The README sentence about which file is the audit recipe exists (audit_recipe_sentence); the baseline file itself is not built."
+							"name": "Original recipe copy, in the session part",
+							"documentation": "BUILT (ES-2; D-0324, D-1267 as replaced by D-1292): the original recipe is always in the bundle, once, as the session's copy, with no audit step in it. The README says so in the paragraph 'The session (session/<session id>/)'."
 						},
 						{
 							"_type": "FCDocument",
@@ -16561,7 +15781,7 @@
 								"$ref": "AAAAAAGhwIL8VRe1/BM="
 							},
 							"name": "audit_log.jsonl, audit_log.md (D-0679)",
-							"documentation": "BUILT (2026-12-01): at the top of every bundle; the hash of the last record is in the README, the view and effective_run.yaml.",
+							"documentation": "BUILT (2026-12-01; ES-4): audit_log.jsonl and audit_log.md at the top of every bundle; the hash of the last record is in the README, the view and effective_run.yaml. A full copy of the log is also in the session part; the import carries it and adds one record of the kind 'imported' (D-1318).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -20818,8 +20038,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhyqKxRUVTBvw="
 							},
-							"name": "export: steps, tables, recipe, audit log",
-							"documentation": "Original box text:\nexport (Audit mode): steps with reasons, the audited table files beside the originals, the audit recipe that runs alone (detail: HOME-AUDIT-EFFECT). DECIDED, not built: the audit log in the export (D-0478)",
+							"name": "export: steps, tables, session, audit log",
+							"documentation": "Export (Audit mode): steps with reasons, the audited table files beside the originals, the session part (original recipe, data, saves of the audit steps), the audit log. No audit recipe is written and none runs on its own (D-1292, D-1311). Detail: HOME-AUDIT-EFFECT.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -21263,46 +20483,6 @@
 									"height": 46,
 									"nameLabel": {
 										"$ref": "AAAAAAGhy66ym1esHAE="
-									}
-								},
-								{
-									"_type": "FCProcessView",
-									"_id": "AAAAAAGhy66ytlezTJk=",
-									"_parent": {
-										"$ref": "AAAAAAGhyr/Vckwu5po="
-									},
-									"model": {
-										"$ref": "AAAAAAGhy66ytVexRGY="
-									},
-									"subViews": [
-										{
-											"_type": "LabelView",
-											"_id": "AAAAAAGhy66ytle0gQo=",
-											"_parent": {
-												"$ref": "AAAAAAGhy66ytlezTJk="
-											},
-											"lineColor": "$yellow8",
-											"fillColor": "$orange3",
-											"font": "Arial;13;0",
-											"parentStyle": true,
-											"left": 480,
-											"top": 1225,
-											"width": 400,
-											"height": 13,
-											"text": "Step not writable: ERROR.txt in export",
-											"wordWrap": true
-										}
-									],
-									"lineColor": "$yellow8",
-									"fillColor": "$orange3",
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"left": 470,
-									"top": 1215,
-									"width": 420,
-									"height": 59,
-									"nameLabel": {
-										"$ref": "AAAAAAGhy66ytle0gQo="
 									}
 								},
 								{
@@ -21938,53 +21118,6 @@
 									}
 								},
 								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhy660clgzheE=",
-									"_parent": {
-										"$ref": "AAAAAAGhyr/Vckwu5po="
-									},
-									"model": {
-										"$ref": "AAAAAAGhy660clgxmno="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhy660clg0N1c=",
-											"_parent": {
-												"$ref": "AAAAAAGhy660clgzheE="
-											},
-											"model": {
-												"$ref": "AAAAAAGhy660clgxmno="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 694,
-											"top": 1168,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhy660clgzheE="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhy66ytlezTJk="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhy66ym1erUyU="
-									},
-									"lineStyle": 3,
-									"points": "680:1137;680:1175;680:1214",
-									"nameLabel": {
-										"$ref": "AAAAAAGhy660clg0N1c="
-									}
-								},
-								{
 									"_type": "FCProcessView",
 									"_id": "AAAAAAGhzDO01mtMDaY=",
 									"_parent": {
@@ -22110,53 +21243,6 @@
 									"height": 59,
 									"nameLabel": {
 										"$ref": "AAAAAAGhzDYArmzDrGs="
-									}
-								},
-								{
-									"_type": "FCFlowView",
-									"_id": "AAAAAAGhzDYAy2zKbDc=",
-									"_parent": {
-										"$ref": "AAAAAAGhyr/Vckwu5po="
-									},
-									"model": {
-										"$ref": "AAAAAAGhzDYAy2zIhko="
-									},
-									"subViews": [
-										{
-											"_type": "EdgeLabelView",
-											"_id": "AAAAAAGhzDYAy2zLgVE=",
-											"_parent": {
-												"$ref": "AAAAAAGhzDYAy2zKbDc="
-											},
-											"model": {
-												"$ref": "AAAAAAGhzDYAy2zIhko="
-											},
-											"visible": false,
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 694,
-											"top": 1288,
-											"height": 13,
-											"alpha": 1.5707963267948966,
-											"distance": 15,
-											"hostEdge": {
-												"$ref": "AAAAAAGhzDYAy2zKbDc="
-											},
-											"edgePosition": 1
-										}
-									],
-									"font": "Arial;13;0",
-									"parentStyle": false,
-									"head": {
-										"$ref": "AAAAAAGhzDYArmzC43M="
-									},
-									"tail": {
-										"$ref": "AAAAAAGhy66ytlezTJk="
-									},
-									"lineStyle": 3,
-									"points": "680:1275;680:1295;680:1349",
-									"nameLabel": {
-										"$ref": "AAAAAAGhzDYAy2zLgVE="
 									}
 								},
 								{
@@ -23488,46 +22574,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "A step that cannot run: one plain error",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhy660clgxmno=",
-									"_parent": {
-										"$ref": "AAAAAAGhy66ym1epBZU="
-									},
-									"source": {
-										"$ref": "AAAAAAGhy66ym1epBZU="
-									},
-									"target": {
-										"$ref": "AAAAAAGhy66ytVexRGY="
-									}
-								}
-							],
 							"documentation": "Original box text:\nA step that cannot run: one plain error that names the step id and its place, shown at every plot it breaks (built; partly fixed: tasks line 910)"
-						},
-						{
-							"_type": "FCProcess",
-							"_id": "AAAAAAGhy66ytVexRGY=",
-							"_parent": {
-								"$ref": "AAAAAAGhyr/VckwtXU8="
-							},
-							"name": "Step not writable: ERROR.txt in export",
-							"ownedElements": [
-								{
-									"_type": "FCFlow",
-									"_id": "AAAAAAGhzDYAy2zIhko=",
-									"_parent": {
-										"$ref": "AAAAAAGhy66ytVexRGY="
-									},
-									"source": {
-										"$ref": "AAAAAAGhy66ytVexRGY="
-									},
-									"target": {
-										"$ref": "AAAAAAGhzDYArmzAm/I="
-									}
-								}
-							],
-							"documentation": "Original box text:\nA step that cannot be written as an action stops the audit recipe part of the export: audit_recipe/ERROR.txt and a notice; the rest of the bundle is complete"
 						},
 						{
 							"_type": "FCDocument",
@@ -23535,8 +22582,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
-							"name": "Export: audited files, recipe, audit log",
-							"documentation": "Original box text:\nExport (built, PROVISIONAL form): in Audit mode the audited table files beside the originals, T3_data_<plot>.tsv, the audit recipe that runs alone. DECIDED, not built: the audit log and the hash of the audit recipe (D-0478, D-0333)"
+							"name": "Export: audited files, session, audit log",
+							"documentation": "Export (built, PROVISIONAL form): in Audit mode the audited table files beside the originals, T3_data_<plot>.tsv, the session part, the audit log. No audit recipe file (D-1292); an audit is applied again only by importing the export into the app (D-1311)."
 						},
 						{
 							"_type": "FCProcess",
@@ -24033,7 +23080,7 @@
 								"$ref": "AAAAAAGhyr/VckwtXU8="
 							},
 							"name": "Recipe switch, original or audit (D-0690)",
-							"documentation": "A switch of the recipe HOME reads: the original or the audit recipe. Her direction, parked until after the demo (D-0690)."
+							"documentation": "A switch of the recipe HOME reads: the original or the audit recipe. The audit recipe is built in memory from the session's original copy and its steps; it is never a file (D-1292). Parked (D-0690)."
 						}
 					]
 				},
@@ -25497,8 +24544,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhysAab03u+aQ="
 							},
-							"name": "T1 and T2 audited files, audit recipe",
-							"documentation": "Original box text:\nT1_data_audited.tsv and T2_data_audited.tsv beside the originals (export made in Audit mode); the audit recipe"
+							"name": "T1 and T2 audited files",
+							"documentation": "T1_data_audited.tsv and T2_data_audited.tsv beside the originals (export made in Audit mode). No audit recipe file beside them (D-1292)."
 						},
 						{
 							"_type": "FCProcess",
@@ -25558,8 +24605,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhysAab03u+aQ="
 							},
-							"name": "T2 audited file, audit recipe",
-							"documentation": "Original box text:\nT2_data_audited.tsv beside T2_data.tsv; the audit recipe"
+							"name": "T2 audited file",
+							"documentation": "T2_data_audited.tsv beside T2_data.tsv (export made in Audit mode). No audit recipe file (D-1292)."
 						},
 						{
 							"_type": "FCProcess",
@@ -25616,8 +24663,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhysAab03u+aQ="
 							},
-							"name": "T3 file and figure of those plots, recipe",
-							"documentation": "Original box text:\nT3_data_<plot>.tsv and the figure of those plots; the audit recipe"
+							"name": "T3 file and figure of those plots",
+							"documentation": "T3_data_<plot>.tsv and the figure of those plots, made with the audit steps. No audit recipe file (D-1292)."
 						},
 						{
 							"_type": "FCProcess",
@@ -25670,8 +24717,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhysAab03u+aQ="
 							},
-							"name": "BUILT: audit log; NOT built: baseline D-0324",
-							"documentation": "BUILT (2026-12-01): the audit log of the session is in every export with the hash of its last record (D-0679, D-0681). NOT built: the original recipe beside the audit recipe as the baseline (D-0324)."
+							"name": "BUILT: audit log, original recipe in session",
+							"documentation": "BUILT (2026-12-01; ES-2): the audit log of the session is in every export with the hash of its last record (D-0679, D-0681), and the original recipe is in the session part as the baseline (D-1267). No audit recipe beside it (D-1292)."
 						}
 					]
 				},
@@ -28130,7 +27177,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292).",
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -28171,7 +27218,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292)."
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
 							"_type": "WFPanel",
@@ -28180,7 +27227,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -28261,7 +27308,7 @@
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete"
+							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFPanel",
@@ -30360,7 +29407,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle.",
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30401,7 +29448,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Export / Import: bundle import, Export Bundle",
-							"documentation": "Import a reproducibility bundle, verify per leg (shown first); Export: bundle label, plot format, Export Bundle. Every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle."
+							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle."
 						},
 						{
 							"_type": "WFPanel",
@@ -30410,7 +29457,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -30491,7 +29538,7 @@
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
 							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete"
+							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFPanel",
@@ -80939,7 +79986,7 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"left": 8059,
-									"top": 499,
+									"top": 504,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -80960,7 +80007,7 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"left": 8032,
-									"top": 484,
+									"top": 489,
 									"width": 51.3017578125,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -80984,7 +80031,7 @@
 									"font": "Arial;13;0",
 									"parentStyle": false,
 									"left": 8062,
-									"top": 528,
+									"top": 533,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -81037,8 +80084,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 9719,
-									"top": 511,
+									"left": 9768,
+									"top": 507,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -81058,8 +80105,8 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 9682,
-									"top": 509,
+									"left": 9732,
+									"top": 502,
 									"width": 45.51904296875,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -81082,8 +80129,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 9748,
-									"top": 514,
+									"left": 9795,
+									"top": 518,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -81719,7 +80766,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10369,
+									"left": 10378,
 									"top": 512,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -81740,8 +80787,8 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10330,
-									"top": 507,
+									"left": 10339,
+									"top": 506,
 									"width": 51.3017578125,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -81764,7 +80811,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10398,
+									"left": 10405,
 									"top": 523,
 									"height": 13,
 									"alpha": -1.5707963267948966,
@@ -81818,8 +80865,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10577,
-									"top": 521,
+									"left": 10585,
+									"top": 520,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -81839,8 +80886,8 @@
 									},
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10542,
-									"top": 529,
+									"left": 10550,
+									"top": 528,
 									"width": 45.51904296875,
 									"height": 13,
 									"alpha": 1.5707963267948966,
@@ -81863,8 +80910,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 10602,
-									"top": 504,
+									"left": 10610,
+									"top": 505,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -95849,7 +94896,7 @@
 										"$ref": "AAAAAAGht1wRxW2QTJ8="
 									},
 									"name": "audit_steps.yaml, audit_log.jsonl and .md",
-									"documentation": "The audit steps per place, the history log of the session with the hash of its last record and its readable view, in every bundle (D-0679, D-0478); with audit steps also audit_recipe/<id>_audited.yaml and audited table files. Never the data.",
+									"documentation": "The audit steps per place, the history log of the session with the hash of its last record and its readable view, in every bundle (D-0679, D-0478); with audit steps also the audited table files. The session part (session/<id>/) holds the original recipe, the data and every save of the audit steps. No audit_recipe file (D-1292).",
 									"source": {
 										"$ref": "AAAAAAGht1wS2G2/0xo="
 									},
@@ -95864,7 +94911,7 @@
 										"$ref": "AAAAAAGht1wRxW2QTJ8="
 									},
 									"name": "report.qmd, README.txt, effective_run.yaml",
-									"documentation": "Original box text:\nreport.qmd, README.txt, effective_run.yaml (legs and node keys, always written; detail: DM-KEYS-HOME-AUDIT)",
+									"documentation": "Original box text:\nreport.qmd, README.txt, effective_run.yaml (keys and fingerprints, always written; detail: DM-KEYS-HOME-AUDIT)",
 									"source": {
 										"$ref": "AAAAAAGht1wS2G2/0xo="
 									},
@@ -102591,7 +101638,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 45,
-											"top": 605,
+											"top": 590,
 											"width": 281,
 											"height": 13,
 											"text": "data_analysis_recipes",
@@ -102609,7 +101656,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 45,
-											"top": 620,
+											"top": 605,
 											"width": 281,
 											"height": 13,
 											"text": "user_data",
@@ -102627,7 +101674,7 @@
 											"font": "Arial;13;0",
 											"parentStyle": true,
 											"left": 45,
-											"top": 635,
+											"top": 620,
 											"width": 281,
 											"height": 13,
 											"text": "gallery",
@@ -102639,7 +101686,7 @@
 									"left": 40,
 									"top": 585,
 									"width": 291,
-									"height": 68
+									"height": 53
 								},
 								{
 									"_type": "UMLOperationCompartmentView",
@@ -115200,7 +114247,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. R, data_analysis_recipe_sha256. Made from: relative_path:sha256 of each recipe file, sorted, hashed again (table_keys.py:340). Stored: session files, id log, export. Checked: Restore (warning), export key check, import recipe leg. Protects from: working or exporting from other recipe files than the ones you looked at. Never decides what to rebuild.",
+							"documentation": "BUILT. R, data_analysis_recipe_sha256. Made from: relative_path:sha256 of each recipe file, sorted, hashed again (table_keys.py). Stored: session files, id log, export. Checked: Restore (warning), export key check, import (recipe copy against the run record). Protects from: working or exporting from other recipe files than the ones you looked at. Never decides what to rebuild.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -115526,7 +114573,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/orchestrator.py:TIER1_KEY_META"
+									"value": "app/shared/build.py:TIER1_KEY_META"
 								}
 							]
 						},
@@ -115630,7 +114677,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/orchestrator.py:TIER2_KEY_META"
+									"value": "app/shared/build.py:TIER2_KEY_META"
 								}
 							]
 						},
@@ -116098,8 +115145,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "Audit recipe file in the export, no hash",
-							"documentation": "BUILT. In an export made in Audit mode: audit_recipe/<id>_audited.yaml, the original recipe with each audit step written as a plain step at its place, with its reason (audit_places.py:352 audit_recipe_of; export_handlers.py:1638-1655). No hash of the file is recorded (see D-0333 below).",
+							"name": "No audit recipe file in the export (D-1292)",
+							"documentation": "BUILT (ES-2, ES-6): the export holds no audit recipe file (no audit_recipe/<id>_audited.yaml, no baked reproducibility recipe); the audit steps are in audit_steps.yaml and in the saves of the session part. So no hash of an audit recipe exists. The writers were removed (test_no_writer_of_removed_export_folders.py).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116119,7 +115166,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/audit_places.py:audit_recipe_of"
+									"value": "app/tests/test_no_writer_of_removed_export_folders.py"
 								}
 							]
 						},
@@ -116262,7 +115309,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT. Written in every export (export_handlers.py:1747-1777): R, D, t3_audit_steps_sha256 (steps with reasons), engine fingerprint E, containerized, image_ref, sha256 of uv.lock (None when the file does not exist), git commit, software versions, data file paths, engines, seeds. No per-file sha256, no hash of the audit recipe.",
+							"documentation": "BUILT. Written in every export: R (recipe file-set hash), D, audit_steps_sha256 (steps with reasons plus Reshuffle pins, D-1330), engine fingerprint E, containerized, image_ref, sha256 of uv.lock, git commit, software versions, engines, seeds, a session block, and fingerprints of the outputs (D-1324). No hash of an audit recipe: none is written (D-1292).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116349,8 +115396,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "Import: four legs, never blocks",
-							"documentation": "BUILT. Four legs, never blocking (bundle_importer.py:120 _verify): data (the bundle's data files against D), engine (this machine's fingerprint and git commit against the bundle's), recipe (only when the original recipe with that id is local), steps (always 'not checked': the value is only reported). Nothing is checked part by part.",
+							"name": "Import: checks first, refuses (no legs)",
+							"documentation": "BUILT (ES-3, session_import.import_zip): every check runs before anything is written; a refusal writes nothing and names the cause in one plain line; no verification legs (data, engine, recipe, steps) any more. Includes the audit steps against their hash (D-1296) and, for a bundle, the run record against the session part (D-1324).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116370,7 +115417,7 @@
 									},
 									"name": "code",
 									"kind": "string",
-									"value": "app/modules/bundle_importer.py:_verify"
+									"value": "app/modules/session_import.py:import_zip"
 								},
 								{
 									"_type": "Tag",
@@ -116380,7 +115427,7 @@
 									},
 									"name": "adr",
 									"kind": "string",
-									"value": "ADR-097"
+									"value": "ADR-108"
 								}
 							]
 						},
@@ -116455,8 +115502,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "NOT BUILT D-0333: audit recipe hash, record",
-							"documentation": "DECIDED, not built (D-0333). The hash of the audit recipe (the exact bytes of its files) is written in the run file of the bundle, with an audit record beside the audit recipe that carries the session key; the README says which file is the audit recipe and which the baseline. Today: no hash, no record.",
+							"name": "REPLACED D-0333: no audit recipe file",
+							"documentation": "REPLACED by D-1292 and D-1311: no audit recipe file is exported, so there is no hash of it and no audit record beside it. The README says which file is the original recipe: the copy in the session part. Old text: 'DECIDED, not built (D-0333)'.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116476,8 +115523,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
-							"name": "NOT BUILT D-0331: edited recipe refused",
-							"documentation": "DECIDED, not built (D-0331). A hand-edited audit recipe is tampering: at reopening the app compares the hash of the audit recipe and refuses the recipe as invalid. It cannot stop a user who recomputes the hashes. Today: nothing checks.",
+							"name": "BUILT D-1296: edited steps refused",
+							"documentation": "BUILT: audit steps that do not match their hash (audit_steps_sha256 of a save) are refused with a plain line at Restore and at import; a save with no hash is refused too (D-1296; replaces D-0331, which asked for a hash of an audit recipe file). It shows tampering; it cannot stop a user who recomputes the hashes. The files of a session or an export are not to be edited by hand.",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -116613,7 +115660,7 @@
 								"$ref": "AAAAAAGiFpvf+2OnY7w="
 							},
 							"name": "NOT DECIDED: audit table keys in the export",
-							"documentation": "NOT DECIDED. Record the series key of every exported audit table (T1, T2, T3 with a1, a2, a3) in the export and check them part by part at import, so that the first differing part names the leg (engine, recipe, data, tier-2 steps, audit steps). Today only the original's keys are recorded and the import has four legs. Would protect: finding which leg differs when an audited result is not reproduced.",
+							"documentation": "NOT DECIDED. Record the series key of every exported audit table (T1, T2, T3 with a1, a2, a3) in the export and check them part by part at import, so that the first differing part names what differs. Today the run record holds the keys of the original, the steps hash and fingerprints of the files, and the import refuses on the first check that fails (no legs). Would protect: finding which part differs when an audited result is not reproduced.",
 							"tags": [
 								{
 									"_type": "Tag",
