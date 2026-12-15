@@ -187,8 +187,10 @@ def stage_add_plot(page: Page, expected: dict) -> None:
     page.locator("input[id^='trial_reason_']").press("Tab")
     expect(page.locator("button[id^='place_add_']")).to_be_enabled(timeout=15_000)
     page.locator("button[id^='place_add_']").click()
+    # The notice stays 8 s (trial_handlers.py, `duration=8`). Under load the busy wait can take longer than that, so the notice is awaited first: a wait for
+    # the quiet page placed before it let the notice go away unseen (full run 2026-12-15, "element(s) not found"). The place is named so that the notice of an earlier step cannot match.
+    expect(page.locator("#shiny-notification-panel")).to_contain_text("Step added to the audit pipeline at AMR Heatmap: Result data, T3", timeout=90_000)
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60_000)
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("Step added to the audit pipeline at", timeout=30_000)
     expect(panel).to_have_count(0, timeout=15_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("User verified", timeout=20_000)
     expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")

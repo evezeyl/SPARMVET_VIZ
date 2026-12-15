@@ -58,7 +58,8 @@ def _set(page: Page, *, label="", preset="web", plot_format="svg", report_format
 
 
 def _expect_fields(page: Page, expected: dict, why: str) -> None:
-    """The fields read back as expected; a server-side update arrives a moment after the switch, so wait for it."""
+    """The fields read back as expected; a server-side update arrives after the switch, so wait for it. Opening a recipe takes 34 to 44 s under load (D-1303) and the
+    full run with coverage showed the old session's values after 15 s (2026-12-15), so the wait is long; it ends as soon as the fields match."""
     try:
         page.wait_for_function(
             """(e) => {
@@ -68,7 +69,7 @@ def _expect_fields(page: Page, expected: dict, why: str) -> None:
                     && c('export_preset') === e.preset && c('export_plot_format') === e.plot_format
                     && c('export_report_format') === e.report_format && v('#export_plot_width').value === e.width
                     && v('#export_plot_height').value === e.height;
-            }""", arg=expected, timeout=15_000)
+            }""", arg=expected, timeout=90_000)
     except Exception:
         pass
     _wait_shiny(page)
