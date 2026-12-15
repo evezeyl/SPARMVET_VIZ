@@ -27,12 +27,12 @@ def _session_cannot_run(error) -> bool:
 def unavailable_export_text(recipe_id: str, error, record: dict | None) -> str:
     """The text of EXPORT_NOT_CREATED.txt for a recipe that is not available: what, why, what to do (PROVISIONAL words).
 
-    Two causes with two remedies: the TEMPLATE failed its checks (fix the template in Blueprint), or the SESSION cannot run (its copy of the template is gone or was changed outside the app,
-    or two sessions hold the same template on the same data): the session's copy is never edited (D-0962), so the remedy is to delete the session and start a new one from the template."""
+    Two causes with two remedies: the TEMPLATE failed its checks (fix the template in Blueprint), or the SESSION cannot run (its copy of the template is gone or was changed outside the app:
+    delete the session and start a new one from the template, D-0962) or two sessions hold the same template on the same data (continue one of them, D-1339)."""
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
         if isinstance(error, SeveralSessions):
-            what_to_do = ("What to do: open the Session Management panel and delete the sessions you do not need, so that one session of this template on this data is left; "
+            what_to_do = ("What to do: open the Session Management panel and continue the session you want to export (Restore); "
                           "then the export works.\n")
         else:
             what_to_do = ("What to do: the session's copy of the template is never edited. Delete this session in the Session Management panel and start a new session "
@@ -58,7 +58,7 @@ def export_refusal(bootloader, recipe_id: str, error, notify) -> bytes | None:
     text = unavailable_export_text(recipe_id, error, record)
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
-        remedy = ("Delete the sessions you do not need in the Session Management panel, then export again." if isinstance(error, SeveralSessions)
+        remedy = ("Continue the session you want in the Session Management panel, then export again." if isinstance(error, SeveralSessions)
                   else "Delete this session in the Session Management panel and start a new one from the template, then export again.")
         notify(f"Export not created: this session cannot run ({error}). {remedy}", type="error", duration=None)
     else:

@@ -558,12 +558,6 @@ class SessionManager:
             if not folder.exists():
                 return folder
 
-    def _duplicates_line(self, recipe_id: str, found: list) -> str:
-        # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
-        names = "; ".join(f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})" for r in found)
-        return (f"More than one session of the recipe {recipe_id} on this data is stored: {names}. The app does not choose between them, so none of them runs. "
-                "Delete the ones you do not need in the Session Management panel (the cards of these sessions show their session id).")
-
     def steps_hash_of_session(self, register: dict) -> str:
         """The checksum of the audit steps of a stored session's newest save (`steps_hash_of_save`); an unreadable session gets a unique value (it equals no other session)."""
         try:
@@ -573,24 +567,32 @@ class SessionManager:
         return steps_hash_of_save(saves[0] if saves else None)
 
     def _refuse_several(self, recipe_id: str, found: list) -> None:
-        """D-1325 (option b, PROVISIONAL): with more than one stored session on this recipe, template content and data, a pair with the same audit steps is a duplicate (`DuplicateSessions`, the
-        old line); sessions that differ only in their audit steps are all kept, and the app opens none of them by itself (D-1057, D-1058): `DuplicateSessions` with the line that says to continue one."""
+        """D-1339 (it changes D-1325 and D-0999 in part): with more than one stored session on this recipe, template content and data, the app opens none of them by itself (D-1057, D-1058):
+        `DuplicateSessions` with the line that says to continue one from the list. Identical sessions (the same audit steps too) are no refusal to run and nobody is asked to delete one:
+        they are both listed, the line SAYS which are identical, and the user picks (PROVISIONAL words)."""
         if len(found) < 2:
             return
-        hashes = [self.steps_hash_of_session(r) for r in found]
-        if len(set(hashes)) < len(hashes):
-            raise DuplicateSessions(self._duplicates_line(recipe_id, found))
-        names = "; ".join(f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']})" for r in found)
-        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored and their audit steps differ: {names}. The app does not choose between them. "
+        # two sessions of one template on one data can have the same label and the same day: each is named by its label, its id and the moment it was made, to the second
+        def name(r: dict) -> str:
+            return f"\"{r.get('label') or r['session_id']}\" (session id {r['session_id']}, made {str(r.get('created_at') or 'at an unknown time')[:19].replace('T', ' ')})"
+        by_steps: dict[str, list] = {}
+        for r in found:
+            by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
+        same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
+        identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
+        raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session Management).")
 
-    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None) -> dict | None:
+    def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
-        with that content: a changed template on the same data is another session. Raises `DuplicateSessions` when more than one is stored (an error state, told
-        plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
+        with that content: a changed template on the same data is another session. With more than one stored, `prefer` (the id of the session the view is on) is the one found while it
+        is one of them (a restored session stays the open one, D-1339); without it `DuplicateSessions` is raised (an error state, told plainly, never a choice made in silence). The opener of a session's copy asks it before anything is written (`recipe_copy.CopyOpener`)."""
         if not self.writable:
             return None
         found = sr.find_registers(self.root, recipe_id, sr.main_data_hash_of(files), content_sha256=content_sha256)
+        for r in found:
+            if prefer and r.get("session_id") == prefer:
+                return r
         self._refuse_several(recipe_id, found)
         return found[0] if found else None
 
@@ -1243,15 +1245,16 @@ def session_id_collisions(listed_keys) -> list[list[str]]:
     return [g for g in groups.values() if len(g) > 1]
 
 
-def duplicate_session_ids(sessions) -> set[str]:
-    """The ids of the listed sessions that hold the same template on the same main data as another listed session (W2, D-0999: the app runs none of them). `sessions` are the
-    entries of `list_all_sessions`; a refused session (`legacy_problem`) or one with no recorded data takes no part."""
+def identical_sessions(sessions) -> dict[str, list[str]]:
+    """For each listed session that is identical to another listed one (the same template on the same main data AND the same audit steps, D-1339), the ids of the others. Identical sessions
+    are all kept and listed; the list says so and the user picks which to continue. `sessions` are the entries of `list_all_sessions`; a refused session (`legacy_problem`) or one with no
+    recorded data takes no part."""
     groups: dict[tuple, list[str]] = {}
     for s in sessions:
         if s.get("legacy_problem") or not s.get("main_data_hash"):
             continue
         groups.setdefault((s.get("data_analysis_recipe_id"), s.get("main_data_hash"), s.get("steps_hash")), []).append(s["session_id"])      # D-1325: the same audit steps too
-    return {sid for ids in groups.values() if len(ids) > 1 for sid in ids}
+    return {sid: [o for o in ids if o != sid] for ids in groups.values() if len(ids) > 1 for sid in ids}
 
 
 def shown_name(text: str, limit: int = 60) -> str:

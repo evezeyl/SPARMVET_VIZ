@@ -2,7 +2,7 @@
 
 @deps
 provides: function:pending, function:rows_for, function:row_lines, constant:TITLE, constant:CONTINUE_WORDS, constant:NEW_WORDS, constant:OLDER_WORDS
-consumes: app/modules/session_register.py (copy_content_of), app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
+consumes: app/modules/session_register.py (copy_content_of), app/modules/session_manager.py (identical_sessions: the "Same as" line, D-1339), app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions, read_register) and an orchestrator (session_files, new_session_chosen, pipeline_data) are handed in
 consumed_by: app/handlers/session_list_handlers.py, app/handlers/example_data_handlers.py, app/tests/test_session_choice.py
 doc: .claude/knowledge/decision_ledger.md (D-1058, D-1057, D-1059, D-1062), .claude/design/session_register.md
 @end_deps
@@ -35,6 +35,7 @@ class SessionRow:
     last_used: str         # "YYYY-MM-DD HH:MM" or ""
     older_template: bool
     changed_by: str = ""   # who last changed it: "not recorded" while the app has no user identity (D-1325)
+    same_as: tuple = ()    # the labels of the listed sessions that are identical to this one: the same recipe, data and audit steps (D-1339)
 
 
 def _when(text: str) -> str:
@@ -47,6 +48,9 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
     with `legacy_problem`: another format or app version; they are in the session panel with their Delete button). A row is marked older when its register records a copy
     content and the template now has another one; a register that records none, or a template that cannot be read now (`template_content` ""), is not marked."""
     from app.modules import session_register as sr
+    from app.modules.session_manager import identical_sessions
+    identical = identical_sessions([s for s in sessions if s.get("data_analysis_recipe_id") == recipe_id])
+    labels = {s["session_id"]: (s.get("label") or "").strip() or s["session_id"] for s in sessions}
     rows: list[SessionRow] = []
     refused = 0
     for s in sessions:
@@ -60,7 +64,8 @@ def rows_for(sessions: list[dict], registers: Mapping[str, dict | None], recipe_
         rows.append(SessionRow(session_id=sid, label=(s.get("label") or "").strip() or sid, data=tuple(s.get("data_names") or ()),
                                metadata=s.get("metadata_version") or "", steps=int(s.get("step_count") or 0), last_used=_when(s.get("last_changed_at") or s.get("latest_t3_saved_at") or s.get("last_used") or ""),
                                changed_by=s.get("last_changed_by") or sr.WHO_NOT_RECORDED,
-                               older_template=bool(recorded and template_content and recorded != template_content)))
+                               older_template=bool(recorded and template_content and recorded != template_content),
+                               same_as=tuple(f"{labels[o]} (id {o})" for o in identical.get(sid, ()))))
     return rows, refused
 
 
@@ -71,6 +76,8 @@ def row_lines(row: SessionRow) -> list[str]:
              (row.metadata[0].upper() + row.metadata[1:] if row.metadata else "Metadata: none"),
              f"Audit steps: {row.steps}",
              f"Last changed: {row.last_used or 'not recorded'}, by {row.changed_by or 'not recorded'}"]
+    if row.same_as:
+        lines.append(f"Same as session {', '.join(row.same_as)}: same recipe, data and audit steps. You can continue either one.")      # D-1339, PROVISIONAL words
     if row.older_template:
         lines.append(OLDER_WORDS[0].upper() + OLDER_WORDS[1:] + ".")
     return lines
