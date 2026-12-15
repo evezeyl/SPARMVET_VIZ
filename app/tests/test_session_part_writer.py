@@ -385,7 +385,7 @@ def test_after_a_metadata_update_with_saving_on_the_newest_save_equals_the_view_
     from app.modules.audit_session_save import save_audit_session
     manager, sid = make_session(Wide(tmp_path), [step("T1:T")], overrides={})
     before = [step("T1:T")]
-    result = mu.reapply(before, lambda applied, node: (10, 7), version="m2", metadata_sha256="abc", now="2026-12-14T10:00:00")
+    result = mu.reapply(before, lambda applied, node: (10, 7, None), version="m2", metadata_sha256="abc", now="2026-12-14T10:00:00")
     view = list(result.nodes)
     assert view[0].get("remeasured"), "the re-applied step carries the new measure: the view differs from the older save"
     assert session_part.steps_check(manager, sid, view, {})[0] == "refused", "before the save the newest save is the older one"

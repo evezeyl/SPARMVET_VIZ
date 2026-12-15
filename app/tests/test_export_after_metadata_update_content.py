@@ -8,12 +8,11 @@ metadata m2), the steps applied again (`metadata_update.reapply`), the session s
 What is proved about the bundle:
 - `session.metadata_version` of effective_run.yaml is m2 and its `metadata_sha256` is the one of the new file;
 - `data_files.metadata_schema` names the uploaded file (`original_name`) and `read_from` is `app_copy_of_upload`;
-- `audit_steps.yaml`: the step has `remeasured` with `rows_after` of the NEW file (3, before the update 2), `rows_removed` is 1 (the re-measure wins), the samples count is the one of the day the
-  step was added and carries the note that it is from before the metadata update; the `decisions` entry gives the same rows;
+- `audit_steps.yaml`: the step has `remeasured` with `rows_after` of the NEW file (3, before the update 2), `rows_removed` is 1 (the re-measure wins), the samples count is measured again on m2 (1, the 2 of m1 is gone) with no stale note; the `decisions` entry gives the same rows;
 - the session part of the bundle holds the register on m2 and the newest save (the re-applied steps), equal to the files on disk.
 
 Mutation index (each seen failing, see tmpAI/reports/metadata_export_test.md): MUTATION E1 `_session_record` writes the first metadata version; MUTATION E2 `step_facts` ignores `remeasured`;
-MUTATION E3 `step_facts` leaves the stale note out; MUTATION E4 `data_file_records` says `usual_place` for every table.
+MUTATION E3 `step_facts` reads the samples of the step_added record instead of the re-measure; MUTATION E4 `data_file_records` says `usual_place` for every table.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_after_metadata_update_content.py -q
 """
@@ -30,7 +29,6 @@ import yaml
 from app.modules import audit_log, metadata_update as mu, recipe_copy
 from app.modules.audit_log_use import record_added, record_steps_reapplied
 from app.modules.audit_session_save import save_audit_session
-from app.modules.audit_steps_table import STALE_NOTE
 from app.modules.session_data import session_intake
 from app.modules.session_manager import SessionManager, files_now
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
@@ -136,17 +134,26 @@ def test_effective_run_records_metadata_m2_and_the_uploaded_metadata_file(bundle
     assert run["data_files"]["A"]["read_from"] == "usual_place" or run["data_files"]["A"]["read_from"].startswith("app_copy"), "the data table is named too"
 
 
-def test_audit_steps_yaml_lists_the_step_measured_again_with_the_stale_samples_note(bundle):
+def test_audit_steps_yaml_lists_the_step_measured_again_with_the_samples_counted_anew(bundle):
     steps = _yaml(bundle.members, "audit_steps.yaml")
     (one,) = steps["steps_by_place"]
     assert one["written_at"] == PLACE
     assert one["remeasured"]["rows_before"] == 4 and one["remeasured"]["rows_after"] == 3, "measured on the new metadata (s1, s2, s3 are NO), not the 2 of m1"
     assert "set_aside" not in one and "steps_set_aside" not in steps
     assert one["rows_removed"] == 1, "the re-measure wins over the rows of the day the step was added"
-    assert one["samples_removed"] == 2, "the count of the day the step was added: the log holds no distinct ids of the re-measure"
-    assert STALE_NOTE in one["samples_removed_note"] and "before the metadata update" in one["samples_removed_note"]
+    assert one["samples_removed"] == 1, "D-1338: counted anew on m2 (only s4 lost all its rows; s2 is NO now), not the 2 of the day the step was added on m1"
+    assert one["samples_removed_note"] == "by the column sample_id" and "before the metadata update" not in one["samples_removed_note"], "no stale note"
     (decision,) = steps["decisions"]
     assert decision["rows_before_after"] == {PLACE: [4, 3]} and decision["partial"] is False
+
+
+def test_readme_and_report_show_the_current_counts_and_no_stale_note(bundle):
+    readme = bundle.members["README.txt"].decode("utf-8")
+    report = bundle.members["report.qmd"].decode("utf-8")
+    assert "rows removed: 1 -- samples removed: 1 (by the column sample_id)" in readme, readme
+    assert "| 1 | 1 (by the column sample_id) |" in report, "the report row: rows removed 1, samples removed 1"
+    for text in (readme, report):
+        assert "before the metadata update" not in text and "samples were not" not in text
 
 
 def test_the_session_part_holds_the_register_on_m2_and_the_newest_save_equal_to_the_disk(bundle):

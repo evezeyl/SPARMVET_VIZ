@@ -32,6 +32,9 @@ class FakeTrial:
             return SimpleNamespace(error=None, effects=[])
         return SimpleNamespace(error=None, effects=[SimpleNamespace(place=nodes[0]["place"], rows_before=answer[0], rows_after=answer[1])])
 
+    def removed_ids(self, place, id_columns):
+        return {"column": None, "ids": None, "distinct": None, "why": "a fake trial"}
+
     def discard(self):
         pass
 

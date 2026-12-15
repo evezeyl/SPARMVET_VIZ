@@ -11,6 +11,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_metadata_update.py
 import contextlib
 import hashlib
 import io
+from types import SimpleNamespace
 from pathlib import Path
 
 import pytest
@@ -161,7 +162,7 @@ def _reapply(world, tmp_path, nodes, version="m2"):
     sha = hashlib.sha256(Path(files_now(world.orch, RECIPE)["metadata_schema"]["path"]).read_bytes()).hexdigest()
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            return mu.reapply(nodes, mu.trial_try_step(trial, RECIPE), version=version, metadata_sha256=sha, now="2026-12-02T10:00:00+01:00"), sha
+            return mu.reapply(nodes, mu.trial_try_step(trial, RECIPE, id_columns=["sample_id"]), version=version, metadata_sha256=sha, now="2026-12-02T10:00:00+01:00"), sha
     finally:
         trial.discard()
 
@@ -204,7 +205,7 @@ def test_a_step_set_aside_is_not_under_the_steps_after_it():
 
     def try_step(applied, node):
         seen.append((node["id"], [n["id"] for n in applied]))
-        return "it cannot run" if node["id"] == "b" else (5, 4)
+        return "it cannot run" if node["id"] == "b" else (5, 4, None)
     nodes = [{"id": i, "place": "T1:A"} for i in "abc"]
     result = mu.reapply(nodes, try_step, version="m2", metadata_sha256="h", now="t")
     assert seen == [("a", []), ("b", ["a"]), ("c", ["a"])]
@@ -335,3 +336,37 @@ def test_m1_then_m2_then_m1_again_is_a_change_back_rebuilt_remeasured_and_record
     state = {"session_id": reg["session_id"], "data_analysis_recipe_sha256": "r", "data_batch_hash": "d"}
     assert audit_log_use.record_metadata_change(tmp_path, state, RECIPE, change) is None
     assert "metadata_changed" in [r["event"] for r in audit_log_use.log_of(tmp_path, state, RECIPE).read()]
+
+
+def test_the_samples_removed_are_counted_anew_on_the_new_metadata_and_not_from_the_previous_upload(world, tmp_path):
+    """D-1338: the distinct sample ids that lose all their rows are measured again with the rows. m1: keep NO removes s2 and s4; after s2 moves to NO only s4 is removed; an update that
+    changes nothing gives the same counts; both against the original recipe's table at the place, never the previous upload."""
+    keep_no = _step("country", ["NO"], "T1:AM")
+    first, _ = _reapply(world, tmp_path, [keep_no], version="m1")
+    assert first.nodes[0][mu.REMEASURED]["samples_removed"] == 2 and first.nodes[0][mu.REMEASURED]["samples_note"] == "by the column sample_id"
+    assert world.apply(world.upload(META.replace("s2\tSE", "s2\tNO"))).ok
+    moved, _ = _reapply(world, tmp_path, first.nodes)
+    again = moved.nodes[0][mu.REMEASURED]
+    assert again["rows_after"] == 3 and again["samples_removed"] == 1, "s2 is kept now: only s4 lost all its rows"
+    assert moved.outcomes[0].samples == 1 and mu.event_steps(moved)[0]["samples_removed"] == 1
+    same, _ = _reapply(world, tmp_path, moved.nodes, version="m3")
+    assert same.nodes[0][mu.REMEASURED]["samples_removed"] == 1 and same.nodes[0][mu.REMEASURED]["rows_after"] == 3, "a re-measure on unchanged metadata gives the same counts (the app refuses an identical upload)"
+    assert world.apply(world.upload(META.replace("s2\tSE", "s2\tNO").replace("s3\tNO", "s3\tSE"), name="meta_s3_moved.tsv")).ok
+    more, _ = _reapply(world, tmp_path, same.nodes, version="m4")
+    assert more.nodes[0][mu.REMEASURED]["samples_removed"] == 2, "the count follows the new data (s3 and s4 are out); it is not the previous upload's 1 plus a change"
+
+
+def test_a_column_drop_is_remeasured_with_no_samples_asked_for(world, tmp_path):
+    """A column drop removes no row, so no sample: no ids are asked of the trial for it."""
+    class Spy:
+        asked = []
+
+        def try_step(self, recipe_id, applied, nodes, plans):
+            return SimpleNamespace(error=None, effects=[SimpleNamespace(place=nodes[0]["place"], rows_before=4, rows_after=4)])
+
+        def removed_ids(self, place, id_columns):
+            Spy.asked.append(place)
+            return {"column": "sample_id", "ids": [], "distinct": 0, "why": ""}
+    drop = {"id": "d", "place": "T1:A", "node_type": "drop_column", "params": {"column": "x"}}
+    result = mu.reapply([drop], mu.trial_try_step(Spy(), RECIPE, id_columns=["sample_id"]), version="m2", metadata_sha256="h", now="t")
+    assert Spy.asked == [] and result.nodes[0][mu.REMEASURED]["samples_removed"] is None
