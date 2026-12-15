@@ -146,7 +146,7 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
     wait_preview_rows(page, expected["amr_after"], timeout=60_000)
     try:
         if not page.locator("#export_bundle_download").is_visible():
-            page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()   # not get_by_text: the reminder of the Filters panel says "exported" too
+            page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()   # not get_by_text: the reminder of the Filters panel says "exported" too
             _wait_shiny(page)
         page.locator("#export_user_name").fill("autotest")
         with page.expect_download(timeout=180_000) as info:

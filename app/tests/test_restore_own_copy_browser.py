@@ -73,7 +73,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         _open_app(page, app.url)
         _choose(page, RECIPE)
         _upload(page, app, "small", SMALL_NAMES, OLD)
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         _wait_shiny(page)
         page.locator("#export_user_name").fill("autotest")
         _wait_shiny(page)
@@ -93,7 +93,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         _open_app(page, app_c.url)
         options = page.evaluate("() => [...document.querySelectorAll('#data_analysis_recipe_id option')].map(o => o.textContent.trim())")
         assert RECIPE not in options, options
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         _wait_shiny(page)
         page.set_input_files("#import_bundle_upload", str(bundle_file))
         expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)      # ES-3: the one line of the import

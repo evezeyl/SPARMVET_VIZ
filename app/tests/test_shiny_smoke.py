@@ -514,7 +514,7 @@ class TestPhase25Panels:
         accordion = page.locator("#nav_accordion")
         expect(accordion.get_by_text("Info", exact=True)).to_be_visible()
         expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible()
-        expect(accordion.get_by_text("Export", exact=True)).not_to_be_visible()
+        expect(accordion.get_by_text("Reproducibility bundle", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Session", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Data analysis templates", exact=True)).not_to_be_visible()
 

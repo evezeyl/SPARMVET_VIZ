@@ -131,10 +131,10 @@ def test_exploration_comes_back_as_it_was(home: Page, space: str):
     page.locator("#preview_all_rows").set_checked(True, force=True)
     wait_shiny(page)
     stage_condition(page, "identity", "lt", 95)
-    _open_left_panel(page, "Export")
+    _open_left_panel(page, "Reproducibility bundle")
     before = snapshot(page)
     assert before["view"] == "T1" and before["all_rows"] is True and before["group_tab"] == "group_results", before
-    assert any(name.startswith("Export") for name in before["left_panels_open"]), before["left_panels_open"]
+    assert any(name.startswith("Reproducibility bundle") for name in before["left_panels_open"]), before["left_panels_open"]
     assert "identity < 95" in before["staged_rows"], before
     _assert_back(page, space, before)
 

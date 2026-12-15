@@ -159,7 +159,7 @@ def test_the_app_goes_idle_after_apply_and_after_export(page: Page, app_url: str
     page.locator("#filter_apply").click()
     _assert_idle(page, user_dir, "Apply")
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()
+        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         _wait_shiny(page)
     try:
         expect(page.locator("#export_user_name")).to_be_visible(timeout=10_000)

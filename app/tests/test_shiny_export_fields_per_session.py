@@ -31,7 +31,7 @@ DEFAULTS = {"label": "", "preset": "web", "plot_format": "svg", "report_format":
 
 def _open_export_panel(page: Page) -> None:
     if not page.locator(BTN).is_visible():
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         _wait_shiny(page)
 
 

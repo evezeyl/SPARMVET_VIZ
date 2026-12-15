@@ -240,7 +240,7 @@ def test_the_export_panel_opens_and_the_bundle_says_the_plot_was_not_drawn(page:
     _open_home(page, staged_app)
     _break_the_bad_plot(page)
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Export')").first.click()
+        page.locator("#nav_accordion .accordion-button:has-text('Reproducibility bundle')").first.click()
         _wait_shiny(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("#export_user_name").fill("autotest")

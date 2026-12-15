@@ -60,7 +60,7 @@ def _settle(page: Page) -> list:
     return page.evaluate(_OPEN)
 
 
-@pytest.mark.parametrize("title", ["Export", "Filters"])
+@pytest.mark.parametrize("title", ["Reproducibility bundle", "Filters"])
 def test_panel_opened_in_the_first_moments_stays_open(fresh, title):
     page, url = fresh
     page.goto(url)
@@ -86,9 +86,9 @@ def test_changing_space_and_back_returns_to_the_panels_the_user_left(fresh):
     page.goto(url)
     _settle(page)
     _toggle(page, CHOICE)
-    _toggle(page, "Export")
+    _toggle(page, "Reproducibility bundle")
     left = page.evaluate(_OPEN)
-    assert not any(CHOICE in n for n in left) and any("Export" in n for n in left), left
+    assert not any(CHOICE in n for n in left) and any("Reproducibility bundle" in n for n in left), left
     page.locator("#sidebar_nav input[value='Gallery'], #sidebar_nav a[data-value='Gallery']").first.click()
     _wait_shiny(page, 30_000)
     page.locator("#sidebar_nav input[value='Home'], #sidebar_nav a[data-value='Home']").first.click()
@@ -102,7 +102,7 @@ def test_a_second_round_trip_returns_to_what_the_user_left_after_the_first(fresh
     page, url = fresh
     page.goto(url)
     _settle(page)
-    for title in ("Export", "Filters"):
+    for title in ("Reproducibility bundle", "Filters"):
         _toggle(page, title)
     first = page.evaluate(_OPEN)
     for space in ("Gallery", "Home"):
@@ -133,7 +133,7 @@ def _hold_then_release(page: Page, url: str, act) -> list:
     return before, _settle(page)
 
 
-@pytest.mark.parametrize("title", ["Export", "Filters"])
+@pytest.mark.parametrize("title", ["Reproducibility bundle", "Filters"])
 def test_held_nav_panel_opened_before_the_input_stays_open(fresh, title):
     page, url = fresh
     before, after = _hold_then_release(page, url, lambda: _toggle(page, title))
@@ -155,9 +155,9 @@ def test_changing_recipe_leaves_the_left_panels_as_the_user_has_them(fresh):
     page, url = fresh
     page.goto(url)
     _settle(page)
-    _toggle(page, "Export")
+    _toggle(page, "Reproducibility bundle")
     before = page.evaluate(_OPEN)
-    assert any("Export" in n for n in before), before
+    assert any("Reproducibility bundle" in n for n in before), before
     _choose_recipe(page, "3_test_no_joins")
     assert page.evaluate(_OPEN) == before
 
