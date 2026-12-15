@@ -45,7 +45,7 @@ if _out and _root:
             if not _touched:
                 _touched.append(True)
                 try:
-                    open(os.path.join(_out, f"touched.{os.getpid()}.txt"), "w").close()
+                    open(os.path.join(_out, f"touched.{os.getpid()}.txt"), "w", encoding="utf-8").close()
                 except OSError:
                     pass
             return
