@@ -109,7 +109,8 @@ def _export(tmp_path, monkeypatch, nodes, logged=None, fmt=None):
 
 
 def _written(place, reason="keep group A"):
-    [node] = stamp_added([step(place, reason=reason)], "2026-12-14T09:00:00", "AB", [place], {place: _Effect()})
+    # make_audit_step stamps created_at with the real clock, and the date of the README line is read from it: pin it, or the test only passes on the day it was written
+    [node] = stamp_added([{**step(place, reason=reason), "created_at": "2026-12-14T09:00:00"}], "2026-12-14T09:00:00", "AB", [place], {place: _Effect()})
     return node
 
 
