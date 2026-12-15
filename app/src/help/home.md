@@ -47,7 +47,7 @@ Shows up to the first 100 rows of the table you chose to view for the active plo
 ### Export
 Set a bundle label, pick a **Quality** preset (Web or Publication ≥600 DPI), a **Plot format** (PNG / SVG / PDF), a **Report format** (HTML / PDF / DOCX), and the plot size in inches, then click **Export Bundle**. Every export holds all plots of the loaded recipe. The bundle contains the plots, the underlying data, the data analysis recipe YAML, and a report with your audit trail. Only filters sent to audit are exported — exploration-only filters never are.
 
-**Import a bundle** (above the export fields) reads an export or a session zip made earlier (either one) and checks it; it stores a new session and never changes the app that is open. Nothing is opened by itself: find the session in Session Management and press Restore.
+**Import bundle** (above the export fields) reads a reproducibility bundle made earlier and checks it (a session zip is refused there: use Import session in the Session panel); it stores a new session and never changes the app that is open. Nothing is opened by itself: find the session in the Session panel and press Restore.
 
 ### Sessions
-**Export Active Session (.zip)** downloads the files of the active session: the record of the recipe and data it belongs to, and your saved audit steps. Exploration filters are never saved. Each saved session is listed with **Restore** (reload it) and **Delete Session**; Delete asks for a confirmation first ("Delete this session? It cannot be undone.") and Cancel changes nothing.
+**Export session (.zip)** downloads the files of the active session: the record of the recipe and data it belongs to, and your saved audit steps. Exploration filters are never saved. Each saved session is listed with **Restore** (reload it) and **Delete Session**; Delete asks for a confirmation first ("Delete this session? It cannot be undone.") and Cancel changes nothing.

@@ -277,7 +277,7 @@ def define_server(input, output, session, *, bootloader, safe_input, recipe_gate
             with reactive.isolate():
                 orchestrator.set_session_files(previous, None)
                 if orchestrator.is_copy_only(previous):
-                    # D-1252: a recipe that runs only on a session's copy leaves the selector with the choice of another; the session is still in the Session Management panel
+                    # D-1252: a recipe that runs only on a session's copy leaves the selector with the choice of another; the session is still in the Session panel
                     orchestrator.remove_copy_only(previous)
                     ui.update_select("data_analysis_recipe_id", choices=bootloader.recipe_selector_choices(_listed(), copy_only=orchestrator.copy_only), selected=value)
         with reactive.isolate():

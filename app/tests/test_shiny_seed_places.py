@@ -159,7 +159,7 @@ def open_phenotype_plot(page: Page, url: str, choose_recipe: bool) -> None:
 
 def open_export_panel(page: Page) -> None:
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         _wait_shiny(page)
 
 

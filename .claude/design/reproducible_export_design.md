@@ -201,6 +201,7 @@ its own before any of the others that depend on it (§4B's "Mode 2 recipe copy" 
 
 ### 4E. Import (paired with Mode 2 export)
 
+> Panel names changed by D-1342: Reproducibility bundle, Session; each import button takes only its own kind (the text below is older design history).
 - Lives near Export / Session Management (confirmed: not TEST_LAB, §1f) — exact placement
   (a new Session Management action, or its own small panel) still open.
 - Reads a Mode 2 bundle; reconstructs what it can; **verification is part of import, not a

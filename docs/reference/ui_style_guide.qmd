@@ -107,7 +107,7 @@ LEFT SIDEBAR (#nav_sidebar)
 │  ├── Data Import           (accordion, collapsed at startup)
 │  ├── Filters               (accordion, collapsed at startup)
 │  ├── Export (accordion, collapsed at startup)
-│  └── Session Management   (accordion, collapsed at startup)
+│  └── Session   (accordion, collapsed at startup)
 │
 CENTRAL THEATER (.theater-container-main)
 │  Theater Header Strip      (.theater-header-strip, rows — slice B)

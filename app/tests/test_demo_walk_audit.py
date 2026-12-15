@@ -222,7 +222,7 @@ def stage_compare(page: Page) -> None:
 
 def stage_export(page: Page, expected: dict) -> None:
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()
+        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         _wait_shiny(page)
     page.locator("#export_user_name").fill("walk")
     with page.expect_download(timeout=180_000) as info:

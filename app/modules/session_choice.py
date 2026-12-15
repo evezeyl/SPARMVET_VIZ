@@ -22,7 +22,7 @@ INTRO = "Nothing is loaded yet. Continue a session (it runs on its own data and 
 CONTINUE_WORDS = "Continue this session"
 NEW_WORDS = "Start a new session with data I choose"
 OLDER_WORDS = "made on an older version of this template: continuing runs its own copy"
-NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session Management panel."
+NOT_OPENABLE = "{n} stored session(s) of this template cannot be opened (another app version or an older format); see the Session panel."
 
 
 @dataclass(frozen=True)

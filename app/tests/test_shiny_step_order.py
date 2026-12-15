@@ -225,7 +225,7 @@ def _alerts(page: Page) -> list:
 
 def _export_bundle(page: Page) -> zipfile.ZipFile:
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button:has-text('Export')").first.click()
+        page.locator("#nav_accordion .accordion-button:has-text('Reproducibility bundle')").first.click()
         _wait_shiny(page)
     expect(page.locator("#export_bundle_download")).to_be_visible(timeout=10_000)
     page.locator("input[name=export_plot_format][value=png]").check(force=True)   # the picture is compared as a PNG

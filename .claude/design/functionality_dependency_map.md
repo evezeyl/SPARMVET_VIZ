@@ -67,7 +67,7 @@ Validation error at startup if any co-flag is missing.**
 | `tier_toggle_t3_enabled` | ✅ | Required to see T2↔T3 comparison |
 | `hashes_export` | ✅ Always on | ADR-069 |
 
-**Rule:** You cannot have T3 without export. You cannot have T3 without session management. These functionalities are two sides of the same scientific workflow — justify → record → export.
+**Rule:** You cannot have T3 without export. You cannot have T3 without the Session panel. These functionalities are two sides of the same scientific workflow — justify → record → export.
 
 ---
 

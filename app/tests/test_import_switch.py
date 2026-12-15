@@ -84,6 +84,7 @@ class _Manager:
 
     def __init__(self):
         self.imported = []
+        self.expects = []
 
     def growth(self):
         return {"level": None, "lines": []}
@@ -97,8 +98,9 @@ class _Manager:
     def get_session_import_limits(self):
         return None
 
-    def import_session_zip(self, zip_bytes, limits=None, on_exists=None):
+    def import_session_zip(self, zip_bytes, limits=None, on_exists=None, expect=None):
         self.imported.append(zip_bytes)
+        self.expects.append(expect)
         return "s_key"
 
     def read_register(self, sid):
@@ -160,10 +162,28 @@ def test_the_session_panel_creates_the_upload_only_when_on(monkeypatch, tmp_path
             html = _html(found["session_management_ui"]())
         assert ('id="session_import_upload"' in html) is present, enabled
         if not present:
-            assert "Import a .zip session" not in html, "off means not created, not hidden"
+            assert "Import session (.zip)" not in html, "off means not created, not hidden"
 
 
 def test_the_export_panel_creates_the_bundle_import_only_when_on(monkeypatch):
     source = (REPO / "app/handlers/export_handlers.py").read_text(encoding="utf-8")
     assert 'import_allowed(bootloader.is_enabled, "bundle")' in source, "the bundle import block must be built only when its switch is on"
     assert "import_bundle_upload" in source
+
+
+@pytest.mark.parametrize("button, flag, expected", [("import_bundle_upload", "bundle_import_enabled", "bundle"), ("session_import_upload", "session_zip_import_enabled", "session")])
+def test_each_button_hands_the_reader_its_own_kind(monkeypatch, tmp_path, button, flag, expected):
+    """D-1342: the handler of each button asks the reader for its own kind, so the other kind of zip is refused there."""
+    live_input, manager, shown, _, info = _session_world(monkeypatch, tmp_path, enabled={flag})
+    live_input.set(button, info)
+    _flush()
+    assert manager.expects == [expected], (manager.expects, shown)
+
+
+def test_the_labels_and_the_texts_name_one_kind_each(monkeypatch, tmp_path):
+    source = (REPO / "app/handlers/export_handlers.py").read_text(encoding="utf-8")
+    assert "Import bundle (.zip)" in source and "Either zip" not in source
+    _, _, _, found, _ = _session_world(monkeypatch, tmp_path, enabled={"session_management_enabled", "session_zip_import_enabled"})
+    with reactive.isolate():
+        html = _html(found["session_management_ui"]())
+    assert "Import session (.zip)" in html and "Either zip" not in html

@@ -63,7 +63,7 @@ SESSIONS_README_TEXT = (
     "session.json says which original file each copy is). An edit of the template, or of your own files, does not change a session.\n"
     "Your own files are never replaced, moved or deleted by the app. The same file used by two sessions is kept in each of them.\n\n"
     "Please do not edit, rename or delete these files by hand: a session whose copy is gone or changed cannot be restored, and the app says which file.\n"
-    "Delete a session in the Session Management panel: its folder is deleted, with its copies. A session zip is this folder.\n"
+    "Delete a session in the Session panel: its folder is deleted, with its copies. A session zip is this folder.\n"
     "index.json is a summary the app makes again from the folders.\n"
 )
 
@@ -299,7 +299,7 @@ def stored_data_problem(register: Mapping, session_dir: Path, metadata_version: 
         parts.append("the copy the session holds of " + "; ".join(changed) + " was changed outside the app and is no longer the file that was uploaded")
     return notice(f"Session {name} was not restored: " + ", and ".join(parts) + ". No audit step and nothing else of it was put into this view",
                   ["upload the same file again in the Data Import panel: a new session is made on it",
-                   "or delete this session in the Session Management panel"])
+                   "or delete this session in the Session panel"])
 
 
 def _record_of(register: Mapping, table: str, metadata_version: str | None = None) -> dict:

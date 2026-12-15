@@ -1,4 +1,4 @@
-"""After "Keep both" the Session Management panel still works in a real browser (D-0281, D-0050 "No silent error: that is the rule").
+"""After "Keep both" the Session panel still works in a real browser (D-0281, D-0050 "No silent error: that is the rule").
 
 Before the fix the copy was stored as `<key>~imported-<time>`, Shiny refused that text as an id and the whole panel showed one error
 (no Restore, Delete or Import) and stayed broken after a reload. The test seeds a session, imports its own export (the key exists),
@@ -65,7 +65,7 @@ def _wait_for_copies(sm, before: set, timeout_s: float = 15.0) -> list:
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-                    reason="Session Management panel only present for interactive app features files")
+                    reason="Session panel only present for interactive app features files")
 def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_deleted(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.src.bootloader import bootloader
@@ -77,7 +77,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
         page.evaluate(_RECORD_NOTICES)
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 
@@ -100,7 +100,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
         page.reload()   # it stayed broken after a reload before the fix
         _load_data_analysis_recipe(page, shiny_app.url)
         page.evaluate(_RECORD_NOTICES)
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         _show_card(page, "keep_both_panel", f"#session_restore_{session_input_id_part(copy_key)}")
 
@@ -126,7 +126,7 @@ def test_keep_both_leaves_a_working_panel_and_the_copy_can_be_restored_and_delet
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-                    reason="Session Management panel only present for interactive app features files")
+                    reason="Session panel only present for interactive app features files")
 def test_deleting_one_of_two_folders_that_look_alike_leaves_the_other(page: Page, shiny_app: ShinyAppProc):
     """Two folders whose names differ only in `:` and `_` used to share one Delete button: one click deleted both."""
     from app.modules.session_manager import SessionManager, session_input_id_parts
@@ -143,7 +143,7 @@ def test_deleting_one_of_two_folders_that_look_alike_leaves_the_other(page: Page
         _load_data_analysis_recipe(page, shiny_app.url)
         page.evaluate(_RECORD_NOTICES)
         if not page.locator("#session_groups_accordion").count():
-            page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+            page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
             _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", state="attached", timeout=10_000)
         assert parts[first] != parts[second]

@@ -265,7 +265,7 @@ def test_4_the_list_shows_both_sessions_and_each_continue_loads_its_own_data(pag
 
 
 def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
-    _open_panel(page, "Export", "#export_bundle_download")
+    _open_panel(page, "Reproducibility bundle", "#export_bundle_download")
     page.locator("#export_user_name").fill("walk")
     # the pictures as PNG: the colours of the three plots are in the pixels (the large data has red points and coloured bars)
     from PIL import Image
@@ -310,7 +310,7 @@ def test_5_export_the_session_part_and_reimport_it(page: Page, app, tmp_path):
         try:
             _open_app(page2, app2.url)
             _choose(page2, RECIPE)
-            _open_panel(page2, "Export", "#import_bundle_upload")
+            _open_panel(page2, "Reproducibility bundle", "#import_bundle_upload")
             page2.set_input_files("#import_bundle_upload", str(zpath))
             _shows(page2, "Imported as a session of 'cgmlst_hamming'", timeout=120_000)
             _one(page2, "Imported as a session of 'cgmlst_hamming'")
@@ -336,7 +336,7 @@ def test_6_deleting_a_session_removes_its_card_its_confirmation_and_every_line_a
     safe = session_input_id_part(sid)
     page.locator(f"{LIST} .spv-session-list-row").filter(has_text="dysgalactiae").locator(".spv-session-list-continue").click() if page.locator(LIST).count() else None
     _plot_tabs(page, OLD)
-    _open_panel(page, "Session Management", "#session_groups_accordion")
+    _open_panel(page, "Session", "#session_groups_accordion")
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_delete_{safe}"))
     if not page.locator(f"#session_delete_{safe}").is_visible():
         item.first.locator(".accordion-button").click()

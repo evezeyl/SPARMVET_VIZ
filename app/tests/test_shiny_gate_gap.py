@@ -137,7 +137,7 @@ def test_with_a_hidden_selector_home_says_the_recipe_is_not_available_and_the_ex
 
             # the export says so plainly instead of failing
             if not page.locator("#export_bundle_download").is_visible():
-                page.locator("#nav_accordion").get_by_text("Export").first.click()
+                page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
                 wait_shiny(page)
             with page.expect_download(timeout=60_000) as info:
                 page.locator("#export_bundle_download").click()

@@ -89,7 +89,7 @@ def test_an_added_step_is_saved_and_restored_from_the_session_card_after_a_reloa
     # Restore from the card
     restore = page.locator("button[id^='session_restore_']")
     if restore.count() == 0 or not restore.first.is_visible():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         wait_shiny(page)
     expect(restore).to_have_count(1, timeout=30_000)
     restore.first.click()

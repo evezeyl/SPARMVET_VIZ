@@ -1,6 +1,6 @@
 """The switches of the two imports of a finished result (D-1322, D-1334; words PROVISIONAL).
 
-Two kinds: the bundle import (the control of the Export panel) and the session zip import (the control of the Session Management panel).
+Two kinds: the bundle import (the control of the Export panel) and the session zip import (the control of the Session panel).
 Each is one app features flag, set per setup and lockable by the deployment (`app_features_override`). A flag that is not written counts as on.
 Off means the control is not created (positive inclusion, ADR-071) and the server refuses a request that reaches the handler anyway: both
 go through the one question `import_allowed` and the one sentence `import_refusal`. Data Import has its own settings (`data_ingestion_enabled`,

@@ -78,7 +78,7 @@ def open_home(page: Page, url: str) -> None:
 
 def download_bundle(page: Page) -> zipfile.ZipFile:
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         wait_shiny(page)
     page.locator("#export_user_name").fill("idwarning")
     with page.expect_download(timeout=180_000) as info:
@@ -112,7 +112,7 @@ def test_the_warning_blocks_nothing_one_click_makes_it_quiet_and_the_log_and_the
         entries = log_entries()
         assert [e["kind"] for e in entries] == ["checks"] and entries[0]["who"] == "automatic, no user"
         # the Export panel: one line, red until read
-        page.locator("#nav_accordion").get_by_text("Export").first.click()
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
         wait_shiny(page)
         expect(page.locator(".spv-id-export-line")).to_have_text(f"This export includes the log of the ids: {len(missing)} warning(s). Not read yet: see the warning at the top of HOME.")
         z = download_bundle(page)

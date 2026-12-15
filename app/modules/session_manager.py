@@ -320,7 +320,7 @@ def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> 
         "restored": ("no audit step of it was put into this view",
                      "do not edit the files of a session by hand; delete this save file (or the whole session), or restore from a copy of the session folder"),
         "imported": ("nothing was written: the session is not in this app",
-                     "do not edit the files of a session by hand; make the zip again from the Session Management panel"),
+                     "do not edit the files of a session by hand; make the zip again from the Session panel"),
     }[action]
     return notice(f"The save of {when} of session {name} {what}, so it was not {action}: {consequence}", remedy)
 
@@ -581,7 +581,7 @@ class SessionManager:
         same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
         raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
-                                "Continue the one you want from the list of sessions (Session Management).")
+                                "Continue the one you want from the list of sessions (Session panel).")
 
     def find_session(self, recipe_id: str, files: dict, content_sha256: str | None = None, prefer: str | None = None) -> dict | None:
         """READ ONLY: the register of this template on this exact set of main data files (D-0999), or None. With `content_sha256` (D-1062) the register must also hold a copy of the template
@@ -966,11 +966,11 @@ class SessionManager:
     # 22-A-13: Import a zip (a session zip or an export bundle): ONE reader, `app/modules/session_import.py` (ES-3, D-1317)
     # ------------------------------------------------------------------
 
-    def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None, on_exists: str | None = None) -> str:
-        """Unpack the session part of a zip into SPARMVET-VIZ_APP/sessions/ and return the key it is stored under. Both import buttons call this: the zip may be a session zip or an export
-        bundle; every check runs before anything is written (`session_import.import_zip`)."""
+    def import_session_zip(self, zip_bytes: bytes, *, limits: "SessionImportLimits | None" = None, on_exists: str | None = None, expect: str | None = None) -> str:
+        """Unpack the session part of a zip into SPARMVET-VIZ_APP/sessions/ and return the key it is stored under. Both import buttons call this, each with its own `expect` ("bundle" or "session",
+        D-1342); every check runs before anything is written (`session_import.import_zip`)."""
         from app.modules.session_import import import_zip
-        return import_zip(self, zip_bytes, limits=limits, on_exists=on_exists)
+        return import_zip(self, zip_bytes, limits=limits, on_exists=on_exists, expect=expect)
 
     def registers_equal_to(self, zipped: dict) -> list[dict]:
         """D-0743, D-1062: the stored registers with the same recipe and the same main data (and the same template content) as the register of an imported zip, the one touched last first.
@@ -1123,7 +1123,7 @@ class SessionSameRegister(SessionImportRefused):
         self.stored_session_id = stored.get("session_id")
         self.text = (f"The zip was refused and nothing was written: you already have a session for this recipe on this data with the same audit steps: "
                      f"\"{stored.get('label') or stored.get('session_id')}\" (data: {data}). "
-                     "Use that session, or delete it in the Session Management panel and import the zip again.")
+                     "Use that session, or delete it in the Session panel and import the zip again.")
         super().__init__(self.text)
 
 
@@ -1211,7 +1211,7 @@ KEY_CHARS = re.compile(r"[A-Za-z0-9_:]+")
 def session_input_id_part(session_id: str) -> str:
     """The part of a Shiny input id that stands for a session key (letters, digits, underscore only).
 
-    WHY: Shiny refuses any other character in an id, and one refused id breaks the whole Session Management panel.
+    WHY: Shiny refuses any other character in an id, and one refused id breaks the whole Session panel.
     The panel looks the key up from the list of sessions, never from the id text, so two keys that give one id are
     refused when a zip is imported (`import_session_zip`).
     """

@@ -1,4 +1,4 @@
-"""EXPORT-AS-SESSION, slice ES-2: the ONE writer of the session part, used by the Export panel and by the session zip of Session Management.
+"""EXPORT-AS-SESSION, slice ES-2: the ONE writer of the session part, used by the Export panel and by the session zip of Session panel.
 
 The real download generator is run headless on the recipe of `test_export_unread_tables.Wide` (as `test_export_audited_tables.py` runs it). A real session is made with a real
 `SessionManager` (register, the copy of the original recipe, the data copies, saves of the audit steps).
@@ -7,7 +7,7 @@ What is proved (decisions: D-1292, D-1315, D-1317, D-1318, D-1321, D-1324, D-133
 - every member of `session/<id>/` of the bundle equals the file of the session folder on disk, byte for byte; the id log and the audit log are copied beside them;
 - no member under `audit_recipe/`, `data_analysis_recipes_reproducibility/` or `data_reproducibility/`; the tick box of the reproducibility part is gone;
 - a bundle exported with no saved session still holds a session part, with the audit steps of the view saved in it, and the temporary folder is gone afterwards;
-- the session zip of Session Management and the session part of the bundle are written by the same function and agree member by member;
+- the session zip of Session panel and the session part of the bundle are written by the same function and agree member by member;
 - `effective_run.yaml` records the fingerprint (sha256) of `audit_steps.yaml`, of every output file and of every file of the session part, and each one equals the file in the zip;
 - C4: a view whose audit steps (or Reshuffle pins) differ from the newest save of its session gives `EXPORT_NOT_CREATED.txt` and nothing else.
 

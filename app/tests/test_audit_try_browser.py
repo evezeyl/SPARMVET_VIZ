@@ -439,7 +439,7 @@ def test_nothing_of_a_trial_is_in_an_export_a_session_or_a_stored_audited_table(
     wait_preview_rows(page, tables["kept_plot"], timeout=60_000)
     assert register_texts() == registers_before and listing(app_dir("sessions")) == session_files, "a trial alone changes no session file, the register included"
     if not page.locator("#export_bundle_download").is_visible():
-        page.locator("#nav_accordion .accordion-button", has_text="Export").first.click()
+        page.locator("#nav_accordion .accordion-button", has_text="Reproducibility bundle").first.click()
         _wait_shiny(page)
     page.locator("#export_user_name").fill("try")
     with page.expect_download(timeout=180_000) as info:

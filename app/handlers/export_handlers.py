@@ -817,16 +817,16 @@ def define_export_server(input, output, session, *,
             *(
                 [ui.div(
                     ui.tags.div(
-                        "⬇ Import a bundle",
+                        "⬇ Import bundle",
                         style="font-weight:700;font-size:0.85em;margin-bottom:4px;",
                     ),
                     ui.input_file(
-                        "import_bundle_upload", "Reproducibility bundle (.zip)",
+                        "import_bundle_upload", "Import bundle (.zip)",
                         accept=[".zip"], multiple=False,
                     ),
                     ui.tags.small(
-                        "Either zip can be imported here, a bundle or a session zip: both are read by the same check, "
-                        "and the session is stored in Session Management (it is not opened: press Restore there).",
+                        "Only a reproducibility bundle can be imported here; a session zip is imported in the Session panel (Import session). "
+                        "The session of the bundle is stored in the Session panel (it is not opened: press Restore there).",
                         class_="text-muted d-block mb-1",
                         style="font-size:0.7em;",
                     ),
@@ -838,7 +838,7 @@ def define_export_server(input, output, session, *,
             ),
             ui.div(
                 ui.tags.div(
-                    "⬆ Export",
+                    "⬆ Export bundle",
                     style="font-weight:700;font-size:0.85em;margin-bottom:4px;",
                 ),
                 ui.input_text(
@@ -1009,7 +1009,7 @@ def define_export_server(input, output, session, *,
         - report.qmd      Quarto source report embedding all plots and datasets
         - README.txt      Bundle data analysis recipe (timestamp, data analysis recipe, app features, preset)
         - session/<session id>/ the session as the app stores it, byte for byte (the register, the copy of the original recipe, the data copies, every save of the audit steps) with the
-                          copies of the id log and the audit log beside it (ES-2: one writer with the session zip of Session Management, D-1317; always, D-1315)
+                          copies of the id log and the audit log beside it (ES-2: one writer with the session zip of the Session panel, D-1317; always, D-1315)
         """
         import io
         import zipfile
@@ -2287,7 +2287,7 @@ def define_export_server(input, output, session, *,
                     _dsp_lines.append(f"  {_ds_k}: {_ds_p}")
 
             # ── The session part (EXPORT-AS-SESSION, ES-2; D-1292, D-1315, D-1317, D-1321): `session/<session id>/`, the session folder byte for byte, the copies of the id log and the
-            # audit log beside it, written by the ONE writer that the session zip of Session Management uses too. With no saved session the folder is built here in a temporary place and removed again.
+            # audit log beside it, written by the ONE writer that the session zip of the Session panel uses too. With no saved session the folder is built here in a temporary place and removed again.
             _session_prefix = f"{bundle_dir}/{SESSION_PART_DIR}/"
             _session_part_record: dict = {"folder": None, "built_at_export": _session_mode == "temporary"}
             try:
@@ -2401,7 +2401,7 @@ def define_export_server(input, output, session, *,
                 "The session (session/<session id>/)",
                 "  This folder is the session as the app kept it: the original recipe, unchanged, the data files, and the audit steps, each save with its checksum.",
                 "  The app builds the audited tables and plots from the original recipe and the audit steps; there is no separate audited recipe file.",
-                "  To work on this analysis again, import this zip in the Session Management panel and press Restore.",
+                "  To work on this analysis again, import this zip in the Session panel and press Restore.",
                 "  Do not edit any file of this folder by hand: the app refuses a changed file at import and at Restore.",
                 "",
                 "IMPORTANT — keep the folder structure intact.",

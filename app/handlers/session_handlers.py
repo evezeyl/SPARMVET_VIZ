@@ -1,5 +1,5 @@
 """app/handlers/session_handlers.py
-Session Management panel + import/restore/delete reactive handlers.
+Session panel + import/restore/delete reactive handlers.
 
 Extracted from home_theater.py in Phase 24-B (ADR-051).
 
@@ -190,12 +190,12 @@ def define_session_server(input, output, session, *,
             return None
         return [v for v in existing if v in wanted]
 
-    # ── 22-D: Session Management Panel ────────────────────────────────────────
+    # ── 22-D: Session panel ────────────────────────────────────────
 
     @output
     @render.ui
     def session_management_ui():
-        """Session Management panel — gated by session_management_enabled flag.
+        """Session panel — gated by session_management_enabled flag.
 
         Gated by the flag, never by an app features name (ADR-053).
         """
@@ -226,7 +226,7 @@ def define_session_server(input, output, session, *,
         export_active_btn = (
             ui.download_button(
                 "session_export_active",
-                "💾 Export Active Session (.zip)",
+                "💾 Export session (.zip)",
                 class_="btn-outline-primary btn-sm w-100 mb-1",
             )
             if active_key
@@ -234,7 +234,7 @@ def define_session_server(input, output, session, *,
         )
 
         header = ui.div(
-            ui.p("Session Management", class_="ultra-small fw-bold mb-1"),
+            ui.p("Export or import a session", class_="ultra-small fw-bold mb-1"),
             export_active_btn,
             # D-1334: off means the control is not created
             ui.div(
@@ -242,7 +242,7 @@ def define_session_server(input, output, session, *,
                     "session_import_upload", None,
                     accept=[".zip"], multiple=False,
                 ),
-                ui.tags.small("Import a .zip session", class_="text-muted"),
+                ui.tags.small("Import session (.zip)", class_="text-muted"),
                 class_="upload-row mb-1",
             ) if import_allowed(bootloader.is_enabled, "session_zip") else ui.div(),
         )
@@ -392,15 +392,17 @@ def define_session_server(input, output, session, *,
     # written. The waiting zip is kept in memory only (a cancelled import leaves no file behind); it is plain handler
     # state, written only from the effects below and never read by a render (ui_implementation_contract.md section 14).
     _waiting_import: dict = {}
+    _EXPECT = {"session_zip": "session", "bundle": "bundle"}      # the kind of zip each button accepts (D-1342)
 
     @_notify.as_one_result
-    def _finish_import(on_exists: str | None, zip_bytes: bytes) -> None:
+    def _finish_import(on_exists: str | None, zip_bytes: bytes, expect: str) -> None:
         from app.modules.session_manager import SessionIdExists, SessionSameRegister
         try:
             restored_key = session_manager.import_session_zip(
-                zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists)
+                zip_bytes, limits=bootloader.get_session_import_limits(), on_exists=on_exists, expect=expect)
         except SessionIdExists as exc:
             _waiting_import["zip"] = zip_bytes
+            _waiting_import["expect"] = expect
             ui.modal_show(ui.modal(
                 ui.p("A session with this key already exists. Replace it, keep both, or cancel?"),
                 ui.p(f"Key: {exc.session_id}"),
@@ -432,7 +434,7 @@ def define_session_server(input, output, session, *,
         _notify(f"✅ {imported_line(session_manager, restored_key)}" + (f" ({what})" if what else ""), type="message", duration=10)
 
     def _start_import(file_info, kind: str) -> None:
-        """ONE import (D-1317): the same reader takes the file of either import button, a bundle zip or a session zip.
+        """ONE import (D-1317, D-1342): the same reader takes the file of each import button, but each button accepts only its own kind of zip.
 
         `kind` is the button the file came from. Its switch is asked here too, on the server, so a request that reaches the handler although the
         control is not created is refused (D-1322, D-1334; PROVISIONAL words).
@@ -454,7 +456,7 @@ def define_session_server(input, output, session, *,
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
-        _finish_import(None, zip_bytes)
+        _finish_import(None, zip_bytes, _EXPECT[kind])
 
     @reactive.Effect
     @reactive.event(input.session_import_upload)
@@ -468,13 +470,14 @@ def define_session_server(input, output, session, *,
 
     def _answer_import(on_exists: str | None) -> None:
         zip_bytes = _waiting_import.pop("zip", None)
+        expect = _waiting_import.pop("expect", None)
         ui.modal_remove()
         if on_exists is None:
             return
         if zip_bytes is None:
             _notify("No imported zip is waiting; nothing was written. Suggestion: upload the zip again.", type="warning", duration=8)
             return
-        _finish_import(on_exists, zip_bytes)
+        _finish_import(on_exists, zip_bytes, expect)
 
     @reactive.Effect
     @reactive.event(input.session_import_replace)
@@ -569,7 +572,7 @@ def define_session_server(input, output, session, *,
                 _restore_session(str(answer["session"]))
             except Exception as exc:
                 _notify(notice(f"The session {str(answer['session'])[:24]} could not be continued",
-                               "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session Management panel", exc), type="error", duration=10)
+                               "check that the session folder can be read and try again; if it keeps failing, delete the session in the Session panel", exc), type="error", duration=10)
 
     # Session restore + delete handlers are registered dynamically per session.
     # Because Shiny requires input IDs to be registered at render time, we use
@@ -795,7 +798,7 @@ def define_session_server(input, output, session, *,
             _notify(f"No new session was started and nothing was changed: {exc}.", type="warning", duration=12)
             return
         except Exception as exc:      # noqa: BLE001 - never silent
-            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", "check the Session Management panel and choose again", exc), type="error", duration=12)
+            _notify(notice(f"No new session was started ({sk[:24]} is unchanged)", "check the Session panel and choose again", exc), type="error", duration=12)
             return
         # the view holds the old session's steps in memory: they are saved in the session (every Add and removal writes a save), so leaving it loses nothing; a Restore brings them back
         _clear_view_of([sk], tell=False)
@@ -804,7 +807,7 @@ def define_session_server(input, output, session, *,
             recipe_run_version.set(recipe_run_version.get() + 1)
         if started.data_changed and data_refresh_trigger is not None:
             data_refresh_trigger.set(data_refresh_trigger.get() + 1)
-        _notify(f"The old session {sk[:24]} stays as it is (see the Session Management panel; Restore reopens it on its own copy of the old template). A new session starts on the template as it is now, "
+        _notify(f"The old session {sk[:24]} stays as it is (see the Session panel; Restore reopens it on its own copy of the old template). A new session starts on the template as it is now, "
                 "with no audit steps and no data: choose the data it runs on (Data Import).", type="message", duration=12)
 
     # HOM-54: confirm-before-destroy, same ui.modal/modal_button/modal_show/modal_remove
@@ -906,12 +909,12 @@ def define_session_server(input, output, session, *,
         except recipe_copy.CopyError as exc:
             return None, notice(
                 f"This session cannot run: {exc}. Nothing was restored",
-                "a session works only on its own copy of the template and is never moved to the template file; delete this session in the Session Management panel and start again from the template")
+                "a session works only on its own copy of the template and is never moved to the template file; delete this session in the Session panel and start again from the template")
         saved = (t3_ghosts[0].get("data_analysis_recipe_sha256") if t3_ghosts else "") or ""
         if saved and saved != copy.sha256:
             return None, notice(
                 "The newest save of this session was not made on the session's copy of its template (the save was edited by hand or comes from another session). Nothing was restored",
-                "check the session folder; delete this session in the Session Management panel if you do not know where the save comes from")
+                "check the session folder; delete this session in the Session panel if you do not know where the save comes from")
         # D-1313: the copy is judged by the recipe check with the profile `audit` before the session is opened (it may hold audit steps); a copy that fails is refused, nothing is applied
         stored = session_data.path_in(session_manager.folder_of(session_id), sr.copy_record(ghost).get("copy_path"))      # `read_kept` has just checked that it is inside the folder
         check_refusal = recipe_copy.copy_check_refusal(stored, "restored")

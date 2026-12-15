@@ -1,6 +1,6 @@
-"""The ONE reader of every import (EXPORT-AS-SESSION, slice ES-3): the export bundle and the session zip of Session Management.
+"""The ONE reader of every import (EXPORT-AS-SESSION, slice ES-3): the export bundle and the session zip of Session panel.
 
-What the HOME user gets: each of the two import buttons (the bundle's and the session's) accepts either zip (D-1317). The reader finds the session part of the zip (`<id>/` of a session zip,
+What the HOME user gets: each of the two import buttons (the bundle's and the session's) accepts only its own kind of zip (D-1342). The reader finds the session part of the zip (`<id>/` of a session zip,
 `<bundle>/session/<id>/` of an export bundle), checks it, and stores it as a session in the app folder. It reads ONLY the session part (C6): the results of a bundle (plots, tables, report) are
 outputs, they are not read; they are only cross-checked through the fingerprints that `effective_run.yaml` records. The import never opens the session: the user presses Restore (D-0950).
 
@@ -249,20 +249,32 @@ def imported_line(manager: SessionManager, session_id: str) -> str:
     register = manager.read_register(session_id) or {}
     label = register.get("label") or session_id
     recipe = register.get("recipe_name") or register.get("data_analysis_recipe_id") or "the recipe"
-    return f"Imported as a session of '{recipe}' ({label}). Find it in Session Management and press Restore."
+    return f"Imported as a session of '{recipe}' ({label}). Find it in the Session panel and press Restore."
 
 
-def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImportLimits | None = None, on_exists: str | None = None) -> str:
+KIND_REFUSALS = {
+    # D-1342 (PROVISIONAL words): what is said when a button gets the other kind of zip; keyed by the kind that was expected
+    "bundle": "this is a session zip, not a reproducibility bundle. Import it in the Session panel with Import session.",
+    "session": "this is a reproducibility bundle, not a session zip. Import it in the Reproducibility bundle panel with Import bundle.",
+}
+
+
+def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImportLimits | None = None, on_exists: str | None = None, expect: str | None = None) -> str:
     """Store the session of a zip (a bundle or a session zip) in `sessions/`. Returns the key it is stored under.
 
     A key that already exists is never written over silently: with `on_exists=None` this raises `SessionIdExists` and writes nothing; the caller asks the user and calls again with "replace"
-    (the stored session is replaced) or "keep_both" (stored under `<key>_imported_<time>`, PROVISIONAL naming). A zip that is refused, or an import that fails, leaves no file behind."""
+    (the stored session is replaced) or "keep_both" (stored under `<key>_imported_<time>`, PROVISIONAL naming). A zip that is refused, or an import that fails, leaves no file behind.
+
+    `expect` is the kind the button wants, "bundle" (Import bundle) or "session" (Import session); a zip of the other kind is refused with a line that names the right button (D-1342), before anything is
+    written. The buttons of the app always pass it; None (tests, scripts) reads either kind."""
     from app.modules.renamed_keys import legacy_session_problem, refused_audit_step_in_ghost
     if not manager.writable:
         raise SessionsNotWritable(manager.not_writable_text())
     limits = limits or SessionImportLimits.default()
     if on_exists not in (None, "replace", "keep_both"):
         raise ValueError(f"on_exists must be None, 'replace' or 'keep_both', not {on_exists!r}")
+    if expect not in (None, "bundle", "session"):
+        raise ValueError(f"expect must be None, 'bundle' or 'session', not {expect!r}")
     # row 1: the file, then the names, then the declared unpacked size
     try:
         zf = zipfile.ZipFile(io.BytesIO(zip_bytes), "r")
@@ -288,6 +300,8 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
                 # A session is its register (D-0716): saves with no session.json would be stored as a folder that the list does not show, so it is refused here.
                 raise SessionImportRefused(f"{_REFUSED}: it holds saves of audit steps but no session.json, the register that makes it a session.")
             raise SessionImportRefused(f"{_REFUSED}: this zip holds no session, so it cannot be imported.")
+        if expect is not None and layout.kind != expect:
+            raise SessionImportRefused(f"{_REFUSED}: {KIND_REFUSALS[expect]}")
         _top_folder(infos, layout)
         prefix, session_id = layout.prefix, layout.session_id
         if layout.kind == "bundle" and not KEY_CHARS.fullmatch(session_id):
@@ -339,7 +353,7 @@ def import_zip(manager: SessionManager, zip_bytes: bytes, *, limits: SessionImpo
             if member not in members:
                 raise SessionImportRefused(
                     f"{_REFUSED}: it does not hold {copy['name']}, which the session holds in its folder. A session zip made by the app holds every file of the session folder; "
-                    "make the zip again from the Session Management panel.")
+                    "make the zip again from the Session panel.")
             if hashlib.sha256(zf.read(member)).hexdigest() != copy["sha256"]:
                 raise SessionImportRefused(f"{_REFUSED}: its copy of {copy['name']} is not the file the session recorded (its content changed after the zip was made).")
             if copy["what"] == "recipe":

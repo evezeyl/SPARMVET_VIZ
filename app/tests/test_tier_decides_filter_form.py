@@ -240,7 +240,7 @@ def _print_flags(page: Page) -> None:
     seen = {
         "audit (t3_sandbox_enabled) -> Pipeline Audit panel": page.locator("text=Pipeline Audit").count() > 0,
         "sessions (session_management_enabled) -> Session panel": page.locator("#nav_accordion .accordion-button:has-text('Session')").count() > 0,
-        "export (export_enabled) -> Export panel": page.locator("#nav_accordion .accordion-button:has-text('Export')").count() > 0,
+        "export (export_enabled) -> Export panel": page.locator("#nav_accordion .accordion-button:has-text('Reproducibility bundle')").count() > 0,
         "blueprint (blueprint_enabled) -> Blueprint nav": page.locator("text=Blueprint").count() > 0,
     }
     print(f"\nFLAGS qa.yaml: audit={on['t3_sandbox_enabled']} sessions={on['session_management_enabled']} export={on['export_enabled']} "

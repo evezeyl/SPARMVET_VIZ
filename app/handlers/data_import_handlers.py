@@ -428,7 +428,7 @@ def define_data_import_server(input, output, session, *,
         warnings = [w for v in verdicts for w in v.warnings]
         _notify(
             f"✅ {len(outcome.kept)} file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. {names}. "
-            "This data is a session of its own (Session Management panel)." + ("".join(" ⚠️ " + w for w in warnings)),
+            "This data is a session of its own (Session panel)." + ("".join(" ⚠️ " + w for w in warnings)),
             type="warning" if warnings else "success", duration=15 if warnings else 10,
         )
         # S7: the result of a metadata upload is kept for this panel (D-0987); the steps applied again are added by HOME's effect of the update when the view reads the new file

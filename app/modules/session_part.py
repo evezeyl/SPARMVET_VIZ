@@ -1,6 +1,6 @@
-"""The session part of a zip: ONE writer for the export bundle and the session zip of Session Management (EXPORT-AS-SESSION, slice ES-2).
+"""The session part of a zip: ONE writer for the export bundle and the session zip of Session panel (EXPORT-AS-SESSION, slice ES-2).
 
-What the HOME user gets: the export bundle always holds the session as it is on disk (`session/<session id>/`), and the session zip of Session Management holds the same files
+What the HOME user gets: the export bundle always holds the session as it is on disk (`session/<session id>/`), and the session zip of Session panel holds the same files
 under `<session id>/`: one layout (D-1317). The folder goes in byte for byte (the register, the copy of the original recipe, the data copies, every save of the audit steps);
 the two logs of the session (the id log and the audit log, D-1318) are copied in beside them. Nothing inside the session folder is written at export (D-1292, C1).
 
@@ -91,7 +91,7 @@ def steps_check(session_manager, session_id: str, view_steps: list, view_overrid
     text = notice(
         f"The audit steps shown in this view are not the ones saved in the session (its newest save is of {when}), so nothing was exported: an export holds the session as it was saved, "
         "and a bundle made now would not give the figures on the screen again when it is imported",
-        "add or remove an audit step (each of them saves the session) or restore the session from the Session Management panel, then export again")
+        "add or remove an audit step (each of them saves the session) or restore the session from the Session panel, then export again")
     return "refused", text
 
 

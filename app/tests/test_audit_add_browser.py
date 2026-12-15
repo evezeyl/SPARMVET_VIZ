@@ -257,7 +257,7 @@ def test_a_restore_brings_back_an_added_step_with_its_mark_and_not_a_removed_one
     key = json.loads(newest.read_text())["session_id"]
     safe = session_input_id_parts([s["session_id"] for s in manager.list_all_sessions()])[key]
     if not page.locator(f"#session_restore_{safe}").is_visible():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         wait_shiny(page)
     page.locator(f"#session_restore_{safe}").click()
     wait_shiny(page, 60_000)

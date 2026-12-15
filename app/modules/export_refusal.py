@@ -32,10 +32,10 @@ def unavailable_export_text(recipe_id: str, error, record: dict | None) -> str:
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
         if isinstance(error, SeveralSessions):
-            what_to_do = ("What to do: open the Session Management panel and continue the session you want to export (Restore); "
+            what_to_do = ("What to do: open the Session panel and continue the session you want to export (Restore); "
                           "then the export works.\n")
         else:
-            what_to_do = ("What to do: the session's copy of the template is never edited. Delete this session in the Session Management panel and start a new session "
+            what_to_do = ("What to do: the session's copy of the template is never edited. Delete this session in the Session panel and start a new session "
                           "from the template (choose the template again); then the export works.\n")
         return (f"The export was not created: this session cannot run, so nothing was exported.\n\n"
                 f"The data analysis recipe '{recipe_id}': {error}\n\n"
@@ -58,8 +58,8 @@ def export_refusal(bootloader, recipe_id: str, error, notify) -> bytes | None:
     text = unavailable_export_text(recipe_id, error, record)
     if _session_cannot_run(error):
         from app.modules.recipe_copy import SeveralSessions
-        remedy = ("Continue the session you want in the Session Management panel, then export again." if isinstance(error, SeveralSessions)
-                  else "Delete this session in the Session Management panel and start a new one from the template, then export again.")
+        remedy = ("Continue the session you want in the Session panel, then export again." if isinstance(error, SeveralSessions)
+                  else "Delete this session in the Session panel and start a new one from the template, then export again.")
         notify(f"Export not created: this session cannot run ({error}). {remedy}", type="error", duration=None)
     else:
         notify(f"Export not created: the data analysis recipe '{recipe_id}' is not available (it failed its checks). "
