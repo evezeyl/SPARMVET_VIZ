@@ -31,7 +31,8 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
-from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, render_name
+from app.modules.export_names import (bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, plot_table_error_member, plot_table_member,
+                                      render_name)
 from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.table_keys import audit_steps_hash, tier2_steps, tier3_steps
@@ -1422,7 +1423,7 @@ def define_export_server(input, output, session, *,
                         elif plot_fmt == "svg":
                             raw = _embed_svg_provenance(raw, prov, p_id, _ds_key, on_problem=_no_keys)
                         plot_bytes[p_id] = raw
-                        zf.writestr(f"{bundle_dir}/{_safe_ds}/plots/{plot_file(p_id)}.{plot_fmt}", raw)
+                        zf.writestr(f"{bundle_dir}/{_safe_ds}/plots/{plot_picture_member(p_id, plot_fmt)}", raw)
 
                         # When SVG plots + PDF report: also render PNG for Quarto
                         # (LuaLaTeX cannot embed SVGs without rsvg-convert)
@@ -1446,7 +1447,7 @@ def define_export_server(input, output, session, *,
                         drawn_records[p_id] = failed_plot_record(cfg.raw_config, spec, e)
                         _lost(f"the plot '{p_id}'", e)
                         zf.writestr(
-                            f"{bundle_dir}/{_safe_ds}/plots/{plot_file(p_id)}_ERROR.txt",
+                            f"{bundle_dir}/{_safe_ds}/plots/{plot_picture_error_member(p_id)}",
                             failed_plot_stub(e),
                         )
 
@@ -1547,12 +1548,12 @@ def define_export_server(input, output, session, *,
                             tsv_path = tmpdir_path / f"{safe_ds}_T3_{render_name(_t3_pid)}.tsv"
                             lf_t3.collect().write_csv(str(tsv_path), separator="\t")
                             with open(tsv_path, "rb") as f:
-                                zf.writestr(f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}.tsv", f.read())
+                                zf.writestr(f"{bundle_dir}/{safe_ds}/{plot_table_member(_t3_pid)}", f.read())
                             _t3_written.add((ds_key, _t3_pid))
                         except Exception as e:
                             _lost(f"the table file of the plot '{_t3_pid}'", e)
                             zf.writestr(
-                                f"{bundle_dir}/{safe_ds}/T3_data_{plot_file(_t3_pid)}_ERROR.txt",
+                                f"{bundle_dir}/{safe_ds}/{plot_table_error_member(_t3_pid)}",
                                 f"T3 data export failed:\n{e}"
                             )
 

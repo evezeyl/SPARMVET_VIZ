@@ -11,6 +11,14 @@ itself is judged at the start by `release/launch.py`.
 
 The length of each stored file name is ALSO judged in bytes (`utils.portable_names.name_length_problem`: 255 UTF-8 bytes on Linux, 255 UTF-16 units on Windows and macOS, D-1286); the path budget above counts characters (UTF-16 units: an NFC Latin letter is one), as Windows does.
 
+The files the EXPORT writes from a plot id are judged the same way (`export_problem`, called by `name_problem`): `T3_data_<plot>.tsv`, `T3_data_<plot>_ERROR.txt`, `plots/<plot>.png|svg|pdf` and
+`plots/<plot>_ERROR.txt` (the longest is the plot id plus 18 characters), each in bytes as one path component, so that a recipe that passes the check gives a bundle that extracts on Linux. A table id needs no extra
+check: the stored name `<recipe id>@<table id>.parquet` is longer than its folder name in the bundle, and the session part holds only stored names. The whole path of a member is not counted: the path budget
+below is about the stored files of the app, and the bundle is extracted wherever the user chooses.
+
+A plot with no tier-3 steps stores nothing, but the build still asks for the name of its Tier 3 file and removes it if found (`orchestrator.materialize_tier3`), so that name is judged in bytes for EVERY plot
+(`plot_stored_names`); only the path budget keeps counting what is stored. Found by the names study 2026-12-15, section 12.6: a plot id of 243 characters made the export fail with Errno 36 at that removal.
+
 Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
 """
@@ -19,7 +27,7 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths
 # consumed_by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
-# consumes: libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
+# consumes: app/modules/export_names.py (plot_member_names: the files an export writes from a plot id), libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps
 
@@ -27,11 +35,13 @@ from pathlib import Path
 from typing import Optional
 
 from app.modules.app_root import app_folder
+from app.modules.export_names import plot_member_names
 from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
 from utils import path_length, portable_names
 from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
 
 _USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
+_EXPORT_ADDS = len("T3_data_") + len("_ERROR.txt")    # what the export adds around a plot id in its longest file name
 _TRIAL_TOKEN = "0" * 12                 # `audit_trial/<12 hex>/` (audit_trial.new_token)
 
 
@@ -63,6 +73,32 @@ def longest_paths(raw: dict, recipe_id: str) -> list[tuple[str, str]]:
     return sorted(found, key=lambda item: -len(item[1]))
 
 
+def plot_stored_names(raw: dict, recipe_id: str) -> list[str]:
+    """The name of the Tier 3 file of EVERY plot that reads a table, with or without steps of its own: the build asks for the name of a plot with no steps too (it removes a file the plot may have
+    stored before, `orchestrator.materialize_tier3`), so a name over the limit of the system fails there even when nothing is stored. Judged in bytes only: the path budget counts what is stored."""
+    names = []
+    for plot_id, entry in plot_entries(raw).items():
+        target = entry.get("target_dataset")
+        if isinstance(target, str):
+            names.append(tier3_path_for(app_folder(_USER, "tables"), recipe_id, target, plot_id).name)
+    return names
+
+
+def export_problem(raw: dict) -> Optional[tuple[str, str]]:
+    """None, or (the problem, the tip) when a file name the export writes from a plot id is over 255 bytes (UTF-8) or 255 UTF-16 units, so that the bundle could not be extracted on Linux."""
+    for plot_id in plot_entries(raw):
+        if not isinstance(plot_id, str):
+            continue
+        for member in plot_member_names(plot_id):
+            too_long = portable_names.name_length_problem(member)
+            if too_long:
+                room = portable_names.MAX_NAME_BYTES - _EXPORT_ADDS
+                return (f"The plot id '{plot_id}' is too long for the export: the export would write the file '{member}', and {too_long}.",
+                        f"Shorten the plot id '{plot_id}' to at most {room} bytes (the export adds up to {_EXPORT_ADDS} characters to it, and a file name may be at most {portable_names.MAX_NAME_BYTES} bytes; a plain letter is one byte, a letter with an accent two). "
+                        "The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/).")
+    return None
+
+
 def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_RELATIVE_BUDGET) -> Optional[tuple[str, str]]:
     """None, or (the problem, the tip) in plain words when a name of the recipe makes a path longer than `budget`: it names the stored name that is too long, its length and by how much.
 
@@ -75,11 +111,14 @@ def name_problem(raw: dict, recipe_id: str, budget: int = path_length.USER_DATA_
         longest = longest_paths(raw, measured_id)
     except (ValueError, KeyError, TypeError):
         return None
+    in_export = export_problem(raw)
+    if in_export:
+        return in_export
     if not longest:
         return None
     # D-1286: the length of one file name is also judged in BYTES (a Linux file name stops at 255 UTF-8 bytes; a letter takes 2 or 3 bytes), apart from the character budget of the whole path
     # below, which counts characters (UTF-16 units, as Windows does); the check is made on the name in NFC, the form the app writes
-    for stored, _ in longest:
+    for stored in [stored for stored, _ in longest] + plot_stored_names(raw, measured_id):
         too_long = portable_names.name_length_problem(stored)
         if too_long:
             return (f"A name of this recipe is too long as a file name: the app would store '{stored}', and {too_long}.",
