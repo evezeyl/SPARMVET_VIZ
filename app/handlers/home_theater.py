@@ -2280,6 +2280,11 @@ def define_server(input, output, session, *,
             from app.modules.recipe_copy import CopyError as _CopyError, SeveralSessions as _SeveralSessions
             if isinstance(exc, _CopyError) and not isinstance(exc, _SeveralSessions):
                 return      # W2: the session's copy of the template cannot be used; HOME's theater says why (`view_data_status`), nothing else is told twice. More than one session of this data is told here too: it is an error state the user must act on (D-0999)
+            if isinstance(exc, _SeveralSessions):
+                # D-1339: not a failure to compute keys: several sessions hold this data and the app opens none. The line of the exception says what to do (continue one from the list); it is the
+                # result line of the session panel, like the same state found by the record above, so the Restore of one of the sessions replaces it
+                _tell_provenance_failure("keys", "⚠️ " + str(exc), _notify_session)
+                return
             _tell_provenance_failure("keys", "⚠️ " + notice(
                 "The recipe and data keys of this session could not be computed, so audit steps cannot be saved and a saved "
                 "session cannot be compared until they can", "check that the recipe file and the data files can be read, "
