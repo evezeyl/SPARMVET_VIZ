@@ -20,7 +20,7 @@ Owner: the coordinator.
 
 ## Open questions
 
-### 196. Hyphens and spaces in names: the test results (OPEN)
+### 196. Hyphens and spaces in names: the test results (OPEN: study running)
 
 The test was run on 2026-12-15 (headless, Linux, real build, export and report render). Report: `tmpAI/reports/hyphen_space_names_2026-12-15.md`. Not run: Windows, the browser screens, import of a bundle or session, the lineage panel, the Gallery, other characters.
 
@@ -43,7 +43,9 @@ Options:
 
 Silent risk to know: a column with a space or hyphen must be quoted in a formula, and nothing warns the user.
 
-Your answer:
+Your answer: none of A, B or C as written; a principle. Allow a name wherever it causes no problem. Forbid only what would make the app not work as it should: the rule is to avoid problems on different operating systems, Linux included. Where quotes are required (for example a column with a space or hyphen in a formula), document it for the user. So the allow and forbid list must be built from how each name would make the app not work, not from habit.
+Further answer: file names are problematic, so the working rule is option 2 (a problem is also what breaks normal use of the exported files on the command line). The coordinator does the correct testing, so that we know where each kind of name is safe and where it is not, including running the app in a Windows sandbox. The final allow and forbid list comes back to her as a question with the evidence. Until then a hyphen in a plot id is allowed (no problem found; it matches D-1286).
+Recorded: D-1343, D-1344. The study (task NAMES-STUDY) builds the table; the allow and forbid list comes back here as a new question with the evidence.
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
