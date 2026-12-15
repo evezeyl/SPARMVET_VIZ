@@ -2,6 +2,7 @@
 
 ## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
 
+- **2026-12-15 (UML):** UML export boxes corrected (9534efaa, 05b14aac), model check clean. Open now: questions 196, 225, 226, 227, 228 (FOR_EVE/QUESTIONS.md); FLAKY-TWO-PLACES-UNDER-LOAD waits for a reoccurrence; IMPORT-SWITCH-SESSION-COUPLING waits for Eve; REMEASURE-SAMPLES-COUNT waits for 225. Nothing running.
 - **2026-12-15:** FLAKY-AUDIT-TRY-AND-RETURN-STATE merged 68dd57aa; FLAKY-TRIAL-ENDS-NOTICE and BROWSER-MAP-INCOMPLETE-COVERAGE running (builder, worktrees .claude/worktrees/flaky-notice and map-coverage).
 
 - **2026-12-15 (latest):** 325bdad5 notice flake fixed (FLAKY-TRIAL-ENDS-NOTICE), 56c9825a one-notice count (TRIAL-ONE-NOTICE-COUNT); NIGHTLY-MAP-LIBS-PATH closed (no change needed). Open: FLAKY-TWO-PLACES-UNDER-LOAD (waits for a reoccurrence), UML-AUDIT-RECIPE-RUNS-ALONE (needs StarUML), questions 196, 225 to 228.
