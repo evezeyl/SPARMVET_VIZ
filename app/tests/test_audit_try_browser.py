@@ -33,6 +33,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
+from app.shared.notices import result_id
 from app.tests.browser_view import in_audit_mode, open_plot, preview_rows, set_compare, set_mode, show_place, show_plot, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_view import World
@@ -384,6 +385,9 @@ def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, ta
     wait_shiny(page)
     # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
+    # One action, one line: exactly ONE notification is up, and it is the audit panel's fixed id (shiny writes it as shiny-notification-<id>).
+    expect(page.locator("#shiny-notification-panel .shiny-notification")).to_have_count(1)
+    expect(page.locator(f"#shiny-notification-{result_id('audit')}")).to_have_count(1)
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     assert trial_files() == []
