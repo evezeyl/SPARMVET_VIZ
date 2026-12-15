@@ -30,8 +30,8 @@ No dependencies. Safe to enable in any app features.
 
 | Flag | Control it creates | Also needs |
 |---|---|---|
-| `bundle_import_enabled` | "Import a bundle" block of the Export panel (`import_bundle_upload`) | `export_enabled` (the panel) |
-| `session_zip_import_enabled` | "Import a .zip session" of the Session Management panel (`session_import_upload`) | `session_management_enabled` (the panel) |
+| `bundle_import_enabled` | "Import bundle" block of the Reproducibility bundle panel (`import_bundle_upload`) | `export_enabled` (the panel) |
+| `session_zip_import_enabled` | "Import session (.zip)" of the Session panel (`session_import_upload`) | `session_management_enabled` (the panel) |
 
 Off means the control is NOT created (positive inclusion, ADR-071) and the server refuses an import that reaches the handler anyway (`app/modules/import_switch.py`, asked by `session_handlers._start_import`; the kind is the control the file came from). `static`, `web-demo` and `demo-vetinst` have both off; every other file has both on. Data Import (`data_ingestion_enabled`, `metadata_ingestion_enabled`) has its own settings and is not touched. Export is switched by `export_enabled` alone (the panel, its handlers, its downloads and the ready script are all gated by it, `export_handlers.py`, `ui.py:96`). Tests: `app/tests/test_import_switch.py`, the control counts in `app/tests/test_every_app_features_starts.py`.
 

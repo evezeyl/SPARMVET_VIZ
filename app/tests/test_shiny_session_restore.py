@@ -175,7 +175,7 @@ def _wait_reasons(page: Page, step: str, expected: list[str], timeout: int = 15_
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-                    reason="Session Management panel only present for interactive app features files")
+                    reason="Session panel only present for interactive app features files")
 def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager
     from app.src.bootloader import bootloader
@@ -190,7 +190,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
 
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
         for label in ("restore_once_saved", "restore_once_empty"):
@@ -268,7 +268,7 @@ def test_one_click_on_restore_and_on_delete_acts_once(page: Page, shiny_app: Shi
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-                    reason="Session Management panel only present for interactive app features files")
+                    reason="Session panel only present for interactive app features files")
 def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_nothing(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """D-0317: one click on Restore of a session saved against another recipe shows the refusal line once, no 'Session restored',
     and the audit steps of the view are what they were."""
@@ -285,7 +285,7 @@ def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_noth
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
         before = _reasons(page)
@@ -304,7 +304,7 @@ def test_restore_of_a_session_of_another_recipe_is_refused_once_and_applies_noth
 
 
 @pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-                    reason="Session Management panel only present for interactive app features files")
+                    reason="Session panel only present for interactive app features files")
 def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """G1 guard (Eve 2026-11-28): a session of the open recipe whose data differ from the data on disk: Restore is refused once, the message names both sets of data,
     no step reaches the view, and the table shown is the table that was shown."""
@@ -321,7 +321,7 @@ def test_restore_of_a_session_made_on_other_data_is_refused_and_applies_nothing(
         _open_filters_panel(page)
         _navigate_to_mlst_plot(page)
         set_view(page, "T3")
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
         badge_before = page.locator("#home_data_preview_badge").inner_text()

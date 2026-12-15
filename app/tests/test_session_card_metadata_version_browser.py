@@ -24,12 +24,12 @@ GROUP = ".nav-link:has-text('Quality Control')"
 OPENING_MS = 90_000
 
 pytestmark = [pytest.mark.usefixtures("no_stored_sessions"),
-              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")]
+              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")]
 
 
 def _open_session_panel(page: Page) -> None:
     if not page.locator("#session_groups_accordion").count():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
     _wait_shiny(page)
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 
@@ -45,7 +45,7 @@ DEMO_META = os.path.join(os.path.dirname(__file__), "..", "..", "testing", "data
 
 def test_the_card_of_the_session_shows_the_new_metadata_version_right_after_the_upload(page: Page, shiny_app: ShinyAppProc, tmp_path):
     """What the design expects (stated before the run, D-0561): the metadata upload is an update of the SAME session (S7, D-1018) and records m2 in its register; the card in the
-    Session Management panel ("metadata m2: file (date)", `session_manager.words_metadata_version`) shows it without a reload; before the fix it still said m1 until the next draw."""
+    Session panel ("metadata m2: file (date)", `session_manager.words_metadata_version`) shows it without a reload; before the fix it still said m1 until the next draw."""
     from app.modules.session_register import registers_of_recipe
     from app.src.bootloader import bootloader
     from app.modules.session_manager import SessionManager, session_input_id_part

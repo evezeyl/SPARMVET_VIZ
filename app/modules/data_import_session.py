@@ -117,7 +117,7 @@ def dialog_lines(impact: ImportImpact) -> list[str]:
     lines = [f"These files are other main data than the session you are on reads: {tables}."]
     if impact.reopens:
         label = impact.reopens.get("label") or impact.reopens.get("session_id") or "that session"
-        lines.append(f"The recipe already has a session on exactly this data: '{label}'. Apply opens it; the audit steps it saved are not applied until you restore them in the Session Management panel.")
+        lines.append(f"The recipe already has a session on exactly this data: '{label}'. Apply opens it; the audit steps it saved are not applied until you restore them in the Session panel.")
     else:
         lines.append("This starts a new session on the original recipe.")
     lines.append(f"Your audit stays in {earlier}: its steps are not applied to the new data and nothing in it is changed.")
@@ -125,5 +125,5 @@ def dialog_lines(impact: ImportImpact) -> list[str]:
         lines.append("The metadata file of this Apply is used by the new session too.")
     if impact.unknown_now:
         lines.append("The app could not read the files the session reads now, so it cannot tell whether these files differ from them.")
-    lines.append("The app keeps a copy of each file; your own files are not changed. You can come back to any session in the Session Management panel.")
+    lines.append("The app keeps a copy of each file; your own files are not changed. You can come back to any session in the Session panel.")
     return lines

@@ -131,10 +131,10 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             # (the output of a closed accordion panel is not drawn: open each panel that the setup has)
             accordion = page.locator("#nav_accordion")
             if flags.get("export_enabled"):
-                accordion.get_by_text("Export / Import", exact=True).click()
+                accordion.get_by_text("Reproducibility bundle", exact=True).click()
                 expect(page.locator("#export_user_name")).to_have_count(1, timeout=60_000)
             if flags.get("session_management_enabled"):
-                accordion.get_by_text("Session Management", exact=True).click()
+                accordion.get_by_text("Session", exact=True).click()
                 expect(page.locator(".upload-row, #session_delete_all_btn, :text('No saved sessions')").first).to_be_attached(timeout=60_000)
             expect(page.locator("#import_bundle_upload"), "the bundle import control does not follow bundle_import_enabled").to_have_count(1 if want_bundle else 0)
             expect(page.locator("#session_import_upload"), "the session zip import control does not follow session_zip_import_enabled").to_have_count(1 if want_zip else 0)

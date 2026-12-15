@@ -10,5 +10,5 @@ def test_the_help_does_not_say_that_filter_state_is_saved():
 
 
 def test_the_help_names_what_is_on_the_screen():
-    for needle in ("seed", "Reshuffle", "Remove the pinned seed", "**Info**", "**Alerts**", "Import a bundle"):
+    for needle in ("seed", "Reshuffle", "Remove the pinned seed", "**Info**", "**Alerts**", "Import bundle"):
         assert needle in HELP, needle

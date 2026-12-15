@@ -99,7 +99,7 @@ def test_restore_of_a_session_with_no_template_here_runs_on_its_own_copy(page: P
         expect(page.locator(".shiny-notification")).to_contain_text("press Restore", timeout=120_000)      # ES-3: the one line of the import
         app_c.user = user_c
         assert len(_registers(app_c)) == 1
-        page.locator("#nav_accordion .accordion-button:has-text('Session Management')").first.click()
+        page.locator("#nav_accordion .accordion-button:has-text('Session')").first.click()
         expect(page.locator("#session_management_ui")).to_contain_text(RECIPE, timeout=60_000)
         restore = page.locator('#session_management_ui [id^="session_restore_"]').first
         restore.scroll_into_view_if_needed()

@@ -19,7 +19,7 @@
 | Right sidebar | `#audit_sidebar` | "right sidebar" / "audit sidebar" |
 | Central theater | `.central-theater` | "central theater" |
 | Groups pill nav | `#home_groups_nav` | "plot group nav" |
-| Session Management accordion | accordion inside `#nav_sidebar` | "session panel" |
+| Session accordion | accordion inside `#nav_sidebar` | "session panel" |
 | Filters accordion | accordion inside `#nav_sidebar` | "filter panel" |
 | Export accordion (renamed from "Global Export" in the 2026-05-04 export redesign) | accordion inside `#nav_sidebar` | "export panel" |
 | Data Import accordion | accordion inside `#nav_sidebar` | "data import panel" |

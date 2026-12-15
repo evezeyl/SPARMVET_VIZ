@@ -108,7 +108,7 @@ def _restore(page: Page, sid: str) -> None:
     """D-1062: the same files on a changed template are a NEW session; the older one is brought back with Restore in the session list, and its notice comes first."""
     button = page.locator(f"button[id^='session_restore_'][id*='{sid}']")
     if button.count() == 0 or not button.first.is_visible():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
     expect(button).to_have_count(1, timeout=30_000)
     button.first.click()

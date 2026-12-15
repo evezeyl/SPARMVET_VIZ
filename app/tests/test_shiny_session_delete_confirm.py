@@ -25,7 +25,7 @@ _LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 LABEL = "delete_confirm_card"
 
 
-@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")
 def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.src.bootloader import bootloader
@@ -36,7 +36,7 @@ def test_delete_cancel_keeps_the_session_and_confirm_removes_it(page: Page, shin
     safe = session_input_id_part(key)
     try:
         _load_data_analysis_recipe(page, shiny_app.url)
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         page.wait_for_selector("#session_groups_accordion", timeout=10_000)
         _show_card(page, LABEL, f"#session_delete_{safe}")

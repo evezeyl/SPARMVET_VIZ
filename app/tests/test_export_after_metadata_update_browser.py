@@ -62,7 +62,7 @@ def test_the_export_after_a_metadata_update_is_refused_with_the_steps_check_line
         step = make_audit_step("filter_row", {"column": "country", "op": "in", "value": ["Norway"], "dtype": "String", "na": "remove"}, REASON, place="T1:QA_year_types")
         sm.write_t3_ghost(sid, [step], {}, recipe_sha256=register["data_analysis_recipe_sha256"])
 
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page)
         safe = session_input_id_part(sid)
         _show_card(page, "demo", f"#session_restore_{safe}")

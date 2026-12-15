@@ -36,7 +36,7 @@ GROUP = ".nav-link:has-text('Quality Control')"
 OPENING_MS = 90_000
 
 pytestmark = [pytest.mark.usefixtures("no_stored_sessions"),
-              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")]
+              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")]
 
 # What the server logs for a table that has no data file yet (the waiting state of D-0764) and for the counts of a form with no table: these were logged as errors with a traceback
 _NOISE = ("filter dialog: the table the filter acts on could not be built", "filter dialog: the counts of column", "TableWithoutFile")
@@ -48,7 +48,7 @@ def _server_lines(shiny_app) -> list[str]:
 
 def _open_session_panel(page: Page) -> None:
     if not page.locator("#session_groups_accordion").count():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
     _wait_shiny(page)
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 

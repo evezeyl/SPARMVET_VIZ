@@ -1,4 +1,4 @@
-"""Export session, delete, import the zip, restore: the round trip of the Session Management panel in a real browser (coverage gap 19 and 23, 2026-12-05).
+"""Export session, delete, import the zip, restore: the round trip of the Session panel in a real browser (coverage gap 19 and 23, 2026-12-05).
 
 The session of the demo recipe is the one the app made itself (the answer "Continue" to the example-data question). One audit step is saved into it (a seeded save, as
 `test_shiny_session_restore` does: the qa app features file has ghost save off). The test clicks "Export Active Session" (`#session_export_active`), saves the download, checks that the
@@ -32,12 +32,12 @@ pytestmark = pytest.mark.usefixtures("no_stored_sessions")
 
 def _open_session_panel(page: Page) -> None:
     if not page.locator("#session_groups_accordion").count():
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
     _wait_shiny(page)
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
 
 
-@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")
 def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_restores(page: Page, shiny_app: ShinyAppProc, tmp_path):
     from app.modules.session_manager import SessionManager, make_audit_step, session_input_id_part
     from app.modules.session_register import registers_of_recipe
@@ -88,6 +88,16 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
         assert not (sm.root / sid).exists()
         assert not registers_of_recipe(sm.root, DEMO), "a register of the demo recipe is still there after the delete"
 
+        # D-1342: the session zip given to "Import bundle" (Reproducibility bundle panel) is refused with the line that names the Session panel; nothing was written
+        page.locator("#nav_accordion").get_by_text("Reproducibility bundle", exact=True).first.click()
+        page.wait_for_selector("#import_bundle_upload", state="attached", timeout=10_000)
+        expect(page.locator("body")).to_contain_text("Import bundle (.zip)")
+        page.set_input_files("#import_bundle_upload", str(zip_path))
+        expect(page.locator("body")).to_contain_text("this is a session zip, not a reproducibility bundle", timeout=30_000)
+        expect(page.locator("body")).to_contain_text("Import session")
+        assert not (sm.root / sid).exists(), "the refused import wrote the session"
+        _open_session_panel(page)
+
         # a plain import through the real file input: the session is listed again, the same id, its files back
         page.set_input_files("#session_import_upload", str(zip_path))
         _notices(page, "import", "Imported as a session of", 1)
@@ -117,7 +127,7 @@ def test_export_session_download_is_the_session_folder_and_the_zip_imports_and_r
             sm.delete_session(r["session_id"])
 
 
-@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")
 def test_a_session_made_while_the_page_is_open_can_be_deleted_from_its_card(page: Page, shiny_app: ShinyAppProc):
     from app.modules.session_manager import SessionManager, session_input_id_part
     from app.modules.session_register import registers_of_recipe

@@ -50,7 +50,7 @@ PANEL_REGISTRY: dict[str, dict] = {
     },
     "session_management": {
         "gate_flag": "session_management_enabled",
-        "label": "Session Management",
+        "label": "Session",
     },
     "audit_stack": {
         "gate_flag": "t3_sandbox_enabled",

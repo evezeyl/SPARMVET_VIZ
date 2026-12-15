@@ -51,7 +51,7 @@ def _group_is_open(page: Page) -> bool:
 
 
 def _open_group(page: Page) -> None:
-    page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+    page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
     _wait_shiny(page)
     page.wait_for_selector("#session_groups_accordion", timeout=10_000)
     # The panel is drawn again once, when HOME has found or made the session of the open recipe (`home_state["session_id"]` goes from "" to its id): the

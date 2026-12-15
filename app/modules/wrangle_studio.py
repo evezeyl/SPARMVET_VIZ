@@ -212,7 +212,7 @@ class WrangleStudio:
                     # VOCAB NOTE (issue #53, 2026-11-10): renamed from "External Exchange" --
                     # that name was generic enough that Eve looked here first for the
                     # reproducibility bundle import, which correctly lives in HOME's
-                    # "Export / Import" panel instead (export_handlers.py system_tools_ui).
+                    # "Reproducibility bundle" panel instead (export_handlers.py system_tools_ui).
                     # These two features are deliberately separate (BLUEPRINT = recipe-building
                     # IDE; reproducibility import/export = scientist-facing HOME work, per
                     # Eve's own framing) -- the fix was making the SEPARATION legible in the

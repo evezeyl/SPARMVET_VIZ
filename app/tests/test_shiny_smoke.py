@@ -504,7 +504,7 @@ class TestPhase25Panels:
         """Test Lab's left sidebar comes from testlab_standard_left.yaml (Info only), not from
         Home's slot list. Before the fix (finding F-01, .claude/tasks/uml_findings.md), switching
         to Test Lab fell through to bootloader.get_sidebar_config("home", "left") and showed the
-        full Home panel set — Filters, Export, Session Management — which have no meaning there."""
+        full Home panel set — Filters, Export, Session panel — which have no meaning there."""
         if _LAUNCH_APP_FEATURES not in {"developer", "qa"}:
             pytest.skip("Test Lab is only enabled for developer and qa app features")
         page.goto(shiny_app.url)
@@ -515,7 +515,7 @@ class TestPhase25Panels:
         expect(accordion.get_by_text("Info", exact=True)).to_be_visible()
         expect(accordion.get_by_text("Filters", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Export", exact=True)).not_to_be_visible()
-        expect(accordion.get_by_text("Session Management", exact=True)).not_to_be_visible()
+        expect(accordion.get_by_text("Session", exact=True)).not_to_be_visible()
         expect(accordion.get_by_text("Data analysis templates", exact=True)).not_to_be_visible()
 
     def test_test_lab_right_sidebar_shows_the_tool_descriptions(
@@ -597,7 +597,7 @@ class TestPhase25Panels:
         # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
         page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
-        expect(accordion.get_by_text("Export / Import")).to_be_visible()
+        expect(accordion.get_by_text("Reproducibility bundle", exact=True)).to_be_visible()
 
     def test_import_a_bundle_block_is_findable_above_export_form(
         self, page: Page, shiny_app: ShinyAppProc
@@ -612,7 +612,7 @@ class TestPhase25Panels:
         # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
         page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
-        accordion.get_by_text("Export / Import", exact=True).click()
+        accordion.get_by_text("Reproducibility bundle", exact=True).click()
         import_heading = page.get_by_text("Import a bundle", exact=False)
         export_heading = page.get_by_text("Bundle label / name", exact=False)
         expect(import_heading).to_be_visible()
@@ -646,15 +646,15 @@ class TestPhase25Panels:
 
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-        reason="Session Management panel only present for interactive app features files"
+        reason="Session panel only present for interactive app features files"
     )
     def test_session_management_panel_visible(self, page: Page, shiny_app: ShinyAppProc):
-        """Session Management accordion panel present for interactive app features files (Phase 25-G)."""
+        """Session panel accordion panel present for interactive app features files (Phase 25-G)."""
         page.goto(shiny_app.url)
         # the page is drawn after the opening of the default recipe (D-0326): 19-20 s measured on 2026-12-02 on a cold app process
         page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
-        expect(accordion.get_by_text("Session Management")).to_be_visible()
+        expect(accordion.get_by_text("Session", exact=True)).to_be_visible()
 
 
 # ---------------------------------------------------------------------------
@@ -663,7 +663,7 @@ class TestPhase25Panels:
 
 @pytest.mark.skipif(
     _LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES,
-    reason="Session Management panel only present for interactive app features files"
+    reason="Session panel only present for interactive app features files"
 )
 class TestSessionListRefresh:
     """Seeds real session ghosts under the same `user_data` location the test app's
@@ -691,7 +691,7 @@ class TestSessionListRefresh:
         return sm.ensure_register(label, {"d": {"path": str(data), "sha256": SessionManager.compute_data_batch_hash({"d": data})}})["session_id"]
 
     def _home_loaded(self, page: Page) -> None:
-        """Wait until HOME has drawn its plot area (the plot's accordion is on the page) and Shiny is idle. The Session Management panel is drawn again whenever `home_state` changes, and the
+        """Wait until HOME has drawn its plot area (the plot's accordion is on the page) and Shiny is idle. The Session panel is drawn again whenever `home_state` changes, and the
         plot accordion writes to it when it first appears (`_track_plot_collapse`): a test that opens a session group before that write finds the group closed again (found 2026-11-27 with
         slice 3b of the Audit flow, which draws the plot area one step later than the page; the panel used to redraw on any change of `home_state`; fixed in `session_handlers.py` (it reads only the session key and the apply count), the wait stays: it is also the end of the page's first draw)."""
         page.wait_for_selector(".spv-plot-accordion", timeout=90_000)
@@ -718,7 +718,7 @@ class TestSessionListRefresh:
             page.goto(shiny_app.url)
             page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
-            page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+            page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
             _wait_shiny(page)
             self._open_session_group(page, "hom53_single")
 
@@ -743,7 +743,7 @@ class TestSessionListRefresh:
             page.goto(shiny_app.url)
             page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
-            page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+            page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
             _wait_shiny(page)
             self._open_session_group(page, "hom54_a")
             self._open_session_group(page, "hom54_b")
@@ -781,7 +781,7 @@ class TestSessionListRefresh:
             page.goto(shiny_app.url)
             page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
             self._home_loaded(page)
-            page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+            page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
             _wait_shiny(page)
             self._open_session_group(page, "hom50_label")
 

@@ -2238,7 +2238,7 @@ def define_server(input, output, session, *,
                         _skipped_told["ids"] = _skipped
                         with reactive.isolate():
                             _notify("⚠️ " + notice(f"{len(_skipped)} stored session folder(s) could not be used and were left out when this session was looked up ({', '.join(_skipped[:3])}"
-                                                   f"{', ...' if len(_skipped) > 3 else ''})", "open the Session Management panel: each is listed there with its reason and can be deleted"),
+                                                   f"{', ...' if len(_skipped) > 3 else ''})", "open the Session panel: each is listed there with its reason and can be deleted"),
                                     type="warning", duration=12)
                 except Exception as exc:
                     # the record could not be read or written: the view stays on the session it was on while the data and the recipe are the same (the steps are not taken away because of a disk error)
@@ -2252,7 +2252,7 @@ def define_server(input, output, session, *,
                     else:
                         _tell_provenance_failure("record", "⚠️ " + notice(
                             "The record of this session could not be written, so the session cannot be exported or restored "
-                            "from the Session Management panel", "check that the user data folder can be written, then change "
+                            "from the Session panel", "check that the user data folder can be written, then change "
                             "the recipe or data box again (the record is written again at every change)", exc))
             fields = {"data_analysis_recipe_sha256": new_msig, "data_batch_hash": new_dbh, "data_files": new_data_files, "primary_keys": new_pks}
             target, steps_left, left_recipe = _move_steps(cur, fields, new_session_id, data_analysis_recipe_id)
@@ -2265,7 +2265,7 @@ def define_server(input, output, session, *,
                 saved = sum(len(a.get("saves") or []) for a in register.get("audits") or [])
                 if saved:
                     with reactive.isolate():
-                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session Management panel. "
+                        _notify("This recipe on this data already has a session: it was reopened. Its saved audit steps are not applied until you restore them in the Session panel. "
                                 "To start a fresh session, delete this session there and load the data again.", type="message", duration=15)
             _provenance_told["keys"] = None
         except Exception as exc:
@@ -2865,16 +2865,16 @@ def define_server(input, output, session, *,
             )
 
         def _render_export():
-            # VOCAB NOTE (issue #54, 2026-11-10): the visible label is "Export / Import" but the
+            # VOCAB NOTE (issue #54, 2026-11-10): the visible label was "Export / Import", now "Reproducibility bundle" (D-1342), but the
             # panel TYPE key stays "export" everywhere else (sidebar_registry.py,
             # config/ui/sidebars/*.yaml `type: export`, this function's name, PANEL_REGISTRY's
             # gate flag export_enabled). Renaming the key too would be a larger, riskier config
             # migration across every app features template for a label-only change -- not worth
-            # it. If you're hunting for "Export / Import" in code and only finding "export", this
+            # it. If you're hunting for "Reproducibility bundle" in code and only finding "export", this
             # is why. UML cross-reference: UI-HOME wireframe, the panel named
-            # "Export / Import: ..." (docs/UML/app.mdj).
+            # "Export / Import: ..." (old name; docs/UML/app.mdj).
             return ui.accordion_panel(
-                "Export / Import",
+                "Reproducibility bundle",
                 ui.div(
                     ui.output_ui("system_tools_ui"),
                     class_="d-flex flex-column gap-1"
@@ -2884,7 +2884,7 @@ def define_server(input, output, session, *,
 
         def _render_session_management():
             return ui.accordion_panel(
-                "Session Management",
+                "Session",
                 ui.div(
                     ui.output_ui("session_management_ui"),
                     class_="d-flex flex-column gap-1"
@@ -3395,7 +3395,7 @@ def define_server(input, output, session, *,
     define_result_lines_server(input, output, session, bootloader=bootloader, safe_input=safe_input, home_state=home_state, areas_epoch=result_areas_epoch)
     define_id_warning_server(input, output, session, bootloader=bootloader, safe_input=safe_input, id_run_state=id_run_state, recipe_open=lambda: bool(active_cfg().raw_config))
 
-    _session_list_version = reactive.Value(0)      # one counter for the Session Management panel and the import of a bundle (D-1053)
+    _session_list_version = reactive.Value(0)      # one counter for the Session panel and the import of a bundle (D-1053)
 
     # ── Export pipeline (system_tools_ui + bundle + audit reports) ────────────
     # Moved to app/handlers/export_handlers.py (Phase 24-C, ADR-051).
@@ -3419,7 +3419,7 @@ def define_server(input, output, session, *,
         session_manager=session_manager,
     )
 
-    # ── 22-D: Session Management Panel ────────────────────────────────────────
+    # ── 22-D: Session panel Panel ────────────────────────────────────────
     # session_management_ui + _handle_session_import + _handle_session_actions
     # + _restore_session moved to app/handlers/session_handlers.py
     # (Phase 24-B, ADR-051). Imported at module top.

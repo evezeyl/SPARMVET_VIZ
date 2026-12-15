@@ -336,7 +336,7 @@ def test_6_deleting_a_session_removes_its_card_its_confirmation_and_every_line_a
     safe = session_input_id_part(sid)
     page.locator(f"{LIST} .spv-session-list-row").filter(has_text="dysgalactiae").locator(".spv-session-list-continue").click() if page.locator(LIST).count() else None
     _plot_tabs(page, OLD)
-    _open_panel(page, "Session Management", "#session_groups_accordion")
+    _open_panel(page, "Session", "#session_groups_accordion")
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_delete_{safe}"))
     if not page.locator(f"#session_delete_{safe}").is_visible():
         item.first.locator(".accordion-button").click()

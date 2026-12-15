@@ -1,4 +1,4 @@
-"""A kept copy of an imported session must not break the Session Management panel, and the zip names are checked (D-0281, D-0050).
+"""A kept copy of an imported session must not break the Session panel, and the zip names are checked (D-0281, D-0050).
 
 Before the fix "Keep both" stored the copy as `<key>~imported-<time>`; the panel built its Shiny input ids from the key, Shiny refused
 the `~` and `-`, and the whole panel showed one error until the folder was removed by hand. The panel ids now come from one function

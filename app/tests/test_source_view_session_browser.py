@@ -138,7 +138,7 @@ def test_source_tables_show_the_uploaded_files_in_both_modes_and_after_a_switch(
     _wait_shiny(page, OPENING_WAIT_MS)
     # D-1057, D-1059: coming back, the template's tables wait for data; the session is listed and the user restores it
     expect(page.locator("#home_recipe_waiting_data")).to_contain_text("has no data file in this session yet", timeout=60_000)
-    page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+    page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
     page.locator("[id^=session_restore_]").first.click()
     page.wait_for_selector(GROUP, timeout=OPENING_WAIT_MS)
     _wait_shiny(page, OPENING_WAIT_MS)

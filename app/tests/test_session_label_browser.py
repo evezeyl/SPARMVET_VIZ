@@ -1,4 +1,4 @@
-"""Renaming a session in the Session Management panel: pressing Enter saves it, a plain "Name saved." tells so, and the register on disk holds it, in a real browser.
+"""Renaming a session in the Session panel: pressing Enter saves it, a plain "Name saved." tells so, and the register on disk holds it, in a real browser.
 
 # @deps
 # consumes: app/handlers/session_handlers.py (the label box, the effect that saves it), app/modules/session_manager.py
@@ -25,7 +25,7 @@ GROUP = ".nav-link:has-text('Quality Control')"
 OPENING_MS = 90_000
 
 pytestmark = [pytest.mark.usefixtures("no_stored_sessions"),
-              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session Management panel only present for interactive app features files")]
+              pytest.mark.skipif(_LAUNCH_APP_FEATURES not in _INTERACTIVE_APP_FEATURES, reason="Session panel only present for interactive app features files")]
 
 
 def test_enter_saves_the_name_tells_so_and_it_is_in_the_register(page: Page, shiny_app: ShinyAppProc):

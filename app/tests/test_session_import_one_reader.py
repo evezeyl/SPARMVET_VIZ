@@ -5,7 +5,7 @@ A real export bundle is made by the real download generator, headless (`test_ses
 
 What is proved (decisions: D-0950, D-0961, D-0971 to D-0973, D-0983, D-1290, D-1296, D-1298, D-1313, D-1317, D-1324, D-1325, D-1330):
 - one test per refusal of rows 1 to 12b and of the fingerprint check (question 223, option A, PROVISIONAL): the first refusal is ONE plain line and NOTHING was written (no file under the app folder);
-- each import accepts either zip: the bundle and the session zip of the same session give the same stored session (same files, byte for byte);
+- the reader reads either zip (`expect=None`): the bundle and the session zip of the same session give the same stored session (same files, byte for byte);
 - an old bundle is recognised and refused with its own line; a bundle with two sessions or none too;
 - the round trip on an export with two audit steps: export, import into an empty app folder, restore the way Restore reads the session, export again: every `T3_data_<plot>.tsv` and every
   `*_audited.tsv` equals the file of the first zip (it replaces `test_audit_recipe_runs_alone`); the other computer's own data is different, so only the session's own copies can give the result;
@@ -194,9 +194,32 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-# ---- both zips are accepted ----------------------------------------------------------------------------------------------------------------------------------------------------------
+# ---- each button takes only its own kind (D-1342) -----------------------------------------------------------------------------------------------------------------------------------
 
-def test_each_import_accepts_a_bundle_and_a_session_zip_and_stores_the_same_session(tmp_path, monkeypatch):
+def test_each_button_takes_only_its_own_kind_and_the_other_is_refused_with_nothing_written(tmp_path, monkeypatch):
+    bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch)
+    for_bundle, for_session = empty_app(tmp_path, "kb"), empty_app(tmp_path, "ks")
+    before_b, before_s = tree_of(for_bundle), tree_of(for_session)
+    with pytest.raises(SessionImportRefused) as err:
+        for_bundle.import_session_zip(session_zip, limits=BIG, expect="bundle")
+    assert "session zip" in str(err.value) and "Session panel" in str(err.value) and "Import session" in str(err.value), str(err.value)
+    with pytest.raises(SessionImportRefused) as err:
+        for_session.import_session_zip(bundle, limits=BIG, expect="session")
+    assert "reproducibility bundle" in str(err.value) and "Reproducibility bundle panel" in str(err.value) and "Import bundle" in str(err.value), str(err.value)
+    assert tree_of(for_bundle) == before_b and tree_of(for_session) == before_s, "nothing was written"
+    assert for_bundle.import_session_zip(bundle, limits=BIG, expect="bundle") == sid
+    assert for_session.import_session_zip(session_zip, limits=BIG, expect="session") == sid
+
+
+def test_an_unknown_expected_kind_is_a_bug_not_a_default(tmp_path, monkeypatch):
+    bundle, *_ = made(tmp_path, monkeypatch)
+    with pytest.raises(ValueError):
+        empty_app(tmp_path, "kx").import_session_zip(bundle, limits=BIG, expect="either")
+
+
+# ---- both zips are read by the reader ----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+def test_the_reader_reads_a_bundle_and_a_session_zip_and_stores_the_same_session(tmp_path, monkeypatch):
     bundle, session_zip, sid, _manager, _world = made(tmp_path, monkeypatch)
     from_bundle, from_session = empty_app(tmp_path, "a"), empty_app(tmp_path, "b")
     assert from_bundle.import_session_zip(bundle, limits=BIG) == sid

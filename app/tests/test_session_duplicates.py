@@ -76,7 +76,7 @@ def test_the_export_in_the_duplicate_state_hands_over_not_created_with_both_sess
     text = archive.read("EXPORT_NOT_CREATED.txt").decode()
     assert "nothing was exported" in text
     assert two_sessions.first_id in text and two_sessions.second_id in text
-    assert "Delete" in text and "Session Management" in text
+    assert "Delete" in text and "Session panel" in text
     assert "Blueprint" not in text                      # the session's copy is never edited (D-0962); the remedy is not "fix the recipe"
     assert notes.calls and notes.calls[0][0] == "error" and "Blueprint" not in notes.calls[0][1]
 
@@ -115,7 +115,7 @@ def test_homes_theater_says_the_session_cannot_run_and_names_each_session_apart(
     assert two_sessions.first_id in line and two_sessions.second_id in line     # the id tells two sessions of one label and one day apart
     assert "2026-12-03 09:15:42" in line                                         # created, to the second
     assert line.count("Same label") == 2
-    assert "Delete" in line and "Session Management" in line
+    assert "Delete" in line and "Session panel" in line
 
 
 def test_nothing_is_built_in_the_duplicate_state(two_sessions):

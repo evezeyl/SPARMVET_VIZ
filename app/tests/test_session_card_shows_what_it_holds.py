@@ -1,4 +1,4 @@
-"""The card of a session in the Session Management panel shows enough to decide (S1, owner's direction 2026-11-28): the data names with their dates and size, the audit (steps, saves),
+"""The card of a session in the Session panel shows enough to decide (S1, owner's direction 2026-11-28): the data names with their dates and size, the audit (steps, saves),
 and when the session was last used. The recipe is the title of the group. PROVISIONAL words; the sortable panel with a multi-select delete is slice S2 and later.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_session_card_shows_what_it_holds.py -q

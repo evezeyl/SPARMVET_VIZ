@@ -62,7 +62,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 | Part | What it holds in HOME |
 |---|---|
 | Banner (top) | The deployment banner: logo, name (`ui_label`), one line of description, from the deployment file (D-0410, D-0474, D-0482) |
-| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session Management, Alerts (D-0011; ADR-073) |
+| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session, Alerts (D-0011; ADR-073) |
 | Centre | The mode row (Audit only with the audit flag), the notices above the theater, the plots area, the data area with "Table to view" and the data preview |
 | Right panel | Pipeline Audit (section 13), only with the audit flag |
 
@@ -465,7 +465,7 @@ The session itself (what it holds, Restore and its refusals, the zip, growth, de
 | Place | What HOME shows |
 |---|---|
 | After a template is chosen | "Sessions of this template": "Continue this session", "Start a new session with data I choose" (D-1058) |
-| Session Management panel | Cards grouped by template: the editable label (Enter saves: "Name saved."), the data files with dates and size, the metadata version, the audit ("none yet", or steps and saves), "last used" (D-0724, D-0728) |
+| Session panel | Cards grouped by template: the editable label (Enter saves: "Name saved."), the data files with dates and size, the metadata version, the audit ("none yet", or steps and saves), "last used" (D-0724, D-0728) |
 | Above the cards | One quiet line when the stored sessions pass 10 GB or 20 sessions; it deletes and blocks nothing (D-0994, D-0997, D-1015, D-1172) |
 | A card | Restore, Export session (zip), Delete with a confirmation that names the data files, their size and the logs that go with it (D-0378, D-0683, D-0982) |
 | The panel header | Import session (zip) |
@@ -486,7 +486,7 @@ The bundle's content and its checks are in `export_specification.md`. HOME shows
 - **Reminders:** exploration is not exported; when steps exist the export is the Result plus the applied steps (D-0005, D-0327).
 - **The id log line:** "This export includes the log of the ids: N warning(s)", red until read (section 19).
 - **A changed template or data since the view opened:** nothing is exported; an error notice explains, and the download holds only `EXPORT_NOT_CREATED.txt` (D-0005).
-- **Import** sits in this panel: either zip, an export bundle or a session zip, is read by the one reader (`session_import.py`, ADR-108; the control is still labelled "Reproducibility bundle (.zip)" in the code, a word D-1315 retires). The import is all or nothing and becomes a session; the message says where to find it, and the user opens it with Restore (D-1053; `session_register.md` sections 10.2 and 10.4).
+- **Import** sits in this panel: the control "Import bundle" of the Reproducibility bundle panel takes a reproducibility bundle and "Import session" of the Session panel takes a session zip; both are read by the one reader (`session_import.py`, ADR-108) and each refuses the other kind with a line that names the right panel and button (D-1340, D-1342). The import is all or nothing and becomes a session; the message says where to find it, and the user opens it with Restore (D-1053; `session_register.md` sections 10.2 and 10.4).
 
 ## 19. The id warning
 
@@ -531,7 +531,7 @@ The flags and their cascades belong to the app features document; the authoritat
 | `interactivity_enabled` | "Table to view", the Filters panel, the column chooser. Off: no strip, the plots show the Result and the table shows T3 |
 | `t3_sandbox_enabled` | The mode control, Audit mode, "Path of the data", the step bar, the right panel. Requires comparison, sessions and export, as a fatal check at start (D-0018) |
 | `comparison_mode_enabled` | The Compare switch in Audit mode; requires the audit (D-0018) |
-| `session_management_enabled` | The Session Management panel, the session list of a template |
+| `session_management_enabled` | The Session panel, the session list of a template |
 | `export_enabled` | The Export panel; independent of interactivity |
 | `metadata_ingestion_enabled` | The Data Import panel (metadata) |
 | `import_helper_enabled`, `data_ingestion_enabled` | The multi-file part of Data Import; a deployment may switch it off |

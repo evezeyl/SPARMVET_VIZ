@@ -62,7 +62,7 @@ def test_a_metadata_update_refuses_a_new_id_and_otherwise_updates_the_same_sessi
     try:
         _open_app(page, shiny_app.url)
         _choose_recipe(page, RECIPE)
-        page.locator("#nav_accordion").get_by_text("Session Management").first.click()
+        page.locator("#nav_accordion").get_by_text("Session", exact=True).first.click()
         _wait_shiny(page, 60_000)      # the opening of the recipe may still be drawing on a busy machine
         button = f"#session_restore_{sid}"
         _show_card(page, "figshare seeded", button)
