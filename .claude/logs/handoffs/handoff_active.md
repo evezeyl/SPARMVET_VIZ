@@ -2,6 +2,8 @@
 
 ## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
 
+- **2026-12-15:** FLAKY-AUDIT-TRY-AND-RETURN-STATE merged 68dd57aa; FLAKY-TRIAL-ENDS-NOTICE and BROWSER-MAP-INCOMPLETE-COVERAGE running (builder, worktrees .claude/worktrees/flaky-notice and map-coverage).
+
 - **Merged on dev today:** export-as-session ES-0 to ES-7 (last ES-7 92c96259); SESSION-DUPLICATE-BY-AUDIT-STEPS be5770a6 (D-1325; load rule PROVISIONAL); EXPORT-IMPORT-SWITCH-PER-SETUP c5de238a (D-1322, D-1334; place and scope PROVISIONAL, question 228). The old worktree import-switch is removed.
 - **Full browser run on dev c5de238a: done** (FULL-BROWSER-RUN-AFTER-EXPORT-PLAN; headless 18905 passed, browser 94 of 97 passed, 1 real failure fixed and merged aabb4152 as RESTORE-OWN-COPY-TEST-IMPORT, 2 flaky tests -> FLAKY-AUDIT-TRY-AND-RETURN-STATE). Report: tmpAI/reports/full_run_2026-12-14/report.md.
 - **New open tasks:** FLAKY-AUDIT-TRY-AND-RETURN-STATE [sonnet/medium]; BROWSER-MAP-INCOMPLETE-COVERAGE [sonnet/low] (tasks.md).
