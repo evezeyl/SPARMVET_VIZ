@@ -25,7 +25,7 @@ from app.modules import audit_log as L
 from app.modules.app_root import app_folder
 from app.modules.audit_add import stamp_added
 from app.modules.audit_run import removed_ids
-from app.modules.audit_steps_table import NO_LOG, readme_line, samples_removed_words, step_facts
+from app.modules.audit_steps_table import NO_LOG, NOT_REMEASURED_NOTE, readme_line, samples_removed_words, step_facts
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.test_export_audited_tables import Wide, step
 from app.tests.test_export_download_path import _download_function, _run
@@ -166,14 +166,21 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
     assert "Samples removed" in (work / "report.html").read_text(encoding="utf-8")
 
 
-def test_a_remeasured_step_uses_the_new_rows_and_says_the_samples_count_is_from_before_the_metadata_update():
-    """The rows are measured again after a metadata update (`remeasured`); the audit log holds no distinct ids of that re-measure (steps_reapplied has rows only), so the samples count is the old one and the row says so."""
-    logged = _logged({"column": "sample_id", "ids": ["S1"], "distinct": 1, "why": ""})
-    again = {"rows_before": 50, "rows_after": 20, "metadata_version": "v2"}
+def test_a_remeasured_step_gives_both_counts_of_the_new_data_and_never_the_old_samples():
+    """D-1338: after a metadata update the rows AND the distinct samples are the ones measured again (`remeasured`); the count of the day the step was added is not used and carries no note."""
+    logged = _logged({"column": "sample_id", "ids": ["S1", "S2", "S3"], "distinct": 3, "why": ""})
+    again = {"rows_before": 50, "rows_after": 20, "metadata_version": "v2", "samples_removed": 1, "samples_note": "by the column sample_id"}
     [fact] = step_facts([{**_record(rows=(40, 12)), "remeasured": again}], logged)
     assert fact["rows_removed"] == 30, "the new rows, not 28 of the old measure"
-    assert fact["samples_removed"] == 1 and "before the metadata update" in samples_removed_words(fact)
+    assert fact["samples_removed"] == 1, "the new samples, not the 3 of the step_added record (MUTATION R1: read the log)"
+    assert samples_removed_words(fact) == "1 (by the column sample_id)" and "before the metadata update" not in samples_removed_words(fact)
+    [zero] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": 0}}], logged)
+    assert zero["samples_removed"] == 0, "a re-measure that removes no sample says 0, not the old 3"
+    [no_column] = step_facts([{**_record(rows=(40, 12)), "remeasured": {**again, "samples_removed": None, "samples_note": "not given: no entity id column at this place"}}], logged)
+    assert no_column["samples_removed"] is None and "no entity id column" in samples_removed_words(no_column)
+    [old] = step_facts([{**_record(rows=(40, 12)), "remeasured": {"rows_before": 50, "rows_after": 20}}], logged)
+    assert old["samples_removed"] is None and old["samples_note"] == NOT_REMEASURED_NOTE, "a re-measure with no samples is never filled from the old log"
     [plain] = step_facts([_record(rows=(40, 12))], logged)
-    assert "before the metadata update" not in samples_removed_words(plain), "a step never re-measured carries no note"
+    assert plain["samples_removed"] == 3 and "before the metadata update" not in samples_removed_words(plain)
     [drop] = step_facts([{**_record(action="drop_column", params={"column": "w"}, rows=(40, 40)), "remeasured": {"rows_before": 50, "rows_after": 50}}], [])
-    assert "before the metadata update" not in samples_removed_words(drop)
+    assert drop["samples_removed"] == 0 and "a column drop removes no row" in samples_removed_words(drop)

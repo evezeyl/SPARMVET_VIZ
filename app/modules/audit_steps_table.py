@@ -4,6 +4,8 @@ Pure: no Shiny, no file, no engine call.
 
 The two counts are NOT the same thing (D-1335): ROWS removed is `rows_before - rows_after` at the place, stored with the step; SAMPLES removed is the number of sample ids that lost ALL their rows at that place,
 and it is read from the `step_added` record of the audit log (`removed_ids.distinct`, written when the step was added, `audit_run.removed_ids`): there is no second definition and no new computation at export.
+After a metadata update the step counts as applied anew (D-1338): both counts are the ones measured again on the new data (`remeasured`, written by `metadata_update.reapply`), against what the
+original recipe gives, never the count of the day the step was added and never a difference from the previous upload.
 A row condition at tier 1 that removes some rows of a sample and keeps others removes rows and no sample. Where the number cannot be given the row says why in plain words (a column drop removes no
 sample; a place with no sample id column; a step the audit log has no record of), never an invented number.
 
@@ -25,7 +27,7 @@ from app.modules.audit_try import stage_sentence
 
 DROP = "drop_column"
 NO_LOG = "not given: the audit log has no record of this step (it was written before the log existed, or the log could not be read)"
-STALE_NOTE = "counted before the metadata update, the rows were measured again after it and the samples were not"
+NOT_REMEASURED_NOTE = "not given: this step was measured again after a metadata update before the app counted the samples again; apply the steps again with an update to give the count"
 DROP_WHY = "a column drop removes no row, so no sample"
 
 
@@ -69,7 +71,14 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
             samples, note = 0, DROP_WHY
         else:
             logged = _log_record(audit_records, record.get("id"), record.get("place"))
-            if logged is None:
+            if remeasured:
+                # D-1338: after a metadata update the step counts as applied anew, so the samples are the ones counted on the new data against what the original recipe gives there
+                # (`metadata_update.reapply`), never the count of the day the step was added and never a difference from the previous upload
+                if "samples_removed" in again:
+                    samples, note = _count(again.get("samples_removed")), str(again.get("samples_note") or "")
+                else:
+                    note = NOT_REMEASURED_NOTE
+            elif logged is None:
                 note = NO_LOG
             else:
                 removed = logged.get("removed_ids") or {}
@@ -78,9 +87,6 @@ def step_facts(records: Sequence[Mapping[str, Any]], audit_records: Sequence[Map
                 else:
                     samples = _count(removed.get("distinct"))
                     note = f"by the column {removed.get('column')}"
-        if remeasured and samples is not None and record.get("action") != DROP:
-            # the log holds no distinct ids of the re-measure (the `steps_reapplied` record has rows only, metadata_update.event_steps): the count is the one of the day the step was added, said so
-            note = f"{note}; {STALE_NOTE}"
         reason = str(record.get("reason") or "")
         why = f"{reason} Note at this place: {record['place_note']}" if record.get("place_note") else reason
         stamp = str(record.get("committed_at") or "")

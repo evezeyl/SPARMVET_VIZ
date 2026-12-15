@@ -3539,6 +3539,7 @@ def define_server(input, output, session, *,
         update_report=metadata_update_report,
         place_name=_place_name,
         condition_of=_step_words,
+        recipe_raw=_recipe_raw,
     )
 
     # ── The step bar: the one entry that creates an audit step (D-0663, D-0672); its button Try is handled by `define_trial_server` above ──

@@ -108,7 +108,7 @@ def not_complete_words(file_name: str, check: IdSetCheck) -> Optional[str]:
 # ---------------------------------------------------------------------------------------------------------------------
 
 # What a try of one step answers: (rows before, rows after) at its place, or the plain reason it cannot run.
-TryAnswer = Union[Tuple[int, int], str]
+TryAnswer = Union[Tuple[int, int, Optional[dict]], str]
 
 
 @dataclass(frozen=True)
@@ -122,6 +122,7 @@ class StepOutcome:
     previous: Optional[Tuple[int, int]] = None
     reason: str = ""
     condition: str = ""
+    samples: Optional[int] = None
 
 
 @dataclass
@@ -170,6 +171,16 @@ def _previous_rows(node: dict) -> Optional[Tuple[int, int]]:
     return None
 
 
+def _samples_of(removed: Optional[dict]) -> Tuple[Optional[int], str]:
+    """(the distinct sample ids that lost ALL their rows at the place, the plain words of where the count comes from or why it is not given), read from the `removed_ids` dict of
+    `audit_run.removed_ids` on the table before and after the step, measured on the data now read (D-1338). None and the reason when the place has no entity id column."""
+    if not removed:
+        return None, "not given: the app could not count the samples of this step"
+    if removed.get("ids") is None or removed.get("distinct") is None:
+        return None, f"not given: {removed.get('why') or 'the audit log gives no ids for this step'}"
+    return int(removed["distinct"]), f"by the column {removed.get('column')}"
+
+
 def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAnswer], *, version: Optional[str], metadata_sha256: Optional[str], now: str,
             condition_of: Callable[[dict], str] = lambda n: "") -> ReapplyResult:
     """Apply every committed step again on the data now read and measure it (see the module text). `try_step(applied, node)` tries `node` on top of `applied` (the steps before
@@ -190,17 +201,20 @@ def reapply(nodes: Sequence[dict], try_step: Callable[[List[dict], dict], TryAns
             outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), SET_ASIDE_STATE, None, previous, answer, condition_of(node)))
             continue
         rows = (int(answer[0]), int(answer[1]))
+        samples = _samples_of(answer[2])
         kept.append({**base, REMEASURED: {"rows_before": rows[0], "rows_after": rows[1], "metadata_version": version, "at": now,
-                                          "previous_rows_before": previous[0] if previous else None, "previous_rows_after": previous[1] if previous else None},
+                                          "previous_rows_before": previous[0] if previous else None, "previous_rows_after": previous[1] if previous else None,
+                                          "samples_removed": samples[0], "samples_note": samples[1]},
                      MEASURED_ON: metadata_sha256 or ""})
         applied.append(base)
-        outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node)))
+        outcomes.append(StepOutcome(str(node.get("id") or ""), str(node["place"]), BACK_STATE if was_aside else APPLIED_STATE, rows, previous, "", condition_of(node), samples[0]))
     return ReapplyResult(kept, outcomes, version, metadata_sha256 or "")
 
 
-def trial_try_step(trial, recipe_id: str, plans=None) -> Callable[[List[dict], dict], TryAnswer]:
+def trial_try_step(trial, recipe_id: str, plans=None, id_columns: Sequence[str] = ()) -> Callable[[List[dict], dict], TryAnswer]:
     """The `try_step` of `reapply` made from the engine of "Try" (`audit_trial.PlaceTrial`, duck-typed here so that this file stays pure): the node tried on top of the steps
-    before it, its rows at its place before and after, exactly as "Try" measured it when it was added; the engine's plain sentence when it cannot run."""
+    before it, its rows at its place before and after and the sample ids that lost all their rows (`trial.removed_ids` with the entity id columns `id_columns`), exactly as "Try"
+    measured them when it was added, on the data now read; the engine's plain sentence when it cannot run. A column drop removes no row, so no sample: no ids are asked for it."""
     def run(applied: List[dict], node: dict) -> TryAnswer:
         try:
             result = trial.try_step(recipe_id, applied, [node], plans)
@@ -211,7 +225,13 @@ def trial_try_step(trial, recipe_id: str, plans=None) -> Callable[[List[dict], d
         effect = next((e for e in result.effects if e.place == node.get("place")), None)
         if effect is None:
             return "the app could not measure this step at its place."
-        return int(effect.rows_before), int(effect.rows_after)
+        removed = None
+        if node.get("node_type") != "drop_column":
+            try:
+                removed = trial.removed_ids(str(node["place"]), list(id_columns))
+            except Exception as exc:  # noqa: BLE001 - the rows are measured; the samples cannot be counted and the row says why
+                removed = {"column": None, "ids": None, "distinct": None, "why": f"not computed: {exc}"}
+        return int(effect.rows_before), int(effect.rows_after), removed
     return run
 
 
@@ -277,5 +297,6 @@ def metadata_change_line(event: dict) -> str:
 def event_steps(result: ReapplyResult) -> List[dict]:
     """The steps of a `steps_reapplied` event of the register (plain data)."""
     return [{"id": o.node_id, "place": o.place, "state": o.state, "rows_before": o.rows[0] if o.rows else None, "rows_after": o.rows[1] if o.rows else None,
-             "previous_rows_before": o.previous[0] if o.previous else None, "previous_rows_after": o.previous[1] if o.previous else None, "reason": o.reason}
+             "previous_rows_before": o.previous[0] if o.previous else None, "previous_rows_after": o.previous[1] if o.previous else None, "reason": o.reason,
+             "samples_removed": o.samples}
             for o in result.outcomes]

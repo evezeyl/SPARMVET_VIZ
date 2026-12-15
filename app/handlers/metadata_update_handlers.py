@@ -27,6 +27,7 @@ import shutil
 from shiny import reactive
 
 from app.modules import metadata_update as mu
+from app.modules.audit_log_use import entity_id_columns
 from app.modules.audit_trial import PlaceTrial, new_token
 from app.modules.audit_view import PlaceAudit
 from utils.timestamps import now_iso
@@ -34,7 +35,7 @@ from utils.id_completion import METADATA_ID
 
 
 def define_metadata_update_server(input, output, session, *, home_state, session_manager, orchestrator, tables_dir, trial_root, recipe_id, recipe_plans,
-                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: ""):
+                                  save_session, notification_log, update_report, place_name, condition_of=lambda node: "", recipe_raw=None):
     """Register the effect that applies the audit steps again after the metadata of the session changed (see the module text).
 
     `tables_dir` is the folder of the original's stored tables, `trial_root` the trial folder (`audit_trial`); `save_session(state)` writes the session and returns a warning or None;
@@ -55,7 +56,7 @@ def define_metadata_update_server(input, output, session, *, home_state, session
         trial = PlaceTrial(orchestrator, PlaceAudit(orchestrator, tables_dir, base_dir), trial_root)
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                return mu.reapply(steps, mu.trial_try_step(trial, recipe_id(), recipe_plans()), version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of)
+                return mu.reapply(steps, mu.trial_try_step(trial, recipe_id(), recipe_plans(), entity_id_columns(recipe_raw() if recipe_raw is not None else {})), version=version, metadata_sha256=sha, now=now_iso(), condition_of=condition_of)
         finally:
             trial.discard()
             shutil.rmtree(base_dir, ignore_errors=True)
