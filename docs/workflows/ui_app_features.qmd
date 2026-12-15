@@ -266,7 +266,7 @@ flags:
   test_lab_enabled: true
   # Comparison needs the audit (t3_sandbox_enabled) and the audit needs comparison (D-0018)
   comparison_mode_enabled: true
-  # Session Management visibility
+  # Session visibility
   session_management_enabled: true
   # External Import helper visibility
   import_helper_enabled: true
@@ -377,7 +377,7 @@ You see the results. You can filter what is displayed and export a bundle. You c
 Same as above, plus you can view the data at different processing stages (T1 raw, T2 analysis-ready) and try filters on the table you view (Exploration). There is no audit and no comparison (comparison requires the audit): the interface stays clean.
 
 ## pipeline-exploration-advanced
-Full analytical access. You can add your own processing steps in T3, compare them side-by-side with the pipeline's output, export individual graphs, upload corrected metadata, and save/restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session Management panel. Importing a session you already have (same recipe, same data) is refused: use the stored session, or delete it first.
+Full analytical access. You can add your own processing steps in T3, compare them side-by-side with the pipeline's output, export individual graphs, upload corrected metadata, and save/restore your work sessions. The Pipeline Audit panel shows all steps taken. Sessions belong to the app (they are in `SPARMVET-VIZ_APP/sessions`): do not copy, rename or edit a session folder by hand (it stops working and the work has to be done again); move a session to another place with the export and the import of the Session panel. Importing a session you already have (same recipe, same data) is refused: use the stored session, or delete it first.
 
 ## standalone
 Everything above, plus you can upload your own data files (including Excel output from pipelines), associate them with the correct pipeline schemas, and switch between different pipeline data analysis recipes. Intended for researchers running analyses independently of an automated pipeline.

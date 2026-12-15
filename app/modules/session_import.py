@@ -1,6 +1,6 @@
 """The ONE reader of every import (EXPORT-AS-SESSION, slice ES-3): the export bundle and the session zip of Session panel.
 
-What the HOME user gets: each of the two import buttons (the bundle's and the session's) accepts either zip (D-1317). The reader finds the session part of the zip (`<id>/` of a session zip,
+What the HOME user gets: each of the two import buttons (the bundle's and the session's) accepts only its own kind of zip (D-1342). The reader finds the session part of the zip (`<id>/` of a session zip,
 `<bundle>/session/<id>/` of an export bundle), checks it, and stores it as a session in the app folder. It reads ONLY the session part (C6): the results of a bundle (plots, tables, report) are
 outputs, they are not read; they are only cross-checked through the fingerprints that `effective_run.yaml` records. The import never opens the session: the user presses Restore (D-0950).
 

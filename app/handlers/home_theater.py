@@ -23,7 +23,7 @@ Concern: dynamic_tabs, sidebar_nav_ui, sidebar_tools_ui,
          were never mounted after ADR-043 and were removed 2026-11-06 (ADR-045-SERVER-SIZE-1).
 
 Sub-handlers (Phase 24, ADR-051) — called from inside define_server():
-  app/handlers/session_handlers.py            session management panel
+  app/handlers/session_handlers.py            session panel
   app/handlers/export_handlers.py             system tools + bundle + audit reports
   app/handlers/filter_and_audit_handlers.py   filter UI + T3 audit + propagation modal
   app/modules/t3_audit_engine.py             pure helpers (_apply_filter_rows, _op_label)
