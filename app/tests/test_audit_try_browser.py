@@ -382,8 +382,9 @@ def test_a_trial_ends_with_one_notice_when_the_condition_changes(ready: Page, ta
     close_notices(page)
     page.locator("#filter_remove_0").click()
     wait_shiny(page)
-    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
+    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The condition changed. The trial ended", timeout=15_000)
+    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     wait_preview_rows(page, tables["plot"].height, timeout=60_000)
     assert trial_files() == []
 
@@ -398,8 +399,9 @@ def test_a_trial_ends_when_the_places_chosen_change(ready: Page, tables):
     close_notices(page)
     _line(page, "T1:ResFinder").click()
     wait_shiny(page)
-    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
+    # The notice is shown for 10 s (trial_handlers._end) and then goes: look at it FIRST, as soon as it is up. The panel being gone is a state that stays, so it is checked after.
     expect(page.locator("#shiny-notification-panel")).to_contain_text("The places chosen changed. The trial ended", timeout=15_000)
+    expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
     assert trial_files() == []
 
 
