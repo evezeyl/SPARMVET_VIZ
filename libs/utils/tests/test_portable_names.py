@@ -100,9 +100,9 @@ def test_the_length_is_judged_in_nfc_so_the_other_unicode_form_is_not_over_count
 
 
 def test_a_plot_id_is_snake_case_with_the_letters():
-    for good in ("kj" + OE + "nn", "pl" + OE + "tt_" + AA + "r_2", "a", "n" + AUML):
+    for good in ("kj" + OE + "nn", "pl" + OE + "tt_" + AA + "r_2", "a", "n" + AUML, "a-b"):
         assert pn.is_snake(good), good
-    for bad in ("Plot", "a-b", "_a", "1a", "pl" + UOE + "tt", "", None, "a b"):
+    for bad in ("Plot", "-a", "_a", "1a", "pl" + UOE + "tt", "", None, "a b"):
         assert not pn.is_snake(bad), bad
 
 

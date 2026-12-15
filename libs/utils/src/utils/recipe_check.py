@@ -65,7 +65,7 @@ PROFILES = ("run", "build", "gallery", "audit")
 AU05_TEXT = "{what}, and a recipe with audit steps exists only inside a session (its working copy, a restore or an import), never in the recipes folder or in BLUEPRINT"
 AU05_FIX = "remove it: the app writes audit steps and info.audit_of, in the session, and you do not"
 # What an id may be (D-1279, D-1286): the portable set, Latin letters with or without accents (the Nordic ones included), digits, underscore, hyphen; `utils.portable_names` is the one place.
-# A recipe id starts with a letter or a digit and is the file name; a plot id is snake_case (small letters, digits, underscores, starts with a letter).
+# A recipe id starts with a letter or a digit and is the file name; a plot id starts with a letter and holds small letters, digits, underscores and hyphens (D-1344).
 _RECIPE_ID = portable_names.IdForm()
 RECIPE_ID_FORM = _RECIPE_ID      # the form of a recipe id (Latin letters, digits, underscore, hyphen): one place, read by the BLUEPRINT draft session too
 _TIER1_ONLY_DEFAULT = TIER1_ONLY
@@ -1281,7 +1281,7 @@ class _Check:
     def plot(self, plot: Any, path: str, pid: str) -> None:
         """A plot entry (D-0237, D-0253): the content of the plot is written in the entry itself, there is no `spec:`."""
         if not portable_names.is_snake(pid):
-            self.add("P03", path, f"the plot id {pid!r} is not snake_case", "use lowercase letters (the Nordic ones too), digits and underscores")
+            self.add("P03", path, f"the plot id {pid!r} is not a valid plot id", "start with a lowercase letter (the Nordic ones too), then use lowercase letters, digits, underscores and hyphens; no space (D-1344)")
         if not isinstance(plot, dict):
             self.add("P01", path, "a plot is a mapping", "write ui_label, target_dataset, mapping and layers")
             return
