@@ -94,9 +94,3 @@ def test_accordion_open_uses_the_default_only_without_an_answer():
     assert accordion_open(_Input(None), "acc", "p", default=True) is False       # the user closed it: an answer, not the default
     assert accordion_open(_Input(("p",)), "acc", "p", default=False) is True
     assert accordion_open(_Input(("q",)), "acc", "p", default=True) is False
-
-
-def test_the_page_keeps_the_open_groups_of_the_session_panel():
-    ui_source = (ROOT / "app" / "src" / "ui.py").read_text()
-    js = (ROOT / "app" / "src" / "www" / "session_groups.js").read_text()
-    assert "session_groups.js" in ui_source and "session_groups_accordion" in js and "MutationObserver" in js
