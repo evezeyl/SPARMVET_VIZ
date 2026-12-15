@@ -52,7 +52,7 @@ analysis_groups_structure:
       <group_id>:                         # free text (D-1305): spaces, emoji, any language; not / \ : * ? " < > | or a space or dot at the end
         ui_label: "Short name of the tab"
         plots:
-          <plot_id>:                      # snake_case; unique within this recipe (another recipe may use the same id)
+          <plot_id>:                      # snake_case, a hyphen is allowed; unique within this recipe (another recipe may use the same id)
             ui_label: "Short name of the plot"
             description: "What the plot shows"
             target_dataset: <join_id>     # the plot content is written in the entry, no spec: key

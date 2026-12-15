@@ -52,7 +52,7 @@ def test_the_cytoscape_elements_keep_two_such_schemas_apart():
 
 
 @pytest.mark.parametrize("kind, good, bad", [
-    ("plot", ["pl" + AE + OE + AA, "per_year", "a1"], ["Plot", "_x", "a b", "p\U0001f431", "con", "a" * 300]),
+    ("plot", ["pl" + AE + OE + AA, "per_year", "a1", "my-plot"], ["Plot", "_x", "a b", "p\U0001f431", "con", "a" * 300]),
     ("table", ["Tab", "t" + AE + "b", "tab-1", "_x"], ["a b", "a.b", "p\U0001f431", "nul"]),
     ("recipe", ["r" + AA, "1_test", "my-recipe"], ["_x", "a b", "a.b", ""]),
 ])

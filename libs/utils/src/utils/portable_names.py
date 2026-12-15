@@ -109,8 +109,8 @@ def id_problem(identifier: object, *, kind: str = "id", free_text: bool = False)
 def slug_problem(value: object, kind: str) -> Optional[str]:
     """None, or one plain sentence, when `value` is not an id a user may create in BLUEPRINT for `kind` ("recipe", "group", "plot" or "table", which is also a join): exactly what the recipe check
     accepts for that kind (N01 and P03 for the others, the recipe id form for "recipe"; D-1279, D-1286). The one definition of the rule for every form that makes an id, so the forms cannot
-    drift from the check. The sentence says what is accepted for the kind: a plot id is snake_case (small letters), the others may also hold capitals and a hyphen."""
-    lead = ("The ID must be snake_case: a Latin letter first (the Nordic ones too), then small letters, digits and underscores" if kind == "plot"
+    drift from the check. The sentence says what is accepted for the kind: a plot id has small letters (and may hold a hyphen, D-1344), the others may also hold capitals."""
+    lead = ("The plot ID is snake_case (hyphens allowed): a Latin letter first (the Nordic ones too), then small letters, digits, underscores and hyphens" if kind == "plot"
             else "The ID may hold Latin letters (the Nordic ones too), digits, underscores and hyphens, and nothing else")
     if not isinstance(value, str) or not value.strip():
         return f"{lead}: it is empty."
@@ -118,7 +118,7 @@ def slug_problem(value: object, kind: str) -> Optional[str]:
         return None if IdForm().match(value) else f"{lead}; it starts with a letter or a digit: " + (id_problem(value, kind="recipe id") or "it does not start with a letter or a digit")
     if kind == "plot":
         if not is_snake(value):
-            return f"{lead}: a plot id starts with a letter and has small letters only."
+            return f"{lead}: a plot id starts with a letter and has small letters only (no space, no capitals)."
         problem = id_problem(value, kind="plot id")
         return f"{lead}: {problem}" if problem else None
     if kind == "group":
@@ -130,12 +130,12 @@ def slug_problem(value: object, kind: str) -> Optional[str]:
 
 
 def is_snake(identifier: object) -> bool:
-    """True when `identifier` has the form of a plot id: it starts with a Latin letter and holds small Latin letters (accents allowed), digits and underscores only. Judged in NFC. Reserved names and
+    """True when `identifier` has the form of a plot id: it starts with a Latin letter and holds small Latin letters (accents allowed), digits, underscores and hyphens only (D-1344). Judged in NFC. Reserved names and
     length are `id_problem`'s."""
     if not isinstance(identifier, str) or not identifier:
         return False
     form = nfc(identifier)
-    return is_portable_letter(form[0]) and all(is_portable_char(c) and not c.isupper() and c != "-" for c in form)
+    return is_portable_letter(form[0]) and all(is_portable_char(c) and not c.isupper() for c in form)
 
 
 class IdForm:

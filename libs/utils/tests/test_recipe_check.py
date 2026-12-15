@@ -830,7 +830,7 @@ def test_a_plot_id_with_the_nordic_letters_is_not_refused_for_its_letters():
 
 
 def test_a_plot_id_with_a_capital_or_a_space_is_still_p03_and_the_capital_nordic_letter_too():
-    for bad in ("P", "a b", "pl" + UAE + "t"):
+    for bad in ("P", "a b", "pl" + UAE + "t", "-a"):
         def change(r, bad=bad):
             r["analysis_groups"]["g"]["plots"] = {bad: r["analysis_groups"]["g"]["plots"]["p"]}
         assert "P03" in _codes(change), bad
