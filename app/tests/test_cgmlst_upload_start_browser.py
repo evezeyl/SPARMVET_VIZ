@@ -100,6 +100,11 @@ def test_cgmlst_starts_without_data_and_two_files_are_uploaded_at_once(page: Pag
     _wait_shiny(page, OPENING_WAIT_MS)
     expect(page.locator(".central-theater, body").first).not_to_contain_text("Traceback")
     assert page.locator("#home_recipe_waiting_data").count() == 0
+    # the quiet page can come before the picture is put in its place (full run 2026-12-15: count 0 at once), so the picture is awaited, not counted at once
+    try:
+        page.wait_for_selector(".shiny-plot-output img, .shiny-image-output img", timeout=OPENING_WAIT_MS)
+    except Exception:
+        pass
     assert page.locator(".shiny-plot-output img, .shiny-image-output img").count() >= 1, "a plot is drawn"
     errors = page.locator(".shiny-output-error")
     assert errors.count() == 0, [errors.nth(i).inner_text()[:200] for i in range(errors.count())]

@@ -29,6 +29,7 @@ from pathlib import Path
 import pytest
 import yaml
 from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from app.tests.example_data_page import QUESTION, answer
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
@@ -338,10 +339,18 @@ def test_6_deleting_a_session_removes_its_card_its_confirmation_and_every_line_a
     _plot_tabs(page, OLD)
     _open_panel(page, "Session", "#session_groups_accordion")
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_delete_{safe}"))
-    if not page.locator(f"#session_delete_{safe}").is_visible():
-        item.first.locator(".accordion-button").click()
-        _wait_shiny(page)
-    page.locator(f"#session_delete_{safe}").click()
+    # The Session panel is drawn again while the session loads and may fall shut after it was seen open (full run 2026-12-15: "element is not visible" for
+    # 30 s). So: open the item when the button is not visible, click with a short wait, and look again when the click did not happen.
+    for attempt in range(6):
+        if not page.locator(f"#session_delete_{safe}").is_visible():
+            item.first.locator(".accordion-button").click()
+            _wait_shiny(page)
+        try:
+            page.locator(f"#session_delete_{safe}").click(timeout=10_000)
+            break
+        except PlaywrightTimeoutError:
+            if attempt == 5:
+                raise
     expect(page.locator(".modal-dialog")).to_contain_text("Delete this session?", timeout=15_000)
     page.locator("#session_delete_one_confirm").click()
     expect(page.locator(f"#session_delete_{safe}")).to_have_count(0, timeout=30_000)
