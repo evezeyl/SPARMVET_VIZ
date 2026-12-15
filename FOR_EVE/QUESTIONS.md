@@ -20,7 +20,7 @@ Owner: the coordinator.
 
 ## Open questions
 
-### 196. Hyphens and spaces in names: the test results (OPEN: study running)
+### 196. Hyphens and spaces in names: the test results (OPEN: study done, your list)
 
 The test was run on 2026-12-15 (headless, Linux, real build, export and report render). Report: `tmpAI/reports/hyphen_space_names_2026-12-15.md`. Not run: Windows, the browser screens, import of a bundle or session, the lineage panel, the Gallery, other characters.
 
@@ -47,9 +47,47 @@ Your answer: none of A, B or C as written; a principle. Allow a name wherever it
 Further answer: file names are problematic, so the working rule is option 2 (a problem is also what breaks normal use of the exported files on the command line). The coordinator does the correct testing, so that we know where each kind of name is safe and where it is not, including running the app in a Windows sandbox. The final allow and forbid list comes back to her as a question with the evidence. Until then a hyphen in a plot id is allowed (no problem found; it matches D-1286).
 Recorded: D-1343, D-1344. The study (task NAMES-STUDY) builds the table; the allow and forbid list comes back here as a new question with the evidence.
 
+**Study result (2026-12-15).**
+
+What ran: Linux (the app and the command line); Windows 11 in the sandbox (the app from a release zip, the export, three ways of extracting a zip, 45 test names); import of a bundle and of a session, round trip 5 of 5; the browser (filter builder, audit step, Data Import, Gallery copy). macOS from documentation only.
+Report: `tmpAI/reports/names_study_2026-12-15.md`.
+
+Short answer:
+- The check is the only guard: the app builds almost any name.
+- Plot and recipe ids reach file names unchanged; table and join ids are cleaned first.
+- A leading hyphen breaks `cat`, `cp` and `mv`, even quoted (POSIX).
+- Windows cannot hold `| " * ? < > : \`, a trailing dot or space, or reserved names; and its zip extraction can silently drop every file of a zip that holds such a name.
+
+**(1) Plot and recipe ids.**
+Options: (a) keep the portable set (letters with accents, digits, `_`, an inner hyphen); (b) allow spaces and shell characters, write file names through the same cleaning as folders, and add a quoting page.
+Recommendation: (a). These are the names that reach file names unchanged and that a user types on the command line; (b) also needs an answer for Windows extraction.
+Your answer:
+
+**(2) A leading hyphen, or a first character that is not a letter, in table, join and recipe ids** (plot ids must already start with a letter).
+Options: (a) refuse a leading hyphen only (a digit first stays allowed); (b) refuse any first character that is not a letter, as for plot ids today; (c) allow it and put `_` in front of the file name in the export; (d) allow it and only document `--` or `./`.
+Recommendation: (a). A leading hyphen breaks command-line use even in quotes (ran); a digit first breaks nothing found, and (b) would refuse two shipped test recipes.
+Note: this is a new refusal for table, join and recipe ids. Check made 2026-12-15 (grep of `config/data_analysis_recipes`, `testing/recipes`, `assets/gallery_data`): no table, join or plot key starts with `-`; no id starts with `-`; two recipe ids start with a digit, `1_test_data_ST22_dummy` and `3_test_no_joins` (`testing/recipes`). So (a) as "must start with a letter" would refuse these two shipped recipes; "no leading hyphen" alone refuses none.
+Your answer:
+
+**(3) The default marker of a table id that is not a valid column name** (and the pair `a-b` / `a_b`).
+Options: (a) as built: the check refuses it with a message; the recipe maker writes an explicit marker; improve the message to say so; (b) derive the default marker from a cleaned form of the id.
+Recommendation: (a). Nothing breaks silently today; one clearer sentence is enough.
+Your answer:
+
+**(4) The `_audit` room in the length budget** (no file carries this name since D-1292).
+Options: (a) remove it (6 more characters for ids); (b) shorten it to `_a`; (c) keep it as a margin.
+Recommendation: (a). It protects nothing today. The stale comment at `app/modules/name_budget.py:92` is fixed either way.
+Your answer:
+
+**(5) Documentation.** One user page "Names and the command line" (the quoting rules of section 9, point 5 of the report) and one hint in the formula check message (ST06): "put a column name with a space, hyphen or comma in quotes".
+Recommendation: yes. It costs little and warns the user where nothing warns today.
+Your answer:
+
+Already fixed or being fixed, no answer needed: a plot id of 237 to 255 characters passes today's check but the exported bundle cannot be extracted (Linux unzip fails); the length check will count the names of the exported files too (build started; this is what the length rule is for). A separate finding: the Windows release of dev cannot be built unchanged, because a library added for the Claude helper has paths longer than the release's 135-character limit; being looked into, a question follows.
+
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
-2026-12-15, latest: open questions 1 (196, asked 2026-12-12; rewritten 2026-12-15 with the test results and a recommendation; it waits for Eve). Answered and recorded on 2026-12-15: 225 to 228 (ledger D-1338 to D-1342). Earlier state:
+2026-12-15, latest: open questions 1 (196, asked 2026-12-12; the names study is done and the question now holds five numbered points with recommendations; it waits for Eve). Earlier on 2026-12-15: open questions 1 (196, rewritten with the first test results). Answered and recorded on 2026-12-15: 225 to 228 (ledger D-1338 to D-1342). Earlier state:
 2026-12-14, earlier: open questions 5 (196; 225; 226; 227; 228, asked 2026-12-14, the import switches). Earlier state, 2026-12-14: open questions 4 (196; 225; 226; 227, asked 2026-12-14, the name of the import control). Earlier state, 2026-12-14, later: open questions 3 (196; 225; 226, asked 2026-12-14, a duplicate session at save). Earlier on 2026-12-14, in the evening: open questions 2 (196, asked 2026-12-12, waits for the hyphen test of channel M761; 225, asked 2026-12-14, the samples removed after a metadata update). Earlier on 2026-12-14, after the answers: open questions 1 (196, asked 2026-12-12; it waits for the hyphen test of channel M761). Answered on 2026-12-14: 220 to 224 (ledger D-1332 to D-1337). Earlier, 2026-12-13, open questions were 6 (196, asked 2026-12-12; it waits for the hyphen test of channel M761; 220, asked 2026-12-13, the figshare labels and the ANT(3'') step; 221, asked 2026-12-14, the import switch; 222, asked 2026-12-14, the samples removed in the report; 223, asked 2026-12-14, the fingerprints of the output files at import; 224, asked 2026-12-14, saving the session at a Reshuffle). Answered and recorded on 2026-12-13: 192 to 195 and 197 to 210 (ledger D-1290 to D-1310); 211 to 214 (ledger D-1311 to D-1314); 215 to 219 (ledger D-1315 to D-1331, D-1330 for 218; 216 with C9 changed by D-1325). Answered earlier: 161 (with 162 and 179) on 2026-12-12 (D-1279); 175 (D-1280); 187 (D-1281). Questions 163, 164 to 169, 170 to 174, 176 to 178, 180 to 186 and 188 to 191 were recorded or removed on 2026-12-12 (ledger D-1267 to D-1278 and the marks of the "Superseded lines" section); 178 and 180 were removed earlier (D-0046, D-1261).
