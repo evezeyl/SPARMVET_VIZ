@@ -19,10 +19,32 @@ import yaml
 from playwright.sync_api import Page, expect
 
 from app.tests.listed_data import copy_recipes
-from app.tests.test_bundle_import_session_browser import _deployment, _start, _tree
 from app.tests.test_home_no_recipe_at_start_browser import REPO, _App
 from app.tests.test_session_list_browser import DATA, OLD, OTHER, RECIPE, SMALL_NAMES, _choose, _registers, _upload
 from app.tests.test_shiny_smoke import OPENING_WAIT_MS, _open_app, _wait_shiny
+
+
+def _deployment(tmp: Path, user: Path, recipes: Path) -> Path:
+    dep = yaml.safe_load((REPO / "testing/deployments/202612_demo_deployment.yaml").read_text())
+    dep["locations"]["user_data"] = str(user)          # never USER_DIRECTORY
+    dep["locations"]["data_analysis_recipes"] = str(recipes)
+    path = tmp / "dep.yaml"
+    path.write_text(yaml.safe_dump(dep))
+    return path
+
+
+def _tree(folder: Path) -> list[str]:
+    return sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())
+
+
+def _start(tmp: Path, user: Path, recipes: Path, name: str) -> _App:
+    dep = tmp / f"dep_{name}.yaml"
+    cfg = yaml.safe_load(_deployment(tmp, user, recipes).read_text())
+    dep.write_text(yaml.safe_dump(cfg))
+    app = _App(dep, tmp)
+    app.env["SPARMVET_APP_FEATURES"] = "developer"
+    app.user, app.tmp, app.recipes = user, tmp, recipes
+    return app
 
 ANSWERS_THE_EXAMPLE_DATA_QUESTION = True
 ANSWERS_THE_SESSION_LIST = True
