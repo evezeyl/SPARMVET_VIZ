@@ -77,10 +77,10 @@ def _lookup(manager, sid):
 
 
 def test_two_sessions_with_other_steps_are_not_listed_as_duplicates():
-    from app.modules.session_manager import duplicate_session_ids
+    from app.modules.session_manager import identical_sessions
     base = {"data_analysis_recipe_id": "r", "main_data_hash": "h"}
-    assert duplicate_session_ids([{**base, "session_id": "a", "steps_hash": "x"}, {**base, "session_id": "b", "steps_hash": "y"}]) == set()
-    assert duplicate_session_ids([{**base, "session_id": "a", "steps_hash": "x"}, {**base, "session_id": "b", "steps_hash": "x"}]) == {"a", "b"}
+    assert identical_sessions([{**base, "session_id": "a", "steps_hash": "x"}, {**base, "session_id": "b", "steps_hash": "y"}]) == {}
+    assert identical_sessions([{**base, "session_id": "a", "steps_hash": "x"}, {**base, "session_id": "b", "steps_hash": "x"}]) == {"a": ["b"], "b": ["a"]}
 
 
 def test_a_load_of_data_with_two_sessions_of_other_steps_opens_none_and_says_to_choose(tmp_path):
@@ -90,10 +90,10 @@ def test_a_load_of_data_with_two_sessions_of_other_steps_opens_none_and_says_to_
     recipe_id, files, content = _lookup(importing, sid)
     with pytest.raises(DuplicateSessions) as err:
         importing.find_session(recipe_id, files, content)
-    assert "audit steps differ" in str(err.value) and "Continue" in str(err.value)
+    assert "Continue" in str(err.value) and "Identical" not in str(err.value)
     with pytest.raises(DuplicateSessions) as err2:
         importing.ensure_register(recipe_id, files)
-    assert "audit steps differ" in str(err2.value)
+    assert "Continue" in str(err2.value) and "Identical" not in str(err2.value)
 
 
 def test_the_open_session_is_kept_while_two_sessions_of_other_steps_exist(tmp_path):
@@ -102,7 +102,7 @@ def test_the_open_session_is_kept_while_two_sessions_of_other_steps_exist(tmp_pa
     assert importing.ensure_register(recipe_id, files, prefer=kept)["session_id"] == kept
 
 
-def test_two_sessions_with_the_same_steps_are_still_a_duplicate_with_the_old_line(tmp_path):
+def test_two_sessions_with_the_same_steps_stay_both_and_the_line_says_they_are_identical(tmp_path):
     import pytest, shutil
     from app.modules.session_manager import DuplicateSessions
     importing, sid, kept = _kept_both(tmp_path)
@@ -111,4 +111,4 @@ def test_two_sessions_with_the_same_steps_are_still_a_duplicate_with_the_old_lin
     importing.write_t3_ghost(sid, importing.list_t3_ghosts(kept)[0]["audit_pipeline"], {})
     with pytest.raises(DuplicateSessions) as err:
         importing.find_session(recipe_id, files, content)
-    assert "audit steps differ" not in str(err.value)
+    assert "Identical (same recipe, data and audit steps)" in str(err.value) and "Delete" not in str(err.value)      # D-1339

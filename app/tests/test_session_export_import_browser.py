@@ -1,7 +1,7 @@
 """Export session, delete, import the zip, restore: the round trip of the Session panel in a real browser (coverage gap 19 and 23, 2026-12-05).
 
 The session of the demo recipe is the one the app made itself (the answer "Continue" to the example-data question). One audit step is saved into it (a seeded save, as
-`test_shiny_session_restore` does: the qa app features file has ghost save off). The test clicks "Export Active Session" (`#session_export_active`), saves the download, checks that the
+`test_shiny_session_restore` does: the qa app features file has ghost save off). The test clicks "Export session" (`#session_export_active`), saves the download, checks that the
 zip IS the session folder (register, the save, the session's copy of its template, the copies of its data: .claude/design/session_register.md), opens another recipe so that the
 app does not write a new register for the demo recipe, deletes the session through its card, imports the zip through the real file input of the panel (a plain import: no conflict
 is left), and then restores it on the demo recipe: the step comes back and no second session was made.

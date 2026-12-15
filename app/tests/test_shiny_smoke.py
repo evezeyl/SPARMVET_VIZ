@@ -605,7 +605,7 @@ class TestPhase25Panels:
         """Regression guard for issue #54 (found live, twice, 2026-11-10): a bundle-import
         control that merely *exists in the DOM* passed every structural test while still being
         practically unfindable, buried below ~10 export-form fields. This asserts the thing a
-        human actually experiences: opening the panel, "Import a bundle" is the first heading
+        human actually experiences: opening the panel, "Import bundle" is the first heading
         seen, strictly above "Bundle label / name" (the first field of the Export form) in
         vertical position -- not just present somewhere in the accordion panel."""
         page.goto(shiny_app.url)
@@ -613,14 +613,14 @@ class TestPhase25Panels:
         page.wait_for_selector("#nav_accordion", timeout=OPENING_WAIT_MS)
         accordion = page.locator("#nav_accordion")
         accordion.get_by_text("Reproducibility bundle", exact=True).click()
-        import_heading = page.get_by_text("Import a bundle", exact=False)
+        import_heading = page.get_by_text("⬇ Import bundle", exact=True)
         export_heading = page.get_by_text("Bundle label / name", exact=False)
         expect(import_heading).to_be_visible()
         expect(export_heading).to_be_visible()
         import_box = import_heading.bounding_box()
         export_box = export_heading.bounding_box()
         assert import_box["y"] < export_box["y"], (
-            f"'Import a bundle' (y={import_box['y']}) must appear above "
+            f"'Import bundle' (y={import_box['y']}) must appear above "
             f"'Bundle label / name' (y={export_box['y']}) -- it regressed back to being "
             "buried below the export form."
         )
