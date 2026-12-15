@@ -578,7 +578,7 @@ class SessionManager:
         by_steps: dict[str, list] = {}
         for r in found:
             by_steps.setdefault(self.steps_hash_of_session(r), []).append(r)
-        same = [" and ".join(name(r) for r in group) for group in by_steps.values() if len(group) > 1]
+        same = [" and ".join(f"session id {r['session_id']}" for r in group) for group in by_steps.values() if len(group) > 1]
         identical = (" Identical (same recipe, data and audit steps): " + "; ".join(same) + ".") if same else ""
         raise DuplicateSessions(f"Several sessions of the recipe {recipe_id} on this data are stored: {'; '.join(name(r) for r in found)}.{identical} The app does not choose between them. "
                                 "Continue the one you want from the list of sessions (Session Management).")
