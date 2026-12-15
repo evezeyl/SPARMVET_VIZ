@@ -33,7 +33,7 @@ import pytest
 from playwright.sync_api import Page, expect
 from shiny.run import ShinyAppProc
 
-from app.tests.browser_view import open_plot, preview_rows, set_compare, set_mode, show_place, show_plot, wait_preview_rows, wait_shiny
+from app.tests.browser_view import in_audit_mode, open_plot, preview_rows, set_compare, set_mode, show_place, show_plot, wait_preview_rows, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
 from app.tests.test_audit_view import World
 from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firmly
@@ -90,18 +90,17 @@ def back_to_a_clean_page(request):
     yield
     if "ready" in request.fixturenames:
         page = request.getfixturevalue("ready")
-        try:
-            if page.locator("#trial_discard").count():
-                page.locator("#trial_discard").click()
-                wait_shiny(page)
-            page.locator("#filter_reset").click()
-            for b in page.locator("[id^='t3_delete_']").all():
-                b.click()
-                wait_shiny(page)
-            _clear_choice(page)
-            set_mode(page, "exploration")
-        except Exception:
-            pass
+        # No silent clean-up: a clean-up that fails would leave the table shown, the places chosen or the mode of this test to the next one, which then fails somewhere else for a reason nobody sees.
+        if page.locator("#trial_discard").count():
+            page.locator("#trial_discard").click()
+            wait_shiny(page)
+        page.locator("#filter_reset").click()
+        for b in page.locator("[id^='t3_delete_']").all():
+            b.click()
+            wait_shiny(page)
+        _clear_choice(page)
+        set_mode(page, "exploration")          # leaving Audit mode also un-shows the table shown (home_theater.py, `shown_item` is cleared then)
+        assert not in_audit_mode(page), "the clean-up did not leave Audit mode"
 
 
 def user_data() -> Path:
@@ -136,6 +135,7 @@ def listing(folder: Path) -> dict:
 
 
 def enter_audit(page: Page) -> None:
+    assert not in_audit_mode(page), "a test must start in Exploration: the one before left Audit mode (and its table shown) on"
     set_mode(page, "audit")
     _open_panel(page)
     _clear_choice(page)

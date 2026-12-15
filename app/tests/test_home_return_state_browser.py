@@ -159,11 +159,15 @@ def test_the_columns_the_user_chose_stay_chosen(home: Page):
     page = home
     set_view(page, "T1")
     try:
-        page.wait_for_function("() => { const e = document.getElementById('preview_col_selector'); return e && e.selectize && e.selectize.items.includes('overlap'); }", timeout=60_000)
+        # The chooser is drawn first for the table of the view before (T3, which also lists `overlap`) and again, a moment later, for T1 (another table is another chooser, `_chooser_key`,
+        # and a chooser built for another table starts from all its columns). The wait is for the chooser OF T1, told by the key it carries, so that the user's choice below is made on the
+        # last draw and not on the one the redraw replaces.
+        page.wait_for_function("() => { const e = document.getElementById('preview_col_selector'); const k = document.getElementById('preview_col_selector_key'); return e && e.selectize && e.selectize.items.includes('overlap') && k && k.value.split('|')[2] === 'T1'; }", timeout=60_000)
     except Exception:
         print("DIAG", page.evaluate("() => { const e = document.getElementById('preview_col_selector'); return [e && e.selectize ? e.selectize.items : null, (document.querySelector('#data_view input:checked')||{}).value, document.querySelector('#home_data_preview_title').innerText, document.querySelector('#acc_home_data .accordion-collapse').className, !!e, (document.querySelector('#home_col_selector_ui')||{innerHTML:'none'}).innerHTML.slice(0,200), Object.keys(Shiny.shinyapp.$values).filter(k => k.includes('col_selector'))]; }"))
         raise
     page.evaluate("() => { const s = document.getElementById('preview_col_selector').selectize; s.removeItem('overlap'); s.removeItem('status'); }")
+    page.wait_for_function("() => { const v = Shiny.shinyapp.$inputValues['preview_col_selector']; return Array.isArray(v) && !v.includes('overlap') && !v.includes('status'); }", timeout=30_000)          # the choice is in the app's inputs
     wait_shiny(page)
     before = snapshot(page)
     assert "overlap" not in before["columns_chosen"] and "status" not in before["columns_chosen"], before["columns_chosen"]
