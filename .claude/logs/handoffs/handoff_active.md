@@ -3,7 +3,8 @@
 ## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
 
 - **Merged on dev today:** export-as-session ES-0 to ES-7 (last ES-7 92c96259); SESSION-DUPLICATE-BY-AUDIT-STEPS be5770a6 (D-1325; load rule PROVISIONAL); EXPORT-IMPORT-SWITCH-PER-SETUP c5de238a (D-1322, D-1334; place and scope PROVISIONAL, question 228). The old worktree import-switch is removed.
-- **Running:** the full browser run on dev c5de238a (FULL-BROWSER-RUN-AFTER-EXPORT-PLAN, started 2026-12-14; nightly worktree). Check its result before any new merge.
+- **Full browser run on dev c5de238a: done** (FULL-BROWSER-RUN-AFTER-EXPORT-PLAN; headless 18905 passed, browser 94 of 97 passed, 1 real failure fixed and merged aabb4152 as RESTORE-OWN-COPY-TEST-IMPORT, 2 flaky tests -> FLAKY-AUDIT-TRY-AND-RETURN-STATE). Report: tmpAI/reports/full_run_2026-12-14/report.md.
+- **New open tasks:** FLAKY-AUDIT-TRY-AND-RETURN-STATE [sonnet/medium]; BROWSER-MAP-INCOMPLETE-COVERAGE [sonnet/low] (tasks.md).
 - **Open follow-up:** IMPORT-SWITCH-SESSION-COUPLING (tasks.md, needs Eve's decision; review in tmpAI/reports/review_import_switch.md).
 - **Open questions for Eve** (FOR_EVE/QUESTIONS.md): 196, 225, 226, 227, 228.
 - **Next:** UML-AUDIT-RECIPE-RUNS-ALONE (about 28 stale boxes; needs StarUML with the main checkout's docs/UML/app.mdj open). REMEASURE-SAMPLES-COUNT waits for question 225.
