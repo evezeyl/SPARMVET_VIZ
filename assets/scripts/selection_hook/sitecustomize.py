@@ -7,7 +7,7 @@ Python imports this file at start-up of EVERY interpreter that has this folder o
      exists from the start of the process, so `build_browser_map.py` knows which processes to wait for, and nothing is lost when a process is killed), so that a change of a data file
      (a recipe, an app features file, a script) can be tied to the tests that read it.
 Nothing here changes what the process does. A failure to record is silent on purpose (a recorder must never break a test), and it is found afterwards: `build_browser_map.py`
-marks a test file INCOMPLETE when a process left a reads file but no coverage data, and the selection always selects an incomplete file.
+marks a test file INCOMPLETE when a process that imported a file of the project (`touched.<pid>.txt`) left no coverage data, and the selection always selects an incomplete file.
 """
 import os
 import sys
@@ -25,14 +25,29 @@ if _out and _root:
     except OSError:
         _fd = None
 
+    _touched = []
+
     def _hook(event, args):
         if event != "open" or _fd is None:
             return
         path, mode = args[0], args[1]
-        if not isinstance(path, str) or (mode and ("w" in str(mode) or "a" in str(mode) or "+" in str(mode))):
+        if not isinstance(path, str):
+            return
+        if mode and ("w" in str(mode) or "a" in str(mode) or "+" in str(mode)):
             return
         path = os.path.normpath(path if path.startswith("/") else os.path.abspath(path))
-        if not path.startswith(_root) or path.endswith((".py", ".pyc", ".so")):
+        if not path.startswith(_root):
+            return
+        if path.endswith((".py", ".pyc", ".so")):
+            # The first read of a source file of the project (an import, or the script itself) is written down (`touched.<pid>.txt`). A process that never does it ran
+            # no source of the project, so coverage had nothing to save: when it is also ended without saving (os._exit, SIGKILL) it is not a loss. A process that
+            # touched the project and left no coverage data IS one, and `build_browser_map.py` marks the test file incomplete.
+            if not _touched:
+                _touched.append(True)
+                try:
+                    open(os.path.join(_out, f"touched.{os.getpid()}.txt"), "w").close()
+                except OSError:
+                    pass
             return
         rel = path[len(_root):]
         if rel.startswith(_skip) or "/__pycache__/" in rel or rel in _seen:

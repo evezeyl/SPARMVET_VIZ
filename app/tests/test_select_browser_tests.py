@@ -489,6 +489,8 @@ def test_a_record_that_may_be_short_is_called_incomplete(tmp_path):
     assert "hook did not run" in bmap.incomplete_reason(folder, [], [])
     assert "did not end" in bmap.incomplete_reason(folder, [11, 12], [12])
     (folder / ".coverage.host.pid11.abc").write_text("")
+    (folder / "touched.11.txt").write_text("")
+    (folder / "touched.12.txt").write_text("")
     assert "[12] left no coverage data" in bmap.incomplete_reason(folder, [11, 12], [])
     (folder / ".coverage.host.pid12.def").write_text("")
     assert bmap.incomplete_reason(folder, [11, 12], []) is None
@@ -541,3 +543,40 @@ def test_a_run_that_exits_0_with_a_skipped_test_is_marked_incomplete_and_therefo
     head = commit(root, {"docs/x.md": "doc\n"})
     res = run(root, base, head, data)
     assert TESTS[1] in chosen(res) and "not clean" in res.reasons[TESTS[1]][0]
+
+
+def _run_hooked(tmp_path, code, kill=False):
+    """Run `python -c code` through the recorder hook (as build_browser_map.run_one sets it up) and return the folder of its records."""
+    root = tmp_path / "proj"
+    (root / "app").mkdir(parents=True)
+    (root / "app" / "m.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    folder = tmp_path / "rec"
+    folder.mkdir()
+    rc = folder / "coverage.rc"
+    bmap.write_rcfile(rc, root, folder / ".coverage")
+    env = {**os.environ, "COVERAGE_PROCESS_START": str(rc), "SPARMVET_SELECTION_DIR": str(folder), "SPARMVET_SELECTION_ROOT": str(root),
+           "PYTHONPATH": str(bmap.HOOK_DIR) + os.pathsep + str(root / "app")}
+    subprocess.run([sys.executable, "-c", code], env=env, cwd=root, check=False)
+    return folder
+
+
+def test_a_process_that_imported_no_project_file_and_was_killed_is_not_incomplete(tmp_path):
+    folder = _run_hooked(tmp_path, "import os; os._exit(0)")
+    pids = bmap.recorded_pids(folder)
+    assert len(pids) == 1
+    assert list(folder.glob(".coverage.*")) == [] and list(folder.glob("touched.*.txt")) == []
+    assert bmap.incomplete_reason(folder, pids, []) is None
+
+
+def test_a_process_that_measured_source_and_left_no_data_is_still_incomplete(tmp_path):
+    folder = _run_hooked(tmp_path, "import m; m.f()\nimport os, signal; os.kill(os.getpid(), signal.SIGKILL)")
+    pids = bmap.recorded_pids(folder)
+    assert len(pids) == 1 and len(list(folder.glob("touched.*.txt"))) == 1
+    assert "left no coverage data" in bmap.incomplete_reason(folder, pids, [])
+
+
+def test_a_process_that_measured_source_and_ended_normally_leaves_coverage_data(tmp_path):
+    folder = _run_hooked(tmp_path, "import m; m.f()")
+    pids = bmap.recorded_pids(folder)
+    assert len(list(folder.glob(".coverage.*"))) == 1
+    assert bmap.incomplete_reason(folder, pids, []) is None

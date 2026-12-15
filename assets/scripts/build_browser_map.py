@@ -153,7 +153,10 @@ def incomplete_reason(folder: Path, pids: List[int], still_alive: List[int]) -> 
     if still_alive:
         return f"process(es) {still_alive} did not end, their coverage data is not saved"
     have = {int(p.name.split(".pid")[1].split(".")[0]) for p in folder.glob(".coverage.*") if ".pid" in p.name}
-    missing = [p for p in pids if p not in have]
+    # a process that never imported a file of the project (the hook writes `touched.<pid>.txt` at the first one) ran no source to measure: killed early (os._exit,
+    # SIGKILL) it saves no file, and that is not a loss (found 2026-12-15: launchers and probes of a test run, 6 to 27 per file, marked three files incomplete)
+    touched = {int(p.name.split(".")[1]) for p in folder.glob("touched.*.txt") if p.name.split(".")[1].isdigit()}
+    missing = [p for p in pids if p not in have and p in touched]
     return f"process(es) {missing} left no coverage data" if missing else None
 
 
