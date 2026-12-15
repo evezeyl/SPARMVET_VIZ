@@ -340,12 +340,11 @@ def test_6_deleting_a_session_removes_its_card_its_confirmation_and_every_line_a
     item = page.locator("#session_groups_accordion .accordion-item").filter(has=page.locator(f"#session_delete_{safe}"))
     # The panel is drawn when its panel of the left bar is opened, some 100 ms after the click, and the first group is drawn OPEN. Asking `is_visible()` before the draw
     # said "no", and the click on the group's button that followed SHUT the group the draw had just opened (traced 2026-12-15, tmpAI/reports/full_run_flaky_four_2026-12-15.md:
-    # one draw, one report "open", then the test's own click closes it). So: wait for the draw and the end of its animation, then open the group only if it is shut.
+    # one draw, one report "open", then the test's own click closes it). So: wait for the draw and the end of its animation, then ASSERT the first group is drawn open
+    # (the app's rule, session_handlers.py): opening it here would hide an app that draws it shut.
     expect(item).to_have_count(1, timeout=30_000)
     _wait_session_groups_open(page, "test 6")
-    if not page.locator(f"#session_delete_{safe}").is_visible():
-        item.first.locator(".accordion-button").click()
-        _wait_session_groups_open(page, "test 6")
+    expect(page.locator(f"#session_delete_{safe}")).to_be_visible()
     page.locator(f"#session_delete_{safe}").click()
     expect(page.locator(".modal-dialog")).to_contain_text("Delete this session?", timeout=15_000)
     page.locator("#session_delete_one_confirm").click()
