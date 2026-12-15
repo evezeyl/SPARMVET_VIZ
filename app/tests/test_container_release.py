@@ -263,7 +263,15 @@ def _args(**changes):
     return argparse.Namespace(**base)
 
 
-def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no_zip(tmp_path):
+@pytest.fixture
+def no_downloads(monkeypatch):
+    """The three pinned downloads (Quarto, TinyTeX, headless browser) are replaced by a no-op: these tests check the layout and the plain errors of the build, not the
+    archives, and a headless test must not need the network (their own tests are in test_release_isolation_quarto.py and the install tests)."""
+    for name in ("add_quarto", "add_tinytex", "add_chromium"):
+        monkeypatch.setattr(build, name, lambda stage, target, cache: stage)
+
+
+def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no_zip(tmp_path, no_downloads):
     stage = build.build(_args(out=tmp_path))
     assert stage.name == "sparmvet" and (stage / "Dockerfile").is_file() and (stage / "requirements.txt").is_file() and (stage / "container_start.py").is_file()
     assert "the pinned base image of the Dockerfile" in (stage / "VERSION.txt").read_text() and "linux container" in (stage / "VERSION.txt").read_text()
@@ -271,7 +279,7 @@ def test_the_container_build_without_an_image_lays_out_the_context_and_builds_no
     assert not (stage / "python").exists() and not (stage / "start.sh").exists() and not (stage / "uv.lock").exists()
 
 
-def test_building_an_image_without_podman_or_docker_is_a_plain_error(tmp_path, monkeypatch):
+def test_building_an_image_without_podman_or_docker_is_a_plain_error(tmp_path, monkeypatch, no_downloads):
     monkeypatch.setattr(build.shutil, "which", lambda name: None)
     with pytest.raises(build.BuildError, match="Neither podman nor docker"):
         build.find_engine(None)
