@@ -58,7 +58,7 @@ def _open_joint_designer(page: Page, url: str):
     return box
 
 
-@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old Joint Designer preview of the old screen (D-1368); the new screen has no join preview until the map of BP-S19 (see current_limits.md), where a session-alive test for it is written; BP-S21 removes this test with the old code")
+@pytest.mark.skip(reason="BP-S21: drives the old Joint Designer preview of the old screen (D-1368); the Joint Designer retires (design BLUEPRINT.md section 16 row 20) and BP-S19 does not rebuild it, so nothing replaces this session-alive test until a join preview is designed (current_limits.md); BP-S21 removes this test with the old code")
 def test_an_unexpected_error_in_the_preview_keeps_the_session_alive(fresh_page: Page, crash_app):
     page = fresh_page
     box = _open_joint_designer(page, crash_app.url)
@@ -89,7 +89,7 @@ def broken_yaml_flag(_broken_yaml_flag_path):
     return _broken_yaml_flag_path
 
 
-@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old Joint Designer preview of the old screen (D-1368); the new screen has no join preview until the map of BP-S19 (see current_limits.md), where a session-alive test for it is written; BP-S21 removes this test with the old code")
+@pytest.mark.skip(reason="BP-S21: drives the old Joint Designer preview of the old screen (D-1368); the Joint Designer retires (design BLUEPRINT.md section 16 row 20) and BP-S19 does not rebuild it, so nothing replaces this session-alive test until a join preview is designed (current_limits.md); BP-S21 removes this test with the old code")
 def test_a_broken_yaml_is_shown_as_the_recipe_problem_and_the_session_lives(fresh_page: Page, broken_yaml_flag, broken_yaml_app):
     page = fresh_page
     box = _open_joint_designer(page, broken_yaml_app.url)

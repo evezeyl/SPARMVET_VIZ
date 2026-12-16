@@ -1,0 +1,265 @@
+"""The map of the data on the BLUEPRINT screen (slice BP-S19; design BLUEPRINT.md section 3 "The map for navigation" and section 8.1; D-1145).
+
+WHAT THE USER SEES. In the left panel, above the tree of the recipe parts, a foldable "Map of the data": the same picture HOME draws in its panel "Path of the data" (the shared
+layout `utils.lineage_layout`, the shared script `app/src/www/lineage_view.js`). A click on a dot selects that place, exactly as a click on its line in the tree does, and a click on a
+line in the tree moves the mark on the map to the dot: ONE selection (`selected` of the screen), two ways to make it. Under the map, the menu of the selected node: "Branch from here" (the
+branch actions of the end of that tier, the same buttons the right panel offers), "Add a step here", "Show in the recipe text".
+
+WHAT IT DOES NOT DRAW. A tier 2 with no steps is not a dot of the map (design 3): it is a place that only the tree reaches. A recipe that cannot be drawn as a graph (a join names a table that
+does not exist) shows "The map cannot be drawn: <why>"; the tree and the forms keep working (D-0009: never blocking).
+
+HOW THE TWO MEET. The script keeps the choice in the browser and tells the server through `lineage_chosen` (in single mode: one place); the server selects the tree node of that place. When the
+selection changes by the tree, the server sends the message `lineage_select` with the place; the script marks it and does not answer (no loop). Places where the check found a problem carry a "!" (message `lineage_problems`; the map is not drawn again for it). The map is drawn again only when its data changes
+(the JSON is compared before it is written, rule R3), so a click never draws it again (rule R4).
+
+PROVISIONAL (the builder's choices, not decided): the words; that the node menu is a bar under the map for the selected node and not a pop-up at the dot; that the left panel keeps its width and the
+list of the HOME panel is hidden here (the tree is the list).
+
+Two-Category Law: `map_view`, `place_of_key`, `key_of_place`, `file_of_selection` are pure (no Shiny); `map_ui`, `map_server` only draw and route.
+
+# @deps
+# provides: function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places, class:MapView
+# consumes: app/blueprint/screen_model.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_edit.py, app/src/www/lineage_view.js
+# consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_map_panel.py, app/tests/test_blueprint_map_browser.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1), config/ui/theme.css (section 38), .claude/knowledge/decision_ledger.md (D-1145, D-1149)
+# @end_deps
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Sequence
+
+from shiny import reactive, render, ui
+
+from utils.declared_plans import declared_plan_book
+from utils.lineage_data import lineage_of
+from utils.lineage_layout import view_data
+from utils.recipe_edit import include_places
+from utils.recipe_graph import RecipeGraphError, build_graph
+
+EMPTY_WORDS = "The recipe has no table or plot to draw yet."
+BRANCH_LABELS = {"new_plot": "New plot", "new_join": "New join", "copy_plot": "Copy plot"}
+
+
+@dataclass(frozen=True)
+class MapView:
+    """What the map shows: the data for the browser (`payload`, the output of `lineage_layout.view_data`), or the plain words why there is none (`problem`)."""
+    payload: Optional[Dict[str, Any]]
+    problem: str = ""
+
+
+def map_view(raw: Any) -> MapView:
+    """The map of a resolved recipe: the shared lineage and layout, or the words why it cannot be drawn. Never raises for a recipe the checker can read."""
+    if not isinstance(raw, dict):
+        return MapView(None, EMPTY_WORDS)
+    try:
+        graph = build_graph(raw)
+        lineage = lineage_of(raw, declared_plan_book(graph))
+    except RecipeGraphError as error:
+        return MapView(None, f"The map cannot be drawn: {error}")
+    except (KeyError, TypeError, ValueError) as error:
+        return MapView(None, f"The map cannot be drawn: {error}")
+    if not lineage.nodes:
+        return MapView(None, EMPTY_WORDS)
+    return MapView(view_data(lineage))
+
+
+def _graph_ids(model: Any) -> Dict[str, str]:
+    """The tree key of every graph place the tree has a tier node for: {`T1:x`: key, ...}."""
+    found: Dict[str, str] = {}
+    for node in model.tree():
+        if node.kind != "tier":
+            continue
+        sel = model.selection(node.key)
+        place = model.graph_place(sel) if sel is not None else None
+        if place:
+            found[place] = node.key
+    return found
+
+
+def key_of_place(model: Any, place: str) -> Optional[str]:
+    """The key of the tree node that stands for a place of the graph (`T1:x`, `T2:x`, `T3:p`), or None when the tree has none (a source file, a figure, an old id)."""
+    return _graph_ids(model).get(place)
+
+
+def place_of_key(model: Any, key: str) -> Optional[str]:
+    """The place of the graph a tree key stands for, or None. A tier is its own place; a table, a join, the fields of a table stand for its tier 1; a plot for its tier 3; the other
+    nodes (the info card, a group, the defaults) stand for no place."""
+    if not key:
+        return None
+    sel = model.selection(key)
+    if sel is None:
+        return None
+    if sel.kind == "tier":
+        return model.graph_place(sel)
+    if sel.kind in ("table", "fields", "join") and sel.ident:
+        return f"T1:{sel.ident}"
+    if sel.kind == "plot" and sel.ident:
+        return f"T3:{sel.ident}"
+    return None
+
+
+def problem_places(model: Any) -> Dict[str, int]:
+    """How many problems of the check sit at each place of the graph: {`T1:x`: 2, ...}; places without a problem are not listed. The tree counts a table's problems at or below it, so the
+    count of the table (its own, its fields, its tier 1) goes to `T1:x` and its tier 2 to `T2:x`; a plot's own problems and those of its tier 3 go to `T3:x`. Nodes that stand for no place
+    (the info card, a group, the defaults) are left out."""
+    nodes = {n.key: n for n in model.tree()}
+    found: Dict[str, int] = {}
+
+    def add(place: str, count: int) -> None:
+        if count > 0:
+            found[place] = found.get(place, 0) + count
+
+    for key, node in nodes.items():
+        head, _, rest = key.partition(":")
+        if head in ("table", "join"):
+            holder = "schema" if head == "table" else "join"
+            tier2 = nodes.get(f"tier:{holder}:{rest}:tier2")
+            add(f"T1:{rest}", node.problems - (tier2.problems if tier2 else 0))
+            add(f"T2:{rest}", tier2.problems if tier2 else 0)
+        elif head == "plot":
+            tier3 = nodes.get(f"tier:plot:{rest}:tier3")
+            add(f"T3:{rest}", node.problems + (tier3.problems if tier3 else 0))
+    return found
+
+
+def file_of_selection(model: Any, sel: Any) -> Optional[str]:
+    """The recipe file (path from the recipe's folder) that holds the steps of a tier selection, else the main recipe file; None when nothing is selected."""
+    if sel is None:
+        return None
+    session = model.session
+    main = f"{session.recipe_id}.yaml"
+    if sel.kind != "tier":
+        return main
+    target = tuple(sel.path) + (sel.tier,)
+    folder = Path(session.recipe_folder)
+    try:
+        held = include_places(session.recipe_file)
+    except Exception:  # noqa: BLE001 - a recipe the includes of which cannot be read: the main file is the honest answer
+        return main
+    for file, places in held.items():
+        if any(tuple(p) == target for p in places):
+            try:
+                return Path(file).relative_to(folder).as_posix()
+            except ValueError:
+                return main
+    return main
+
+
+def _safe_json(data: Any) -> str:
+    """JSON for a `<script type="application/json">` tag: the text cannot close the tag."""
+    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+
+
+def map_ui():
+    """The foldable map of the left panel: the map and, under it, the menu of the selected node."""
+    return ui.tags.details(ui.tags.summary("Map of the data", class_="spv-bp-h"), ui.output_ui("map_view_ui"), ui.output_ui("map_menu"), open="open", class_="spv-bp-map")
+
+
+def map_server(input, output, session, *, model, rev, selected, pick: Callable[[str], None], text_wanted, centre_tab_id: str = "centre_tab", text_tab_name: str = "Recipe text") -> None:
+    """Register the map and its menu inside the screen's server. `model`: reactive.Value of the ScreenModel; `rev`: the counter that goes up after each change; `selected`: the key chosen in
+    the tree; `pick(key)`: what a click on a tree line does (the screen's own function, so the map and the tree make the same selection); `text_wanted`: reactive.Value the Recipe text tab
+    reads to choose its file."""
+    map_json: reactive.Value[str] = reactive.Value("")
+    map_problem: reactive.Value[str] = reactive.Value(EMPTY_WORDS)
+
+    def ns(name: str) -> str:
+        return session.ns(name)
+
+    def prefix() -> str:
+        """The module's input prefix ("bp-"): what the script puts before the name of an input it sets (an empty id is refused by `ns`, so it is cut from a real one)."""
+        return str(session.ns("x"))[:-1]
+
+    def _click(ns_id: str, payload: Any) -> str:
+        return f"Shiny.setInputValue({json.dumps(ns_id)}, {json.dumps(payload)}, {{priority: 'event'}});"
+
+    @reactive.effect
+    def _compute():
+        """The data of the map, written only when it changed (R3), so that a click or a rerun of nothing never draws the map again."""
+        rev.get()
+        m = model.get()
+        view = map_view(m.raw() if m is not None else None)
+        text = _safe_json(view.payload) if view.payload is not None else ""
+        with reactive.isolate():
+            if map_json.get() != text:
+                map_json.set(text)
+            if map_problem.get() != view.problem:
+                map_problem.set(view.problem)
+
+    @render.ui
+    def map_view_ui():
+        text = map_json.get()
+        if not text:
+            return ui.div(map_problem.get(), class_="spv-bp-note")
+        script = ui.tags.script(ui.HTML(text), type="application/json")
+        return ui.div(ui.div(script, class_="spv-lineage", id=ns("map_root"), **{"data-ns": prefix(), "data-single": "1"}), class_="spv-bp-mapwrap")
+
+    @reactive.effect
+    @reactive.event(input.lineage_chosen)
+    def _clicked():
+        """A click on a dot: the place becomes the selection of the tree (one place; the script sends an empty list at the start, which changes nothing)."""
+        value = input.lineage_chosen()
+        places = [v for v in (value if isinstance(value, (list, tuple)) else [value]) if isinstance(v, str) and v]
+        m = model.get()
+        if m is None or not places:
+            return
+        key = key_of_place(m, places[-1])
+        with reactive.isolate():
+            if key and key != selected.get():
+                pick(key)
+
+    @reactive.effect
+    async def _mark():
+        """Tell the script which dot the tree selection stands for (at the start of the map and at each change of the selection)."""
+        input.lineage_ready()
+        rev.get()
+        key = selected.get()
+        m = model.get()
+        place = place_of_key(m, key) if m is not None else None
+        await session.send_custom_message("lineage_select", {"ns": prefix(), "place": place})
+
+    @reactive.effect
+    async def _problems():
+        """Tell the script where the check found problems (at the start of the map and after each change); the map is not drawn again for it."""
+        input.lineage_ready()
+        rev.get()
+        m = model.get()
+        await session.send_custom_message("lineage_problems", {"ns": prefix(), "places": problem_places(m) if m is not None else {}})
+
+    @render.ui
+    def map_menu():
+        rev.get()
+        m = model.get()
+        key = selected.get()
+        sel = m.selection(key) if (m is not None and key) else None
+        if m is None or sel is None:
+            return ui.div("Choose a node on the map or in the tree.", class_="spv-bp-note spv-bp-mapmenu")
+        parts: List[Any] = [ui.div(f"Selected: {sel.label}", class_="spv-bp-h")]
+        buttons: List[Any] = []
+        if sel.kind == "tier":
+            offers = m.branch_offers(sel)
+            open_ones = [a for a, why in offers.items() if why is None]
+            if open_ones:
+                parts.append(ui.div("Branch from here:", class_="spv-bp-nodenote"))
+                for action in open_ones:
+                    buttons.append(ui.tags.button(BRANCH_LABELS.get(action, action), type="button", class_="spv-bp-btn", **{"data-branch": action},
+                                                  onclick=_click(ns("branch_open"), action)))
+            else:
+                parts.append(ui.div("Branch from here: " + ("; ".join(f"{BRANCH_LABELS.get(a, a)}: {why}" for a, why in offers.items()) or "nothing starts here."), class_="spv-bp-nodenote"))
+            buttons.append(ui.tags.button("Add a step here", type="button", class_="spv-bp-btn", **{"data-menu": "add"}, onclick=_click(ns("add_open"), 1)))
+        buttons.append(ui.tags.button("Show in the recipe text", type="button", class_="spv-bp-btn", **{"data-menu": "text"}, onclick=_click(ns("map_text"), key)))
+        parts.append(ui.div(*buttons, class_="spv-bp-row"))
+        return ui.div(*parts, class_="spv-bp-mapmenu")
+
+    @reactive.effect
+    @reactive.event(input.map_text)
+    def _show_text():
+        """Open the Recipe text tab at the file that holds the selected node."""
+        m = model.get()
+        sel = m.selection(str(input.map_text())) if m is not None else None
+        name = file_of_selection(m, sel) if m is not None else None
+        if name:
+            text_wanted.set(name)
+        ui.update_navset(centre_tab_id, selected=text_tab_name, session=session)
