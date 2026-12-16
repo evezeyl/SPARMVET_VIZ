@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import date
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import polars as pl
@@ -106,6 +108,7 @@ def blueprint_ui():
     return ui.div(
         ui.output_ui("top_bar"),
         ui.output_ui("message_line"),
+        ui.output_ui("export_panel"),
         ui.div(ui.output_text("stage_name"), style="display:none"),
         ui.panel_conditional(when("start"), _start_layout()),
         ui.panel_conditional(when("new"), _new_layout()),
@@ -130,6 +133,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     upload_rev = reactive.Value(0)
     outside: reactive.Value[Optional[str]] = reactive.Value(None)               # a path whose recipe includes files outside its folder (asked: copy them?)
     confirm_delete: reactive.Value[Optional[str]] = reactive.Value(None)
+    export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
 
     branch_action: reactive.Value[str] = reactive.Value("")
     chosen_action: reactive.Value[str] = reactive.Value("")                     # the action chosen in the form of a step (the parameters below the choice follow it)
@@ -177,6 +181,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         editing.set(None)
         pending.set(None)
         show_home.set(False)
+        export_kind.set("")
         stage.set("work")
         say(" ".join(notes))
         changed()
@@ -204,10 +209,88 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                    ui.input_action_button("new_recipe", "New recipe", class_="spv-bp-btn"),
                    ui.input_action_button("import_recipe", "Import recipe", class_="spv-bp-btn"),
                    ui.input_action_button("sessions", "Sessions", class_="spv-bp-btn"),
+                   ui.input_action_button("export_home_open", "Export for HOME", class_="spv-bp-btn"),
+                   ui.input_action_button("export_session_open", "Export session", class_="spv-bp-btn"),
                    class_="spv-bp-row"),
             ui.div(ui.span(m.check_sentence(), class_="spv-bp-check", id=ns("check_line")),
                    ui.input_action_button("see_why", "See why", class_="spv-bp-btn"), class_="spv-bp-row"),
             class_="spv-bp-bar")
+
+    # ------------------------------------------------------------------ export for HOME and export of the session (design 6.2, 6.4, 8.1, 8.2)
+    @render.ui
+    def export_panel():
+        rev.get()
+        kind = export_kind.get()
+        m = model.get()
+        if not kind or m is None:
+            return ui.div()
+        with reactive.isolate():                       # a click must not draw the box again (R4); the folder the user wrote is kept
+            folder = val("export_target", "") or str(m.default_export_folder())
+        if kind == "home":
+            return ui.div(
+                ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
+                       "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note"),
+                ui.input_text("export_target", "Write the folder into", value=folder, width="100%"),
+                ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
+                ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
+        return ui.div(
+            ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
+                   "It keeps unfinished work too.", class_="spv-bp-note"),
+            ui.input_text("export_target", "Write the zip file into", value=folder, width="100%"),
+            ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
+            ui.input_action_button("export_session_do", "Export session", class_="spv-bp-btn spv-bp-primary"),
+            ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
+
+    @reactive.effect
+    @reactive.event(input.export_home_open)
+    def _export_home_open():
+        export_kind.set("home")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_session_open)
+    def _export_session_open():
+        export_kind.set("session")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_close)
+    def _export_close():
+        export_kind.set("")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_home_do)
+    def _export_home_do():
+        m = model.get()
+        target = (val("export_target", "") or "").strip()
+        if m is None or not target:
+            say("Write the folder to export into.")
+            changed()
+            return
+        try:
+            _done, words = m.export_for_home(Path(target).expanduser(), date.today())
+        except OSError as error:
+            _done, words = False, f"Not exported: the folder could not be written ({error}). Nothing was written."
+        say(words)
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_session_do)
+    def _export_session_do():
+        m = model.get()
+        target = (val("export_target", "") or "").strip()
+        if m is None or not target:
+            say("Write the folder to export into.")
+            changed()
+            return
+        zip_path = Path(target).expanduser() / f"{m.session.name}_{date.today().isoformat()}.zip"
+        try:
+            written = store.export_session(m.session.id, zip_path, include_data=bool(val("export_with_data", False)))
+            say(f"Session exported to {written}. It holds no key and no path of this computer.")
+        except (SessionRefused, OSError) as error:
+            say(str(error))
+        changed()
 
     @render.ui
     def message_line():
@@ -580,8 +663,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         chosen_after = val("show_after")
         if sel.kind == "tier" and steps and chosen_after not in (None, "") and int(chosen_after) <= len(steps):
             after = int(chosen_after)
-        if sel.kind == "fields" and not m.has_plot():
-            out.append(ui.div(m.NO_PLOT_WORDS, class_="spv-bp-note"))
         result = m.preview(sel, after)
         if result is None:
             return ui.div("There is no table to show here.", class_="spv-bp-note")
@@ -590,8 +671,6 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if result.before is not None:
                 out.append(ui.div(f"Shown: the table before it ({result.before.rows} rows).", class_="spv-bp-note"))
                 out.append(ui.HTML(_table_html(result.before.head)))
-            if not m.has_plot():
-                out.append(ui.div(m.NO_PLOT_WORDS, class_="spv-bp-note"))
             return ui.div(*out)
         assert isinstance(result, Preview)
         out.append(ui.div(f"{result.place.name}, tier {result.place.tier}: {result.rows} rows, {len(result.columns)} columns.", class_="spv-bp-note", id=ns("table_line")))

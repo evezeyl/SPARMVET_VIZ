@@ -73,11 +73,11 @@ def test_a_type_is_changed_and_undone(bp_page: Page):
     assert page.locator("#bp-fields_table select[aria-label='Type of code']").input_value() == before
 
 
-def test_without_a_plot_the_table_says_why_and_a_new_plot_shows_it(bp_page: Page):
+def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page):
     page = bp_page
-    expect(page.locator("#bp-table_body")).to_contain_text("at least one plot")
     page.click("button:has-text('Tier 1')")
     _wait(page)
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")      # no plot yet: the preview still shows the table (design 4)
     page.click("button:has-text('New plot')")
     page.fill("#bp-br_id", "p1")
     page.fill("#bp-br_label", "First plot")
@@ -137,3 +137,28 @@ def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places
     _wait(page)
     expect(page.locator("#bp-shared_text")).to_have_count(0)
     expect(page.locator("#bp-message_text")).to_contain_text("Nothing was changed")
+
+
+def test_export_for_home_is_refused_with_the_words_and_export_session_writes_a_zip(bp_page: Page, tmp_path):
+    """The demo recipe, dated, is too long for HOME's rule of the stored names: HOME would refuse it, so the export says so and writes nothing. The session export keeps the work."""
+    page = bp_page
+    page.click("#bp-export_home_open")
+    _wait(page)
+    expect(page.locator("#bp-export_box")).to_contain_text("The recipe id becomes 1_test_data_ST22_dummy_")
+    out = tmp_path / "for_home"
+    page.fill("#bp-export_target", str(out))
+    page.click("#bp-export_home_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Not exported: HOME would refuse this recipe", timeout=60000)
+    assert not out.exists() or not any(out.iterdir())
+    page.click("#bp-export_session_open")
+    _wait(page)
+    zips = tmp_path / "zips"
+    page.fill("#bp-export_target", str(zips))
+    page.click("#bp-export_session_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Session exported to", timeout=30000)
+    assert len(list(zips.glob("*.zip"))) == 1
+    page.click("#bp-export_close")
+    _wait(page)
+    expect(page.locator("#bp-export_box")).to_have_count(0)

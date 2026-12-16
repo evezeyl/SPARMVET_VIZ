@@ -29,9 +29,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import yaml
+from datetime import date
 
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
+from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
 from app.blueprint.settings import BlueprintSettings
 from app.shared.catalogues import checker_catalogs
@@ -818,8 +820,7 @@ class ScreenModel:
         raw = self.raw()
         return isinstance(raw, dict) and bool(recipe_tiers.plot_entries(raw))
 
-    NO_PLOT_WORDS = ("The preview builds a recipe as HOME does, and HOME's build needs at least one plot. Add a plot from the end of a tier (Branch from here: New plot); "
-                     "until then the table cannot be shown.")
+    NO_PLOT_WORDS = "No plot yet. Add one from the end of a tier (Branch from here: New plot) to see a figure. The tables can be shown without it."
 
     # -- the words of the tier (design 8.2) ----------------------------------------------------------------------------------------------------------------------
     def tier_words(self, sel: Selection) -> List[str]:
@@ -835,6 +836,26 @@ class ScreenModel:
             if feeds:
                 lines.append(f"This step changes table {sel.ident}'s own result. Joins that use table {sel.ident} read its T1, so they will not see it.")
         return lines
+
+    # -- export for HOME (design 6.2, 8.2; D-1142) ---------------------------------------------------------------------------------------------------------
+    def default_export_folder(self) -> Path:
+        return self.settings.folder / "exports"
+
+    def export_id_words(self, today: date) -> str:
+        return f"The recipe id becomes {self.session.recipe_id}_{today.isoformat()}."
+
+    def export_for_home(self, target_dir: Union[str, Path], today: date) -> Tuple[bool, str]:
+        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142). Returns (done, the words for the user); nothing is written when not done."""
+        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check)
+        if isinstance(result, ExportRefused):
+            return False, result.text + ("" if not result.problems else " " + " ".join(result.problems))
+        n_inc = max(0, len([p for p in result.folder.rglob("*") if p.is_file()]) - 1 - len(result.data_files))
+        words = (f"HOME would open this recipe. BLUEPRINT wrote the folder {result.folder} with the recipe ({result.id_change.lower()}), "
+                 f"{n_inc} included {'file' if n_inc == 1 else 'files'} and {len(result.data_files)} data {'file' if len(result.data_files) == 1 else 'files'}. "
+                 "Move them into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME.")
+        if result.warnings:
+            words += " " + " ".join(result.warnings)
+        return True, words
 
     def journal(self) -> List[dict]:
         return self.session.changes()

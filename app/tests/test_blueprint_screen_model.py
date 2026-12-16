@@ -162,3 +162,38 @@ def test_the_kept_check_is_not_served_after_a_change(model):
     assert model.report() is not before                      # a change of a file ends it at once
     assert model.undo().__class__ is Done
     assert model.report().line == before.line
+
+
+NO_JOINS = Path("testing/recipes/3_test_no_joins.yaml")
+
+
+def _small_model(tmp_path):
+    store = DraftStore(tmp_path / "bp")
+    session = store.import_recipe(NO_JOINS, name="Small", copy_outside=True).session
+    return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+
+
+def test_export_for_home_writes_a_dated_folder_only_when_home_would_open_the_recipe(tmp_path):
+    from datetime import date
+    model = _small_model(tmp_path)
+    target = tmp_path / "out"
+    done, words = model.export_for_home(target, date(2026, 12, 16))
+    assert done and "HOME would open this recipe" in words and "Move them into HOME's recipe folder yourself" in words
+    assert (target / "3_test_no_joins_2026-12-16" / "3_test_no_joins_2026-12-16.yaml").is_file()
+    again, words2 = model.export_for_home(target, date(2026, 12, 16))
+    assert not again and "already there" in words2          # a folder that is there is never touched
+    assert model.export_id_words(date(2026, 12, 16)) == "The recipe id becomes 3_test_no_joins_2026-12-16."
+
+
+def test_export_for_home_is_refused_for_a_recipe_home_would_refuse_and_nothing_is_written(tmp_path):
+    from datetime import date
+    model = _small_model(tmp_path)
+    # a draft HOME refuses: its id is not the file name
+    text = model.session.recipe_file.read_text(encoding="utf-8")
+    assert "id: 3_test_no_joins" in text
+    model.session.recipe_file.write_text(text.replace("id: 3_test_no_joins", "id: other_name", 1), encoding="utf-8")
+    model._cache.clear()
+    target = tmp_path / "out2"
+    done, words = model.export_for_home(target, date(2026, 12, 16))
+    assert not done and words.startswith("Not exported")
+    assert not target.exists() or not any(target.iterdir())
