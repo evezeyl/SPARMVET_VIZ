@@ -26,7 +26,7 @@ Think of your data as a tree:
 ## Data analysis recipe Template (Copy-Paste)
 
 ### Template A: Both Tiers (Advanced Plot)
-Use this when you need to reshape data (e.g., splitting multiple gene hits) before plotting. `tier2` is applied to a schema that is plotted directly (the plot's `target_dataset` names the schema).
+Use this when you need to reshape data (e.g., splitting multiple gene hits) before plotting. `tier2` is applied to any schema, plotted or not; a table that no plot reads is a result and is viewed at its tier 2. A join reads the tier 1 of its ingredients.
 
 ```yaml
 tier1: # Relational Anchor (The Trunk): a key of the schema, then `steps`

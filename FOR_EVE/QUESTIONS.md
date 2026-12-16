@@ -20,12 +20,55 @@ Owner: the coordinator.
 
 ## Open questions
 
-(none)
+### 234. Windows long paths: five choices of the study (OPEN, not urgent)
 
-*Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
+Study: `.claude/design/studies/windows_long_paths_2026-12/STUDY.md` (its 10-line summary first). Windows allows about 259 characters per path: your unzip folder + the zip name (36 characters) + the longest path inside the release. Measured on a real Windows: everything works up to an 84-character folder; with one more the app stops at start with a plain sentence. The uv way has no check yet. Recommendation of the study, in layers: a complete check (also the uv way) against a stated promise, a shorter zip name (+20 characters of room), zip pure-Python libraries as a rule, uv's environment in a short folder of your user account, one Windows test with the long-path setting on, no installer now.
+1. The promise: how long a folder may the user choose? Today 86 by construction; 106 or more with a shorter zip name.
+2. The version and commit in the zip name: keep, or move them into `VERSION.txt` and the release page?
+3. The Claude helper library in the release: keep it zipped (D-1350), or leave it out until D-1166 needs it?
+4. uv's environment in a short per-user folder: yes or no?
+5. Installer or first-start unpack: not now, or study one further (it reopens D-1066 and D-1069)?
+
+Your answer:
+
+### 235. Tier 2 on a table no plot reads: two points left open by the build (OPEN, not urgent)
+
+Built on a branch (D-1365; not merged yet): the checks that refused tier 2 on a table no plot reads (S07, J14) are removed; such a table's tier 2 is built, is a place of the lineage map and of the audit, and the export writes its `T2_data.tsv`. Report: `tmpAI/reports/tier2_any_table_2026-12-16.md`.
+1. In Exploration, "Table to view" (Source, T1, T2, T3) offers only the table of the open plot. A table no plot reads is reached only in Audit mode, through the lineage panel ("Path of the data"). Options: (a) keep it so; (b) let Exploration reach any table too (a design change of HOME, D-0457). Recommendation: none yet; (b) needs a small design first.
+2. A source table whose tier 2 has steps but that only a join reads (the join reads its tier 1, so the tier 2 goes nowhere else): is that tier 2 a result too? As built: yes, it is a place and it is exported. Options: (a) yes, as built; (b) no, refuse such steps. Recommendation: (a), it follows "every table can be viewed as a result".
+3. The metadata table: its tier 2 was refused before; now, if a recipe gives the metadata tier-2 steps, they are built at opening and exported (the metadata is still not an audit place, D-0632). Options: (a) yes, as built; (b) refuse tier-2 steps on the metadata. Recommendation: none yet.
+4. A tier 2 on a table that a join reads: the join still reads its tier 1 (D-1365), so the tier-2 steps do not reach the joined table. As built, no message says so. Options: (a) an information line ("This step changes table A's own result. Joins that use table A read its T1, so they will not see it.", the words you accepted for BLUEPRINT, D-1367) shown in HOME's check too; (b) no message. Recommendation: (a), inform, never choose.
+
+Your answer:
+
+### 236. New BLUEPRINT screen: adding a table to a recipe that is already open (OPEN)
+
+The new screen (being finished tonight) starts a recipe from your data files and lets you add a join, a plot or a group from a place ("Branch from here"). Adding one more TABLE to an open recipe (a new data file later) is in no slice of the design and has no service yet. Today it is only possible by starting a new recipe from all the files, or in the Recipe text tab (when editing the text is allowed).
+- (a) Add it now as a small slice after the screen: "Add a table from a data file" on the open recipe, with the same column-type check as a new recipe (it reuses the built pieces: the read of the file, the type proposal, the copy of the data file).
+- (b) Later, with the map and the helper (BP-S19, BP-S20).
+- (c) Not needed: you start again from all the files.
+Recommendation: (a), because building a recipe step by step usually brings new tables.
+
+Your answer:
+
+### 237. Export for HOME refuses the demo recipe: its dated name is too long for Windows (OPEN)
+
+Export for HOME names the exported recipe `<id>_YYYY-MM-DD` (D-1142). For the demo recipe `1_test_data_ST22_dummy` the dated name with its stored files becomes longer than the Windows name budget, so HOME's length rule refuses it and nothing is exported (a plain sentence says why). Shorter ids export.
+- (a) Keep it so: a long id needs a shorter id before export (the message says so).
+- (b) A shorter date form in the name (for example `<id>_YYMMDD`, 4 characters less).
+- (c) The date not in the id but only in the folder name and the `info` of the recipe.
+Recommendation: none yet; (c) needs a look at D-1142 and the session register, which use the date.
+
+Your answer:
+
+*Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
+2026-12-16, night: open questions 2 (234 Windows long paths, 235 tables no plot reads; neither blocks tonight's builds). Before that:
+2026-12-16, night (last): open questions 0. Answered and recorded: 233 (D-1368). Before that:
+2026-12-16, night (latest): open questions 1 (233, the way to the new BLUEPRINT screen; the build waits for it only at its last step). Before that:
 2026-12-16, night (later): open questions 0. Answered and recorded: 231 (D-1360), 232 (D-1361). Before that:
 2026-12-16, night: open questions 2 (231, 232; not urgent). Before that:
 2026-12-16, evening: open questions 1 (231, asked 2026-12-16, the release with the packed library; not urgent). Before that:

@@ -3,8 +3,8 @@
 D-0457 (her words): "Must be and yes must be viewabøenin the data preview"; earlier the same evening: "maybe export should export all the
 tables if there are included in a recipe even if no plot". The real export generator is run headless (as `test_export_download_path.py`
 runs it) on a small recipe with tables that no plot reads: a source nobody links (`U`), a source only a join reads (`T`, `V`) and a join no
-plot reads (`D`). Only tier 1 can exist for such a table: the recipe check refuses tier-2 steps on a table or join no plot reads (S07 and
-J14, `app/tests/test_schema_tier2.py`), so the export writes `<table>/T1_data.tsv` for it.
+plot reads (`D`). Tier 1 exists for every such table and the export writes `<table>/T1_data.tsv`; a tier 2 runs on any table (D-1365, the checks
+S07 and J14 are removed), so a table no plot reads that has tier-2 steps also gets `<table>/T2_data.tsv`.
 
 PROVISIONAL (not decided, D-0457 reading to be confirmed): "a table of the recipe" is read as every source table and every join, so a
 source that a join reads also gets its file; the export has no scope any more (D-0292), so this holds for every export. The wording of
@@ -165,7 +165,7 @@ def test_the_bundle_holds_a_tier1_file_for_each_table_no_plot_reads(tmp_path, mo
         "sample_id\tweight\tU_not_in_original_data", "u1\t1.5\tfalse", "u2\t2.5\tfalse", "u3\t3.5\tfalse",
         "s1\t\ttrue", "s2\t\ttrue", "s3\t\ttrue", "v1\t\ttrue", "v2\t\ttrue"]
     assert not [n for n in members if n.startswith(("T/", "U/", "V/", "D/")) and n != f"{n.split('/')[0]}/T1_data.tsv"], \
-        "tier 1 only: no T2 or T3 file, no plot folder, for a table no plot reads"
+        "tier 1 only (these tables have no tier-2 steps): no T2 or T3 file, no plot folder, for a table no plot reads"
 
 
 def test_the_plotted_table_keeps_its_files_and_every_other_member_is_unchanged(tmp_path, monkeypatch):
@@ -331,3 +331,29 @@ def test_two_tables_whose_folder_names_would_be_equal_are_not_mixed(tmp_path, mo
     assert b"z1\t7.5\tfalse" in members["a_b_2/T1_data.tsv"] and b"u1\t1.5\tfalse" not in members["a_b_2/T1_data.tsv"], "the second table has its own folder"
     readme = members["README.txt"].decode()
     assert "a b: a_b_2/T1_data.tsv" in readme and "a_b: a_b/T1_data.tsv" in readme
+
+
+class WithTier2(Wide):
+    """U (read by no plot, joined by nothing) has a tier 2 that keeps the rows with weight above 2 (D-1365)."""
+
+    def write_data_analysis_recipe(self, **_ignored) -> None:
+        super().write_data_analysis_recipe()
+        entry = self.data_analysis_recipes_dir / "tiny.yaml"
+        text = entry.read_text()
+        at = text.index("  U:\n")
+        old = "    tier1: {steps: []}\n"
+        i = text.index(old, at)
+        step = "{action: modif_filter, column: weight, op: gt, value: 2, na: remove}"
+        entry.write_text(text[:i] + old + f"    tier2: {{steps: [{step}]}}\n" + text[i + len(old):])
+        bump(entry)
+
+
+def test_a_table_no_plot_reads_with_tier2_steps_gets_its_tier2_file(tmp_path, monkeypatch):
+    """D-1365. MUTATION U4 (skip the T2 block of the unread loop) fails here."""
+    world = WithTier2(tmp_path)
+    members = _members(_zip(_export(world, monkeypatch)[0]))
+    assert "U/T2_data_ERROR.txt" not in members
+    lines = members["U/T2_data.tsv"].decode().splitlines()
+    assert lines[0].startswith("sample_id\tweight") and [l.split("\t")[0] for l in lines[1:]] == ["u2", "u3"], lines
+    assert "U/T1_data.tsv" in members and "T/T2_data.tsv" not in members and "V/T2_data.tsv" not in members
+    assert "U/T2_data.tsv" in members["README.txt"].decode()

@@ -668,13 +668,13 @@ def test_L034_an_unread_step_that_changes_the_type_of_a_column_is_not_proved_the
     assert ticked(run(recipe, tables, "T3:P", "genes")) == ["T1:A", "T3:P"]                  # after the step it is the same column downstream
 
 
-def test_L006_a_tier_2_no_plot_reads_is_applied_nowhere_and_is_not_a_place():
+def test_L006_a_tier_2_no_plot_reads_is_a_place_D1365():
     recipe, tables = F.tiers()
-    recipe["joins"]["JU"]["tier2"] = {"steps": [F.keep("year", "gt", 1)]}                   # JU is read by no plot: its tier 2 runs nowhere
-    recipe["data_schemas"]["M"]["tier2"] = {"steps": [F.keep("year", "gt", 1)]}             # M is read by joins only: its tier 2 runs nowhere
+    recipe["joins"]["JU"]["tier2"] = {"steps": [F.keep("year", "gt", 1)]}                   # JU is read by no plot: its tier 2 still runs (D-1365)
+    recipe["data_schemas"]["M"]["tier2"] = {"steps": [F.keep("year", "gt", 1)]}             # M is read by joins only: its tier 2 still runs (D-1365)
     walk = run(recipe, tables, "T3:Pd", "sample_id")
-    assert "T2:JU" not in walk.accounted and "T2:M" not in walk.accounted and "T1:JU" in places(walk)      # JU's tier 1 is the line; its tier 2 is no place (the checks S07, J14 refuse it)
-    assert places(walk) == places(run(*F.tiers(), "T3:Pd", "sample_id"))
+    assert "T2:JU" in places(walk) and "T2:M" in places(walk) and "T1:JU" in places(walk)      # a tier 2 with steps is a place, plotted or not
+    assert "T2:JU" not in places(run(*F.tiers(), "T3:Pd", "sample_id"))                        # and without steps it is not
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- the public accessor of how certain a link is

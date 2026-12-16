@@ -4,9 +4,8 @@ Every table has T1, T2 and T3, with or without a join; T2 and T3 can be empty (E
 join, or a schema that a plot reads directly (`target_dataset`). Its Tier 2 is:
 - for a join: `joins.<id>.tier2.steps`;
 - for a schema plotted directly: its own `tier2.steps`.
-A join reads the Tier 1 of its ingredients, so the tier-2 list of a schema applies only where that schema is plotted
-directly (spec line 357). A tier-2 list on a schema that no plot reads is run nowhere: the checker refuses it (S07). The same
-holds for a join: its tier-2 list runs only when a plot reads the join (J14).
+A join reads the Tier 1 of its ingredients. Every table, plotted or not, may have a tier-2 list: a table at the end of a chain that no
+plot reads is a result and is viewed at its tier 2 (D-1365; the checks S07 and J14 that refused such a list are removed).
 An empty or absent list means T2 equals T1 (ADR-089: nothing is stored).
 
 Pure functions on the resolved recipe (a dictionary); no engine, no disk. The engine (`DataOrchestrator`), the cache
@@ -21,9 +20,9 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:unapplied_schema_tier2, function:unapplied_join_tier2, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
+# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py
-# doc: .claude/design/recipe_format_spec.md (DEC16, line 357, S07, X4), .claude/knowledge/architecture_decisions.md#adr-089
+# doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
 import copy
@@ -225,23 +224,6 @@ def plot_targets(raw: dict) -> Set[str]:
                 if isinstance(target, str):  # a target that is not text is refused by the checker (PS02)
                     targets.add(target)
     return targets
-
-
-def unapplied_schema_tier2(raw: dict) -> List[str]:
-    """The schemas whose non-empty tier-2 list is run nowhere: no plot reads the schema directly (S07)."""
-    targets = plot_targets(raw)
-    return [sid for sid, schema in schema_bodies(raw).items()
-            if isinstance(schema, dict) and step_list(schema, "tier2") and sid not in targets]
-
-
-def unapplied_join_tier2(raw: dict) -> List[str]:
-    """The joins whose non-empty tier-2 list is run nowhere: no plot reads the join (J14)."""
-    targets = plot_targets(raw)
-    joins = raw.get("joins") if isinstance(raw, dict) else None
-    if not isinstance(joins, dict):
-        return []
-    return [jid for jid, join in joins.items()
-            if isinstance(join, dict) and step_list(join, "tier2") and jid not in targets]
 
 
 def without_tier2(raw: dict) -> dict:

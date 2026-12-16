@@ -424,8 +424,6 @@ class _Check:
 
     def schemas(self, raw: dict) -> None:
         seen: Dict[str, str] = {}
-        # One reading of "a tier-2 list that is run nowhere" (utils.recipe_tiers, issue #77): the engine and this check agree.
-        unapplied = set(recipe_tiers.unapplied_schema_tier2(raw))
         for section in ("data_schemas", "additional_datasets_schemas"):
             body = raw.get(section)
             if body is None:
@@ -444,7 +442,7 @@ class _Check:
                     self.data_schema_ids.add(sid)
                 self.schema_ids.add(sid)
                 self.schema_bodies[sid] = schema
-                self.schema(schema, path, sid in unapplied)
+                self.schema(schema, path)
         if "metadata_schema" in raw:
             if not self.data_schema_ids:
                 # S10 (D-0636, D-0637): the metadata is the table that describes the samples of the other tables; declared alone it describes nothing. A recipe with the
@@ -453,9 +451,9 @@ class _Check:
                          "the metadata is declared only when the recipe has another table of data", "move it to data_schemas under its own id, or add the data table it describes")
             self.schema_ids.add("metadata_schema")
             self.schema_bodies["metadata_schema"] = raw["metadata_schema"]
-            self.schema(raw["metadata_schema"], "metadata_schema", "metadata_schema" in unapplied)
+            self.schema(raw["metadata_schema"], "metadata_schema")
 
-    def schema(self, schema: Any, path: str, tier2_unapplied: bool) -> None:
+    def schema(self, schema: Any, path: str) -> None:
         if not isinstance(schema, dict):
             self.add("S01", path, "a schema is a mapping", "write ui_label, source, null_values, strip, input_fields, tier1")
             return
@@ -483,10 +481,6 @@ class _Check:
             self.sum_advices(lists, path, fields_)
         if isinstance(fields_, dict) and fields_:
             self.filter_value_problems(lists, path, [(path.rsplit(".", 1)[-1], fields_)], joins=False)
-        if tier2_unapplied:
-            self.add("S07", f"{path}.tier2", "tier2 of a schema applies only when the schema is plotted directly: "
-                     "no plot reads this schema, so these steps would run nowhere (a join reads the tier 1 of its ingredients)",
-                     "move the steps to a join, or plot this schema")
 
     def completion(self, raw: dict) -> None:
         """E04 to E07 (D-0574, D-0586, D-0613; E06 is an advice since D-1347): every table that declares an entity id states in `completion` what a line added for an entity id it lacks
@@ -871,14 +865,9 @@ class _Check:
         if not isinstance(joins, dict):
             self.add("J01", "joins", "joins is a mapping of id to join", "write join id: {...}")
             return
-        unapplied_joins = set(recipe_tiers.unapplied_join_tier2(raw))
         for jid, join in joins.items():
             path = f"joins.{jid}"
             self.join_ids.add(jid)
-            if jid in unapplied_joins:
-                self.add("J14", f"{path}.tier2", "tier2 of a join applies only when a plot reads the join: "
-                         "no plot reads this join, so these steps would run nowhere",
-                         "plot this join, or remove the steps")
             if jid in self.schema_ids:
                 self.add("X1", path, f"the id {jid!r} is also a schema", "a plot's target must name one thing: rename one")
             if not isinstance(join, dict):

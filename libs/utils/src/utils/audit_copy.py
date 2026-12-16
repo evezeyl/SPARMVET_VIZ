@@ -179,9 +179,6 @@ def _target(audit_recipe: dict, place: str) -> Tuple[str, str, dict]:
     body = recipe_tiers.collection_body(audit_recipe, name)
     if not isinstance(body, dict):
         raise AuditCopyError(f"The recipe has no table or join '{name}', so there is no {place} to add a step to.")
-    if tier == "tier2" and name not in recipe_tiers.plot_targets(audit_recipe):
-        raise AuditCopyError(f"No plot reads '{name}', so its tier 2 is applied nowhere and a step added to {place} would be skipped. "
-                             f"Add the step to the tier 1 of '{name}', or to the tier 2 of a table that a plot reads.")
     held = body.get(tier)
     if held is not None and (not isinstance(held, dict) or _list_in(body, tier, "steps") is None):
         raise AuditCopyError(f"The {tier} of '{name}' is not written as a mapping with a list of steps, so no step can be added to {place}.")

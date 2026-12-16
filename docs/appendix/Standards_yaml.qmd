@@ -98,7 +98,7 @@ data_schemas:
         - action: polars_rename
           mapping:
             old_column: new_column
-    tier2:      # Reshaping: only on a schema that is plotted directly
+    tier2:      # Reshaping: runs on any schema, plotted or not (a join reads tier 1)
       steps:
         - action: polars_unpivot
           index: [sample_id]
