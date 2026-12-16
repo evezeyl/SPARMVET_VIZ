@@ -307,6 +307,14 @@ def server(input, output, session):
             active_cfg=active_cfg,
         )
 
+    # The new BLUEPRINT screen (slice BP-S18): replaces the old one at once (Eve, question 233). Its sessions live in BLUEPRINT's own folder of the app folder (D-1144).
+    if bootloader.is_enabled("blueprint_enabled"):
+        from app.blueprint.screen import blueprint_server
+        from app.blueprint.settings import BlueprintSettings
+        from app.modules.name_budget import name_problem
+        blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
+                                                 name_check=name_problem, plot_engines=viz_factory))
+
     # Gallery: filtering and preview only — static reference browser (rules_ui_dashboard.md §5)
     if bootloader.is_enabled("gallery_enabled"):
         from app.handlers.gallery_handlers import define_server as _define_gallery_server

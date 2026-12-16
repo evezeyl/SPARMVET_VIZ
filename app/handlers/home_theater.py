@@ -1533,7 +1533,8 @@ def define_server(input, output, session, *,
 
         # 1. Module Routing (ADR-031 Compliance)
         if active_sidebar == frame_widths.BLUEPRINT:
-            return ui.div(wrangle_studio.render_ui(), class_="theater-container-main")
+            # the new BLUEPRINT screen (app/blueprint/screen.py) is mounted once by ui.py and replaces the old one at once; the old screen is not mounted (removal: slice S21)
+            return ui.div()
         if active_sidebar == "Test Lab":
             if dev_studio is None:
                 return ui.div()
@@ -3006,7 +3007,7 @@ def define_server(input, output, session, *,
             return _build_left_sidebar("gallery", open_panels=[])
 
         if active_sidebar == frame_widths.BLUEPRINT:
-            return _build_left_sidebar("blueprint", open_panels=[])
+            return ui.div()          # the new BLUEPRINT screen has its own left panel (the tree); the old sidebar of the Wrangle Studio is not mounted (removal: slice S21)
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
         open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []
@@ -3216,8 +3217,7 @@ def define_server(input, output, session, *,
 
         # --- Blueprint Architect (Wrangle Studio) ---
         if active_sidebar == frame_widths.BLUEPRINT:
-            return ui.div(*_build_right_sidebar("blueprint"),
-                           class_="sidebar-content p-0 d-flex flex-column h-100")
+            return ui.div()          # the old right panel (the Claude helper, the old node help) is not mounted; the helper returns in slice S20 (removal of the old code: S21)
 
         # --- Home Theater (ADR-043 / ADR-044 / ADR-073) ---
         if active_sidebar in ("Home", None, ""):
