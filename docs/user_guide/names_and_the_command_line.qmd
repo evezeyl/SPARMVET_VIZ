@@ -1,0 +1,66 @@
+---
+title: "Names and the Command Line"
+---
+
+The names you give in a recipe can end up as file and folder names in your exports. This page says which names do, which characters are allowed where, and how to type a name on a command line when it needs quotes. The words of the refusals are provisional; the rules are decided (names rules of 2026-12-16).
+
+## Which names become file names
+
+| Name in the recipe | Becomes a file or folder name? | Characters allowed |
+|---|---|---|
+| Recipe id (the file name without `.yaml`) | Yes: the recipe file and the names of everything the app stores for it | Latin letters (with accents, such as æ ø å ä ö ü é), digits, `_` and `-`. Not a hyphen first. A digit first is fine (`3_test_no_joins`) |
+| Table id and join id | Yes: the stored tables, and the folders of an export | The same as the recipe id |
+| Plot id | Yes: `T3_data_<plot id>.tsv` and `plots/<plot id>.png` in an export | A Latin letter first, then small letters, digits, `_` and `-` inside |
+| Group id | No: it is not a file name | Free text (`Quality Control`, `Cat 🐱`), except what no file name can hold: `< > : " / \ | ? *`, control characters, a space or a dot at the end |
+| `ui_label` (every visible name and title) | No | Free text, any language |
+| Column name | No | Anything a tab-separated header can hold; only a tab or a new line cannot be in a name |
+
+Every id also follows these rules:
+
+- Two ids of one kind that differ only by capitals, or only by the form of a letter in Unicode, are the same id and are refused.
+- A name Windows keeps for a device (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`) is refused.
+- A file name is at most 255 bytes (a letter such as æ takes 2 bytes). The whole path the app writes below your data folder has its own limit: see "Keep recipe, table and plot ids short" in [Good Practice for Writing Recipes](good_practice_recipes.qmd).
+
+If you want a space, a dot or another character in what the user sees, write it in the `ui_label`, not in the id.
+
+## A hyphen first
+
+Command-line tools read a name that starts with a hyphen as an option. `cat -ab/T1.tsv` fails, and quotes do not help. That is why a recipe, table or join id may not start with a hyphen. If you ever meet such a file name (a file a colleague sent you), give the tool `--` before the name, or write `./` in front of it:
+
+```
+cat -- -ab.tsv
+cat ./-ab.tsv
+```
+
+## A name with a space or another special character
+
+The ids of the recipe never hold a space or the characters below, but a column name, a file you bring, or a name you give yourself may. On Linux and macOS, put such a name in quotes:
+
+```
+cat "my table.tsv"
+cp 'gene list (final).tsv' backup/
+```
+
+The characters that need quotes are the space, the tab and `; & | $ ` ' " ( ) { } < > \ * ? [ ] , =`. On Windows PowerShell use single quotes, and `-LiteralPath` for a name with `[` or `]`:
+
+```
+Get-Content -LiteralPath 'my table.tsv'
+```
+
+To go through many files, use `find ... -print0 | xargs -0`, not `ls | xargs`: the second one breaks at a space, a quote, a backslash and a leading hyphen.
+
+## A column name in a formula or a filter
+
+A formula is one Polars expression. A column name with a space, a hyphen or a comma must be written in quotes inside `pl.col`:
+
+```
+pl.col('gene name')
+pl.col("gene-name")
+pl.col('a,b')
+```
+
+Without the quotes the check refuses the formula (check ST06) and tells you so; nothing is changed silently.
+
+## Windows and zip files
+
+Characters that Windows does not accept in a file name (`< > : " / \ | ? *`, a name that ends in a dot or a space) cannot be in an id, so a bundle you export extracts completely. A name of 255 characters or more, or a name with an emoji or a letter of a non-Latin script, may not extract with the `tar.exe` of Windows; keep ids short and Latin.

@@ -69,6 +69,7 @@ book:
       - user_guide/good_practice_recipes.qmd # Good practice for recipe authors: the key, the joins the app can follow, the limits of the lineage
       - user_guide/data_literacy.qmd # Tidy Data (1 var/col), Spelling, Case-sensitivity
       - user_guide/save_as_utf8_windows.qmd # Saving a file as UTF-8 on Windows (Excel, Notepad, LibreOffice)
+      - user_guide/names_and_the_command_line.qmd # Which names become file names, which characters are allowed, quotes on the command line and in a formula
       - workflows/dashboard_app.qmd # The UI layout and App features mapping
       - workflows/ui_app_features.qmd # Eight app features files — feature flags, ADR-076/077, panel slot registry
       - workflows/user_preferences.qmd # Changing layout without breaking it

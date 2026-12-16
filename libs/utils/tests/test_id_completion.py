@@ -7,12 +7,13 @@ union, no metadata, nothing removed, the marker is a yes/no column, the same inp
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_id_completion.py -q
 """
 import copy
+import re
 
 import polars as pl
 import pytest
 
 from utils.errors import DataAnalysisRecipeError
-from utils.id_completion import (Participant, TableIds, build_report, complete_table, completion_problems, participant_of, participants, read_ids,
+from utils.id_completion import (Participant, TableIds, build_report, complete_table, completion_problems, default_marker, participant_of, participants, read_ids,
                                  report_lines, union_of)
 from utils.recipe_check import check_recipe, spec
 
@@ -121,17 +122,24 @@ def test_a_block_with_a_missing_or_unknown_key_or_not_a_mapping_is_refused_E05(b
 
 
 @pytest.mark.parametrize("marker", ["Not In", "1abc", "has space", "", None, 5])
-def test_a_marker_that_is_not_a_column_name_is_refused_E06(marker):
+def test_a_marker_that_is_not_a_column_name_is_an_E06_advice_and_the_app_chooses_a_valid_name(marker):
+    """D-1347: the recipe keeps its marker line; a marker that cannot be used is not refused, the app chooses a valid name and the advice says which."""
     raw = recipe(tables=("A",), metadata=False)
     raw["data_schemas"]["A"]["completion"]["marker"] = marker
     assert "E06" in codes(raw)
+    chosen = participants(raw)[0].marker                       # no refusal: the engine runs
+    assert re.fullmatch(spec()["completion"]["marker_pattern"], chosen), chosen
+    message = [m for c, _, m, _ in completion_problems(raw, spec()) if c == "E06"][0]
+    assert repr(chosen) in message
 
 
-def test_two_tables_never_share_a_marker_E06_and_the_message_names_both():
+def test_two_tables_never_share_a_marker_the_second_gets_another_name_and_the_message_names_both():
     raw = recipe(tables=("A", "B"), metadata=False)
     raw["data_schemas"]["B"]["completion"]["marker"] = "A_not_in_original_data"
     found = [p for p in completion_problems(raw, spec()) if p[0] == "E06"]
     assert len(found) == 1 and "'B'" in found[0][2] and "'A'" in found[0][2] and "B_not_in_original_data" in found[0][3]
+    markers = {p.table: p.marker for p in participants(raw)}
+    assert markers["A"] == "A_not_in_original_data" and markers["B"] == "A_not_in_original_data_2" and markers["A"] != markers["B"]
 
 
 def test_a_marker_may_be_written_with_capitals_like_a_table_id():
@@ -139,10 +147,44 @@ def test_a_marker_may_be_written_with_capitals_like_a_table_id():
     assert codes(raw) == [] and participants(raw)[0].marker == "FastP_not_in_original_data"
 
 
-def test_a_marker_that_is_already_a_field_of_the_table_is_refused_E06():
+def test_a_marker_that_is_already_a_field_of_the_table_is_an_E06_advice_and_the_app_chooses_another():
     raw = recipe(tables=("A",), metadata=False)
     raw["data_schemas"]["A"]["completion"]["marker"] = "v"
     assert codes(raw) == ["E06"]
+    assert participants(raw)[0].marker == "v_2"
+
+
+def test_a_marker_that_can_be_used_is_never_changed():
+    """D-1347: only when the written name cannot be used. The recipe's own marker line holds."""
+    raw = recipe(tables=("A", "B"))
+    assert not [p for p in completion_problems(raw, spec()) if p[0] == "E06"]
+    assert [p.marker for p in participants(raw)] == ["metadata_schema_not_in_original_data", "A_not_in_original_data", "B_not_in_original_data"]
+
+
+def test_a_dash_b_and_a_underscore_b_with_the_default_marker_each_get_a_valid_unique_marker():
+    """D-1347: `a-b` and `a_b` have one default marker; the app gives the second one another name, the same name every time."""
+    raw = recipe(tables=("a-b", "a_b"), metadata=False)
+    for table in raw["data_schemas"]:
+        raw["data_schemas"][table]["completion"]["marker"] = default_marker(table)
+    first = [(p.table, p.marker) for p in participants(raw)]
+    assert first == [("a-b", "a_b_not_in_original_data"), ("a_b", "a_b_not_in_original_data_2")]
+    assert [(p.table, p.marker) for p in participants(copy.deepcopy(raw))] == first                     # deterministic
+    assert [c for c, _, _, _ in completion_problems(raw, spec())] == ["E06"]
+
+
+def test_a_table_id_that_starts_with_a_digit_gets_a_valid_marker_when_the_default_is_written():
+    raw = recipe(tables=("1_test",), metadata=False)
+    raw["data_schemas"]["1_test"]["completion"]["marker"] = default_marker("1_test")      # 1_test_not_in_original_data is not a column name
+    marker = participants(raw)[0].marker
+    assert marker == "m_1_test_not_in_original_data" and re.fullmatch(spec()["completion"]["marker_pattern"], marker)
+
+
+def test_a_replacement_marker_never_equals_a_field_of_the_table_or_another_marker():
+    raw = recipe(tables=("A", "B"), metadata=False)
+    raw["data_schemas"]["A"]["input_fields"]["Not In"] = {"type": "String"}
+    raw["data_schemas"]["A"]["completion"]["marker"] = "Not In"
+    raw["data_schemas"]["B"]["completion"]["marker"] = "Not_In"
+    assert [p.marker for p in participants(raw)] == ["Not_In_2", "Not_In"]
 
 
 def test_a_block_where_nothing_is_completed_is_refused_E07():

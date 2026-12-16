@@ -101,4 +101,4 @@ def test_the_staged_recipe_id_fits_the_path_budget_even_with_the_longest_pid():
     raw = g.shipped_recipe_raw(g.SOURCE)
     longest_id = f"{g.STAGE_PREFIX}_p{4194304}_{'f' * 8}"            # the highest pid of a 64-bit Linux (pid_max 4194304)
     assert name_problem(raw, longest_id) is None, name_problem(raw, longest_id)
-    assert name_problem(raw, longest_id + "xxxxxxxx") is not None      # the check can fail: 8 more characters pass the budget
+    assert name_problem(raw, longest_id + "x" * 20) is not None      # the check can fail: 20 more characters pass the budget

@@ -308,7 +308,7 @@ def test_an_audit_recipe_beside_its_original_is_refused_by_the_recipes_folder_ch
     """An audit recipe (the audit copy of HOME, `audit_places.audit_copy_for`, with a step at tier 1 of ResFinder, under the id `<id>_audit` and `info.audit_of`; the export writes no such file any more, ADR-108) is an audit recipe, and the recipes folder holds templates only (D-1290): the check of the
     folder refuses it (AU05) at the key and at the step, and its original passes. It keeps the original's plot ids, which is no clash: a plot id is unique per recipe (D-0771, D-1168)."""
     import yaml
-    from app.modules.audit_places import AUDIT_RECIPE_SUFFIX, audit_copy_for
+    from app.modules.audit_places import audit_copy_for
     from app.modules.flat_recipe import flat_recipe_of
     from utils.table_keys import load_data_analysis_recipe
     from app.modules.session_manager import make_audit_step
@@ -318,7 +318,7 @@ def test_an_audit_recipe_beside_its_original_is_refused_by_the_recipes_folder_ch
     node = make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": "x", "na": "keep"}, reason="a test reason", place="T1:ResFinder",
                            started_from="subtab_amr_heatmap")
     recipe = flat_recipe_of(audit_copy_for(raw, [node], declared_plan_book(build_graph(raw))).recipe)      # the one-file form, without the loader's root-level `plots` mirror
-    recipe["id"] = f"1_test_data_ST22_dummy{AUDIT_RECIPE_SUFFIX}"
+    recipe["id"] = "1_test_data_ST22_dummy_audit"
     recipe["info"] = {**(recipe.get("info") or {}), "audit_of": "1_test_data_ST22_dummy"}
     target = work / f"{recipe['id']}.yaml"
     target.write_text(yaml.safe_dump(recipe, sort_keys=False, allow_unicode=True), encoding="utf-8")

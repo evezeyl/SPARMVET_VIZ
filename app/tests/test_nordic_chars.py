@@ -338,7 +338,7 @@ def test_a_name_with_the_letters_that_fits_the_budget_is_a_valid_linux_file_name
 
 
 def test_a_name_one_character_over_the_budget_is_refused_in_plain_words():
-    base = len(longest_paths(_raw("t"), "w_audit")[0][1])
+    base = len(longest_paths(_raw("t"), "w")[0][1])
     fill = path_length.USER_DATA_RELATIVE_BUDGET - base
     ok = _raw("t" + OE * fill)
     over = _raw("t" + OE * (fill + 1))

@@ -145,9 +145,9 @@ CASES = [
     ("E04", "E", lambda r: r["data_schemas"]["A"].pop("completion"), "run"),
     ("E05", "E", lambda r: r["data_schemas"]["A"]["completion"].update(meaning="   "), "run"),
     ("E05", "E", lambda r: r["data_schemas"]["A"]["completion"].pop("marker"), "run"),
-    ("E06", "E", lambda r: r["data_schemas"]["A"]["completion"].update(marker="Not In"), "run"),
-    ("E06", "E", lambda r: r["data_schemas"]["A"]["completion"].update(marker="v"), "run"),
-    ("E06", "E", lambda r: r["data_schemas"]["B"]["completion"].update(marker="not_in_original_data"), "run"),
+    ("E06", "A", lambda r: r["data_schemas"]["A"]["completion"].update(marker="Not In"), "run"),
+    ("E06", "A", lambda r: r["data_schemas"]["A"]["completion"].update(marker="v"), "run"),
+    ("E06", "A", lambda r: r["data_schemas"]["B"]["completion"].update(marker="not_in_original_data"), "run"),
     ("E07", "E", lambda r: (r["data_schemas"]["A"]["input_fields"]["id"].pop("is_entity_id"), r.update(entity={"noun": "s", "plural": "ss", "population": "B"})), "run"),
     ("E07", "E", lambda r: r.update(additional_datasets_schemas={"L": {**copy.deepcopy(r["data_schemas"]["A"]), "ui_label": "L"}}), "run"),
     ("S01", "E", lambda r: r["data_schemas"]["A"].update(info={"x": 1}), "run"),
@@ -271,6 +271,8 @@ CASES = [
     ("CM01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(comment=["x"]), "run"),
     ("N01", "E", lambda r: r["data_schemas"].update({"CON": r["data_schemas"].pop("B")}), "run"),
     ("N01", "E", lambda r: r["data_schemas"].update({"tab le": r["data_schemas"].pop("B")}), "run"),
+    ("N01", "E", lambda r: r["data_schemas"].update({"-B": r["data_schemas"].pop("B")}), "run"),      # D-1346: a leading hyphen
+    ("N01", "E", lambda r: r.update(id="-r"), "run"),
     ("N01", "E", lambda r: r["analysis_groups"].update({"a/b": r["analysis_groups"].pop("g")}), "run"),
     ("N02", "E", lambda r: r["data_schemas"].update({"a": copy.deepcopy(r["data_schemas"]["A"])}), "run"),
 ]
@@ -950,3 +952,19 @@ def _with_tier1(*steps):
     raw = valid()
     raw["data_schemas"]["A"]["tier1"] = {"steps": [dict(step) for step in steps]}
     return raw
+
+
+def _n01(change):
+    return [p.message for p in check(mutated(change), "run", file_stem="r").problems if p.code == "N01"]
+
+
+@pytest.mark.parametrize("table", ["1_B", "B-1", "B1"])
+def test_a_table_id_with_a_digit_first_or_a_hyphen_inside_is_not_N01_D_1346(table):
+    assert not _n01(lambda r: r["data_schemas"].update({table: r["data_schemas"].pop("B")}))
+
+
+def test_a_join_id_with_a_leading_hyphen_is_N01_D_1346():
+    def change(r):
+        r["joins"] = {"-J": {"ui_label": "J", "description": "d", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}}
+    found = _n01(change)
+    assert any("starts with a hyphen" in m for m in found), found

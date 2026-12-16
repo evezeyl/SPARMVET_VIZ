@@ -50,7 +50,7 @@ NameCheck = Callable[[dict, str], Optional[tuple[str, str]]]
 REQUIRED_COVERAGE = frozenset({"structure", "actions", "components", "engines", "columns"})
 # Advices that tell the author what a choice does to the result (a float join key, a join of a table with itself, a position step after an unfixed row order).
 # The other advices (missing descriptions and the like) are for the author's own review and stay out of HOME's panel.
-SHOWN_ADVICES = frozenset({"J12", "J13", "ST13", "ST14", "ST15"})
+SHOWN_ADVICES = frozenset({"J12", "J13", "ST13", "ST14", "ST15", "E06"})   # E06 (D-1347): the app chose another marker name than the one written
 
 # Sections whose entries (dataset id -> spec) may carry tier1 and tier2 (D-0250).
 _SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")

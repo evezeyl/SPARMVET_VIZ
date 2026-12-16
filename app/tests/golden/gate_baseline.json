@@ -3508,10 +3508,10 @@
      "in_session": false,
      "kind": null,
      "location": "names",
-     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' at 217 characters below the data folder, 97 more than the 120 it may use (Windows stops a path at 259 characters).",
      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
      "table": null,
-     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' by at least 97 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
     }
    ],
    "validate": [
@@ -3520,10 +3520,10 @@
      "in_session": false,
      "kind": null,
      "location": "names",
-     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' at 217 characters below the data folder, 97 more than the 120 it may use (Windows stops a path at 259 characters).",
      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
      "table": null,
-     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' by at least 97 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
     }
    ],
    "validate_data": [
@@ -3544,10 +3544,10 @@
      "in_session": false,
      "kind": null,
      "location": "names",
-     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' at 223 characters below the data folder, 103 more than the 120 it may use (counted with its audit recipe 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit', which the export writes and the app must also be able to open) (Windows stops a path at 259 characters).",
+     "problem": "A name of this recipe is too long for Windows: the app would store 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' at 217 characters below the data folder, 97 more than the 120 it may use (Windows stops a path at 259 characters).",
      "recipe": "v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.yaml",
      "table": null,
-     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_audit@MLST.parquet' by at least 103 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
+     "tip": "Shorten the recipe id (the file name), the table id or the plot id that make up 'v_long_name_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx@MLST.parquet' by at least 97 characters in all, or run the recipe where long paths are allowed. The rule and the reason are in the user guide, \"Good Practice for Writing Recipes\", section \"Keep recipe, table and plot ids short\" (online: https://evezeyl.github.io/SPARMVET_VIZ/)."
     }
    ]
   },

@@ -266,6 +266,10 @@ def _dtypes() -> Set[str]:
     return {n for n in dir(pl) if isinstance(getattr(pl, n), type) and issubclass(getattr(pl, n), pl.DataType)}
 
 
+# D-1349 (PROVISIONAL words): the hint of ST06 for the usual cause of a formula that does not parse or a name that is not known: a column name with a space, hyphen or comma
+COLUMN_NAME_HINT = "a column name with a space, a hyphen or a comma goes in quotes, for example pl.col('gene name')"
+
+
 def _fix(text: str) -> str:
     """The fix after a problem, with ONE label: `Fix: ...`, or the text as it is when it starts with `Suggestion:`."""
     return f" {text}" if text.startswith(SUGGESTION) else f" Fix: {text}"
@@ -306,7 +310,7 @@ class _Checker:
     def visit_Name(self, node: ast.Name) -> str:
         if node.id == "pl":
             return "module"
-        self.refuse(f"the name {node.id!r} is not allowed; only pl is known", "write pl.<function>")
+        self.refuse(f"the name {node.id!r} is not allowed; only pl is known", "write pl.<function>; " + COLUMN_NAME_HINT)
         return "value"
 
     # -- structure
@@ -483,7 +487,7 @@ def _parse(text) -> "ast.Expression | List[str]":
     try:
         tree = ast.parse(text.strip(), mode="eval")
     except (SyntaxError, ValueError, RecursionError, MemoryError) as error:
-        return [f"the formula is not a valid expression ({type(error).__name__})." + _fix("write one Python expression")]
+        return [f"the formula is not a valid expression ({type(error).__name__})." + _fix("write one Python expression; " + COLUMN_NAME_HINT)]
     if _node_count(tree) > MAX_NODES:
         return [f"the formula has more than {MAX_NODES} parts." + _fix("split it into several steps")]
     return tree

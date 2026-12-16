@@ -207,8 +207,8 @@ reserved_schema_ids: [metadata_schema]
 # `data_schemas` or the metadata table that declares an entity id (`is_entity_id`) states in its `completion` block what a line added for an entity id it lacks
 # means; the app adds those lines when it reads the files (`utils.id_completion`). `marker` is the name of the yes/no column the app adds (true on an added
 # line); by convention it is `<table>_not_in_original_data` (the table's id, then the suffix below, a hyphen of the id written as an underscore; the metadata table is `metadata_schema`), and the check does not
-# enforce that pattern: it only needs a column name that no field of the table has and that no other table uses (E06: a join of two tables would hold two
-# columns of one name). `meaning` is a free sentence written by the recipe maker, specific to the table: what an added line means for THIS table; the check refuses
+# enforce that pattern. A marker that cannot be used (a field of the table, the marker of an earlier table, not a column name) is an ADVICE (E06, D-1347): the app picks a usable name and
+# says so (a join of two tables would hold two columns of one name). `meaning` is a free sentence written by the recipe maker, specific to the table: what an added line means for THIS table; the check refuses
 # a missing or blank sentence (E05) and does not judge the content. The block is required where an entity id is declared (E04) and refused where nothing is
 # completed (E07). A table of `additional_datasets_schemas` is never completed. The key is NOT a change of `format_version`: format 1 was amended before its
 # first release (D-0469).

@@ -177,3 +177,15 @@ def test_a_function_string_that_does_more_is_refused(text):
 def test_the_math_functions_are_a_short_list_of_pure_functions():
     assert {"sin", "cos", "exp", "log", "sqrt"} <= set(MATH_FUNCTIONS)
     assert not {"load", "save", "fromfile", "ones", "zeros", "empty", "arange", "frompyfunc", "vectorize"} & set(MATH_FUNCTIONS)
+
+
+# -- D-1349: the hint on a column name that needs quotes (ST06)
+@pytest.mark.parametrize("formula", ["pl.col(gene name)", "pl.col(gene-name)", "pl.col(a,b)"])
+def test_an_unquoted_column_name_with_a_space_hyphen_or_comma_is_refused_with_the_quote_hint(formula):
+    problems = formula_problems(formula)
+    assert problems and any("goes in quotes" in p and "pl.col('gene name')" in p for p in problems), problems
+
+
+@pytest.mark.parametrize("formula", ["pl.col('gene name')", 'pl.col("gene-name")', "pl.col('a,b')"])
+def test_the_quoted_forms_are_allowed(formula):
+    assert formula_problems(formula) == []

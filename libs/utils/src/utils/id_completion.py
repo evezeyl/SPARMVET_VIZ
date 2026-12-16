@@ -32,7 +32,7 @@ Consumed by: `app/shared/build.py` (`read_table`, `id_report`: the read of a sou
 If deleted: the ids of the tables are never made equal.
 
 # @deps
-# provides: function:lookalike_lines, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
+# provides: function:lookalike_lines, function:default_marker, function:added_line_words, function:starting_meaning, function:participants, function:completion_problems, function:resolve_markers, function:read_ids, function:complete_table, function:union_of, function:build_report, function:duplicate_ids, function:duplicate_ids_refusal, class:DuplicateId, class:Participant, class:TableIds, class:IdReport, class:TableReport
 # consumes: libs/utils/src/utils/recipe_spec.yaml (completion), libs/utils/src/utils/errors.py, libs/utils/src/utils/value_variants.py (lookalike_groups)
 # consumed_by: app/modules/orchestrator.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/id_log.py, libs/utils/src/utils/table_keys.py
 # doc: .claude/design/recipe_format_spec.md (7.3, E04 to E07), .claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md
@@ -104,6 +104,69 @@ def default_marker(table: str, spec: Optional[dict] = None) -> str:
     return f"{table.replace('-', '_')}_{_completion_spec(spec)['marker_suffix']}"        # a hyphen is not in a column name's pattern: the example the refusal gives must pass itself
 
 
+def _marker_form_ok(name: Any, spec: dict) -> bool:
+    return isinstance(name, str) and re.fullmatch(spec["completion"]["marker_pattern"], name) is not None
+
+
+def _marker_base(written: Any, table: str, spec: dict) -> str:
+    """The text a replacement marker is made from: the written name (or, when it is not text or has nothing usable, the default of the table) with every character that a
+    column name of the form cannot hold written as `_`, and an `m_` before it when it does not start with a letter."""
+    text = written if isinstance(written, str) and written.strip() else default_marker(table, spec)
+    text = re.sub(r"[^\w]", "_", text)
+    if not text or not re.match(r"[^\W\d_]", text):
+        text = "m_" + text
+    return text if _marker_form_ok(text, spec) else default_marker("m", spec)
+
+
+def resolve_markers(raw: dict, spec: Optional[dict] = None) -> Dict[str, Tuple[str, Optional[str]]]:
+    """table -> (the marker the app uses, why it differs from the written one or None). D-1347, PROVISIONAL reading.
+
+    The recipe keeps its `marker` line. The written name is used whenever it can be: it is a column name of the form the specification gives, no field of the table has it,
+    and no table before it (in the order `candidate_tables` gives) uses it. Only when it cannot be used the app chooses the name, always the same one for the same recipe:
+    the written name (or the table's default name when nothing usable is written) with the characters a column name cannot hold written as `_`, and `_2`, `_3` and so on added
+    until the name is free of every marker already taken and of the fields of the table. The reason is one plain sentence, for the check to say."""
+    if spec is None:
+        from utils.recipe_check import spec as load_spec
+        spec = load_spec()
+    tables = candidate_tables(raw)
+    written: Dict[str, Any] = {}
+    for table, _, schema in tables:
+        block = schema.get(COMPLETION)
+        written[table] = block.get(MARKER) if isinstance(block, dict) else None
+    taken: set = set()
+    owner: Dict[str, str] = {}
+    out: Dict[str, Tuple[str, Optional[str]]] = {}
+    for table, _, schema in tables:                                   # first pass: every written name that can be used keeps its place
+        name, fields = written[table], set((schema.get("input_fields") or {}))
+        if isinstance(written[table], str) and _marker_form_ok(name, spec) and name not in fields and name not in taken:
+            out[table] = (name, None)
+            taken.add(name)
+            owner[name] = table
+    for table, _, schema in tables:                                   # second pass: the others get a valid unique name
+        if table in out:
+            continue
+        name, fields = written[table], set((schema.get("input_fields") or {}))
+        block = schema.get(COMPLETION)
+        if not isinstance(block, dict) or MARKER not in block:
+            why = None                                                   # no block or no marker line: E04 or E05 says it, not this
+        elif not isinstance(name, str):
+            why = f"the marker of {table!r} is not text"
+        elif not _marker_form_ok(name, spec):
+            why = f"the marker {name!r} of {table!r} is not a column name"
+        elif name in fields:
+            why = f"the marker {name!r} is already a field of the table {table!r}"
+        else:
+            why = f"the marker {name!r} of {table!r} is also the marker of {owner[name]!r}"
+        base = _marker_base(name, table, spec)
+        chosen, n = base, 2
+        while chosen in taken or chosen in fields:
+            chosen, n = f"{base}_{n}", n + 1
+        out[table] = (chosen, why)
+        taken.add(chosen)
+        owner.setdefault(chosen, table)
+    return out
+
+
 def added_line_words(spec: Optional[dict] = None) -> str:
     """The app's own fixed words for a line the completion added ("missing in original table"), used in the log, the export and the warning."""
     return _completion_spec(spec)["added_line_words"]
@@ -125,8 +188,7 @@ def block_problems(table: str, kind: str, schema: dict, spec: dict, path: str) -
     """(code, path, message, fix) of what is wrong with the `completion` block of one table that declares an entity id.
 
     E04: no block. E05: the block is not a mapping, has an unknown or a missing key, or a meaning that is not a sentence (missing, empty or only spaces; its content
-    is not judged). E06: the marker is not a column name of the form the specification gives, or is already a column of the table (and, for the whole recipe,
-    a marker that two tables share)."""
+    is not judged). The marker is not judged here: a marker that cannot be used is E06 of `completion_problems`, an ADVICE (D-1347)."""
     cspec = spec["completion"]
     example = f"completion: {{{MARKER}: {default_marker(table, spec)}, {MEANING}: <a sentence: what a line added for an entity this table lacks means for this table>}}"
     block = schema.get(COMPLETION)
@@ -145,14 +207,6 @@ def block_problems(table: str, kind: str, schema: dict, spec: dict, path: str) -
     for key in cspec["keys"]:
         if key not in block:
             out.append(("E05", place, f"{COMPLETION} of {table!r} has no {key}", f"write {example}"))
-    marker = block.get(MARKER)
-    if MARKER in block:
-        if not isinstance(marker, str) or not re.fullmatch(cspec["marker_pattern"], marker):
-            out.append(("E06", f"{place}.{MARKER}", f"the marker {marker!r} is not a column name",
-                        f"write a name of letters (the Nordic ones too), digits and underscores that starts with a letter, for example {default_marker(table, spec)}"))
-        elif marker in (schema.get("input_fields") or {}):
-            out.append(("E06", f"{place}.{MARKER}", f"the marker {marker!r} is already a field of the table {table!r}",
-                        "write another name: the marker is a new column that the completion adds"))
     meaning = block.get(MEANING)
     if MEANING in block and (not isinstance(meaning, str) or not meaning.strip()):
         out.append(("E05", f"{place}.{MEANING}", f"the meaning of {table!r} is empty or is not a sentence: the recipe must say what a line added for an entity this table "
@@ -162,7 +216,7 @@ def block_problems(table: str, kind: str, schema: dict, spec: dict, path: str) -
 
 
 def completion_problems(raw: dict, spec: dict) -> List[Tuple[str, str, str, str]]:
-    """(code, path, message, fix) for the whole recipe: the blocks of the tables that declare an entity id (E04, E05, E06; E06 also when two tables share a marker), a block on a table that cannot take
+    """(code, path, message, fix) for the whole recipe: the blocks of the tables that declare an entity id (E04, E05 refuse; E06, an advice, also when two tables share a marker), a block on a table that cannot take
     part (E07). Nothing is read from disk."""
     problems: List[Tuple[str, str, str, str]] = []
     taking_part = {table for table, _, _ in candidate_tables(raw)}
@@ -180,16 +234,15 @@ def completion_problems(raw: dict, spec: dict) -> List[Tuple[str, str, str, str]
         if isinstance(schema, dict) and COMPLETION in schema and str(table) not in taking_part:
             problems.append(("E07", f"data_schemas.{table}.{COMPLETION}", f"{COMPLETION} on {table!r}, which declares no entity id, so nothing is completed",
                              f"remove {COMPLETION}, or write is_entity_id: true on the column that identifies the entity"))
-    seen: Dict[str, str] = {}
-    for table, kind, schema in candidate_tables(raw):
-        block = schema.get(COMPLETION)
-        name = block.get(MARKER) if isinstance(block, dict) else None
-        if isinstance(name, str):
-            if name in seen:
-                path = METADATA_ID if kind == METADATA else f"data_schemas.{table}"
-                problems.append(("E06", f"{path}.{COMPLETION}.{MARKER}", f"the marker {name!r} of {table!r} is also the marker of {seen[name]!r}",
-                                 f"write a different marker for each table, for example {default_marker(table, spec)}: a join of the two tables would otherwise hold two columns of one name"))
-            seen.setdefault(name, table)
+    # E06 (D-1347): a marker that cannot be used (not a column name, a field of the table, the marker of an earlier table). It is an ADVICE, not a refusal: the app
+    # chooses a valid unique name (`resolve_markers`) and the message says which. The recipe check gives it severity "A" (`recipe_check.completion`).
+    for table, (chosen, why) in resolve_markers(raw, spec).items():
+        if why is None:
+            continue
+        kind = METADATA if table == METADATA_ID else DATA
+        path = METADATA_ID if kind == METADATA else f"data_schemas.{table}"
+        problems.append(("E06", f"{path}.{COMPLETION}.{MARKER}", f"{why}, so the app uses the column name {chosen!r} for the added-lines column of {table!r}.",
+                         f"Suggestion: to choose the name yourself, write a different marker (letters, digits and underscores, starting with a letter, one name for each table), for example {default_marker(table, spec)}."))
     meta = raw.get(METADATA_ID)
     if isinstance(meta, dict) and COMPLETION in meta and METADATA_ID not in taking_part:
         problems.append(("E07", f"{METADATA_ID}.{COMPLETION}", f"{COMPLETION} on the metadata, which declares no entity id, so nothing is completed",
@@ -201,19 +254,20 @@ def participants(raw: dict, spec: Optional[dict] = None) -> List[Participant]:
     """The tables that take part in the completion of this recipe, the metadata first, then the data tables in the order written.
 
     Raises `DataAnalysisRecipeError` (plain words, with the table and what to write) when a table declares an entity id and its `completion` block is missing or
-    wrong: the recipe check refuses such a recipe (E04 to E06), and the engine does not run it either (never a default that hides the missing words)."""
+    wrong: the recipe check refuses such a recipe (E04, E05), and the engine does not run it either (never a default that hides the missing words)."""
     if spec is None:
         from utils.recipe_check import spec as load_spec
         spec = load_spec()
-    problems = [p for p in completion_problems(raw, spec) if p[0] != "E07"]
+    problems = [p for p in completion_problems(raw, spec) if p[0] not in ("E06", "E07")]   # E06 is an advice: the app chooses the marker (D-1347)
     if problems:
         code, path, message, fix = problems[0]
         more = f" (and {len(problems) - 1} more problem(s) of the same kind)" if len(problems) > 1 else ""
         raise DataAnalysisRecipeError(f"The completion of the ids cannot run: {message} [{code} at {path}]{more}.", tip=fix[:1].upper() + fix[1:] + ".")
+    chosen = resolve_markers(raw, spec)
     out = []
     for table, kind, schema in candidate_tables(raw):
         block = schema[COMPLETION]
-        out.append(Participant(table, kind, declared_id_columns(schema)[0], block[MARKER], block[MEANING]))
+        out.append(Participant(table, kind, declared_id_columns(schema)[0], chosen[table][0], block[MEANING]))
     return out
 
 
