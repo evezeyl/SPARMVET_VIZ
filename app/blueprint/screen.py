@@ -1,3 +1,4 @@
+# engine: python-polars (shows the first rows of a previewed Polars table as HTML)
 """BLUEPRINT screen (design 8.1, 8.2; slice BP-S18): the user space in which a recipe is made: start from data files or import one, see the input fields and change their types,
 choose actions, work on the steps, see the table, the plot, the recipe text and the problems.
 
@@ -65,7 +66,7 @@ def _work_layout():
                       class_="spv-bp-panelhead"), ui.output_ui("tree_view"), class_="spv-bp-left"),
         ui.div(ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
-            ui.nav_panel("Plot", ui.output_plot("plot_view", height="380px"), ui.output_ui("plot_note")),
+            ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
             ui.nav_panel("Problems", ui.output_ui("problems_view")),
             id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
@@ -692,7 +693,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         return ui.div(*out)
 
     @render.plot
-    def plot_view():
+    def plot_figure():
         rev.get()
         m = model.get()
         sel = shown_sel()
@@ -947,7 +948,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 out.append(ui.input_selectize(wid, label, choices=list(columns), selected=[v for v in chosen if v in columns], multiple=f.multi, width="100%"))
             elif f.widget in ("list", "mapping", "any") and value is not None:
                 import yaml as _yaml
-                out.append(ui.input_text_area(wid, label, value=_yaml.safe_dump(value, default_flow_style=True).strip(), rows=2, width="100%"))
+                out.append(ui.input_text_area(wid, label, value=_yaml.safe_dump(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
             else:
                 shown = ", ".join(map(str, value)) if isinstance(value, list) else ("" if value is None else str(value))
                 out.append(ui.input_text(wid, label, value=shown, width="100%"))

@@ -82,7 +82,8 @@ def test_no_reader_names_the_recipes_folder_by_location():
     assert not bad, "\n".join(bad)
 
 
-BLUEPRINT_SESSION_FILE = re.compile(r"^(self\.)?session\.recipe_file$")
+# the path may be followed by `require_plot=False`: a draft with no plot yet is loaded for the preview (BP-S18, design 4); the path still comes from the draft session
+BLUEPRINT_SESSION_FILE = re.compile(r"^(self\.)?session\.recipe_file(\s*,\s*require_plot=(True|False))?$")
 
 
 def _bad_loads(sources):
@@ -111,9 +112,11 @@ def test_every_load_of_a_recipe_takes_its_path_from_recipe_file():
 
 
 def test_blueprint_loads_only_from_its_session_recipe_file():
-    ok = [("blueprint/x.py", ["loaded = load_data_analysis_recipe(self.session.recipe_file)", "a = load_data_analysis_recipe(session.recipe_file)"])]
+    ok = [("blueprint/x.py", ["loaded = load_data_analysis_recipe(self.session.recipe_file)", "a = load_data_analysis_recipe(session.recipe_file)",
+                                 "b = load_data_analysis_recipe(self.session.recipe_file, require_plot=False)"])]
     assert _bad_loads(ok) == []
-    for planted in ("load_data_analysis_recipe(some_path)", "load_data_analysis_recipe(self.recipe_file)", "load_data_analysis_recipe(recipe_file(rid))"):
+    for planted in ("load_data_analysis_recipe(some_path)", "load_data_analysis_recipe(self.recipe_file)", "load_data_analysis_recipe(recipe_file(rid))",
+                    "load_data_analysis_recipe(some_path, require_plot=False)"):
         assert len(_bad_loads([("blueprint/x.py", [planted])])) == 1, planted
     assert len(_bad_loads([("handlers/x.py", ["load_data_analysis_recipe(self.session.recipe_file)"])])) == 1
 

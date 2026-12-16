@@ -39,6 +39,7 @@ ALLOWED = {
     "libs/utils/src/utils/engine_keys_migration.py": (1, "a migration tool that rewrites old recipe FILES (text): it reads the key of a file as written"),
     "libs/utils/src/utils/recipe_structure.py": (1, "`_places` numbers the tier-1 steps of a join by their place in the recipe so that a step the graph refuses can be taken out of a COPY; the author's recipe has no audit list here (moved from Blueprint's navigator, BP-S21a)"),
     "libs/utils/src/utils/recipe_branch.py": (1, "the branch actions EDIT a recipe's text: `_steps_place` reads the steps written in the tier that steps are copied from or to (to know whether to add the list or to insert into it); it runs nothing (BP-S12a)"),
+    "app/blueprint/screen_model.py": (1, "the new BLUEPRINT screen EDITS a recipe's text: `build_step` adds a step to the author's `steps` list of a tier (or adds the key); it does not run steps"),
     "app/handlers/blueprint_handlers.py": (4, "Blueprint edits the ORIGINAL recipe: it reads the steps of an uploaded fragment and of a tier file, and its writer replaces the author's list and refuses a file that holds audit steps or the removed audit_steps key"),
     "app/modules/data_analysis_recipe_validator.py": (5, "reads the steps of an UPLOADED fragment file (an author's file): the checker refuses audit keys there"),
     "libs/id_reconciliation/src/id_reconciliation/data_structures.py": (1, "the `steps` of an id transformation (a saved list of recoding steps), not a tier of a recipe"),
