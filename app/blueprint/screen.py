@@ -1,0 +1,1188 @@
+# engine: python-polars (shows the first rows of a previewed Polars table as HTML)
+"""BLUEPRINT screen (design 8.1, 8.2; slice BP-S18): the user space in which a recipe is made: start from data files or import one, see the input fields and change their types,
+choose actions, work on the steps, see the table, the plot, the recipe text and the problems.
+
+It is a Shiny MODULE (`blueprint_ui`, `blueprint_server`): every input id is namespaced by the module, so it can be mounted where the frame wants it and tested in a small app.
+All the doing is in `ScreenModel` (`app/blueprint/screen_model.py`, headless, tested); this file only draws and routes clicks. Rules kept:
+* a render reads state and returns UI; it never sets a reactive value (rules R1 to R4): every change is made in an event handler, then the counter `rev` goes up;
+* a control is not mounted by an output that reads what the control holds (R4): the forms are mounted by outputs that read the selection, the action choice and `rev`
+  only; the values are read when the button is clicked, isolated;
+* building is never blocked (D-0009): the check line informs; a change that the checker dislikes is made and the problem is shown;
+* words are those of design 8.2, kept as they are (D-1367); every other sentence is PROVISIONAL.
+
+Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundary rule 1); HOME's name check arrives with the settings.
+
+# @deps
+# provides: function:blueprint_ui, function:blueprint_server
+# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: app/tests/blueprint_screen_app.py, app/tests/test_blueprint_screen_browser.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (section 37)
+# @end_deps
+"""
+from __future__ import annotations
+
+import html
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import polars as pl
+from shiny import module, reactive, render, ui
+
+from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
+from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, often_an_id
+from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
+from app.blueprint.settings import BlueprintSettings
+from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
+from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
+from utils.recipe_forms import choices as form_choices
+
+JOIN_KINDS = ("inner", "left", "right", "full")
+HEAD_SHOWN = 100
+
+
+def _esc(value: Any) -> str:
+    return html.escape(str(value))
+
+
+def _click(ns_id: str, payload: Any) -> str:
+    """The inline handler of a list button: send one value to the module's input `ns_id` (an event, so the same click twice still counts)."""
+    return f"Shiny.setInputValue({json.dumps(ns_id)}, {json.dumps(payload)}, {{priority: 'event'}});"
+
+
+def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
+    head = "".join(f"<th>{_esc(c)}</th>" for c in df.columns)
+    body = []
+    for row in df.head(limit).iter_rows():
+        body.append("<tr>" + "".join(f"<td>{_esc('' if v is None else v)}</td>" for v in row) + "</tr>")
+    return f'<div class="spv-bp-tablewrap"><table class="spv-bp-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
+
+
+def _work_layout():
+    return ui.div(
+        ui.div(ui.div(ui.span("Recipe parts", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
+                                                                                  onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-left-folded');"),
+                      class_="spv-bp-panelhead"), ui.output_ui("tree_view"), class_="spv-bp-left"),
+        ui.div(ui.navset_tab(
+            ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
+            ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
+            ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
+            ui.nav_panel("Problems", ui.output_ui("problems_view")),
+            id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
+        ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
+                                                                                onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-right-folded');"),
+                      class_="spv-bp-panelhead"), ui.output_ui("shared_view"), ui.output_ui("right_view"), class_="spv-bp-right"),
+        class_="spv-bp-work")
+
+
+def _start_layout():
+    return ui.div(
+        ui.h4("Start"),
+        ui.div(ui.input_action_button("start_new", "New recipe from data files", class_="spv-bp-btn spv-bp-primary")),
+        ui.div(ui.input_text("import_path", "Import a recipe file (the original is not changed)", placeholder="path/to/recipe.yaml", width="100%"),
+               ui.input_action_button("do_import", "Import", class_="spv-bp-btn")),
+        ui.output_ui("outside_prompt"),
+        ui.h4("Sessions"),
+        ui.output_ui("sessions_list"),
+        class_="spv-bp-start")
+
+
+def _new_layout():
+    return ui.div(
+        ui.h4("New recipe from data files"),
+        ui.input_text("new_id", "Recipe id", placeholder="amr_study", width="260px"),
+        ui.input_text("new_label", "Name shown in the recipe (optional)", width="320px"),
+        ui.input_file("data_files", "Your data files (tab or comma separated text)", multiple=True, accept=[".tsv", ".csv", ".txt"]),
+        ui.output_ui("new_recipe_files"),
+        ui.input_action_button("cancel_new", "Cancel", class_="spv-bp-btn"),
+        class_="spv-bp-start")
+
+
+@module.ui
+def blueprint_ui():
+    """The whole screen is mounted once and stays mounted: the three stages are conditional panels, never swapped in and out (an output that is taken out of the page and put back
+    would show its last value again, `ui_implementation_contract.md`, the return to HOME)."""
+    def when(name: str) -> str:
+        return f"output.stage_name == '{name}'"      # the conditional panel prefixes the module's namespace itself (data-ns-prefix)
+
+    return ui.div(
+        ui.output_ui("top_bar"),
+        ui.output_ui("message_line"),
+        ui.output_ui("export_panel"),
+        ui.div(ui.output_text("stage_name"), style="display:none"),
+        ui.panel_conditional(when("start"), _start_layout()),
+        ui.panel_conditional(when("new"), _new_layout()),
+        ui.panel_conditional(when("work"), _work_layout()),
+        class_="spv-bp-screen",
+    )
+
+
+@module.server
+def blueprint_server(input, output, session, settings: BlueprintSettings):
+    store = DraftStore(settings.folder)
+    model: reactive.Value[Optional[ScreenModel]] = reactive.Value(None)
+    rev = reactive.Value(0)                         # goes up after every change of the draft or of the choice (a render reads it, never sets it)
+    selected = reactive.Value("")                   # the key of the node chosen in the tree
+    stage = reactive.Value("start")                 # start | new | work
+    message: reactive.Value[str] = reactive.Value("")
+    pending: reactive.Value[Optional[Dict[str, Any]]] = reactive.Value(None)    # a change waiting for the answer to "Shared file"
+    editing: reactive.Value[Optional[int]] = reactive.Value(None)               # the index of the step edited (None: a new step)
+    adding: reactive.Value[bool] = reactive.Value(False)                        # the form of a new step is open
+    show_home: reactive.Value[bool] = reactive.Value(False)
+    uploads: reactive.Value[Optional[UploadedFiles]] = reactive.Value(None)
+    upload_rev = reactive.Value(0)
+    outside: reactive.Value[Optional[str]] = reactive.Value(None)               # a path whose recipe includes files outside its folder (asked: copy them?)
+    confirm_delete: reactive.Value[Optional[str]] = reactive.Value(None)
+    export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
+
+    branch_action: reactive.Value[str] = reactive.Value("")
+    chosen_action: reactive.Value[str] = reactive.Value("")                     # the action chosen in the form of a step (the parameters below the choice follow it)
+
+    def ns(name: str) -> str:
+        return session.ns(name)
+
+    def val(name: str, default: Any = None) -> Any:
+        """The value of an input that may not exist yet (the form was not drawn): `default` then."""
+        try:
+            return input[name]()
+        except Exception:  # noqa: BLE001 - SilentException: the control is not there
+            return default
+
+    # ------------------------------------------------------------------ helpers (they set values: only called from event handlers)
+    def say(text: str) -> None:
+        message.set(text)
+
+    def changed() -> None:
+        rev.set(rev.get() + 1)
+
+    def finish(result: Any, retry=None) -> bool:
+        """Show what a change gave; a Shared answer is kept and asked (design 8.2, "Shared file"). Returns True when the change was made."""
+        if isinstance(result, Done):
+            pending.set(None)
+            say(result.what + (" " + " ".join(result.notes) if result.notes else ""))
+            changed()
+            return True
+        if isinstance(result, Shared):
+            pending.set({"shared": result, "retry": retry})
+            say("")
+            changed()
+            return False
+        if isinstance(result, Refused):
+            pending.set(None)
+            say(result.text)
+            changed()
+        return False
+
+    def open_session(sess, notes=()) -> None:
+        m = ScreenModel(sess, settings)
+        model.set(m)
+        selected.set(m.first_key())
+        adding.set(False)
+        editing.set(None)
+        pending.set(None)
+        show_home.set(False)
+        export_kind.set("")
+        stage.set("work")
+        say(" ".join(notes))
+        changed()
+
+    def current() -> Optional[ScreenModel]:
+        return model.get()
+
+    def sel_of(m: ScreenModel) -> Optional[Selection]:
+        key = selected.get()
+        return m.selection(key) if key else None
+
+    # ------------------------------------------------------------------ top bar and messages
+    @render.ui
+    def top_bar():
+        rev.get()
+        m = model.get()
+        if m is None or stage.get() == "start":
+            return ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                          ui.span("Make a recipe: start from your data files, or import a recipe file.", class_="spv-bp-sub"), class_="spv-bp-bar")
+        return ui.div(
+            ui.div(ui.span("BLUEPRINT", class_="spv-bp-title"),
+                   ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"),
+                   ui.input_action_button("undo", "Undo", class_="spv-bp-btn", disabled=None if m.can_undo() else True),
+                   ui.input_action_button("redo", "Redo", class_="spv-bp-btn", disabled=None if m.can_redo() else True),
+                   ui.input_action_button("new_recipe", "New recipe", class_="spv-bp-btn"),
+                   ui.input_action_button("import_recipe", "Import recipe", class_="spv-bp-btn"),
+                   ui.input_action_button("sessions", "Sessions", class_="spv-bp-btn"),
+                   ui.input_action_button("export_home_open", "Export for HOME", class_="spv-bp-btn"),
+                   ui.input_action_button("export_session_open", "Export session", class_="spv-bp-btn"),
+                   class_="spv-bp-row"),
+            ui.div(ui.span(m.check_sentence(), class_="spv-bp-check", id=ns("check_line")),
+                   ui.input_action_button("see_why", "See why", class_="spv-bp-btn"), class_="spv-bp-row"),
+            class_="spv-bp-bar")
+
+    # ------------------------------------------------------------------ export for HOME and export of the session (design 6.2, 6.4, 8.1, 8.2)
+    @render.ui
+    def export_panel():
+        rev.get()
+        kind = export_kind.get()
+        m = model.get()
+        if not kind or m is None:
+            return ui.div()
+        with reactive.isolate():                       # a click must not draw the box again (R4); the folder the user wrote is kept
+            folder = val("export_target", "") or str(m.default_export_folder())
+        if kind == "home":
+            return ui.div(
+                ui.div(f"Export for HOME. {m.export_id_words(date.today())} Only a recipe that HOME would open is exported (building is never blocked). "
+                       "BLUEPRINT writes a new folder and never into HOME's recipe folder; you move it there yourself.", class_="spv-bp-note"),
+                ui.input_text("export_target", "Write the folder into", value=folder, width="100%"),
+                ui.input_action_button("export_home_do", "Export for HOME", class_="spv-bp-btn spv-bp-primary"),
+                ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
+        return ui.div(
+            ui.div("Export session. One zip file with the card, the recipe files, the example data and the journal. It holds no key and no path of this computer. "
+                   "It keeps unfinished work too.", class_="spv-bp-note"),
+            ui.input_text("export_target", "Write the zip file into", value=folder, width="100%"),
+            ui.input_checkbox("export_with_data", "Include the copies of the data files", value=False),
+            ui.input_action_button("export_session_do", "Export session", class_="spv-bp-btn spv-bp-primary"),
+            ui.input_action_button("export_close", "Close", class_="spv-bp-btn"), class_="spv-bp-export", id=ns("export_box"))
+
+    @reactive.effect
+    @reactive.event(input.export_home_open)
+    def _export_home_open():
+        export_kind.set("home")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_session_open)
+    def _export_session_open():
+        export_kind.set("session")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_close)
+    def _export_close():
+        export_kind.set("")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_home_do)
+    def _export_home_do():
+        m = model.get()
+        target = (val("export_target", "") or "").strip()
+        if m is None or not target:
+            say("Write the folder to export into.")
+            changed()
+            return
+        try:
+            _done, words = m.export_for_home(Path(target).expanduser(), date.today())
+        except OSError as error:
+            _done, words = False, f"Not exported: the folder could not be written ({error}). Nothing was written."
+        say(words)
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.export_session_do)
+    def _export_session_do():
+        m = model.get()
+        target = (val("export_target", "") or "").strip()
+        if m is None or not target:
+            say("Write the folder to export into.")
+            changed()
+            return
+        zip_path = Path(target).expanduser() / f"{m.session.name}_{date.today().isoformat()}.zip"
+        try:
+            written = store.export_session(m.session.id, zip_path, include_data=bool(val("export_with_data", False)))
+            say(f"Session exported to {written}. It holds no key and no path of this computer.")
+        except (SessionRefused, OSError) as error:
+            say(str(error))
+        changed()
+
+    @render.ui
+    def message_line():
+        rev.get()
+        text = message.get()
+        return ui.div(text, class_="spv-bp-message", role="status", id=ns("message_text")) if text else ui.div()
+
+    @output(suspend_when_hidden=False)
+    @render.text
+    def stage_name():
+        return stage.get() if (stage.get() != "work" or model.get() is not None) else "start"
+
+    # ------------------------------------------------------------------ start: sessions and import
+    @render.ui
+    def outside_prompt():
+        rev.get()
+        if not outside.get():
+            return ui.div()
+        return ui.div("The recipe includes files outside its own folder. Copy them into the draft?",
+                      ui.input_action_button("import_copy", "Copy them into the draft", class_="spv-bp-btn"),
+                      ui.input_action_button("import_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-note")
+
+    @render.ui
+    def sessions_list():
+        rev.get()
+        entries = store.list()
+        rows = []
+        for e in entries:
+            if e.problem:
+                rows.append(ui.div(ui.span(f"{e.name}: cannot be opened. {e.problem}"), class_="spv-bp-row"))
+                continue
+            ask = confirm_delete.get() == e.id
+            rows.append(ui.div(
+                ui.span(f"{e.name} ({e.recipe_id}, changed {e.last_change[:16]})"),
+                ui.tags.button("Open", type="button", class_="spv-bp-btn", onclick=_click(ns("open_session"), e.id)),
+                (ui.tags.button(f"Delete {e.name} and everything in it? Yes", type="button", class_="spv-bp-btn spv-bp-danger", onclick=_click(ns("delete_yes"), e.id))
+                 if ask else ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("delete_ask"), e.id))),
+                class_="spv-bp-row"))
+        return ui.div(*(rows or [ui.div("No session yet.", class_="spv-bp-note")]))
+
+    @reactive.effect
+    @reactive.event(input.open_session)
+    def _open():
+        try:
+            open_session(store.open(str(input.open_session())))
+        except SessionRefused as error:
+            say(error.reason if hasattr(error, "reason") else str(error))
+            changed()
+
+    @reactive.effect
+    @reactive.event(input.delete_ask)
+    def _delete_ask():
+        confirm_delete.set(str(input.delete_ask()))
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.delete_yes)
+    def _delete_yes():
+        sid = str(input.delete_yes())
+        try:
+            store.delete(sid)
+            say("Session deleted.")
+        except SessionRefused as error:
+            say(str(error))
+        confirm_delete.set(None)
+        m = model.get()
+        if m is not None and m.session.id == sid:
+            model.set(None)
+            stage.set("start")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.sessions)
+    def _sessions():
+        stage.set("start")
+        changed()
+
+    def _import(copy_outside: bool) -> None:
+        path = (outside.get() if copy_outside and outside.get() else (val("import_path", "") or "")).strip()
+        if not path:
+            say("Write the path of the recipe file to import.")
+            changed()
+            return
+        try:
+            result = store.import_recipe(path, copy_outside=copy_outside)
+        except OutsideIncludes:
+            outside.set(path)
+            say("")
+            changed()
+            return
+        except SessionRefused as error:
+            say(str(error))
+            changed()
+            return
+        outside.set(None)
+        text = f"Imported {result.session.recipe_id}.yaml into a new session. The original file is not changed. " + " ".join(result.notes)
+        open_session(result.session, (text, f"Check: {ScreenModel(result.session, settings).check_line()}."))
+
+    @reactive.effect
+    @reactive.event(input.do_import)
+    def _do_import():
+        _import(False)
+
+    @reactive.effect
+    @reactive.event(input.import_recipe)
+    def _import_open():
+        stage.set("start")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.import_copy)
+    def _import_copy():
+        _import(True)
+
+    @reactive.effect
+    @reactive.event(input.import_cancel)
+    def _import_cancel():
+        outside.set(None)
+        say("Import cancelled. Nothing was written.")
+        changed()
+
+    # ------------------------------------------------------------------ new recipe from data files (design 14.2)
+    def _new_open():
+        up = uploads.get()
+        if up is not None:
+            up.close()
+        uploads.set(UploadedFiles())
+        upload_rev.set(upload_rev.get() + 1)
+        ui.update_text("new_id", value="")
+        ui.update_text("new_label", value="")
+        stage.set("new")
+        say("New recipe. Give it a short id (letters, digits, _ or -). The file will be <id>.yaml in this BLUEPRINT session. Nothing in HOME changes. Next: add your data files.")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.new_recipe)
+    def _new_from_bar():
+        _new_open()
+
+    @reactive.effect
+    @reactive.event(input.start_new)
+    def _new_from_start():
+        _new_open()
+
+    @reactive.effect
+    @reactive.event(input.data_files)
+    def _files_given():
+        up = uploads.get()
+        files = input.data_files()
+        if up is None or not files:
+            return
+        for f in files:
+            try:
+                with open(f["datapath"], "rb") as handle:
+                    up.add(f["name"], handle.read())
+            except (OSError, ScaffoldRefused) as error:
+                say(str(error))
+        upload_rev.set(upload_rev.get() + 1)
+        changed()
+
+    @reactive.calc
+    def read_infos() -> List[TableInfo]:
+        upload_rev.get()
+        up = uploads.get()
+        if up is None or not up.names:
+            return []
+        try:
+            return up.read()
+        except Exception as error:  # noqa: BLE001 - the file is the user's: the reason is shown, nothing else changes
+            return [str(error)]  # type: ignore[list-item]
+
+    def table_id_of(info: TableInfo) -> str:
+        return str(val(f"tid_{_key(info.file.name)}", "") or info.table_id).strip()
+
+    def _key(name: str) -> str:
+        return "".join(c if c.isalnum() else "_" for c in name)
+
+    @render.ui
+    def new_recipe_files():
+        infos = read_infos()
+        parts: List[Any] = []
+        if infos and isinstance(infos[0], str):
+            parts.append(ui.div(f"A file could not be read: {infos[0]}", class_="spv-bp-note spv-bp-bad"))
+            infos = []
+        for info in infos:
+            k = _key(info.file.name)
+            cols = [ui.tags.tr(ui.tags.td(c.header), ui.tags.td(ui.input_select(f"type_{k}_{_key(c.header)}", None, choices=list(_types()), selected=c.type, width="150px")),
+                               ui.tags.td(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "",
+                                                                "the name often holds an id" if c.often_an_id else "",
+                                                                f"{c.missing} missing" if c.missing else "") if x)))
+                    for c in info.columns]
+            parts.append(ui.div(
+                ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
+                ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
+                ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
+                                width="320px"),
+                ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
+                class_="spv-bp-filecard"))
+        if len(infos) > 1:
+            parts.append(ui.output_ui("join_choices"))
+            parts.append(ui.input_select("meta_table", "Which table is the metadata (one row per sample)?", choices={"": "None"} | {i.table_id: i.table_id for i in infos}, width="320px"))
+        if infos:
+            parts.append(ui.input_action_button("create_session", "Create the recipe", class_="spv-bp-btn spv-bp-primary"))
+        return ui.div(*parts)
+
+    def _types():
+        m = current()
+        if m is not None:
+            return m.type_names()
+        from utils.polars_types import text_dtype_names
+        return tuple(text_dtype_names())
+
+    @render.ui
+    def join_choices():
+        infos = [i for i in read_infos() if not isinstance(i, str)]
+        ids = [table_id_of(i) for i in infos]
+        rows = []
+        for n, info in enumerate(infos[1:], start=1):
+            k = _key(info.file.name)
+            earlier = infos[:n]
+            rows.append(ui.div(
+                ui.div(f"How {ids[n]} is joined onto the tables before it", class_="spv-bp-h"),
+                ui.input_select(f"jwith_{k}", "Joined with", choices={i: i for i in ids[:n]}, width="200px"),
+                ui.input_select(f"jleft_{k}", "Column in that table", choices={c.header: c.header for e in earlier for c in e.columns}, width="220px"),
+                ui.input_select(f"jright_{k}", f"Column in {ids[n]}", choices={c.header: c.header for c in info.columns}, width="220px"),
+                ui.input_select(f"jhow_{k}", "Rows that stay", choices={"": "Choose..."} | {h: h for h in JOIN_KINDS}, width="200px"),
+                class_="spv-bp-filecard"))
+        return ui.div(ui.h5("Joins"), *rows)
+
+    @reactive.effect
+    @reactive.event(input.cancel_new)
+    def _cancel_new():
+        up = uploads.get()
+        if up is not None:
+            up.close()
+        uploads.set(None)
+        stage.set("work" if model.get() is not None else "start")
+        say("")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.create_session)
+    def _create():
+        up = uploads.get()
+        infos = [i for i in read_infos() if not isinstance(i, str)]
+        if up is None or not infos:
+            say("Add your data files first.")
+            changed()
+            return
+        recipe_id = str(val("new_id", "") or "").strip()
+        tables, joins = [], []
+        ids = [table_id_of(i) for i in infos]
+        for info in infos:
+            k = _key(info.file.name)
+            chosen = val(f"idcol_{k}", "")
+            if not chosen:
+                say(f"Say which column of {table_id_of(info)} holds the id of each row, or that the table has none. Nothing was written.")
+                changed()
+                return
+            overrides = {c.header: val(f"type_{k}_{_key(c.header)}", c.type) for c in info.columns if val(f"type_{k}_{_key(c.header)}", c.type) != c.type}
+            tables.append(TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=table_id_of(info), types=overrides))
+        for n, info in enumerate(infos[1:], start=1):
+            k = _key(info.file.name)
+            joins.append(JoinChoice(ids[n], val(f"jwith_{k}", ""), val(f"jleft_{k}", ""), val(f"jright_{k}", ""), val(f"jhow_{k}", "") or None))
+        try:
+            created: Created = create_session(store, recipe_id, str(val("new_label", "") or "").strip() or None, tables, joins, metadata=(val("meta_table", "") or None) if len(infos) > 1 else None)
+        except (ScaffoldRefused, SessionRefused) as error:
+            say(getattr(error, "reason", None) or str(error))
+            changed()
+            return
+        up.close()
+        uploads.set(None)
+        open_session(created.session, created.notes)
+
+    # ------------------------------------------------------------------ the tree
+    @render.ui
+    def tree_view():
+        rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        chosen = selected.get()
+        lines = []
+        for node in m.tree():
+            cls = "spv-bp-node" + (" spv-bp-chosen" if node.key == chosen else "") + (" spv-bp-heading" if node.kind == "heading" else "")
+            label = [ui.span(node.label)]
+            if node.note:
+                label.append(ui.span(f" ({node.note})", class_="spv-bp-nodenote"))
+            if node.problems:
+                label.append(ui.span(f" ({node.problems} to look at)", class_="spv-bp-problem"))
+            if node.kind == "heading":
+                lines.append(ui.div(*label, class_=cls, style=f"padding-left:{node.depth * 10}px"))
+            else:
+                lines.append(ui.tags.button(*label, type="button", class_=cls, style=f"padding-left:{node.depth * 10}px",
+                                            onclick=_click(ns("pick"), node.key), **{"aria-current": "true" if node.key == chosen else "false"}))
+        return ui.div(*lines, class_="spv-bp-tree")
+
+    @reactive.effect
+    @reactive.event(input.pick)
+    def _pick():
+        selected.set(str(input.pick()))
+        adding.set(False)
+        editing.set(None)
+        pending.set(None)
+        say("")
+        changed()
+
+    # ------------------------------------------------------------------ undo, redo, see why
+    @reactive.effect
+    @reactive.event(input.undo)
+    def _undo():
+        m = current()
+        if m is not None:
+            finish(m.undo())
+
+    @reactive.effect
+    @reactive.event(input.redo)
+    def _redo():
+        m = current()
+        if m is not None:
+            finish(m.redo())
+
+    @reactive.effect
+    @reactive.event(input.see_why)
+    def _see_why():
+        show_home.set(not show_home.get())
+        changed()
+
+    @render.ui
+    def home_view():
+        rev.get()
+        m = model.get()
+        if m is None or not show_home.get():
+            return ui.div()
+        return ui.div(ui.strong("What HOME would say: "), m.home_says().text, class_="spv-bp-note", id=ns("home_says"))
+
+    # ------------------------------------------------------------------ the centre: table, plot, recipe text, problems
+    @reactive.calc
+    def shown_sel() -> Optional[Selection]:
+        rev.get()
+        m = model.get()
+        return sel_of(m) if m is not None else None
+
+    @render.ui
+    def table_view():
+        return ui.div(ui.output_ui("after_select"), ui.output_ui("table_body"))
+
+    @render.ui
+    def after_select():
+        rev.get()
+        m = model.get()
+        sel = shown_sel()
+        steps = m.steps(sel) if (m is not None and sel is not None and sel.kind == "tier") else []
+        if not steps:
+            return ui.div()
+        return ui.input_select("show_after", "Show the table after step", choices={str(i): f"{i}" for i in range(0, len(steps) + 1)}, selected=str(len(steps)), width="200px")
+
+    @render.ui
+    def table_body():
+        rev.get()
+        m = model.get()
+        sel = shown_sel()
+        if m is None or sel is None:
+            return ui.div("Choose a table, a join or a tier in the list on the left.", class_="spv-bp-note")
+        if sel.kind not in ("table", "fields", "join", "tier", "plot"):
+            return ui.div("Choose a table, a join or a tier to see its table.", class_="spv-bp-note")
+        out: List[Any] = []
+        steps = m.steps(sel) if sel.kind == "tier" else []
+        after = None
+        chosen_after = val("show_after")
+        if sel.kind == "tier" and steps and chosen_after not in (None, "") and int(chosen_after) <= len(steps):
+            after = int(chosen_after)
+        result = m.preview(sel, after)
+        if result is None:
+            return ui.div("There is no table to show here.", class_="spv-bp-note")
+        if isinstance(result, PreviewFailed):
+            out.append(ui.div(result.text, ui.div(result.tip, class_="spv-bp-nodenote") if result.tip else "", class_="spv-bp-note spv-bp-bad", id=ns("preview_failed")))
+            if result.before is not None:
+                out.append(ui.div(f"Shown: the table before it ({result.before.rows} rows).", class_="spv-bp-note"))
+                out.append(ui.HTML(_table_html(result.before.head)))
+            return ui.div(*out)
+        assert isinstance(result, Preview)
+        out.append(ui.div(f"{result.place.name}, tier {result.place.tier}: {result.rows} rows, {len(result.columns)} columns.", class_="spv-bp-note", id=ns("table_line")))
+        if sel.kind == "fields":
+            line = m.not_imported_line(sel)
+            if line:
+                out.append(ui.div(line, class_="spv-bp-note"))
+        out.append(ui.HTML(_table_html(result.head)))
+        counts = m.step_rows(sel) if sel.kind == "tier" and steps else None
+        if counts is not None and counts.rows:
+            lines = []
+            before = None
+            for n, rows in enumerate(counts.rows, start=1):
+                action = steps[n - 1].get("action", "") if n - 1 < len(steps) else ""
+                lines.append(ui.div(f"Step {n} ({action}): " + (f"{before} rows before, {rows} after ({before - rows} removed)." if before is not None and before >= rows
+                                                                  else f"{rows} rows after."), class_="spv-bp-nodenote"))
+                before = rows
+            out.extend(lines)
+        return ui.div(*out)
+
+    @render.plot
+    def plot_figure():
+        rev.get()
+        m = model.get()
+        sel = shown_sel()
+        pid = _plot_id(sel)
+        if m is None or pid is None:
+            return None
+        drawn = m.draw(pid)
+        if isinstance(drawn, Drawn):
+            return drawn.figure
+        return None
+
+    def _plot_id(sel: Optional[Selection]) -> Optional[str]:
+        if sel is None:
+            return None
+        if sel.kind == "plot" or (sel.kind == "tier" and sel.holder == "plot"):
+            return sel.ident
+        return None
+
+    @render.ui
+    def plot_note():
+        rev.get()
+        m = model.get()
+        sel = shown_sel()
+        pid = _plot_id(sel)
+        if m is None:
+            return ui.div()
+        if pid is None:
+            return ui.div("Choose a plot, or the tier 3 of a plot, in the list on the left." if m.has_plot() else m.NO_PLOT_WORDS, class_="spv-bp-note")
+        drawn = m.draw(pid)
+        if isinstance(drawn, PreviewFailed):
+            return ui.div(drawn.text, class_="spv-bp-note spv-bp-bad")
+        return ui.div()
+
+    @render.ui
+    def text_files():
+        rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        names = [n for n, _ in m.files()]
+        return ui.input_select("text_file", "File", choices=names, selected=names[0] if names else None, width="320px")
+
+    @render.ui
+    def text_body():
+        rev.get()
+        m = model.get()
+        name = val("text_file")
+        if m is None or not name:
+            return ui.div()
+        text = dict(m.files()).get(name, "")
+        if settings.edit_text_enabled and not name.endswith(".data.yaml"):
+            return ui.div(ui.input_text_area("text_edit", None, value=text, rows=22, width="100%", spellcheck="false"),
+                          ui.input_action_button("text_apply", "Apply this text", class_="spv-bp-btn spv-bp-primary"))
+        return ui.div(ui.tags.pre(text, class_="spv-bp-pre", id=ns("recipe_text")),
+                      ui.div("The recipe text is read-only here." if not settings.edit_text_enabled else "This file is changed by uploading a data file.", class_="spv-bp-nodenote"))
+
+    @reactive.effect
+    @reactive.event(input.text_apply)
+    def _text_apply():
+        m = current()
+        if m is None:
+            return
+        finish(m.replace_file(val("text_file", ""), val("text_edit", "")))
+
+    @render.ui
+    def problems_view():
+        rev.get()
+        m = model.get()
+        if m is None:
+            return ui.div()
+        report = m.report()
+        if not report.findings:
+            return ui.div(report.line + ".", class_="spv-bp-note")
+        rows = []
+        for n, f in enumerate(report.findings):
+            rows.append(ui.div(ui.span(f"{'Error' if f.severity == 'error' else 'Warning'}: ", class_="spv-bp-h"), ui.span(f.text()),
+                               ui.tags.button("Open", type="button", class_="spv-bp-btn", onclick=_click(ns("finding"), n)), class_="spv-bp-finding"))
+        return ui.div(*rows)
+
+    @reactive.effect
+    @reactive.event(input.finding)
+    def _finding():
+        m = current()
+        if m is None:
+            return
+        findings = m.report().findings
+        n = int(input.finding())
+        if 0 <= n < len(findings) and findings[n].node is not None:
+            selected.set(m.key_of_node(findings[n].node))
+            adding.set(False)
+            editing.set(None)
+            changed()
+
+    # ------------------------------------------------------------------ the right panel: the form of the part chosen
+    @render.ui
+    def shared_view():
+        rev.get()
+        p = pending.get()
+        if not p:
+            return ui.div()
+        s: Shared = p["shared"]
+        buttons = [ui.input_action_button("shared_both", "Add to both" if p.get("kind", "step") == "step" else "Change both", class_="spv-bp-btn spv-bp-primary")]
+        if s.own_copy_for is not None:
+            buttons.append(ui.input_action_button("shared_own", "Give this place its own copy first", class_="spv-bp-btn"))
+        buttons.append(ui.input_action_button("shared_cancel", "Cancel", class_="spv-bp-btn"))
+        return ui.div(ui.div(s.text, id=ns("shared_text")), ui.div(*buttons, class_="spv-bp-row"), class_="spv-bp-shared", role="alert")
+
+    @reactive.effect
+    @reactive.event(input.shared_both)
+    def _shared_both():
+        p = pending.get()
+        if p and p.get("retry"):
+            finish(p["retry"](True))
+
+    @reactive.effect
+    @reactive.event(input.shared_own)
+    def _shared_own():
+        m, p = current(), pending.get()
+        if m is None or not p:
+            return
+        s: Shared = p["shared"]
+        result = m.split_include(s.own_copy_for, s.new_file)
+        if isinstance(result, Done) and p.get("retry"):
+            finish(p["retry"](False))
+        else:
+            finish(result)
+
+    @reactive.effect
+    @reactive.event(input.shared_cancel)
+    def _shared_cancel():
+        pending.set(None)
+        say("Cancelled. Nothing was changed.")
+        changed()
+
+    @render.ui
+    def right_view():
+        rev.get()
+        m = model.get()
+        sel = shown_sel()
+        if m is None or sel is None:
+            return ui.div("Choose a part of the recipe on the left.", class_="spv-bp-note")
+        if sel.kind == "tier":
+            return tier_panel(m, sel)
+        if sel.kind == "fields":
+            return fields_panel(m, sel)
+        return element_panel(m, sel)
+
+    # --- tier: the steps, the action choice and its form
+    def tier_panel(m: ScreenModel, sel: Selection):
+        steps = m.steps(sel)
+        out: List[Any] = [ui.h5(sel.label)]
+        for line in m.tier_words(sel):
+            out.append(ui.div(line, class_="spv-bp-note"))
+        items = []
+        for i, step in enumerate(steps):
+            items.append(ui.div(ui.span(f"{i + 1}  {step.get('action', '?')}", class_="spv-bp-step"),
+                                ui.tags.button("Edit", type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), {"act": "edit", "i": i})),
+                                ui.tags.button("Up", type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), {"act": "up", "i": i}), disabled=None if i else True),
+                                ui.tags.button("Down", type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), {"act": "down", "i": i}), disabled=None if i < len(steps) - 1 else True),
+                                ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("step_act"), {"act": "delete", "i": i})),
+                                class_="spv-bp-row"))
+        out.append(ui.div(*(items or [ui.div("No step yet.", class_="spv-bp-note")]), class_="spv-bp-steps"))
+        if adding.get() or editing.get() is not None:
+            out.append(step_form_view(m, sel))
+        else:
+            out.append(ui.input_action_button("add_open", "+ Add a step here", class_="spv-bp-btn spv-bp-primary"))
+        offers = m.branch_offers(sel)
+        if offers:
+            out.append(branch_view(m, sel, offers))
+        return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.add_open)
+    def _add_open():
+        adding.set(True)
+        editing.set(None)
+        chosen_action.set("")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.step_cancel)
+    def _step_cancel():
+        adding.set(False)
+        editing.set(None)
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.step_act)
+    def _step_act():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.step_act()
+        i = int(act["i"])
+        what = act["act"]
+        if what == "edit":
+            editing.set(i)
+            adding.set(False)
+            steps = m.steps(sel)
+            chosen_action.set(str(steps[i].get("action", "")) if i < len(steps) else "")
+            changed()
+        elif what == "delete":
+            finish(m.delete_step(sel, i), lambda both: m.delete_step(sel, i, change_shared=both))
+        elif what in ("up", "down"):
+            to = i - 1 if what == "up" else i + 1
+            finish(m.move_step(sel, i, to), lambda both: m.move_step(sel, i, to, change_shared=both))
+
+    def step_form_view(m: ScreenModel, sel: Selection):
+        """The choice of the action (mounted here: this output reads no input) and the output below it that draws the parameters of the action chosen (R4)."""
+        index = editing.get()
+        steps = m.steps(sel)
+        existing = steps[index] if index is not None and index < len(steps) else None
+        actions = m.actions_here(sel)
+        initial = chosen_action.get() if chosen_action.get() in actions else ""
+        return ui.div(ui.h6(f"Change step {index + 1}" if existing else "A new step"),
+                      ui.input_select("step_action", "Action", choices={"": "Choose an action..."} | {a: m.action_label(a) for a in actions}, selected=initial, width="100%"),
+                      ui.output_ui("step_params"), class_="spv-bp-form")
+
+    @render.ui
+    def step_params():
+        rev.get()
+        action = chosen_action.get()
+        m = model.get()
+        sel = shown_sel()
+        if m is None or sel is None or sel.kind != "tier":
+            return ui.div()
+        if not action:
+            return ui.div(ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"))
+        index = editing.get()
+        steps = m.steps(sel)
+        existing = steps[index] if index is not None and index < len(steps) else None
+        if existing is not None and existing.get("action") != action:
+            existing = None
+        columns = m.columns_here(sel)
+        form = m.step_form_of(sel, action, existing)
+        out: List[Any] = []
+        for f in form.fields:
+            if f.kind != "param" and f.key != "comment":
+                continue
+            wid = f"sp_{f.key}"
+            label = f.label + (" (required)" if f.required else "")
+            value = f.value
+            if f.key == "comment":
+                out.append(ui.input_text(wid, "Comment", value=str(value or ""), width="100%"))
+            elif f.widget == "bool":
+                out.append(ui.input_select(wid, label, choices={"": "Not set", "true": "true", "false": "false"}, selected="" if value is None else str(bool(value)).lower()))
+            elif f.widget == "enum" and f.choices:
+                out.append(ui.input_select(wid, label, choices=list(f.choices), selected=value if value in f.choices else None, multiple=f.multi, width="100%"))
+            elif f.widget == "column_selector" and columns:
+                chosen = value if isinstance(value, list) else ([value] if value else [])
+                out.append(ui.input_selectize(wid, label, choices=list(columns), selected=[v for v in chosen if v in columns], multiple=f.multi, width="100%"))
+            elif f.widget in ("list", "mapping", "any") and value is not None:
+                import yaml as _yaml
+                out.append(ui.input_text_area(wid, label, value=_yaml.safe_dump(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
+            else:
+                shown = ", ".join(map(str, value)) if isinstance(value, list) else ("" if value is None else str(value))
+                out.append(ui.input_text(wid, label, value=shown, width="100%"))
+            if f.help:
+                out.append(ui.div(f.help, class_="spv-bp-nodenote"))
+            for problem in f.problems:
+                out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
+        out.append(ui.div(ui.input_action_button("step_save", "Save this step" if existing else "Add", class_="spv-bp-btn spv-bp-primary"),
+                          ui.input_action_button("step_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
+        return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.step_action)
+    def _action_changed():
+        chosen_action.set(str(input.step_action() or ""))
+
+    @reactive.effect
+    @reactive.event(input.step_save)
+    def _step_save():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        action = chosen_action.get()
+        if not action:
+            say("Choose an action first.")
+            changed()
+            return
+        index = editing.get()
+        steps = m.steps(sel)
+        existing = steps[index] if index is not None and index < len(steps) else None
+        form = m.step_form_of(sel, action, existing if existing and existing.get("action") == action else None)
+        params = (m.catalogs.get("actions") or {}).get(action, {}).get("params", {})
+        values = {f.key: val(f"sp_{f.key}") for f in form.fields if f.kind == "param"}
+        step = build_step(action, values, comment=str(val("sp_comment", "") or ""), params=params)
+        if existing is not None:
+            ok = finish(m.replace_step(sel, index, step), lambda both: m.replace_step(sel, index, step, change_shared=both))
+        else:
+            ok = finish(m.add_step(sel, step), lambda both: m.add_step(sel, step, change_shared=both))
+        if ok:
+            adding.set(False)
+            editing.set(None)
+            chosen_action.set("")
+
+    # --- branch from the end of a tier (one edit, one undo)
+    def branch_view(m: ScreenModel, sel: Selection, offers: Dict[str, Optional[str]]):
+        rows = [ui.div("Branch from the end of this tier", class_="spv-bp-h")]
+        for action, why in offers.items():
+            label = {"new_plot": "New plot", "new_join": "New join", "copy_plot": "Copy plot"}.get(action, action)
+            if why is None:
+                rows.append(ui.tags.button(label, type="button", class_="spv-bp-btn", onclick=_click(ns("branch_open"), action)))
+            else:
+                rows.append(ui.div(f"{label}: {why}", class_="spv-bp-nodenote"))
+        if branch_action.get():
+            rows.append(branch_form(m, branch_action.get()))
+        return ui.div(*rows, class_="spv-bp-form")
+
+    def branch_form(m: ScreenModel, action: str):
+        out: List[Any] = []
+        if action in ("new_plot", "copy_plot"):
+            out += [ui.input_text("br_id", "Plot id (letters, digits, _ or -)", width="100%"), ui.input_text("br_label", "Name of the plot", width="100%")]
+            groups = m.groups()
+            out.append(ui.input_select("br_group", "Group", choices={g: label for g, label in groups} | {"__new__": "A new group"}, width="100%") if groups
+                       else ui.input_text("br_group_new", "Id of the first group", value="plots", width="100%"))
+        elif action == "new_join":
+            out += [ui.input_text("br_id", "Join id (letters, digits, _ or -)", width="100%"),
+                    ui.input_selectize("br_with", "Join with these tables", choices=[t for t in m.tables()], multiple=True, width="100%")]
+        out.append(ui.div(ui.input_action_button("branch_do", "Add the branch", class_="spv-bp-btn spv-bp-primary"),
+                          ui.input_action_button("branch_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))
+        return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.branch_open)
+    def _branch_open():
+        branch_action.set(str(input.branch_open()))
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.branch_cancel)
+    def _branch_cancel():
+        branch_action.set("")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.branch_do)
+    def _branch_do():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        action = branch_action.get()
+        new_id = str(val("br_id", "") or "").strip()
+        label = str(val("br_label", "") or "").strip() or new_id
+        params: Dict[str, Any] = {"new_id": new_id}
+        if action in ("new_plot", "copy_plot"):
+            group = val("br_group") or str(val("br_group_new", "") or "plots")
+            if group == "__new__":
+                group = (new_id or "plots") + "_group"
+            params.update(group=group, group_label=label, label=label)
+        elif action == "new_join":
+            params.update(others=list(val("br_with", []) or []), label=label)
+        result = m.branch(sel, action, **params)
+        if finish(result):
+            branch_action.set("")
+
+    def _type_select(dom_id: str, name: str, types, current_type: str):
+        """A plain select whose change is sent with the field's name (the list of fields changes, so one input per field is not used)."""
+        script = f"Shiny.setInputValue({json.dumps(ns('type_change'))}, {{name: {json.dumps(name)}, value: this.value}}, {{priority: 'event'}});"
+        options = [ui.tags.option(t, value=t, selected="selected" if t == current_type else None) for t in types]
+        return ui.tags.select(*options, id=ns(dom_id), class_="form-select spv-bp-typesel", onchange=script, **{"aria-label": f"Type of {name}"})
+
+    # --- fields of a table (design 2.5)
+    def fields_panel(m: ScreenModel, sel: Selection):
+        rows = m.fields_of(sel)
+        out: List[Any] = [ui.h5(sel.label)]
+        if m.can_propose_fields(sel):
+            out.append(ui.div("This table has no input field yet. The app can propose one per column of its data file, with the type the rule gives (text where a number would change a value). You correct them here.", class_="spv-bp-note"))
+            out.append(ui.input_action_button("propose", "Propose the fields from the data file", class_="spv-bp-btn spv-bp-primary"))
+        elif not rows:
+            out.append(ui.div(f"Table {sel.ident} has no input field and no data file in this session. Upload one, or name it in the example data.", class_="spv-bp-note"))
+        body = []
+        for r in rows:
+            k = _key(r["name"])
+            body.append(ui.tags.tr(ui.tags.td(r["name"] + ("  (id of each row)" if r["is_entity_id"] else "")),
+                                   ui.tags.td(_type_select(f"ft_{k}", r["name"], m.type_names(), r["type"])),
+                                   ui.tags.td(ui.tags.button("Delete", type="button", class_="spv-bp-btn", onclick=_click(ns("field_act"), {"act": "delete", "name": r["name"]})))))
+        if rows:
+            out.append(ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Field"), ui.tags.th("Type"), ui.tags.th(""))), ui.tags.tbody(*body), class_="spv-bp-table", id=ns("fields_table")))
+            out.append(ui.div("A field that is deleted is not imported by HOME. A change of a type changes how HOME reads that column.", class_="spv-bp-nodenote"))
+        out.append(ui.input_file("table_file", f"Data file for table {sel.ident} (copied into this session)", accept=[".tsv", ".csv", ".txt"]))
+        return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.propose)
+    def _propose():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is not None and sel is not None:
+            finish(m.propose_fields(sel))
+
+    @reactive.effect
+    @reactive.event(input.field_act)
+    def _field_act():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.field_act()
+        name = act["name"]
+        finish(m.delete_field(sel, name), lambda both: m.delete_field(sel, name, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.type_change)
+    def _type_change():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        act = input.type_change()
+        name, value = act["name"], act["value"]
+        finish(m.set_field_type(sel, name, value), lambda both: m.set_field_type(sel, name, value, change_shared=both))
+
+    @reactive.effect
+    @reactive.event(input.table_file)
+    def _table_file():
+        m = current()
+        sel = sel_of(m) if m else None
+        files = input.table_file()
+        if m is None or sel is None or not files:
+            return
+        f = files[0]
+        with open(f["datapath"], "rb") as handle:
+            data = handle.read()
+        finish(m.add_data_file(sel.ident, f["name"], data))
+
+    # --- the other elements: a generated form of the keys a text field can hold
+    def element_panel(m: ScreenModel, sel: Selection):
+        out: List[Any] = [ui.h5(sel.label)]
+        form = m.element_form(sel)
+        if form is None:
+            return ui.div(*out, ui.div("Choose a part of a table, a join or a plot.", class_="spv-bp-note"))
+        recipe = m.raw()
+        for f in form.fields:
+            wid = f"ef_{f.key}"
+            help_line = ui.div(f.help, class_="spv-bp-nodenote") if f.help else ""
+            if f.kind in KINDS_EDITED_IN_A_FORM:
+                value = f.value
+                if f.kind == "bool":
+                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)", "true": "true", "false": "false"}, selected=str(bool(value)).lower() if f.present else ""))
+                elif f.kind == "choice":
+                    options = list(f.choices) if f.choices else list(form_choices(f.choices_from, recipe, m.catalogs) or []) if f.choices_from else []
+                    options = [o if isinstance(o, str) else str(o) for o in options]
+                    out.append(ui.input_select(wid, f.key, choices={"": "(not set)"} | {o: o for o in options}, selected=value if value in options else ""))
+                elif f.kind == "long_text":
+                    out.append(ui.input_text_area(wid, f.key, value=str(value or ""), rows=3, width="100%"))
+                elif f.kind == "text_list":
+                    out.append(ui.input_text(wid, f.key, value=", ".join(map(str, value or [])), width="100%"))
+                else:
+                    out.append(ui.input_text(wid, f.key, value="" if value is None else str(value), width="100%"))
+            else:
+                out.append(ui.div(ui.strong(f.key + ": "), "kept as written. Change it in the recipe text." if f.present else "not set.", class_="spv-bp-nodenote"))
+            out.append(help_line)
+            for problem in f.problems:
+                out.append(ui.div(problem.text(), class_="spv-bp-note spv-bp-bad"))
+        if any(f.kind in KINDS_EDITED_IN_A_FORM for f in form.fields):
+            out.append(ui.input_action_button("elem_save", "Save", class_="spv-bp-btn spv-bp-primary"))
+        return ui.div(*out)
+
+    @reactive.effect
+    @reactive.event(input.elem_save)
+    def _elem_save():
+        m = current()
+        sel = sel_of(m) if m else None
+        if m is None or sel is None:
+            return
+        form = m.element_form(sel)
+        if form is None:
+            return
+        made = 0
+        for f in form.fields:
+            if f.kind not in KINDS_EDITED_IN_A_FORM:
+                continue
+            got = val(f"ef_{f.key}")
+            if got is None or (f.kind == "bool" and got == ""):
+                continue
+            text = [w.strip() for w in str(got).split(",") if w.strip()] if f.kind == "text_list" else got
+            result = m.set_value(sel, f.key, f.kind, text)
+            if isinstance(result, (Shared, Refused)):
+                finish(result, lambda both, k=f.key, kd=f.kind, t=text: m.set_value(sel, k, kd, t, change_shared=both))
+                return
+            if result.what != "Nothing changed.":
+                made += 1
+        say(f"Saved {made} change{'s' if made != 1 else ''}." if made else "Nothing changed.")
+        changed()
+
+
+__all__ = ["blueprint_ui", "blueprint_server"]

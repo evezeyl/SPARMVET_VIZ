@@ -50,8 +50,8 @@ SHARED_DIRS = ("app/shared",)
 OLD_BLUEPRINT_FILES = ("app/handlers/blueprint_handlers.py", "app/modules/wrangle_studio.py")
 # the HOME modules the old BLUEPRINT files no longer import (rule 5): HOME's reader of the tables for the data check was moved to `app/blueprint/draft_reader.py` (BP-S14)
 OLD_BLUEPRINT_FORBIDDEN = {f: ("app.modules.home_data_check",) for f in OLD_BLUEPRINT_FILES}
-# the composition root wires every user space, so it may import the new BLUEPRINT package
-COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",)}
+# the composition root wires every user space, so it may import the new BLUEPRINT package: server.py wires its server part, ui.py mounts its screen (BP-S18)
+COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",), "app/src/ui.py": ("app.blueprint",)}
 # libraries a library may import besides utils: the named exception of test_lab
 LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
 

@@ -1,0 +1,864 @@
+"""The controller of the BLUEPRINT screen, without Shiny (slice BP-S18; design BLUEPRINT.md sections 2, 2.5, 3, 5, 8).
+
+One `ScreenModel` holds one open draft session (`DraftSession`) with its check service and its preview service. It answers what the screen shows (the tree of the
+recipe, the steps of a tier, the input fields of a table, the form of an element, the check line, the problems, the text of the recipe files, the preview of a place) and
+makes each change the user asks for as ONE edit of the session (one undo): add, edit, move and delete a step; change the type of an input field, delete it, propose the
+fields of a table that has none; set a value of an element; replace the text of a file (only with the flag of the settings); upload a data file for a table; undo and redo.
+
+Rules kept here, none of them new:
+- the model decides no rule: the actions of a place are `utils.recipe_forms.place_actions` (the checker's own rule), the forms are `utils.recipe_forms`, every change is judged
+  by the checker and shown as information, never as a block (D-0009); only a change that cannot be placed so that the file reads as intended is refused (nothing is written);
+- an edit of a shared file is NOT applied silently: `Shared` is returned with the places, and the screen asks (design 8.2, "Shared file");
+- the words are those of design section 8.2 as they are (D-1367);
+- a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
+
+# @deps
+# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step
+# consumes: app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
+# consumed_by: app/blueprint/screen.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2)
+# @end_deps
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+import yaml
+from datetime import date
+
+from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
+from app.blueprint.draft_reader import DraftTableReader
+from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
+from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
+from app.blueprint.settings import BlueprintSettings
+from app.shared.catalogues import checker_catalogs
+from blueprint_arch.draft_session import DATA_DIR, DraftSession
+from utils import recipe_branch, recipe_tiers
+from utils.example_data import example_data_text, read_example_data
+from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
+from utils.polars_types import text_dtype_names
+from utils.recipe_edit import (AddKey, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
+                               delete_field, prefill_input_fields, set_field_type)
+from utils.recipe_forms import Form, form_of, place_actions, step_form
+
+TIERS_OF = {"schema": ("tier1", "tier2"), "join": ("tier1", "tier2"), "plot": ("tier3",)}
+SECTIONS = ("data_schemas", "additional_datasets_schemas")
+KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
+
+
+# -- what the model answers ---------------------------------------------------------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Selection:
+    """What the user chose in the tree. `kind`: top, info, entity, defaults, table, fields, join, group, plot or tier. `element`: the element of the specification the form is
+    made from (None for `fields`, which has its own view). `path`: the path of the element in the resolved recipe (the path of an edit). `tier`: the key of the tier of a `tier`
+    selection. `holder`: for a tier, `schema`, `join` or `plot`; `ident`: the id of the table, join, group or plot."""
+    key: str
+    kind: str
+    label: str
+    element: Optional[str]
+    path: Tuple[Any, ...]
+    ident: Optional[str] = None
+    holder: Optional[str] = None
+    tier: Optional[str] = None
+
+    @property
+    def place(self) -> Optional[Tuple[str, str, str]]:
+        """`(element, id, tier)` as `utils.recipe_forms.place_actions` wants it; None for a selection that has no steps."""
+        if self.kind != "tier":
+            return None
+        return (self.holder, self.ident, self.tier)
+
+    @property
+    def steps_path(self) -> Tuple[Any, ...]:
+        return self.path + (self.tier, "steps")
+
+
+@dataclass(frozen=True)
+class TreeNode:
+    """One line of the recipe tree. `problems`: how many problems of the check sit at or below this node's path. `note`: a few words after the label (the number of steps)."""
+    key: str
+    label: str
+    depth: int
+    kind: str
+    problems: int = 0
+    note: str = ""
+
+
+@dataclass(frozen=True)
+class Done:
+    """A change was made (one undo). `what`: the plain sentence; `notes`: sentences for the user that came with it."""
+    what: str
+    notes: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Refused:
+    """The change was not made (nothing was written); `text` says why in plain words."""
+    text: str
+
+
+@dataclass(frozen=True)
+class Shared:
+    """The file the change would write is read at more than one place; `places` names them (plain words), `file` is its name, `own_copy_for` the place that could get its
+    own copy first (a path of the recipe), `new_file` the name that copy would get. The screen asks which (design 8.2, "Shared file")."""
+    file: str
+    places: Tuple[str, ...]
+    own_copy_for: Optional[Tuple[Any, ...]]
+    new_file: str
+    text: str
+
+
+Result = Union[Done, Refused, Shared]
+
+
+def dotted(path: Sequence[Any]) -> str:
+    """The path in the form the checker prints it: `data_schemas.Summary.tier1.steps[3]`, steps counted from 1 (`utils.recipe_check.Problem.path`)."""
+    out = ""
+    for part in path:
+        if isinstance(part, int) and not isinstance(part, bool):
+            out += f"[{part + 1}]"
+        else:
+            out += f".{part}" if out else str(part)
+    return out
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+# -- the form values -> the value of a step -------------------------------------------------------------------------------------------------------------------
+
+def _words(text: str) -> List[str]:
+    return [w.strip() for w in text.replace("\n", ",").split(",") if w.strip()]
+
+
+def coerce_param(widget: str, multi: bool, text: Any) -> Any:
+    """The value a widget's text stands for, or None when nothing was written (the parameter is then left out; the checker says what is missing, D-0009). A list or a
+    mapping is written as YAML text. A text that is not valid YAML for such a widget is returned as the text, and the checker judges it."""
+    if isinstance(text, (list, tuple)):
+        items = [str(i) for i in text if str(i).strip()]
+        return items if multi else (items[0] if items else None)
+    if text is None:
+        return None
+    if isinstance(text, bool):
+        return text
+    if not isinstance(text, str):
+        return text
+    if widget == "bool":
+        return {"true": True, "false": False}.get(text.strip().lower())
+    if not text.strip():
+        return None
+    if widget in ("column_selector", "enum", "dtype_picker"):
+        return _words(text) if multi else text.strip()
+    if widget == "number":
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                return float(text)
+            except ValueError:
+                return text.strip()
+    if widget in ("list", "mapping", "any"):
+        try:
+            return yaml.safe_load(text)
+        except yaml.YAMLError:
+            return text
+    return text.strip() if widget in ("string", "expression", "color", "column_or_literal") else text
+
+
+def build_step(action: str, values: Dict[str, Any], *, comment: str = "", params: Dict[str, dict]) -> dict:
+    """The step `{action: ..., <parameter>: ...}` from what the form holds. `params`: the registry entry's parameters (`catalogs['actions'][action]['params']`); `values` maps a
+    parameter to its text or list. A parameter with nothing written is left out; so is an empty comment."""
+    step: Dict[str, Any] = {"action": action}
+    for key, definition in params.items():
+        got = coerce_param(definition.get("widget", "string"), bool(definition.get("multi")), values.get(key))
+        if got is not None:
+            step[key] = got
+    if comment and comment.strip():
+        step["comment"] = comment.strip()
+    return step
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
+
+class ScreenModel:
+    """The screen's view of one open draft session."""
+
+    def __init__(self, session: DraftSession, settings: BlueprintSettings) -> None:
+        self.session = session
+        self.settings = settings
+        self.check = CheckService(name_check=settings.name_check)
+        self.preview_service = PreviewService(session, plot_engines=settings.plot_engines)
+        self.reader = DraftTableReader(session.recipe_file)
+        self.catalogs = checker_catalogs()
+        self._cache: Dict[str, tuple] = {}
+
+    # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
+    def raw(self) -> Optional[dict]:
+        return self.session.recipe()[0]
+
+    def read_problems(self) -> list:
+        return list(self.session.recipe()[1])
+
+    def _stamp(self) -> tuple:
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, the data folder left out): the checks are kept
+        until it changes, so a redraw of the screen does not run them again."""
+        folder = self.session.recipe_folder
+        found = []
+        for path in folder.rglob("*"):
+            if path.is_file() and path.suffix in (".yaml", ".yml"):
+                stat = path.stat()
+                found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
+        return tuple(sorted(found))
+
+    def _kept(self, name: str, make):
+        stamp = self._stamp()
+        held = self._cache.get(name)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        value = make()
+        self._cache[name] = (stamp, value)
+        return value
+
+    def report(self) -> BuildReport:
+        """The check of the draft as it reads now (the build profile, information only)."""
+        return self._kept("report", lambda: self.check.build_check(self.session.recipe_file))
+
+    def check_line(self) -> str:
+        """Design 8.2, "Check line": '2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.' The last sentence is the verdict of HOME's gate on the
+        draft (asked here with the data check left out, which is on request)."""
+        report = self.report()
+        line = report.line
+        return line
+
+    def check_sentence(self) -> str:
+        """Design 8.2, "Check line": '2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.' (building is never blocked, D-0009)."""
+        report = self.report()
+        refused = self.home_says().refused
+        tail = "HOME would refuse this recipe." if refused else "HOME would open this recipe."
+        return f"{report.line}. You can keep building. {tail}" if report.findings else f"{report.line}. {tail}"
+
+    def key_of_node(self, node: Any) -> str:
+        """The tree key of the form node a finding opens (`problem_form.FormNode`): the nearest element of the tree at or above its path."""
+        path = tuple(getattr(node, "path", ()) or ())
+        return self.key_of_path(path)
+
+    def key_of_path(self, path: Sequence[Any]) -> str:
+        raw = self.raw() or {}
+        keys = {n.key for n in self.tree()}
+        if not path:
+            return "top"
+        head = path[0]
+        if head in SECTIONS and len(path) >= 2 and f"table:{path[1]}" in keys:
+            ident = path[1]
+            if len(path) >= 3 and path[2] in TIERS_OF["schema"]:
+                return f"tier:schema:{ident}:{path[2]}"
+            if len(path) >= 3 and path[2] == "input_fields":
+                return f"fields:{ident}"
+            return f"table:{ident}"
+        if head == recipe_tiers.METADATA_SCHEMA and f"table:{recipe_tiers.METADATA_SCHEMA}" in keys:
+            if len(path) >= 2 and path[1] in TIERS_OF["schema"]:
+                return f"tier:schema:{recipe_tiers.METADATA_SCHEMA}:{path[1]}"
+            if len(path) >= 2 and path[1] == "input_fields":
+                return f"fields:{recipe_tiers.METADATA_SCHEMA}"
+            return f"table:{recipe_tiers.METADATA_SCHEMA}"
+        if head == "joins" and len(path) >= 2 and f"join:{path[1]}" in keys:
+            if len(path) >= 3 and path[2] in TIERS_OF["join"]:
+                return f"tier:join:{path[1]}:{path[2]}"
+            return f"join:{path[1]}"
+        if head == "analysis_groups" and len(path) >= 2:
+            if len(path) >= 4 and path[2] == "plots" and f"plot:{path[3]}" in keys:
+                if len(path) >= 5 and path[4] == "tier3":
+                    return f"tier:plot:{path[3]}:tier3"
+                return f"plot:{path[3]}"
+            if f"group:{path[1]}" in keys:
+                return f"group:{path[1]}"
+        if head == "info" and "info" in keys:
+            return "info"
+        if head == "entity" and "entity" in keys:
+            return "entity"
+        if head == "plot_defaults" and "defaults" in keys:
+            return "defaults"
+        return "top"
+
+    def home_says(self) -> HomeVerdict:
+        return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
+
+    # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
+    def _problem_counts(self) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for finding in self.report().findings:
+            counts[finding.path] = counts.get(finding.path, 0) + 1
+        return counts
+
+    def _below(self, counts: Dict[str, int], prefix: str) -> int:
+        return sum(n for path, n in counts.items() if path == prefix or path.startswith(prefix + ".") or path.startswith(prefix + "["))
+
+    def tree(self) -> List[TreeNode]:
+        """The elements of the recipe as the specification lists them; under each table "Fields", "Tier 1", "Tier 2"; under each join "Tier 1", "Tier 2"; under each plot
+        "Tier 3". An empty tier 2 is a node too: it is where the first tier 2 step can be added (design 3)."""
+        raw = self.raw()
+        if not isinstance(raw, dict):
+            return []
+        counts = self._problem_counts()
+        nodes: List[TreeNode] = [TreeNode("top", f"Recipe {raw.get('id', self.session.recipe_id)}", 0, "top", self._below(counts, "id") + self._below(counts, "data_engine")
+                                          + self._below(counts, "plot_engine")),
+                                 TreeNode("info", "Info card", 1, "info", self._below(counts, "info"))]
+        if isinstance(raw.get("entity"), dict):
+            nodes.append(TreeNode("entity", "Entity", 1, "entity", self._below(counts, "entity")))
+        nodes.append(TreeNode("h:tables", "Tables", 1, "heading"))
+        for section, body in self._table_items(raw):
+            path = dotted(section)
+            ident = section[-1]
+            nodes.append(TreeNode(f"table:{ident}", ident, 2, "table", self._below(counts, path)))
+            fields = body.get("input_fields") if isinstance(body, dict) else None
+            nodes.append(TreeNode(f"fields:{ident}", "Fields", 3, "fields", self._below(counts, path + ".input_fields"),
+                                  _plural(len(fields), "column", "columns") if isinstance(fields, dict) else "none yet"))
+            for tier in TIERS_OF["schema"]:
+                steps = recipe_tiers.step_list(body, tier)
+                nodes.append(TreeNode(f"tier:schema:{ident}:{tier}", f"Tier {tier[-1]}", 3, "tier", self._below(counts, path + "." + tier),
+                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+        joins = raw.get("joins")
+        nodes.append(TreeNode("h:joins", "Joins", 1, "heading"))
+        for ident, body in (joins.items() if isinstance(joins, dict) else []):
+            path = f"joins.{ident}"
+            nodes.append(TreeNode(f"join:{ident}", ident, 2, "join", self._below(counts, path)))
+            for tier in TIERS_OF["join"]:
+                steps = recipe_tiers.step_list(body, tier)
+                nodes.append(TreeNode(f"tier:join:{ident}:{tier}", f"Tier {tier[-1]}", 3, "tier", self._below(counts, path + "." + tier),
+                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+        nodes.append(TreeNode("h:plots", "Groups and plots", 1, "heading"))
+        groups = raw.get("analysis_groups")
+        for gid, group in (groups.items() if isinstance(groups, dict) else []):
+            nodes.append(TreeNode(f"group:{gid}", str((group or {}).get("ui_label") or gid) if isinstance(group, dict) else str(gid), 2, "group",
+                                  self._below(counts, f"analysis_groups.{gid}") - sum(self._below(counts, f"analysis_groups.{gid}.plots.{p}")
+                                                                                       for p in ((group or {}).get("plots") or {}) if isinstance(group, dict))))
+            plots = group.get("plots") if isinstance(group, dict) else None
+            for pid, plot in (plots.items() if isinstance(plots, dict) else []):
+                path = f"analysis_groups.{gid}.plots.{pid}"
+                nodes.append(TreeNode(f"plot:{pid}", pid, 3, "plot", self._below(counts, path) - self._below(counts, path + ".tier3")))
+                steps = recipe_tiers.step_list(plot, "tier3")
+                nodes.append(TreeNode(f"tier:plot:{pid}:tier3", "Tier 3", 4, "tier", self._below(counts, path + ".tier3"),
+                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+        if isinstance(raw.get("plot_defaults"), dict):
+            nodes.append(TreeNode("defaults", "Plot defaults", 1, "defaults", self._below(counts, "plot_defaults")))
+        return nodes
+
+    @staticmethod
+    def _table_items(raw: dict) -> List[Tuple[Tuple[str, ...], Any]]:
+        found: List[Tuple[Tuple[str, ...], Any]] = []
+        for section in SECTIONS:
+            body = raw.get(section)
+            for ident, table in (body.items() if isinstance(body, dict) else []):
+                found.append(((section, ident), table))
+        if isinstance(raw.get(recipe_tiers.METADATA_SCHEMA), dict):
+            found.append(((recipe_tiers.METADATA_SCHEMA,), raw[recipe_tiers.METADATA_SCHEMA]))
+        return found
+
+    def first_key(self) -> str:
+        """The node chosen when a session opens: tier 1 of the first table, else the info card."""
+        for node in self.tree():
+            if node.kind == "tier":
+                return node.key
+        return "info"
+
+    def selection(self, key: str) -> Optional[Selection]:
+        """The selection a key of the tree stands for, or None when the recipe has no such node (it was deleted, or the key is old)."""
+        raw = self.raw()
+        if not isinstance(raw, dict) or not isinstance(key, str):
+            return None
+        head, _, rest = key.partition(":")
+        if head == "top":
+            return Selection(key, "top", f"Recipe {raw.get('id', '')}", "top", ())
+        if head == "info":
+            return Selection(key, "info", "Info card", "info", ("info",)) if "info" in raw else None
+        if head == "entity":
+            return Selection(key, "entity", "Entity", "entity", ("entity",)) if isinstance(raw.get("entity"), dict) else None
+        if head == "defaults":
+            return Selection(key, "defaults", "Plot defaults", "plot_defaults", ("plot_defaults",)) if isinstance(raw.get("plot_defaults"), dict) else None
+        if head in ("table", "fields"):
+            for path, _body in self._table_items(raw):
+                if path[-1] == rest:
+                    label = rest if head == "table" else f"Fields of table {rest}"
+                    return Selection(key, head, label, "schema" if head == "table" else None, path, rest, "schema")
+            return None
+        if head == "join":
+            joins = raw.get("joins")
+            if isinstance(joins, dict) and rest in joins:
+                return Selection(key, "join", f"Join {rest}", "join", ("joins", rest), rest, "join")
+            return None
+        if head == "group":
+            groups = raw.get("analysis_groups")
+            if isinstance(groups, dict) and rest in groups:
+                return Selection(key, "group", f"Group {rest}", "group", ("analysis_groups", rest), rest)
+            return None
+        if head == "plot":
+            try:
+                path = recipe_branch.plot_path(raw, rest)
+            except EditRefused:
+                return None
+            return Selection(key, "plot", f"Plot {rest}", "plot", tuple(path), rest, "plot")
+        if head == "tier":
+            holder, _, more = rest.partition(":")
+            ident, _, tier = more.rpartition(":")
+            if holder not in TIERS_OF or tier not in TIERS_OF[holder]:
+                return None
+            if holder == "plot":
+                try:
+                    path = tuple(recipe_branch.plot_path(raw, ident))
+                except EditRefused:
+                    return None
+                words = f"Tier 3 of plot {ident}"
+            elif holder == "join":
+                joins = raw.get("joins")
+                if not (isinstance(joins, dict) and ident in joins):
+                    return None
+                path, words = ("joins", ident), f"Tier {tier[-1]} of join {ident}"
+            else:
+                found = [p for p, _b in self._table_items(raw) if p[-1] == ident]
+                if not found:
+                    return None
+                path, words = found[0], f"Tier {tier[-1]} of table {ident}"
+            return Selection(key, "tier", words, None, tuple(path), ident, holder, tier)
+        return None
+
+    # -- the steps of a tier -------------------------------------------------------------------------------------------------------------------------------
+    def steps(self, sel: Selection) -> List[dict]:
+        raw = self.raw()
+        body = self._at(raw, sel.path)
+        return [s for s in recipe_tiers.step_list(body, sel.tier) if isinstance(s, dict)] if sel.kind == "tier" else []
+
+    @staticmethod
+    def _at(raw: Any, path: Sequence[Any]) -> Any:
+        value = raw
+        for part in path:
+            try:
+                value = value[part]
+            except (KeyError, IndexError, TypeError):
+                return None
+        return value
+
+    def actions_here(self, sel: Selection) -> Tuple[str, ...]:
+        """The actions the checker accepts at this tier (`utils.recipe_forms.place_actions`: one rule with the checker)."""
+        return place_actions(self.raw(), sel.place, self.catalogs)
+
+    def action_label(self, action: str) -> str:
+        entry = (self.catalogs.get("actions") or {}).get(action) or {}
+        return f"{action}: {entry.get('summary') or entry.get('label') or ''}".rstrip(": ")
+
+    def step_form_of(self, sel: Selection, action: str, step: Optional[dict] = None) -> Form:
+        problems = tuple(self.report_problems())
+        index_path = dotted(sel.steps_path)
+        return step_form(action, step, catalogs=self.catalogs, path=index_path, problems=problems)
+
+    def report_problems(self):
+        """The problems of the check as `utils.recipe_check.Problem` objects, for the forms (a finding is the screen's view of the same)."""
+        from utils.recipe_check import check_recipe
+        from app.shared.gate import graph_of
+        raw = self.raw()
+        if raw is None:
+            return []
+        return self._kept("problems", lambda: list(check_recipe(raw, "build", file_stem=self.session.recipe_file.stem, catalogs=self.catalogs, graph=graph_of(raw),
+                                                                home_gate=False).problems))
+
+    def columns_here(self, sel: Selection) -> Tuple[str, ...]:
+        """The columns of the table at the end of the tier as it is now (the preview's when it can be built, else none): the choice of a column of a new step."""
+        if sel.kind != "tier":
+            return ()
+        shown = self.preview(sel)
+        if isinstance(shown, Preview):
+            return tuple(name for name, _ in shown.columns)
+        if isinstance(shown, PreviewFailed) and shown.before is not None:
+            return tuple(name for name, _ in shown.before.columns)
+        return ()
+
+    def _tier_edit_for_new(self, sel: Selection, step: dict, index: Optional[int]):
+        raw = self.raw()
+        body = self._at(raw, sel.path)
+        held = body.get(sel.tier) if isinstance(body, dict) else None
+        if held is None:
+            return AddKey(sel.path, sel.tier, {"steps": [step]})
+        if not isinstance(held, dict):
+            raise EditRefused(f"The {sel.label.lower()} is not written as a mapping with steps; change it in the recipe text.")
+        steps = held.get("steps")
+        if steps is None:
+            return AddKey(sel.path + (sel.tier,), "steps", [step])
+        if not isinstance(steps, list):
+            raise EditRefused(f"The steps of the {sel.label.lower()} are not a list; change them in the recipe text.")
+        at = len(steps) if index is None else max(0, min(index, len(steps)))
+        return InsertItem(sel.steps_path, at, step)
+
+    def add_step(self, sel: Selection, step: dict, *, index: Optional[int] = None, change_shared: bool = False) -> Result:
+        """Add one step to the tier (one edit, one undo): at the end, or at `index` (0-based)."""
+        if sel.kind != "tier":
+            return Refused("Choose a tier of a table, a join or a plot to add a step to.")
+        try:
+            edit = self._tier_edit_for_new(sel, step, index)
+        except EditRefused as error:
+            return Refused(error.reason)
+        return self._apply(edit, f"Add step {step.get('action', '')} to {sel.label[0].lower() + sel.label[1:]}", change_shared)
+
+    def replace_step(self, sel: Selection, index: int, step: dict, *, change_shared: bool = False) -> Result:
+        steps = self.steps(sel)
+        if not 0 <= index < len(steps):
+            return Refused(f"The {sel.label.lower()} has {_plural(len(steps), 'step', 'steps')}; there is no step {index + 1}.")
+        return self._apply(SetValue(sel.steps_path + (index,), step), f"Change step {index + 1} of {sel.label[0].lower() + sel.label[1:]}", change_shared)
+
+    def delete_step(self, sel: Selection, index: int, *, change_shared: bool = False) -> Result:
+        steps = self.steps(sel)
+        if not 0 <= index < len(steps):
+            return Refused(f"The {sel.label.lower()} has {_plural(len(steps), 'step', 'steps')}; there is no step {index + 1}.")
+        return self._apply(RemoveItem(sel.steps_path, index), f"Delete step {index + 1} of {sel.label[0].lower() + sel.label[1:]}", change_shared)
+
+    def move_step(self, sel: Selection, index: int, to: int, *, change_shared: bool = False) -> Result:
+        steps = self.steps(sel)
+        if not (0 <= index < len(steps) and 0 <= to < len(steps)):
+            return Refused(f"The {sel.label.lower()} has {_plural(len(steps), 'step', 'steps')}; a step cannot move there.")
+        if index == to:
+            return Done("Nothing to move.")
+        return self._apply(MoveItem(sel.steps_path, index, to), f"Move step {index + 1} of {sel.label[0].lower() + sel.label[1:]} to place {to + 1}", change_shared)
+
+    # -- the elements: forms and values --------------------------------------------------------------------------------------------------------------------
+    def element_form(self, sel: Selection) -> Optional[Form]:
+        """The generated form of an element (`utils.recipe_forms.form_of`), with the checker's problems at each key."""
+        if sel.element is None:
+            return None
+        raw = self.raw()
+        value = self._at(raw, sel.path) if sel.path else raw
+        return form_of(sel.element, value, recipe=raw, catalogs=self.catalogs, path=dotted(sel.path), problems=self.report_problems())
+
+    def set_value(self, sel: Selection, key: str, kind: str, text: Any, *, change_shared: bool = False) -> Result:
+        """Set one key of an element from what the form holds. Only the kinds a text field can hold (`KINDS_EDITED_IN_A_FORM`) are written here; the others are edited as
+        steps, fields or in the recipe text. An empty text removes an optional key that is there."""
+        if kind not in KINDS_EDITED_IN_A_FORM:
+            return Refused(f"The key {key} is not edited in a form (it is a {kind}); change it in its own part of the tree or in the recipe text.")
+        raw = self.raw()
+        body = self._at(raw, sel.path) if sel.path else raw
+        present = isinstance(body, dict) and key in body
+        if kind == "bool":
+            value: Any = text if isinstance(text, bool) else str(text).strip().lower() in ("true", "yes", "1", "on")
+        elif kind == "whole_number":
+            try:
+                value = int(str(text).strip())
+            except ValueError:
+                return Refused(f"The key {key} is a whole number; '{text}' is not.")
+        elif kind == "text_list":
+            value = text if isinstance(text, list) else _words(str(text))
+        else:
+            value = str(text) if text is not None else ""
+        path = sel.path + (key,)
+        if (value == "" or value == []) and present and kind in ("text", "long_text", "text_list"):
+            edit: Any = RemoveKey(path)
+            what = f"Remove {key} of {sel.label[0].lower() + sel.label[1:]}"
+        elif present:
+            if body.get(key) == value:
+                return Done("Nothing changed.")
+            edit, what = SetValue(path, value), f"Change {key} of {sel.label[0].lower() + sel.label[1:]}"
+        elif value == "" or value == []:
+            return Done("Nothing changed.")
+        else:
+            edit, what = AddKey(sel.path, key, value), f"Add {key} to {sel.label[0].lower() + sel.label[1:]}"
+        return self._apply(edit, what, change_shared)
+
+    # -- the input fields of a table (design 2.5) ---------------------------------------------------------------------------------------------------------
+    def fields_of(self, sel: Selection) -> List[Dict[str, Any]]:
+        """One row per input field: its name, type, the header in the file when it differs, whether it marks the entity id."""
+        body = self._at(self.raw(), sel.path)
+        fields = body.get("input_fields") if isinstance(body, dict) else None
+        rows = []
+        for name, spec_ in (fields.items() if isinstance(fields, dict) else []):
+            spec_ = spec_ if isinstance(spec_, dict) else {}
+            rows.append({"name": str(name), "type": str(spec_.get("type", "")), "original_name": spec_.get("original_name"), "is_entity_id": spec_.get("is_entity_id") is True})
+        return rows
+
+    def type_names(self) -> Tuple[str, ...]:
+        return tuple(text_dtype_names())
+
+    def set_field_type(self, sel: Selection, name: str, type_name: str, *, change_shared: bool = False) -> Result:
+        try:
+            edit = set_field_type(sel.path, name, type_name)
+        except EditRefused as error:
+            return Refused(error.reason)
+        return self._apply(edit, f"Set the type of {name} in table {sel.ident} to {type_name}", change_shared)
+
+    def delete_field(self, sel: Selection, name: str, *, change_shared: bool = False) -> Result:
+        return self._apply(delete_field(sel.path, name), f"Delete the field {name} of table {sel.ident}", change_shared)
+
+    def table_file(self, table_id: str) -> Optional[Path]:
+        """The data file the example data lists for a table, when it is usable."""
+        entry = self.reader.entries().get(table_id)
+        return Path(entry.path) if entry is not None and entry.usable else None
+
+    def can_propose_fields(self, sel: Selection) -> bool:
+        """The proposal is offered only for a table that has no field (BP-FIELDS-PROPOSE-ONLY-EMPTY, D-1200): never a button or a message for a table that has fields."""
+        return sel.kind == "fields" and not self.fields_of(sel) and self.table_file(sel.ident) is not None
+
+    def propose_fields(self, sel: Selection) -> Result:
+        """Give a table with no field the fields the data file suggests (one edit, one undo): one field per column with the type the rule gives, as text where a number would
+        change a value. Nothing is guessed silently: the types are shown in the list and are corrected there."""
+        file = self.table_file(sel.ident)
+        if file is None:
+            return Refused(f"Table {sel.ident} has no data file in this session. Upload one, or name it in the example data.")
+        try:
+            edit = prefill_input_fields(self.session.recipe_file, sel.path, file)
+        except EditRefused as error:
+            return Refused(error.reason)
+        return self._apply(edit, f"Propose the fields of table {sel.ident} from {file.name}", False)
+
+    def not_imported_line(self, sel: Selection) -> str:
+        """The preview's line for columns of the file that no field names (design 2.5; HOME's ingestion does not import them either): empty when there is none."""
+        file = self.table_file(sel.ident)
+        body = self._at(self.raw(), sel.path)
+        if file is None or not isinstance(body, dict) or not body.get("input_fields"):
+            return ""
+        try:
+            header = list(read_text_table(file).columns)
+        except Exception:  # noqa: BLE001 - a file that does not read is told by the preview, not here
+            return ""
+        wanted = {str((v or {}).get("original_name") or k) if isinstance(v, dict) else str(k): v for k, v in body["input_fields"].items()}
+        missing = columns_not_imported(header, wanted)
+        return not_imported_sentence(missing) if missing else ""
+
+    # -- a data file for a table ---------------------------------------------------------------------------------------------------------------------------
+    def add_data_file(self, table_id: str, file_name: str, data: bytes) -> Result:
+        """Copy an uploaded file into the session (`recipe/data/`, by its SHA-256; a file of that name with other bytes gets another name) and list it for the table in the
+        example-data file. The file is not part of undo: an undo changes the recipe, not the data (said in the words)."""
+        raw = self.raw()
+        if not isinstance(raw, dict) or table_id not in recipe_tiers.schema_bodies(raw):
+            return Refused(f"The recipe has no table {table_id}.")
+        name = Path(file_name).name
+        if not name or name.startswith("."):
+            return Refused("The file has no usable name.")
+        data_folder = self.session.recipe_folder / DATA_DIR
+        data_folder.mkdir(parents=True, exist_ok=True)
+        target = data_folder / name
+        stem, suffix, n = target.stem, target.suffix, 1
+        while target.exists() and _sha(target.read_bytes()) != _sha(data):
+            n += 1
+            target = data_folder / f"{stem}_{n}{suffix}"
+        if not target.exists():
+            tmp = target.with_name(target.name + ".part")
+            tmp.write_bytes(data)
+            os.replace(tmp, target)
+        self._list_data_file(table_id, f"{DATA_DIR}/{target.name}")
+        self.preview_service.empty()
+        return Done(f"Data file {target.name} is the data of table {table_id} in this session. A data file is not part of undo.")
+
+    def _list_data_file(self, table_id: str, path_text: str) -> None:
+        listing = self.session.example_data_file
+        recipe_id = self.session.recipe_id
+        found = read_example_data(listing, recipe_id) if listing.is_file() else None
+        entries: Dict[str, str] = {}
+        comments: Dict[str, str] = {}
+        if found is not None:
+            for table, entry in found.entries.items():
+                entries[table] = entry.text
+                if entry.comment:
+                    comments[table] = entry.comment
+        entries[table_id] = path_text
+        tmp = listing.with_name(listing.name + ".part")
+        tmp.write_text(example_data_text(recipe_id, entries, comments, relative_to="the recipe's folder"), encoding="utf-8")
+        os.replace(tmp, listing)
+
+    # -- the recipe text ----------------------------------------------------------------------------------------------------------------------------------
+    def files(self) -> List[Tuple[str, str]]:
+        """The text files of the recipe (the main file and its fragments, then the example-data file): [(path from the recipe's folder, text)]."""
+        folder = self.session.recipe_folder
+        found: List[Tuple[str, str]] = []
+        for path in sorted(folder.rglob("*")):
+            if path.is_file() and path.suffix in (".yaml", ".yml") and "data" not in path.relative_to(folder).parts[:1]:
+                found.append((path.relative_to(folder).as_posix(), path.read_text(encoding="utf-8")))
+        main = f"{self.session.recipe_id}.yaml"
+        found.sort(key=lambda f: (f[0] != main, f[0].endswith(".data.yaml"), f[0]))
+        return found
+
+    def replace_file(self, name: str, text: str) -> Result:
+        """Replace the text of one file (the recipe text tab, editable only with the flag, design 13). One edit, one undo."""
+        if not self.settings.edit_text_enabled:
+            return Refused("The recipe text is read-only in this deployment.")
+        if name.endswith(".data.yaml"):
+            return Refused("The example-data file is changed by uploading a data file, not in the text.")
+        return self._apply(ReplaceFile(name, text), f"Change the text of {name}", False)
+
+    # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
+    def place_of(self, sel: Selection, step: Optional[int] = None) -> Optional[Place]:
+        """The place of the preview a selection shows: a table's tier (or its fields: the table as read), a join's tier, a plot (its tier 3 data), else none."""
+        if sel.kind == "tier":
+            return Place(sel.ident, int(sel.tier[-1]), step)
+        if sel.kind == "fields":
+            return Place(sel.ident, 1, 0)
+        if sel.kind == "plot":
+            return Place(sel.ident, 3, step)
+        if sel.kind == "table":
+            return Place(sel.ident, 1, None)
+        if sel.kind == "join":
+            return Place(sel.ident, 1, None)
+        return None
+
+    def preview(self, sel: Selection, step: Optional[int] = None) -> Union[Preview, PreviewFailed, None]:
+        place = self.place_of(sel, step)
+        return self.preview_service.preview(place) if place is not None else None
+
+    def step_rows(self, sel: Selection) -> Optional[StepRows]:
+        place = self.place_of(sel)
+        return self.preview_service.step_rows(place) if place is not None and sel.kind == "tier" else None
+
+    def draw(self, plot_id: str) -> Union[Drawn, PreviewFailed]:
+        return self.preview_service.draw(plot_id)
+
+    # -- undo and redo, the journal ------------------------------------------------------------------------------------------------------------------------
+    def can_undo(self) -> bool:
+        return self.session.can_undo()
+
+    def can_redo(self) -> bool:
+        return self.session.can_redo()
+
+    def undo(self) -> Result:
+        try:
+            line = self.session.undo()
+        except EditRefused as error:
+            return Refused(error.reason)
+        return Done(f"Undone: '{line.get('what', '')}' (from the {line.get('origin', 'form')}).")
+
+    def redo(self) -> Result:
+        try:
+            line = self.session.redo()
+        except EditRefused as error:
+            return Refused(error.reason)
+        return Done(f"Done again: '{line.get('what', '')}'.")
+
+    # -- one change ----------------------------------------------------------------------------------------------------------------------------------------
+    def _apply(self, edit: Any, what: str, change_shared: bool) -> Result:
+        try:
+            change = self.session.change(edit, change_shared=change_shared)
+            self.session.commit(change)
+        except SharedFragment as shared:
+            return self._shared(edit, shared)
+        except EditRefused as error:
+            return Refused(error.reason + ". Nothing was changed.")
+        except OSError as error:
+            return Refused(f"The computer could not write the change ({error.strerror}). Nothing was changed.")
+        return Done(what + ".", tuple(change.notes))
+
+    def _shared(self, edit: Any, shared: SharedFragment) -> Shared:
+        path = getattr(edit, "path", ())
+        place_words = tuple(dotted(p) for p in shared.places) + tuple(f"{r.name}: {dotted(p)}" for r, ps in shared.others.items() for p in ps)
+        own: Optional[Tuple[Any, ...]] = None
+        new_file = ""
+        # the place that would get its own copy: the tier of the edited element (an include is a tier body or a step list)
+        for cut in range(len(path), 0, -1):
+            candidate = tuple(path[:cut])
+            if candidate in {tuple(p) for p in shared.places}:
+                own = candidate
+                break
+        if own is None and shared.places:
+            own = tuple(shared.places[0])
+        if own is not None:
+            stem = "_".join(str(p) for p in own if isinstance(p, str))
+            new_file = f"wrangling/{stem}.yaml"
+            n = 1
+            while (self.session.recipe_folder / new_file).exists():
+                n += 1
+                new_file = f"wrangling/{stem}_{n}.yaml"
+        names = [words for words in place_words]
+        text = (f"The file {shared.file.name} holds steps that are read at {len(names)} places ({'; '.join(names)}), so this change would change all of them.")
+        return Shared(shared.file.name, tuple(names), own, new_file, text)
+
+    def split_include(self, own_copy_for: Tuple[Any, ...], new_file: str) -> Result:
+        """"Give this place its own copy first": a byte-identical copy of the shared file that only this place reads (one edit, one undo)."""
+        return self._apply(SplitInclude(own_copy_for, new_file), f"Give {dotted(own_copy_for)} its own copy of the file ({new_file})", False)
+
+    # -- branch from the end of a tier (design 3; S12a): a new plot, a new join, a copy of a plot ------------------------------------------------------------
+    @staticmethod
+    def graph_place(sel: Selection) -> Optional[str]:
+        """The node of the recipe graph a tier selection stands for (`T1:<table>`, `T2:<table>`, `T3:<plot>`), or None."""
+        return f"T{sel.tier[-1]}:{sel.ident}" if sel.kind == "tier" else None
+
+    def branch_offers(self, sel: Selection) -> Dict[str, Optional[str]]:
+        """For each branch action None when the end of this tier offers it, else the plain reason it does not."""
+        place = self.graph_place(sel)
+        if place is None:
+            return {}
+        try:
+            return self.session.branch_offers(place)
+        except EditRefused as error:
+            return {a: error.reason for a in recipe_branch.BRANCH_ACTIONS}
+
+    def branch(self, sel: Selection, action: str, **params: Any) -> Result:
+        """One branch action at the end of the tier (one edit, one undo)."""
+        place = self.graph_place(sel)
+        if place is None:
+            return Refused("A branch starts at the end of a tier: choose a tier.")
+        try:
+            edit = self.session.branch_edit(action, place, **params)
+        except EditRefused as error:
+            return Refused(error.reason)
+        except TypeError as error:
+            return Refused(f"The branch needs more to be said: {error}")
+        return self._apply(edit, edit.what, False)
+
+    def groups(self) -> List[Tuple[str, str]]:
+        raw = self.raw()
+        groups = raw.get("analysis_groups") if isinstance(raw, dict) else None
+        return [(str(g), str((b or {}).get("ui_label") or g) if isinstance(b, dict) else str(g)) for g, b in (groups.items() if isinstance(groups, dict) else [])]
+
+    def tables(self) -> List[str]:
+        raw = self.raw()
+        return list(recipe_tiers.schema_bodies(raw)) if isinstance(raw, dict) else []
+
+    def has_plot(self) -> bool:
+        raw = self.raw()
+        return isinstance(raw, dict) and bool(recipe_tiers.plot_entries(raw))
+
+    NO_PLOT_WORDS = "No plot yet. Add one from the end of a tier (Branch from here: New plot) to see a figure. The tables can be shown without it."
+
+    # -- the words of the tier (design 8.2) ----------------------------------------------------------------------------------------------------------------------
+    def tier_words(self, sel: Selection) -> List[str]:
+        """The sentences of design 8.2 that belong to a tier ("Tier 2", "Tier 3" rows) and the plain place line, shown at the top of the tier's form."""
+        raw = self.raw()
+        lines: List[str] = []
+        if sel.kind != "tier":
+            return lines
+        if sel.holder == "plot":
+            lines.append("Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2.")
+        elif sel.tier == "tier2" and sel.holder == "schema" and isinstance(raw, dict):
+            feeds = [j for j, body in (raw.get("joins") or {}).items() if isinstance(body, dict) and sel.ident in (body.get("ingredients") or [])]
+            if feeds:
+                lines.append(f"This step changes table {sel.ident}'s own result. Joins that use table {sel.ident} read its T1, so they will not see it.")
+        return lines
+
+    # -- export for HOME (design 6.2, 8.2; D-1142) ---------------------------------------------------------------------------------------------------------
+    def default_export_folder(self) -> Path:
+        return self.settings.folder / "exports"
+
+    def export_id_words(self, today: date) -> str:
+        return f"The recipe id becomes {self.session.recipe_id}_{today.isoformat()}."
+
+    def export_for_home(self, target_dir: Union[str, Path], today: date) -> Tuple[bool, str]:
+        """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142). Returns (done, the words for the user); nothing is written when not done."""
+        result = export_for_home(self.session.recipe_file, target_dir, today, check=self.check)
+        if isinstance(result, ExportRefused):
+            return False, result.text + ("" if not result.problems else " " + " ".join(result.problems))
+        n_inc = max(0, len([p for p in result.folder.rglob("*") if p.is_file()]) - 1 - len(result.data_files))
+        words = (f"HOME would open this recipe. BLUEPRINT wrote the folder {result.folder} with the recipe ({result.id_change.lower()}), "
+                 f"{n_inc} included {'file' if n_inc == 1 else 'files'} and {len(result.data_files)} data {'file' if len(result.data_files) == 1 else 'files'}. "
+                 "Move them into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME.")
+        if result.warnings:
+            words += " " + " ".join(result.warnings)
+        return True, words
+
+    def journal(self) -> List[dict]:
+        return self.session.changes()
+
+
+__all__ = ["ScreenModel", "Selection", "TreeNode", "Done", "Refused", "Shared", "build_step", "coerce_param", "dotted", "json"]

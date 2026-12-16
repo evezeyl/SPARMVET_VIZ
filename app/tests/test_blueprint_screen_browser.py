@@ -1,0 +1,164 @@
+"""BLUEPRINT screen, slice BP-S18, in a browser (qa app features): the goal of D-1366 as the user does it.
+
+She starts a recipe from her data files, sees the input fields and changes a column type, adds a plot so that a table can be shown, adds a step, undoes it, and sees the check line
+and the recipe text change with each. The screen is mounted alone (`blueprint_screen_app.py`).
+
+Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_screen_browser.py -q
+
+# @deps
+# consumes: app/tests/blueprint_screen_app.py, app/blueprint/screen.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2)
+# @end_deps
+"""
+import os
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+from shiny.pytest import create_app_fixture
+
+ISOLATES = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-{i % 28 + 1:02d}\t{i * 0.5}\tA{i}\n" for i in range(1, 21))
+FOLDER = Path(__file__).resolve().parents[2] / "tmpAI" / "browser_state" / "blueprint_screen_browser"
+os.environ["SPARMVET_TEST_BLUEPRINT_FOLDER"] = str(FOLDER)
+
+screen_app = create_app_fixture(str(Path(__file__).parent / "blueprint_screen_app.py"), scope="module")
+
+
+def _wait(page: Page) -> None:
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=30000)
+    page.wait_for_timeout(300)
+
+
+@pytest.fixture(scope="module")
+def bp_page(browser, screen_app, tmp_path_factory):
+    import shutil
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    page.goto(screen_app.url)
+    page.wait_for_selector("#bp-start_new")
+    data = tmp_path_factory.mktemp("bpdata") / "isolates.tsv"
+    data.write_text(ISOLATES, encoding="utf-8")
+    page.data_file = data
+    yield page
+    page.close()
+
+
+def test_start_from_a_data_file_and_see_the_fields(bp_page: Page):
+    page = bp_page
+    page.click("#bp-start_new")
+    _wait(page)
+    page.fill("#bp-new_id", "iso")
+    page.set_input_files("#bp-data_files", str(page.data_file))
+    expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
+    page.select_option("#bp-idcol_isolates_tsv", "isolate")
+    page.click("#bp-create_session")
+    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    page.click("button:has-text('Fields')")
+    _wait(page)
+    expect(page.locator("#bp-fields_table")).to_contain_text("weight")
+    expect(page.locator("#bp-fields_table")).to_contain_text("isolate")
+
+
+def test_a_type_is_changed_and_undone(bp_page: Page):
+    page = bp_page
+    select = page.locator("#bp-fields_table select[aria-label='Type of code']")
+    before = select.input_value()
+    page.select_option("#bp-fields_table select[aria-label='Type of code']", "Categorical")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Set the type of code")
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone")
+    assert page.locator("#bp-fields_table select[aria-label='Type of code']").input_value() == before
+
+
+def test_a_table_is_shown_before_any_plot_and_a_new_plot_is_added(bp_page: Page):
+    page = bp_page
+    page.click("button:has-text('Tier 1')")
+    _wait(page)
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")      # no plot yet: the preview still shows the table (design 4)
+    page.click("button:has-text('New plot')")
+    page.fill("#bp-br_id", "p1")
+    page.fill("#bp-br_label", "First plot")
+    page.click("#bp-branch_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("plot")
+    page.click("button:has-text('Tier 1')")
+    _wait(page)
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")
+
+
+def test_a_step_is_added_shown_and_undone(bp_page: Page):
+    page = bp_page
+    page.click("button:has-text('Tier 1')")
+    _wait(page)
+    page.click("#bp-add_open")
+    _wait(page)
+    page.select_option("#bp-step_action", "polars_head")
+    _wait(page)
+    page.fill("#bp-sp_n", "5")
+    page.click("#bp-step_save")
+    _wait(page)
+    expect(page.locator(".spv-bp-step")).to_contain_text("polars_head")
+    expect(page.locator("#bp-table_line")).to_contain_text("5 rows")
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator(".spv-bp-step")).to_have_count(0)
+    expect(page.locator("#bp-table_line")).to_contain_text("20 rows")
+
+
+def test_the_recipe_text_is_read_only_without_the_flag(bp_page: Page):
+    page = bp_page
+    page.click("a[data-value='Recipe text']")
+    _wait(page)
+    expect(page.locator("#bp-recipe_text")).to_contain_text("iso")
+    assert page.locator("#bp-text_edit").count() == 0
+
+
+def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places(bp_page: Page):
+    page = bp_page
+    page.click("#bp-import_recipe")
+    _wait(page)
+    page.fill("#bp-import_path", str(Path(__file__).resolve().parents[2] / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"))
+    page.click("#bp-do_import")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("The original file is not changed", timeout=30000)
+    expect(page.locator("#bp-check_line")).to_contain_text("errors", timeout=30000)
+    expect(page.locator(".spv-bp-tree")).to_contain_text("Summary_quality", timeout=30000)      # the tree of the imported recipe, not the one of the session before
+    page.click(".spv-bp-node:has-text('Fields') >> nth=0", timeout=30000)
+    expect(page.locator(".spv-bp-chosen")).to_contain_text("Fields", timeout=30000)
+    _wait(page)
+    page.locator("#bp-fields_table select").first.select_option("String")
+    _wait(page)
+    expect(page.locator("#bp-shared_text")).to_contain_text("would change all of them")
+    expect(page.locator("#bp-shared_own")).to_be_visible()
+    page.click("#bp-shared_cancel")
+    _wait(page)
+    expect(page.locator("#bp-shared_text")).to_have_count(0)
+    expect(page.locator("#bp-message_text")).to_contain_text("Nothing was changed")
+
+
+def test_export_for_home_is_refused_with_the_words_and_export_session_writes_a_zip(bp_page: Page, tmp_path):
+    """The demo recipe, dated, is too long for HOME's rule of the stored names: HOME would refuse it, so the export says so and writes nothing. The session export keeps the work."""
+    page = bp_page
+    page.click("#bp-export_home_open")
+    _wait(page)
+    expect(page.locator("#bp-export_box")).to_contain_text("The recipe id becomes 1_test_data_ST22_dummy_")
+    out = tmp_path / "for_home"
+    page.fill("#bp-export_target", str(out))
+    page.click("#bp-export_home_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Not exported: HOME would refuse this recipe", timeout=60000)
+    assert not out.exists() or not any(out.iterdir())
+    page.click("#bp-export_session_open")
+    _wait(page)
+    zips = tmp_path / "zips"
+    page.fill("#bp-export_target", str(zips))
+    page.click("#bp-export_session_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Session exported to", timeout=30000)
+    assert len(list(zips.glob("*.zip"))) == 1
+    page.click("#bp-export_close")
+    _wait(page)
+    expect(page.locator("#bp-export_box")).to_have_count(0)

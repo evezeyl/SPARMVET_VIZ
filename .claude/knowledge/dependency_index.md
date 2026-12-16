@@ -143,6 +143,13 @@
 - **consumed_by:** `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.1`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1153)`
 
+## `app/blueprint/new_recipe_flow.py`
+- **Role:** `info`
+- **provides:** `class:UploadedFiles`, `function:create_session`, `class:Created`
+- **consumes:** `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_new_recipe_flow.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
+
 ## `app/blueprint/preview_service.py`
 - **Role:** `info`
 - **provides:** `class:PreviewService`, `class:Place`, `class:Preview`, `class:PreviewFailed`, `class:StepRows`, `class:Drawn`, `constant:HEAD_ROWS`
@@ -163,6 +170,27 @@
 - **consumes:** `app/shared/file_check.py (reason)`, `libs/ingestion/src/ingestion/ingestor.py (check_text_encoding)`, `libs/utils/src/utils/errors.py (NotUtf8Error)`, `libs/utils/src/utils/field_suggest.py (read_text_table`, `suggest_columns`, `sanitize_name)`, `libs/utils/src/utils/recipe_factory.py (minimal_recipe`, `minimal_schema`, `minimal_join`, `write_recipe)`, `libs/utils/src/utils/example_data.py (example_data_file_of)`, `libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA)`, `libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS`, `NOT_YET_FOLLOWED_JOINS)`, `libs/utils/src/utils/action_names.py (JOIN)`, `libs/utils/src/utils/polars_types.py (text_dtype_names)`, `libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)`
 - **consumed_by:** `app/tests/test_blueprint_scaffold.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225`, `D-1135)`
+
+## `app/blueprint/screen.py`
+- **Role:** `info`
+- **provides:** `function:blueprint_ui`, `function:blueprint_server`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `app/tests/blueprint_screen_app.py`, `app/tests/test_blueprint_screen_browser.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (section 37)`
+
+## `app/blueprint/screen_model.py`
+- **Role:** `info`
+- **provides:** `class:ScreenModel`, `class:Selection`, `class:TreeNode`, `class:Shared`, `class:Refused`, `class:Done`, `function:coerce_param`, `function:build_step`
+- **consumes:** `app/blueprint/settings.py`, `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/blueprint/draft_reader.py`, `app/shared/catalogues.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/example_data.py`
+- **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 2`, `2.5`, `3`, `5`, `8`, `14.2)`
+
+## `app/blueprint/settings.py`
+- **Role:** `info`
+- **provides:** `class:BlueprintSettings`
+- **consumes:** `app/shared/gate.py (NameCheck)`, `app/shared/engines.py (PlotEngines)`
+- **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/tests/test_blueprint_screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 1.6`, `6.1`, `13)`
 
 ## `app/handlers/__init__.py`
 - **Role:** `ref`
@@ -967,6 +995,11 @@
 - **consumed_by:** `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`
 
+## `app/tests/blueprint_screen_app.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen.py`, `app/blueprint/settings.py`
+- **consumed_by:** `app/tests/test_blueprint_screen_browser.py`
+
 ## `app/tests/browser_view.py`
 - **Role:** `info`
 - **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
@@ -1069,6 +1102,11 @@
 - **consumes:** `app/blueprint/helper_access.py`, `app/blueprint/helper_adapters.py`, `app/blueprint/helper_request.py`, `app/tests/test_blueprint_helper.py (FakeClaude`, `FakeClient)`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152)`
 
+## `app/tests/test_blueprint_new_recipe_flow.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/new_recipe_flow.py`, `app/blueprint/screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`
+
 ## `app/tests/test_blueprint_preview_service.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/preview_service.py`, `app/shared/build.py`, `app/modules/orchestrator.py (HOME's build`, `the reference)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `assets/scripts/golden_baseline.py (table_record)`
@@ -1078,6 +1116,21 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/check_service.py`, `app/blueprint/draft_reader.py`, `app/shared/build.py`, `app/shared/file_check.py`, `app/modules/name_budget.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/recipe_factory.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 14.2)`, `.claude/design/spaces/TEST_LAB.md (section 13)`, `.claude/knowledge/decision_ledger.md (D-1163`, `D-1181`, `D-1188`, `D-0225)`
+
+## `app/tests/test_blueprint_screen_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_screen_app.py`, `app/blueprint/screen.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`
+
+## `app/tests/test_blueprint_screen_model.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md`
+
+## `app/tests/test_blueprint_screen_wired_browser.py`
+- **Role:** `info`
+- **consumes:** `app/src/ui.py (_blueprint_screen)`, `app/src/server.py`, `app/blueprint/screen.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 13)`, `.claude/design/current_limits.md`
 
 ## `app/tests/test_check_never_crashes_the_gate.py`
 - **Role:** `info`

@@ -87,6 +87,16 @@ def favicon_href(logo_src: str, tab_icon_src: str = "") -> str:
     return tab_icon_src or logo_src or NO_ICON
 
 
+def _blueprint_screen() -> list:
+    """The BLUEPRINT screen (slice BP-S18), mounted once in the page and shown only in the user space BLUEPRINT (a conditional panel on the navigation value). It replaces the
+    old screen at once (Eve's answer to question 233): the old one is no longer mounted. Positive inclusion: no element when `blueprint_enabled` is off (ADR-071). It stays
+    in the page, never swapped in and out, so that none of its outputs shows an old value when the user comes back."""
+    if not bootloader.is_enabled("blueprint_enabled"):
+        return []
+    from app.blueprint.screen import blueprint_ui
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.BLUEPRINT}'", blueprint_ui("bp"), class_="theater-container-main")]
+
+
 def export_ready_script_tags() -> list:
     """The script of the Export button, only where the Export panel can exist (ADR-071 rule 2: positive inclusion).
 
@@ -422,6 +432,7 @@ window.cyFit     = cyFit;
                 ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                 ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                 ui.output_ui("dynamic_tabs"),
+                *_blueprint_screen(),
                 class_="central-theater p-0 bg-transparent h-100",
                 id="main_layout_inner",
                 style="height:100%; flex:1;"
@@ -447,6 +458,7 @@ window.cyFit     = cyFit;
                     ui.output_ui("example_data_notice_ui"),     # W4b: before the first run on a template's example data: Replace it / Continue (example_data_handlers.py)
                     ui.output_ui("home_mode_row_ui"),     # the mode row of HOME, outside the output that redraws the theater (MODE-ROW-REDRAW-1)
                     ui.output_ui("dynamic_tabs"),
+                    *_blueprint_screen(),
                     class_="central-theater p-0 bg-transparent h-100"
                 ),
                 id="main_layout_inner",

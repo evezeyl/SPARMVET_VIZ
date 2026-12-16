@@ -205,7 +205,7 @@ class PreviewService:
 
     def _compute(self) -> tuple[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys]:
         """The draft as it is now and its keys (`utils.table_keys`, over the files the draft's example data lists). No side effect."""
-        loaded = load_data_analysis_recipe(self.session.recipe_file)
+        loaded = load_data_analysis_recipe(self.session.recipe_file, require_plot=False)   # a draft may have no plot yet (design 4); HOME's gate keeps the rule
         entries = self.reader.entries()
         files = {table: entry.path for table, entry in entries.items() if entry.usable and table in schemas_of(loaded.raw)}
         return loaded, data_analysis_recipe_keys(loaded, dataset_file_hashes(files))
