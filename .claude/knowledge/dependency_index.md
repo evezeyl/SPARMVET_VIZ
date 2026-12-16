@@ -319,7 +319,7 @@
 ## `app/handlers/test_lab_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (test_lab_handlers)`
-- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/reformatter.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
+- **consumes:** `app/modules/test_lab_studio.py (scaffold_from_uploads)`, `libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2)`, `shiny`, `libs/test_lab/src/test_lab/reformatter.py`, `libs/test_lab/src/test_lab/aqua_synthesizer.py`, `libs/test_lab/src/test_lab/dummy.py`, `libs/test_lab/src/test_lab/anonymiser.py`, `libs/id_reconciliation/`
 - **consumed_by:** `app/src/server.py`
 - **doc:** `.claude/rules/rules_test_lab.md §6`, `.claude/design/spaces/TEST_LAB.md`
 
@@ -374,7 +374,7 @@
 
 ## `app/modules/audit_places.py`
 - **Role:** `ref`
-- **provides:** `function:audit_comment`, `function:steps_by_place_yaml`, `function:place_line`, `function:plots_below`, `function:nodes_reaching_plot`, `function:steps_changing_table`, `function:own_plot_place`, `function:place_nodes`, `function:audit_copy_for`, `function:nodes_signature`, `function:place_words`, `function:place_step_records`, `constant:AUDIT_RECIPE_SUFFIX`, `function:t3_file_sentence`, `function:nodes_reaching_node`, `class:PlaceLine`, `class:PlaceLines`
+- **provides:** `function:audit_comment`, `function:steps_by_place_yaml`, `function:place_line`, `function:plots_below`, `function:nodes_reaching_plot`, `function:steps_changing_table`, `function:own_plot_place`, `function:place_nodes`, `function:audit_copy_for`, `function:nodes_signature`, `function:place_words`, `function:place_step_records`, `function:t3_file_sentence`, `function:nodes_reaching_node`, `class:PlaceLine`, `class:PlaceLines`
 - **consumes:** `app/modules/metadata_update.py (SET_ASIDE: S7`, `a step set aside is not applied)`, `libs/utils/src/utils/display_names.py (place_line)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph: places`, `below`, `chosen_places_problem`, `lineage_back)`, `libs/utils/src/utils/plan_book.py (PlanBook`, `Plan)`, `libs/utils/src/utils/audit_copy.py (start_audit`, `add_step)`, `libs/utils/src/utils/t3_translator.py (translate_t3_node)`, `app/modules/renamed_keys.py (audit_step_defect`, `FIX_IN_APP)`
 - **consumed_by:** `app/handlers/audit_stack.py`, `app/handlers/trial_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/export_handlers.py`, `app/modules/session_manager.py`, `app/modules/audit_view.py`, `app/tests/test_audit_places.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 8`, `11`, `13`, `.claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md`
@@ -513,9 +513,9 @@
 
 ## `app/modules/export_names.py`
 - **Role:** `ref`
-- **provides:** `function:bundle_label`, `function:folder_names`, `function:plot_file`, `function:figure_id`, `function:render_name`, `constant:LABEL_LIMIT`
+- **provides:** `function:plot_member_names`, `function:plot_table_member`, `function:plot_table_error_member`, `function:plot_picture_member`, `function:plot_picture_error_member`, `function:bundle_label`, `function:folder_names`, `function:plot_file`, `function:figure_id`, `function:render_name`, `constant:LABEL_LIMIT`
 - **consumes:** `libs/utils/src/utils/portable_names.py (file_stem`, `unique_name`, `nfc`, `ascii_token)`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_export_names.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/modules/name_budget.py`, `app/tests/test_export_names.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1279`, `D-1283`, `D-1286)`
 
 ## `app/modules/export_refusal.py`
@@ -608,6 +608,13 @@
 - **consumed_by:** `app/handlers/id_warning_handlers.py`, `app/handlers/export_handlers.py`, `app/tests/test_id_warning.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-0582`, `D-0585`, `D-0613)`, `.claude/design/export_specification.md`
 
+## `app/modules/import_switch.py`
+- **Role:** `ref`
+- **provides:** `rule:import_switch`
+- **consumes:** `config/app_features/*.yaml (bundle_import_enabled`, `session_zip_import_enabled)`
+- **consumed_by:** `app/handlers/session_handlers.py`, `app/handlers/export_handlers.py`
+- **doc:** `.claude/rules/rules_app_features_flags.md`
+
 ## `app/modules/lineage_diagrams.py`
 - **Role:** `ref`
 - **provides:** `function:diagrams_for`, `function:cell_lines`, `function:estimated_width_px`, `function:fig_width_inches`, `constant:FIG_WIDTH_INCHES`, `constant:PLOTS_PER_DIAGRAM`, `constant:INIT_LINE`, `class:LineageDiagram`
@@ -624,7 +631,7 @@
 ## `app/modules/name_budget.py`
 - **Role:** `ref`
 - **provides:** `function:name_problem`, `function:longest_paths`
-- **consumes:** `libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name`, `D-1286)`, `constant:AUDIT_RECIPE_SUFFIX (app/modules/audit_places.py)`, `app/shared/build.py (tier1_path_for`, `tier2_path_for`, `tier3_path_for)`
+- **consumes:** `app/modules/export_names.py (plot_member_names: the files an export writes from a plot id)`, `libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name`, `D-1286)`, `app/shared/build.py (tier1_path_for`, `tier2_path_for`, `tier3_path_for)`
 - **consumed_by:** `app/src/bootloader.py`, `app/modules/session_import.py`, `app/handlers/blueprint_handlers.py`, `assets/scripts/recipe_pictures.py`, `app/tests/test_name_budget.py`, `app/tests/test_gate_equality.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1115`, `D-1117`, `D-1120`, `D-1126)`
 
@@ -734,7 +741,7 @@
 ## `app/modules/session_choice.py`
 - **Role:** `ref`
 - **provides:** `function:pending`, `function:rows_for`, `function:row_lines`, `constant:TITLE`, `constant:CONTINUE_WORDS`, `constant:NEW_WORDS`, `constant:OLDER_WORDS`
-- **consumes:** `app/modules/session_register.py (copy_content_of)`, `app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions`, `read_register) and an orchestrator (session_files`, `new_session_chosen`, `pipeline_data) are handed in`
+- **consumes:** `app/modules/session_register.py (copy_content_of)`, `app/modules/session_manager.py (identical_sessions: the "Same as" line`, `D-1339)`, `app/modules/recipe_copy.py (template_content_sha256); a session manager (list_all_sessions`, `read_register) and an orchestrator (session_files`, `new_session_chosen`, `pipeline_data) are handed in`
 - **consumed_by:** `app/handlers/session_list_handlers.py`, `app/handlers/example_data_handlers.py`, `app/tests/test_session_choice.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1058`, `D-1057`, `D-1059`, `D-1062)`, `.claude/design/session_register.md`
 
@@ -1871,6 +1878,13 @@
 - **consumed_by:** `libs/test_lab/src/test_lab/assistant.py`, `libs/test_lab/tests/test_cleaning.py`, `libs/test_lab/tests/test_assistant.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#5`, `.claude/design/studies/testlab_2026-12/round4/design.md#6.1`, `D-1160`, `D-1161`, `D-1176`, `D-1177`, `D-1186`, `D-1187`, `D-1192`, `D-1193`
 
+## `libs/test_lab/src/test_lab/dummy.py`
+- **Role:** `info`
+- **provides:** `function:plan`, `function:make_dummy`, `function:output_files`, `function:read_table`, `function:zip_bytes`, `function:format_plan`, `function:main`, `class:TableIn`, `class:Plan`, `class:Result`, `class:DummyRefused`
+- **consumes:** `test_lab.reading (the one reader of TEST_LAB)`, `pyyaml`, `standard library`
+- **consumed_by:** `app/handlers/test_lab_handlers.py`, `libs/test_lab/tests/test_dummy.py`
+- **doc:** `.claude/design/spaces/TEST_LAB.md#8`, `D-1352`, `D-1353`, `D-1354`, `D-1355`
+
 ## `libs/test_lab/src/test_lab/extractor.py`
 - **Role:** `info`
 - **provides:** `XlsxExtractor class (extract) — reads multi-sheet XLSX and writes normalized TSVs`
@@ -2176,7 +2190,7 @@
 
 ## `libs/utils/src/utils/id_completion.py`
 - **Role:** `ref`
-- **provides:** `function:lookalike_lines`, `function:default_marker`, `function:added_line_words`, `function:starting_meaning`, `function:participants`, `function:completion_problems`, `function:read_ids`, `function:complete_table`, `function:union_of`, `function:build_report`, `function:duplicate_ids`, `function:duplicate_ids_refusal`, `class:DuplicateId`, `class:Participant`, `class:TableIds`, `class:IdReport`, `class:TableReport`
+- **provides:** `function:lookalike_lines`, `function:default_marker`, `function:added_line_words`, `function:starting_meaning`, `function:participants`, `function:completion_problems`, `function:resolve_markers`, `function:read_ids`, `function:complete_table`, `function:union_of`, `function:build_report`, `function:duplicate_ids`, `function:duplicate_ids_refusal`, `class:DuplicateId`, `class:Participant`, `class:TableIds`, `class:IdReport`, `class:TableReport`
 - **consumes:** `libs/utils/src/utils/recipe_spec.yaml (completion)`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/value_variants.py (lookalike_groups)`
 - **consumed_by:** `app/modules/orchestrator.py`, `libs/utils/src/utils/recipe_check.py`, `libs/utils/src/utils/id_log.py`, `libs/utils/src/utils/table_keys.py`
 - **doc:** `.claude/design/recipe_format_spec.md (7.3`, `E04 to E07)`, `.claude/design/studies/whole_picture_2026-11/CAUSE_AND_SOLUTIONS_ZEROS.md`
