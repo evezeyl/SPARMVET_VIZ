@@ -32,10 +32,23 @@ Older finding, separate: in the uv way 18 paths of the `statsmodels` test data a
 
 Your answer:
 
+### 232. Dummy data: choices the builder made that no decision covers (OPEN, not urgent)
+
+Built and merged (D-1352 to D-1359): the command `python -m test_lab.dummy` and the new block of the Synthetic Data panel in TEST_LAB. Report: `tmpAI/reports/dummy_data_shared_ids_2026-12-16.md`. Each point below works now as described; say only where you want it different.
+
+1. The list "real id -> fake id" holds your real ids, so it is a separate file, `dummy_id_map.tsv`, written only when you ask (`--keep-id-map`, or a tick box on the screen); the record file of a run (`dummy_data.yaml`) holds no real value. Consequence: to reuse the same fake ids later (`--ids-from`), you must ask for the list in the FIRST run. Options: (a) keep; (b) always write the list. Recommendation: (a).
+2. A column where every line has its own value (free text, comments, names) is copied whole, lines shuffled: this follows from "every distinct value at least once" (D-1357), and the list of real columns shown before Generate says so. Real text then goes into the dummy file. Options: (a) keep, you set such a column to "invented" yourself; (b) such a column is invented by default. Recommendation: (b) is safer for files you share; (a) follows your decisions as written.
+3. An "invented" column gets whole numbers, decimals or dates within the real smallest and largest value (so these two real values show), other columns `<column>_001`, `<column>_002`, ...; the share of empty cells is kept. Options: (a) keep; (b) another range. Recommendation: (a).
+4. An empty cell counts as one value, so at least one empty cell stays. The file has as many lines as the original unless you set `--lines FILE N` (screen: "Lines to make"). Recommendation: keep.
+5. Limits: a group of linked columns needs at least two columns, a column has one role (id, invented or one group), the screen offers 3 groups per file and reads UTF-8 only; output files are named `<name>_dummy` with the same separator.
+
+Your answer:
+
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, night: open questions 2 (231, 232; not urgent). Before that:
 2026-12-16, evening: open questions 1 (231, asked 2026-12-16, the release with the packed library; not urgent). Before that:
 2026-12-16, latest: open questions 0. Answered and recorded: 230 (D-1356 to D-1359). Before that:
 2026-12-16, later: open questions 1 (230, asked 2026-12-16, the route for dummy data). Before that:
