@@ -20,20 +20,13 @@ Owner: the coordinator.
 
 ## Open questions
 
-### 233. How do you reach the new BLUEPRINT screen while the old one is still there? (OPEN; the build of the screen waits for this only at its last step)
+(none)
 
-The new screen (BP-S18: start from your data files, column types, actions, tree, preview, undo) is being built now. The old screen stays until it is removed (BP-S21). Nothing decides how you get to the new one meanwhile.
-- (a) Two tabs at the top of BLUEPRINT: "New" (first, open by default) and "Old (will be removed)". Pro: you see both, nothing to set; removing the old tab later is one change. Con: two screens side by side for a while.
-- (b) A switch in the app features files (for example `blueprint_new_screen: true`), one screen at a time. Pro: a clean screen. Con: a new flag in every app features file, removed again at BP-S21; to compare you restart the app.
-- (c) The new screen replaces the old one at once. Pro: simplest. Con: what only the old screen does today (editing an imported recipe in its tree) is not reachable until BP-S19 and BP-S20 are in.
-Recommendation: (a).
-
-Your answer:
-
-*Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
+*Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, night (last): open questions 0. Answered and recorded: 233 (D-1368). Before that:
 2026-12-16, night (latest): open questions 1 (233, the way to the new BLUEPRINT screen; the build waits for it only at its last step). Before that:
 2026-12-16, night (later): open questions 0. Answered and recorded: 231 (D-1360), 232 (D-1361). Before that:
 2026-12-16, night: open questions 2 (231, 232; not urgent). Before that:
