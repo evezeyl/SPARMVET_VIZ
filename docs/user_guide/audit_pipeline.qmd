@@ -100,7 +100,7 @@ The map and the list show the same items. Each meaning is said once, in the lege
 
 - **The grey tag after a joined table** (for example `= FastP + meta + ResFinder + ... + APEC (full)`) lists the tables it is made of, in the order the recipe joins them. A kind in brackets, such as `(full)`, marks a join the app does not follow (anti, right, full, cross, as-of, a join on conditions, or a self-join): the app does not follow this join. Left, inner and semi joins have no mark (a key that appears more than once on the right can still add rows, and the app does not count that). Hover or choose the table to read the numbered steps, with the kind and the keys of each join. If the app cannot read the join steps of a table, it shows only the set of tables and says that the order and the kinds are not shown.
 - **Square**: a table (a source file, T1, T2 or the Result data T3). **Circle**: a figure (the picture of a plot).
-- **Grey**: can be viewed, cannot be edited (a source file, a figure, a tier 2 that no plot reads).
+- **Grey**: can be viewed, cannot be edited (a source file, a figure).
 - **Teal**: an editable place. You can choose it, and the lineage can be followed from it.
 - **Red**: the lineage cannot be followed yet, because the table has a join kind the app does not follow yet. You can still write a row condition there. A drop of a column that the join may need is refused.
 - **Black**: your current selection.
@@ -117,7 +117,7 @@ Hovering or focusing an item shows what it is and what is built from it. Hoverin
 
 - A **source file** is read-only: it is shown with "Show", but no step is written at it.
 - A **figure** is a picture: it is not a place. Choose the Result data (T3) of the plot instead.
-- A **tier 2 table that no plot reads** is shown, but it is not a place where a step can be written.
+- A **tier 2 table that no plot reads** is a result like any other table: it is shown and a step can be written there.
 - The **metadata table** is not a place for an audit step (the recipe maker can tidy it in the recipe itself).
 - **Two places on one path** cannot be chosen together (a table and a table or plot built from it). The app says which two.
 

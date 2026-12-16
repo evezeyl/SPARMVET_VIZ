@@ -249,7 +249,7 @@ The model, in six sentences (D-0662, D-0675, D-0553):
 
 **The grey node "As received" is not a place** (D-0842; the name is D-1282, 2026-12-12: the file as the pipeline delivered it, read-only; built under the older name "source file", **Built differs**, task LINEAGE-NAMING-SPACING-1). It can be shown read-only; the screen says so.
 
-**A table no plot reads is a place** (D-0451, D-0627, D-0675; built). It can be chosen and shown; its card says no figure changes, and its audited file is in an export made in Audit mode.
+**A table no plot reads is a place** (D-0451, D-0627, D-0675; built), at its tier 1 and, when it has tier-2 steps, at its tier 2 (D-1365: tier 2 runs on any table, a table at the end of a chain is a result). It can be chosen and shown; its card says no figure changes, and its audited file is in an export made in Audit mode.
 
 **Recipe change** (built; task AUDIT-STEPS-SURVIVE-RECIPE-CHANGE; D-0814). A change of template sets the steps aside for their own template, with a notice; they come back when the user returns to it. A step is never applied to a table of the same name in another template.
 

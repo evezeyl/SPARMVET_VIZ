@@ -106,12 +106,22 @@ def exported_tiers(*, has_t2: bool, has_t3: bool) -> list:
     return ["T1"] + (["T2"] if has_t2 else []) + (["T3"] if has_t3 else [])
 
 
+def _unread_t2_readme(row: dict) -> str:
+    """The README words for the Tier 2 file of a table no plot reads (D-1365); empty when the table has none."""
+    t2 = row.get("t2")
+    if not t2:
+        return ""
+    if t2.get("error"):
+        return f"; Tier 2 NOT WRITTEN, see {row['folder']}/T2_data_ERROR.txt"
+    return f"; {row['folder']}/T2_data.tsv ({t2['rows']} rows x {t2['columns']} columns)"
+
+
 def tables_no_plot_reads(raw: dict) -> list[str]:
     """The tables of the recipe that no plot reads, in the order of the recipe: its source tables, then its joins (D-0457).
 
     D-0457, her words: "Must be and yes must be viewabøenin the data preview", to her remark that the export should maybe export all the
     tables included in a recipe even if no plot reads them. The export writes the Tier 1 file of each of these. Only Tier 1 can exist for them:
-    the recipe check refuses tier-2 steps on a table or join no plot reads (S07, J14), and a tier 3 is a plot.
+    a tier 2 runs on any table (D-1365), and a tier 3 is a plot.
 
     PROVISIONAL (not decided, D-0457 reading to be confirmed): "a table of the recipe" is read as every source table (data schema, metadata,
     additional dataset) and every join that no plot targets directly; a source that a join reads and no plot targets is one of them. The
@@ -1252,7 +1262,7 @@ def define_export_server(input, output, session, *,
                         "tier2_key": export_keys.tier2_key_of(_ds) if tier2_steps(cfg.raw_config, _ds) else "",
                     }
             # D-0457: the tables no plot reads are recorded the same way (their Tier 1 file is in the bundle); their Tier 2 key is empty because
-            # the recipe check refuses tier-2 steps on a table no plot reads (S07, J14)
+            # tier 2 runs on any table (D-1365)
             for _ds in _unread_tables:
                 stage_keys.setdefault(_ds, {
                     "tier1_key": export_keys.tier1_key_of(_ds),
@@ -1557,8 +1567,8 @@ def define_export_server(input, output, session, *,
                                 f"T3 data export failed:\n{e}"
                             )
 
-                # ── Tables that no plot reads (D-0457): their Tier 1 file, read as the others are read (the orchestrator, the keys of
-                # this export), and nothing else: no Tier 2 and no Tier 3 can exist for a table no plot reads (S07, J14), no audit step is
+                # ── Tables that no plot reads (D-0457): their Tier 1 file and, with tier-2 steps, their Tier 2 file (D-1365), read as the others are read (the orchestrator, the keys of
+                # this export); no Tier 3 exists for them (a tier 3 is a plot); no audit step is
                 # written at such a table here (HOME writes audit steps only at a plot's table), exploration is never exported (D-0327).
                 # PROVISIONAL (not decided, D-0457 reading to be confirmed): which tables these are is `tables_no_plot_reads`.
                 unread_rows: dict[str, dict] = {}          # table -> {"folder", "rows", "columns", "error"} for README and report
@@ -1577,15 +1587,37 @@ def define_export_server(input, output, session, *,
                         df_t1.write_csv(str(tsv_path), separator="\t")
                         with open(tsv_path, "rb") as f:
                             zf.writestr(f"{bundle_dir}/{safe_ds}/T1_data.tsv", f.read())
-                        unread_rows[ds_key] = {"folder": safe_ds, "rows": df_t1.height, "columns": len(df_t1.columns), "error": None}
+                        unread_rows[ds_key] = {"folder": safe_ds, "rows": df_t1.height, "columns": len(df_t1.columns), "error": None, "t2": None}
                         _write_audited(ds_key, safe_ds, "T1")
+                        # D-1365: tier 2 runs on any table; a table no plot reads that has tier-2 steps is a result at its tier 2, so its T2 file is written too
+                        if tier2_steps(cfg.raw_config, ds_key):
+                            try:
+                                lf_t2 = orchestrator.materialize_tier2(
+                                    data_analysis_recipe_id=data_analysis_recipe_id,
+                                    collection_id=ds_key,
+                                    tier1_path=tier1_path_for(bootloader.get_app_folder("tables"), data_analysis_recipe_id, ds_key),
+                                    keys=export_keys,
+                                    on_inputs_changed=_on_build_change,
+                                )
+                                df_t2 = lf_t2.collect()
+                                tsv_path = tmpdir_path / f"{safe_ds}_T2.tsv"
+                                df_t2.write_csv(str(tsv_path), separator="\t")
+                                with open(tsv_path, "rb") as f:
+                                    zf.writestr(f"{bundle_dir}/{safe_ds}/T2_data.tsv", f.read())
+                                exported_t2.add(ds_key)
+                                unread_rows[ds_key]["t2"] = {"rows": df_t2.height, "columns": len(df_t2.columns)}
+                                _write_audited(ds_key, safe_ds, "T2")
+                            except Exception as e:
+                                _lost(f"the T2 data of '{ds_key}' (a table no plot reads)", e)
+                                zf.writestr(f"{bundle_dir}/{safe_ds}/T2_data_ERROR.txt", f"T2 data export failed:\n{e}")
+                                unread_rows[ds_key]["t2"] = {"error": str(e)}
                     except Exception as e:
                         _lost(f"the T1 data of '{ds_key}' (a table no plot reads)", e)
                         zf.writestr(
                             f"{bundle_dir}/{safe_ds}/T1_data_ERROR.txt",
                             f"T1 data export failed:\n{e}"
                         )
-                        unread_rows[ds_key] = {"folder": safe_ds, "rows": None, "columns": None, "error": str(e)}
+                        unread_rows[ds_key] = {"folder": safe_ds, "rows": None, "columns": None, "error": str(e), "t2": None}
 
                 # ── The audit log of the session (D-0679, D-0681, D-0748): this export is an EVENT of it; the log is read back and its last hash is written in the run file (a block of its own) ──
                 _audit_records: list = []
@@ -2069,13 +2101,15 @@ def define_export_server(input, output, session, *,
             if unread_rows:
                 qmd_lines += [
                     "### Tables that no plot reads", "",
-                    "These tables are read by no plot of this recipe: their Tier 1 data is in the bundle, no figure is drawn from them.", "",
+                    "These tables are read by no plot of this recipe: their Tier 1 data (and their Tier 2 data, when they have tier-2 steps) is in the bundle, no figure is drawn from them.", "",
                 ]
                 for _t, _r in unread_rows.items():
                     if _r["error"] is None:
                         qmd_lines.append(f"- {_qp(_t)}: [Raw data (T1)]({_quote(_r['folder'])}/T1_data.tsv), "
                                          f"{_qp(str(_r['rows']))} rows × {_qp(str(_r['columns']))} columns"
-                                         + (f"; [audited data (T1)]({_quote(_r['folder'])}/T1_data_audited.tsv)" if (_t, "T1") in _audited_written else ""))
+                                         + (f"; [audited data (T1)]({_quote(_r['folder'])}/T1_data_audited.tsv)" if (_t, "T1") in _audited_written else "")
+                                         + ((f"; [Tier 2 data]({_quote(_r['folder'])}/T2_data.tsv), {_qp(str(_r['t2']['rows']))} rows × {_qp(str(_r['t2']['columns']))} columns"
+                                             if "rows" in _r["t2"] else f"; Tier 2 not written, see `{_quote(_r['folder'])}/T2_data_ERROR.txt`") if _r.get("t2") else ""))
                     else:
                         qmd_lines.append(f"- {_qp(_t)}: not written, see `{_quote(_r['folder'])}/T1_data_ERROR.txt`")
                 qmd_lines.append("")
@@ -2245,8 +2279,8 @@ def define_export_server(input, output, session, *,
             # Tables that no plot reads (D-0457), for README. PROVISIONAL wording (not decided).
             unread_block = ([
                 "Tables that no plot reads", "-" * 20,
-                "These tables are read by no plot of this recipe: their Tier 1 data is in the bundle, no figure is drawn from them.",
-                *[f"  {_t}: " + (f"{_r['folder']}/T1_data.tsv ({_r['rows']} rows x {_r['columns']} columns)" if _r["error"] is None
+                "These tables are read by no plot of this recipe: their Tier 1 data (and their Tier 2 data, when they have tier-2 steps) is in the bundle, no figure is drawn from them.",
+                *[f"  {_t}: " + (f"{_r['folder']}/T1_data.tsv ({_r['rows']} rows x {_r['columns']} columns)" + _unread_t2_readme(_r) if _r["error"] is None
                                   else f"NOT WRITTEN, see {_r['folder']}/T1_data_ERROR.txt")
                   for _t, _r in unread_rows.items()],
                 "",

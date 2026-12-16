@@ -29,7 +29,7 @@ The data engine turns a recipe and its data files into tables that a plot can re
 | The engine never changes the user's data or ids and does no data cleaning. A read problem refuses the FILE, never the recipe | D-0593, D-0595, D-0596, D-0597, D-0763 |
 | The missing-value words and the trim of values are the recipe's, not the app's; a user who does not follow the guidelines of the app has been warned | D-0594, D-0583 |
 
-Words. A **table** is one table of the recipe. A **collection** is a join, or a table that a plot reads directly: the engine builds tiers per collection (`app/modules/orchestrator.py:709-715`, `app/modules/opening_build.py:65-72`). A **place** is a table at tier 1, tier 2 or tier 3 (the places of the audit are in section 10). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
+Words. A **table** is one table of the recipe. A **collection** is a join, a table that a plot reads directly, or a source table with tier-2 steps (D-1365: tier 2 runs on any table): the engine builds tiers per collection (`app/modules/orchestrator.py:709-715`, `app/modules/opening_build.py:65-72`). A **place** is a table at tier 1, tier 2 or tier 3 (the places of the audit are in section 10). **Stored table** is a Parquet file of the engine in its folder (section 6). **Key** is the text that says what a stored table was built from (section 7).
 
 ## 2. The read of a source table
 

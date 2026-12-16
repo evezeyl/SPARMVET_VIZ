@@ -32,7 +32,7 @@ info:
 Every data schema separates ingestion from transformation:
 
 1. **`input_fields`**: the columns the app reads from the source file (Rich Dictionary). Only the columns written here are read; a column declared but missing from the file stops the load.
-2. **`tier1`** and **`tier2`**: ordered lists of atomic actions (`steps`), each written as its own key of the schema (`tier2` only when the schema is plotted directly). A tier may also name its own `data_engine`.
+2. **`tier1`** and **`tier2`**: ordered lists of atomic actions (`steps`), each written as its own key of the schema (`tier2` runs on any table, plotted or not). A tier may also name its own `data_engine`.
 
 There is no `output_fields` and no `final_contract` any more. The published columns of a table are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step.
 :::

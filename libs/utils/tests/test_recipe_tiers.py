@@ -7,7 +7,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tier
 """
 from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_before_own, audit_step_places, audit_steps_of, author_steps,
                                collection_bodies, is_audit_step, old_form_places, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
-                               tier3_steps, unapplied_join_tier2, unapplied_schema_tier2, without_audit_steps, without_data_engines, without_tier2)
+                               tier3_steps, without_audit_steps, without_data_engines, without_tier2)
 
 STEP_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}
 STEP_B = {"action": "polars_sort", "by": ["group"], "descending": [False], "maintain_order": True}
@@ -81,32 +81,6 @@ def test_step_list_reads_the_steps_of_one_tier_of_a_table_or_a_join():
 def test_plot_targets_lists_what_the_plots_read():
     assert plot_targets(_recipe(targets=("T", "J"))) == {"T", "J"}
     assert plot_targets({}) == set()
-
-
-def test_a_schema_tier2_that_no_plot_reads_is_unapplied():
-    assert unapplied_schema_tier2(_recipe(t_tier2=[STEP_A], targets=("J",))) == ["T"]
-
-
-def test_a_schema_tier2_read_by_a_plot_is_applied_even_when_it_is_also_an_ingredient():
-    assert unapplied_schema_tier2(_recipe(t_tier2=[STEP_A], targets=("T", "J"))) == []
-
-
-def test_an_empty_tier2_is_never_unapplied():
-    assert unapplied_schema_tier2(_recipe(t_tier2=[], targets=("J",))) == []
-
-
-def test_a_join_tier2_that_no_plot_reads_is_unapplied():
-    assert unapplied_join_tier2(_recipe(j_tier2=[STEP_B], targets=("T",))) == ["J"]
-
-
-def test_a_join_tier2_read_by_a_plot_is_applied():
-    assert unapplied_join_tier2(_recipe(j_tier2=[STEP_B], targets=("J",))) == []
-
-
-def test_an_empty_or_absent_join_tier2_is_never_unapplied():
-    assert unapplied_join_tier2(_recipe(j_tier2=[], targets=("T",))) == []
-    assert unapplied_join_tier2(_recipe(targets=("T",))) == []
-    assert unapplied_join_tier2({}) == []
 
 
 # -- without_tier2: what Tier 1 depends on ---------------------------------------------------
@@ -219,12 +193,6 @@ def test_a_tier_that_holds_only_audit_steps_is_a_tier_with_steps_to_run():
     raw = _recipe()
     raw["data_schemas"]["T"]["tier2"] = {"steps": [AUDIT_1]}
     assert tier2_steps(raw, "T") == [AUDIT_1] and tier2_parts(raw, "T") == ([], [AUDIT_1])
-
-
-def test_a_tier_two_that_holds_audit_steps_on_a_table_no_plot_reads_is_an_unapplied_tier_two():
-    raw = _recipe(targets=("J",))
-    raw["data_schemas"]["T"]["tier2"] = {"steps": [AUDIT_1]}
-    assert unapplied_schema_tier2(raw) == ["T"]
 
 
 def test_the_places_of_the_audit_steps_and_the_recipe_without_them():

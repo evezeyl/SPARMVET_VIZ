@@ -37,8 +37,7 @@ PROVISIONAL behaviour (the owner has not decided; each place is marked in the co
 - P5 (O4) a place of the reach where the column no longer exists is a `Gone` note, distinct from grey (the three viewpoints agree; not confirmed).
 - P6 (Q4) a table whose tier 2 is empty is one place with its tier 1, also when plots read the table directly and joins read it too (D-0346 as written).
 - P7 (O8) a column that exists twice at a place is grey (`several_columns`). A table joined with a table it already holds is no longer followed (see P12).
-- P8 (O3) an empty tier 2 or tier 2 of a table no plot reads is not a place (it is the tier 1 of the table, D-0346; the recipe checks S07 and J14 refuse a tier 2 on such a table, so only its tier 1 can
-  be a line: NOT decided whether that should change, D-0451); a tier 3 is always a line ("only this plot", D-0346).
+- P8 (O3) an empty tier 2 is not a place (it is the tier 1 of the table, D-0346); a tier 2 with steps is, also on a table no plot reads (D-1365); a tier 3 is always a line ("only this plot", D-0346).
 - P9 a line is ticked when ANY path from the chosen place to it is certain (the path with the fewest uncertain links is taken); grey only when every path is uncertain.
 - P10 the GROUP of a place (lineage, join_linked) is the smallest group that reaches it, so the split depends on where the user looked from; the union of the groups does not.
 - P11 `Gone.removed_by` is the FIRST removing step in data-flow order (graph order of the node, then the step number) among the steps that removed the column on the way to the place.
@@ -391,8 +390,8 @@ class LineageIndex:
         self.place_covers: Dict[str, List[str]] = {}
         for nid in g.nodes():
             node = g.node(nid)
-            if node.kind == "T2" and not (node.steps and node.read_by_plot):
-                place = self.place_of[f"T1:{node.name}"]       # an empty tier 2, or one no plot reads, is the table before it (D-0346)
+            if node.kind == "T2" and not node.steps:
+                place = self.place_of[f"T1:{node.name}"]       # an empty tier 2 is the table before it (D-0346)
             else:
                 place = nid
                 self.place_first[place] = nid

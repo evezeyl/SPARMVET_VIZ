@@ -6,9 +6,9 @@ plotted directly is a collection and its tier-2 list is its T2: stored as `<name
 stored. Before the fix the engine ran the tier 1 only (`prepare_ingredient`) and read tier-2 steps of joins only, so
 the steps were silently ignored (verified on `ResFinder` of `1_test_data_ST22_dummy`).
 
-The same schema used as an ingredient of a join gives the join its T1 (spec line 357: the tier 2 of a schema applies
-only when the schema is plotted directly). A tier-2 list on a schema that is only an ingredient is run nowhere, so it
-is an error at load (S07, `home_audit_steps.md` 5a point 19): HOME refuses the recipe.
+The same schema used as an ingredient of a join gives the join its T1. Since D-1365 (2026-12-16) a tier-2 list on a table
+that no plot reads is run too (the table is a result, viewed at its tier 2): the checks S07 and J14 that refused it are
+removed, and HOME accepts the recipe.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_schema_tier2.py -q
 """
@@ -206,7 +206,7 @@ def test_the_tier1_material_holds_no_schema_tier2(world):
     assert "tier2" not in material["data_schemas"]["T"]
 
 
-# -- the load gate: a tier-2 list that is run nowhere is an error ----------------------------------
+# -- the load gate: a tier-2 list on any table is accepted (D-1365) ----------------------------------
 
 def _gate_recipe(tmp_path: Path, *, plot_schema: bool) -> Path:
     schema = minimal_schema({"sample_id": "String", "group": "String"}, entity_key="sample_id",
@@ -221,9 +221,29 @@ def _gate_recipe(tmp_path: Path, *, plot_schema: bool) -> Path:
     return write_recipe(tmp_path / "gate.yaml", recipe)
 
 
-def test_home_refuses_a_tier2_on_a_schema_that_is_only_an_ingredient(tmp_path):
+def test_home_accepts_a_tier2_on_a_schema_that_is_only_an_ingredient(tmp_path):
     problems = validate_data_analysis_recipe(_gate_recipe(tmp_path, plot_schema=False), name_check=None)
-    assert any("[S07]" in str(p) for p in problems), [str(p) for p in problems]
+    assert not any("[S07]" in str(p) for p in problems), [str(p) for p in problems]
+
+
+def test_a_schema_tier2_that_no_plot_reads_is_built_and_viewable_as_its_result(tmp_path):
+    """D-1365: T is read by no plot (only by the join C); its tier 2 still runs, and the join still reads T's tier 1."""
+    world = SchemaWorld(tmp_path)
+    world.write(tier2=[KEEP_A], plot_t=False)
+    assert world.t2("T") == ["s1", "s2"]
+    assert tier2_path_for(world.anchor("T")).exists()
+    assert world.t1("C") == ["s1", "s2", "s3"] and world.t2("C") == ["s1", "s2", "s3"]
+
+
+def test_the_opening_plan_builds_the_tier2_of_a_schema_no_plot_reads(tmp_path):
+    from app.modules.opening_build import plan_places
+    world = SchemaWorld(tmp_path)
+    world.write(tier2=[KEEP_A], plot_t=False)
+    places = plan_places(world.raw())
+    assert ("tier1", "T", None) in places and ("tier2", "T", None) in places
+    assert places.index(("tier1", "T", None)) < places.index(("tier2", "T", None))
+    world.write(tier2=[], plot_t=False)
+    assert ("tier2", "T", None) not in plan_places(world.raw())
 
 
 def test_home_accepts_a_tier2_on_a_schema_that_a_plot_reads(tmp_path):
@@ -231,7 +251,7 @@ def test_home_accepts_a_tier2_on_a_schema_that_a_plot_reads(tmp_path):
     assert not any("[S07]" in str(p) for p in problems), [str(p) for p in problems]
 
 
-def test_home_refuses_a_join_tier2_that_no_plot_reads(tmp_path):
+def test_home_accepts_a_join_tier2_that_no_plot_reads_and_builds_it(tmp_path):
     schema = minimal_schema({"sample_id": "String", "group": "String"}, entity_key="sample_id", label='T')
     schema["description"] = "one row per sample"
     join = minimal_join(["T"], [])
@@ -240,4 +260,4 @@ def test_home_refuses_a_join_tier2_that_no_plot_reads(tmp_path):
     recipe = minimal_recipe("gate_join", schemas={"T": schema}, joins={"C": join},
                             plots={"p_t": minimal_plot("T", {"x": "group"})})
     problems = validate_data_analysis_recipe(write_recipe(tmp_path / "gate_join.yaml", recipe), name_check=None)
-    assert any("[J14]" in str(p) for p in problems), [str(p) for p in problems]
+    assert not any("[J14]" in str(p) for p in problems), [str(p) for p in problems]

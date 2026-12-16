@@ -277,7 +277,6 @@ def test_an_audit_step_is_written_after_all_the_own_steps_never_between_them(bas
     ("T3:nothing", "no plot 'nothing'"),
     ("T3:A", "no plot 'A'"),
     ("T1:p", "no table or join 'p'"),
-    ("T2:B", "No plot reads 'B'"),
     ("tier1:A", "not a place"),
 ])
 def test_a_place_that_does_not_exist_is_refused_with_a_plain_message_and_nothing_changes(base, place, words):
@@ -706,12 +705,13 @@ def test_the_removed_second_list_and_the_old_reason_key_are_refused_by_the_check
     assert any(p.code == "ST03" and p.path.endswith(OLD_AUDIT_REASON) and "comment" in p.fix for p in check_recipe(old_reason.recipe, "audit", catalogs=CATALOGS).errors)
 
 
-def test_a_tier_2_step_of_a_table_no_plot_reads_fails_the_checker_so_it_is_refused_before(base):
+def test_a_tier_2_step_of_a_table_no_plot_reads_is_added_and_the_checker_accepts_it(base):
+    """D-1365: tier 2 runs on any table, so an audit step may stand at the tier 2 of a table no plot reads."""
     audit = start(base)
-    audit.recipe["data_schemas"]["B"]["tier2"] = {"steps": [written(FILTER_V, ID1)]}
-    assert any(p.code == "S07" for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors)
-    with pytest.raises(AuditCopyError, match="No plot reads 'B'"):
-        add_step(start(base), "T2:B", FILTER_V, WHY)
+    add_step(audit, "T2:B", FILTER_V, WHY)
+    assert audit_of(audit.recipe, "B", "tier2")
+    codes = [p.code for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors]
+    assert "S07" not in codes
 
 
 def test_a_copy_with_an_audit_step_before_an_own_step_is_not_sound_and_one_after_is(base):
