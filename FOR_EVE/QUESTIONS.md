@@ -20,14 +20,25 @@ Owner: the coordinator.
 
 ## Open questions
 
-(none)
+### 231. The release with the Claude helper library packed as a zip: three small points (OPEN, not urgent)
 
-Already fixed or being fixed, no answer needed: a plot id of 237 to 255 characters passes today's check but the exported bundle cannot be extracted (Linux unzip fails); the length check will count the names of the exported files too (build started; this is what the length rule is for). A separate finding: the Windows release of dev cannot be built unchanged, because a library added for the Claude helper has paths longer than the release's 135-character limit; being looked into, a question follows.
+Built as you decided (D-1350): the library ships as `anthropic.zip` and is loaded from it; real Linux and source builds hold it; 30 new tests. Not yet run on Windows or in the container: those runs wait until you have finished testing the app. Report: `tmpAI/reports/release_anthropic_zip_2026-12-16.md`.
+
+1. A test rule (rule 6 of `app/tests/test_import_boundary.py`) now allows `release/isolation_report.py` to import the library, inside one function, only to check that it loads in the built release. Options: (a) accept; (b) refuse and check the load another way. Recommendation: (a).
+2. The uv way now starts with two uv commands (`uv sync --no-install-package anthropic`, then `uv run --no-sync`), so that uv does not unpack the library on your computer. Nothing for you to do; say if you object.
+3. The first use of the helper is about 3 seconds slower when the library is read from the zip. Options: (a) accept; (b) also ship the compiled files, which makes the release a bit bigger. Recommendation: (a), the helper is off in the release.
+
+Older finding, separate: in the uv way 18 paths of the `statsmodels` test data are about 144 characters, over the 135 limit of the Windows zip; it is not fixed by this work and would matter only on Windows with a deep folder. A task will hold it unless you say otherwise.
+
+Your answer:
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, evening: open questions 1 (231, asked 2026-12-16, the release with the packed library; not urgent). Before that:
+2026-12-16, latest: open questions 0. Answered and recorded: 230 (D-1356 to D-1359). Before that:
+2026-12-16, later: open questions 1 (230, asked 2026-12-16, the route for dummy data). Before that:
 2026-12-16: open questions 0. Answered and recorded on 2026-12-16: 196 (D-1345 to D-1349) and 229 (D-1350, D-1351). Before that:
 2026-12-15, latest, with 229: open questions 2 (196, waits for Eve; 229, asked 2026-12-15, the Windows release long paths). Before that:
 2026-12-15, latest: open questions 1 (196, asked 2026-12-12; the names study is done and the question now holds five numbered points with recommendations; it waits for Eve). Earlier on 2026-12-15: open questions 1 (196, rewritten with the first test results). Answered and recorded on 2026-12-15: 225 to 228 (ledger D-1338 to D-1342). Earlier state:
