@@ -27,7 +27,7 @@ Consumed by: `app/handlers/test_lab_handlers.py` (the Synthetic Data panel), the
 If deleted: TEST_LAB cannot make dummy data whose files share ids.
 """
 # @deps
-# provides: function:plan, function:make_dummy, function:output_files, function:read_table, function:format_plan, function:main, class:TableIn, class:Plan, class:Result, class:DummyRefused
+# provides: function:plan, function:make_dummy, function:output_files, function:read_table, function:zip_bytes, function:format_plan, function:main, class:TableIn, class:Plan, class:Result, class:DummyRefused
 # consumes: test_lab.reading (the one reader of TEST_LAB), pyyaml, standard library
 # consumed_by: app/handlers/test_lab_handlers.py, libs/test_lab/tests/test_dummy.py
 # doc: .claude/design/spaces/TEST_LAB.md#8, D-1352, D-1353, D-1354, D-1355
@@ -43,6 +43,7 @@ import random
 import re
 import secrets
 import sys
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Sequence
@@ -449,6 +450,18 @@ def output_files(result: Result, tables: Sequence[TableIn], *, keep_id_map: bool
     if keep_id_map:
         out[ID_MAP_NAME] = mb
     return out
+
+
+def zip_bytes(files: dict) -> bytes:
+    """All the files of a run in one zip (for the screen's download). Fixed file dates, so the same files give the same zip."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, data)
+    return buf.getvalue()
 
 
 _SEPARATORS = {"tab": "\t", "comma": ",", "semicolon": ";"}

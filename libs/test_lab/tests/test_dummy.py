@@ -392,6 +392,17 @@ def test_leading_zeros_are_kept_as_text(tmp_path):
     assert set(col(make_dummy([t], 0), 0, "code")) == {"007", "010"}
 
 
+def test_zip_holds_every_file_and_is_reproducible(three):
+    import io
+    import zipfile
+    files = output_files(make_dummy(three, 3), three, keep_id_map=True)
+    z1, z2 = dummy.zip_bytes(files), dummy.zip_bytes(dict(files))
+    assert z1 == z2
+    with zipfile.ZipFile(io.BytesIO(z1)) as z:
+        assert z.namelist() == list(files)
+        assert z.read("data1_dummy.tsv") == files["data1_dummy.tsv"]
+
+
 # ---- the command ---------------------------------------------------------------
 
 def write_inputs(d: Path):

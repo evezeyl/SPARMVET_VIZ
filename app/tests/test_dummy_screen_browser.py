@@ -1,0 +1,65 @@
+"""TEST_LAB, Synthetic Data panel, dummy data with shared ids, in a real browser (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355).
+
+Two files are uploaded (a data table and a metadata table whose id columns have different names), the id column of each is chosen, the plan names the columns that
+hold REAL values, and the zip that is downloaded holds dummy files that share their fake ids, keep the headers, and a record file with no real value.
+
+Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_dummy_screen_browser.py -q
+"""
+import io
+import os
+import zipfile
+
+import pytest
+from playwright.sync_api import Page, expect
+from shiny.run import ShinyAppProc
+
+from app.tests.conftest import shiny_app  # noqa: F401 — re-exports fixture
+
+_LAUNCH_APP_FEATURES = os.environ.get("SPARMVET_APP_FEATURES", "developer")
+
+
+def _wait_shiny(page: Page, timeout: int = 30_000) -> None:
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
+
+
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
+def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    data = tmp_path / "data1.tsv"
+    data.write_text("sample\tspecies\tcountry\tregion\ns1\tEcoli\tNO\tN\ns1\tEcoli\tSE\tS\ns2\tSaureus\tNO\tN\ns3\tEcoli\tDK\tS\n", encoding="utf-8")
+    meta = tmp_path / "meta.tsv"
+    meta.write_text("Isolate ID\tfarm\ns1\tA\ns2\tB\ns3\tA\ns4\tC\n", encoding="utf-8")
+    page.goto(shiny_app.url)
+    page.wait_for_selector("#sidebar_nav", timeout=60_000)
+    page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
+    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
+    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("data1.tsv", timeout=30_000)
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("meta.tsv")
+    page.select_option("#tl_dummy_id_0", label="sample")
+    page.select_option("#tl_dummy_id_1", label="Isolate ID")
+    page.fill("#tl_dummy_seed", "7")
+    _wait_shiny(page)
+    plan = page.locator("#tl_dummy_plan_ui")
+    expect(plan).to_contain_text("REAL values", timeout=30_000)                          # the list of the real-value columns is shown before generating
+    expect(plan).to_contain_text("This tool does not anonymise")
+    assert page.locator("#tl_dummy_download").count() == 1
+    page.click("#tl_dummy_generate")
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 7", timeout=30_000)
+    with page.expect_download() as dl:
+        page.click("#tl_dummy_download")
+    zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))
+    names = zf.namelist()
+    assert names == ["data1_dummy.tsv", "meta_dummy.tsv", "dummy_data.yaml"]              # no id map unless asked
+    d1 = [r.split("\t") for r in zf.read("data1_dummy.tsv").decode().splitlines()]
+    m1 = [r.split("\t") for r in zf.read("meta_dummy.tsv").decode().splitlines()]
+    assert d1[0] == ["sample", "species", "country", "region"] and m1[0] == ["Isolate ID", "farm"]
+    fake_data = {r[0] for r in d1[1:]}
+    fake_meta = {r[0] for r in m1[1:]}
+    assert len(d1) == 5 and len(m1) == 5
+    assert len(fake_data) == 3 and len(fake_data & fake_meta) == 3 and len(fake_meta) == 4   # s1 s2 s3 share their fake ids; s4 is only in the metadata
+    # the same real id has the same fake id in both files: data lines are s1 s1 s2 s3, metadata lines s1 s2 s3 s4
+    assert d1[1][0] == d1[2][0] == m1[1][0] and d1[3][0] == m1[2][0] and d1[4][0] == m1[3][0]
+    assert not (fake_data | fake_meta) & {"s1", "s2", "s3", "s4"}
+    record = zf.read("dummy_data.yaml").decode()
+    assert record.startswith("# NOT a data analysis recipe.") and "seed: 7" in record and "Ecoli" not in record
