@@ -98,7 +98,7 @@
 - **Role:** `info`
 - **provides:** `class:CheckService`, `class:BuildReport`, `class:HomeVerdict`, `class:Finding`, `function:render_line`
 - **consumes:** `app/shared/gate.py (validate_data_analysis_recipe`, `checker_advices`, `check_data`, `graph_of`, `checker_advices)`, `app/shared/catalogues.py (checker_catalogs)`, `app/blueprint/draft_reader.py`, `app/blueprint/problem_form.py`, `libs/utils/src/utils/recipe_loader.py (load_recipe`, `check_recipe_file)`, `libs/utils/src/utils/recipe_check.py (check_recipe)`
-- **consumed_by:** `app/handlers/blueprint_handlers.py (Validate)`, `app/tests/test_blueprint_check_service.py`, `app/blueprint/helper_request.py`
+- **consumed_by:** `app/handlers/blueprint_handlers.py (Validate)`, `app/tests/test_blueprint_check_service.py`, `app/blueprint/helper_request.py`, `app/blueprint/helper_tab.py`
 - **doc:** `.claude/design/studies/blueprint_2026-12/round2/design.md (section 5)`, `.claude/knowledge/decision_ledger.md (D-1136`, `D-1137`, `D-1222`, `D-0773)`
 
 ## `app/blueprint/draft_reader.py`
@@ -119,29 +119,36 @@
 - **Role:** `info`
 - **provides:** `class:DeploymentHelper`, `class:HelperPreferences`, `class:HelperStatus`, `class:ApiKeyHolder`, `class:KeyStoreError`, `class:KeyringNotOffered`, `class:HelperOff`, `function:deployment_helper`, `function:key_holder`, `function:status`, `function:load_preferences`, `function:save_preferences`, `function:make_adapter`, `constant:BACKEND_CLI`, `constant:BACKEND_API`
 - **consumes:** `app/shared/helper_deployment.py (the three keys)`, `app/blueprint/helper_adapters.py (CliAdapter`, `ApiAdapter; imported only inside make_adapter)`, `keyring (imported only inside ApiKeyHolder when it is offered)`, `anthropic (only through helper_adapters`, `when the API is used)`
-- **consumed_by:** `app/tests/test_blueprint_helper_access.py`, `app/tests/test_helper_deployment_keys.py`
+- **consumed_by:** `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_helper_access.py`, `app/tests/test_helper_deployment_keys.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152`, `D-1157)`
 
 ## `app/blueprint/helper_adapters.py`
 - **Role:** `info`
 - **provides:** `class:CliAdapter`, `class:ApiAdapter`, `class:Availability`, `class:AskFailed`, `constant:CLI_FLAGS`, `function:read_answer`
 - **consumes:** `app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA`, `parse_proposal`, `Proposal`, `ProposalRefused)`, `app/blueprint/helper_request.py (HelperRequest)`
-- **consumed_by:** `app/blueprint/helper_access.py (make_adapter`, `imported inside it only)`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`, `app/tests/test_blueprint_helper_access.py`
+- **consumed_by:** `app/blueprint/helper_access.py (make_adapter`, `imported inside it only)`, `app/blueprint/helper_tab.py (AskFailed)`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`, `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1146)`
 
 ## `app/blueprint/helper_proposal.py`
 - **Role:** `info`
 - **provides:** `constant:PROPOSAL_SCHEMA`, `class:Proposal`, `class:ProposedEdit`, `class:DataRequest`, `class:ProposalRefused`, `class:Reviewed`, `class:NotApplicable`, `function:parse_proposal`, `function:review`, `function:apply_reviewed`
 - **consumes:** `libs/utils/src/utils/recipe_edit.py (SetValue`, `AddKey`, `RemoveKey`, `InsertItem`, `RemoveItem`, `MoveItem`, `Compound`, `Change`, `EditRefused`, `SharedFragment)`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession.change`, `DraftSession.commit)`
-- **consumed_by:** `app/blueprint/helper_request.py`, `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`
+- **consumed_by:** `app/blueprint/helper_request.py`, `app/blueprint/helper_adapters.py`, `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_helper.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1139)`
 
 ## `app/blueprint/helper_request.py`
 - **Role:** `info`
 - **provides:** `class:HelperRequest`, `class:Turn`, `class:DataOffer`, `class:DataConsent`, `class:DataNotSent`, `class:HelperUnavailable`, `function:build_request`, `function:offer_data`, `function:app_instructions_text`, `function:recipe_files_text`, `constant:APP_INSTRUCTIONS_FILE`
 - **consumes:** `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble)`, `app/shared/catalogues.py (checker_catalogs)`, `app/shared/build.py (read_plain`, `schemas_of)`, `app/blueprint/check_service.py (CheckService.build_check)`, `app/blueprint/draft_reader.py (DraftTableReader)`, `app/blueprint/helper_proposal.py (DataRequest)`, `libs/utils/src/utils/recipe_edit.py (include_places`, `EditRefused)`
-- **consumed_by:** `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
+- **consumed_by:** `app/blueprint/helper_adapters.py`, `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.1`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1153)`
+
+## `app/blueprint/helper_tab.py`
+- **Role:** `info`
+- **provides:** `class:HelperPanel`, `function:files_summary`, `function:before_sending_sentence`, `function:diff_of`, `function:check_after`, `function:proposal_sentence`
+- **consumes:** `app/blueprint/helper_access.py`, `helper_request.py`, `helper_proposal.py`, `helper_adapters.py (AskFailed)`, `app/blueprint/check_service.py (CheckService)`, `app/blueprint/settings.py (ScreenHooks)`, `libs/utils/src/utils/recipe_edit.py (Change`, `EditRefused)`
+- **consumed_by:** `app/src/ui.py`, `app/src/server.py`, `app/tests/test_blueprint_helper_tab.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_browser.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7.2`, `7.3`, `8.1`, `8.2)`, `config/ui/theme.css (section 39)`
 
 ## `app/blueprint/map_panel.py`
 - **Role:** `info`
@@ -181,8 +188,8 @@
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server`
-- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
-- **consumed_by:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (section 37)`
 
 ## `app/blueprint/screen_model.py`
@@ -194,9 +201,9 @@
 
 ## `app/blueprint/settings.py`
 - **Role:** `info`
-- **provides:** `class:BlueprintSettings`
+- **provides:** `class:BlueprintSettings`, `class:ScreenHooks`
 - **consumes:** `app/shared/gate.py (NameCheck)`, `app/shared/engines.py (PlotEngines)`
-- **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/tests/test_blueprint_screen_model.py`
+- **consumed_by:** `app/blueprint/screen_model.py`, `app/blueprint/screen.py`, `app/blueprint/helper_tab.py`, `app/tests/test_blueprint_screen_model.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 1.6`, `6.1`, `13)`
 
 ## `app/handlers/__init__.py`
@@ -975,14 +982,14 @@
 ## `app/src/server.py`
 - **Role:** `ref`
 - **provides:** `server (Shiny server function)`, `reactive.Value:_selected_lineage_rel (shared between wrangle_studio and blueprint_handlers — BP-LINEAGE-NAV-1)`
-- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.catalogues (action_schemas`, `component_schemas: the old BLUEPRINT's form catalogue)`, `app.shared.notices (make_notifier)`, `app.modules.wrangle_studio (gated: blueprint_enabled or t3_sandbox_enabled)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.blueprint_handlers`, `app.handlers.gallery_handlers`, `app.handlers.ingestion_handlers`
+- **consumes:** `shiny`, `polars`, `pathlib`, `app.src.bootloader`, `app.modules.orchestrator`, `app.modules.orchestrator_helpers`, `app.modules.session_manager`, `utils.config_loader`, `app.shared.engines (PlotEngines: the plot engine chosen per plot)`, `app.shared.catalogues (action_schemas`, `component_schemas: the old BLUEPRINT's form catalogue)`, `app.shared.notices (make_notifier)`, `app.modules.wrangle_studio (gated: blueprint_enabled or t3_sandbox_enabled)`, `app.modules.test_lab_studio (gated: test_lab_enabled)`, `app.modules.gallery_viewer`, `app.modules.app_features_validator`, `app.modules.sidebar_validator`, `app.modules.deployment_error`, `app.handlers.home_theater`, `app.handlers.audit_stack`, `app.handlers.blueprint_handlers`, `app.handlers.gallery_handlers`, `app.handlers.ingestion_handlers`, `app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen`, `BP-S20)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-045`, `ADR-003`, `ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)`
 
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1`, `included via ui.tags.script)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1`, `included via ui.tags.script)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
@@ -1001,6 +1008,11 @@
 - **consumes:** `app/blueprint/check_service.py`, `app/blueprint/export_service.py`, `app/blueprint/preview_service.py`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
 - **consumed_by:** `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`
+
+## `app/tests/blueprint_helper_app.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen.py`, `app/blueprint/helper_tab.py`, `app/blueprint/helper_access.py`, `app/blueprint/helper_proposal.py`
+- **consumed_by:** `app/tests/test_blueprint_helper_browser.py`
 
 ## `app/tests/blueprint_map_app.py`
 - **Role:** `info`
