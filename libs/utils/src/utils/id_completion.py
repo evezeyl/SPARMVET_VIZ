@@ -216,7 +216,7 @@ def block_problems(table: str, kind: str, schema: dict, spec: dict, path: str) -
 
 
 def completion_problems(raw: dict, spec: dict) -> List[Tuple[str, str, str, str]]:
-    """(code, path, message, fix) for the whole recipe: the blocks of the tables that declare an entity id (E04, E05, E06; E06 also when two tables share a marker), a block on a table that cannot take
+    """(code, path, message, fix) for the whole recipe: the blocks of the tables that declare an entity id (E04, E05 refuse; E06, an advice, also when two tables share a marker), a block on a table that cannot take
     part (E07). Nothing is read from disk."""
     problems: List[Tuple[str, str, str, str]] = []
     taking_part = {table for table, _, _ in candidate_tables(raw)}
@@ -254,7 +254,7 @@ def participants(raw: dict, spec: Optional[dict] = None) -> List[Participant]:
     """The tables that take part in the completion of this recipe, the metadata first, then the data tables in the order written.
 
     Raises `DataAnalysisRecipeError` (plain words, with the table and what to write) when a table declares an entity id and its `completion` block is missing or
-    wrong: the recipe check refuses such a recipe (E04 to E06), and the engine does not run it either (never a default that hides the missing words)."""
+    wrong: the recipe check refuses such a recipe (E04, E05), and the engine does not run it either (never a default that hides the missing words)."""
     if spec is None:
         from utils.recipe_check import spec as load_spec
         spec = load_spec()

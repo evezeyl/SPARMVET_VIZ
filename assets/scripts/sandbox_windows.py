@@ -830,11 +830,11 @@ Select-String -Path $f -Pattern 'a_recipe_id' | Out-String""", 60)
         self.box.run("long_recipe_clean", rf"Remove-Item '{folder}\recipes\{stem}*' -Force -ErrorAction SilentlyContinue; Move-Item '{folder}\sparmvet_settings.yaml.r4bak' '{folder}\sparmvet_settings.yaml' -Force; 'ok'", 60)
 
     def scenario_namebudget5(self) -> None:
-        """R5 (D-1126): a recipe whose longest stored path is 114 characters is offered, one at 115 is refused (the audit recipe `<id>_audit` must fit as well) with the sentence that points to the user guide;
+        """R5 (D-1126): a recipe whose longest stored path is 120 characters is offered, one at 121 is refused (no room is counted for an `<id>_audit` name, D-1348) with the sentence that points to the user guide;
         a very long id wraps inside the side panel."""
         folder = self.app(APP_FOLDER)
         self.stop_app()
-        ok_stem, over_stem = "p" * 25, "q" * 26
+        ok_stem, over_stem = "p" * 31, "q" * 32
         long_stem = "a_recipe_id_that_goes_on_" + "and_on_" * 12 + "forever"
         for stem in (ok_stem, over_stem, long_stem):
             self.box.run("mk_" + stem[:6], rf"""$d = '{folder}\recipes'
@@ -880,9 +880,9 @@ Select-String -Path $f -Pattern '{ok_stem}|{over_stem}' | Out-String""", 60)
         lines = [l for l in text.splitlines() if "too long" in l.lower() or "shorten" in l.lower() or "more than the" in l.lower() or over_stem[:10] in l]
         self.info("namebudget5: the sentences on the page", " // ".join(lines)[:2500])
         body = " ".join(text.split())
-        self.add("namebudget5: the recipe with a 114-character longest path is offered", any(ok_stem in o for o in options), f"{len(options)} options")
-        self.add("namebudget5: the recipe with a 115-character longest path is refused and not in the list", not any(over_stem in o for o in options) and over_stem + "_audit" in body, f"{len(options)} options")
-        self.add("namebudget5: the refusal says it is counted with its audit recipe and points to the user guide (not to a developer file)", "audit recipe" in body and "Keep recipe, table and plot ids short" in body and "current_limits.md" not in body, body[body.find("A name of this recipe"):][:500])
+        self.add("namebudget5: the recipe with a 120-character longest path is offered", any(ok_stem in o for o in options), f"{len(options)} options")
+        self.add("namebudget5: the recipe with a 121-character longest path is refused and not in the list", not any(over_stem in o for o in options) and over_stem in body, f"{len(options)} options")
+        self.add("namebudget5: the refusal says the name is too long for Windows, does not mention an audit recipe, and points to the user guide (not to a developer file)", "too long for Windows" in body and "audit recipe" not in body and "Keep recipe, table and plot ids short" in body and "current_limits.md" not in body, body[body.find("A name of this recipe"):][:500])
         self.add("namebudget5: the very long id is refused", not any(long_stem in o for o in options))
         g = json.loads(json.dumps(geometry))
         sb = g.get("sidebar") or {}
