@@ -570,7 +570,7 @@ def test_the_id_map_file_and_the_record_hold_no_new_id_as_a_real_one():
     t = _unique(6, lines=9)
     r = make_dummy([t], 4)
     files = output_files(r, [t], keep_id_map=True)
-    assert len(files["dummy_id_map.tsv"].decode().splitlines()) == 1 + 6
+    assert len(files["dummy_id_map.tsv"].decode().splitlines()) == 1 + 6 + 3          # real ids, and the 3 new ids with an empty real id
     rec = files["dummy_data.yaml"].decode()
     assert "new_ids:" in rec and "count: 3" in rec and "new_id_lines: 3" in rec
 
@@ -611,3 +611,28 @@ def test_the_command_dry_run_says_which_files_get_new_ids_and_which_are_extended
     out = capsys.readouterr().out
     assert rc == 0 and "NEW IDS: data.tsv:" in out and "NEW IDS: meta.tsv: has one line per id, so it is extended by 3" in out
     assert not (tmp_path / "out").exists()
+
+
+def test_two_chained_runs_with_more_lines_never_use_a_fake_id_twice():
+    a_t = _unique(5, "a.tsv", lines=9)
+    first = make_dummy([a_t], 1)
+    files = output_files(first, [a_t], keep_id_map=True)
+    known, _ = read_id_map(files[dummy.ID_MAP_NAME])
+    assert known.reserved == frozenset(first.new_ids) and set(known) == set(first.id_map)
+    b_t = table("b.tsv", ["id", "v"], [(f"t{i}", "x") for i in range(4)], id_column="id", lines=8)     # other real ids, more lines
+    second = make_dummy([b_t], 2, id_map=known)
+    one, two = set(col(first, 0, "id")), set(col(second, 0, "id"))
+    assert not one & two and len(two) == 8
+
+
+def test_an_id_map_without_new_id_rows_still_works_and_a_row_with_no_fake_id_is_refused():
+    known, _ = read_id_map(b"real_id\tfake_id\nx\tID0001\n")
+    assert dict(known) == {"x": "ID0001"} and not known.reserved
+    with pytest.raises(DummyRefused):
+        read_id_map(b"real_id\tfake_id\n\t\n")
+    with pytest.raises(DummyRefused):
+        read_id_map(b"real_id\tfake_id\nx\tID0001\n\tID0001\n")
+
+
+def test_the_plan_says_a_later_run_cannot_know_the_new_ids_without_the_map():
+    assert any("cannot know them" in n for n in plan([_unique(3, lines=5)]).notes)

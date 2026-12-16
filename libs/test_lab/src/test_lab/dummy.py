@@ -68,6 +68,11 @@ _DECIMAL = re.compile(r"-?[0-9]+\.[0-9]+")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
+class IdMap(dict):
+    """The id map read from a file: real id -> fake id, plus `reserved`: fake ids with no real id (the new ids of an earlier run), which a later run must not use again."""
+    reserved: frozenset = frozenset()
+
+
 class DummyRefused(Exception):
     """A request the tool cannot carry out; the message is in plain words and names the file and the column."""
 
@@ -297,6 +302,9 @@ def plan(tables: Sequence[TableIn]) -> Plan:
                         warnings.append(f"{t.name}: the column '{h}' has {len(distinct)} distinct values but only {n} lines are made: "
                                         f"only {n} of them can appear.")
             done.add(h)
+    if any(L.new_ids for L in lay.values()):
+        notes.append("The new ids have no real id. They are written in the id map (empty real-id cell) only when you keep the id map (--keep-id-map); without it a later run "
+                     "cannot know them and may number the same fake ids again.")
     return Plan(tuple(cols), tuple(warnings), tuple(notes))
 
 
@@ -385,6 +393,7 @@ def _is_date(v: str) -> bool:
 def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, known: Optional[dict] = None, n_extra: int = 0) -> tuple[dict, list]:
     """One map over the distinct real ids of ALL the files: one real id, one fake id. Ids of `known` (an earlier run) keep their fake id; the others get new ones.
     Returns the map (real ids only) and `n_extra` NEW fake ids that have no real id (more lines than the input); they continue the numbering and collide with nothing."""
+    reserved = set(getattr(known, "reserved", ()))
     known = dict(known or {})
     if len(set(known.values())) != len(known):
         raise DummyRefused("The id map of the earlier run gives the same fake id to two real ids. It cannot be reused.")
@@ -396,8 +405,8 @@ def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, kno
         ordered.extend(r[i] for r in t.rows if r[i] != "")
     new = [r for r in dict.fromkeys(ordered) if r not in known]
     rng.shuffle(new)                                   # the numbering does not reveal the order of the real file
-    used = set(known.values())
-    width = max(MIN_DIGITS, len(str(len(known) + len(new) + n_extra)))
+    used = set(known.values()) | reserved               # a fake id of the earlier run, real-mapped or not, is never numbered again
+    width = max(MIN_DIGITS, len(str(len(known) + len(reserved) + len(new) + n_extra)))
     counter = 1
 
     def next_fake() -> str:
@@ -485,27 +494,36 @@ def table_bytes(headers: Sequence[str], rows: Sequence[Sequence[str]], separator
     return buf.getvalue().encode("utf-8")
 
 
-def id_map_bytes(id_map: dict) -> bytes:
-    """The id map as a tab-separated file (it holds REAL ids)."""
-    return table_bytes(ID_MAP_HEADER, sorted(id_map.items(), key=lambda kv: kv[1]), "\t")
+def id_map_bytes(id_map: dict, new_ids: Sequence[str] = ()) -> bytes:
+    """The id map as a tab-separated file (it holds REAL ids). The new fake ids of the run are rows with an EMPTY real id (no real value is added): a later run
+    (`--ids-from`) reads them and never numbers them again. A map without such rows (the earlier format) is still read."""
+    rows = list(id_map.items()) + [("", f) for f in new_ids]
+    return table_bytes(ID_MAP_HEADER, sorted(rows, key=lambda kv: kv[1]), "\t")
 
 
-def read_id_map(source) -> tuple[dict, str]:
-    """Read an id map written by `id_map_bytes` (a path or bytes); returns the map and the SHA-256 of the file."""
+def read_id_map(source) -> tuple[IdMap, str]:
+    """Read an id map written by `id_map_bytes` (a path or bytes); returns the map (with `.reserved`, the fake ids that have no real id) and the SHA-256 of the file."""
     raw = source if isinstance(source, bytes) else Path(source).read_bytes()
     text = raw.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(text, newline=""), delimiter="\t"))
     if not rows or tuple(rows[0]) != ID_MAP_HEADER:
         raise DummyRefused(f"The id map must be a tab-separated file with the header '{ID_MAP_HEADER[0]}<TAB>{ID_MAP_HEADER[1]}'.")
-    out: dict = {}
+    out = IdMap()
+    reserved: set = set()
     for r in rows[1:]:
         if not r:
+            continue
+        if len(r) == 2 and r[0] == "" and r[1] != "":
+            reserved.add(r[1])                      # a new fake id of an earlier run: it has no real id
             continue
         if len(r) != 2 or r[0] == "" or r[1] == "":
             raise DummyRefused("The id map has a line that is not 'real id, fake id'.")
         if r[0] in out:
             raise DummyRefused(f"The id map names the real id '{r[0]}' twice.")
         out[r[0]] = r[1]
+    if reserved & set(out.values()):
+        raise DummyRefused("The id map names a fake id both for a real id and as a new id. It cannot be reused.")
+    out.reserved = frozenset(reserved)
     return out, hashlib.sha256(raw).hexdigest()
 
 
@@ -548,7 +566,7 @@ def output_files(result: Result, tables: Sequence[TableIn], *, keep_id_map: bool
         out[o.name] = table_bytes(o.headers, o.rows, o.separator)
     map_sha = None
     if keep_id_map:
-        mb = id_map_bytes(result.id_map)
+        mb = id_map_bytes(result.id_map, result.new_ids)
         map_sha = hashlib.sha256(mb).hexdigest()
     out[RECORD_NAME] = record_bytes(result, tables, out, id_map_sha256=map_sha, ids_from=ids_from)
     if keep_id_map:
@@ -628,7 +646,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--ids-from", default=None, metavar="ID_MAP",
                     help="a 'dummy_id_map.tsv' of an earlier run (--keep-id-map): the ids it knows get the same fake id; new ids get new ones")
     ap.add_argument("--keep-id-map", action="store_true",
-                    help=f"also write {ID_MAP_NAME} (real id, fake id). It holds REAL ids: keep it with your real data and do not share it with the dummy files")
+                    help=f"also write {ID_MAP_NAME} (real id, fake id; the new fake ids of more lines are rows with an empty real id, so a later run (--ids-from) never numbers them "
+                         f"again; without it a later run cannot know them). It holds REAL ids: keep it with your real data and do not share it with the dummy files")
     ap.add_argument("--encoding", default="utf-8", help="the encoding of the input files, strict (default %(default)s)")
     ap.add_argument("--separator", choices=sorted(_SEPARATORS), default=None, help="the separator of the input files (default: comma for .csv, tab otherwise)")
     ap.add_argument("--dry-run", action="store_true", help="print the list of columns and the warnings, write nothing")
