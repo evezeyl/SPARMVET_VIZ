@@ -33,7 +33,7 @@ is held; building recipes is unaffected.
 # @deps
 # provides: class:DeploymentHelper, class:HelperPreferences, class:HelperStatus, class:ApiKeyHolder, class:KeyStoreError, class:KeyringNotOffered, class:HelperOff, function:deployment_helper, function:key_holder, function:status, function:load_preferences, function:save_preferences, function:make_adapter, constant:BACKEND_CLI, constant:BACKEND_API
 # consumes: app/shared/helper_deployment.py (the three keys), app/blueprint/helper_adapters.py (CliAdapter, ApiAdapter; imported only inside make_adapter), keyring (imported only inside ApiKeyHolder when it is offered), anthropic (only through helper_adapters, when the API is used)
-# consumed_by: app/tests/test_blueprint_helper_access.py, app/tests/test_helper_deployment_keys.py
+# consumed_by: app/blueprint/helper_tab.py, app/tests/test_blueprint_helper_access.py, app/tests/test_helper_deployment_keys.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 7.3), .claude/knowledge/decision_ledger.md (D-1143, D-1146, D-1152, D-1157)
 # @end_deps
 """

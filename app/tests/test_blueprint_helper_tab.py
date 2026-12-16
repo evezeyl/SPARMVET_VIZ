@@ -1,0 +1,124 @@
+"""Headless tests of the parts of the Claude helper tab that need no browser (slice BP-S20): the words, the diff of a proposal, the check of the draft as if the proposal were
+written (the draft untouched), which deployments get a tab and which get none, and that the screen draws the tab only when it is given one. The flows in a browser are in
+`test_blueprint_helper_browser.py`. No real Claude call is made.
+
+Mutation index (each seen failing): M1 `check_after` writes the change into the draft instead of a copy -> `test_the_check_after_reads_a_copy_and_leaves_the_draft_alone`; M2 `diff_of` drops the
+removed lines -> `test_the_diff_shows_what_goes_and_what_comes`; M3 `from_bootloader` gives a panel when the flag is off and no reason is said -> `test_which_deployments_get_a_tab`.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_helper_tab.py -q
+"""
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from app.blueprint.check_service import CheckService
+from app.blueprint.helper_access import BACKEND_API, BACKEND_CLI
+from app.blueprint.helper_proposal import NotApplicable, Reviewed, parse_proposal, review
+from app.blueprint.helper_request import recipe_files_text
+from app.blueprint.helper_tab import HelperPanel, before_sending_sentence, check_after, diff_of, files_summary, proposal_sentence
+from app.blueprint.screen import blueprint_ui
+from app.tests.test_blueprint_preview_service import CLEAN, M_DATA, quiet, write_source
+from app.tests.test_blueprint_helper import T_DATA
+from blueprint_arch.draft_session import DraftStore
+from utils.recipe_edit import Change, FileChange
+
+LABEL = {"op": "set_value", "path": ["analysis_groups", "g", "plots", "P", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name"}
+BOGUS = {"op": "add_key", "path": [], "key": "not_a_recipe_key", "value_json": "1", "why": "a note"}
+
+
+@pytest.fixture
+def session(tmp_path):
+    source = write_source(tmp_path / "source", CLEAN, t_data=T_DATA, m_data=M_DATA)
+    return quiet(DraftStore(tmp_path / "app" / "blueprint").import_recipe, source).session
+
+
+def _files(session) -> dict:
+    return {p.relative_to(session.folder).as_posix(): p.read_bytes() for p in sorted(session.folder.rglob("*")) if p.is_file()}
+
+
+def _reviewed(session, *edits) -> Reviewed:
+    result = review(session, parse_proposal({"explanation": "x", "edits": list(edits)}))
+    assert isinstance(result, Reviewed), getattr(result, "reason", result)
+    return result
+
+
+def test_the_words_count_what_the_request_sends(session):
+    files, lines = files_summary(session)
+    text = recipe_files_text(session)
+    assert files == text.count("\n### ") + text.startswith("### ") and files >= 1 and lines > 5
+    api = before_sending_sentence(session, BACKEND_API, 1)
+    assert f"{files} file" in api and f"{lines} lines" in api and "the 1 problem of the check" in api and "through the API" in api and "No data rows" in api
+    assert "the 2 problems" in before_sending_sentence(session, BACKEND_CLI, 2) and "Claude login" in before_sending_sentence(session, BACKEND_CLI, 2)
+    assert proposal_sentence(1, "1 error, 3 warnings", "2 errors, 3 warnings") == (
+        "Claude proposes 1 change (shown below). After them: 1 error, 3 warnings (now: 2 errors, 3 warnings). Nothing changes until you click Apply.")
+    assert "2 changes" in proposal_sentence(2, "a", "b")
+
+
+def test_the_diff_shows_what_goes_and_what_comes(session, tmp_path):
+    name_of_file, lines = diff_of(_reviewed(session, LABEL).change, session.recipe_folder)[0]
+    assert name_of_file.endswith(".yaml")
+    assert any(line.startswith("+") and "Counts per group" in line for line in lines)
+    assert any(line.startswith("-") and not line.startswith("---") for line in lines)                  # the old value goes
+    folder = tmp_path / "f"
+    new = Change("n", (FileChange(folder / "new.yaml", None, b"a: 1\nb: 2\n"),))
+    gone = Change("g", (FileChange(folder / "old.yaml", b"a: 1\n", None),))
+    assert diff_of(new, folder) == [("new.yaml", diff_of(new, folder)[0][1])] and all(l.startswith(("+", "-", "@")) for l in diff_of(new, folder)[0][1])
+    assert [l for l in diff_of(new, folder)[0][1] if l.startswith("+") and not l.startswith("+++")] == ["+a: 1", "+b: 2"]
+    assert [l for l in diff_of(gone, folder)[0][1] if l.startswith("-") and not l.startswith("---")] == ["-a: 1"]
+    outside = Change("o", (FileChange(tmp_path / "elsewhere" / "x.yaml", b"a\n", b"b\n"),))
+    assert diff_of(outside, folder)[0][0] == "x.yaml"                                           # a file outside the folder is shown by its name
+
+
+def test_the_check_after_reads_a_copy_and_leaves_the_draft_alone(session):
+    before_files = _files(session)
+    before = CheckService(name_check=None).build_check(session.recipe_file)
+    same = check_after(session, _reviewed(session, LABEL).change, None)
+    worse = check_after(session, _reviewed(session, BOGUS).change, None)
+    assert same.line == before.line                                                             # a renamed tab changes no finding
+    assert len(worse.findings) > len(before.findings) and worse.line != before.line               # an unknown key at the top is found, before anyone clicks Apply
+    assert _files(session) == before_files and session.changes() == []                          # nothing was written to the draft
+    assert before.findings == CheckService(name_check=None).build_check(session.recipe_file).findings
+
+
+def test_a_proposal_with_no_edit_or_a_path_that_is_not_there_is_not_applicable(session):
+    assert isinstance(review(session, parse_proposal({"explanation": "words", "edits": []})), NotApplicable)
+    bad = parse_proposal({"explanation": "x", "edits": [{"op": "set_value", "path": ["no_such_key", "deeper"], "value_json": "1", "why": "w"}]})
+    assert isinstance(review(session, bad), NotApplicable) and session.changes() == []
+
+
+class Boot:
+    """The few things the bootloader gives the panel."""
+    def __init__(self, flag: bool, block=None, reason: str = "", users=None, blueprint: bool = True):
+        self.flag, self.config, self.helper_off_reason = flag, {"blueprint_agent": block} if block is not None else {}, reason
+        self.deployment_config = {"users": users} if users is not None else {}
+        self.blueprint = blueprint
+
+    def is_enabled(self, name: str) -> bool:
+        return {"blueprint_agent_enabled": self.flag, "blueprint_enabled": self.blueprint}[name]
+
+
+API = {"backends": [BACKEND_API], "model": "a-model"}
+
+
+def test_which_deployments_get_a_tab():
+    assert HelperPanel.from_bootloader(Boot(False)) is None                                         # flag off, nothing to say: no tab at all (positive inclusion)
+    assert HelperPanel.from_bootloader(Boot(False, API)) is None
+    on = HelperPanel.from_bootloader(Boot(True, API))
+    assert on is not None and on.deployment.enabled and on.deployment.backends == (BACKEND_API,)
+    nomodel = HelperPanel.from_bootloader(Boot(True, {"backends": [BACKEND_API]}))
+    assert nomodel is not None and not nomodel.deployment.enabled and "model" in nomodel.deployment.reason          # a tab that says why, not a silent hole
+    many = HelperPanel.from_bootloader(Boot(False, {"backends": [BACKEND_CLI], "model": "m"}, reason="The Claude login belongs to the account that runs the app (users: many)."))
+    assert many is not None and not many.deployment.enabled and "account that runs the app" in many.deployment.reason     # D-1300: switched off for the run, and says why
+    one = HelperPanel.from_bootloader(Boot(True, {"backends": [BACKEND_CLI, BACKEND_API], "model": "m"}, users="one"))
+    assert one.deployment.enabled and one.deployment.backends == (BACKEND_CLI, BACKEND_API) and one.deployment.keyring_offered
+    assert not HelperPanel.from_bootloader(Boot(True, {"backends": [BACKEND_CLI], "model": "m"}, users="many")).deployment.enabled
+    assert not HelperPanel.from_bootloader(Boot(True, API, blueprint=False)).deployment.enabled     # no BLUEPRINT, no helper
+
+
+def test_the_screen_draws_the_tab_only_when_it_is_given_one():
+    plain = str(blueprint_ui("bp"))
+    given = str(blueprint_ui("bp", helper=HelperPanel.from_bootloader(Boot(True, API))))
+    assert "helper_tab" not in plain and "Claude" not in plain
+    assert "bp-helper_controls" in given and "bp-helper_view" in given and "data-value=\"Claude\"" in given
+    assert given.index("data-value=\"Problems\"") < given.index("data-value=\"Claude\"")            # the last tab of the centre

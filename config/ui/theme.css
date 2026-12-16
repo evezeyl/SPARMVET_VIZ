@@ -37,6 +37,8 @@
  *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
  *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  *  37. BLUEPRINT screen (BP-S18): bar, three panels, tree, forms, tables
+ *  38. BLUEPRINT screen: the map of the data in the left panel (BP-S19)
+ *  39. BLUEPRINT Claude helper tab (BP-S20): the proposal as a diff, the notes
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1518,3 +1520,14 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-mapmenu { margin-top: 6px; padding: 6px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; }
 .spv-bp-mapmenu .spv-bp-row { flex-wrap: wrap; gap: 4px; }
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark { fill: #d62828; }
+
+/* ── 39. BLUEPRINT Claude helper tab (BP-S20, design 7.2, 8.1; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1e, 2, 3) ──── */
+.spv-bp-helper { font-size: 0.8rem; }
+.spv-bp-helper-off { background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 6px 10px; }
+.spv-bp-helper-note { background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; padding: 4px 8px; }
+.spv-bp-helper-turn { margin: 4px 0; }
+.spv-bp-helper textarea { font-size: 0.8rem; }
+.spv-bp-diff span { display: inline; }
+.spv-bp-diff-add { background: #e6f7f5; color: #0b6358; }
+.spv-bp-diff-del { background: #ffe0e0; color: #d62828; }
+.spv-bp-diff-ctx { color: #6c757d; }

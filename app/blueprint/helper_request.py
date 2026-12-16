@@ -27,7 +27,7 @@ as text inside one message (each turn of a backend is one call, the app keeps th
 # @deps
 # provides: class:HelperRequest, class:Turn, class:DataOffer, class:DataConsent, class:DataNotSent, class:HelperUnavailable, function:build_request, function:offer_data, function:app_instructions_text, function:recipe_files_text, constant:APP_INSTRUCTIONS_FILE
 # consumes: libs/blueprint_arch/src/blueprint_arch/recipe_agent.py (assemble), app/shared/catalogues.py (checker_catalogs), app/shared/build.py (read_plain, schemas_of), app/blueprint/check_service.py (CheckService.build_check), app/blueprint/draft_reader.py (DraftTableReader), app/blueprint/helper_proposal.py (DataRequest), libs/utils/src/utils/recipe_edit.py (include_places, EditRefused)
-# consumed_by: app/blueprint/helper_adapters.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py
+# consumed_by: app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.1, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1153)
 # @end_deps
 """

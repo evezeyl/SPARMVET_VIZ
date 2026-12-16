@@ -14,8 +14,8 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server
-# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py
+# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (section 37)
 # @end_deps
 """
@@ -34,7 +34,7 @@ from app.blueprint.map_panel import map_server, map_ui
 from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
 from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
-from app.blueprint.settings import BlueprintSettings
+from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.recipe_forms import choices as form_choices
@@ -60,7 +60,7 @@ def _table_html(df: pl.DataFrame, limit: int = HEAD_SHOWN) -> str:
     return f'<div class="spv-bp-tablewrap"><table class="spv-bp-table"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></div>'
 
 
-def _work_layout():
+def _work_layout(helper=None):
     return ui.div(
         ui.div(ui.div(ui.span("Recipe parts", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                   onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-left-folded');"),
@@ -70,6 +70,7 @@ def _work_layout():
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
             ui.nav_panel("Problems", ui.output_ui("problems_view")),
+            *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
             id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
         ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                 onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-right-folded');"),
@@ -101,7 +102,7 @@ def _new_layout():
 
 
 @module.ui
-def blueprint_ui():
+def blueprint_ui(helper=None):
     """The whole screen is mounted once and stays mounted: the three stages are conditional panels, never swapped in and out (an output that is taken out of the page and put back
     would show its last value again, `ui_implementation_contract.md`, the return to HOME)."""
     def when(name: str) -> str:
@@ -114,7 +115,7 @@ def blueprint_ui():
         ui.div(ui.output_text("stage_name"), style="display:none"),
         ui.panel_conditional(when("start"), _start_layout()),
         ui.panel_conditional(when("new"), _new_layout()),
-        ui.panel_conditional(when("work"), _work_layout()),
+        ui.panel_conditional(when("work"), _work_layout(helper)),
         class_="spv-bp-screen",
     )
 
@@ -195,6 +196,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     def sel_of(m: ScreenModel) -> Optional[Selection]:
         key = selected.get()
         return m.selection(key) if key else None
+
+    if settings.helper is not None:       # the Claude helper's tab (BP-S20): its outputs and handlers are registered here, in this module's namespace
+        settings.helper.mount(input, output, session, ScreenHooks(current, rev, changed, say, settings.folder))
 
     # ------------------------------------------------------------------ top bar and messages
     @render.ui
