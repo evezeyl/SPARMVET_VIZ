@@ -39,6 +39,7 @@ import csv
 import datetime as dt
 import hashlib
 import io
+import math
 import random
 import re
 import secrets
@@ -106,6 +107,7 @@ class ColumnPlan:
 class Plan:
     columns: tuple[ColumnPlan, ...]
     warnings: tuple[str, ...]
+    notes: tuple[str, ...] = ()       # which files get new ids and which are extended (not warnings: what will happen)
 
     def real_columns(self) -> tuple[ColumnPlan, ...]:
         """The columns that will hold REAL values of the user's file."""
@@ -119,15 +121,28 @@ class TableOut:
     headers: tuple[str, ...]
     rows: tuple[tuple[str, ...], ...]
     separator: str
+    new_id_lines: int = 0     # lines at the end that carry NEW fake ids (more lines than the input, or a file extended for the new ids of another file)
+
+
+@dataclass(frozen=True)
+class Layout:
+    """What one file will be, as numbers: its line count, its kind of id column and how many new ids it gets. Drawn from the numbers only (no random)."""
+    n_out: int                # the lines written (can be more than asked: a file with one line per id is extended for the new ids of another file)
+    kind: str                 # "none" (no id column, or no id in it), "unique" (every id on one line), "repeated"
+    ids_in: int               # distinct real ids
+    empty_in: int             # lines with an empty id cell
+    new_ids: int              # new ids this file carries (0 when it keeps the ids it has)
+    by_other: bool            # True when the file is extended only because another file got new ids
 
 
 @dataclass(frozen=True)
 class Result:
     tables: tuple[TableOut, ...]
     plan: Plan
-    id_map: dict              # real id -> fake id (holds REAL ids: private)
+    id_map: dict              # real id -> fake id (holds REAL ids: private); the new fake ids have no real id and are not in it
     seed: int
     id_prefix: str
+    new_ids: tuple = ()       # the new fake ids (no real id behind them), the same in every file that carries them
 
 
 def dummy_name(name: str) -> str:
@@ -176,14 +191,66 @@ def _take(t: TableIn, roles: dict, col: str, role: str) -> None:
     roles[col] = role
 
 
+def _layout(tables: Sequence[TableIn]) -> dict:
+    """The line count and the new ids of every file, from the numbers (D-1353 point 1: ids that were unique stay unique, so more lines mean new ids).
+
+    A file whose ids are all different (one line per id): `n - empty - ids` new ids. A file with REPEATED ids: the lines added bring `ceil(added * ids / lines_with_an_id)`
+    new ids (at most one per added line), so the new ids repeat about as the ids of the file do. The new ids are ONE pool shared by every file: a file takes the first ones.
+    A file with one line per id that was not made smaller is extended with ALL the new ids of the pool, even when no more lines were asked for it. Fewer lines than the
+    input: ids are picked among the real ids, as before."""
+    shapes: dict = {}
+    want: dict = {}
+    for t in tables:
+        m, n = len(t.rows), t.n_out
+        ids: list = []
+        if t.id_column is not None and m:
+            i = t.headers.index(t.id_column)
+            ids = [r[i] for r in t.rows if r[i] != ""]
+        d = len(set(ids))
+        kind = "none" if not ids else ("unique" if len(ids) == d else "repeated")
+        shapes[t.name] = (m, n, len(ids), d, m - len(ids), kind)
+        w = 0
+        if n > m and kind == "unique":
+            w = n - (m - len(ids)) - d
+        elif n > m and kind == "repeated":
+            w = min(n - m, math.ceil((n - m) * d / len(ids)))
+        want[t.name] = w
+    pool = max(want.values(), default=0)
+    out: dict = {}
+    for t in tables:
+        m, n, k, d, e, kind = shapes[t.name]
+        if kind == "unique" and n >= m and pool:
+            out[t.name] = Layout(d + pool + e, kind, d, e, pool, want[t.name] == 0)
+        elif kind == "repeated" and want[t.name]:
+            out[t.name] = Layout(n, kind, d, e, want[t.name], False)
+        else:
+            out[t.name] = Layout(n, kind, d, e, 0, False)
+    return out
+
+
 def plan(tables: Sequence[TableIn]) -> Plan:
     """List, for every column, what it will be (synthetic id, invented, REAL values, linked REAL values), and the warnings. Draws nothing."""
     _check(tables)
+    lay = _layout(tables)
     cols: list = []
     warnings: list = []
+    notes: list = []
     for t in tables:
         m = len(t.rows)
-        n = t.n_out
+        n = lay[t.name].n_out
+        L = lay[t.name]
+        if L.new_ids:
+            if L.by_other:
+                notes.append(f"{t.name}: has one line per id, so it is extended by {L.n_out - m} line(s) for the {L.new_ids} new id(s) made in other files "
+                             f"(its other columns are filled by the same rules).")
+            elif L.kind == "unique":
+                notes.append(f"{t.name}: {L.n_out - m} more line(s) than the input: {L.new_ids} new id(s), every id on one line as in the file; "
+                             f"the new ids are the same in every file that carries them.")
+                if L.n_out > t.n_out:
+                    notes.append(f"{t.name}: {t.n_out} lines were asked but {L.n_out} are written, because another file needs more new ids and this file has one line per id.")
+            else:
+                notes.append(f"{t.name}: {n - m} more line(s) than the input: {L.new_ids} new id(s), repeated over the added lines about as often as the ids of the file; "
+                             f"the new ids are the same in every file that carries them.")
         if n == 0:
             warnings.append(f"{t.name} has no lines: only its header is written.")
         index = {h: i for i, h in enumerate(t.headers)}
@@ -195,7 +262,10 @@ def plan(tables: Sequence[TableIn]) -> Plan:
             col = [r[index[h]] for r in t.rows]
             if h == t.id_column:
                 ids = [v for v in col if v != ""]
-                cols.append(ColumnPlan(t.name, h, ID, len(set(ids)), "replaced by synthetic ids; a repeated id stays repeated"))
+                cols.append(ColumnPlan(t.name, h, ID, len(set(ids)),
+                                       "replaced by synthetic ids; a repeated id stays repeated" if L.kind == "repeated"
+                                       else "replaced by synthetic ids; ids that are on one line stay on one line"
+                                       + (f"; {L.new_ids} new id(s) are added" if L.new_ids else "")))
                 if m and not ids:
                     warnings.append(f"{t.name}: the id column '{h}' has no id: nothing is replaced.")
                 elif n < len(set(col)):
@@ -227,7 +297,7 @@ def plan(tables: Sequence[TableIn]) -> Plan:
                         warnings.append(f"{t.name}: the column '{h}' has {len(distinct)} distinct values but only {n} lines are made: "
                                         f"only {n} of them can appear.")
             done.add(h)
-    return Plan(tuple(cols), tuple(warnings))
+    return Plan(tuple(cols), tuple(warnings), tuple(notes))
 
 
 def format_plan(p: Plan, seed: Optional[int] = None) -> str:
@@ -251,6 +321,8 @@ def format_plan(p: Plan, seed: Optional[int] = None) -> str:
             out.append(f"  {f}: " + ", ".join(names))
     else:
         out.append("No column will hold a real value.")
+    for note in p.notes:
+        out.append(f"NEW IDS: {note}")
     for w in p.warnings:
         out.append(f"WARNING: {w}")
     return "\n".join(out)
@@ -310,8 +382,9 @@ def _is_date(v: str) -> bool:
     return True
 
 
-def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, known: Optional[dict] = None) -> dict:
-    """One map over the distinct real ids of ALL the files: one real id, one fake id. Ids of `known` (an earlier run) keep their fake id; the others get new ones."""
+def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, known: Optional[dict] = None, n_extra: int = 0) -> tuple[dict, list]:
+    """One map over the distinct real ids of ALL the files: one real id, one fake id. Ids of `known` (an earlier run) keep their fake id; the others get new ones.
+    Returns the map (real ids only) and `n_extra` NEW fake ids that have no real id (more lines than the input); they continue the numbering and collide with nothing."""
     known = dict(known or {})
     if len(set(known.values())) != len(known):
         raise DummyRefused("The id map of the earlier run gives the same fake id to two real ids. It cannot be reused.")
@@ -324,39 +397,67 @@ def build_id_map(tables: Sequence[TableIn], rng: random.Random, prefix: str, kno
     new = [r for r in dict.fromkeys(ordered) if r not in known]
     rng.shuffle(new)                                   # the numbering does not reveal the order of the real file
     used = set(known.values())
-    width = max(MIN_DIGITS, len(str(len(known) + len(new))))
+    width = max(MIN_DIGITS, len(str(len(known) + len(new) + n_extra)))
     counter = 1
-    out = dict(known)
-    for real in new:
+
+    def next_fake() -> str:
+        nonlocal counter
         while True:
             candidate = f"{prefix}{counter:0{width}d}"
             counter += 1
             if candidate not in used:
-                break
-        used.add(candidate)
-        out[real] = candidate
-    return out
+                used.add(candidate)
+                return candidate
+
+    out = dict(known)
+    for real in new:
+        out[real] = next_fake()
+    return out, [next_fake() for _ in range(n_extra)]
+
+
+def _added_lines(ids_per_line: list, e: int, target: int, rng: random.Random) -> list:
+    """For a file with repeated ids: `target` added lines spread over `e` new ids (each at least once). Each new id gets a repeat count drawn from the counts of the ids in
+    the file; the total is then set to `target` by moving single lines at random. Returns the index (0..e-1) of the new id of every added line, in random order."""
+    counts = list(dict.fromkeys(ids_per_line))
+    per_id = [ids_per_line.count(i) for i in counts]
+    c = [rng.choice(per_id) for _ in range(e)]
+    while sum(c) > target:
+        c[rng.choice([j for j in range(e) if c[j] > 1])] -= 1
+    while sum(c) < target:
+        c[rng.randrange(e)] += 1
+    lines = [j for j in range(e) for _ in range(c[j])]
+    rng.shuffle(lines)
+    return lines
 
 
 def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT_PREFIX, id_map: Optional[dict] = None) -> Result:
     """Make the dummy files of one run. Same tables, same choices and same seed give the same result."""
     p = plan(tables)
+    lay = _layout(tables)
     rng = random.Random(seed)
-    ids = build_id_map(tables, rng, id_prefix, id_map)
+    ids, extra = build_id_map(tables, rng, id_prefix, id_map, max((L.new_ids for L in lay.values()), default=0))
     out_tables: list = []
     for t in tables:
         index = {h: i for i, h in enumerate(t.headers)}
         group_of = {c: g for g in t.groups for c in g}
-        n = t.n_out
-        same = n == len(t.rows)
+        L = lay[t.name]
+        n = L.n_out
+        m = len(t.rows)
         drawn: dict = {}
         for h in t.headers:
             if h in drawn:
                 continue
             col = [r[index[h]] for r in t.rows]
             if h == t.id_column:
-                picked = col if same else _fill(col, n, rng)     # the same number of lines: each line keeps its own id, so repeats stay as they were
-                drawn[h] = [ids[v] if v != "" else "" for v in picked]
+                mapped = [ids[v] if v != "" else "" for v in col]
+                if L.new_ids and L.kind == "unique":
+                    drawn[h] = mapped + extra[:L.new_ids]                    # one line per new id, in order: ids that were unique stay unique
+                elif L.new_ids:
+                    drawn[h] = mapped + [extra[j] for j in _added_lines([v for v in col if v != ""], L.new_ids, n - m, rng)]
+                elif n == m:
+                    drawn[h] = mapped                                        # each line keeps its own id, so repeats stay as they were
+                else:
+                    drawn[h] = [ids[v] if v != "" else "" for v in _fill(col, n, rng)]       # fewer lines: picked among the real ids
             elif h in t.invented:
                 drawn[h] = _invent(h, col, n, rng)
             elif h in group_of:
@@ -367,8 +468,8 @@ def make_dummy(tables: Sequence[TableIn], seed: int, *, id_prefix: str = DEFAULT
             else:
                 drawn[h] = _fill(col, n, rng)
         rows = tuple(zip(*(drawn[h] for h in t.headers))) if n else ()
-        out_tables.append(TableOut(dummy_name(t.name), t.name, t.headers, rows, t.separator))
-    return Result(tuple(out_tables), p, ids, seed, id_prefix)
+        out_tables.append(TableOut(dummy_name(t.name), t.name, t.headers, rows, t.separator, n - m if L.new_ids else 0))
+    return Result(tuple(out_tables), p, ids, seed, id_prefix, tuple(extra))
 
 
 # ---------------------------------------------------------------------------
@@ -419,6 +520,7 @@ def record_bytes(result: Result, tables: Sequence[TableIn], outputs: dict, *, id
             "output_sha256": hashlib.sha256(outputs[o.name]).hexdigest(),
             "lines_in": len(t.rows),
             "lines": len(o.rows),
+            "new_id_lines": o.new_id_lines,
             "id_column": t.id_column,
             "invented": list(t.invented),
             "linked_groups": [list(g) for g in t.groups],
@@ -431,7 +533,9 @@ def record_bytes(result: Result, tables: Sequence[TableIn], outputs: dict, *, id
         "ids_from": ids_from,
         "id_map_file": ({"name": ID_MAP_NAME, "sha256": id_map_sha256} if id_map_sha256 else None),
         "ids_made": len(result.id_map),
+        "new_ids": ({"count": len(result.new_ids), "first": result.new_ids[0], "last": result.new_ids[-1]} if result.new_ids else None),
         "files": files,
+        "notes": list(result.plan.notes),
         "warnings": list(result.plan.warnings),
     }
     return (RECORD_FIRST_LINE + "\n" + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True)).encode("utf-8")
@@ -499,7 +603,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "(every distinct value appears at least once; the proportions are not kept; headers are kept exactly). You can set a column to 'invented' (--invent), "
             "and name columns that belong together (--group): they are picked together from the real combinations. THIS IS NOT ANONYMISATION: the values are "
             "your real values, copied as they are; the tool lists the columns that hold real values before it writes. Each output has the line count of its "
-            "input unless you ask for another number (--lines). The same files, choices and --seed give the same output files."
+            "input unless you ask for another number (--lines): with more lines, ids that were unique stay unique (new fake ids, the same in every file; a file with one line per id is "
+            "extended for them automatically) and repeated ids get new ids that repeat about as in the file. The same files, choices and --seed give the same output files."
         ),
         epilog=("Example: python -m test_lab.dummy data1.tsv data2.tsv meta.tsv --out-dir out --id-column data1.tsv sample --id-column data2.tsv Sample_ID "
                 "--id-column meta.tsv id --group meta.tsv country region --invent meta.tsv notes --seed 7 --keep-id-map"),
@@ -515,7 +620,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--group", nargs="+", action="append", default=[], metavar="FILE COLUMN",
                     help="FILE then two or more COLUMNs that belong together: they are picked together from their real combinations; repeat for each group")
     ap.add_argument("--lines", nargs=2, action="append", default=[], metavar=("FILE", "N"),
-                    help="make N lines for this file instead of as many as the input has (the default); with fewer lines than a column has distinct values "
+                    help="make N lines for this file instead of as many as the input has (the default); with more lines the file gets NEW ids (unique ids stay unique; "
+                         "other files with one line per id are extended for them, the plan says so); with fewer lines than a column has distinct values "
                          "the tool warns and only some of them can appear; repeat for each file")
     ap.add_argument("--seed", type=int, default=None, help="the seed (a whole number); without it a random one is drawn, printed and written in the record")
     ap.add_argument("--id-prefix", default=DEFAULT_PREFIX, help="the text before the digits of a fake id (default %(default)s)")

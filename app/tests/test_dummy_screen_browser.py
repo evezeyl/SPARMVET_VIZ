@@ -63,3 +63,34 @@ def test_dummy_data_screen_shares_ids_across_files(page: Page, shiny_app: ShinyA
     assert not (fake_data | fake_meta) & {"s1", "s2", "s3", "s4"}
     record = zf.read("dummy_data.yaml").decode()
     assert record.startswith("# NOT a data analysis recipe.") and "seed: 7" in record and "Ecoli" not in record
+
+
+@pytest.mark.skipif(_LAUNCH_APP_FEATURES not in ("developer", "qa"), reason="Test Lab is only enabled for developer and qa app features")
+def test_dummy_data_screen_more_lines_gives_new_ids_and_extends_the_metadata(page: Page, shiny_app: ShinyAppProc, tmp_path):
+    data = tmp_path / "d.tsv"
+    data.write_text("sample\tx\n" + "".join(f"s{i}\ta{i % 2}\n" for i in range(1, 5)), encoding="utf-8")
+    meta = tmp_path / "m.tsv"
+    meta.write_text("id\tfarm\n" + "".join(f"s{i}\tf{i % 2}\n" for i in range(1, 5)), encoding="utf-8")
+    page.goto(shiny_app.url)
+    page.wait_for_selector("#sidebar_nav", timeout=60_000)
+    page.locator("#sidebar_nav").get_by_text("Test Lab").first.click()
+    page.wait_for_selector("#test_lab_accordion", timeout=30_000)
+    page.locator("#test_lab_accordion").get_by_text("Synthetic Data", exact=True).first.click()
+    page.set_input_files("#tl_dummy_files", [str(data), str(meta)])
+    expect(page.locator("#tl_dummy_options_ui")).to_contain_text("d.tsv", timeout=30_000)
+    page.select_option("#tl_dummy_id_0", label="sample")
+    page.select_option("#tl_dummy_id_1", label="id")
+    page.fill("#tl_dummy_lines_0", "7")
+    page.fill("#tl_dummy_seed", "3")
+    _wait_shiny(page)
+    plan = page.locator("#tl_dummy_plan_ui")
+    expect(plan).to_contain_text("d.tsv: 3 more line(s) than the input: 3 new id(s)", timeout=30_000)
+    expect(plan).to_contain_text("m.tsv: has one line per id, so it is extended by 3")
+    page.click("#tl_dummy_generate")
+    expect(page.locator("#tl_dummy_status_ui")).to_contain_text("Made with seed 3", timeout=30_000)
+    with page.expect_download() as dl:
+        page.click("#tl_dummy_download")
+    zf = zipfile.ZipFile(io.BytesIO(open(dl.value.path(), "rb").read()))
+    d = [r.split("\t")[0] for r in zf.read("d_dummy.tsv").decode().splitlines()[1:]]
+    m = [r.split("\t")[0] for r in zf.read("m_dummy.tsv").decode().splitlines()[1:]]
+    assert len(d) == len(set(d)) == 7 and len(m) == len(set(m)) == 7 and set(d) == set(m)
