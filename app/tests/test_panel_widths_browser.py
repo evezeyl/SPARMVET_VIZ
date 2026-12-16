@@ -297,14 +297,12 @@ def test_the_handles_cover_no_first_control_in_every_user_space(page: Page, shin
         top = page.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return e && e.closest('.bslib-sidebar-resize-handle') ? 'handle' : 'ok'; }", [got["x"], got["y"]])
         assert top == "ok", (space, width, side, got)
     if space == "Blueprint Architect":
-        # the first tab opens after a click at its left edge + 3 px
-        page.locator("#architect_internal_tabs .nav-link").nth(1).click()
-        wait_shiny(page)
-        first = page.locator("#architect_internal_tabs .nav-link").first
+        # the first control of the new BLUEPRINT screen (BP-S18): its start button answers a click at its left edge + 3 px
+        first = page.locator("#bp-start_new")
         box = first.bounding_box()
         page.mouse.click(box["x"] + 3, box["y"] + box["height"] / 2)
         wait_shiny(page)
-        expect(first).to_have_class(__import__("re").compile(r"active"))
+        expect(page.locator("#bp-new_id")).to_be_visible()
 
 
 @pytest.mark.parametrize("space", ["Blueprint Architect", "Test Lab", "Gallery", "Home"])

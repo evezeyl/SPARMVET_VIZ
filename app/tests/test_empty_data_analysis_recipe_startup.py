@@ -70,7 +70,7 @@ def test_zero_recipes_renders_empty_state_without_server_error(page: Page, tmp_p
             # Blueprint (where recipes are authored) must still be reachable and usable —
             # the issue is explicit that BLUEPRINT/Test Lab are not expected to need a recipe.
             page.get_by_text("Blueprint Architect", exact=True).first.click()
-            expect(page.get_by_text("Blueprint Architect Flight Deck")).to_be_visible(timeout=20_000)
+            expect(page.locator("#bp-start_new")).to_be_visible(timeout=20_000)      # the new BLUEPRINT screen (BP-S18)
         finally:
             proc.terminate()
             proc.wait(timeout=20)

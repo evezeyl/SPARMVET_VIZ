@@ -141,7 +141,7 @@ def test_app_features_renders_home_without_server_error(page: Page, tmp_path, ap
             tab = page.get_by_text("Blueprint Architect", exact=True)
             if app_features in WITH_BLUEPRINT:
                 tab.first.click()
-                expect(page.get_by_text("Blueprint Architect Flight Deck")).to_be_visible(timeout=20_000)
+                expect(page.locator("#bp-start_new")).to_be_visible(timeout=20_000)      # the new BLUEPRINT screen (BP-S18)
                 time.sleep(3)
             else:
                 assert tab.count() == 0, "the Blueprint Architect tab is shown although blueprint_enabled is off"

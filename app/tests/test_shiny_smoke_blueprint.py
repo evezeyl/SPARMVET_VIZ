@@ -120,6 +120,7 @@ class TestBlueprintNavigation:
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
         reason="Blueprint requires developer or qa app features",
     )
+    @pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
     def test_navigate_to_blueprint_renders_sidebar(
         self, page: Page, shiny_app: ShinyAppProc
     ):
@@ -132,6 +133,7 @@ class TestBlueprintNavigation:
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
         reason="Blueprint requires developer or qa app features",
     )
+    @pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
     def test_blueprint_right_sidebar_shows_its_panels(
         self, page: Page, shiny_app: ShinyAppProc
     ):
@@ -150,6 +152,7 @@ class TestBlueprintNavigation:
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
         reason="Blueprint requires developer or qa app features",
     )
+    @pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
     def test_no_startup_errors_in_blueprint(self, page: Page, shiny_app: ShinyAppProc):
         """No render errors or tracebacks after navigating to Blueprint."""
         _navigate_to_blueprint(page, shiny_app.url)
@@ -160,6 +163,7 @@ class TestBlueprintNavigation:
 # T2-BP — Data analysis recipe loading and sidebar panel rendering
 # ---------------------------------------------------------------------------
 
+@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
 class TestBlueprintDataAnalysisRecipeLoad:
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
@@ -230,6 +234,7 @@ class TestBlueprintDataAnalysisRecipeLoad:
 # T3-BP — YAML escape hatch round-trip + Validate panel (BP-ESCAPE-1, BP-VALIDATE-1)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
 class TestBlueprintEscapeAndValidate:
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
@@ -393,6 +398,7 @@ class TestBlueprintEscapeAndValidate:
 # T4-BP — Save/Export → HOME round-trip (c) and help panel check (b)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
 class TestBlueprintRoundTrip:
     @pytest.mark.skipif(
         _LAUNCH_APP_FEATURES not in _BLUEPRINT_APP_FEATURES_REQUIRED,
@@ -457,6 +463,7 @@ def _tap_first_node_of_role(page: Page, role: str) -> str:
     return node_id
 
 
+@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
 class TestBlueprintNodeClick:
     """The click on a join node reads its steps through `DataWrangler.tier_steps` (wrangle_studio.py) and loads its data.
 
@@ -529,6 +536,7 @@ def _tap_node(page: Page, node_id: str) -> None:
         arg=node_id, timeout=60_000)
 
 
+@pytest.mark.skip(reason="BP-S19/BP-S21: drives the old BLUEPRINT screen (Wrangle Studio), replaced at once by the new screen in BP-S18 (D-1368); the map, node click and plot forms come back on the new screen in BP-S19 (its own browser test replaces this one), the helper in BP-S20, and BP-S21 removes this test with the old code; the new screen is tested in test_blueprint_screen_browser.py and test_blueprint_screen_wired_browser.py")
 class TestBlueprintPlotOpen:
     """A click on a plot node shows the plot: its mapping, its layers and the glimpse of its table (run under the `qa` app features).
 

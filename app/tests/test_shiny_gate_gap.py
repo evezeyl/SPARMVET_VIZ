@@ -16,6 +16,7 @@ import io
 import zipfile
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import Page, expect
 
 from app.tests import gate_stage as g
@@ -28,6 +29,7 @@ def _open_home(page: Page, url: str):
     wait_shiny(page, timeout=120_000)
 
 
+@pytest.mark.skip(reason="BP-S21: drives the old BLUEPRINT save (btn_save_internal), replaced in BP-S18 (D-1368); the same behaviour, HOME does not get a recipe that fails the gate, is held on the new screen by Export for HOME, which refuses it (test_blueprint_screen_browser.py::test_export_for_home_is_refused_with_the_words_and_export_session_writes_a_zip, test_blueprint_export_service.py); BP-S21 removes this test with the old code")
 def test_a_step_saved_in_blueprint_that_fails_the_gate_is_not_used_by_home(page: Page, tmp_path):
     with g.running_app(tmp_path, blueprint=True) as (url, log):
         _open_home(page, url)

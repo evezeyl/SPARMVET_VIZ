@@ -577,6 +577,7 @@ class TestPhase25Panels:
         _LAUNCH_APP_FEATURES not in ("developer", "qa"),
         reason="Blueprint only visible for developer/qa app features",
     )
+    @pytest.mark.skip(reason="BP-S19/BP-S21: the Alerts panel is not on the new BLUEPRINT screen yet (D-1368, current_limits.md); it returns with the screen of BP-S19, and BP-S21 removes the old sidebar this test drives")
     def test_blueprint_left_sidebar_shows_alerts(self, page: Page, shiny_app: ShinyAppProc):
         """Alerts (notification_log) moved to Blueprint's LEFT sidebar, 2026-11-08 (issue #33):
         Blueprint's own left/right panels keep their existing, distinct layout (Eve: "they have
