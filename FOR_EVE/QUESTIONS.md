@@ -61,10 +61,64 @@ Recommendation: none yet; (c) needs a look at D-1142 and the session register, w
 
 Your answer:
 
+### 238. The BLUEPRINT map and the Claude helper: what the design does not say (OPEN)
+
+The map panel is built, reviewed and merged into dev. The Claude helper tab is built, reviewed and being merged. Where the design is silent, I built a PROVISIONAL default. Changing any of them is small work. Nine points:
+
+1. Alerts panel in BLUEPRINT. The old screen had one; the design of the new screen does not name it. Today problems show as "!" on the map and in the check.
+- (a) None: the "!" on the map and the check are enough.
+- (b) A section in the left panel.
+- (c) A tab in the centre.
+Recommendation: (a) for now; look again after the pilot.
+
+2. The menu of a map node (what you can do from this place) is a bar under the map, not a popup on the dot.
+- (a) Keep the bar. Pro: easier to reach with the keyboard; it does not cover the map.
+- (b) A popup on the dot. Pro: next to what you clicked. Con: it covers the map.
+Recommendation: (a).
+
+3. The map is small, because BLUEPRINT's left panel is 240 px wide.
+- (a) As built; the user drags the panel wider.
+- (b) A wider default for BLUEPRINT's left panel.
+- (c) The map in the centre as a tab.
+No recommendation: you see it on the screen.
+
+4. Where the map script lives. It is the file that draws HOME's "Path of the data" (`app/src/www/lineage_view.js`). BLUEPRINT now uses it too; HOME is unchanged.
+- (a) Leave it where it is.
+- (b) Move it to a shared folder.
+Recommendation: (a); moving it changes nothing for the user.
+
+5. Claude helper: the user's helper settings (on or off, and which way of reaching Claude) are kept in one file in BLUEPRINT's folder. That folder is shared by everyone who uses the same running app; there is no per-user store. The key is never written there.
+- (a) As built, with the limit stated in the app's help.
+- (b) A per-user store. It needs a login, so it comes later.
+Recommendation: (a).
+
+6. A suggestion of the helper that changes a file shared by several recipes is shown as "cannot be applied", with the reason. The design's choice "[Add to both] / [Give own copy]" is not offered there yet.
+- (a) As built.
+- (b) Offer the two buttons.
+Recommendation: (b) later, after the pilot.
+
+7. The helper gets the whole recipe text, not only the place chosen in the list. The tab says how much is sent. You already decided that the recipe is sent without asking (D-1143).
+- (a) As built. Pro: better answers.
+- (b) Send only the chosen place unless the user asks for more.
+Recommendation: (a) for now.
+
+8. When the helper is switched off for a run (the shared-login case of D-1300), the sentence that says why is in the Claude tab, because the helper moved to the centre (D-1364). One rule file and the design still say "right panel".
+- (a) Fix those words to "the Claude tab".
+- (b) Leave them.
+Recommendation: (a).
+
+9. The sentence shown before data rows are sent does not list the column names (they are already in the recipe text). Once you say Yes to sending rows, later questions in the same recipe send those rows again without asking.
+- (a) As built, with the limit stated.
+- (b) Ask again for every question.
+Recommendation: (b); it is safer with real data.
+
+Your answer:
+
 *Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
 2026-12-16, night: open questions 2 (234 Windows long paths, 235 tables no plot reads; neither blocks tonight's builds). Before that:
 2026-12-16, night (last): open questions 0. Answered and recorded: 233 (D-1368). Before that:
