@@ -123,8 +123,16 @@ def test_a_join_does_not_read_the_tier2_of_its_ingredient():
     raw = recipe({"A": schema(["id", "a"], tier2=[FILTER]), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
     graph = build_graph(raw)
     assert "T2:A" not in graph.lineage_back("T3:p")
-    assert graph.plots_reading("T2:A") == []                      # a tier2 list that no plot reads is run nowhere (S07)
+    assert graph.plots_reading("T2:A") == []                      # no plot reads T2:A; it is still a place (D-1365, next test)
     assert graph.node("T2:A").read_by_plot is False
+
+
+def test_a_tier2_with_steps_on_a_table_no_plot_reads_is_a_place_and_an_empty_one_is_not():
+    """D-1365: tier 2 runs on any table. MUTATION: places() keeping only `read_by_plot` fails here."""
+    raw = recipe({"A": schema(["id", "a"], tier2=[FILTER]), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
+    graph = build_graph(raw)
+    assert "T2:A" in graph.places() and "T2:B" not in graph.places()
+    assert graph.chosen_places_problem(["T2:A"]) is None
 
 
 def test_two_plots_on_one_table_share_its_tier2_node():

@@ -10,8 +10,7 @@ WHAT IS DRAWN (D-0631):
 - a node is `T1` (a table after its tier 1; an original table or a joined one: `table_kind`), `T2` (after its tier 2, only when the table has tier-2 steps of its own: an empty tier is the
   same table as the one before it, so it is no node and the arrow goes from the tier 1 straight on, as `audit_places.place_lines` does, D-0346), `T3` (a plot, after its own tier 3), or
   `result` (the tier 1 of a table that nothing is built from: no other table reads it and no plot reads it; a leaf that can be chosen as a place, D-0627, D-0630).
-- a tier 2 with steps that no plot reads is drawn but is not a place (the recipe check refuses such steps, S07 for a table and J14 for a join: the steps would run nowhere); its
-  `not_choosable_reason` says so.
+- a tier 2 with steps is a place also when no plot reads its table (D-1365: tier 2 runs on any table).
 - arrows run from parent to child. A joined table has ALL its parents (every ingredient except the metadata).
 
 FOR EACH PLACE (a node that can be chosen): `reach[place]` holds the nodes built from it (`built_from`), the results below it (`results`: the plots and the leaf tables; a plot or a leaf is its own
@@ -294,8 +293,6 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
             steps_words = _count(n, "step", "steps") if n else "no step"
             if node.kind == "T2":
                 what = f"Table {shown_of(nid)} after its T2 ({steps_words})."
-                if not node.read_by_plot:
-                    choosable, reason = False, "no plot reads this tier 2, so its steps run nowhere and no audit step can be written here (recipe check S07 for a table, J14 for a join)"
             elif table_kind == "original":
                 what = f"Original table {shown_of(nid)}, after its T1 ({steps_words})."
             else:

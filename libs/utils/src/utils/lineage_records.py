@@ -272,7 +272,7 @@ class Line:
     smallest scope that holds the line (`GROUPS`). `reach`: what a step here reaches, whether or not the column survives.
 
     A table that no plot reads but that the walk reaches is a line like the others (D-0451); `no_plot_reads` says so, derived from the reach so that it cannot disagree with it
-    (D-0195). Which tiers such a line can have (only tier 1 can exist: the checks S07 and J14 refuse a tier 2 on a table no plot reads, and a tier 3 is a plot), whether it
+    (D-0195). Which tiers such a line can have (tier 1, and tier 2 when it has steps, D-1365; a tier 3 is a plot), whether it
     is ticked when the dialog opens, what it says and how its reach is worded are NOT decided; `state` is the walk's own proof (the plan and the readings), the same as for
     every line (PROVISIONAL, not decided: D-0451 reading to be confirmed)."""
     place: str

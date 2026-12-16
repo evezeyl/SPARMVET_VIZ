@@ -4,6 +4,14 @@ Breaking changes are marked ⚠️. Renames that affect the data analysis recipe
 
 ---
 
+## [2026-12-16] - TIER2-ANY-TABLE: tier 2 runs on any table (D-1365; branch `task/tier2-any-table`)
+
+- The recipe checks S07 (tier 2 on a schema no plot reads) and J14 (tier 2 on a join no plot reads) are removed; `recipe_tiers.unapplied_schema_tier2` and `unapplied_join_tier2` are gone. A join still reads the tier 1 of its ingredients.
+- A tier 2 with steps is a lineage place also on a table no plot reads (`RecipeGraph.places`, `lineage_walk`, `lineage_data`); an audit step may be written there (`audit_copy`).
+- The opening builds the tier 2 of a source table with tier-2 steps (`opening_build.collections_of`); the export writes `<table>/T2_data.tsv` for a table no plot reads that has tier-2 steps.
+
+---
+
 ## [2026-12-11] - BP-S8c: the tier 3 of a plot and the draw move to `app/shared/build.py` (D-1137; branch `task/bp-s8c`)
 
 - ⚠️ **Moved, the old names are gone (no shim, no alias).** To `app/shared/build.py`: `tier3_parts(recipe_id, raw, plot_id)` and `tier3_frames(runner, lf, steps, recipe_id, plot_id)` (were functions of `app/modules/orchestrator.py`); `explain_tier3_failure(exc, recipe_id, plot_id, runner, steps, lf_t2)` (was the code inside `DataOrchestrator.materialize_tier3`: the plot and the first step that fails when a value-dependent failure shows at the store); `draw_plot_proof` (was `app/modules/opening_build.py`) and its new first half `draw_plot(viz_factory, raw, plot_id, lf)`, which returns the figure of the checked draw (the recipe from `utils.plot_render_recipe`, then `draw_checked`) for a caller that keeps it (BLUEPRINT's preview, later); the proof calls it and closes the figure. Every caller imports them from `app.shared.build` (the orchestrator, the plan of every place, HOME's opening handler, the tests).

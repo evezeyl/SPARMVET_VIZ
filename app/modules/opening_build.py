@@ -37,7 +37,7 @@ import polars as pl
 from app.shared.build import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
-from utils.recipe_tiers import plot_entries, tier2_steps, tier3_steps
+from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
 # (D-0363, "provisional value is large enough"); the warning fires ABOVE it (more than 1,000,000), not at it. The TEXT of the warning (`large_plot_warning`)
@@ -63,12 +63,16 @@ class BuildItem:
 
 
 def collections_of(raw: dict) -> list[str]:
-    """Every collection the recipe stores: its joins in the order written, then every table a plot reads directly, in plot order."""
+    """Every collection the recipe stores: its joins in the order written, then every table a plot reads directly, in plot order, then every source table with tier-2 steps (D-1365)."""
     found = list(dict.fromkeys(list((raw.get("joins") or {}).keys())))
     for entry in plot_entries(raw).values():
         target = entry.get("target_dataset")
         if target and target not in found:
             found.append(target)
+    # D-1365: tier 2 runs on any table, so a source table no plot reads that has tier-2 steps is a collection too (its tier 1 is built, then its tier 2)
+    for sid in schema_bodies(raw):
+        if sid not in found and tier2_steps(raw, sid):
+            found.append(sid)
     return found
 
 

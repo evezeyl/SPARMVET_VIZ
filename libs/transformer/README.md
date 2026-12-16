@@ -35,7 +35,7 @@ tier1: # THE TRUNK: Tidy, Clean, Wide Data (Shared foundation)
     - action: polars_str_strip_chars
       columns: [gene_slug]
 
-tier2: # THE BRANCH: Plot-Ready, Long Data (Optional; only on a schema plotted directly)
+tier2: # THE BRANCH: Plot-Ready, Long Data (Optional; runs on any schema, plotted or not)
   steps:
     - action: polars_unpivot
       index: [sample_id, country]

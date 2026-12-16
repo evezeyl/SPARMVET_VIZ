@@ -102,7 +102,7 @@ class Node:
     kind: DS, T1, T2 or T3. name: the schema, table or plot id. path: the recipe element the node belongs to
     (`data_schemas.A`, `joins.J`, `analysis_groups.g.plots.p`). steps_path: where its step list is written (empty for DS).
     collection_kind: `schema` or `join` for DS, T1 and T2, None for T3. read_by_plot: for T2, whether a plot reads the table
-    (a tier-2 list that no plot reads is run nowhere, check S07, J14); False for the other kinds."""
+    (a tier-2 list on a table no plot reads still runs, D-1365); False for the other kinds."""
     id: str
     kind: str
     name: str
@@ -463,10 +463,10 @@ class RecipeGraph:
     # The rule (D-0553, D-0555, D-0560): the user chooses at most one place on a path; the places below a chosen one are derived.
     # `lineage_forward` is the "below" of the study; the first node of an original table (`DS:`, the file as read) is a node and never a place.
     def places(self) -> List[str]:
-        """The nodes where an audit step may be written, in graph order: the tier 1 of every table, the tier 2 of a table that a plot reads
-        (a tier 2 that no plot reads is run nowhere, S07, J14), and the tier 3 of every plot. A `DS:` node is never a place."""
+        """The nodes where an audit step may be written, in graph order: the tier 1 of every table, the tier 2 of a table that a plot reads or that has tier-2 steps
+        (D-1365: tier 2 runs on any table), and the tier 3 of every plot. A `DS:` node is never a place."""
         return [nid for nid, node in self._nodes.items()
-                if not self.is_metadata_node(nid) and (node.kind in ("T1", "T3") or (node.kind == "T2" and node.read_by_plot))]
+                if not self.is_metadata_node(nid) and (node.kind in ("T1", "T3") or (node.kind == "T2" and (node.read_by_plot or node.steps)))]
 
     def is_metadata_node(self, node_id: str) -> bool:
         """True for the tier 1 and the tier 2 of the metadata table (`metadata_schema`): it is never an audit place (D-0632: no audit operation on it;

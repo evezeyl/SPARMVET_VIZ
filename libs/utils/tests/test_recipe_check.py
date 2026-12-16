@@ -167,7 +167,6 @@ CASES = [
     ("S06", "E", lambda r: r["data_schemas"]["A"]["tier1"].pop("steps"), "run"),
     ("S06", "E", lambda r: r["data_schemas"]["A"].update(wrangling={"tier1": []}), "run"),
     ("S01", "E", lambda r: r["data_schemas"]["A"].update(tier9={"steps": []}), "run"),
-    ("S07", "E", lambda r: r["data_schemas"]["A"].update(tier2={"steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}), "run"),
     ("S08", "E", lambda r: r["data_schemas"]["A"].update(input_fields=["id"]), "run"),
     ("S09", "E", lambda r: r["data_schemas"]["A"].pop("null_values"), "run"),
     ("S09", "E", lambda r: r["data_schemas"]["A"].pop("strip"), "run"),
@@ -220,8 +219,6 @@ CASES = [
     ("J06", "E", lambda r: r["joins"]["AB"].update(labels=["v"]), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].update(tier1=[{"action": "polars_join"}]), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].update(steps={"tier1": []}), "run"),
-    ("J14", "E", lambda r: (r["joins"]["AB"].update(tier2={"steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}),
-                            r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")), "run"),
     ("J07", "E", lambda r: r["joins"]["AB"].pop("tier1"), "run"),
     ("X1", "E", lambda r: r["joins"].update(A=copy.deepcopy(r["joins"]["AB"])), "run"),
     ("G01", "E", lambda r: r["analysis_groups"]["g"].pop("ui_label"), "run"),
@@ -968,3 +965,13 @@ def test_a_join_id_with_a_leading_hyphen_is_N01_D_1346():
         r["joins"] = {"-J": {"ui_label": "J", "description": "d", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}}
     found = _n01(change)
     assert any("starts with a hyphen" in m for m in found), found
+
+
+def test_tier2_on_a_table_no_plot_reads_is_allowed_s07_and_j14_are_removed():
+    """D-1365: every table may have a tier 2; the checks S07 (schema) and J14 (join) that refused it are gone."""
+    step = {"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}
+    schema = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"steps": [step]}))
+    join = mutated(lambda r: (r["joins"]["AB"].update(tier2={"steps": [step]}), r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")))
+    for raw in (schema, join):
+        codes = check(raw, "run", file_stem="r").codes()
+        assert "S07" not in codes and "J14" not in codes, codes

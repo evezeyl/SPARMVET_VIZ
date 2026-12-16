@@ -96,11 +96,11 @@ def test_a_tier_2_with_steps_is_a_node_and_an_empty_one_is_not():
     assert lin.node("T2:A").choosable and lin.node("T2:A").tier == 2 and lin.node("T2:A").n_steps == 1
 
 
-def test_a_tier_2_that_no_plot_reads_is_drawn_but_cannot_be_chosen():
+def test_a_tier_2_that_no_plot_reads_is_a_place_that_can_be_chosen():
     lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B")], tier2=[SORT])}, {"p": plot("A")}))
     t2 = lin.node("T2:J")
-    assert not t2.choosable and "no plot reads this tier 2" in t2.not_choosable_reason and "J14" in t2.not_choosable_reason
-    assert "T2:J" not in lin.reach and "T1:J" in lin.reach
+    assert t2.choosable and not t2.not_choosable_reason      # D-1365: tier 2 runs on any table
+    assert "T2:J" in lin.reach and "T1:J" in lin.reach
 
 
 def test_a_joined_table_has_all_its_parents_and_the_node_says_what_it_is():
