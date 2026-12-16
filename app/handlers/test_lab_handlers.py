@@ -1,7 +1,7 @@
 # engine: python-polars (reads uploaded files with Polars for the TEST_LAB tools)
 # @deps
 # provides: function:define_server (test_lab_handlers)
-# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/reformatter.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
+# consumes: app/modules/test_lab_studio.py (scaffold_from_uploads), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), shiny, libs/test_lab/src/test_lab/reformatter.py, libs/test_lab/src/test_lab/aqua_synthesizer.py, libs/test_lab/src/test_lab/dummy.py, libs/test_lab/src/test_lab/anonymiser.py, libs/id_reconciliation/
 # consumed_by: app/src/server.py
 # doc: .claude/rules/rules_test_lab.md §6, .claude/design/spaces/TEST_LAB.md
 # @end_deps
@@ -14,7 +14,7 @@ live in libs/test_lab/ and are called from render functions below.
 
 Individual tool panel handlers are added by:
   TL-UI-RECONCILE-1, TL-UI-SCAFFOLD-1, TL-UI-SYNTH-1,
-  TL-UI-ANON-1, TL-UI-REFORMAT-1.
+  TL-UI-ANON-1, TL-UI-REFORMAT-1, DUMMY-DATA-SHARED-IDS (dummy data).
 """
 
 import io
@@ -539,6 +539,9 @@ def define_server(
     @render.ui
     def tl_synth_ui():
         return ui.div(
+            ui.output_ui("tl_dummy_ui"),
+            ui.hr(),
+            ui.h6("Older tool: one file or a list of column names (demo and stress test)"),
             ui.input_file(
                 "tl_synth_file",
                 "Upload reference TSV (optional — schema inferred from headers)",
@@ -571,6 +574,193 @@ def define_server(
             ),
             class_="p-2",
         )
+
+    # ── Dummy data with shared ids (DUMMY-DATA-SHARED-IDS; D-1352 to D-1355) ──
+    # All the logic is `test_lab.dummy` (pure, seeded). Here: the files and the choices go in, the plan and the zip come out; nothing is kept between runs.
+
+    group_slots = 3
+
+    def _dummy_value(name, default=None):
+        try:
+            return input[name]()
+        except Exception:
+            return default
+
+    @output
+    @render.ui
+    def tl_dummy_ui():
+        import secrets
+        return ui.div(
+            ui.h6("Dummy data from your files (the same fake ids in every file)"),
+            ui.p(
+                "Upload one or more files (for example three data tables and one metadata table). You choose the id column of each file: one real id gets the "
+                "same fake id (ID0001, ...) in every file, so the files can still be joined. Every other column is picked at random from the distinct values of "
+                "that column in your file, so the values are YOUR real values: this is not anonymisation. Headers are kept.",
+                class_="text-muted small",
+            ),
+            ui.input_file("tl_dummy_files", "Files (tab-separated, or .csv, UTF-8)", accept=[".tsv", ".csv", ".txt"], multiple=True),
+            ui.output_ui("tl_dummy_options_ui"),
+            ui.row(
+                ui.column(4, ui.input_text("tl_dummy_seed", "Seed (a whole number; the same files, choices and seed give the same files)",
+                                           value=str(secrets.randbelow(10 ** 6)))),
+                ui.column(4, ui.input_text("tl_dummy_prefix", "A fake id starts with", value="ID")),
+            ),
+            ui.input_file("tl_dummy_ids_from", "Optional: reuse the fake ids of an earlier run (its dummy_id_map.tsv)", accept=[".tsv", ".txt"], multiple=False),
+            ui.input_checkbox("tl_dummy_keep_map", "Also give the id map (real id, fake id). It holds REAL ids: keep it with your real data, do not share it.", value=False),
+            ui.output_ui("tl_dummy_plan_ui"),
+            ui.input_action_button("tl_dummy_generate", "Generate dummy data", class_="btn btn-primary btn-sm mt-2"),
+            ui.output_ui("tl_dummy_status_ui"),
+            ui.download_button("tl_dummy_download", "Download the files (zip)", class_="btn btn-primary btn-sm mt-1"),
+            class_="p-2",
+        )
+
+    @reactive.Calc
+    def _dummy_read():
+        """The uploaded files as text cells (no choices yet): (list of TableIn, error text)."""
+        from test_lab import dummy
+        files = input.tl_dummy_files()
+        if not files:
+            return [], None
+        tables = []
+        for info in files:
+            sep = "," if info["name"].lower().endswith(".csv") else "\t"
+            try:
+                tables.append(dummy.read_table(Path(info["datapath"]), name=info["name"], separator=sep))
+            except (dummy.DummyRefused, OSError) as exc:
+                return [], str(exc)
+        return tables, None
+
+    @output
+    @render.ui
+    def tl_dummy_options_ui():
+        tables, error = _dummy_read()
+        if error:
+            return ui.p(error, class_="text-warning small")
+        cards = []
+        for i, t in enumerate(tables):
+            heads = {str(j): h for j, h in enumerate(t.headers) if h != ""}
+            cards.append(ui.div(
+                ui.strong(t.name), ui.span(f"  ({len(t.rows)} lines, {len(t.headers)} columns)", class_="text-muted small"),
+                ui.input_select(f"tl_dummy_id_{i}", "Id column (optional; never guessed from its name)", choices={"": "(none: made column by column)", **heads}),
+                ui.input_selectize(f"tl_dummy_inv_{i}", "Columns to invent from their type (no real value is copied)", choices=heads, multiple=True),
+                ui.input_text(f"tl_dummy_lines_{i}", f"Lines to make (empty: {len(t.rows)}, as many as the file has)", value=""),
+                ui.tags.details(
+                    ui.tags.summary("Columns that belong together (linked)"),
+                    ui.p("A linked group is picked as one unit from the real combinations of its columns.", class_="text-muted small"),
+                    *[ui.input_selectize(f"tl_dummy_g_{i}_{k}", f"Group {k + 1}", choices=heads, multiple=True) for k in range(group_slots)],
+                ),
+                class_="border rounded p-2 mb-2",
+            ))
+        return ui.TagList(*cards)
+
+    @reactive.Calc
+    def _dummy_tables():
+        """The tables with the user's choices: (list of TableIn, error text)."""
+        import dataclasses
+        tables, error = _dummy_read()
+        if error:
+            return [], error
+        out = []
+        for i, t in enumerate(tables):
+            def header_of(v, t=t):
+                return t.headers[int(v)]
+            idv = _dummy_value(f"tl_dummy_id_{i}", "")
+            inv = tuple(header_of(v) for v in (_dummy_value(f"tl_dummy_inv_{i}", ()) or ()))
+            groups = tuple(g for g in (tuple(header_of(v) for v in (_dummy_value(f"tl_dummy_g_{i}_{k}", ()) or ())) for k in range(group_slots)) if g)
+            raw = (_dummy_value(f"tl_dummy_lines_{i}", "") or "").strip()
+            if raw and not raw.isdigit():
+                return [], f"{t.name}: the number of lines must be a whole number, zero or more (or empty)."
+            out.append(dataclasses.replace(t, id_column=header_of(idv) if idv != "" else None, invented=inv, groups=groups, lines=int(raw) if raw else None))
+        return out, None
+
+    @reactive.Calc
+    def _dummy_plan():
+        from test_lab import dummy
+        tables, error = _dummy_tables()
+        if error or not tables:
+            return None, error
+        try:
+            return dummy.plan(tables), None
+        except dummy.DummyRefused as exc:
+            return None, str(exc)
+
+    @output
+    @render.ui
+    def tl_dummy_plan_ui():
+        p, error = _dummy_plan()
+        if error:
+            return ui.p(error, class_="text-warning small mt-1")
+        if p is None:
+            return ui.p("Upload the files to see what each column will become.", class_="text-muted small mt-1")
+        rows = [ui.tags.tr(*[ui.tags.td(x) for x in (c.file, c.column, c.kind.upper() if c.kind in ("real", "real (linked)") else c.kind, str(c.distinct), c.note)])
+                for c in p.columns]
+        real = p.real_columns()
+        return ui.div(
+            ui.h6("What will happen to each column"),
+            ui.tags.table(
+                ui.tags.thead(ui.tags.tr(*[ui.tags.th(x) for x in ("File", "Column", "Becomes", "Distinct", "How")])),
+                ui.tags.tbody(*rows),
+                class_="table table-sm small",
+            ),
+            ui.p(
+                f"{len(real)} column(s) will hold REAL values of your files, copied as they are. This tool does not anonymise.",
+                class_="fw-bold small",
+            ) if real else ui.p("No column will hold a real value.", class_="small"),
+            *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in p.warnings],
+        )
+
+    @reactive.Calc
+    @reactive.event(input.tl_dummy_generate)
+    def _dummy_result():
+        from test_lab import dummy
+        tables, error = _dummy_tables()
+        if error or not tables:
+            return {"error": error or "Upload the files first."}
+        seed_text = (input.tl_dummy_seed() or "").strip()
+        if not seed_text.lstrip("-").isdigit():
+            return {"error": "The seed must be a whole number."}
+        try:
+            known, ids_from = None, None
+            ids_file = input.tl_dummy_ids_from()
+            if ids_file:
+                known, sha = dummy.read_id_map(Path(ids_file[0]["datapath"]))
+                ids_from = {"name": ids_file[0]["name"], "sha256": sha}
+            result = dummy.make_dummy(tables, int(seed_text), id_prefix=(input.tl_dummy_prefix() or dummy.DEFAULT_PREFIX), id_map=known)
+            files = dummy.output_files(result, tables, keep_id_map=bool(input.tl_dummy_keep_map()), ids_from=ids_from)
+        except (dummy.DummyRefused, OSError) as exc:
+            return {"error": str(exc)}
+        return {"files": files, "zip": dummy.zip_bytes(files), "seed": int(seed_text), "result": result}
+
+    @output
+    @render.ui
+    def tl_dummy_status_ui():
+        if input.tl_dummy_generate() == 0:
+            return ui.p("Choose the id columns, then click Generate.", class_="text-muted small mt-1")
+        r = _dummy_result()
+        if "error" in r:
+            return ui.p(r["error"], class_="text-warning small mt-1")
+        lines = [f"{t.name}: {len(t.rows)} lines" for t in r["result"].tables]
+        return ui.div(
+            ui.p(f"Made with seed {r['seed']}: " + "; ".join(lines) + ". The record file (dummy_data.yaml) is in the zip.", class_="text-muted small mt-1"),
+            ui.p("The id map is in the zip and holds REAL ids: do not share it.", class_="text-warning small") if "dummy_id_map.tsv" in r["files"] else ui.div(),
+            *[ui.p("Warning: " + w, class_="text-warning small mb-1") for w in r["result"].plan.warnings],
+        )
+
+    @render.download(filename=lambda: _dummy_download_filename())
+    async def tl_dummy_download():
+        r = _dummy_result()
+        if "error" in r:
+            yield b""
+            return
+        yield r["zip"]
+
+    def _dummy_download_filename():
+        r = _dummy_result()
+        if "error" in r:
+            return "dummy_data.zip"
+        return f"dummy_data_seed{r['seed']}.zip"
+
+    # ── end DUMMY-DATA-SHARED-IDS ────────────────────────────────────────
 
     @reactive.Calc
     def _synth_file_info():

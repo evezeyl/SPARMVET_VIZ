@@ -366,7 +366,8 @@ def main():
     parser = argparse.ArgumentParser(
         description=(
             "AquaSynthesizer: two-step synthetic data generator. "
-            "Use AquaSynthesizer().propose_config(source) + .generate(config) for the new API."
+            "Use AquaSynthesizer().propose_config(source) + .generate(config) for the new API. "
+            "For dummy data with the same fake ids in several files, values picked from your own files and linked columns, use `python -m test_lab.dummy --help` instead."
         )
     )
     parser.add_argument("--generate_only", nargs='+', help="Quick generate mode: provide headers as list")
