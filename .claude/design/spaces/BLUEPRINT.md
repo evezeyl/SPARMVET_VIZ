@@ -676,16 +676,16 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 +----------------------+-------------------------------------------------+-------------------------+
 ```
 
-The left panel chooses the part worked on (map and tree, each foldable); the right panel holds the form of that part; the centre shows the table, the plot, the recipe text (editable only with the flag `data_analysis_recipe_edit_enabled`, section 13; a change there is one edit), the list of problems, and the Claude panel folded under them.
+The left panel chooses the part worked on (map and tree, each foldable); the right panel holds the form of that part; the centre shows the table, the plot, the recipe text (editable only with the flag `data_analysis_recipe_edit_enabled`, section 13; a change there is one edit), the list of problems, and the Claude helper as a tab of this centre panel, possibly the last tab (D-1364; it replaces the folding under the centre views). The box drawn under the table in the picture above shows the helper's content when its tab is open.
 
 ### 8.2 The words at the key moments (PROPOSAL, plain; to be read by Eve)
 
 | Moment | Words |
 |---|---|
-| New recipe | "New recipe. Give it a short id (letters, digits, _ or -). The file will be <id>.yaml in this BLUEPRINT session. Nothing in HOME changes." |
+| New recipe | "New recipe. Give it a short id (letters, digits, _ or -). The file will be <id>.yaml in this BLUEPRINT session. Nothing in HOME changes. Next: add your data files." |
 | Import | "Imported amr_study.yaml into a new session. The original file is not changed. 4 included files and 3 data files were copied. Check: 0 errors, 2 warnings." |
-| Shared file | "This step goes into wrangling/Summary_wrangling.yaml. Table Summary_quality reads the same file, so the step would run there too. [Add to both] [Give Summary its own copy first] [Cancel]" |
-| Tier 2 | "Tier 2 of a table runs only when a plot reads this table directly. Plots that read it now: none." |
+| Shared file | "Table Summary_quality shares these steps with Summary, so your new step would change both. This step goes into wrangling/Summary_wrangling.yaml. [Add to both] [Give Summary its own copy first] [Cancel]" |
+| Tier 2 | "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." (shown only when table A also feeds a join; M809 point 4, the Tier 2 moment is row 4; D-1365: tier 2 runs for any table, the row's old sentence is withdrawn) |
 | Tier 3 | "Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2." |
 | Step counts | "Step 2 (modif_filter): 412 rows before, 380 after (32 removed)." |
 | Step fails | "Table Summary stops at step 3 (modif_filter): the column 'scor' does not exist. Did you mean 'score'? Shown: the table after step 2." |
@@ -777,7 +777,7 @@ Rules of the plan:
 | S16a | Recipe agent instructions (7.1, D-1138, D-1141): the curated file (parts 1 to 3) rewritten; the generator of parts 4 to 6 (structure, index by `actions_at`, detail at the place); the committed `recipe_agent.generated.md`; the deployment's `instructions_file` points at the curated file | snapshot, coverage, place-detail, no-copy and length tests (7.1); break the spec once: the snapshot test fails | the deployment key `instructions_file` changes: bootloader config tests; HOME suite (the old chat panel reads it until S21) | M | [sonnet/high] | S11 | DONE merge 9f277564 |
 | S17 | Eve reads the words of section 8.2 (first use, plain words) and the curated agent instructions (7.1) before the screen is built | her corrections written into 8.2 and the curated file | no code | - | Eve | S14, S16a | open |
 | **Phase C: the screen and the clean-up** | | | | | | | |
-| S18 | Shiny screen in `app/blueprint`: layout, tree, generated forms, preview tabs, check line, undo, recipe text tab; `server.py` wires it with `BlueprintSettings` | a few browser tests (add a step, see the preview, undo); the rest is covered headless | `server.py` changes: HOME suite, golden baseline, selected browser tests plus the smoke set (D-0798) | L | [sonnet/medium] | S11-S15, S17 | open |
+| S18 | Shiny screen in `app/blueprint`: layout, tree, generated forms, preview tabs, check line, undo, recipe text tab; `server.py` wires it with `BlueprintSettings` | a few browser tests (add a step, see the preview, undo); the rest is covered headless | `server.py` changes: HOME suite, golden baseline, selected browser tests plus the smoke set (D-0798) | L | [sonnet/medium] | S11-S15 (S17 does not gate it: the screen is built with the words as they are, D-1367) | open |
 | S19 | Map panel (D-1145): choosing places, the node menu with "Branch from here" | a click selects the same place as the tree (browser); every place reachable from map or tree (headless); the map's data equal to `lineage_layout` | BLUEPRINT only; S1 boundary test | M | [sonnet/medium] | S2, S12a, S18 | open |
 | S20 | Claude panel in the centre | proposal shown as a diff; Apply then Undo (browser) | BLUEPRINT only; S1 boundary test | S-M | [sonnet/medium] | S16, S16a, S16b, S18 | open |
 | S21a | MOVE the two navigator functions HOME's export uses (`build_plot_lineage`, `recipe_structure_of_file` and their helpers) out of `blueprint_arch`, unchanged | the lineage section of an export of the demo recipe recorded before, byte-equal after | the lineage section of an export of the demo recipe byte-equal; HOME export tests | S-M | [sonnet/medium] | - | DONE merge 1a43b1c1 |
@@ -831,7 +831,7 @@ State 2026-12-12: steps 1 to 7 are built apart from S13 (the preview, open) and 
 | 6 | S12 draft session [opus/medium] | S11b summaries and engine help [sonnet/medium]; then S16a agent instructions [sonnet/high] | cost per change recorded (6.1); session tests |
 | 7 | S13 preview on `app/shared` [opus/high] | S12a branch actions [sonnet/high]; S12c start check [sonnet/medium]; then S14 checks [sonnet/medium] | differential test against HOME's build; preview cost of a join and a plot recorded |
 | 8 | S16 Claude adapters [opus/medium] | S15a example-data reader (after D-1156 with D-1225) [sonnet/high]; S15 export [sonnet/medium] | fake CLI and API tests; export passes HOME's gate from a fresh folder |
-| 9 | (no Opus slice) | S16b on/off and key [sonnet/high]; S16c deployment keys (after D-1157) [sonnet/medium]; S17 Eve reads the words of 8.2 and the curated instructions | the tests of 7.3; Eve's corrections written in |
+| 9 | (no Opus slice) | S16b on/off and key [sonnet/high]; S16c deployment keys (after D-1157) [sonnet/medium]; S17 Eve reads the words of 8.2 and the curated instructions (does not gate S18, D-1367) | the tests of 7.3; Eve's corrections written in |
 | 10 | (no Opus slice) | S18 screen [sonnet/medium]; then S19 map with branching [sonnet/medium] and S20 Claude panel [sonnet/medium] | browser tests of the screen; HOME suite and selected browser tests (`server.py` changed) |
 | 11 | (no Opus slice) | S21 retire the old code [sonnet/medium]; then D2 records [sonnet/medium] | S1 with an empty allow-list; no action entry has `context`; audits of UML and documents pass |
 
@@ -997,7 +997,7 @@ Where the nearest points stand (each is a design choice inside decisions of Eve,
 - **Recipe form 3 (derived tables, `from:`, D-0496)**: not BLUEPRINT's question: it is one non-blocking item (O13) in `recipe_format_spec.md` section 21, row 25 of section 16 points there; it blocks nothing here.
 - **The rule "one column name, one meaning; declare the ID key" (D-0498)** is decided; only its placing is open (section 16 row 26, PROVISIONAL).
 - **The study's items 112 and 113** are answered: D-1156 and D-1225; D-1157.
-- **The words of section 8.2 and the curated agent instructions** wait for her reading (slice S17); that is her review, not a conflict.
+- **The words of section 8.2 and the curated agent instructions** wait for her reading (slice S17); that is her review, not a conflict. The screen does not wait for it (D-1367).
 
 ## 18. Built differs
 
