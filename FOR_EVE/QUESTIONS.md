@@ -22,8 +22,6 @@ Owner: the coordinator.
 
 (none)
 
-Already fixed or being fixed, no answer needed: a plot id of 237 to 255 characters passes today's check but the exported bundle cannot be extracted (Linux unzip fails); the length check will count the names of the exported files too (build started; this is what the length rule is for). A separate finding: the Windows release of dev cannot be built unchanged, because a library added for the Claude helper has paths longer than the release's 135-character limit; being looked into, a question follows.
-
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
