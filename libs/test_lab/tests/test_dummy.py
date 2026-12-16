@@ -488,3 +488,151 @@ def test_help_is_complete(capsys):
     text = capsys.readouterr().out
     for word in ("--id-column", "--invent", "--group", "--seed", "--ids-from", "--keep-id-map", "--dry-run", "--out-dir", "NOT ANONYMISATION"):
         assert word in text
+
+
+# ---- more lines than the input: ids that were unique stay unique (D-1353 point 1) -------------------------------------------------------------
+
+def _unique(n_ids, name="u.tsv", **kw):
+    return table(name, ["id", "v"], [(f"s{i}", f"v{i % 3}") for i in range(n_ids)], id_column="id", **kw)
+
+
+def test_unique_ids_stay_unique_with_more_lines():
+    r = make_dummy([_unique(87, lines=100)], 1)
+    ids = col(r, 0, "id")
+    assert len(ids) == 100 and len(set(ids)) == 100
+    assert not any(i.startswith("s") for i in ids)                 # no real id written
+    assert r.tables[0].new_id_lines == 13 and len(r.new_ids) == 13
+    assert set(r.new_ids) <= set(ids) and not (set(r.new_ids) & set(r.id_map.values()))     # the new ids are new, and not in the id map
+
+
+def test_new_ids_have_the_same_form_and_continue_the_numbering():
+    r = make_dummy([_unique(5, lines=8)], 1)
+    assert sorted(col(r, 0, "id")) == [f"ID{i:04d}" for i in range(1, 9)]
+
+
+def test_a_metadata_file_with_one_line_per_id_is_extended_automatically():
+    data = _unique(10, "data.tsv", lines=14)
+    meta = table("meta.tsv", ["id", "farm"], [(f"s{i}", f"f{i % 2}") for i in range(10)], id_column="id")
+    r = make_dummy([data, meta], 3)
+    d, m = col(r, 0, "id"), col(r, 1, "id")
+    assert len(d) == 14 and len(m) == 14 and len(set(d)) == 14 and len(set(m)) == 14
+    assert set(d) == set(m)                                        # same ids in both files
+    assert r.tables[1].new_id_lines == 4
+    assert set(col(r, 1, "farm")) <= {"f0", "f1"}                  # the added lines follow the rule of the column: a value of the file
+    p = plan([data, meta])
+    assert any("meta.tsv" in n and "extended by 4" in n for n in p.notes) and any("data.tsv" in n and "4 new id" in n for n in p.notes)
+    assert "NEW IDS:" in dummy.format_plan(p)
+
+
+def test_the_extended_file_gets_more_lines_than_it_was_asked_when_another_file_needs_more_ids():
+    data = _unique(10, "data.tsv", lines=14)
+    meta = _unique(10, "meta.tsv", lines=12)
+    r = make_dummy([data, meta], 3)
+    assert len(r.tables[1].rows) == 14
+    assert any("12 lines were asked but 14 are written" in n for n in plan([data, meta]).notes)
+
+
+def test_a_file_with_repeated_ids_gets_new_ids_that_repeat_about_as_in_the_file():
+    rows = [(f"s{i % 30}", "x") for i in range(87)]                # 30 samples over 87 lines
+    t = table("r.tsv", ["id", "v"], rows, id_column="id", lines=100)
+    r = make_dummy([t], 5)
+    ids = col(r, 0, "id")
+    assert len(ids) == 100
+    assert len(set(ids)) == 30 + 5                                 # ceil(13 * 30 / 87) = 5 new ids: about 35 samples
+    new = [i for i in ids if i in r.new_ids]
+    assert len(new) == 13 and set(new) == set(r.new_ids)
+    first = ids[:87]
+    assert first == [r.id_map[f"s{i % 30}"] for i in range(87)]    # the 87 lines keep their ids
+    assert not any(i in r.new_ids for i in first)
+
+
+def test_repeated_ids_in_a_file_do_not_extend_a_file_with_unique_ids_by_themselves_but_the_new_ids_reach_it():
+    data = table("d.tsv", ["id", "g"], [(f"s{i % 4}", "x") for i in range(8)], id_column="id", lines=12)
+    meta = table("m.tsv", ["id", "farm"], [(f"s{i}", "f") for i in range(4)], id_column="id")
+    r = make_dummy([data, meta], 2)
+    new = set(r.new_ids)
+    assert new <= set(col(r, 0, "id")) and new <= set(col(r, 1, "id"))
+    assert len(col(r, 1, "id")) == len(set(col(r, 1, "id"))) == 4 + len(new)
+
+
+def test_more_lines_with_ids_from_keeps_the_known_fake_ids_and_the_new_ones_do_not_collide():
+    first = make_dummy([_unique(4)], 1)
+    later = _unique(4, lines=7)
+    r = make_dummy([later], 2, id_map=dict(first.id_map))
+    ids = col(r, 0, "id")
+    assert len(set(ids)) == 7
+    assert set(first.id_map.values()) <= set(ids)                  # the reused ids keep their fake ids
+    assert set(r.new_ids).isdisjoint(first.id_map.values())
+    assert r.id_map == first.id_map                                # the map holds the real ids only
+
+
+def test_the_id_map_file_and_the_record_hold_no_new_id_as_a_real_one():
+    t = _unique(6, lines=9)
+    r = make_dummy([t], 4)
+    files = output_files(r, [t], keep_id_map=True)
+    assert len(files["dummy_id_map.tsv"].decode().splitlines()) == 1 + 6 + 3          # real ids, and the 3 new ids with an empty real id
+    rec = files["dummy_data.yaml"].decode()
+    assert "new_ids:" in rec and "count: 3" in rec and "new_id_lines: 3" in rec
+
+
+def test_same_seed_same_bytes_with_more_lines():
+    ts = [_unique(10, "a.tsv", lines=15), table("b.tsv", ["id"], [(f"s{i % 3}",) for i in range(9)], id_column="id", lines=14)]
+    a, b = output_files(make_dummy(ts, 8), ts), output_files(make_dummy(ts, 8), ts)
+    assert a == b
+    assert a != output_files(make_dummy(ts, 9), ts)
+
+
+def test_more_lines_edge_cases():
+    one = make_dummy([_unique(1, lines=3)], 1)                     # one line, more asked
+    assert len(set(col(one, 0, "id"))) == 3
+    empty = table("e.tsv", ["id", "v"], [("a", "1"), ("", "2"), ("b", "3")], id_column="id", lines=5)
+    r = make_dummy([empty], 1)
+    ids = col(r, 0, "id")
+    assert len(ids) == 5 and ids.count("") == 1 and len(set(ids) - {""}) == 4       # the empty id cell stays, the ids are 4 different ones
+    none = table("n.tsv", ["id"], [("",), ("",)], id_column="id", lines=4)
+    assert col(make_dummy([none], 1), 0, "id") == [""] * 4         # no id at all: nothing is invented
+    nocol = table("c.tsv", ["x"], [("a",), ("b",)], lines=5)
+    assert len(make_dummy([nocol], 1).tables[0].rows) == 5
+
+
+def test_fewer_lines_keep_picking_among_the_real_ids_without_new_ids():
+    r = make_dummy([_unique(10, lines=6)], 1)
+    ids = col(r, 0, "id")
+    assert len(ids) == 6 and len(set(ids)) == 6 and not r.new_ids
+    assert set(ids) <= set(r.id_map.values())
+    assert plan([_unique(10, lines=6)]).notes == ()
+
+
+def test_the_command_dry_run_says_which_files_get_new_ids_and_which_are_extended(tmp_path, capsys):
+    (tmp_path / "data.tsv").write_text("id\tv\n" + "".join(f"s{i}\tx\n" for i in range(5)))
+    (tmp_path / "meta.tsv").write_text("id\tfarm\n" + "".join(f"s{i}\tf\n" for i in range(5)))
+    rc = main([str(tmp_path / "data.tsv"), str(tmp_path / "meta.tsv"), "--out-dir", str(tmp_path / "out"), "--id-column", "data.tsv", "id",
+               "--id-column", "meta.tsv", "id", "--lines", "data.tsv", "8", "--seed", "1", "--dry-run"])
+    out = capsys.readouterr().out
+    assert rc == 0 and "NEW IDS: data.tsv:" in out and "NEW IDS: meta.tsv: has one line per id, so it is extended by 3" in out
+    assert not (tmp_path / "out").exists()
+
+
+def test_two_chained_runs_with_more_lines_never_use_a_fake_id_twice():
+    a_t = _unique(5, "a.tsv", lines=9)
+    first = make_dummy([a_t], 1)
+    files = output_files(first, [a_t], keep_id_map=True)
+    known, _ = read_id_map(files[dummy.ID_MAP_NAME])
+    assert known.reserved == frozenset(first.new_ids) and set(known) == set(first.id_map)
+    b_t = table("b.tsv", ["id", "v"], [(f"t{i}", "x") for i in range(4)], id_column="id", lines=8)     # other real ids, more lines
+    second = make_dummy([b_t], 2, id_map=known)
+    one, two = set(col(first, 0, "id")), set(col(second, 0, "id"))
+    assert not one & two and len(two) == 8
+
+
+def test_an_id_map_without_new_id_rows_still_works_and_a_row_with_no_fake_id_is_refused():
+    known, _ = read_id_map(b"real_id\tfake_id\nx\tID0001\n")
+    assert dict(known) == {"x": "ID0001"} and not known.reserved
+    with pytest.raises(DummyRefused):
+        read_id_map(b"real_id\tfake_id\n\t\n")
+    with pytest.raises(DummyRefused):
+        read_id_map(b"real_id\tfake_id\nx\tID0001\n\tID0001\n")
+
+
+def test_the_plan_says_a_later_run_cannot_know_the_new_ids_without_the_map():
+    assert any("cannot know them" in n for n in plan([_unique(3, lines=5)]).notes)
