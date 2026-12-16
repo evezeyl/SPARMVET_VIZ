@@ -31,6 +31,14 @@ To ensure a seamless developer experience, the SDK follows a linear automation p
 - **Process**: Samples the specific categorical pools and numeric ranges from "Ground Truth" data to generate valid synthetic isolates.
 - **The PK Anchor Pool**: Uses an "Anchor Key" strategy to ensure that synthetic hits in analysis tables (MLST, Virulence) correctly reference existing samples in the metadata table, solving the **PK Mismatch** blocker.
 
+### Stage C2: Dummy data with shared ids (`test_lab.dummy`)
+- **Focus**: Fake data for public examples and for working with an AI, from your own files. **This is not anonymisation**: the values are your real values, copied as they are; the tool lists the columns that hold real values before it writes.
+- **Several files in one run** (for example three data tables and one metadata table). You name the id column of each file (it is never guessed from its name; it need not be unique; a file may have none). One real id gets the same fake id (`ID0001`, ...) in every file, so the files can still be joined; a repeated id stays repeated and no new repeat is made.
+- **Other columns**: picked at random, with repetition, from the distinct values of the column in the file. Every distinct value appears at least once (an empty cell counts as a value). When fewer lines are made than a column has distinct values, the tool warns and names the column. A column can be set to "invented" (made from its type). Headers are kept as written. Each output has the line count of its input unless you ask for another number for a file.
+- **Linked columns**: columns that belong together (country and region, for example) are named as a group and picked as one unit from their real combinations; every real combination appears at least once.
+- **Same input, same choices and same seed give the same files.** A record file (`dummy_data.yaml`, no real value) says what was done. The id map (real id, fake id) holds real ids, so it is written only when you ask (`--keep-id-map`) and kept with your real data; a later run reads it (`--ids-from`) so a new file gets the same fake ids.
+- **Command**: `python -m test_lab.dummy FILE [FILE ...] --out-dir DIR --id-column FILE COLUMN [--group FILE COL COL] [--invent FILE COL] [--lines FILE N] [--seed N] [--keep-id-map] [--ids-from MAP] [--dry-run]` (`--help` explains each option). The same function is behind the "Synthetic Data" panel of Test Lab.
+
 ### Stage D: Relational Reconciliation (`IDReconciliationEngine`)
 - **Focus**: Cleaning and Alignment of Primary/Secondary Keys.
 - **Library**: `libs/id_reconciliation/` — use `IDReconciliationEngine` directly.
