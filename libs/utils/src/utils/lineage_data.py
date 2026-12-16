@@ -288,8 +288,8 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
             table_kind = "original" if node.collection_kind == "schema" else "joined"
             tier = 1 if node.kind == "T1" else 2
             kind = node.kind
-            if node.kind == "T1" and not children[nid]:
-                kind = "result"
+            if node.kind in ("T1", "T2") and not children[nid]:
+                kind = "result"  # D-1365: a tier 2 that nothing reads is itself a result
             steps_words = _count(n, "step", "steps") if n else "no step"
             if node.kind == "T2":
                 what = f"Table {shown_of(nid)} after its T2 ({steps_words})."

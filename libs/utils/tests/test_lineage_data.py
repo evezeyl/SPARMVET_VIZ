@@ -101,6 +101,9 @@ def test_a_tier_2_that_no_plot_reads_is_a_place_that_can_be_chosen():
     t2 = lin.node("T2:J")
     assert t2.choosable and not t2.not_choosable_reason      # D-1365: tier 2 runs on any table
     assert "T2:J" in lin.reach and "T1:J" in lin.reach
+    # D-1365: a tier 2 that nothing reads is itself a result, reached from its tier 1
+    assert t2.kind == "result" and lin.reach["T2:J"].results == ("T2:J",) and lin.reach["T1:J"].results == ("T2:J",)
+    assert lin.node("T1:J").kind == "T1"
 
 
 def test_a_joined_table_has_all_its_parents_and_the_node_says_what_it_is():
