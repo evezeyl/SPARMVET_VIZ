@@ -1,0 +1,188 @@
+"""BLUEPRINT screen, slice BP-S19, in a browser (qa app features): the map of the data, its link to the tree, the node menu, and the editable recipe text.
+
+What is tested (the design expects, before the run): a click on a dot selects the same place as a click on its tree line; a click on the tree moves the mark on the map; the menu of the
+selected node offers "Branch from here" (the branch is made, one edit, one undo), "Add a step here" and "Show in the recipe text" (the tab opens at the file of the tier); a recipe with
+no plot and no join still draws a map; with the flag `data_analysis_recipe_edit_enabled` the recipe text is a text box and Apply is ONE edit that the check judges and Undo takes back.
+
+Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_map_browser.py -q
+
+# @deps
+# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/lineage_view.js
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1)
+# @end_deps
+"""
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+from shiny.pytest import create_app_fixture
+
+HERE = Path(__file__).parent
+REPO = HERE.parents[1]
+FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
+DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
+ISOLATES = "isolate\tpicked\tweight\tcode\n" + "".join(f"{i:03d}\t2024-01-{i % 28 + 1:02d}\t{i * 0.5}\tA{i}\n" for i in range(1, 21))
+
+map_app = create_app_fixture(str(HERE / "blueprint_map_app.py"), scope="module")
+
+
+def _wait(page: Page) -> None:
+    page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=60000)
+    page.wait_for_timeout(300)
+
+
+def _dot(page: Page, place: str):
+    return page.locator(f".spv-bp-map .spv-lin-dot[data-id='{place}']")
+
+
+@pytest.fixture(scope="module")
+def demo_page(browser, map_app):
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    page = browser.new_page()
+    page.goto(map_app.url)
+    page.wait_for_selector("#bp-import_path")
+    page.fill("#bp-import_path", str(DEMO))
+    page.click("#bp-do_import")
+    expect(page.locator("#bp-message_text")).to_contain_text("The original file is not changed", timeout=60000)
+    expect(page.locator(".spv-bp-tree")).to_contain_text("Summary_quality", timeout=60000)
+    page.wait_for_selector(".spv-bp-map .spv-lin-dot", timeout=60000)
+    yield page
+    page.close()
+
+
+def test_the_map_is_drawn_from_the_shared_script_with_a_dot_per_place(demo_page: Page):
+    page = demo_page
+    expect(_dot(page, "T1:Summary")).to_be_visible()
+    expect(_dot(page, "T3:miaou")).to_be_attached()
+    assert page.locator(".spv-bp-map .spv-lineage[data-single='1']").count() == 1
+    assert page.locator(".spv-bp-map .spv-lin-staged").is_hidden()        # HOME's list of chosen places is not part of this screen
+
+
+def test_a_click_on_a_dot_selects_the_same_place_as_the_tree(demo_page: Page):
+    page = demo_page
+    _dot(page, "T1:ResFinder").dispatch_event("click")
+    _wait(page)
+    expect(page.locator(".spv-bp-chosen")).to_have_count(1)
+    expect(page.locator(".spv-bp-chosen")).to_contain_text("Tier 1")
+    expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table ResFinder")
+    expect(page.locator("#bp-shared_text, .spv-bp-right h5").first).to_contain_text("ResFinder")
+    tree_selected = page.locator(".spv-bp-chosen").get_attribute("onclick")
+    assert "tier:schema:ResFinder:tier1" in tree_selected                       # the very node a click on its tree line selects
+    # a second click on the same dot keeps it selected (it is never toggled off)
+    _dot(page, "T1:ResFinder").dispatch_event("click")
+    _wait(page)
+    expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table ResFinder")
+
+
+def test_a_click_on_the_tree_moves_the_mark_on_the_map(demo_page: Page):
+    page = demo_page
+    page.locator("button.spv-bp-node[onclick*='tier:join:ST22_Anchor:tier1']").click()
+    _wait(page)
+    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(1)
+    assert page.locator(".spv-bp-map .spv-lin-dot.chosen").get_attribute("data-id") == "T1:ST22_Anchor"
+    # a tier that the map does not draw (an empty tier 2): nothing is marked, the tree selection stays
+    page.locator("button.spv-bp-node[onclick*='tier:schema:Summary:tier2']").click()
+    _wait(page)
+    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(0)
+    expect(page.locator(".spv-bp-chosen")).to_contain_text("Tier 2")
+
+
+def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(demo_page: Page):
+    page = demo_page
+    _dot(page, "T1:Summary").dispatch_event("click")
+    _wait(page)
+    menu = page.locator(".spv-bp-mapmenu")
+    expect(menu).to_contain_text("Branch from here")
+    menu.locator("button[data-branch='new_plot']").click()
+    _wait(page)
+    page.fill("#bp-br_id", "from_map")
+    page.fill("#bp-br_label", "From the map")
+    page.click("#bp-branch_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("plot")
+    expect(page.locator(".spv-bp-tree")).to_contain_text("from_map")
+    page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='T3:from_map']", state="attached", timeout=30000)
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator(".spv-bp-tree")).not_to_contain_text("from_map")
+    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='T3:from_map']").count() == 0
+
+
+def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(demo_page: Page):
+    page = demo_page
+    _dot(page, "T2:ResFinder").dispatch_event("click")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='add']").click()
+    _wait(page)
+    expect(page.locator("#bp-step_action")).to_be_visible()
+    page.click("#bp-step_cancel")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait(page)
+    expect(page.locator("a[data-value='Recipe text'].active")).to_be_visible()
+    expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"wrangling/ResFinder_wrangling_tier2\.yaml$"), timeout=15000)
+
+
+def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_page: Page):
+    """The flag is on in this app. A change of the text is ONE edit: the message says so, the check line judges it, Undo takes it back (design 6, D-0009)."""
+    page = demo_page
+    page.click("a[data-value='Recipe text']")
+    _wait(page)
+    box = page.locator("#bp-text_edit")
+    expect(box).to_be_visible()
+    original = box.input_value()
+    changed = original.replace("id:", "id:", 1) + "\n# a note written in the text box\n"
+    box.fill(changed)
+    page.click("#bp-text_apply")
+    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("errors")
+    expect(page.locator("#bp-text_edit")).to_have_value(changed, timeout=15000)
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("Undone")
+    expect(page.locator("#bp-text_edit")).to_have_value(original, timeout=15000)
+
+
+def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
+    page = browser.new_page()
+    try:
+        data = tmp_path / "isolates.tsv"
+        data.write_text(ISOLATES, encoding="utf-8")
+        page.goto(map_app.url)
+        page.click("#bp-start_new")
+        _wait(page)
+        page.fill("#bp-new_id", "iso_map")
+        page.set_input_files("#bp-data_files", str(data))
+        expect(page.locator("text=isolates.tsv").first).to_be_visible(timeout=15000)
+        page.select_option("#bp-idcol_isolates_tsv", "isolate")
+        page.click("#bp-create_session")
+        _wait(page)
+        page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='T1:isolates']", state="attached", timeout=30000)
+        assert page.locator(".spv-bp-map .spv-lin-dot[data-id^='T3:']").count() == 0
+    finally:
+        page.close()
+
+
+def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo(demo_page: Page):
+    """The check judges a text edit that names an action nobody registered: the dot of that place gets a "!" (not drawn again), Undo takes it away."""
+    page = demo_page
+    _dot(page, "T1:Summary").dispatch_event("click")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait(page)
+    box = page.locator("#bp-text_edit")
+    expect(box).to_be_visible(timeout=15000)
+    text = box.input_value()
+    assert "action: " in text
+    page.locator("#bp-text_edit").fill(re.sub(r"action: \S+", "action: polars_no_such_action", text, count=1))
+    page.click("#bp-text_apply")
+    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error")
+    marks = page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!")
+    expect(marks).to_have_count(1, timeout=15000)
+    page.click("#bp-undo")
+    _wait(page)
+    expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
+    expect(page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!")).to_have_count(0, timeout=15000)

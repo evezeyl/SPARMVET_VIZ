@@ -1,4 +1,4 @@
-// lineage_view.js - the lineage panel of HOME (Audit mode): a list (the reader and the text twin of every dot) and a map of dots, to choose the place of an audit step (D-0629, D-0634)
+// lineage_view.js - the lineage panel of HOME (Audit mode), also the map of BLUEPRINT in SINGLE mode (data-single="1", data-ns; BP-S19, app/blueprint/map_panel.py): a list (the reader and the text twin of every dot) and a map of dots, to choose the place of an audit step (D-0629, D-0634)
 //
 // Vanilla JS, no external dependencies, ADR-071 compliant (no CDN). First-party script, not a vendored asset.
 //
@@ -48,8 +48,8 @@
     Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
     return e;
   }
-  function send(name, value) {
-    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue(name, value, { priority: "event" });
+  function send(name, value, ns) {
+    if (window.Shiny && Shiny.setInputValue) Shiny.setInputValue((ns || "") + name, value, { priority: "event" });
   }
   function clamp(v, lim) { return Math.max(lim[0], Math.min(lim[1], v)); }
 
@@ -116,14 +116,27 @@
     var data;
     try { data = JSON.parse(script.textContent); } catch (e) { root.appendChild(el("div", "spv-lin-error", "The lineage cannot be read (the data of the panel is not valid).")); return; }
     root.setAttribute("data-built", "1");
+    // BLUEPRINT (slice BP-S19) mounts the same panel inside a Shiny module and in SINGLE mode: `data-ns` is the module's input prefix (HOME has none, so its input names are unchanged);
+    // `data-single="1"` makes the choice one place that is replaced by the next click and never toggled off, keeps nothing in the page's memory and does not tell the server a choice the
+    // user did not make; the server moves the mark with the message "lineage_select".
+    var ns = root.getAttribute("data-ns") || "";
+    var single = root.getAttribute("data-single") === "1";
+    function sendNs(name, value) { send(name, value, ns); }
+    // the marks of audit steps and the shown place are HOME's; a single panel (BLUEPRINT) draws neither
+    // a single panel (BLUEPRINT) marks, with a "!", the places where the check found a problem (message "lineage_problems"); HOME's panel marks, with a "*", the places that hold an audit step
+    var problems = {};
+    var MARK = single ? "!" : "*";
+    function marksNow() { return single ? problems : lastMarks; }
+    function shownNow() { return single ? null : lastShown; }
     var byId = {};
     data.nodes.forEach(function (n) { byId[n.id] = n; });
     var st = { chosen: {}, order: [], mode: "whole", hot: null, last: null, layoutKey: null, reveal: null, stagedKey: null };
     var memoryKey = String(data.recipe_id || "") + "#" + data.nodes.map(function (n) { return n.id; }).join("|");
     function remember() {
+      if (single) return;
       memory = { key: memoryKey, chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice(), last: st.last, mode: st.mode };
     }
-    if (memory && memory.key === memoryKey) {
+    if (!single && memory && memory.key === memoryKey) {
       st.chosen = JSON.parse(JSON.stringify(memory.chosen)); st.order = memory.order.slice(); st.last = memory.last; st.mode = memory.mode;
       root.setAttribute("data-chosen", JSON.stringify(st.order.reduce(function (acc, g) { return acc.concat(st.chosen[g] || []); }, [])));
     }
@@ -147,7 +160,7 @@
     (data.legend || []).forEach(function (it) {
       var item = el("span", "spv-lin-legend-item");
       if (it.kind !== "mark") item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));      // a mark is the character in its words
-      item.appendChild(el("span", "", it.text));
+      item.appendChild(el("span", "", (single && it.kind === "mark") ? "!: the check found a problem at this place (see the Problems tab)" : it.text));
       legend.appendChild(item);
     });
     root.appendChild(legend);
@@ -160,7 +173,7 @@
     var showSel = el("button", "btn btn-primary spv-lin-showsel", "Show selection");
     showSel.type = "button"; showSel.disabled = true;
     showSel.title = "Show the first place you chose in the data preview. Choosing a place does not change what is shown.";
-    showSel.addEventListener("click", function () { send("lineage_show", { place: null, t: Date.now() }); });
+    showSel.addEventListener("click", function () { sendNs("lineage_show", { place: null, t: Date.now() }); });
     staged.appendChild(stagedList);
     staged.appendChild(showSel);
     root.appendChild(staged);
@@ -262,7 +275,7 @@
           vb.setAttribute("data-place", n.show_place);
           vb.title = "Look at " + n.shown + " (read-only: no audit step can be written here)";
           vb.setAttribute("aria-label", "Show " + n.line + ", read-only");
-          vb.addEventListener("click", function (ev) { ev.stopPropagation(); send("lineage_show", { place: n.show_place, t: Date.now() }); });
+          vb.addEventListener("click", function (ev) { ev.stopPropagation(); sendNs("lineage_show", { place: n.show_place, t: Date.now() }); });
           vb.addEventListener("keydown", function (ev) { ev.stopPropagation(); });
           line.appendChild(vb);
         }
@@ -339,7 +352,7 @@
       st.last = id;
       if (!n.choosable) { st.hot = id; if (n.viewable) st.reveal = id; paint(); return; }          // a source file or a figure is never chosen: its "Show" is in the list
       var cur = st.chosen[n.group] || [];
-      choose(n.group, (cur.length === 1 && cur[0] === id) ? [] : [id]);
+      choose(n.group, (!single && cur.length === 1 && cur[0] === id) ? [] : [id]);
     }
 
     // the places chosen in the order the user chose them (an object's keys would sort the graph numbers): the first one is what "Show selection" shows
@@ -350,12 +363,22 @@
     }
 
     function choose(group, ids) {
+      if (single) { st.chosen = {}; st.order = []; }
       st.order = st.order.filter(function (g) { return String(g) !== String(group); });
       if (ids.length) { st.chosen[group] = ids; st.order.push(group); } else delete st.chosen[group];
       if (ids.length) { st.last = ids[0]; st.reveal = ids[0]; }
       root.setAttribute("data-chosen", JSON.stringify(flat()));
       remember();
-      send("lineage_chosen", flat());
+      sendNs("lineage_chosen", flat());
+      paint();
+    }
+
+    // the server moved the selection (the tree): mark that dot, send nothing back (single mode only)
+    function select(place) {
+      var n = place ? byId[place] : null;
+      st.chosen = {}; st.order = [];
+      if (n && n.choosable) { st.chosen[n.group] = [place]; st.order.push(n.group); st.last = place; st.reveal = place; }
+      root.setAttribute("data-chosen", JSON.stringify(flat()));
       paint();
     }
 
@@ -464,7 +487,7 @@
 
     // the list of the chosen places: built again only when the choice or the shown place changes
     function paintStaged(chosen) {
-      var key = chosen.join("|") + "#" + lastShown;
+      var key = chosen.join("|") + "#" + shownNow();
       showSel.disabled = !chosen.length;
       if (st.stagedKey === key) return;
       st.stagedKey = key;
@@ -476,13 +499,13 @@
       chosen.forEach(function (id) {
         var row = el("div", "spv-lin-staged-line");
         row.appendChild(el("span", "spv-lin-staged-name", byId[id].line));
-        if (lastShown === id) row.appendChild(el("span", "spv-lin-shown", "shown"));
+        if (shownNow() === id) row.appendChild(el("span", "spv-lin-shown", "shown"));
         var b = el("button", "spv-lin-show", "Show");
         b.type = "button";
         b.setAttribute("data-place", id);
         b.title = "Show " + byId[id].shown + " in the data preview";
         b.setAttribute("aria-label", "Show " + byId[id].line);
-        b.addEventListener("click", function () { send("lineage_show", { place: id, t: Date.now() }); });
+        b.addEventListener("click", function () { sendNs("lineage_show", { place: id, t: Date.now() }); });
         row.appendChild(b);
         stagedList.appendChild(row);
       });
@@ -504,30 +527,30 @@
       var hot = st.hot;
       data.nodes.forEach(function (n) {
         var r = refs[n.id], on = !!visible[n.id];
-        var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (lastMarks[n.id] ? " marked" : "");
+        var cls = (chosenSet[n.id] ? " chosen" : "") + (built[n.id] ? " built" : "") + (marksNow()[n.id] ? " marked" : "");
         r.line.style.display = on ? "" : "none";
-        r.line.className = "spv-lin-line " + n.cls + (n.choosable || n.viewable ? "" : " not-choosable") + cls + (lastShown === n.id ? " shown" : "");
-        r.shownTag.textContent = lastShown === n.id ? "shown" : "";
+        r.line.className = "spv-lin-line " + n.cls + (n.choosable || n.viewable ? "" : " not-choosable") + cls + (shownNow() === n.id ? " shown" : "");
+        r.shownTag.textContent = shownNow() === n.id ? "shown" : "";
         r.line.setAttribute("aria-selected", chosenSet[n.id] ? "true" : "false");
         r.dot.style.display = on ? "" : "none";
-        r.dotmark.style.display = on && lastMarks[n.id] ? "" : "none";
+        r.dotmark.style.display = on && marksNow()[n.id] ? "" : "none";
         r.dot.setAttribute("class", "spv-lin-dot " + n.cls + cls);
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
-        r.shownmark.style.display = on && lastShown === n.id ? "" : "none";
-        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (lastShown === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (lastMarks[n.id] ? ", holds audit step(s)" : "") + ", graph " + n.gnum);
+        r.shownmark.style.display = on && shownNow() === n.id ? "" : "none";
+        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (shownNow() === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (marksNow()[n.id] ? (single ? ", the check found a problem here" : ", holds audit step(s)") : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
           if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
           else { r.dot.setAttribute("cx", p[0]); r.dot.setAttribute("cy", p[1]); }
           r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5);
-          r.dotmark.textContent = lastMarks[n.id] ? "*" : "";
+          r.dotmark.textContent = marksNow()[n.id] ? MARK : "";
           r.shownmark.setAttribute("x", p[0] + 7); r.shownmark.setAttribute("y", p[1] + 12);
-          r.shownmark.textContent = lastShown === n.id ? "shown" : "";
+          r.shownmark.textContent = shownNow() === n.id ? "shown" : "";
         }
-        var mk = lastMarks[n.id];
-        r.mark.textContent = mk ? "*" : "";
-        r.mark.title = mk ? ("audit step" + (mk > 1 ? "s: " + mk : "")) : "";
-        if (mk) r.mark.setAttribute("aria-label", "holds " + (mk > 1 ? mk + " audit steps" : "an audit step")); else r.mark.removeAttribute("aria-label");
+        var mk = marksNow()[n.id];
+        r.mark.textContent = mk ? MARK : "";
+        r.mark.title = mk ? (single ? "problem" : "audit step") + (mk > 1 ? "s: " + mk : "") : "";
+        if (mk) r.mark.setAttribute("aria-label", single ? "the check found " + mk + " problem(s)" : "holds " + (mk > 1 ? mk + " audit steps" : "an audit step")); else r.mark.removeAttribute("aria-label");
       });
       heads.forEach(function (h) {
         h.el.style.display = h.nodes.some(function (i) { return visible[i]; }) ? "" : "none";
@@ -564,7 +587,8 @@
       text.textContent = "";
       if (shownId) {
         byId[shownId].detail.forEach(function (ln, i) { text.appendChild(el("div", i === 0 ? "spv-lin-text-head" : "spv-lin-text-line", ln)); });
-        if (lastMarks[shownId]) text.appendChild(el("div", "spv-lin-text-line", "This place holds " + lastMarks[shownId] + " audit step(s): see the Pipeline Audit panel on the right (reason, remove)."));
+        if (marksNow()[shownId]) text.appendChild(el("div", "spv-lin-text-line", single ? ("The check found " + marksNow()[shownId] + " problem(s) at this place: see the Problems tab.")
+          : ("This place holds " + marksNow()[shownId] + " audit step(s): see the Pipeline Audit panel on the right (reason, remove).")));
       } else {
         text.appendChild(el("div", "spv-lin-text-line", HINT));
       }
@@ -584,11 +608,11 @@
       paint();
     });
 
-    panels.push({ paint: paint });
+    panels.push({ paint: paint, ns: ns, single: single, select: select, setProblems: function (m) { problems = m || {}; paint(); } });
     paint();
     remember();
-    send("lineage_chosen", flat());
-    send("lineage_ready", Date.now());
+    if (!single) sendNs("lineage_chosen", flat());
+    sendNs("lineage_ready", Date.now());
   }
 
   function scan(root) {
@@ -604,6 +628,12 @@
         panels.forEach(function (p) { try { p.paint(); } catch (e) { /* the panel left the page */ } });
       });
       Shiny.addCustomMessageHandler("lineage_forget", function (msg) { memory = null; });
+      Shiny.addCustomMessageHandler("lineage_problems", function (msg) {
+        panels.forEach(function (p) { if (p.single && p.ns === ((msg && msg.ns) || "")) { try { p.setProblems(msg.places); } catch (e) { /* the panel left the page */ } } });
+      });
+      Shiny.addCustomMessageHandler("lineage_select", function (msg) {
+        panels.forEach(function (p) { if (p.single && p.ns === ((msg && msg.ns) || "")) { try { p.select(msg.place); } catch (e) { /* the panel left the page */ } } });
+      });
       Shiny.addCustomMessageHandler("lineage_shown", function (msg) {
         lastShown = (msg && msg.place) || null;
         panels.forEach(function (p) { try { p.paint(); } catch (e) { /* the panel left the page */ } });

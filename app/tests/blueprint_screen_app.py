@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 FOLDER = Path(os.environ.get("SPARMVET_TEST_BLUEPRINT_FOLDER") or REPO / "tmpAI" / "browser_state" / "blueprint_screen_app")
 SETTINGS = BlueprintSettings(FOLDER, edit_text_enabled=os.environ.get("SPARMVET_TEST_BLUEPRINT_EDIT_TEXT") == "1", name_check=name_problem)
 
-app_ui = ui.page_fluid(ui.include_css(REPO / "config" / "ui" / "theme.css"), blueprint_ui("bp"))
+app_ui = ui.page_fluid(ui.include_css(REPO / "config" / "ui" / "theme.css"), ui.include_js(REPO / "app" / "src" / "www" / "lineage_view.js"), blueprint_ui("bp"))
 
 
 def server(input, output, session):
