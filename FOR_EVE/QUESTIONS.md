@@ -20,12 +20,23 @@ Owner: the coordinator.
 
 ## Open questions
 
-(none)
+### 231. The release with the Claude helper library packed as a zip: three small points (OPEN, not urgent)
+
+Built as you decided (D-1350): the library ships as `anthropic.zip` and is loaded from it; real Linux and source builds hold it; 30 new tests. Not yet run on Windows or in the container: those runs wait until you have finished testing the app. Report: `tmpAI/reports/release_anthropic_zip_2026-12-16.md`.
+
+1. A test rule (rule 6 of `app/tests/test_import_boundary.py`) now allows `release/isolation_report.py` to import the library, inside one function, only to check that it loads in the built release. Options: (a) accept; (b) refuse and check the load another way. Recommendation: (a).
+2. The uv way now starts with two uv commands (`uv sync --no-install-package anthropic`, then `uv run --no-sync`), so that uv does not unpack the library on your computer. Nothing for you to do; say if you object.
+3. The first use of the helper is about 3 seconds slower when the library is read from the zip. Options: (a) accept; (b) also ship the compiled files, which makes the release a bit bigger. Recommendation: (a), the helper is off in the release.
+
+Older finding, separate: in the uv way 18 paths of the `statsmodels` test data are about 144 characters, over the 135 limit of the Windows zip; it is not fixed by this work and would matter only on Windows with a deep folder. A task will hold it unless you say otherwise.
+
+Your answer:
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, evening: open questions 1 (231, asked 2026-12-16, the release with the packed library; not urgent). Before that:
 2026-12-16, latest: open questions 0. Answered and recorded: 230 (D-1356 to D-1359). Before that:
 2026-12-16, later: open questions 1 (230, asked 2026-12-16, the route for dummy data). Before that:
 2026-12-16: open questions 0. Answered and recorded on 2026-12-16: 196 (D-1345 to D-1349) and 229 (D-1350, D-1351). Before that:
