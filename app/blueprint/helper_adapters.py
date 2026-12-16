@@ -31,7 +31,7 @@ checks it); no server-side fallback to another model (a refusal is told, nothing
 # @deps
 # provides: class:CliAdapter, class:ApiAdapter, class:Availability, class:AskFailed, constant:CLI_FLAGS, function:read_answer
 # consumes: app/blueprint/helper_proposal.py (PROPOSAL_SCHEMA, parse_proposal, Proposal, ProposalRefused), app/blueprint/helper_request.py (HelperRequest)
-# consumed_by: app/blueprint/helper_access.py (make_adapter, imported inside it only), app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_access.py
+# consumed_by: app/blueprint/helper_access.py (make_adapter, imported inside it only), app/blueprint/helper_tab.py (AskFailed), app/tests/test_blueprint_helper.py, app/tests/test_blueprint_helper_canary.py, app/tests/test_blueprint_helper_access.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1146)
 # @end_deps
 """

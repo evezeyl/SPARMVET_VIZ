@@ -1,6 +1,6 @@
 # @deps
 # provides: app_ui (Shiny UI definition, page_fillable layout)
-# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes
+# consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20)
 # consumes: app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1, included via ui.tags.script)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
@@ -93,8 +93,10 @@ def _blueprint_screen() -> list:
     in the page, never swapped in and out, so that none of its outputs shows an old value when the user comes back."""
     if not bootloader.is_enabled("blueprint_enabled"):
         return []
+    from app.blueprint.helper_tab import HelperPanel
     from app.blueprint.screen import blueprint_ui
-    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.BLUEPRINT}'", blueprint_ui("bp"), class_="theater-container-main")]
+    helper = HelperPanel.from_bootloader(bootloader)      # None when the deployment does not offer the Claude helper: no tab (BP-S20, ADR-071)
+    return [ui.panel_conditional(f"input.sidebar_nav == '{frame_widths.BLUEPRINT}'", blueprint_ui("bp", helper=helper), class_="theater-container-main")]
 
 
 def export_ready_script_tags() -> list:

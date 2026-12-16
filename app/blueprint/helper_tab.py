@@ -1,0 +1,476 @@
+"""The Claude helper as a tab of BLUEPRINT's centre panel (slice BP-S20; design BLUEPRINT.md sections 7.2, 7.3 and 8.1, 8.2; D-1143, D-1146, D-1150, D-1154, D-1157, D-1300, D-1364).
+
+What the person sees: the tab "Claude", the last tab of the centre. In it: the two switches of section 7.3 (the deployment's, which is not the person's to change, and the
+person's own), the choice of backend when the deployment allows both, the key field, a line that says what is sent, the message box, and the answer. A proposal is shown as
+the DIFF of each file of the draft and the check before and after (section 7.2): "Claude proposes 2 changes (shown below). After them: 1 error, 3 warnings (now: 2 errors).
+Nothing changes until you click Apply." Apply makes ONE change of the draft (origin `claude`); the screen's Undo takes it back. Discard changes nothing. Claude never writes.
+
+What it does not do: it does not choose for the person (a backend is chosen by the person when both are allowed, data is sent only after a Yes, a proposal is applied only on
+a click, an unusable proposal is shown as not applicable with its reason and nothing is changed). Building never depends on it: with the helper off at either level nothing here
+is made (ADR-071): no adapter, no `anthropic`, no `claude` command.
+
+HOW IT IS MOUNTED. The screen (`screen.py`) may not import a `helper_*` module (rule 6 of the import boundary: building works with the helper off). The composition root
+(`ui.py`, `server.py`) makes a `HelperPanel` from the bootloader and gives it to the screen in `BlueprintSettings.helper`; the screen calls `tab_ui()` where the tab is
+drawn and `mount(...)` once in its server. With the flag `blueprint_agent_enabled` off and no reason to say, `HelperPanel.from_bootloader` gives None: no tab at all. With the
+flag on but the helper not usable (the command line on a deployment for several users, D-1300; no model named; the block of the deployment wrong) the tab exists and says why.
+
+PROVISIONAL (the builder's; the owner has not seen them): every sentence that design 8.2 does not give; the file of the person's choices (`helper_preferences.json` in BLUEPRINT's
+own folder: there is no per-user settings store in the app); the question goes to the helper in a background thread so that the server stays free; a proposal that would change a
+fragment other places read is shown as not applicable (the shared-file choice of the forms is not offered here); the place being edited is not sent as "This place" of the
+instructions (part 6 of 7.1) - the draft's text is sent whole.
+
+# @deps
+# provides: class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence
+# consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
+# consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
+# @end_deps
+"""
+from __future__ import annotations
+
+import asyncio
+import difflib
+import re
+import shutil
+import tempfile
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any, Callable, List, Optional, Tuple
+
+from shiny import reactive, render, ui
+
+from app.blueprint.check_service import BuildReport, CheckService
+from app.blueprint.helper_access import (BACKEND_API, BACKEND_CLI, ApiKeyHolder, DeploymentHelper, HelperOff, HelperPreferences, KeyStoreError, deployment_helper,
+                                         key_holder, load_preferences, make_adapter, save_preferences, status)
+from app.blueprint.helper_adapters import AskFailed
+from app.blueprint.helper_proposal import NotApplicable, Proposal, apply_reviewed, review
+from app.blueprint.helper_request import DataConsent, DataNotSent, HelperUnavailable, Turn, build_request, offer_data, recipe_files_text
+from app.blueprint.settings import ScreenHooks
+from utils.recipe_edit import Change, EditRefused
+
+PREFERENCES_FILE = "helper_preferences.json"
+_BACKEND_WORDS = {BACKEND_CLI: "your Claude login (the claude command)", BACKEND_API: "the API"}
+
+
+# -- the words and the pure parts (tested without a browser) ---------------------------------------------------------------------------------------------------
+
+def files_summary(session: Any) -> Tuple[int, int]:
+    """The number of recipe files and of lines the request sends (the text it sends, counted from the same function)."""
+    text = recipe_files_text(session)
+    files = len(re.findall(r"^### .+\n```yaml\n", text, flags=re.M)) + len(re.findall(r"^### .+\n\(this file cannot be read", text, flags=re.M))
+    lines = sum(len(block.splitlines()) for block in re.findall(r"```yaml\n(.*?)\n```", text, flags=re.S))
+    return files, lines
+
+
+def before_sending_sentence(session: Any, backend: Optional[str], problems: int) -> str:
+    """Design 8.2, "Claude, before sending". The column names and types are part of the recipe text (D-1153); data rows are never sent without a Yes (D-1143)."""
+    files, lines = files_summary(session)
+    way = _BACKEND_WORDS.get(backend or "", "Claude")
+    return (f"Claude (through {way}) will receive: the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), "
+            f"the {problems} problem{'' if problems == 1 else 's'} of the check. No data rows.")
+
+
+def proposal_sentence(changes: int, after_line: str, before_line: str) -> str:
+    """Design 8.2, "Claude, proposal"."""
+    return (f"Claude proposes {changes} change{'' if changes == 1 else 's'} (shown below). After them: {after_line} (now: {before_line}). "
+            "Nothing changes until you click Apply.")
+
+
+def _text_of(data: Optional[bytes]) -> List[str]:
+    return [] if data is None else data.decode("utf-8", errors="replace").splitlines()
+
+
+def diff_of(change: Change, folder: Path) -> List[Tuple[str, List[str]]]:
+    """The diff of each file the change writes: `(file name relative to the recipe folder, unified-diff lines)`. A new file is all additions, a removed file all removals."""
+    out = []
+    for item in change.files:
+        try:
+            name = Path(item.file).relative_to(folder).as_posix()
+        except ValueError:
+            name = Path(item.file).name
+        lines = list(difflib.unified_diff(_text_of(item.before), _text_of(item.after), fromfile=f"{name} (now)", tofile=f"{name} (after Apply)", lineterm="", n=2))
+        out.append((name, lines))
+    return out
+
+
+def check_after(session: Any, change: Change, name_check: Any) -> BuildReport:
+    """The build check of the draft AS IF the change were written. The yaml files of the recipe's folder are copied to a throw-away folder, the change is written there, and the
+    check reads that copy: the draft is not touched (design 7.2: the check before and after)."""
+    source = Path(session.recipe_folder)
+    with tempfile.TemporaryDirectory(prefix="bp_helper_check_") as tmp:
+        copy = Path(tmp)
+        for path in source.rglob("*"):
+            if path.is_file() and path.suffix in (".yaml", ".yml") and "journal" not in path.relative_to(source).parts:
+                target = copy / path.relative_to(source)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, target)
+        for item in change.files:
+            try:
+                target = copy / Path(item.file).relative_to(source)
+            except ValueError:
+                continue                                       # a file outside the recipe's folder is not part of the check copy
+            if item.after is None:
+                target.unlink(missing_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(item.after)
+        recipe = copy / Path(session.recipe_file).relative_to(source)
+        return CheckService(name_check=name_check).build_check(recipe)
+
+
+# -- the panel -----------------------------------------------------------------------------------------------------------------------------------------------
+
+AdapterFactory = Callable[..., Any]
+
+
+class HelperPanel:
+    """What the composition root makes from the deployment, once. `deployment`: level 1 (`DeploymentHelper`, enabled or off with its reason); `adapter_factory`: how an adapter is
+    made (default `make_adapter`; the tests give a fake one, no real call is ever made by a test)."""
+
+    def __init__(self, deployment: DeploymentHelper, *, adapter_factory: AdapterFactory = make_adapter) -> None:
+        self.deployment = deployment
+        self.adapter_factory = adapter_factory
+
+    @classmethod
+    def from_bootloader(cls, bootloader: Any, *, adapter_factory: AdapterFactory = make_adapter) -> Optional["HelperPanel"]:
+        """None when the deployment does not offer the helper and has nothing to say (the flag is off: no tab, ADR-071). The helper switched off for the run (D-1300: the command
+        line on a deployment that is not `users: one`) gives a panel that says why. Otherwise the deployment's side as `deployment_helper` reads it."""
+        reason = getattr(bootloader, "helper_off_reason", "")
+        if reason:
+            return cls(DeploymentHelper(False, reason=reason), adapter_factory=adapter_factory)
+        if not bootloader.is_enabled("blueprint_agent_enabled"):
+            return None
+        return cls(deployment_helper(True, (bootloader.config or {}).get("blueprint_agent"), blueprint_enabled=bootloader.is_enabled("blueprint_enabled"),
+                                     users=(bootloader.deployment_config or {}).get("users")), adapter_factory=adapter_factory)
+
+    # -- the tab ----------------------------------------------------------------------------------------------------------------------------------------------
+    def tab_ui(self):
+        """The tab, the last of the centre. Called inside the screen's module, so the ids belong to the screen's namespace."""
+        return ui.nav_panel("Claude", ui.div(ui.output_ui("helper_controls"), ui.output_ui("helper_ask_box"), ui.output_ui("helper_view"), class_="spv-bp-helper", id="helper_tab"),
+                            value="Claude")
+
+    # -- the server, mounted once by the screen ---------------------------------------------------------------------------------------------------------------
+    def mount(self, input, output, session, hooks: ScreenHooks) -> None:
+        deployment = self.deployment
+        factory = self.adapter_factory
+        file = Path(hooks.folder) / PREFERENCES_FILE
+        loaded = load_preferences(file) if deployment.enabled else None
+        prefs: reactive.Value[HelperPreferences] = reactive.Value(loaded.preferences if loaded else HelperPreferences())
+        notice: reactive.Value[str] = reactive.Value(loaded.notice if loaded else "")          # the last plain line of the panel
+        holder: Optional[ApiKeyHolder] = key_holder(deployment) if deployment.enabled else None
+        key_rev = reactive.Value(0)
+        convo: reactive.Value[Tuple[Turn, ...]] = reactive.Value(())
+        consents: reactive.Value[Tuple[DataConsent, ...]] = reactive.Value(())
+        offer: reactive.Value[Optional[Any]] = reactive.Value(None)           # a DataOffer waiting for the person's Yes or No
+        pending: reactive.Value[Optional[dict]] = reactive.Value(None)        # the proposal shown, waiting for Apply or Discard
+        last_sent: reactive.Value[str] = reactive.Value("")                   # exactly what the last question sent (design 7.3: "Show exactly what is sent")
+        inflight: reactive.Value[Optional[dict]] = reactive.Value(None)
+        owner: reactive.Value[Any] = reactive.Value(None)                     # the draft session the conversation and the proposal belong to
+
+        if holder is not None:
+            session.on_ended(holder.end)                                      # the typed key is forgotten when the session ends
+
+        def state():
+            return status(deployment, prefs.get())
+
+        def note(text: str) -> None:
+            notice.set(text)
+
+        def own(m: Any) -> None:
+            """A conversation belongs to one draft: another draft starts a new one (what was said about the first is not said about the second)."""
+            if m is not None and owner.get() is not m.session:
+                owner.set(m.session)
+                convo.set(())
+                consents.set(())
+                offer.set(None)
+                pending.set(None)
+                last_sent.set("")
+
+        # -- the two levels, the choice of backend, the key -------------------------------------------------------------------------------------------------------
+        @render.ui
+        def helper_controls():
+            key_rev.get()
+            if not deployment.enabled:
+                return ui.div(ui.span("Claude helper: off. ", class_="spv-bp-h"), ui.span(deployment.reason), id=hooks_id("helper_off"), class_="spv-bp-note spv-bp-helper-off")
+            p = prefs.get()
+            s = state()
+            parts = [ui.input_switch("helper_on", "Use the Claude helper", value=p.on)]
+            if p.on and len(deployment.backends) > 1:
+                # a first line that is no choice: a radio would show its first option as chosen and the app would choose for the person
+                parts.append(ui.input_select("helper_backend", "How Claude is reached", {"": "Choose ...", **{b: _BACKEND_WORDS[b] for b in deployment.backends}}, selected=p.backend or ""))
+            if not p.on:
+                parts.append(ui.div(s.reason, class_="spv-bp-note", id=hooks_id("helper_user_off")))
+            elif s.reason:
+                parts.append(ui.div(s.reason, class_="spv-bp-note", id=hooks_id("helper_status")))
+            if s.usable and s.backend == BACKEND_API and holder is not None:
+                parts.append(ui.div(ui.div(holder.describe(), class_="spv-bp-note", id=hooks_id("helper_key_state")),
+                                    ui.input_password("helper_key", "API key (kept in this session only)", width="320px"),
+                                    ui.input_action_button("helper_key_use", "Use this key", class_="spv-bp-btn"),
+                                    *([ui.input_action_button("helper_key_remember", "Remember on this computer", class_="spv-bp-btn"),
+                                       ui.input_action_button("helper_key_forget", "Forget the remembered key", class_="spv-bp-btn")] if holder.keyring_offered else [])))
+                if holder.problem:
+                    parts.append(ui.div(holder.problem, class_="spv-bp-note spv-bp-bad"))
+            return ui.div(*parts)
+
+        def hooks_id(name: str) -> str:
+            return session.ns(name)
+
+        @reactive.effect
+        @reactive.event(input.helper_on)
+        def _switch():
+            value = bool(input.helper_on())
+            if not deployment.enabled or value == prefs.get().on:
+                return
+            new = replace(prefs.get(), on=value)
+            prefs.set(new)
+            _save(new)
+
+        @reactive.effect
+        @reactive.event(input.helper_backend)
+        def _backend():
+            choice = input.helper_backend()
+            if not deployment.enabled or choice == prefs.get().backend or choice not in deployment.backends:
+                return
+            new = replace(prefs.get(), backend=choice)
+            prefs.set(new)
+            _save(new)
+
+        def _save(new: HelperPreferences) -> None:
+            try:
+                save_preferences(file, new)
+            except OSError as error:
+                note(f"Your choice could not be kept for the next time ({error.strerror}). It holds for this session.")
+
+        @reactive.effect
+        @reactive.event(input.helper_key_use)
+        def _key_use():
+            if holder is None:
+                return
+            try:
+                holder.type_key(input.helper_key() or "")
+            except ValueError as error:
+                note(str(error))
+            else:
+                note("")
+            key_rev.set(key_rev.get() + 1)
+
+        @reactive.effect
+        @reactive.event(input.helper_key_remember)
+        def _key_remember():
+            if holder is None:
+                return
+            try:
+                holder.remember()
+                note("The key is remembered on this computer.")
+            except KeyStoreError as error:
+                note(str(error))
+            key_rev.set(key_rev.get() + 1)
+
+        @reactive.effect
+        @reactive.event(input.helper_key_forget)
+        def _key_forget():
+            if holder is None:
+                return
+            try:
+                holder.forget_remembered()
+                holder.forget_typed()
+                note("The remembered key is removed from this computer.")
+            except KeyStoreError as error:
+                note(str(error))
+            key_rev.set(key_rev.get() + 1)
+
+        # -- asking ----------------------------------------------------------------------------------------------------------------------------------------------
+        @render.ui
+        def helper_ask_box():
+            hooks.rev.get()
+            if not deployment.enabled or not state().usable:
+                return ui.div()
+            m = hooks.model()
+            if m is None:
+                return ui.div()
+            sentence = before_sending_sentence(m.session, state().backend, len(m.report().findings))
+            return ui.div(ui.div(sentence, class_="spv-bp-note", id=hooks_id("helper_before")),
+                          ui.input_text_area("helper_message", "What do you want Claude to help with?", rows=3, width="100%",
+                                             placeholder="for example: keep only the rows with score at least 90"),
+                          ui.input_action_button("helper_ask", "Ask Claude", class_="spv-bp-btn spv-bp-primary"))
+
+        @reactive.extended_task
+        async def ask_task(adapter, request):
+            return await asyncio.to_thread(adapter.ask, request)        # a call may take minutes: the server stays free for the other sessions
+
+        def start(message: str) -> None:
+            m = hooks.model()
+            if m is None:
+                return
+            own(m)
+            try:
+                adapter = factory(deployment, prefs.get(), holder)
+            except HelperOff as error:
+                note(str(error))
+                return
+            try:
+                request = build_request(m.session, message, conversation=convo.get(), consents=consents.get())
+            except HelperUnavailable as error:
+                note(str(error))
+                return
+            note("")
+            pending.set(None)
+            inflight.set({"message": message, "request": request, "session": m.session})
+            last_sent.set(request.shown())
+            ask_task.invoke(adapter, request)
+
+        @reactive.effect
+        @reactive.event(input.helper_ask)
+        def _ask():
+            message = (input.helper_message() or "").strip()
+            if not message:
+                note("Write what you want help with first. Nothing was sent.")
+                return
+            start(message)
+
+        @reactive.effect
+        def _received():
+            outcome = ask_task.status()
+            if outcome not in ("success", "error"):
+                return
+            with reactive.isolate():
+                job = inflight.get()
+                if job is None:
+                    return
+                inflight.set(None)
+                try:
+                    answer = ask_task.result()
+                except Exception:       # noqa: BLE001 - whatever the adapter raised: the person gets one plain sentence, never a trace
+                    note("The Claude helper stopped with an error that the app does not know. Nothing was changed.")
+                    return
+                m = hooks.model()
+                if m is None or m.session is not job["session"]:
+                    return                                   # the person went to another draft meanwhile: the answer is not about the draft in front of them
+                _answer(m, job, answer)
+
+        def _answer(m: Any, job: dict, answer: Any) -> None:
+            if isinstance(answer, AskFailed):
+                note(answer.message)
+                return
+            assert isinstance(answer, Proposal)
+            words = answer.explanation.strip() + (("\n" + answer.question.strip()) if answer.question.strip() else "")
+            convo.set(convo.get() + (Turn("person", job["message"]), Turn("helper", words.strip())))
+            if answer.data_request is not None:
+                try:
+                    offer.set(offer_data(m.session, answer.data_request, sent=consents.get()))
+                except DataNotSent as error:
+                    note(str(error))
+                return
+            if not answer.edits:
+                return                                       # words only: an explanation or a question; nothing to apply
+            result = review(m.session, answer)
+            if isinstance(result, NotApplicable):
+                note(f"Claude's proposal cannot be applied: {result.reason}. Nothing was changed.")
+                return
+            before = m.report()
+            try:
+                after = check_after(m.session, result.change, m.settings.name_check)
+            except OSError as error:
+                note(f"The check of the proposal could not run ({error.strerror}). Nothing was changed.")
+                return
+            pending.set({"proposal": answer, "reviewed": result, "session": m.session, "before": before.line, "after": after.line,
+                         "diff": diff_of(result.change, Path(m.session.recipe_folder))})
+
+        # -- the person's Yes or No to a request for data --------------------------------------------------------------------------------------------------------
+        @reactive.effect
+        @reactive.event(input.helper_data_yes)
+        def _data_yes():
+            held = offer.get()
+            if held is None:
+                return
+            consent = held.answer(True)
+            offer.set(None)
+            consents.set(consents.get() + (consent,))
+            last = [t for t in convo.get() if t.role == "person"]
+            start(last[-1].text if last else "Go on.")
+
+        @reactive.effect
+        @reactive.event(input.helper_data_no)
+        def _data_no():
+            if offer.get() is None:
+                return
+            offer.set(None)
+            note("Nothing of the data was sent. You can answer Claude in your own words or ask differently.")
+
+        # -- Apply, Discard ---------------------------------------------------------------------------------------------------------------------------------------
+        @reactive.effect
+        @reactive.event(input.helper_apply)
+        def _apply():
+            held = pending.get()
+            m = hooks.model()
+            if held is None or m is None or held["session"] is not m.session:
+                pending.set(None)
+                return
+            try:
+                line = apply_reviewed(m.session, held["reviewed"])
+            except EditRefused as error:
+                pending.set(None)
+                note(f"Not applied: {error.reason}. The draft changed since Claude's proposal, or the proposal no longer fits it. Nothing was changed. Ask again.")
+                return
+            except OSError as error:
+                pending.set(None)
+                note(f"The computer could not write the change ({error.strerror}). Nothing was changed.")
+                return
+            pending.set(None)
+            note("")
+            hooks.say(f"Applied: '{line.get('what', '')}'. Undo takes it back.")
+            hooks.changed()
+
+        @reactive.effect
+        @reactive.event(input.helper_discard)
+        def _discard():
+            pending.set(None)
+            note("Discarded. Nothing was changed.")
+
+        # -- what is shown -----------------------------------------------------------------------------------------------------------------------------------------
+        @render.ui
+        def helper_view():
+            hooks.rev.get()
+            if not deployment.enabled:
+                return ui.div()
+            parts: List[Any] = []
+            if notice.get():
+                parts.append(ui.div(notice.get(), class_="spv-bp-note spv-bp-helper-note", id=hooks_id("helper_note")))
+            if not state().usable:
+                return ui.div(*parts)
+            m = hooks.model()
+            if ask_task.status() == "running":
+                parts.append(ui.div("Claude is working on it ...", class_="spv-bp-note", id=hooks_id("helper_busy")))
+            mine = m is not None and owner.get() is m.session
+            if mine:
+                for turn in convo.get():
+                    parts.append(ui.div(ui.span("You: " if turn.role == "person" else "Claude: ", class_="spv-bp-h"), ui.span(turn.text), class_="spv-bp-helper-turn"))
+                if offer.get() is not None:
+                    held = offer.get()
+                    parts.append(ui.div(ui.div(held.question, id=hooks_id("helper_offer")), ui.tags.pre(held.text, class_="spv-bp-pre"),
+                                        ui.input_action_button("helper_data_yes", "Yes, send these rows", class_="spv-bp-btn spv-bp-primary"),
+                                        ui.input_action_button("helper_data_no", "No, send nothing", class_="spv-bp-btn"), class_="spv-bp-shared"))
+                p = pending.get()
+                if p is not None and p["session"] is m.session:
+                    parts.append(_proposal_box(p))
+                if last_sent.get():
+                    parts.append(ui.tags.details(ui.tags.summary("Show exactly what is sent"), ui.tags.pre(last_sent.get(), class_="spv-bp-pre"), id=hooks_id("helper_sent")))
+            return ui.div(*parts)
+
+        def _proposal_box(p: dict):
+            proposal: Proposal = p["proposal"]
+            files = []
+            for name, lines in p["diff"]:
+                rows = []
+                for line in lines:
+                    if line.startswith(("---", "+++")):
+                        continue
+                    kind = "add" if line.startswith("+") else "del" if line.startswith("-") else "ctx"
+                    rows.append(ui.tags.span(line, class_=f"spv-bp-diff-{kind}"))
+                    rows.append("\n")
+                files.append(ui.div(ui.span(name, class_="spv-bp-h"), ui.tags.pre(*rows, class_="spv-bp-pre spv-bp-diff")))
+            whys = ui.tags.ul(*[ui.tags.li(item.why) for item in proposal.edits])
+            return ui.div(ui.div(proposal_sentence(len(proposal.edits), p["after"], p["before"]), class_="spv-bp-h", id=hooks_id("helper_proposal_text")),
+                          whys, *files,
+                          ui.input_action_button("helper_apply", "Apply", class_="spv-bp-btn spv-bp-primary"),
+                          ui.input_action_button("helper_discard", "Discard", class_="spv-bp-btn"), class_="spv-bp-shared", id=hooks_id("helper_proposal"))

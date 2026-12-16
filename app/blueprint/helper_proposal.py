@@ -19,7 +19,7 @@ positions from 0), every sentence, the journal sentence "Claude's proposal: <fir
 # @deps
 # provides: constant:PROPOSAL_SCHEMA, class:Proposal, class:ProposedEdit, class:DataRequest, class:ProposalRefused, class:Reviewed, class:NotApplicable, function:parse_proposal, function:review, function:apply_reviewed
 # consumes: libs/utils/src/utils/recipe_edit.py (SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, Compound, Change, EditRefused, SharedFragment), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession.change, DraftSession.commit)
-# consumed_by: app/blueprint/helper_request.py, app/blueprint/helper_adapters.py, app/tests/test_blueprint_helper.py
+# consumed_by: app/blueprint/helper_request.py, app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1139)
 # @end_deps
 """
