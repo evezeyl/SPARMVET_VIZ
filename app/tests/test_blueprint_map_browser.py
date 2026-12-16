@@ -80,12 +80,11 @@ def test_a_click_on_the_tree_moves_the_mark_on_the_map(demo_page: Page):
     page = demo_page
     page.locator("button.spv-bp-node[onclick*='tier:join:ST22_Anchor:tier1']").click()
     _wait(page)
-    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(1)
-    assert page.locator(".spv-bp-map .spv-lin-dot.chosen").get_attribute("data-id") == "T1:ST22_Anchor"
+    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_attribute("data-id", "T1:ST22_Anchor", timeout=15000)   # the mark follows the message, so wait for it
     # a tier that the map does not draw (an empty tier 2): nothing is marked, the tree selection stays
     page.locator("button.spv-bp-node[onclick*='tier:schema:Summary:tier2']").click()
     _wait(page)
-    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(0)
+    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(0, timeout=15000)
     expect(page.locator(".spv-bp-chosen")).to_contain_text("Tier 2")
 
 
