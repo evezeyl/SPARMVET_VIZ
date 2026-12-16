@@ -6,7 +6,7 @@ and the upload reports. Before, each built the sentence itself: HOME joined prob
 checker wrote without a final period read "...the result is empty Suggestion: remove the step", and J13 (which wrote its own
 period) read ".. Suggestion:". The one function is `utils.fix_text.with_fix`; no reader builds the sentence.
 
-This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15),
+This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15, E06),
 on real recipes with the real catalogs: one period, then a space, then "Suggestion:"; never ".." and never no period. The
 command line is tested for every code of the checker in `libs/utils/tests/test_with_fix_one_period.py`.
 
@@ -50,6 +50,11 @@ RECIPES = {
     "ST14": tiny(steps=[{"action": "polars_top_k", "k": 2, "by": ["a"]}]),
     "ST15": tiny(steps=[{"action": "polars_sum"}], fields={"n": {"type": "Int32"}}),
 }
+RECIPES["E06"] = tiny()
+RECIPES["E06"]["data_schemas"]["A"]["input_fields"]["a"]["is_entity_id"] = True
+RECIPES["E06"]["entity"] = {"noun": "sample", "plural": "samples", "population": "A"}
+# D-1347: a marker that cannot be used is an advice, the app chooses the name
+RECIPES["E06"]["data_schemas"]["A"]["completion"] = {"marker": "Not In", "meaning": "No line for this entity in this table."}
 
 
 def one_sentence(text):
@@ -63,7 +68,7 @@ def written(tmp_path, code):
     return write_tiny(tmp_path, RECIPES[code], name=f"{code.lower()}.yaml")
 
 
-def test_the_five_recipes_give_the_five_shown_codes(tmp_path):
+def test_the_recipes_give_the_shown_codes(tmp_path):
     for code in RECIPES:
         assert code in {a.problem[1:].split("]")[0] for a in checker_advices(written(tmp_path, code))}, code
     assert set(RECIPES) == set(SHOWN_ADVICES)

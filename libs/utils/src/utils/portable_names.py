@@ -74,7 +74,7 @@ FORBIDDEN_IN_NAMES = frozenset('<>:"/\\|?*')
 
 
 def id_problem(identifier: object, *, kind: str = "id", free_text: bool = False) -> Optional[str]:
-    """None, or one plain sentence when `identifier` cannot be an id: not text, empty, a character outside the portable set, a Windows reserved name, or too long as a name (D-1286).
+    """None, or one plain sentence when `identifier` cannot be an id: not text, empty, a character outside the portable set, a hyphen first (D-1346: a command-line tool reads it as an option; a digit first is allowed), a Windows reserved name, or too long as a name (D-1286).
 
     The id is judged in NFC (a name that arrived in NFD is the same id) and is never changed.
 
@@ -98,6 +98,10 @@ def id_problem(identifier: object, *, kind: str = "id", free_text: bool = False)
                     "a control character, one of < > : \" / \\ | ? * and a space or dot at the end are refused")
         return (f"the {kind} {identifier!r} holds a character that is not portable: {shown}; an id may hold Latin letters (with accents, such as the Nordic ones), digits 0 to 9, `_` and `-`, "
                 "because it becomes a file and folder name")
+    if not free_text and form[0] == "-":
+        # D-1346 (PROVISIONAL words): a leading hyphen is read as an option by command-line tools (`ls -x`, `rm -x`) when the id is a file or folder name; a digit first is fine
+        return (f"the {kind} {identifier!r} starts with a hyphen, and command-line tools read a name that starts with a hyphen as an option, "
+                "so the id cannot name a file or a folder safely; start it with a letter or a digit (a hyphen inside the id is fine)")
     if form.upper() in WINDOWS_RESERVED:
         return f"the {kind} {identifier!r} is a name that Windows reserves for a device (CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9)"
     long = name_length_problem(form)

@@ -122,7 +122,7 @@ def test_an_accented_plot_id_is_counted_in_bytes():
     problem = name_budget.export_problem(_raw("\u00f8" * 119))                            # 119 characters, 238 bytes, + 18 = 256: under 255 characters, over 255 bytes
     assert problem is not None and "bytes" in problem[0] and "too long for the export" in problem[0]
     assert name_budget.name_problem(_raw("\u00f8" * 100), "r") is None
-    assert name_budget.name_problem(_raw("\u00f8" * 117), "r") is not None                # the stored name decides first (recipe id, table id and 11 more characters)
+    assert name_budget.name_problem(_raw("\u00f8" * 118), "r") is None                    # D-1348: no room for an `_audit` name; the export refuses from 119 (above)
 
 
 def test_an_over_long_id_that_has_no_tier3_steps_is_still_refused():

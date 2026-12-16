@@ -155,3 +155,27 @@ def test_the_cased_token_keeps_capitals_and_stays_one_to_one():
     assert len(set(tokens)) == len(tokens) - 1, tokens
     assert pn.ascii_token("amr_Heatmap_1", keep_case=True) == "amr_Heatmap_1"
     assert pn.ascii_token("Ab") == pn.ascii_token("ab") == "ab", "the default token folds capitals"
+
+
+@pytest.mark.parametrize("identifier", ["-a", "-", "--x", "-1", "-" + OE])
+def test_a_leading_hyphen_is_refused_in_plain_words_D_1346(identifier):
+    """A command-line tool reads a name that starts with a hyphen as an option: refused for the ids that become file names (table, join, recipe)."""
+    for kind in ("table id", "join id", "recipe id"):
+        problem = pn.id_problem(identifier, kind=kind)
+        assert problem is not None and "starts with a hyphen" in problem and repr(identifier) in problem and "option" in problem, (kind, problem)
+
+
+@pytest.mark.parametrize("identifier", ["1_test_data_ST22_dummy", "3_test_no_joins", "2026-run", "a-b", "a-", "a_-b", "0"])
+def test_a_digit_first_and_a_hyphen_inside_or_at_the_end_stay_allowed_D_1346(identifier):
+    assert pn.id_problem(identifier, kind="table id") is None, pn.id_problem(identifier, kind="table id")
+
+
+def test_a_group_id_may_still_start_with_a_hyphen_it_is_free_text_D_1305():
+    assert pn.id_problem("-Quality", kind="group id", free_text=True) is None
+
+
+def test_the_forms_that_make_an_id_refuse_a_leading_hyphen_with_the_same_words():
+    for kind in ("table", "recipe"):
+        assert pn.slug_problem("-x", kind), kind
+    assert "starts with a hyphen" in pn.slug_problem("-x", "table")
+    assert pn.slug_problem("1_x", "table") is None and pn.slug_problem("1_x", "recipe") is None

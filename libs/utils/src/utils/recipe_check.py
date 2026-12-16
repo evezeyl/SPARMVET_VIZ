@@ -489,10 +489,10 @@ class _Check:
                      "move the steps to a join, or plot this schema")
 
     def completion(self, raw: dict) -> None:
-        """E04 to E07 (D-0574, D-0586, D-0613): every table that declares an entity id states in `completion` what a line added for an entity id it lacks
+        """E04 to E07 (D-0574, D-0586, D-0613; E06 is an advice since D-1347): every table that declares an entity id states in `completion` what a line added for an entity id it lacks
         means; a block where nothing is completed is refused. The rules are in `utils.id_completion` (the engine reads the same ones)."""
         for code, path, message, fix in id_completion.completion_problems(raw, self.spec):
-            self.add(code, path, message, fix)
+            self.add(code, path, message, fix, "A" if code == "E06" else "E")   # E06 (D-1347): the app chooses a usable marker and says so; an advice, not a refusal
 
     def source(self, source: Any, path: str, present: bool) -> None:
         if not present:

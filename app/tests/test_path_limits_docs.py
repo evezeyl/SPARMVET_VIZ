@@ -10,7 +10,6 @@ import importlib.util
 import re
 from pathlib import Path
 
-from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
 from app.modules.session_data import SHORT_HASH_LENGTH
 from utils import path_length
 
@@ -39,8 +38,7 @@ def in_code() -> dict[str, int]:
         "user_data_budget": path_length.USER_DATA_RELATIVE_BUDGET,
         "app_folder_budget": path_length.APP_FOLDER_RELATIVE_BUDGET,
         "zip_path_limit": build.MAX_PATH_IN_ZIP,
-        "audit_suffix_length": len(AUDIT_RECIPE_SUFFIX),
-        "stored_name_limit": path_length.USER_DATA_RELATIVE_BUDGET - len(AUDIT_RECIPE_SUFFIX),
+        "stored_name_limit": path_length.USER_DATA_RELATIVE_BUDGET,
         "deepest_app_folder": path_length.longest_allowed_folder(path_length.USER_DATA_RELATIVE_BUDGET) - len("my_data") - 1,
         "unzip_folder": path_length.WINDOWS_MAX_PATH - build.MAX_PATH_IN_ZIP - 1 - 36 - 1,
         "short_hash_length": SHORT_HASH_LENGTH,
@@ -58,7 +56,7 @@ def test_the_check_can_fail_a_changed_constant_is_seen(monkeypatch):
 
 def test_the_pages_that_explain_the_limits_link_to_the_section_and_do_not_copy_the_numbers():
     pages = [ROOT / "docs" / "deployment" / "release_howto.qmd", ROOT / "docs" / "deployment" / "_tester_guide.md", ROOT / "docs" / "user_guide" / "good_practice_recipes.qmd"]
-    numbers = {f"{n} characters" for n in (path_length.USER_DATA_RELATIVE_BUDGET, path_length.APP_FOLDER_RELATIVE_BUDGET, path_length.USER_DATA_RELATIVE_BUDGET - len(AUDIT_RECIPE_SUFFIX))}
+    numbers = {f"{n} characters" for n in (path_length.USER_DATA_RELATIVE_BUDGET, path_length.APP_FOLDER_RELATIVE_BUDGET, path_length.USER_DATA_RELATIVE_BUDGET)}
     for page in pages:
         text = page.read_text(encoding="utf-8")
         assert "current_limits.md" in text and "Length of names and folders" in text, page

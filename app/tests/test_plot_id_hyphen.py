@@ -83,7 +83,7 @@ def test_a_hyphenated_plot_id_goes_through_build_and_export_with_its_file_names(
 
 
 def test_table_ids_a_dash_b_and_a_underscore_b(tmp_path):
-    """REPORT ONLY (nothing is changed): what the recipe check says when `a-b` and `a_b` are two tables of one recipe."""
+    """What the recipe check says when `a-b` and `a_b` are two tables of one recipe."""
     from utils import recipe_check
     import yaml
     recipe = yaml.safe_load(_ORIGINAL_TEXT("tiny"))
@@ -96,4 +96,4 @@ def test_table_ids_a_dash_b_and_a_underscore_b(tmp_path):
     result = recipe_check.check_recipe(recipe, file_stem="tiny")
     e06 = [p.message for p in result.problems if p.code == "E06"]
     print("TABLE-ID-PAIR:", e06)
-    assert e06, "a-b and a_b get one default marker: the check refuses it as E06 (a recipe maker must name one marker)"
+    assert e06, "a-b and a_b get one default marker: the check says it as the advice E06 and the app chooses a unique name (D-1347)"

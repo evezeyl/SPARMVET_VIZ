@@ -17,7 +17,6 @@ import pytest
 from app.modules import name_budget
 from app.shared.gate import validate_data_analysis_recipe
 from app.tests.test_every_recipe_follows_the_spec import recipe_folders
-from app.modules.audit_places import AUDIT_RECIPE_SUFFIX
 from utils import path_length
 from utils.recipe_loader import load_recipe
 
@@ -47,7 +46,7 @@ def test_a_recipe_with_a_very_long_id_is_refused_naming_the_stored_name_and_the_
     assert len(problems) == 1
     text = problems[0].text()
     raw, _ = load_recipe(recipe)
-    path = name_budget.longest_paths(raw, stem + AUDIT_RECIPE_SUFFIX)[0]
+    path = name_budget.longest_paths(raw, stem)[0]
     over = len(path[1]) - BUDGET
     assert over > 0 and f"{over} more than the {BUDGET}" in text and path[0] in text and "Shorten the recipe id" in text and f"at least {over}" in text
 
@@ -60,41 +59,42 @@ def test_a_long_id_is_refused_on_every_system_not_only_on_windows(tmp_path, monk
     assert len([p for p in validate_data_analysis_recipe(_long_copy(tmp_path / "x", long_stem), home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]) == 1
 
 
-def test_the_limit_is_exact_a_path_at_the_budget_with_the_audit_suffix_passes_and_one_character_more_is_refused(on_windows):
-    """D-1126: the recipe is measured with the suffix of its audit recipe, so its own longest name may be `AUDIT_RECIPE_SUFFIX` characters shorter than the budget."""
+def test_the_limit_is_exact_a_path_at_the_budget_passes_and_one_character_more_is_refused():
+    """D-1348: no room is kept for an `_audit` name any more: the longest stored name of a recipe may be exactly the budget, and one character more is refused."""
     raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {}}
     base = len(name_budget.longest_paths(raw, "r")[0][1])
-    ok = "r" + "x" * (BUDGET - len(AUDIT_RECIPE_SUFFIX) - base)
+    ok = "r" + "x" * (BUDGET - base)
     too_long = ok + "x"
-    assert max(len(p) for _, p in name_budget.longest_paths(raw, ok + AUDIT_RECIPE_SUFFIX)) == BUDGET and name_budget.name_problem(raw, ok) is None
+    assert max(len(p) for _, p in name_budget.longest_paths(raw, ok)) == BUDGET and name_budget.name_problem(raw, ok) is None
     problem = name_budget.name_problem(raw, too_long)
-    assert problem is not None and "1 more than" in problem[0] and f"'{too_long}_audit'" in problem[0] and "Keep recipe, table and plot ids short" in problem[1] and "current_limits.md" not in problem[1]
-    audit_raw = {**raw, "info": {"audit_of": ok}}
-    assert name_budget.name_problem(audit_raw, too_long) is None, "an audit recipe is measured as it is: no second suffix"
+    assert problem is not None and "1 more than" in problem[0] and "_audit" not in problem[0] and "Keep recipe, table and plot ids short" in problem[1] and "current_limits.md" not in problem[1]
 
 
-def _audit_copy(original: Path, stem: str) -> Path:
-    """What a session holds as its audit copy: the same recipe under `<id>_audit` with `info.audit_of` (the in-memory audit copy; no file is written any more, ADR-108); the text is edited, the fragments are shared."""
-    text = original.read_text(encoding="utf-8").replace(f"id: {stem}", f"id: {stem}{AUDIT_RECIPE_SUFFIX}", 1).replace("info:\n", f"info:\n  audit_of: {stem}\n", 1)
-    target = original.parent / f"{stem}{AUDIT_RECIPE_SUFFIX}.yaml"
-    target.write_text(text, encoding="utf-8")
-    return target
+def test_a_recipe_that_fits_without_a_suffix_but_not_with_the_old_audit_suffix_is_accepted():
+    """D-1348, the point of the change: 6 characters (the old `_audit` room) are back. A name at the budget minus 3 used to be refused."""
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {}}
+    base = len(name_budget.longest_paths(raw, "r")[0][1])
+    near = "r" + "x" * (BUDGET - base - 3)
+    assert max(len(p) for _, p in name_budget.longest_paths(raw, near)) == BUDGET - 3 and name_budget.name_problem(raw, near) is None
+    assert name_budget.name_problem(raw, near + "x" * 4) is not None and name_budget.name_problem(raw, near + "x" * 3) is None
 
 
-@pytest.mark.parametrize("longest, refused", [(114, False), (115, True)])
-def test_an_original_at_114_is_accepted_and_at_115_refused_and_its_audit_copy_opens_only_when_the_original_did(tmp_path, longest, refused):
+def test_the_budget_module_and_the_audit_places_keep_no_audit_suffix_room():
+    import app.modules.audit_places as places
+    assert not hasattr(places, "AUDIT_RECIPE_SUFFIX")
+    assert "AUDIT_RECIPE_SUFFIX" not in (ROOT / "app" / "modules" / "name_budget.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("longest, refused", [(BUDGET, False), (BUDGET + 1, True)])
+def test_an_original_at_the_budget_is_accepted_and_one_more_refused(tmp_path, longest, refused):
     raw0, _ = load_recipe(_long_copy(tmp_path / "probe", "p"))
     base = len(name_budget.longest_paths(raw0, "p")[0][1]) - 1            # the longest path of a recipe with a 1-character id
     stem = "p" * (longest - base)
     recipe = _long_copy(tmp_path / "real", stem)
     raw, _ = load_recipe(recipe)
     assert len(name_budget.longest_paths(raw, stem)[0][1]) == longest
-    names = lambda path, profile="run": [p for p in validate_data_analysis_recipe(path, profile, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
-    assert bool(names(recipe)) is refused
-    # D-1290, D-1313: the audit copy is a session's copy, so it is judged with the profile `audit` (the gate refuses it with AU05 under any other profile)
-    audit_copy = _audit_copy(recipe, stem)
-    assert any("[AU05]" in str(p) for p in validate_data_analysis_recipe(audit_copy, home_gate=True, name_check=name_budget.name_problem)), "outside a session the gate refuses it"
-    assert bool(names(audit_copy, "audit")) is refused, "the audit copy is judged as it is: it fits exactly when the original fits"
+    names = [p for p in validate_data_analysis_recipe(recipe, home_gate=True, name_check=name_budget.name_problem) if p.location == "names"]
+    assert bool(names) is refused
 
 
 def test_an_id_the_stored_name_rule_refuses_is_not_judged_here(on_windows):
