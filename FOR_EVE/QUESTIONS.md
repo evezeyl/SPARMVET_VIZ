@@ -36,6 +36,8 @@ Your answer:
 Built on a branch (D-1365; not merged yet): the checks that refused tier 2 on a table no plot reads (S07, J14) are removed; such a table's tier 2 is built, is a place of the lineage map and of the audit, and the export writes its `T2_data.tsv`. Report: `tmpAI/reports/tier2_any_table_2026-12-16.md`.
 1. In Exploration, "Table to view" (Source, T1, T2, T3) offers only the table of the open plot. A table no plot reads is reached only in Audit mode, through the lineage panel ("Path of the data"). Options: (a) keep it so; (b) let Exploration reach any table too (a design change of HOME, D-0457). Recommendation: none yet; (b) needs a small design first.
 2. A source table whose tier 2 has steps but that only a join reads (the join reads its tier 1, so the tier 2 goes nowhere else): is that tier 2 a result too? As built: yes, it is a place and it is exported. Options: (a) yes, as built; (b) no, refuse such steps. Recommendation: (a), it follows "every table can be viewed as a result".
+3. The metadata table: its tier 2 was refused before; now, if a recipe gives the metadata tier-2 steps, they are built at opening and exported (the metadata is still not an audit place, D-0632). Options: (a) yes, as built; (b) refuse tier-2 steps on the metadata. Recommendation: none yet.
+4. A tier 2 on a table that a join reads: the join still reads its tier 1 (D-1365), so the tier-2 steps do not reach the joined table. As built, no message says so. Options: (a) an information line ("This step changes table A's own result. Joins that use table A read its T1, so they will not see it.", the words you accepted for BLUEPRINT, D-1367) shown in HOME's check too; (b) no message. Recommendation: (a), inform, never choose.
 
 Your answer:
 
