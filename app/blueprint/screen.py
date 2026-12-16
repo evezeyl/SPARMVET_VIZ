@@ -14,8 +14,8 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server
-# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/tests/blueprint_screen_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
+# consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
+# consumed_by: app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (section 37)
 # @end_deps
 """
@@ -30,6 +30,7 @@ from typing import Any, Dict, List, Optional
 import polars as pl
 from shiny import module, reactive, render, ui
 
+from app.blueprint.map_panel import map_server, map_ui
 from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
 from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
@@ -63,7 +64,7 @@ def _work_layout(helper=None):
     return ui.div(
         ui.div(ui.div(ui.span("Recipe parts", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                   onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-left-folded');"),
-                      class_="spv-bp-panelhead"), ui.output_ui("tree_view"), class_="spv-bp-left"),
+                      class_="spv-bp-panelhead"), map_ui(), ui.output_ui("tree_view"), class_="spv-bp-left"),
         ui.div(ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
@@ -138,6 +139,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     export_kind: reactive.Value[str] = reactive.Value("")                       # "" | "home" | "session": which export box is open
 
     branch_action: reactive.Value[str] = reactive.Value("")
+    text_wanted: reactive.Value[str] = reactive.Value("")                       # the file the Recipe text tab opens at (the map's "Show in the recipe text")
     chosen_action: reactive.Value[str] = reactive.Value("")                     # the action chosen in the form of a step (the parameters below the choice follow it)
 
     def ns(name: str) -> str:
@@ -593,15 +595,21 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                                             onclick=_click(ns("pick"), node.key), **{"aria-current": "true" if node.key == chosen else "false"}))
         return ui.div(*lines, class_="spv-bp-tree")
 
-    @reactive.effect
-    @reactive.event(input.pick)
-    def _pick():
-        selected.set(str(input.pick()))
+    def pick(key: str) -> None:
+        """Choose a node of the tree: a click on its line, or a click on its dot on the map (one selection, two ways, design 3)."""
+        selected.set(key)
         adding.set(False)
         editing.set(None)
         pending.set(None)
         say("")
         changed()
+
+    @reactive.effect
+    @reactive.event(input.pick)
+    def _pick():
+        pick(str(input.pick()))
+
+    map_server(input, output, session, model=model, rev=rev, selected=selected, pick=pick, text_wanted=text_wanted)
 
     # ------------------------------------------------------------------ undo, redo, see why
     @reactive.effect
@@ -738,7 +746,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         if m is None:
             return ui.div()
         names = [n for n, _ in m.files()]
-        return ui.input_select("text_file", "File", choices=names, selected=names[0] if names else None, width="320px")
+        wanted = text_wanted.get()
+        return ui.input_select("text_file", "File", choices=names, selected=wanted if wanted in names else (names[0] if names else None), width="320px")
 
     @render.ui
     def text_body():

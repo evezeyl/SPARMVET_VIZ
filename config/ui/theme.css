@@ -37,6 +37,7 @@
  *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
  *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  *  37. BLUEPRINT screen (BP-S18): bar, three panels, tree, forms, tables
+ *  38. BLUEPRINT screen: the map of the data in the left panel (BP-S19)
  *  39. BLUEPRINT Claude helper tab (BP-S20): the proposal as a diff, the notes
  */
 
@@ -1504,6 +1505,21 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-table tbody tr:nth-child(even) { background: #f8fafc; }
 .spv-bp-pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; max-height: 60vh; overflow: auto; }
 .spv-bp-typesel { height: 26px; padding: 0 6px; font-size: 0.75rem; }
+
+/* ── 38. BLUEPRINT screen: the map of the data in the left panel (BP-S19, design 3 and 8.1; PROVISIONAL; existing tokens only) ──── */
+/* The map is HOME's panel (section 29) in single mode (`data-single="1"`): the list, the drag handles and the list of chosen places are hidden here (the tree is the list, one place is selected). */
+.spv-bp-map { margin: 0 0 8px 0; border-bottom: 1px solid #e9ecef; padding-bottom: 6px; }
+.spv-bp-map > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; }
+.spv-bp-map > summary:focus-visible { outline: 2px solid #1a1a1a; }
+.spv-bp-mapwrap { max-width: 100%; overflow: hidden; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-list,
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-handle,
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-staged { display: none; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-body { height: 300px; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-mapcol { flex: 1 1 100%; }
+.spv-bp-mapmenu { margin-top: 6px; padding: 6px; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; }
+.spv-bp-mapmenu .spv-bp-row { flex-wrap: wrap; gap: 4px; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark { fill: #d62828; }
 
 /* ── 39. BLUEPRINT Claude helper tab (BP-S20, design 7.2, 8.1; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1c, 1e, 2, 3) ──── */
 .spv-bp-helper { font-size: 0.8rem; }

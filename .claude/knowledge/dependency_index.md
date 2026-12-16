@@ -143,6 +143,13 @@
 - **consumed_by:** `app/blueprint/helper_adapters.py`, `app/tests/test_blueprint_helper.py`, `app/tests/test_blueprint_helper_canary.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 7`, `7.1`, `7.2)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1150`, `D-1153)`
 
+## `app/blueprint/map_panel.py`
+- **Role:** `info`
+- **provides:** `function:map_ui`, `function:map_server`, `function:map_view`, `function:place_of_key`, `function:key_of_place`, `function:file_of_selection`, `function:problem_places`, `class:MapView`
+- **consumes:** `app/blueprint/screen_model.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/lineage_layout.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/recipe_edit.py`, `app/src/www/lineage_view.js`
+- **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_map_panel.py`, `app/tests/test_blueprint_map_browser.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`, `config/ui/theme.css (section 38)`, `.claude/knowledge/decision_ledger.md (D-1145`, `D-1149)`
+
 ## `app/blueprint/new_recipe_flow.py`
 - **Role:** `info`
 - **provides:** `class:UploadedFiles`, `function:create_session`, `class:Created`
@@ -174,15 +181,15 @@
 ## `app/blueprint/screen.py`
 - **Role:** `info`
 - **provides:** `function:blueprint_ui`, `function:blueprint_server`
-- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
-- **consumed_by:** `app/tests/blueprint_screen_app.py`, `app/tests/test_blueprint_screen_browser.py`
+- **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
+- **consumed_by:** `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (section 37)`
 
 ## `app/blueprint/screen_model.py`
 - **Role:** `info`
 - **provides:** `class:ScreenModel`, `class:Selection`, `class:TreeNode`, `class:Shared`, `class:Refused`, `class:Done`, `function:coerce_param`, `function:build_step`
-- **consumes:** `app/blueprint/settings.py`, `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/blueprint/draft_reader.py`, `app/shared/catalogues.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/example_data.py`
-- **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_screen_model.py`
+- **consumes:** `app/blueprint/settings.py`, `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/blueprint/draft_reader.py`, `app/shared/catalogues.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/example_data.py`
+- **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_screen_model.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 2`, `2.5`, `3`, `5`, `8`, `14.2)`
 
 ## `app/blueprint/settings.py`
@@ -995,6 +1002,11 @@
 - **consumed_by:** `app/tests/test_blueprint_helper_access.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`
 
+## `app/tests/blueprint_map_app.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen.py`, `app/blueprint/settings.py`, `app/src/www/lineage_view.js`
+- **consumed_by:** `app/tests/test_blueprint_map_browser.py`
+
 ## `app/tests/blueprint_screen_app.py`
 - **Role:** `info`
 - **consumes:** `app/blueprint/screen.py`, `app/blueprint/settings.py`
@@ -1101,6 +1113,16 @@
 - **Role:** `info`
 - **consumes:** `app/blueprint/helper_access.py`, `app/blueprint/helper_adapters.py`, `app/blueprint/helper_request.py`, `app/tests/test_blueprint_helper.py (FakeClaude`, `FakeClient)`, `app/tests/test_blueprint_preview_service.py (write_source`, `CLEAN)`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (section 7.3)`, `.claude/knowledge/decision_ledger.md (D-1143`, `D-1146`, `D-1152)`
+
+## `app/tests/test_blueprint_map_browser.py`
+- **Role:** `info`
+- **consumes:** `app/tests/blueprint_map_app.py`, `app/blueprint/map_panel.py`, `app/blueprint/screen.py`, `app/src/www/lineage_view.js`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`
+
+## `app/tests/test_blueprint_map_panel.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/map_panel.py`, `app/blueprint/screen_model.py`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`
 
 ## `app/tests/test_blueprint_new_recipe_flow.py`
 - **Role:** `info`
@@ -2451,9 +2473,9 @@
 
 ## `libs/utils/src/utils/recipe_tiers.py`
 - **Role:** `ref`
-- **provides:** `constant:AUDIT_ID`, `constant:OLD_AUDIT_LIST`, `constant:OLD_AUDIT_REASON`, `constant:TWO_LIST_REMOVED`, `function:is_audit_step`, `function:author_steps`, `function:audit_steps_of`, `function:audit_before_own`, `function:old_form_places`, `function:tier2_parts`, `function:tier3_parts`, `function:without_audit_steps`, `function:audit_step_places`, `function:collection_body`, `function:tier2_steps`, `function:step_list`, `function:plot_entries`, `function:plot_entry`, `function:tier3_steps`, `function:plot_targets`, `function:unapplied_schema_tier2`, `function:unapplied_join_tier2`, `function:without_tier2`, `function:without_data_engines`, `function:collection_bodies`, `function:schema_bodies`
+- **provides:** `constant:AUDIT_ID`, `constant:OLD_AUDIT_LIST`, `constant:OLD_AUDIT_REASON`, `constant:TWO_LIST_REMOVED`, `function:is_audit_step`, `function:author_steps`, `function:audit_steps_of`, `function:audit_before_own`, `function:old_form_places`, `function:tier2_parts`, `function:tier3_parts`, `function:without_audit_steps`, `function:audit_step_places`, `function:collection_body`, `function:tier2_steps`, `function:step_list`, `function:plot_entries`, `function:plot_entry`, `function:tier3_steps`, `function:plot_targets`, `function:without_tier2`, `function:without_data_engines`, `function:collection_bodies`, `function:schema_bodies`
 - **consumed_by:** `libs/utils/src/utils/table_keys.py`, `app/modules/engine_record.py (collection_body`, `step_list)`, `app/modules/orchestrator.py (plot_entry`, `tier3_steps; collection_body)`, `libs/utils/src/utils/recipe_check.py`, `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, `libs/utils/tests/test_recipe_tiers.py`, `app/tests/test_schema_tier2.py`
-- **doc:** `.claude/design/recipe_format_spec.md (DEC16`, `line 357`, `S07`, `X4)`, `.claude/knowledge/architecture_decisions.md#adr-089`
+- **doc:** `.claude/design/recipe_format_spec.md (DEC16`, `D-1365`, `X4)`, `.claude/knowledge/architecture_decisions.md#adr-089`
 
 ## `libs/utils/src/utils/remove_from_all.py`
 - **Role:** `ref`
