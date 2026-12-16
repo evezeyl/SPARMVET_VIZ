@@ -20,28 +20,13 @@ Owner: the coordinator.
 
 ## Open questions
 
-### 230. Dummy data with shared ids: which route (OPEN, highest priority)
-
-Your decisions D-1352 to D-1355 (values picked from your file by default, the same synthetic ids in the data and the metadata, the id optional, linked columns only if cheap) need code that does not exist. Since then (D-1355): optionally, take the ids from an already generated synthetic file, to make another file later; second priority. Study: `tmpAI/panel/synthetic_ids_route/` (developer viewpoint, read, nothing run). The old screen takes one file and has no id choice (`app/handlers/test_lab_handlers.py:540-640`); the old command line copies the real values, lowercases the headers, ignores the metadata options and is not reproducible (`libs/test_lab/src/test_lab/aqua_synthesizer.py:376-459`).
-
-Options (hours of a Sonnet builder, rough):
-- (a1) Patch the old command line: 4-5 h. All of it is thrown away when the designed tool comes.
-- (a2) Patch the old screen (several files, id choice, column table): 10-14 h. All thrown away later; Shiny risk.
-- (b) Build the core of the designed tool now (TL7 without its screen): a new function with a seed, several files, one id map, each column picked from the file's values, one column can be "invented", the list of real-value columns before generating, headers kept, a record file with the seed; plus a small command-line script. 8-11 h, plus 1-2 h for linked columns. Nothing thrown away. It changes the plan order (TL7 before its screen TL9); the old screen stays as it is until TL9, so you use the script meanwhile. Taking the ids from an earlier synthetic file (D-1355) fits in (b): the record file of a run holds the id map; about 1-2 h more (coordinator's estimate, not checked); in (a1) and (a2) it has no place.
-Recommendation: (b).
-
-Four small points with it:
-1. Picking: from every value of the file (frequent values stay frequent; recommended) or from the distinct values (each value equally likely)?
-2. The form of the fake ids: a prefix and digits (for example `ID0001`) or 8-digit numbers as the old tool made?
-3. Linked columns: build them in (b) if they stay under about 2 hours (as you decided), otherwise skip?
-4. To know (no answer needed): a column whose value is unique per row (free text) is copied as it is; the list before generating shows it. A column that is the same for every row of one id in the metadata can differ from row to row in the result file, because each column is drawn on its own (you accepted wrong combinations). Anonymisation is not part of this tool (D-1354): real values are picked as they are.
-
-Your answer:
+(none)
 
 *Note (not a question):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
 ## Counts
 
+2026-12-16, latest: open questions 0. Answered and recorded: 230 (D-1356 to D-1359). Before that:
 2026-12-16, later: open questions 1 (230, asked 2026-12-16, the route for dummy data). Before that:
 2026-12-16: open questions 0. Answered and recorded on 2026-12-16: 196 (D-1345 to D-1349) and 229 (D-1350, D-1351). Before that:
 2026-12-15, latest, with 229: open questions 2 (196, waits for Eve; 229, asked 2026-12-15, the Windows release long paths). Before that:
