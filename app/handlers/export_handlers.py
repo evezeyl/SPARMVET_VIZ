@@ -106,16 +106,6 @@ def exported_tiers(*, has_t2: bool, has_t3: bool) -> list:
     return ["T1"] + (["T2"] if has_t2 else []) + (["T3"] if has_t3 else [])
 
 
-def _unread_t2_qmd(row: dict) -> str:
-    """The report words for the Tier 2 file of a table no plot reads (D-1365); empty when the table has none."""
-    t2 = row.get("t2")
-    if not t2:
-        return ""
-    if t2.get("error"):
-        return f"; Tier 2 not written, see `{row['folder']}/T2_data_ERROR.txt`"
-    return f"; Tier 2 data: {row['folder']}/T2_data.tsv, {t2['rows']} rows x {t2['columns']} columns"
-
-
 def _unread_t2_readme(row: dict) -> str:
     """The README words for the Tier 2 file of a table no plot reads (D-1365); empty when the table has none."""
     t2 = row.get("t2")
@@ -2118,7 +2108,8 @@ def define_export_server(input, output, session, *,
                         qmd_lines.append(f"- {_qp(_t)}: [Raw data (T1)]({_quote(_r['folder'])}/T1_data.tsv), "
                                          f"{_qp(str(_r['rows']))} rows × {_qp(str(_r['columns']))} columns"
                                          + (f"; [audited data (T1)]({_quote(_r['folder'])}/T1_data_audited.tsv)" if (_t, "T1") in _audited_written else "")
-                                         + _unread_t2_qmd(_r))
+                                         + ((f"; [Tier 2 data]({_quote(_r['folder'])}/T2_data.tsv), {_qp(str(_r['t2']['rows']))} rows × {_qp(str(_r['t2']['columns']))} columns"
+                                             if "rows" in _r["t2"] else f"; Tier 2 not written, see `{_quote(_r['folder'])}/T2_data_ERROR.txt`") if _r.get("t2") else ""))
                     else:
                         qmd_lines.append(f"- {_qp(_t)}: not written, see `{_quote(_r['folder'])}/T1_data_ERROR.txt`")
                 qmd_lines.append("")
