@@ -1,0 +1,479 @@
+"""Tests of the dummy data tool (D-1352 to D-1355): shared ids across files, values picked from the file, linked columns, the record, the command."""
+import random
+from pathlib import Path
+
+import pytest
+
+from test_lab import dummy
+from test_lab.dummy import DummyRefused, TableIn, main, make_dummy, output_files, plan, read_id_map
+
+
+def table(name, headers, rows, **kw):
+    return TableIn(name, tuple(headers), tuple(tuple(r) for r in rows), **kw)
+
+
+def col(result, file_index, header):
+    t = result.tables[file_index]
+    i = t.headers.index(header)
+    return [r[i] for r in t.rows]
+
+
+@pytest.fixture
+def three():
+    data1 = table("data1.tsv", ["sample", "species", "country", "region", "year"], [
+        ("s1", "Ecoli", "NO", "N", "2020"), ("s1", "Ecoli", "SE", "S", "2021"), ("s2", "Saureus", "NO", "N", "2020"),
+        ("s3", "Ecoli", "DK", "S", "2022"), ("s4", "Saureus", "NO", "N", "2020"), ("s5", "Ecoli", "SE", "S", "2021")],
+        id_column="sample")
+    data2 = table("data2.tsv", ["Sample_ID", "gene"], [("s1", "blaTEM"), ("s2", "aac6"), ("s2", "blaTEM"), ("s9", "mecA")], id_column="Sample_ID")
+    meta = table("meta.tsv", ["id", "farm", "month"], [("s1", "A", "Jan"), ("s2", "B", "Feb"), ("s3", "A", "Mar"), ("s4", "C", "Jan"),
+                                                       ("s5", "B", "Feb"), ("s9", "C", "Mar")], id_column="id")
+    return [data1, data2, meta]
+
+
+# ---- the ids ----------------------------------------------------------------
+
+def test_one_real_id_gets_one_fake_id_in_every_file(three):
+    r = make_dummy(three, 1)
+    real = {"s1": 0, "s2": 2, "s9": 3}
+    # the same real id has the same fake id in data1, data2 and meta (rows: data1 s1/s2, data2 s1/s2/s9, meta s1/s2/s9)
+    fake = {}
+    for t, hdr, rows in ((0, "sample", three[0].rows), (1, "Sample_ID", three[1].rows), (2, "id", three[2].rows)):
+        for real_id, fake_id in zip((x[0] for x in rows), col(r, t, hdr)):
+            assert fake.setdefault(real_id, fake_id) == fake_id
+    assert len(set(fake.values())) == len(fake) == 6           # one fake id per real id, none shared
+    assert all(v not in real for v in fake.values())            # no real id survives
+    assert set(fake.values()) == set(r.id_map.values())
+
+
+def test_repeats_stay_repeated_and_no_new_duplicates(three):
+    r = make_dummy(three, 3)
+    real_ids = [x[0] for x in three[0].rows]
+    fake_ids = col(r, 0, "sample")
+    assert len(set(fake_ids)) == len(set(real_ids))
+    # the repeat pattern is the same: rows that shared a real id share a fake id, and only those
+    for i in range(len(real_ids)):
+        for j in range(len(real_ids)):
+            assert (real_ids[i] == real_ids[j]) == (fake_ids[i] == fake_ids[j])
+
+
+def test_fake_id_is_prefix_and_zero_padded_digits(three):
+    r = make_dummy(three, 1)
+    assert sorted(r.id_map.values())[0] == "ID0001"
+    assert all(v.startswith("ID") and v[2:].isdigit() and len(v) == 6 for v in r.id_map.values())
+    r2 = make_dummy(three, 1, id_prefix="X")
+    assert min(r2.id_map.values()) == "X0001"
+
+
+def test_width_grows_with_many_ids():
+    big = table("big.tsv", ["id"], [(f"r{i}",) for i in range(10001)], id_column="id")
+    r = make_dummy([big], 0)
+    assert sorted(r.id_map.values())[-1] == "ID10001"
+    assert min(r.id_map.values()) == "ID00001"
+
+
+def test_id_column_is_chosen_not_guessed():
+    t = table("a.tsv", ["sample_id", "other"], [("a", "x"), ("b", "y")])          # no id column chosen
+    r = make_dummy([t], 0)
+    assert r.id_map == {}
+    assert sorted(col(r, 0, "sample_id")) == ["a", "b"]                            # a column NAMED like an id is just real values
+    p = plan([t])
+    assert [c.kind for c in p.columns] == [dummy.REAL, dummy.REAL]
+
+
+def test_id_column_need_not_be_unique_and_names_may_differ(three):
+    r = make_dummy(three, 0)
+    assert col(r, 0, "sample") != [x[0] for x in three[0].rows]
+    assert three[0].id_column != three[1].id_column
+
+
+def test_empty_id_cells_stay_empty():
+    t = table("a.tsv", ["id", "v"], [("a", "1"), ("", "2"), ("a", "3")], id_column="id")
+    r = make_dummy([t], 0)
+    ids = col(r, 0, "id")
+    assert ids[1] == "" and ids[0] == ids[2] == "ID0001"
+
+
+def test_id_only_in_one_file_still_gets_a_fake_id(three):
+    r = make_dummy(three, 0)
+    assert len(r.id_map) == 6                      # s1 s2 s3 s4 s5 s9: s9 is in data2 and meta, s3..s5 only in data1 and meta
+
+
+def test_ids_from_an_earlier_map_are_reused_and_new_ids_do_not_collide(three):
+    first = make_dummy(three[:2], 5)
+    files = output_files(first, three[:2], keep_id_map=True)
+    known, sha = read_id_map(files[dummy.ID_MAP_NAME])
+    assert known == first.id_map and len(sha) == 64
+    later = table("meta2.tsv", ["id", "x"], [("s1", "a"), ("s2", "b"), ("s77", "c")], id_column="id")
+    r = make_dummy([later], 99, id_map=known)
+    ids = col(r, 0, "id")
+    assert ids[0] == first.id_map["s1"] and ids[1] == first.id_map["s2"]
+    assert ids[2] not in known.values() and ids[2] != ""
+    assert r.id_map["s77"] == ids[2] and len(set(r.id_map.values())) == len(r.id_map)
+
+
+def test_an_id_map_with_a_shared_fake_id_is_refused(three):
+    with pytest.raises(DummyRefused):
+        make_dummy(three, 0, id_map={"a": "ID0001", "b": "ID0001"})
+
+
+def test_a_bad_id_map_file_is_refused():
+    with pytest.raises(DummyRefused):
+        read_id_map(b"a\tb\nx\ty\n")
+    with pytest.raises(DummyRefused):
+        read_id_map(b"real_id\tfake_id\nx\ty\nx\tz\n")
+
+
+# ---- the values --------------------------------------------------------------
+
+def test_every_distinct_value_appears_and_only_real_values(three):
+    for seed in range(20):
+        r = make_dummy(three, seed)
+        species = col(r, 0, "species")
+        assert set(species) == {"Ecoli", "Saureus"}
+        assert set(col(r, 0, "year")) == {"2020", "2021", "2022"}
+        assert set(col(r, 2, "farm")) == {"A", "B", "C"}
+        assert len(species) == 6                                    # the line count of the input
+
+
+def test_never_placeholder_values(three):
+    r = make_dummy(three, 0)
+    for t in r.tables:
+        assert not any(c.startswith("value_") for row in t.rows for c in row)
+
+
+def test_an_empty_cell_is_a_value_that_appears():
+    t = table("a.tsv", ["c"], [("a",), ("",), ("b",), ("a",), ("a",), ("a",)])
+    for seed in range(15):
+        vals = set(col(make_dummy([t], seed), 0, "c"))
+        assert vals == {"a", "", "b"}
+
+
+def test_warning_when_fewer_lines_than_distinct_values():
+    t = table("f.tsv", ["species", "x"], [("a", "1"), ("b", "1"), ("c", "2"), ("d", "2")], lines=2)
+    p = plan([t])
+    assert p.warnings == ("f.tsv: the column 'species' has 4 distinct values but only 2 lines are made: only 2 of them can appear.",)
+    r = make_dummy([t], 0)
+    assert len(r.tables[0].rows) == 2 and set(col(r, 0, "species")) <= {"a", "b", "c", "d"} and len(set(col(r, 0, "species"))) == 2
+    assert plan([table("f.tsv", ["x"], [("a",), ("b",)])]).warnings == ()          # as many lines as values: no warning
+
+
+def test_no_warning_and_every_value_with_more_lines_than_distinct_values():
+    t = table("f.tsv", ["s"], [("a",), ("b",), ("c",)], lines=40)
+    assert plan([t]).warnings == ()
+    for seed in range(10):
+        r = make_dummy([t], seed)
+        assert len(r.tables[0].rows) == 40 and set(col(r, 0, "s")) == {"a", "b", "c"}
+
+
+def test_warning_names_the_linked_columns_when_lines_are_fewer_than_combinations():
+    t = table("w.tsv", ["a", "b"], [("1", "x"), ("2", "y"), ("3", "z"), ("1", "x")], groups=(("a", "b"),), lines=2)
+    assert plan([t]).warnings == ("w.tsv: the linked columns 'a', 'b' have 3 distinct combinations but only 2 lines are made: only 2 of the combinations can appear.",)
+    rows = list(zip(col(make_dummy([t], 0), 0, "a"), col(make_dummy([t], 0), 0, "b")))
+    assert set(rows) <= {("1", "x"), ("2", "y"), ("3", "z")} and len(set(rows)) == 2
+
+
+def test_id_column_warns_when_lines_are_fewer_than_ids():
+    t = table("w.tsv", ["id"], [("a",), ("b",), ("c",)], id_column="id", lines=2)
+    assert any("id column 'id' has 3 distinct" in w for w in plan([t]).warnings)
+
+
+def test_other_number_of_lines_is_refused_when_impossible():
+    with pytest.raises(DummyRefused, match="no line to pick"):
+        plan([table("e.tsv", ["a"], [], lines=3)])
+    with pytest.raises(DummyRefused, match="negative"):
+        plan([table("e.tsv", ["a"], [("1",)], lines=-1)])
+    assert make_dummy([table("e.tsv", ["a"], [("1",)], lines=0)], 0).tables[0].rows == ()
+
+
+def test_invented_with_another_number_of_lines_keeps_the_share_of_empty_cells():
+    t = table("a.tsv", ["n"], [("1",), ("",), ("5",), ("",)], invented=("n",), lines=8)
+    c = col(make_dummy([t], 0), 0, "n")
+    assert len(c) == 8 and c.count("") == 4
+
+
+def test_invented_column_copies_no_real_value():
+    t = table("a.tsv", ["name", "n", "x", "d"], [("alpha", "10", "1.50", "2020-01-05"), ("beta", "20", "2.25", "2020-03-01"),
+                                                 ("gamma", "30", "3.00", "2021-01-01"), ("", "40", "4.75", "2020-06-06")],
+              invented=("name", "n", "x", "d"))
+    for seed in range(10):
+        r = make_dummy([t], seed)
+        names = col(r, 0, "name")
+        assert not {"alpha", "beta", "gamma"} & set(names)
+        assert names.count("") == 1                                         # the number of empty cells is kept
+        assert all(10 <= int(v) <= 40 for v in col(r, 0, "n"))
+        assert all(1.5 <= float(v) <= 4.75 and len(v.split(".")[1]) == 2 for v in col(r, 0, "x"))
+        assert all("2020-01-05" <= v <= "2021-01-01" for v in col(r, 0, "d"))
+    p = plan([t])
+    assert all(c.kind == dummy.INVENTED for c in p.columns)
+    assert p.real_columns() == ()
+
+
+def test_invented_all_missing_stays_missing():
+    t = table("a.tsv", ["c", "d"], [("", "x"), ("", "y")], invented=("c",))
+    assert col(make_dummy([t], 0), 0, "c") == ["", ""]
+
+
+def test_headers_are_unchanged(three):
+    t = table("a.tsv", ["Sample ID", "UPPER", "mixed Case ", "a/b"], [("1", "2", "3", "4")], id_column="Sample ID")
+    r = make_dummy([t], 0)
+    assert r.tables[0].headers == ("Sample ID", "UPPER", "mixed Case ", "a/b")
+    assert make_dummy(three, 0).tables[0].headers == three[0].headers
+
+
+def test_line_count_kept_and_output_name(three):
+    r = make_dummy(three, 0)
+    assert [len(t.rows) for t in r.tables] == [6, 4, 6]
+    assert [t.name for t in r.tables] == ["data1_dummy.tsv", "data2_dummy.tsv", "meta_dummy.tsv"]
+
+
+# ---- a file without an id; edge cases ------------------------------------------
+
+def test_file_without_id_column_is_still_made():
+    t = table("noid.tsv", ["a", "b"], [("x", "1"), ("y", "2"), ("x", "3")])
+    r = make_dummy([t], 0)
+    assert set(col(r, 0, "a")) == {"x", "y"} and set(col(r, 0, "b")) == {"1", "2", "3"}
+
+
+def test_empty_file_header_only():
+    t = table("e.tsv", ["a", "b"], [], id_column="a")
+    r = make_dummy([t], 0)
+    assert r.tables[0].rows == () and r.id_map == {}
+    assert output_files(r, [t])["e_dummy.tsv"] == b"a\tb\n"
+    assert any("no lines" in w for w in r.plan.warnings)
+
+
+def test_one_row_file():
+    t = table("o.tsv", ["id", "v"], [("a", "z")], id_column="id")
+    r = make_dummy([t], 0)
+    assert r.tables[0].rows == (("ID0001", "z"),)
+
+
+def test_all_missing_column_stays_empty_and_is_listed_as_empty():
+    t = table("m.tsv", ["a", "b"], [("1", ""), ("2", "")])
+    r = make_dummy([t], 0)
+    assert col(r, 0, "b") == ["", ""]
+    assert [c.kind for c in plan([t]).columns] == [dummy.REAL, dummy.EMPTY]
+
+
+def test_unique_per_row_column_is_copied_whole_and_the_list_says_so():
+    t = table("u.tsv", ["note"], [("free text one",), ("free text two",), ("free text three",)])
+    r = make_dummy([t], 0)
+    assert sorted(col(r, 0, "note")) == sorted(["free text one", "free text two", "free text three"])
+    c = plan([t]).columns[0]
+    assert c.kind == dummy.REAL and "own value" in c.note
+    assert c in plan([t]).real_columns()
+
+
+def test_id_column_with_no_id_warns():
+    t = table("n.tsv", ["id", "v"], [("", "a"), ("", "b")], id_column="id")
+    assert any("no id" in w for w in plan([t]).warnings)
+
+
+def test_requests_that_cannot_be_carried_out_are_refused():
+    base = ["a", "b"]
+    rows = [("1", "2")]
+    with pytest.raises(DummyRefused, match="no column 'zzz'"):
+        plan([table("f.tsv", base, rows, id_column="zzz")])
+    with pytest.raises(DummyRefused, match="written twice"):
+        plan([table("f.tsv", ["a", "a"], [("1", "2")])])
+    with pytest.raises(DummyRefused, match="chosen twice"):
+        plan([table("f.tsv", base, rows, id_column="a", invented=("a",))])
+    with pytest.raises(DummyRefused, match="at least two"):
+        plan([table("f.tsv", base, rows, groups=(("a",),))])
+    with pytest.raises(DummyRefused, match="chosen twice"):
+        plan([table("f.tsv", ["a", "b", "c"], [("1", "2", "3")], groups=(("a", "b"), ("b", "c")))])
+    with pytest.raises(DummyRefused, match="Two files"):
+        plan([table("f.tsv", base, rows), table("f.tsv", base, rows)])
+    with pytest.raises(DummyRefused, match="header has"):
+        plan([table("f.tsv", base, [("1",)])])
+
+
+# ---- linked columns ----------------------------------------------------------
+
+def test_linked_columns_keep_real_combinations_and_every_combination_appears():
+    rows = [("NO", "N"), ("SE", "S"), ("DK", "S"), ("NO", "N"), ("NO", "N"), ("SE", "S"), ("FI", "E"), ("NO", "N")]
+    t = table("g.tsv", ["country", "region"], rows, groups=(("country", "region"),))
+    real = set(rows)
+    for seed in range(25):
+        r = make_dummy([t], seed)
+        out = set(zip(col(r, 0, "country"), col(r, 0, "region")))
+        assert out <= real                               # never a combination the file did not have
+        assert out == real                               # every real combination appears
+    unlinked = table("g.tsv", ["country", "region"], rows)
+    seen = {tuple(zip(col(make_dummy([unlinked], s), 0, "country"), col(make_dummy([unlinked], s), 0, "region"))).__len__() for s in range(1)}
+    assert seen == {8}
+    wrong = False
+    for s in range(60):
+        r = make_dummy([unlinked], s)
+        if not set(zip(col(r, 0, "country"), col(r, 0, "region"))) <= real:
+            wrong = True
+    assert wrong                                        # without a group a wrong combination happens: the group is what prevents it
+
+
+def test_a_group_copies_only_its_own_columns_not_whole_lines():
+    rows = [("NO", "N", "x1"), ("SE", "S", "x2"), ("DK", "S", "x3"), ("NO", "N", "x4"), ("SE", "S", "x5"), ("DK", "S", "x6")]
+    t = table("g.tsv", ["country", "region", "extra"], rows, groups=(("country", "region"),))
+    wrong_whole_line = False
+    for s in range(40):
+        r = make_dummy([t], s)
+        combos = list(zip(col(r, 0, "country"), col(r, 0, "region"), col(r, 0, "extra")))
+        if any(c not in rows for c in combos):
+            wrong_whole_line = True
+    assert wrong_whole_line
+
+
+def test_group_is_listed_as_real_values_with_its_combinations():
+    t = table("g.tsv", ["a", "b", "c"], [("1", "x", "q"), ("2", "y", "q"), ("1", "x", "r")], groups=(("a", "b"),))
+    p = plan([t])
+    assert [c.kind for c in p.columns] == [dummy.LINKED, dummy.LINKED, dummy.REAL]
+    assert p.columns[0].distinct == 2 and "'b'" in p.columns[0].note
+    assert {c.column for c in p.real_columns()} == {"a", "b", "c"}
+
+
+# ---- reproducibility and the record --------------------------------------------
+
+def test_same_seed_same_bytes_different_seed_different_bytes(three):
+    a = output_files(make_dummy(three, 11), three, keep_id_map=True)
+    b = output_files(make_dummy(three, 11), three, keep_id_map=True)
+    c = output_files(make_dummy(three, 12), three, keep_id_map=True)
+    assert a == b
+    assert a != c
+    assert a["data1_dummy.tsv"] != c["data1_dummy.tsv"]
+
+
+def test_global_random_state_is_not_touched(three):
+    random.seed(1234)
+    before = random.getstate()
+    make_dummy(three, 5)
+    assert random.getstate() == before
+
+
+def test_record_holds_the_choices_and_no_real_value(three):
+    three[0] = table(three[0].name, three[0].headers, three[0].rows, id_column="sample", invented=("year",), groups=(("country", "region"),))
+    r = make_dummy(three, 2)
+    files = output_files(r, three)
+    rec = files[dummy.RECORD_NAME].decode()
+    assert rec.startswith("# NOT a data analysis recipe.")
+    assert "seed: 2" in rec and "id_column: sample" in rec and "- year" in rec and "country" in rec
+    for real_value in ("Ecoli", "Saureus", "blaTEM", "mecA", "s1", "s9", "Jan", "free"):
+        assert real_value not in rec
+    assert dummy.ID_MAP_NAME not in files                         # the map holds real ids: written only when asked
+    assert files[dummy.RECORD_NAME] == output_files(make_dummy(three, 2), three)[dummy.RECORD_NAME]
+
+
+def test_id_map_file_only_when_asked_and_it_is_named_in_the_record(three):
+    r = make_dummy(three, 2)
+    files = output_files(r, three, keep_id_map=True)
+    assert dummy.ID_MAP_NAME in files and "dummy_id_map.tsv" in files[dummy.RECORD_NAME].decode()
+    assert b"s9" in files[dummy.ID_MAP_NAME]                      # it holds real ids: that is why it is a file of its own
+
+
+def test_quotes_and_separators_in_cells_survive_the_round_trip(tmp_path):
+    p = tmp_path / "q.tsv"
+    p.write_bytes('id\tnote\na\t"has\ttab"\nb\tplain\n'.encode())
+    t = dummy.read_table(p, id_column="id")
+    assert t.rows[0][1] == "has\ttab"
+    out = output_files(make_dummy([t], 0), [t])["q_dummy.tsv"].decode()
+    assert '"has\ttab"' in out
+
+
+def test_headers_are_unchanged_when_read_from_a_file(tmp_path):
+    p = tmp_path / "h.tsv"
+    p.write_text("Sample ID\tUPPER\tmixed Case \na\tb\tc\n")
+    t = dummy.read_table(p, id_column="Sample ID")
+    assert make_dummy([t], 0).tables[0].headers == ("Sample ID", "UPPER", "mixed Case ")
+    assert output_files(make_dummy([t], 0), [t])["h_dummy.tsv"].decode().splitlines()[0] == "Sample ID\tUPPER\tmixed Case "
+
+
+def test_leading_zeros_are_kept_as_text(tmp_path):
+    p = tmp_path / "z.tsv"
+    p.write_text("code\n007\n010\n007\n")
+    t = dummy.read_table(p)
+    assert set(col(make_dummy([t], 0), 0, "code")) == {"007", "010"}
+
+
+# ---- the command ---------------------------------------------------------------
+
+def write_inputs(d: Path):
+    (d / "data1.tsv").write_text("sample\tspecies\tcountry\tregion\n" + "".join(
+        f"{s}\t{sp}\t{c}\t{rg}\n" for s, sp, c, rg in
+        [("s1", "Ecoli", "NO", "N"), ("s1", "Ecoli", "SE", "S"), ("s2", "Saureus", "NO", "N"), ("s3", "Ecoli", "DK", "S")]))
+    (d / "meta.tsv").write_text("id\tfarm\ns1\tA\ns2\tB\ns3\tA\ns4\tC\n")
+    return d / "data1.tsv", d / "meta.tsv"
+
+
+def run(tmp_path, *extra, out="out"):
+    d1, m = write_inputs(tmp_path)
+    return main([str(d1), str(m), "--out-dir", str(tmp_path / out), "--id-column", "data1.tsv", "sample", "--id-column", "meta.tsv", "id", *extra])
+
+
+def test_command_writes_files_and_is_reproducible(tmp_path, capsys):
+    assert run(tmp_path, "--seed", "7", "--keep-id-map") == 0
+    assert run(tmp_path, "--seed", "7", "--keep-id-map", out="out2") == 0
+    assert run(tmp_path, "--seed", "8", "--keep-id-map", out="out3") == 0
+    names = sorted(p.name for p in (tmp_path / "out").iterdir())
+    assert names == ["data1_dummy.tsv", "dummy_data.yaml", "dummy_id_map.tsv", "meta_dummy.tsv"]
+    for n in names:
+        assert (tmp_path / "out" / n).read_bytes() == (tmp_path / "out2" / n).read_bytes()
+    assert (tmp_path / "out" / "data1_dummy.tsv").read_bytes() != (tmp_path / "out3" / "data1_dummy.tsv").read_bytes()
+    printed = capsys.readouterr().out
+    assert "These columns will hold REAL values" in printed and "Seed: 7" in printed
+
+
+def test_command_prints_the_list_before_it_writes(tmp_path, capsys):
+    assert run(tmp_path, "--seed", "1", "--dry-run") == 0
+    assert not (tmp_path / "out").exists()
+    assert "Dry run" in capsys.readouterr().out
+
+
+def test_command_without_seed_prints_and_records_one(tmp_path, capsys):
+    assert run(tmp_path) == 0
+    assert "Seed: " in capsys.readouterr().out
+    assert "seed: " in (tmp_path / "out" / "dummy_data.yaml").read_text()
+
+
+def test_command_does_not_overwrite_unless_asked(tmp_path, capsys):
+    assert run(tmp_path, "--seed", "1") == 0
+    assert run(tmp_path, "--seed", "1") == 2
+    assert "already exist" in capsys.readouterr().err
+    assert run(tmp_path, "--seed", "1", "--overwrite") == 0
+
+
+def test_command_ids_from_an_earlier_run_gives_the_same_fake_ids(tmp_path):
+    assert run(tmp_path, "--seed", "1", "--keep-id-map") == 0
+    (tmp_path / "later.tsv").write_text("ident\tw\ns1\t1\ns2\t2\ns8\t3\n")
+    rc = main([str(tmp_path / "later.tsv"), "--out-dir", str(tmp_path / "out_b"), "--id-column", "later.tsv", "ident", "--seed", "4",
+               "--ids-from", str(tmp_path / "out" / "dummy_id_map.tsv")])
+    assert rc == 0
+    first = dict(l.split("\t") for l in (tmp_path / "out" / "dummy_id_map.tsv").read_text().splitlines()[1:])
+    later = [l.split("\t")[0] for l in (tmp_path / "out_b" / "later_dummy.tsv").read_text().splitlines()[1:]]
+    assert later[0] == first["s1"] and later[1] == first["s2"] and later[2] not in first.values()
+    assert "ids_from" in (tmp_path / "out_b" / "dummy_data.yaml").read_text()
+
+
+def test_command_refuses_in_plain_words(tmp_path, capsys):
+    d1, m = write_inputs(tmp_path)
+    assert main([str(d1), "--out-dir", str(tmp_path / "o"), "--id-column", "nope.tsv", "sample"]) == 2
+    assert "not one of the files" in capsys.readouterr().err
+    assert main([str(d1), "--out-dir", str(tmp_path / "o"), "--id-column", "data1.tsv", "nocolumn"]) == 2
+    assert "no column 'nocolumn'" in capsys.readouterr().err
+    (tmp_path / "bad.tsv").write_text("a\tb\n1\n")
+    assert main([str(tmp_path / "bad.tsv"), "--out-dir", str(tmp_path / "o")]) == 2
+    assert "cells" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_command_group_and_invent_options(tmp_path):
+    assert run(tmp_path, "--seed", "2", "--group", "data1.tsv", "country", "region", "--invent", "meta.tsv", "farm") == 0
+    out = (tmp_path / "out" / "data1_dummy.tsv").read_text().splitlines()[1:]
+    assert {tuple(l.split("\t")[2:]) for l in out} == {("NO", "N"), ("SE", "S"), ("DK", "S")}
+    farms = {l.split("\t")[1] for l in (tmp_path / "out" / "meta_dummy.tsv").read_text().splitlines()[1:]}
+    assert not farms & {"A", "B", "C"}
+
+
+def test_help_is_complete(capsys):
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    text = capsys.readouterr().out
+    for word in ("--id-column", "--invent", "--group", "--seed", "--ids-from", "--keep-id-map", "--dry-run", "--out-dir", "NOT ANONYMISATION"):
+        assert word in text
