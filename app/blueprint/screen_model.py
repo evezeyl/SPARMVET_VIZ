@@ -199,6 +199,7 @@ class ScreenModel:
         self.preview_service = PreviewService(session, plot_engines=settings.plot_engines)
         self.reader = DraftTableReader(session.recipe_file)
         self.catalogs = checker_catalogs()
+        self._cache: Dict[str, tuple] = {}
 
     # -- reading the draft ---------------------------------------------------------------------------------------------------------------------------------
     def raw(self) -> Optional[dict]:
@@ -207,9 +208,29 @@ class ScreenModel:
     def read_problems(self) -> list:
         return list(self.session.recipe()[1])
 
+    def _stamp(self) -> tuple:
+        """What identifies the files of the draft as they are now (name, time, size of every text file of the recipe's folder, the data folder left out): the checks are kept
+        until it changes, so a redraw of the screen does not run them again."""
+        folder = self.session.recipe_folder
+        found = []
+        for path in folder.rglob("*"):
+            if path.is_file() and path.suffix in (".yaml", ".yml"):
+                stat = path.stat()
+                found.append((path.relative_to(folder).as_posix(), stat.st_mtime_ns, stat.st_size))
+        return tuple(sorted(found))
+
+    def _kept(self, name: str, make):
+        stamp = self._stamp()
+        held = self._cache.get(name)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        value = make()
+        self._cache[name] = (stamp, value)
+        return value
+
     def report(self) -> BuildReport:
         """The check of the draft as it reads now (the build profile, information only)."""
-        return self.check.build_check(self.session.recipe_file)
+        return self._kept("report", lambda: self.check.build_check(self.session.recipe_file))
 
     def check_line(self) -> str:
         """Design 8.2, "Check line": '2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.' The last sentence is the verdict of HOME's gate on the
@@ -218,8 +239,58 @@ class ScreenModel:
         line = report.line
         return line
 
+    def check_sentence(self) -> str:
+        """Design 8.2, "Check line": '2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.' (building is never blocked, D-0009)."""
+        report = self.report()
+        refused = self.home_says().refused
+        tail = "HOME would refuse this recipe." if refused else "HOME would open this recipe."
+        return f"{report.line}. You can keep building. {tail}" if report.findings else f"{report.line}. {tail}"
+
+    def key_of_node(self, node: Any) -> str:
+        """The tree key of the form node a finding opens (`problem_form.FormNode`): the nearest element of the tree at or above its path."""
+        path = tuple(getattr(node, "path", ()) or ())
+        return self.key_of_path(path)
+
+    def key_of_path(self, path: Sequence[Any]) -> str:
+        raw = self.raw() or {}
+        keys = {n.key for n in self.tree()}
+        if not path:
+            return "top"
+        head = path[0]
+        if head in SECTIONS and len(path) >= 2 and f"table:{path[1]}" in keys:
+            ident = path[1]
+            if len(path) >= 3 and path[2] in TIERS_OF["schema"]:
+                return f"tier:schema:{ident}:{path[2]}"
+            if len(path) >= 3 and path[2] == "input_fields":
+                return f"fields:{ident}"
+            return f"table:{ident}"
+        if head == recipe_tiers.METADATA_SCHEMA and f"table:{recipe_tiers.METADATA_SCHEMA}" in keys:
+            if len(path) >= 2 and path[1] in TIERS_OF["schema"]:
+                return f"tier:schema:{recipe_tiers.METADATA_SCHEMA}:{path[1]}"
+            if len(path) >= 2 and path[1] == "input_fields":
+                return f"fields:{recipe_tiers.METADATA_SCHEMA}"
+            return f"table:{recipe_tiers.METADATA_SCHEMA}"
+        if head == "joins" and len(path) >= 2 and f"join:{path[1]}" in keys:
+            if len(path) >= 3 and path[2] in TIERS_OF["join"]:
+                return f"tier:join:{path[1]}:{path[2]}"
+            return f"join:{path[1]}"
+        if head == "analysis_groups" and len(path) >= 2:
+            if len(path) >= 4 and path[2] == "plots" and f"plot:{path[3]}" in keys:
+                if len(path) >= 5 and path[4] == "tier3":
+                    return f"tier:plot:{path[3]}:tier3"
+                return f"plot:{path[3]}"
+            if f"group:{path[1]}" in keys:
+                return f"group:{path[1]}"
+        if head == "info" and "info" in keys:
+            return "info"
+        if head == "entity" and "entity" in keys:
+            return "entity"
+        if head == "plot_defaults" and "defaults" in keys:
+            return "defaults"
+        return "top"
+
     def home_says(self) -> HomeVerdict:
-        return self.check.home_would_say(self.session.recipe_file)
+        return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
     def _problem_counts(self) -> Dict[str, int]:
@@ -395,7 +466,8 @@ class ScreenModel:
         raw = self.raw()
         if raw is None:
             return []
-        return list(check_recipe(raw, "build", file_stem=self.session.recipe_file.stem, catalogs=self.catalogs, graph=graph_of(raw), home_gate=False).problems)
+        return self._kept("problems", lambda: list(check_recipe(raw, "build", file_stem=self.session.recipe_file.stem, catalogs=self.catalogs, graph=graph_of(raw),
+                                                                home_gate=False).problems))
 
     def columns_here(self, sel: Selection) -> Tuple[str, ...]:
         """The columns of the table at the end of the tier as it is now (the preview's when it can be built, else none): the choice of a column of a new step."""

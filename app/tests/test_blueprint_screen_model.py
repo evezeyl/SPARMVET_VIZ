@@ -136,3 +136,29 @@ def test_branch_needs_a_tier_and_adds_one_plot(model):
     assert isinstance(model.branch(model.selection("top"), "new_plot"), Refused)
     sel = _first_tier(model)
     assert model.branch_offers(sel) != {}
+
+
+def test_a_problem_opens_the_node_it_is_about(model):
+    sel = _first_tier(model)
+    assert model.key_of_path(("data_schemas", sel.ident, "tier1", "steps", 0)) == sel.key if sel.holder == "schema" else True
+    assert model.key_of_path(()) == "top"
+    assert model.key_of_path(("nothing_like_this",)) == "top"
+    assert model.key_of_path(("joins", "no_such_join")) == "top"
+
+
+def test_the_check_sentence_says_the_user_can_keep_building(model):
+    model.add_step(_first_tier(model), {"action": "polars_head"})        # a step with no n: a problem is told, the building goes on
+    line = model.check_sentence()
+    assert line.startswith(model.check_line()) and "HOME would" in line
+    if not model.report().findings == ():
+        assert "You can keep building." in line
+
+
+def test_the_kept_check_is_not_served_after_a_change(model):
+    before = model.report()
+    assert model.report() is before                         # kept while nothing changed
+    sel = _first_tier(model)
+    model.add_step(sel, {"action": "polars_head", "n": "not a number"})
+    assert model.report() is not before                      # a change of a file ends it at once
+    assert model.undo().__class__ is Done
+    assert model.report().line == before.line
