@@ -12572,7 +12572,7 @@
 											"top": 486,
 											"width": 308,
 											"height": 13,
-											"text": "Export / Import: bundle import, Export Bundle",
+											"text": "Reproducibility bundle: Import bundle, Export",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -12613,7 +12613,7 @@
 											"top": 586,
 											"width": 308,
 											"height": 13,
-											"text": "Session Management: save, restore, delete",
+											"text": "Session: save, restore, delete",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -13273,7 +13273,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
@@ -13314,8 +13314,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
+							"name": "Session: save, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -13734,7 +13734,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
@@ -13743,8 +13743,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGht1l62kunOxA="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
+							"name": "Session: save, restore, delete",
+							"documentation": "Original box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFText",
@@ -15721,7 +15721,7 @@
 									}
 								}
 							],
-							"documentation": "BUILT (ES-3, ADR-108, D-1317): ONE reader for the export bundle (Export panel) and the session zip (Session Management); each import button accepts either zip. The import reads only the session part, as a session. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL, the setting name is not in the ledger); off also refuses on the server side. The old bundle_importer.py and its four legs are removed."
+							"documentation": "BUILT (ES-3, ADR-108, D-1317): ONE reader for the export bundle (Export panel) and the session zip (Session); each import button takes only its own kind of zip (Import bundle, Import session; D-1340, D-1342). The import reads only the session part, as a session. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL, the setting name is not in the ledger); off also refuses on the server side. The old bundle_importer.py and its four legs are removed."
 						},
 						{
 							"_type": "FCDocument",
@@ -26170,7 +26170,7 @@
 											"top": 486,
 											"width": 308,
 											"height": 13,
-											"text": "Export / Import: bundle import, Export Bundle",
+											"text": "Reproducibility bundle: Import bundle, Export",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -26233,7 +26233,7 @@
 											"top": 586,
 											"width": 308,
 											"height": 13,
-											"text": "Session Management: save, restore, delete",
+											"text": "Session: save, restore, delete",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -27230,7 +27230,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292).",
 							"tags": [
 								{
@@ -27271,7 +27271,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292)."
 						},
 						{
@@ -27280,8 +27280,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
+							"name": "Session: save, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -27361,8 +27361,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9Suy2Pgxvw="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
+							"name": "Session: save, restore, delete",
+							"documentation": "Original box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFPanel",
@@ -28168,7 +28168,7 @@
 											"top": 486,
 											"width": 308,
 											"height": 13,
-											"text": "Export / Import: bundle import, Export Bundle",
+											"text": "Reproducibility bundle: Import bundle, Export",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -28231,7 +28231,7 @@
 											"top": 586,
 											"width": 308,
 											"height": 13,
-											"text": "Session Management: save, restore, delete",
+											"text": "Session: save, restore, delete",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -29460,7 +29460,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle.",
 							"tags": [
 								{
@@ -29501,7 +29501,7 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Export / Import: bundle import, Export Bundle",
+							"name": "Reproducibility bundle: Import bundle, Export",
 							"documentation": "Import (Export panel): an export bundle or a session zip; each import button accepts either (D-1317). One reader, session_import.import_zip: every check runs before anything is written, a refusal names the cause in one line, the user then presses Restore. Import is switched on or off per setup (D-1322, D-1334; PROVISIONAL; the name of the setting is NOT DECIDED here). Export: bundle label, plot format, Export Bundle; no tick boxes (D-1315); every export holds all the plots of the recipe, there is no scope choice (D-0292); the audit log is in every bundle."
 						},
 						{
@@ -29510,8 +29510,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
+							"name": "Session: save, restore, delete",
+							"documentation": "Import of a session zip: if the session exists, a dialog asks Replace / Keep both / Cancel; the zip is refused whole for a bad member name, a key that differs from its folder, or a size over the limit; look-alike folder names are named on the panel.\n\nOriginal box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL).",
 							"tags": [
 								{
 									"_type": "Tag",
@@ -29591,8 +29591,8 @@
 							"_parent": {
 								"$ref": "AAAAAAGhy9UugmWXWBE="
 							},
-							"name": "Session Management: save, restore, delete",
-							"documentation": "Original box text:\nSession Management: label, export, import, restore, delete\n\nImport reads a session zip or an export bundle with the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
+							"name": "Session: save, restore, delete",
+							"documentation": "Original box text:\nSession: label, export, Import session, restore, delete\n\nEach import button takes only its own kind of zip (Import bundle: the export bundle; Import session: the session zip, D-1342); both use the one reader session_import.import_zip; import is switched on or off per setup (D-1322, D-1334; PROVISIONAL)."
 						},
 						{
 							"_type": "WFPanel",
