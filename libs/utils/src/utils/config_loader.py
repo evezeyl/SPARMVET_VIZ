@@ -55,7 +55,9 @@ def project_root_of(yaml_path) -> str:
 
 
 class ConfigManager:
-    def __init__(self, yaml_path, include_root=None):
+    def __init__(self, yaml_path, include_root=None, *, require_plot=True):
+        """`require_plot=False` is only for BLUEPRINT's preview of a half-built draft (design BLUEPRINT.md section 4): a recipe with no plot yet is read so that its tables can be
+        shown. Every other reader (HOME's gate, the app's start, the data check) keeps the default and refuses a recipe with no plot."""
         yaml_path = str(yaml_path)
         # An `!include` may reach anything inside this folder and nothing outside it (check T11): a recipe from
         # outside must not read any file the user can read.
@@ -190,7 +192,7 @@ class ConfigManager:
                 reference=_REF,
             ))
 
-        if not self.raw_config.get("analysis_groups"):
+        if require_plot and not self.raw_config.get("analysis_groups"):
             struct_errors.append(DeploymentError(
                 component="ConfigManager",
                 problem="Data analysis recipe is missing the required 'analysis_groups:' block.",
@@ -246,7 +248,7 @@ class ConfigManager:
         # Flatten analysis_groups into top-level 'plots' for VizFactory (engine detail only —
         # root-level plots: in YAML authoring is a ConfigurationError, see check above).
         self.raw_config['plots'] = {}
-        groups = self.raw_config.get('analysis_groups', {})
+        groups = self.raw_config.get('analysis_groups') or {}
         for _g_id, g_spec in groups.items():
             g_plots = g_spec.get('plots', {})
             for p_id, p_entry in g_plots.items():

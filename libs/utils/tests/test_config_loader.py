@@ -172,3 +172,34 @@ def test_a_file_that_holds_only_output_fields_is_not_unwrapped_and_the_strict_lo
     assert ConfigManager(str(path)).raw_config["data_schemas"]["A"]["output_fields"] == {"output_fields": {"id": {"type": "String"}}}
     _, problems = load_recipe(path)
     assert [p.code for p in problems] == ["F01"]
+
+
+# ---------------------------------------------------------------------------
+# BLUEPRINT's preview of a draft with no plot yet (design BLUEPRINT.md section 4): opt in, HOME keeps the rule
+# ---------------------------------------------------------------------------
+
+_NO_PLOT = """
+    id: noplot
+    data_schemas:
+      my_schema:
+        source:
+          type: local_tsv
+    joins: {}
+"""
+
+
+def test_a_recipe_with_no_plot_is_refused_by_default(tmp_path):
+    p = _write_yaml(tmp_path, "noplot.yaml", _NO_PLOT)
+    with pytest.raises(SystemExit):
+        ConfigManager(str(p))
+
+
+def test_a_recipe_with_no_plot_is_read_only_when_the_caller_opts_in(tmp_path):
+    p = _write_yaml(tmp_path, "noplot.yaml", _NO_PLOT)
+    cm = ConfigManager(str(p), require_plot=False)
+    assert cm.raw_config["plots"] == {}
+    assert "my_schema" in cm.raw_config["data_schemas"]
+    # a recipe that is broken in another way is refused all the same
+    q = _write_yaml(tmp_path, "nosource.yaml", "id: nosource\ndata_schemas:\n  s: {}\njoins: {}\n")
+    with pytest.raises(SystemExit):
+        ConfigManager(str(q), require_plot=False)

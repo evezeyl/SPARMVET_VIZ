@@ -536,24 +536,28 @@ def data_analysis_recipe_keys(loaded: "LoadedDataAnalysisRecipe", file_hashes: M
     )
 
 
-_CACHE: dict[str, LoadedDataAnalysisRecipe] = {}
+_CACHE: dict[tuple, LoadedDataAnalysisRecipe] = {}
 _LOCK = threading.Lock()
 
 
-def load_data_analysis_recipe(path: Union[str, Path]) -> LoadedDataAnalysisRecipe:
+def load_data_analysis_recipe(path: Union[str, Path], *, require_plot: bool = True) -> LoadedDataAnalysisRecipe:
     """Load a data analysis recipe, or return the one in memory when none of its files changed on disk.
+
+    `require_plot=False` (BLUEPRINT's preview of a draft with no plot yet, design BLUEPRINT.md section 4) is kept in the memory apart from the strict load of the same path,
+    so a strict reader never gets a recipe that was read without the plot rule.
 
     A failed load (a data analysis recipe error) is never cached.
     """
     key = os.path.abspath(str(path))
+    cache_key = (key, require_plot)
     with _LOCK:
-        entry = _CACHE.get(key)
+        entry = _CACHE.get(cache_key)
         if entry is not None and files_signature(entry.files) == entry.signature:
             return entry
         printed = io.StringIO()
         try:
             with contextlib.redirect_stderr(printed):   # ConfigManager prints its [FATAL] block to stderr before it exits
-                config = ConfigManager(key)
+                config = ConfigManager(key, require_plot=require_plot)
         except SystemExit as stop:
             # ConfigManager ends the program on a contradictory file (ADR-077). A recipe broken on disk after the app
             # started (a save from Blueprint, GATE-GAP-1) must not end the session of every reader: an ordinary error.
@@ -569,7 +573,7 @@ def load_data_analysis_recipe(path: Union[str, Path]) -> LoadedDataAnalysisRecip
             table_parts=table_parts,
             coarse_parts=coarse_parts,
         )
-        _CACHE[key] = loaded
+        _CACHE[cache_key] = loaded
         return loaded
 
 

@@ -55,10 +55,20 @@ def test_a_new_session_holds_its_own_copy_of_everything(files, tmp_path):
     assert model.check_line().startswith("0 errors")
     sel = model.selection("fields:isolates")
     assert [r["name"] for r in model.fields_of(sel)] == ["isolate", "picked", "weight", "code"]
-    assert not model.has_plot()                       # a draft from files has no plot yet (design 14.2): the preview says why it cannot build
-    assert model.branch(model.selection("tier:schema:isolates:tier1"), "new_plot", new_id="p1", group="g", group_label="G").__class__.__name__ == "Done"
+    assert not model.has_plot()                       # a draft from files has no plot yet (design 14.2)
     shown = model.preview(model.selection("tier:schema:isolates:tier1"))
-    assert shown.rows == 20
+    assert shown.rows == 20                           # and its tables can be shown before any plot is made (design 4: the preview of a half-built recipe)
+    assert model.branch(model.selection("tier:schema:isolates:tier1"), "new_plot", new_id="p1", group="g", group_label="G").__class__.__name__ == "Done"
+    assert model.preview(model.selection("tier:schema:isolates:tier1")).rows == 20
+
+
+def test_home_still_refuses_the_draft_with_no_plot(files, tmp_path):
+    """The preview reads a draft with no plot; HOME's gate does not change: it still refuses it."""
+    store = DraftStore(tmp_path / "bp")
+    created = create_session(store, "iso", None, [TableChoice(files.folder / "isolates.tsv", "isolate")], [])
+    model = ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+    assert not model.has_plot()
+    assert model.home_says().refused
 
 
 def test_a_missing_choice_is_refused_and_nothing_is_written(files, tmp_path):
