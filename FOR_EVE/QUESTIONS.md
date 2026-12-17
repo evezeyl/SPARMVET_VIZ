@@ -101,9 +101,23 @@ Recommendation: (a). It has no user and no caller, and the recipe structure func
 
 Your answer: ______
 
+### 244. BLUEPRINT: going from a problem to the place that fixes it (D-1394)
+
+Asked 2026-12-17. With the Problems tab removed (your answer to 239, D-1394), its "Open" button is gone too. That button took you from a problem straight to the form of the place that fixes it.
+
+Problems are now shown only in the Alerts panel on the left. You can still find the place in the tree (which shows a count) or on the map (which shows a "!").
+
+- (a) Keep it so. Find the place by its count in the tree or its "!" on the map.
+- (b) A click on a BLUEPRINT line in the Alerts panel opens the place that fixes it.
+- (c) A click on a "!" on the map opens the place (today a click on a dot already selects it, so this may already be nearly enough).
+
+Recommendation: (b). The Alerts line says what is wrong, and one click there takes you to the right form, as the old button did.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 4 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
