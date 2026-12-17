@@ -29,7 +29,7 @@ If a part is shared with another place, you are asked first: **Add to both**, or
 Adds one table to the open recipe. Choose the file, give the table id, choose the column that holds the id of each row (or say there is none), and check the proposed types. The file is checked as for a new recipe. Then **Add the table**.
 
 ### Problems and the Alerts panel
-The problems the check finds are listed in HOME's Alerts panel, and only the present ones. When you fix a problem, its line goes.
+The problems the check finds are listed in BLUEPRINT's own Alerts panel (left panel), and only the present ones. A line that names a place is a button: click it to open that place. Alerts are not shared with the other user spaces. When you fix a problem, its line goes.
 
 ### Export
 **Export for HOME** writes the recipe into the folder you name. **Export session** writes a zip file of the session, with the data copies if you tick the box.
