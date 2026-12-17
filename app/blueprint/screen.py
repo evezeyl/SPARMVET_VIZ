@@ -69,7 +69,6 @@ def _work_layout(helper=None):
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
-            ui.nav_panel("Problems", ui.output_ui("problems_view")),
             *([helper.tab_ui()] if helper is not None else []),      # the Claude helper: the last tab, only when the deployment offers it (BP-S20, D-1364)
             id="centre_tab"), ui.output_ui("home_view"), class_="spv-bp-centre"),
         ui.div(ui.div(ui.span("This part", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
@@ -896,55 +895,19 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             return
         finish(m.replace_file(val("text_file", ""), val("text_edit", "")))
 
-    @render.ui
-    def problems_view():
-        rev.get()
-        m = model.get()
-        if m is None:
-            return ui.div()
-        report = m.report()
-        if not report.findings:
-            return ui.div(report.line + ".", class_="spv-bp-note")
-        rows = []
-        for n, f in enumerate(report.findings):
-            rows.append(ui.div(ui.span(f"{'Error' if f.severity == 'error' else 'Warning'}: ", class_="spv-bp-h"), ui.span(f.text()),
-                               ui.tags.button("Open", type="button", class_="spv-bp-btn", onclick=_click(ns("finding"), n)), class_="spv-bp-finding"))
-        return ui.div(*rows)
-
-    alerted: Dict[str, Any] = {"draft": None, "seen": set()}      # plain memory of the effect below, never read by a render
+    alerted: Dict[str, Any] = {"lines": None}      # plain memory of the effect below, never read by a render
 
     @reactive.effect
     def _alerts():
-        """The problems the check finds go to HOME's Alerts panel (D-1383): each finding once, when it is new in this draft (the effect reads, it writes only to the log)."""
+        """The problems the check finds go to HOME's Alerts panel (D-1383, D-1394), and only the present ones stay there (D-1395): the effect reads, and writes only when the set of lines changed (R3)."""
         rev.get()
         m = model.get()
         if settings.alerts is None:
             return
-        if m is None:
-            alerted["draft"], alerted["seen"] = None, set()
-            return
-        draft = str(m.session.recipe_file)
-        if alerted["draft"] != draft:
-            alerted["draft"], alerted["seen"] = draft, set()
-        texts = [("error" if f.severity == "error" else "warning", f.text()) for f in m.report().findings]
-        for kind, text in texts:
-            if text not in alerted["seen"]:
-                settings.alerts(f"BLUEPRINT, {'error' if kind == 'error' else 'warning'}: {text}", "error" if kind == "error" else "warning")
-        alerted["seen"] = {t for _, t in texts}
-
-    @reactive.effect
-    @reactive.event(input.finding)
-    def _finding():
-        m = current()
-        if m is None:
-            return
-        findings = m.report().findings
-        n = int(input.finding())
-        if 0 <= n < len(findings) and findings[n].node is not None:
-            selected.set(m.key_of_node(findings[n].node))
-            adding.set(False)
-            editing.set(None)
-            changed()
+        lines = [] if m is None else [(f"BLUEPRINT, {'error' if f.severity == 'error' else 'warning'}: {f.text()}", "error" if f.severity == "error" else "warning") for f in m.report().findings]
+        if alerted["lines"] != lines:
+            alerted["lines"] = lines
+            settings.alerts(lines)
 
     # ------------------------------------------------------------------ the right panel: the form of the part chosen
     @render.ui

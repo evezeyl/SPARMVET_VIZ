@@ -15,9 +15,9 @@ from one session to another; the notices of the panels are not removed by it, be
 result line replaces the earlier one (a session that is made by the upload itself, from no session, must not take away the line of that upload).
 
 # @deps
-# provides: function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
+# provides: function:sync_source_lines, function:make_source_alert, function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
 # consumes: shiny.ui, datetime
-# consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py
+# consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py, app/tests/test_alert_lines_sync.py, app/blueprint/screen.py (through app/src/server.py)
 # doc: .claude/rules/ui_implementation_contract.md#result-lines-of-the-panels
 # @end_deps
 """
@@ -38,6 +38,40 @@ PANELS: dict[str, tuple[str, ...]] = {
     "session": ("",),
     "audit": ("",),
 }
+
+
+
+def sync_source_lines(log: list[dict], source: str, lines: list[tuple[str, str]], keep: int = 20) -> list[dict]:
+    """The log with the lines of `source` made equal to `lines` (list of (text, type)): a line whose problem is gone is removed, a new one is added, a line still there is kept as it is; the lines of other sources and HOME's own lines are untouched and never pushed out by `source`: it gets only the room left under `keep`, and a line that does not fit is not written (so a repeated sync with the same set writes nothing) (D-1395)."""
+    others = [e for e in log if e.get("src") != source]
+    room = max(0, keep - len(others))
+    wanted = {text for text, _ in lines}
+    mine = [e for e in log if e.get("src") == source and e.get("msg") in wanted][:room]
+    have = {e.get("msg") for e in mine}
+    stamp = datetime.now().strftime("%H:%M:%S")
+    for text, kind in lines:
+        if len(mine) >= room:
+            break
+        if text not in have:
+            mine.append({"ts": stamp, "msg": text, "type": kind, "src": source})
+            have.add(text)
+    allowed = {id(e) for e in mine}
+    kept = [e for e in log if e.get("src") != source or id(e) in allowed]
+    kept += [e for e in mine if all(e is not k for k in kept)]
+    return kept
+
+
+def make_source_alert(notification_log, source: str):
+    """The hook that hands a source's present problems to the Alerts log (a reactive value): it writes only when the log changes."""
+    from shiny import reactive
+
+    def _alert(lines: list) -> None:
+        with reactive.isolate():
+            current = notification_log.get()
+            new = sync_source_lines(current, source, lines)
+            if new != current:
+                notification_log.set(new)
+    return _alert
 
 
 def result_id(panel: str, part: str = "") -> str:

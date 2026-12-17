@@ -7,7 +7,7 @@ no plot and no join still draws a map; with the flag `data_analysis_recipe_edit_
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_map_browser.py -q
 
 # @deps
-# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/shared/lineage_view.js
+# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/lineage_view.js
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1)
 # @end_deps
 """
@@ -212,9 +212,10 @@ def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_s
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table Summary")
 
 
-def test_the_problems_of_the_check_are_written_once_to_the_alerts_hook(demo_page: Page):
-    """D-1383: a new finding is one line for HOME's Alerts panel; the same finding is not written again by an unrelated change; Undo and the same edit again write it again."""
+def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
+    """D-1383, D-1394, D-1395: a new finding is one Alerts line; an unrelated change does not write it again; a fixed problem's line is removed; there is no Problems tab."""
     page = demo_page
+    assert "Problems" not in page.locator(".spv-bp-centre .nav-tabs a.nav-link").all_inner_texts()
     _dot(page, "T1:Summary").dispatch_event("click")
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
@@ -234,9 +235,8 @@ def test_the_problems_of_the_check_are_written_once_to_the_alerts_hook(demo_page
     lines = page.locator(".test-alert")
     assert lines.count() > before, "the finding of the check is written"
     assert "BLUEPRINT, error:" in lines.last.inner_text() or "BLUEPRINT, warning:" in lines.last.inner_text()
-    written = lines.count()
-    page.click("#bp-undo")                                                # the finding is gone; nothing new is written
+    page.click("#bp-undo")                                                # the problem is fixed: its line is removed
     _wait(page)
     page.click("#poll_alerts")
     _wait(page)
-    assert page.locator(".test-alert").count() == written
+    assert page.locator(".test-alert").count() == before
