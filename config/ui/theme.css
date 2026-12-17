@@ -39,6 +39,7 @@
  *  37. BLUEPRINT screen (BP-S18): bar, three panels, tree, forms, tables
  *  38. BLUEPRINT screen: the map of the data in the central panel (BP-S19, BP-MAP-CENTRE)
  *  39. BLUEPRINT Claude helper tab (BP-S20): the proposal as a diff, the notes
+ *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1531,3 +1532,6 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-diff-add { background: #e6f7f5; color: #0b6358; }
 .spv-bp-diff-del { background: #ffe0e0; color: #d62828; }
 .spv-bp-diff-ctx { color: #6c757d; }
+
+/* ── 40. BLUEPRINT: "Add a table from a data file" box (BP-ADD-TABLE, D-1381; design 8.2; PROVISIONAL; existing tokens only: the white card of section 9a) ──── */
+.spv-bp-addtable { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 14px; margin-bottom: 10px; }
