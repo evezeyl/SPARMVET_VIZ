@@ -47,7 +47,7 @@ def test_the_screen_comes_back_as_it_was_after_a_visit_to_home(shiny_app, page: 
     expect(page.locator("#bp-check_line")).to_contain_text("errors")
 
 
-def test_an_alerts_line_of_blueprint_is_a_button_only_while_blueprint_is_open(shiny_app, page: Page):
+def test_an_alerts_line_of_blueprint_is_in_blueprints_alerts_only_and_a_button(shiny_app, page: Page):
     _open_app(page, shiny_app.url)
     _to(page, "Blueprint Architect")
     page.fill("#bp-import_path", str(DEMO))
@@ -74,8 +74,9 @@ def test_an_alerts_line_of_blueprint_is_a_button_only_while_blueprint_is_open(sh
 
     _open_alerts()
     expect(lines.first).to_be_visible(timeout=30000)
-    assert page.locator("#notification_log_accordion button.spv-alert-link").count() >= 1   # BLUEPRINT open: a button
+    assert page.locator("#notification_log_accordion button.spv-alert-link").count() >= 1   # BLUEPRINT's own Alerts: a button
     _to(page, "Home")
-    _open_alerts()
-    expect(lines.first).to_be_visible(timeout=30000)
-    assert page.locator("#notification_log_accordion button.spv-alert-link").count() == 0   # HOME open: plain text
+    _wait_shiny(page, 60_000)
+    page.wait_for_selector("#notification_log_accordion", timeout=30000)
+    assert lines.count() == 0       # D-1412: HOME's Alerts never shows a BLUEPRINT line
+

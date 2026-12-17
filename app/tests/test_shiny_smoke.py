@@ -578,7 +578,7 @@ class TestPhase25Panels:
         reason="Blueprint only visible for developer/qa app features",
     )
     def test_blueprint_left_sidebar_shows_alerts(self, page: Page, shiny_app: ShinyAppProc):
-        """Alerts (notification_log) in Blueprint's LEFT sidebar: the same Alerts panel as HOME's (D-1383, the new screen has no panel of its own for the problems of the check)."""
+        """Alerts (notification_log) in Blueprint's LEFT sidebar: BLUEPRINT's own Alerts panel, with its own lines only (D-1383, D-1412)."""
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()

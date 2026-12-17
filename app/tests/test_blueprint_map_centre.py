@@ -1,6 +1,6 @@
 """BP-MAP-CENTRE (D-1383, D-1385, D-1386): where the map is, where the problems go, where the shared map script lives. Headless.
 
-The map is a foldable block of the CENTRAL panel above the tabs, the recipe tree stays in the left panel (design 8.1); BLUEPRINT's own left sidebar is HOME's Alerts panel and nothing
+The map is a foldable block of the CENTRAL panel above the tabs, the recipe tree stays in the left panel (design 8.1); BLUEPRINT's own left sidebar is its own Alerts panel (D-1412) and nothing
 else; the script that draws the map is in a shared folder of `app/src/www/` and every page that needs it points there.
 
 # @deps
@@ -38,7 +38,7 @@ def test_the_map_is_in_the_central_panel_above_the_tabs_and_the_tree_is_left():
 
 def test_the_left_sidebar_of_blueprint_is_the_alerts_panel_only():
     cfg = yaml.safe_load((REPO / "config" / "ui" / "sidebars" / "blueprint_standard_left.yaml").read_text(encoding="utf-8"))
-    assert [p["type"] for p in cfg["panels"]] == ["notification_log"]       # HOME's own Alerts panel (D-1383), no new panel
+    assert [p["type"] for p in cfg["panels"]] == ["notification_log"]       # the Alerts panel (D-1383, D-1412), no new panel
 
 
 def test_the_home_theater_builds_the_blueprint_left_sidebar_from_the_registry():
@@ -70,7 +70,7 @@ def test_no_file_still_names_the_old_place_of_the_script():
 
 
 def test_blueprint_has_no_problems_tab_and_no_problems_output():
-    """D-1394: the problems of the check are in HOME's Alerts panel only."""
+    """D-1394: the problems of the check are in BLUEPRINT's Alerts panel only (D-1412)."""
     from app.blueprint.screen import blueprint_ui
     html = str(blueprint_ui("bp"))
     assert 'data-value="Problems"' not in html and "problems_view" not in html
