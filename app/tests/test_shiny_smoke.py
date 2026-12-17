@@ -67,7 +67,12 @@ def _open_app(page: Page, base_url: str) -> None:
     page.goto(base_url)
     # the default recipe opens before the page is drawn (every table built, every plot drawn once, D-0326): about 30 s for the demo recipe
     page.wait_for_selector("#data_analysis_recipe_id", timeout=OPENING_WAIT_MS)
-    _wait_shiny(page, 60_000)
+    # The page state first: the Shiny connection is up. Before it is, the busy class can be absent only because the first
+    # computation has not started, and a wait for "not busy" would pass too early or fail on a loaded machine.
+    page.wait_for_function("() => window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected()", timeout=OPENING_WAIT_MS)
+    # Then the first render, with the same long wait as every other opening (D-0326): under a load average of 16 the build of
+    # every table and plot of the default recipe took longer than the 60 s that stood here; the wait still ends at the state.
+    _wait_shiny(page, OPENING_WAIT_MS)
 
 
 def _choose_recipe(page: Page, recipe_id: str) -> None:
