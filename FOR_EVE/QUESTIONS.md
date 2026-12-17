@@ -44,9 +44,48 @@ The words HOME and the export show for a recipe without plots are PROVISIONAL; y
 
 Your answer: ______
 
+### 246. Clicking a BLUEPRINT problem from HOME's Alerts panel (D-1407): which way to go
+
+Today a click on a BLUEPRINT line in HOME's Alerts panel opens its place only while BLUEPRINT is the open user space. The app has no way to switch the user space from a click. Building one would be a new link between user spaces, which earlier decisions avoid: user spaces stay independent.
+
+1. Options:
+   - a: Keep it as built. From HOME the BLUEPRINT lines are plain text, and the user opens BLUEPRINT first, then clicks the line. Pro: simple, spaces stay independent. Con: one extra click.
+   - b: A click on a BLUEPRINT line in HOME opens BLUEPRINT at that place. Pro: direct. Con: a new link between user spaces; more code and tests.
+   - c: Keep a), and add a short note on the line in HOME ("open BLUEPRINT to go to it"). Pro: the user knows what to do. Con: more words in the panel.
+2. Recommendation: c. It keeps the spaces independent and tells the user the step.
+3. Note: a reviewer is checking whether the app already has a way to switch user spaces. If it has one, this question may change.
+
+Source: the BLUEPRINT problem-click work, D-1407.
+
+Your answer: ______
+
+### 247. The Tables list in HOME: four behaviours built by the nearest rule (D-1397, D-1398)
+
+The Tables list in HOME's left panel lets the user pick any table, also one that no plot reads. Where the decisions did not say what happens, the nearest rule was built. Each point below needs your yes or a change.
+
+a) A plot tab is open and the user picks a table that a plot reads.
+   - What the user sees today: the open plot stays above, and the data of the picked table shows below. The plot then belongs to another table than the data below it, and no label says so. This could mislead.
+   - Options: (i) show the plot that reads the picked table above it (if several plots read it, the first one); (ii) show the empty plot area "No plot shown for this table", as for a table no plot reads; (iii) keep it as built and add a label "The plot above shows <plot name>, not this table".
+   - Recommendation: (ii). It is simple and never puts a plot next to data it does not come from. If you prefer (i), it is closer to "a plot tab shows its own table".
+
+b) T3 is greyed for ANY picked table, not only for a table that no plot reads.
+   - What the user sees today: T3 is the Result data of a plot. A table on its own has none, so the "Table to view" strip reads T3 as T2.
+   - Recommendation: keep it as built.
+
+c) In "Source", the app lists the source tables that feed the picked table (read-only).
+   - Recommendation: keep it.
+
+e) A click again on the tab of the plot that is already open does not end the pick, because the tab does not change. The user may expect it to go back to the plot's own table.
+   - Options: (i) a click on the open tab ends the pick; (ii) a small "Back to the plot's table" link next to the list.
+   - Recommendation: make the click on the open tab end the pick, which is easy to find. The link is the alternative if you want the step to be visible.
+
+Source: the review of the Tables list, merge 25dbe30a (D-1397, D-1398). Two further points follow decisions and are not asked: Audit mode shows a note and nothing is saved or exported; the gate is interactivity_enabled.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:

@@ -127,6 +127,16 @@ Studies: `WHAT_HAPPENS_TODAY.md` and `PAIR_TABLE_IDS_OPTIONS.md` in `tmpAI/demo_
 | Two app processes on one user folder empty each other's trial folders at start. | A try in progress can lose its files. | Separate user folders. | A decision for the owner (the code says so). | READ `audit_trial.py:147-160`. |
 | After a visit to another user space (Gallery, Blueprint, Test Lab), HOME is as it was, except that the right panel is open or closed by the mode, not as she left it by hand. A value left in the add-row form of the Filters panel and not yet added is kept for every kind of box (D-0993, D-1251). | The right panel follows the mode (open in Audit mode, closed in Exploration). | Open the right panel again. | Not decided: keeping the right panel's hand-set state (HOME-RETURN-STATE, Eve 2026-12-02). | READ `spaces/HOME.md` section 21 and the rule in `.claude/rules/ui_implementation_contract.md` ("HOME comes back as it was"); `app/tests/test_home_return_state_browser.py` and `test_home_return_state_values_browser.py` state what is kept. |
 
+## HOME Exploration: the Tables section (2026-12-17; D-1397 to D-1400)
+
+| Limit | What the user sees | Workaround today | What would lift it | Evidence |
+|---|---|---|---|---|
+| A click on the plot tab that is already open does not end a pick: the app hears a change of tab, and re-clicking the open tab is no change. | The picked table stays shown after a re-click on the open tab. | Click another plot tab and come back, or pick the table the open plot reads in the list. | A click event on the tab (not a change of its value). | REASONED from `_clear_pick_on_tab` (`app/handlers/home_theater.py`); not run |
+| A picked table that some plot reads keeps the open plot in the plot area; only a table no plot reads gives "No plot for this table". The title of the data preview names the picked table. | The plot above and the table below can belong to different tables. | Read the title of the preview. | A decision of Eve (D-1397 names only the unread table). | READ `home_theater.py` `_unread_pick` |
+| While a table is picked T3 is greyed; a T3 chosen before the pick reads as T2 and the strip then draws T2, so the choice is not given back when the pick ends. | T2 stays chosen after the pick ends. | Choose T3 again. | A decision of Eve on what T3 means for a table. | READ `tables_list.exploration_view`, `data_strip_ui` |
+| The metadata is listed in Exploration and not viewable in Audit mode (D-1400): "Path of the data" has no node for it. | The Tables panel in Audit mode only names where tables are chosen. | Switch to Exploration to look at the metadata. | The lineage review (D-1400). | READ `tables_list_ui`; RAN `app/tests/test_tables_section_browser.py` |
+| A pick is not saved in a session and is dropped by a change of recipe or of plot tab; it is kept while Audit mode is open and across a visit to another user space. | After a restore the list marks the table the open plot reads. | Pick again. | A decision on the session. | READ `table_pick` (`home_theater.py`) |
+
 ## Export
 
 | Limit | What the user sees | Workaround today | What would lift it | Evidence |

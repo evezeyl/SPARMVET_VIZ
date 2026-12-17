@@ -25,6 +25,7 @@ RETURN_OUTPUTS: Tuple[str, ...] = (
     "plot_cell_",
     "data_strip_ui",
     "source_table_ui",
+    "tables_list_ui",
     "compare_switch_ui",
     "trial_left_switch_ui",
     "home_col_selector_ui",
