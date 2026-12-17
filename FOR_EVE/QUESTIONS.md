@@ -42,7 +42,7 @@ You decided that a recipe with tables and no plot is allowed. A survey of the co
 
 The words HOME and the export show for a recipe without plots are PROVISIONAL; you correct them on the screen.
 
-Your answer: ______
+Your answer: 1. a (2026-12-17): the Gallery shows examples of plots, so a Gallery example always has a plot. 2. a (2026-12-17): a recipe with no plots leaves the `analysis_groups` heading out; a heading is not left empty. T3 (order, 2026-12-17; changes D-1397): a table with no plot HAS a T3, a result table, not greyed. No T3 steps: nothing is written (T3 equals T2, no empty entry). With T3 steps the coordinator finds where the recipe writes them without a plot. Noted on the refactor list (A49). 3. a (2026-12-17): HOME refuses an empty group; a group that holds a T3 result table without a plot is NOT empty (a group may hold such a table). BLUEPRINT allows an empty group, because building may need the layout to be planned first.
 
 ### 246. Clicking a BLUEPRINT problem from HOME's Alerts panel (D-1407): which way to go
 
@@ -57,7 +57,7 @@ Today a click on a BLUEPRINT line in HOME's Alerts panel opens its place only wh
 
 Source: the BLUEPRINT problem-click work, D-1407.
 
-Your answer: ______
+Your answer: none of a to c (2026-12-17): Alerts are NOT shared between user spaces; each space's Alerts panel shows only its own lines. BLUEPRINT lines do not appear in HOME, HOME lines do not appear in BLUEPRINT, so no switch of user space is needed.
 
 ### 247. The Tables list in HOME: four behaviours built by the nearest rule (D-1397, D-1398)
 
@@ -81,11 +81,49 @@ e) A click again on the tab of the plot that is already open does not end the pi
 
 Source: the review of the Tables list, merge 25dbe30a (D-1397, D-1398). Two further points follow decisions and are not asked: Audit mode shows a note and nothing is saved or exported; the gate is interactivity_enabled.
 
-Your answer: ______
+Your answer: a) ii (2026-12-17): empty plot area "No plot shown for this table"; a plot is chosen deliberately, by its tab.
+
+### 248. Where a recipe writes the tier 3 steps of a table that no plot reads (D-1410)
+
+Today tier 3 steps live only in a plot entry, so a table that no plot reads cannot have its own last steps. The study is `.claude/design/studies/t3_without_plot_2026-12/DESIGN.md` (on dev, commit 24e34e48). Four options:
+
+- A) `tier3` on the table itself.
+- B) a table result entry, `tables:` next to `plots:` in a group.
+- C) tier 3 moved off the plot onto the table; plots only read it.
+- D) no new key: the table's tier 2 is its last tier (correct today, because no other step reads the tier 2 of a table no plot reads).
+
+Recommendation: B. Its counter-argument: D is simpler and enough today.
+
+Flags:
+- C moves the tier 3 steps of 7 shipped plots and reconsiders D-0063, D-0343, D-0539 and D-1269.
+- B reconsiders the literal words of D-1409 and D-1365.
+- D may not be what D-1410 means.
+
+Questions:
+
+248.1 Which option: A, B, C or D?
+   Your answer: ______
+
+248.2 If B: the key. `tables:` beside `plots:` (the study's proposal), one `results:` mapping with a kind, or a plot entry without drawing keys?
+   Your answer: ______
+
+248.3 If B: may a table entry exist without tier 3 steps, only to show the table as a tab of a group, or only with steps (D-1410 "no empty entry")?
+   Your answer: ______
+
+248.4 If B: does D-1409 read as "a recipe with no results (no plot and no result table) leaves analysis_groups out"?
+   Your answer: ______
+
+248.5 If A or B: may a table that a plot reads also have its own result table (a summary beside its plot)? The study proposes yes under B.
+   Your answer: ______
+
+248.6 If B: in Exploration, a table picked in the Tables list that has two table entries: what does T3 show? The study proposes T2, with one sentence naming the entries, which are opened by their tab.
+   Your answer: ______
+
+Recipes with tables and no plot (RECIPE-TABLES-NO-PLOT) wait for 248.4, which says how D-1409 reads.
 
 ## Counts
 
-2026-12-17, latest: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
