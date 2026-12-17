@@ -168,3 +168,16 @@ def test_the_tree_counts_errors_and_information_apart(demo):
     demo.add_step(demo.selection("tier:schema:Summary:tier1"), {"action": "polars_no_such_action"})
     node = {n.key: n for n in demo.tree()}["tier:schema:Summary:tier1"]
     assert (node.problems, node.infos) == (1, 0)
+
+
+def test_each_alerts_line_carries_the_key_of_the_place_that_fixes_it(demo):
+    assert all(len(line) == 3 for line in demo.alert_lines())
+    demo.add_step(demo.selection("tier:schema:Summary:tier1"), {"action": "polars_no_such_action"})
+    lines = demo.alert_lines()
+    errors = [line for line in lines if line[1] == "error"]
+    assert len(errors) == 1 and errors[0][0].startswith("BLUEPRINT, error:")
+    assert errors[0][2] == "tier:schema:Summary:tier1"
+    assert demo.selection(errors[0][2]) is not None                                     # the screen can pick it
+    assert all(key == "" or demo.selection(key) is not None for _, _, key in lines)      # a key is a place of the tree or nothing
+    demo.undo()
+    assert not [line for line in demo.alert_lines() if line[1] == "error"]

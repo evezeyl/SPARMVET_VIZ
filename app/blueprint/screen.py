@@ -13,7 +13,7 @@ All the doing is in `ScreenModel` (`app/blueprint/screen_model.py`, headless, te
 Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundary rule 1); HOME's name check arrives with the settings.
 
 # @deps
-# provides: function:blueprint_ui, function:blueprint_server
+# provides: function:blueprint_ui, function:blueprint_server (the input alert_pick: a click on a BLUEPRINT line of the Alerts panel picks its place, D-1407)
 # consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
@@ -906,10 +906,20 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         m = model.get()
         if settings.alerts is None:
             return
-        lines = [] if m is None else [(f"BLUEPRINT, {'error' if f.severity == 'error' else 'warning'}: {f.text()}", "error" if f.severity == "error" else "warning") for f in m.report().findings]
+        lines = [] if m is None else m.alert_lines()
         if alerted["lines"] != lines:
             alerted["lines"] = lines
             settings.alerts(lines)
+
+    @reactive.effect
+    @reactive.event(input.alert_pick)
+    def _alert_pick():
+        """A click on a BLUEPRINT line of HOME's Alerts panel opens the place that fixes it: the same `pick` as a tree click (D-1407). A key the tree no longer has (the line is older than the
+        draft) changes nothing."""
+        m = model.get()
+        key = str(input.alert_pick())
+        if m is not None and key and m.selection(key) is not None:
+            pick(key)
 
     # ------------------------------------------------------------------ the right panel: the form of the part chosen
     @render.ui

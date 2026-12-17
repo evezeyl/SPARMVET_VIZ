@@ -64,3 +64,44 @@ def test_server_wires_the_alert_hook_with_the_blueprint_source():
     import pathlib
     src = pathlib.Path("app/src/server.py").read_text()
     assert 'make_source_alert(notification_log, "blueprint")' in src and "alerts=_blueprint_alert" in src
+
+
+def test_a_line_carries_the_key_of_its_place_and_a_line_without_one_has_none():
+    out = sync_source_lines([HOME], "blueprint", [("a", "error", "table:T"), ("b", "warning", ""), ("c", "error")])
+    mine = {e["msg"]: e for e in out if e.get("src") == "blueprint"}
+    assert mine["a"]["key"] == "table:T"
+    assert "key" not in mine["b"] and "key" not in mine["c"]
+    assert "key" not in HOME
+
+
+def test_the_same_text_at_another_place_is_another_line():
+    log = sync_source_lines([], "blueprint", [("a", "error", "table:T")])
+    out = sync_source_lines(log, "blueprint", [("a", "error", "table:U")])
+    assert [e["key"] for e in out] == ["table:U"]
+    assert sync_source_lines(out, "blueprint", [("a", "error", "table:U")]) == out      # still no churn
+
+
+def test_the_alerts_row_is_a_button_only_for_a_blueprint_line_with_a_place_while_links_are_on():
+    from app.shared.notices import BLUEPRINT_PICK_INPUT, alert_row
+    line = {"ts": "t", "msg": "BLUEPRINT, error: x", "type": "error", "src": "blueprint", "key": "table:T"}
+    html = str(alert_row(line, "#d62828", True))
+    assert "<button" in html and "spv-alert-link" in html and BLUEPRINT_PICK_INPUT in html and "table:T" in html
+    assert "<button" not in str(alert_row(line, "#d62828", False))                                    # BLUEPRINT is not the open space, or not enabled
+    assert "<button" not in str(alert_row({**line, "key": ""}, "#d62828", True))                      # no place found: plain text
+    assert "<button" not in str(alert_row({k: v for k, v in line.items() if k != "key"}, "#d62828", True))
+    assert "<button" not in str(alert_row({**line, "src": None}, "#d62828", True))                    # HOME's own line is unchanged
+
+
+def test_links_are_on_only_when_blueprint_is_enabled_and_the_open_space():
+    from app.shared.notices import alert_links_on
+    space = "Wrangle Studio"
+    assert alert_links_on(True, space, space) is True
+    assert alert_links_on(False, space, space) is False       # BLUEPRINT not enabled
+    assert alert_links_on(True, "Home", space) is False       # another space is open
+    assert alert_links_on(False, "Home", space) is False
+
+
+def test_home_theater_asks_the_helper_with_the_real_space_names():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
+    assert 'alert_links_on(bootloader.is_enabled("blueprint_enabled"), safe_input(input, "sidebar_nav", frame_widths.HOME), frame_widths.BLUEPRINT)' in src

@@ -4,7 +4,7 @@ for its sessions: it serves the browser tests of the map (slice BP-S19) and of t
 Run by `app/tests/test_blueprint_map_browser.py`.
 
 # @deps
-# consumes: app/blueprint/screen.py, app/blueprint/settings.py, app/src/www/lineage_view.js
+# consumes: app/shared/notices.py (alert_row), app/blueprint/screen.py, app/blueprint/settings.py, app/src/www/lineage_view.js
 # consumed_by: app/tests/test_blueprint_map_browser.py
 # @end_deps
 """
@@ -15,7 +15,7 @@ from shiny import App, reactive, render, ui
 from app.blueprint.screen import blueprint_server, blueprint_ui
 from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
-from app.shared.notices import sync_source_lines
+from app.shared.notices import alert_row, sync_source_lines
 
 REPO = Path(__file__).resolve().parents[2]
 FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
@@ -37,7 +37,7 @@ def server(input, output, session):
     @render.ui
     def alert_lines():
         input.poll_alerts()
-        return ui.div(*[ui.div(e["msg"], class_="test-alert") for e in ALERT_LINES], id="test_alerts")
+        return ui.div(*[ui.div(alert_row(e, "#d62828", True), class_="test-alert") for e in ALERT_LINES], id="test_alerts")
 
 
 app = App(app_ui, server)

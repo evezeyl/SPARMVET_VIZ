@@ -41,6 +41,7 @@
  *  41. BLUEPRINT: the marks "!" (error) and "i" (information) on the map and the tree (BP-INFO-MARK)
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
  *  42. HOME Exploration: the Tables section of the left panel and the greyed T3 (D-1397 to D-1400)
+ *  43. BLUEPRINT problem to its place: the Alerts link and the clickable mark (BP-PROBLEM-CLICK, D-1407)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1515,3 +1516,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-table-note { display: block; font-size: 0.65rem; font-weight: 400; color: #6c757d; }
 .spv-tables-note { font-size: 0.75rem; color: #6c757d; margin: 0; padding: 4px 2px; }
 .spv-tier-off { color: #6c757d; cursor: not-allowed; }
+
+/* ── 43. BLUEPRINT problem to its place (BP-PROBLEM-CLICK, D-1407; PROVISIONAL; existing tokens only: rules_css_style_spec.md section 22) ──── */
+.spv-alert-link { background: transparent; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; cursor: pointer; font-weight: 400; }
+.spv-alert-link:hover, .spv-alert-link:focus-visible { outline: 2px solid #345beb; outline-offset: 1px; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark { pointer-events: all; cursor: pointer; }
