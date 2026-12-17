@@ -22,8 +22,30 @@ Owner: the coordinator.
 
 *Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
+### 239. The BLUEPRINT map in the centre: three small points
+
+Asked 2026-12-17. The BLUEPRINT problems now go to the Alerts panel on the left (D-1383). These three points are small.
+
+1. **The "Problems" tab in the centre.** It lists the problems of the draft. Since the Alerts panel exists, the tab may be redundant.
+   - (a) Keep the Problems tab as well. The Alerts panel keeps a log of all messages; the tab shows what is wrong at this moment.
+   - (b) Remove the tab. Problems are shown only in the Alerts panel and as "!" on the map.
+   - Recommendation: (a). The Alerts log grows with the history, but the tab says what is wrong now.
+
+2. **The text of the alert lines.** Lines read "BLUEPRINT, error: ..." or "BLUEPRINT, warning: ...". A problem is written once, when it first appears in the draft. When it goes away, nothing is written.
+   - (a) As built.
+   - (b) Also write a line when a problem is fixed.
+   - Recommendation: (a), to keep the log short.
+
+3. **The folder of the shared map script.** The script now lives in `app/src/www/shared/` (the builder chose the name; before, only `vendor/` existed there).
+   - (a) Keep `shared/`.
+   - (b) Another name.
+   - Recommendation: (a).
+
+Your answer: ______
+
 ## Counts
 
+2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
