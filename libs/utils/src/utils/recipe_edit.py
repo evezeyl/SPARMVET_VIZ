@@ -497,8 +497,22 @@ def set_value(text: str, path: Sequence[PathPart], value: Any) -> TextEdit:
     return _finish(doc, start, end, piece, intended, "set")
 
 
-def add_key(text: str, path: Sequence[PathPart], key: PathPart, value: Any) -> TextEdit:
-    """Add `key: value` at the end of the mapping at `path`."""
+def _put_key(mapping: dict, key: Any, value: Any, before: Any) -> None:
+    """Put `key: value` in `mapping` at its end, or just before the key `before` when the mapping has it."""
+    after = []
+    if before is not None and any(same_recipe(k, before) for k in mapping):
+        hit = False
+        for k in list(mapping):
+            hit = hit or same_recipe(k, before)
+            if hit:
+                after.append((k, mapping.pop(k)))
+    mapping[copy.deepcopy(key)] = copy.deepcopy(value)
+    for k, v in after:
+        mapping[k] = v
+
+
+def add_key(text: str, path: Sequence[PathPart], key: PathPart, value: Any, before: Any = None) -> TextEdit:
+    """Add `key: value` at the end of the mapping at `path`, or just before the key `before` of it (the comment lines right above that key stay with it)."""
     _plain(key)
     _plain(value)
     path = tuple(path)
@@ -510,11 +524,22 @@ def add_key(text: str, path: Sequence[PathPart], key: PathPart, value: Any) -> T
         raise EditRefused(f"{_path_words(path)} is not a mapping: a key cannot be added there")
     if any(same_recipe(k, key) for k in mapping):
         raise EditRefused(f"the key {key!r} is already at {_path_words(path)}")
-    mapping[copy.deepcopy(key)] = copy.deepcopy(value)
+    _put_key(mapping, key, value, before)
     flow = _outermost_flow(steps, len(steps))
     if flow is not None:
         return _rewrite_flow(doc, steps, flow, path, intended)
     node = steps[-1].node
+    if before is not None:
+        for k_node, _v in node.value:
+            if k_node.value == before:
+                at = _line_start(doc.text, k_node.start_mark.index)
+                while at > 0:
+                    prev = _line_start(doc.text, at - 1)
+                    if not doc.text[prev:at].lstrip().startswith("#"):
+                        break
+                    at = prev
+                piece = _block({key: value}, doc.col(k_node.start_mark.index), doc.nl)
+                return _finish(doc, at, at, piece, intended, "add")
     last_key, last_value = node.value[-1]
     at = _line_end(doc.text, doc.content_end(last_value))
     piece = _block({key: value}, doc.col(last_key.start_mark.index), doc.nl)
@@ -686,9 +711,11 @@ class SetValue:
 
 @dataclass(frozen=True)
 class AddKey:
+    """Add `key: value` at the end of the mapping at `path`, or, with `before`, just before the key `before` of that mapping (when `before` is not a key there, at the end)."""
     path: RecipePath
     key: Any
     value: Any
+    before: Any = None
 
 
 @dataclass(frozen=True)
@@ -906,7 +933,7 @@ def _text_edit(edit: Edit, text: str, inner: RecipePath) -> TextEdit:
     if isinstance(edit, SetValue):
         return set_value(text, inner, edit.value)
     if isinstance(edit, AddKey):
-        return add_key(text, inner, edit.key, edit.value)
+        return add_key(text, inner, edit.key, edit.value, edit.before)
     if isinstance(edit, RemoveKey):
         return remove_key(text, inner)
     if isinstance(edit, InsertItem):
@@ -927,7 +954,7 @@ def _mutate(value: Any, edit: Edit, path: RecipePath) -> Any:
             return new
         _get(value, path[:-1])[path[-1]] = new
     elif isinstance(edit, AddKey):
-        _get(value, path)[copy.deepcopy(edit.key)] = copy.deepcopy(edit.value)
+        _put_key(_get(value, path), edit.key, edit.value, edit.before)
     elif isinstance(edit, RemoveKey):
         del _get(value, path[:-1])[path[-1]]
     elif isinstance(edit, InsertItem):

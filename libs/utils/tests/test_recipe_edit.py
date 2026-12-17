@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from utils import recipe_edit as re_
 from utils.recipe_edit import (AddFile, AddKey, EditRefused, InsertItem, Journal, MoveItem, RemoveItem, RemoveKey, ReplaceFile,
@@ -401,3 +402,19 @@ def test_a_fragment_read_by_two_shipped_recipes_is_reported_when_the_other_recip
     assert other in refused.value.others and "3_test_no_joins.yaml" in refused.value.reason
     change = change_for(demo, edit, other_recipes=[other], change_shared=True)
     assert [fc.file.name for fc in change.files] == ["MLST_wrangling.yaml"]
+
+
+def test_add_key_before_a_key_places_it_there_keeps_the_comment_above_that_key_and_reads_back():
+    text = "id: r\ndata_schemas:\n  a: {x: 1}\n# the joins\njoins:\n  j: 1\nanalysis_groups: {}\n"
+    edit = re_.add_key(text, (), "metadata_schema", {"k": 2}, "joins")
+    assert list(yaml.safe_load(edit.text)) == ["id", "data_schemas", "metadata_schema", "joins", "analysis_groups"]
+    assert edit.text.index("metadata_schema") < edit.text.index("# the joins") < edit.text.index("joins:")
+    assert edit.removed_comments == ()
+
+
+def test_add_key_before_a_key_that_is_not_there_adds_at_the_end_and_before_the_first_key_works():
+    text = "id: r\njoins: {}\n"
+    assert list(yaml.safe_load(re_.add_key(text, (), "z", 1, "nothing").text)) == ["id", "joins", "z"]
+    assert list(yaml.safe_load(re_.add_key(text, (), "z", 1, "id").text)) == ["z", "id", "joins"]
+    with pytest.raises(EditRefused):
+        re_.add_key(text, (), "joins", 1, "id")                           # a key that is there is still refused
