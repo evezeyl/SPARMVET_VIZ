@@ -144,3 +144,86 @@ def test_a_file_with_identical_bytes_is_reused_and_a_refusal_does_not_remove_it(
     monkeypatch.undo()
     assert isinstance(m.add_table(TableChoice(src, "code", table_id="lookup")), Done)
     assert not (m.session.recipe_folder / "data" / "lookup_2.tsv").exists()
+
+
+# ---- the three kinds (D-1404, BP-ADD-TABLE-KINDS) --------------------------------------------------------------------------------------------------------
+NO_META = Path("testing/recipes/3_test_no_joins.yaml")
+
+
+def _model_of(tmp_path, recipe):
+    store = DraftStore(tmp_path / "bp")
+    session = store.import_recipe(recipe, name="R", copy_outside=True).session
+    return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+
+
+def test_additional_data_lands_in_its_own_section_with_no_completion_and_undo_removes_it(tmp_path):
+    m = _model_of(tmp_path, NO_META)
+    result = m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup"), "additional")
+    assert isinstance(result, Done), getattr(result, "text", result)
+    raw = m.raw()
+    assert "lookup" in raw["additional_datasets_schemas"] and "lookup" not in raw["data_schemas"]
+    schema = raw["additional_datasets_schemas"]["lookup"]
+    assert "completion" not in schema                                     # E07: a look-up is never completed
+    assert not any(f.get("is_entity_id") for f in schema["input_fields"].values())
+    assert not any("E07" in line for line, _, _ in m.alert_lines())
+    assert isinstance(m.undo(), Done)
+    assert "additional_datasets_schemas" not in m.raw() or "lookup" not in m.raw()["additional_datasets_schemas"]
+
+
+def test_a_second_additional_table_joins_the_same_section(tmp_path):
+    m = _model_of(tmp_path, NO_META)
+    m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="one"), "additional")
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path, name="b.tsv"), "code", table_id="two"), "additional"), Done)
+    assert set(m.raw()["additional_datasets_schemas"]) == {"one", "two"}
+
+
+def test_the_metadata_lands_at_the_top_as_metadata_schema_and_the_check_says_what_is_missing(tmp_path):
+    m = _model_of(tmp_path, NO_META)
+    assert not m.has_metadata()
+    result = m.add_table(TableChoice(_tsv(tmp_path, name="meta.tsv"), "code", table_id="ignored"), "metadata")
+    assert isinstance(result, Done), getattr(result, "text", result)
+    raw = m.raw()
+    assert m.has_metadata() and "metadata_schema" in raw and "ignored" not in raw["data_schemas"]
+    assert raw["metadata_schema"]["completion"]["marker"] == "metadata_schema_not_in_original_data"
+    assert any("left join" in n for n in result.notes) and any("S10" in n for n in result.notes)
+    listing = yaml.safe_load(m.session.example_data_file.read_text(encoding="utf-8"))
+    assert "metadata_schema" in str(listing) and "data/meta.tsv" in str(listing)
+    assert not any("metadata table and no table under data_schemas" in line for line, _, _ in m.alert_lines())   # data tables exist: no S10
+    assert not any("S11" in line or "J17" in line for line, _, _ in m.alert_lines())                          # S11 and J17 are HOME's gate and a listed join only
+
+
+def test_the_metadata_without_another_table_is_added_and_the_check_shows_s10(tmp_path):
+    store = DraftStore(tmp_path / "bp")
+    from utils.recipe_factory import minimal_recipe, write_recipe
+    folder = tmp_path / "empty"
+    folder.mkdir()
+    write_recipe(folder / "empty.yaml", minimal_recipe("empty", label="Empty", schemas={}, joins=None, plots={}), data={})
+    session = store.import_recipe(folder / "empty.yaml", name="E", copy_outside=True).session
+    m = ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code"), "metadata"), Done)
+    assert any("metadata table and no table under data_schemas" in line for line, _, _ in m.alert_lines())   # S10 in BLUEPRINT's Alerts
+
+
+def test_a_second_metadata_is_refused_and_nothing_is_written(tmp_path):
+    m = _model(tmp_path)                                                   # the demo recipe has a metadata table
+    assert m.has_metadata()
+    before = _snapshot(m)
+    result = m.add_table(TableChoice(_tsv(tmp_path), "code"), "metadata")
+    assert isinstance(result, Refused) and "only one" in result.text
+    assert _snapshot(m) == before and not m.can_undo()
+
+
+def test_the_metadata_undo_takes_the_recipe_part_back_and_the_choice_is_open_again(tmp_path):
+    m = _model_of(tmp_path, NO_META)
+    m.add_table(TableChoice(_tsv(tmp_path), "code"), "metadata")
+    assert m.has_metadata()
+    assert isinstance(m.undo(), Done) and not m.has_metadata()
+    assert "metadata_schema" not in m.raw()
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code"), "metadata"), Done)
+
+
+def test_an_unknown_kind_is_refused(tmp_path):
+    m = _model(tmp_path)
+    before = _snapshot(m)
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="x"), "nonsense"), Refused)
+    assert _snapshot(m) == before

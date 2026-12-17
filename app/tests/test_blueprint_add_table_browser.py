@@ -82,3 +82,54 @@ def test_a_file_that_does_not_read_is_refused_in_one_line_and_the_tree_is_unchan
     page.click("#bp-add_table_close")
     _wait(page)
     assert page.locator(".spv-bp-tree").inner_text() == before
+
+
+# ---- the three kinds (D-1404) ----------------------------------------------------------------------------------------------------------------------------
+NO_META = REPO / "testing" / "recipes" / "3_test_no_joins.yaml"
+
+
+def test_the_metadata_is_not_offered_when_the_recipe_has_one(demo_page: Page):
+    page = demo_page
+    page.click("#bp-add_table_open")
+    expect(page.locator(".spv-bp-kind-note")).to_contain_text("already has a metadata table", timeout=30000)
+    expect(page.locator("input[name='bp-add_table_kind']")).to_have_count(2)
+    expect(page.locator("input[name='bp-add_table_kind'][value='metadata']")).to_have_count(0)
+    page.click("#bp-add_table_close")
+    _wait(page)
+
+
+@pytest.fixture(scope="module")
+def no_meta_page(browser, map_app):
+    page = browser.new_page()
+    page.goto(map_app.url)
+    page.wait_for_selector("#bp-import_path")
+    page.fill("#bp-import_path", str(NO_META))
+    page.click("#bp-do_import")
+    page.wait_for_selector(".spv-bp-tree", timeout=60000)
+    page.wait_for_selector(".spv-bp-map .spv-lin-dot", timeout=60000)
+    yield page
+    page.close()
+
+
+def test_add_the_metadata_see_it_in_the_tree_and_the_map_then_the_choice_goes_off(no_meta_page: Page, tmp_path):
+    page = no_meta_page
+    meta = tmp_path / "samples.tsv"
+    meta.write_text("sample\tcountry\nS1\tNO\nS2\tSE\n", encoding="utf-8")
+    page.click("#bp-add_table_open")
+    expect(page.locator("input[name='bp-add_table_kind'][value='metadata']")).to_have_count(1, timeout=30000)
+    expect(page.locator(".spv-bp-kind-note")).to_contain_text("left join")
+    page.check("input[name='bp-add_table_kind'][value='metadata']")
+    page.set_input_files("#bp-add_table_file", str(meta))
+    expect(page.locator(".spv-bp-addtable")).to_contain_text("metadata_schema", timeout=30000)
+    expect(page.locator("#bp-add_table_id")).to_have_count(0)
+    page.select_option("#bp-add_table_idcol", "sample")
+    page.click("#bp-add_table_do")
+    expect(page.locator("#bp-message_text")).to_contain_text("Add table metadata_schema", timeout=30000)
+    expect(page.locator(".spv-bp-tree")).to_contain_text("metadata_schema")
+    # the metadata is never a node of the map (D-0632, lineage_data.py): the tree is where it shows
+    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='T1:metadata_schema']").count() == 0
+    page.click("#bp-add_table_open")
+    expect(page.locator(".spv-bp-kind-note")).to_contain_text("already has a metadata table", timeout=30000)
+    expect(page.locator("input[name='bp-add_table_kind'][value='metadata']")).to_have_count(0)
+    page.click("#bp-add_table_close")
+    _wait(page)

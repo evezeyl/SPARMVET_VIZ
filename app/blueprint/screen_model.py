@@ -37,7 +37,7 @@ from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
-from app.blueprint.scaffold import ScaffoldRefused, TableChoice, table_schema
+from app.blueprint.scaffold import KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
@@ -195,6 +195,9 @@ def _sha(data: bytes) -> str:
 
 
 # -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
+
+_KIND_WORDS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data", KIND_METADATA: "the metadata"}
+
 
 class ScreenModel:
     """The screen's view of one open draft session."""
@@ -695,33 +698,47 @@ class ScreenModel:
         entries[table_id] = path_text
         return example_data_text(recipe_id, entries, comments, relative_to="the recipe's folder")
 
-    def add_table(self, choice: TableChoice) -> Result:
+    def has_metadata(self) -> bool:
+        raw = self.raw()
+        return isinstance(raw, dict) and recipe_tiers.METADATA_SCHEMA in raw
+
+    def add_table(self, choice: TableChoice, kind: str = KIND_DATA) -> Result:
         """"Add a table from a data file" to the open recipe (D-1381): the file is checked as for a new recipe and gets the schema of the one scaffold (`scaffold.table_schema`);
-        ONE edit (one undo) adds the table to `data_schemas` and lists its data file in the example-data file; the file's bytes are copied into the session first and
+        ONE edit (one undo) adds the table to its section (`data_schemas`, `additional_datasets_schemas` or `metadata_schema`, by `kind`, D-1404) and lists its data file in the example-data file; the file's bytes are copied into the session first and
         are not part of undo (said in the words). A refusal writes nothing (a copy this call made is removed again)."""
         raw = self.raw()
         if not isinstance(raw, dict):
             return Refused("The recipe does not read, so a table cannot be added to it. Nothing was changed.")
         try:
-            table_id, schema, notes = table_schema(choice)
+            table_id, schema, notes = table_schema(choice, kind)
         except ScaffoldRefused as error:
             return Refused(error.reason[0].upper() + error.reason[1:] + ". Nothing was changed.")
-        problem = id_problem(table_id, kind="table id")
-        if problem:
-            return Refused(problem[0].upper() + problem[1:] + ". Nothing was changed.")
+        if kind == KIND_METADATA:
+            if self.has_metadata():
+                return Refused("This recipe already has a metadata table: a recipe has only one. Nothing was changed.")
+        else:
+            problem = id_problem(table_id, kind="table id")
+            if problem:
+                return Refused(problem[0].upper() + problem[1:] + ". Nothing was changed.")
         taken = set(recipe_tiers.schema_bodies(raw)) | set(raw.get("joins") or {}) | {recipe_tiers.METADATA_SCHEMA}
-        if table_id in taken:
+        if kind != KIND_METADATA and table_id in taken:
             return Refused(f"The id '{table_id}' is already used in this recipe: choose another. Nothing was changed.")
         file = Path(choice.file)
         data = file.read_bytes()
         target, created = self._copy_data_file(Path(file.name).name, data)
         listing = self.session.example_data_file
         text = self._listing_text(table_id, f"{DATA_DIR}/{target.name}")
-        edits: List[Any] = [AddKey(("data_schemas",), table_id, schema)]
+        if kind == KIND_METADATA:
+            edits: List[Any] = [AddKey((), recipe_tiers.METADATA_SCHEMA, schema)]
+        elif kind == KIND_ADDITIONAL:
+            edits = [AddKey(("additional_datasets_schemas",), table_id, schema)] if isinstance(raw.get("additional_datasets_schemas"), dict) \
+                else [AddKey((), "additional_datasets_schemas", {table_id: schema})]
+        else:
+            edits = [AddKey(("data_schemas",), table_id, schema)]
         edits.append(ReplaceFile(listing.name, text) if listing.is_file() else AddFile(listing.name, text))
         what = f"Add table {table_id} from {file.name}"
         try:
-            change = self.session.change(Compound(tuple(edits), what, (f"Table {table_id} is added with the types shown. The data file {target.name} is copied into this session; a data file is not part of undo.",) + notes))
+            change = self.session.change(Compound(tuple(edits), what, (f"Table {table_id} is added ({_KIND_WORDS[kind]}) with the types shown. The data file {target.name} is copied into this session; a data file is not part of undo.",) + notes))
             self.session.commit(change)
         except EditRefused as error:
             if created:

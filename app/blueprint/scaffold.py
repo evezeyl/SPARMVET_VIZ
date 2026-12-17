@@ -16,7 +16,7 @@ Not here: the old TEST_LAB scaffold (`test_lab.scaffolder`) stays until TL10; BL
 not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (BP-S1 boundary test).
 
 # @deps
-# provides: function:read_tables, function:scaffold, function:table_schema, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
+# provides: function:read_tables, function:scaffold, function:table_schema, constant:TABLE_KINDS, constant:KIND_DATA, constant:KIND_ADDITIONAL, constant:KIND_METADATA, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
 # consumes: app/shared/file_check.py (reason), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
 # consumed_by: app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
@@ -25,7 +25,7 @@ not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (B
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
@@ -42,6 +42,9 @@ from utils.recipe_tiers import METADATA_SCHEMA
 from utils.step_effects import FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS
 
 TEXT_TYPE = "String"
+# The three kinds of table "Add a table from a data file" offers (D-1404; the recipe's own names, PROVISIONAL words on the screen).
+KIND_DATA, KIND_ADDITIONAL, KIND_METADATA = "data", "additional", "metadata"
+TABLE_KINDS = (KIND_DATA, KIND_ADDITIONAL, KIND_METADATA)
 # The kinds of join that take a key (a cross join has none). The recipe checker says what it makes of each (the app follows left, inner and semi only).
 JOIN_KINDS = tuple(FOLLOWED_JOINS) + tuple(k for k in NOT_YET_FOLLOWED_JOINS if k != "cross")
 # J16 (D-0586, D-0633): the metadata is joined onto a data table with a left join, nothing else.
@@ -310,16 +313,26 @@ def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSugge
     return schema
 
 
-def table_schema(choice: TableChoice) -> Tuple[str, dict, Tuple[str, ...]]:
+def table_schema(choice: TableChoice, kind: str = KIND_DATA) -> Tuple[str, dict, Tuple[str, ...]]:
     """The schema of ONE table from one data file, for a table added to an open recipe: `(table id, schema, notes)`. The file is read as text and checked as for a new recipe
-    (UTF-8, the whole file); nothing is written. Raises `ScaffoldRefused`."""
+    (UTF-8, the whole file); nothing is written. `kind` (D-1404): a data table; additional data (a look-up: it takes no part in the completion of the ids, so it declares no id
+    column and gets no `completion` block, E07); the metadata (its id is `metadata_schema`, whatever the file is called). Raises `ScaffoldRefused`."""
+    if kind not in TABLE_KINDS:
+        raise ScaffoldRefused(f"'{kind}' is not a kind of table (the kinds: {', '.join(TABLE_KINDS)})")
     file = Path(os.path.normpath(Path(choice.file).absolute()))
-    table_id = _table_id(file, choice.table_id)
+    table_id = METADATA_SCHEMA if kind == KIND_METADATA else _table_id(file, choice.table_id)
     _, columns = _read(file, table_id, choice.null_values, choice.strip)
     notes: List[str] = []
-    schema = _build_schema(table_id, choice, columns, set(), label=table_id.replace("_", " ").capitalize(), recipe_table_id=table_id, notes=notes)
+    if kind == KIND_ADDITIONAL:
+        choice = replace(choice, id_column=None)
+    label = "Metadata" if kind == KIND_METADATA else table_id.replace("_", " ").capitalize()
+    schema = _build_schema(table_id, choice, columns, set(), label=label, recipe_table_id=table_id, notes=notes)
+    if kind == KIND_ADDITIONAL:
+        notes = [n for n in notes if "has no id column" not in n]
+        notes.append(f"Table '{table_id}' is additional data (a look-up): it takes no part in the completion of the ids, so it declares no id column.")
+    if kind == KIND_METADATA:
+        notes.append(f"The table is the metadata: the recipe calls it '{METADATA_SCHEMA}'. It must be joined with a left join from a data table in tier 1 (J16), and the recipe needs another table (S10).")
     return table_id, schema, tuple(notes)
-
 
 
 def _with_metadata(recipe: dict, schema: dict) -> dict:

@@ -32,7 +32,7 @@ from shiny import module, reactive, render, ui
 
 from app.blueprint.map_panel import map_server, map_ui
 from app.blueprint.new_recipe_flow import Created, UploadedFiles, create_session
-from app.blueprint.scaffold import JoinChoice, ScaffoldRefused, TableChoice, TableInfo, often_an_id
+from app.blueprint.scaffold import JoinChoice, KIND_ADDITIONAL, KIND_DATA, KIND_METADATA, ScaffoldRefused, TableChoice, TableInfo, often_an_id
 from app.blueprint.screen_model import Done, Refused, ScreenModel, Selection, Shared, build_step, KINDS_EDITED_IN_A_FORM
 from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
@@ -104,10 +104,14 @@ def _add_table_layout():
     """"Add a table from a data file" on an open recipe (D-1381): one data file, checked as for a new recipe; the table id and the id column are the user's, the proposed types can be changed."""
     return ui.div(
         ui.h4("Add a table from a data file"),
+        ui.output_ui("add_table_kind_ui"),
         ui.input_file("add_table_file", "Your data file (tab or comma separated text)", multiple=False, accept=[".tsv", ".csv", ".txt"]),
         ui.output_ui("add_table_details"),
         ui.input_action_button("add_table_close", "Cancel", class_="spv-bp-btn"),
         class_="spv-bp-addtable", id="add_table_box")
+
+
+_KIND_SAYS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data (a look-up table)", KIND_METADATA: "the metadata"}
 
 
 def when_add() -> str:
@@ -652,8 +656,36 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         except Exception as error:  # noqa: BLE001 - the file is the user's: the reason is shown (one plain line), nothing is written
             return str(error)
 
+    def add_kind() -> str:
+        """The kind of table chosen (D-1404). The metadata is not offered when the recipe has one, so a stale choice falls back to a data table."""
+        kind = str(val("add_table_kind", KIND_DATA) or KIND_DATA)
+        m = current()
+        if kind == KIND_METADATA and m is not None and m.has_metadata():
+            return KIND_DATA
+        return kind if kind in (KIND_DATA, KIND_ADDITIONAL, KIND_METADATA) else KIND_DATA
+
+    @render.ui
+    def add_table_kind_ui():
+        rev.get()
+        m = current()
+        choices = {KIND_DATA: "A data table", KIND_ADDITIONAL: "Additional data (a look-up table)"}
+        note = "The metadata describes the samples of the other tables: join it with a left join from a data table in tier 1, and the recipe needs another table."
+        if m is not None and m.has_metadata():
+            note = "This recipe already has a metadata table: a recipe has only one, so the metadata is not offered."
+        else:
+            choices[KIND_METADATA] = "The metadata"
+        chosen = isolate_kind(choices)
+        return ui.div(ui.input_radio_buttons("add_table_kind", "What kind of table is it?", choices=choices, selected=chosen, inline=False),
+                      ui.div(note, class_="spv-bp-note spv-bp-kind-note"))
+
+    def isolate_kind(choices: Dict[str, str]) -> str:
+        with reactive.isolate():
+            kind = str(val("add_table_kind", KIND_DATA) or KIND_DATA)
+        return kind if kind in choices else KIND_DATA
+
     @render.ui
     def add_table_details():
+        kind = add_kind()
         info = add_info()
         if info is None:
             return ui.div()
@@ -665,11 +697,13 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
-            ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px"),
-            ui.input_select("add_table_idcol", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
-                            width="320px"),
+            (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
+             else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
+            (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL
+             else ui.input_select("add_table_idcol", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
+                                  width="320px")),
             ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
-            ui.div("The table is added as a data table with an empty tier 1. Join it to the others afterwards. The data file is copied into this session and is not part of undo.", class_="spv-bp-note"),
+            ui.div(f"The table is added as {_KIND_SAYS[kind]} with an empty tier 1. Join it to the others afterwards. The data file is copied into this session and is not part of undo.", class_="spv-bp-note"),
             ui.input_action_button("add_table_do", "Add the table", class_="spv-bp-btn spv-bp-primary"),
             class_="spv-bp-filecard")
 
@@ -682,14 +716,16 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             say("Choose a data file first.")
             changed()
             return
-        chosen = val("add_table_idcol", "")
+        kind = add_kind()
+        chosen = "__none__" if kind == KIND_ADDITIONAL else val("add_table_idcol", "")
         if not chosen:
             say(f"Say which column of {info.file.name} holds the id of each row, or that the table has none. Nothing was written.")
             changed()
             return
         overrides = {c.header: val(f"atype_{_key(c.header)}", c.type) for c in info.columns if val(f"atype_{_key(c.header)}", c.type) != c.type}
-        choice = TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=str(val("add_table_id", "") or "").strip() or None, types=overrides)
-        result = m.add_table(choice)
+        given = None if kind == KIND_METADATA else str(val("add_table_id", "") or "").strip() or None
+        choice = TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=given, types=overrides)
+        result = m.add_table(choice, kind)
         if isinstance(result, Done):
             add_up.get().close()
             add_up.set(None)
