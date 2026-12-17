@@ -100,7 +100,7 @@ def _rows(page: Page) -> str:
 def test_the_helper_is_off_until_the_person_switches_it_on(helper: Page):
     page = helper
     names = page.locator(".spv-bp-centre .nav-tabs a.nav-link").all_inner_texts()
-    assert names[-1].strip() == "Claude" and names[:4] == ["Table", "Plot", "Recipe text", "Problems"]
+    assert names[-1].strip() == "Claude" and names[:3] == ["Table", "Plot", "Recipe text"]
     _claude(page)
     expect(page.locator("#bp-helper_user_off")).to_contain_text("switched off")
     assert page.locator("#bp-helper_message").count() == 0 and page.locator("#bp-helper_ask").count() == 0

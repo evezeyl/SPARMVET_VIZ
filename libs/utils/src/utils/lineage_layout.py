@@ -4,7 +4,7 @@ Moved from app/modules/lineage_view.py (BP-S2, D-1136) so that BLUEPRINT draws t
 
 Pure: no Shiny, no file, no engine call. The panel is a list (the reader and the text twin of every dot) and a map of dots (one small dot per node, arrows left to right). This
 module decides everything the browser only has to draw: the level of each node (the longest path from a root), the position of each dot, the dots that remain when the user asks for
-"around my selection" (the lineage back and forward of the chosen place) and the plain sentences of the text area. The browser script (`app/src/www/shared/lineage_view.js`) keeps no rule
+"around my selection" (the lineage back and forward of the chosen place) and the plain sentences of the text area. The browser script (`app/src/www/lineage_view.js`) keeps no rule
 of its own except "one chosen place for each independent graph" and the control "all original tables of this group" (the first places of the group); the server checks every choice
 again at confirm (`RecipeGraph.chosen_places_problem`), so a case where the two differ is refused there, never accepted.
 
