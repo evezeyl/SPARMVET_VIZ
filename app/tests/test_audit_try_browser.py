@@ -30,7 +30,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, TimeoutError as PlaywrightTimeoutError, expect
 from shiny.run import ShinyAppProc
 
 from app.shared.notices import result_id
@@ -93,7 +93,12 @@ def back_to_a_clean_page(request):
         page = request.getfixturevalue("ready")
         # No silent clean-up: a clean-up that fails would leave the table shown, the places chosen or the mode of this test to the next one, which then fails somewhere else for a reason nobody sees.
         if page.locator("#trial_discard").count():
-            page.locator("#trial_discard").click()
+            try:
+                page.locator("#trial_discard").click(timeout=10_000)
+            except PlaywrightTimeoutError:
+                # the trial ended by itself (a change it depends on) between the look and the click: the aim, no trial, is met; a button that is still there is a real failure
+                if page.locator("#trial_discard").count():
+                    raise
             wait_shiny(page)
         page.locator("#filter_reset").click()
         for b in page.locator("[id^='t3_delete_']").all():
@@ -180,6 +185,29 @@ def notices(page: Page) -> str:
 
 def close_notices(page: Page) -> None:
     page.evaluate("() => document.querySelectorAll('#shiny-notification-panel .shiny-notification-close').forEach(b => b.click())")
+
+
+def watch_notices(page: Page) -> None:
+    """Record the text of the notification panel at every change of the page from now on (`window.__notices`). A notice is up for 10 s; `set_mode` waits longer than that after its click
+    (two idle waits and the caption), so under load the notice is gone before an `expect` after it starts to look. Call this BEFORE the action; `notice_was_shown` reads the record."""
+    page.evaluate("""() => {
+        window.__notices = [];
+        if (window.__noticeObserver) window.__noticeObserver.disconnect();
+        window.__noticeObserver = new MutationObserver(() => {
+            const panel = document.querySelector('#shiny-notification-panel');
+            if (panel && panel.innerText.trim()) window.__notices.push(panel.innerText);
+        });
+        window.__noticeObserver.observe(document.body, {subtree: true, childList: true, characterData: true});
+    }""")
+
+
+def notice_was_shown(page: Page, text: str, timeout: int = 15_000) -> None:
+    """The notification panel showed `text` at some time since `watch_notices` (it may be gone by now)."""
+    try:
+        page.wait_for_function("(t) => (window.__notices || []).some(s => s.includes(t))", arg=text, timeout=timeout)
+    except Exception:
+        seen = page.evaluate("() => window.__notices || []")
+        raise AssertionError(f"the notice {text!r} was never shown; the panel showed: {seen[-3:]}")
 
 
 def figure(page: Page, plot_id: str = PLOT) -> str:
@@ -419,8 +447,9 @@ def test_a_trial_ends_when_audit_mode_is_left_and_its_folder_is_emptied(ready: P
     expect(page.locator(PANEL)).to_be_visible(timeout=60_000)
     assert trial_files()
     close_notices(page)
+    watch_notices(page)                         # set_mode waits longer than the 10 s the notice is up: record it, then look
     set_mode(page, "exploration")
-    expect(page.locator("#shiny-notification-panel")).to_contain_text("You left Audit mode. The trial ended", timeout=15_000)
+    notice_was_shown(page, "You left Audit mode. The trial ended")
     assert trial_files() == [], "leaving Audit mode empties the trial's folder"
     set_mode(page, "audit")
     expect(page.locator(PANEL)).to_have_count(0, timeout=15_000)
