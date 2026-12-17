@@ -13,6 +13,7 @@ from pathlib import Path
 
 import yaml
 
+from utils.recipe_edit import EditRefused
 from app.blueprint.scaffold import TableChoice
 from app.blueprint.screen_model import Done, Refused, ScreenModel
 from app.blueprint.settings import BlueprintSettings
@@ -106,13 +107,40 @@ def test_a_table_with_no_id_column_is_a_stated_choice(tmp_path):
     assert not any(f.get("is_entity_id") for f in m.raw()["data_schemas"]["lookup"]["input_fields"].values())
 
 
-def test_the_same_file_name_with_other_bytes_gets_another_name_and_a_refusal_removes_its_copy(tmp_path):
+def test_the_same_file_name_with_other_bytes_gets_another_name_(tmp_path):
     m = _model(tmp_path)
     m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="one"))
     other = _tsv(tmp_path, text="code\tx\nZ\t1\n")
     assert isinstance(m.add_table(TableChoice(other, "code", table_id="two")), Done)
     assert (m.session.recipe_folder / "data" / "lookup_2.tsv").is_file()
-    # a refusal after the copy removes the copy this call made
-    third = _tsv(tmp_path, text="code\ty\nQ\t1\n")
-    assert isinstance(m.add_table(TableChoice(third, "code", table_id="one")), Refused)
-    assert not (m.session.recipe_folder / "data" / "lookup_3.tsv").exists()
+
+
+def _refuse_commit(monkeypatch, m, exc):
+    def boom(change):
+        raise exc
+    monkeypatch.setattr(m.session, "commit", boom)
+
+
+def test_a_refusal_after_the_copy_removes_the_copy_this_call_made(tmp_path, monkeypatch):
+    for exc in (EditRefused("No."), OSError(28, "No space left")):
+        m = _model(tmp_path / type(exc).__name__)
+        _refuse_commit(monkeypatch, m, exc)
+        copy = m.session.recipe_folder / "data" / "lookup.tsv"
+        result = m.add_table(TableChoice(_tsv(tmp_path / type(exc).__name__), "code", table_id="lookup"))
+        assert isinstance(result, Refused)
+        assert not copy.exists()
+
+
+def test_a_file_with_identical_bytes_is_reused_and_a_refusal_does_not_remove_it(tmp_path, monkeypatch):
+    m = _model(tmp_path)
+    src = _tsv(tmp_path)
+    existing = m.session.recipe_folder / "data" / "lookup.tsv"
+    existing.parent.mkdir(parents=True, exist_ok=True)
+    existing.write_bytes(src.read_bytes())
+    _refuse_commit(monkeypatch, m, EditRefused("No."))
+    assert isinstance(m.add_table(TableChoice(src, "code", table_id="lookup")), Refused)
+    assert existing.read_bytes() == src.read_bytes()
+    assert not (m.session.recipe_folder / "data" / "lookup_2.tsv").exists()
+    monkeypatch.undo()
+    assert isinstance(m.add_table(TableChoice(src, "code", table_id="lookup")), Done)
+    assert not (m.session.recipe_folder / "data" / "lookup_2.tsv").exists()
