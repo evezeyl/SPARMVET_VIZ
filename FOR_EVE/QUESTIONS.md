@@ -43,9 +43,47 @@ Asked 2026-12-17. The BLUEPRINT problems now go to the Alerts panel on the left 
 
 Your answer: ______
 
+### 240. Exploration: reaching a table that no plot reads (D-1378)
+
+Asked 2026-12-17. Design: `.claude/design/studies/exploration_any_table_2026-12/DESIGN.md`.
+
+Today "Table to view" (Source, T1, T2, T3) shows only the tables of the open plot. The engine can already read any table. Only the choice is tied to the plot.
+
+1. **How does the user reach a table that no plot reads?**
+   - (a) A "Table" list in the strip next to Source, T1, T2, T3. It holds every table of the recipe and says who reads it: "read by: <plot>", "read by a join only", "no plot reads it", or "metadata". T3 stays the result of the open plot.
+   - (b) "Path of the data" also in Exploration, with "Show" only. This goes against the direction of D-0652, and the metadata is not in the lineage.
+   - (c) Extra tabs made by the app. This breaks the rule that tabs come only from the recipe's groups.
+   - Recommendation: (a).
+
+2. **Does a table she picks by name change when she opens another plot tab?**
+   - (a) A first entry "Follow the open plot" (today's behaviour) is the default. A table she picks by name stays across tabs.
+   - Recommendation: (a) as described.
+
+3. **Is the metadata in the list?**
+   - (a) Yes. Viewing is not an audit (D-0632), and its tier 2 is exported (D-1379).
+   - (b) No.
+   - Recommendation: (a).
+
+4. **The metadata in Audit mode.** The metadata cannot be shown in Audit mode.
+   - (a) Leave it so for now, and ask again with the lineage review.
+   - (b) Allow it now.
+   - Recommendation: (a).
+
+5. **A recipe with tables only and no plot.** Such a recipe is still refused (check T09).
+   - (a) Keep it refused. Ask again later as a separate question.
+   - (b) Allow it now.
+   - Recommendation: (a). Option (a) of question 1 works either way.
+
+6. **The export README.** Should the README of the export name the table viewed on its "Screen view" line?
+   - (a) Yes. It is a record line only and changes no result.
+   - (b) No.
+   - Recommendation: (a).
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 2 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
