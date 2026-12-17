@@ -9,7 +9,7 @@ WHAT IT DOES NOT DRAW. A tier 2 with no steps is not a dot of the map (design 3)
 does not exist) shows "The map cannot be drawn: <why>"; the tree and the forms keep working (D-0009: never blocking).
 
 HOW THE TWO MEET. The script keeps the choice in the browser and tells the server through `lineage_chosen` (in single mode: one place); the server selects the tree node of that place. When the
-selection changes by the tree, the server sends the message `lineage_select` with the place; the script marks it and does not answer (no loop). Places where the check found a problem carry a "!" (message `lineage_problems`; the map is not drawn again for it). The map is drawn again only when its data changes
+selection changes by the tree, the server sends the message `lineage_select` with the place; the script marks it and does not answer (no loop). Places where the check found an error carry a "!", places with only advices an "i" (D-1405) (message `lineage_problems`; the map is not drawn again for it). The map is drawn again only when its data changes
 (the JSON is compared before it is written, rule R3), so a click never draws it again (rule R4).
 
 PROVISIONAL (the builder's choices, not decided): the words; that the node menu is a bar under the map for the selected node and not a pop-up at the dot; that the left panel keeps its width and the
@@ -101,27 +101,30 @@ def place_of_key(model: Any, key: str) -> Optional[str]:
     return None
 
 
-def problem_places(model: Any) -> Dict[str, int]:
-    """How many problems of the check sit at each place of the graph: {`T1:x`: 2, ...}; places without a problem are not listed. The tree counts a table's problems at or below it, so the
-    count of the table (its own, its fields, its tier 1) goes to `T1:x` and its tier 2 to `T2:x`; a plot's own problems and those of its tier 3 go to `T3:x`. Nodes that stand for no place
-    (the info card, a group, the defaults) are left out."""
+def problem_places(model: Any) -> Dict[str, Dict[str, int]]:
+    """What the check found at each place of the graph: {`T1:x`: {"errors": 1, "advices": 0}, ...}; places with neither are not listed. The map marks "!" where there is an error and
+    "i" where there are only advices (D-1405; an error wins when both: PROVISIONAL). The tree counts a table's problems at or below it, so the count of the table (its own, its fields, its
+    tier 1) goes to `T1:x` and its tier 2 to `T2:x`; a plot's own problems and those of its tier 3 go to `T3:x`. Nodes that stand for no place (the info card, a group, the defaults) are left out."""
     nodes = {n.key: n for n in model.tree()}
-    found: Dict[str, int] = {}
+    found: Dict[str, Dict[str, int]] = {}
 
-    def add(place: str, count: int) -> None:
-        if count > 0:
-            found[place] = found.get(place, 0) + count
+    def add(place: str, errors: int, advices: int) -> None:
+        if errors > 0 or advices > 0:
+            entry = found.setdefault(place, {"errors": 0, "advices": 0})
+            entry["errors"] += errors
+            entry["advices"] += advices
 
     for key, node in nodes.items():
         head, _, rest = key.partition(":")
         if head in ("table", "join"):
             holder = "schema" if head == "table" else "join"
             tier2 = nodes.get(f"tier:{holder}:{rest}:tier2")
-            add(f"T1:{rest}", node.problems - (tier2.problems if tier2 else 0))
-            add(f"T2:{rest}", tier2.problems if tier2 else 0)
+            e2, a2 = (tier2.problems, tier2.infos) if tier2 else (0, 0)
+            add(f"T1:{rest}", node.problems - e2, node.infos - a2)
+            add(f"T2:{rest}", e2, a2)
         elif head == "plot":
             tier3 = nodes.get(f"tier:plot:{rest}:tier3")
-            add(f"T3:{rest}", node.problems + (tier3.problems if tier3 else 0))
+            add(f"T3:{rest}", node.problems + (tier3.problems if tier3 else 0), node.infos + (tier3.infos if tier3 else 0))
     return found
 
 

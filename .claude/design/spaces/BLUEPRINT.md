@@ -684,6 +684,8 @@ The left panel holds the tree of the recipe parts (foldable) and HOME's Alerts p
 
 **Problems (DECIDED D-1394, D-1395; built, task BP-ALERTS-ONLY):** the Problems tab of the centre is removed. The problems of the check are listed in ONE place, HOME's Alerts panel in the left panel, and only the present ones: a line is removed when its problem is fixed and all the lines of a draft are removed when the draft changes or closes. The counts in the tree, the "!" of the map and the check line stay. The click from a problem to its form node (`problem_form.py`) is not offered by Alerts: OPEN. Build task: BP-MAP-CENTRE.
 
+**Marks on the map and the tree (DECIDED D-1405, refines D-1380; built, task BP-INFO-MARK; the colours and the rule "an error wins" are PROVISIONAL):** a place of the map with at least one error (severity E) carries a "!" (error red); a place with only advices (severity A) carries an "i" (muted grey); the letter tells the kind, not the colour alone. The tree line shows "! (N to look at)" for errors and "i (N to read)" for information, apart. The counts come from `problem_places` (`app/blueprint/map_panel.py`) and `TreeNode.problems` / `TreeNode.infos`. HOME's map is unchanged ("*" for audit steps).
+
 ### 8.2 The words at the key moments (PROPOSAL, plain; to be read by Eve)
 
 | Moment | Words |

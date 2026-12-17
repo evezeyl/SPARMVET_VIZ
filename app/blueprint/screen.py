@@ -711,7 +711,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             if node.note:
                 label.append(ui.span(f" ({node.note})", class_="spv-bp-nodenote"))
             if node.problems:
-                label.append(ui.span(f" ({node.problems} to look at)", class_="spv-bp-problem"))
+                label.append(ui.span(f" ! ({node.problems} to look at)", class_="spv-bp-problem"))
+            if node.infos:
+                label.append(ui.span(f" i ({node.infos} to read)", class_="spv-bp-info"))
             if node.kind == "heading":
                 lines.append(ui.div(*label, class_=cls, style=f"padding-left:{node.depth * 10}px"))
             else:
