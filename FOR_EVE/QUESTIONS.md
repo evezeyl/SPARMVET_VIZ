@@ -93,9 +93,25 @@ Recommendation: (b) now, and (c) later. A look-up table is common (for example a
 
 Your answer: ______
 
+### 242. BLUEPRINT: should an information line count as a problem on the map and in the tree? (D-1380)
+
+Asked 2026-12-17. The new information line (D-1380) says: "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." It is an advice. It refuses nothing.
+
+In BLUEPRINT, the tree and the map count every message of the check at its place, the advices too (as built, BP-S19). So the demo recipe will show a "!" and a count of 1 at the tier 2 of ResFinder. This can read as a fault, although it is only information.
+
+- (a) Keep it as built. Every message counts, and the "!" means "something to read here".
+- (b) Count only errors in the tree and on the map. Advices are still listed in the Problems tab and in the Alerts panel.
+- (c) A separate mark for advices (for example "i" instead of "!").
+
+Recommendation: (c). The place stays visible, and it does not look like an error. (b) is simpler, but then an advice is easy to miss.
+
+For now the build counts it as built (a); this question can change it later.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 3 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 4 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
