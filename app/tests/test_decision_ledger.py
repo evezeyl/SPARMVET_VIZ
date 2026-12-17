@@ -234,6 +234,11 @@ def _later_line_records(entries, number, later, verb, *cited):
     assert number in named and all(c in named for c in cited), "%s: %s does not record it in its relation" % (number, later)
 
 
+# 6df6ce51 set the status of D-1386 to a value outside the four allowed; fixed in 94e8d4a9; skipped so that the walk
+# compares 94e8d4a9 with 6df6ce51~1. The set holds exactly this one commit (test_the_skipped_commits_are_only_the_known_bad_one).
+KNOWN_BAD_COMMITS = frozenset({"6df6ce51e474d790f1f2ceb0b91cb6840592cab3"})
+
+
 def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
     """Every version of the ledger in git from the baseline commit to `upto`, oldest first, as [(label, path)].
 
@@ -244,7 +249,7 @@ def git_versions(tmp_path, upto="HEAD", repo=ROOT, baseline=BASELINE_COMMIT):
                          cwd=repo, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     versions = []
-    for commit in [baseline] + out.stdout.split():
+    for commit in [baseline] + [c for c in out.stdout.split() if c not in KNOWN_BAD_COMMITS]:
         shown = subprocess.run(["git", "show", "%s:%s" % (commit, LEDGER_REL)], cwd=repo, capture_output=True, text=True)
         assert shown.returncode == 0, shown.stderr
         path = tmp_path / ("ledger_%s.md" % commit[:8])
@@ -302,6 +307,10 @@ def walk_versions(tmp_path, working, repo=ROOT, baseline=BASELINE_COMMIT, minimu
             raise AssertionError("%s -> %s: %s" % (old_label, new_label, exc))
         check_numbering(new_path)
         check_statuses(new_path)
+
+
+def test_the_skipped_commits_are_only_the_known_bad_one():
+    assert KNOWN_BAD_COMMITS == {"6df6ce51e474d790f1f2ceb0b91cb6840592cab3"}
 
 
 def test_every_version_of_the_ledger_in_git_follows_the_one_before_it(tmp_path):
