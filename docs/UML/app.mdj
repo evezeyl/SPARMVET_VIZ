@@ -134149,7 +134149,7 @@
 											},
 											"name": "code",
 											"kind": "string",
-											"value": "app/src/www/shared/lineage_view.js"
+											"value": "app/src/www/lineage_view.js"
 										},
 										{
 											"_type": "Tag",

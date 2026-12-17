@@ -22,96 +22,31 @@ Owner: the coordinator.
 
 *Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
-### 239. The BLUEPRINT map in the centre: three small points
+### 245. A recipe with tables and no plot (D-1401): three details before the build
 
-Asked 2026-12-17. The BLUEPRINT problems now go to the Alerts panel on the left (D-1383). These three points are small.
+You decided that a recipe with tables and no plot is allowed. A survey of the code found what refuses such a recipe today: the recipe check (T09), HOME's check, Restore and Import of a session, and BLUEPRINT's export for HOME. All of these change to accept it. Three details are not covered by your answer:
 
-1. **The "Problems" tab in the centre.** It lists the problems of the draft. Since the Alerts panel exists, the tab may be redundant.
-   - (a) Keep the Problems tab as well. The Alerts panel keeps a log of all messages; the tab shows what is wrong at this moment.
-   - (b) Remove the tab. Problems are shown only in the Alerts panel and as "!" on the map.
-   - Recommendation: (a). The Alerts log grows with the history, but the tab says what is wrong now.
+1. Gallery examples. A Gallery example is a picture of a plot, and the Gallery has its own rule that every example has exactly one group with one plot.
+   - a: keep that rule: Gallery examples always have a plot. The new freedom is for recipes only.
+   - b: allow Gallery examples without a plot too.
+   - Recommendation: a. A Gallery example without a picture has nothing to show.
+2. How a recipe says "no plots".
+   - a: the `analysis_groups` key may be left out.
+   - b: write `analysis_groups: {}` (empty).
+   - c: both are accepted.
+   - Recommendation: c. Leaving it out is the simplest for a tables-only recipe, and an empty mapping is what a recipe looks like after its last plot is deleted in BLUEPRINT.
+3. An empty group (a group with no plot) in a recipe that has other groups with plots.
+   - a: refuse it, with a plain line. A group exists to hold plots, and an empty tab in HOME would confuse.
+   - b: allow it, and show an empty tab.
+   - Recommendation: a.
 
-2. **The text of the alert lines.** Lines read "BLUEPRINT, error: ..." or "BLUEPRINT, warning: ...". A problem is written once, when it first appears in the draft. When it goes away, nothing is written.
-   - (a) As built.
-   - (b) Also write a line when a problem is fixed.
-   - Recommendation: (a), to keep the log short.
-
-3. **The folder of the shared map script.** The script now lives in `app/src/www/shared/` (the builder chose the name; before, only `vendor/` existed there).
-   - (a) Keep `shared/`.
-   - (b) Another name.
-   - Recommendation: (a).
-
-Your answer: ______
-
-### 240. Exploration: reaching a table that no plot reads (D-1378)
-
-Asked 2026-12-17. Design: `.claude/design/studies/exploration_any_table_2026-12/DESIGN.md`.
-
-Today "Table to view" (Source, T1, T2, T3) shows only the tables of the open plot. The engine can already read any table. Only the choice is tied to the plot.
-
-1. **How does the user reach a table that no plot reads?**
-   - (a) A "Table" list in the strip next to Source, T1, T2, T3. It holds every table of the recipe and says who reads it: "read by: <plot>", "read by a join only", "no plot reads it", or "metadata". T3 stays the result of the open plot.
-   - (b) "Path of the data" also in Exploration, with "Show" only. This goes against the direction of D-0652, and the metadata is not in the lineage.
-   - (c) Extra tabs made by the app. This breaks the rule that tabs come only from the recipe's groups.
-   - Recommendation: (a).
-
-2. **Does a table she picks by name change when she opens another plot tab?**
-   - (a) A first entry "Follow the open plot" (today's behaviour) is the default. A table she picks by name stays across tabs.
-   - Recommendation: (a) as described.
-
-3. **Is the metadata in the list?**
-   - (a) Yes. Viewing is not an audit (D-0632), and its tier 2 is exported (D-1379).
-   - (b) No.
-   - Recommendation: (a).
-
-4. **The metadata in Audit mode.** The metadata cannot be shown in Audit mode.
-   - (a) Leave it so for now, and ask again with the lineage review.
-   - (b) Allow it now.
-   - Recommendation: (a).
-
-5. **A recipe with tables only and no plot.** Such a recipe is still refused (check T09).
-   - (a) Keep it refused. Ask again later as a separate question.
-   - (b) Allow it now.
-   - Recommendation: (a). Option (a) of question 1 works either way.
-
-6. **The export README.** Should the README of the export name the table viewed on its "Screen view" line?
-   - (a) Yes. It is a record line only and changes no result.
-   - (b) No.
-   - Recommendation: (a).
-
-Your answer: ______
-
-### 241. BLUEPRINT: what kind of table can "Add a table from a data file" add? (D-1381)
-
-Asked 2026-12-17. The new button on an open recipe (built, in review) adds a data table only. A recipe can also have an additional (look-up) table and one metadata table. The design does not say which kinds the button offers.
-
-- (a) Data table only (as built). Look-up and metadata tables are still made with a new recipe or the Recipe text.
-- (b) Data table or look-up table, chosen in the box.
-- (c) All three. The metadata is refused when the recipe already has one, and the rules S10 and S11 apply (the metadata needs at least one other table and must be joined).
-
-Recommendation: (b) now, and (c) later. A look-up table is common (for example a table of gene names). The metadata has more rules, so it is safer to add it later, after you try it.
-
-Your answer: ______
-
-### 242. BLUEPRINT: should an information line count as a problem on the map and in the tree? (D-1380)
-
-Asked 2026-12-17. The new information line (D-1380) says: "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." It is an advice. It refuses nothing.
-
-In BLUEPRINT, the tree and the map count every message of the check at its place, the advices too (as built, BP-S19). So the demo recipe will show a "!" and a count of 1 at the tier 2 of ResFinder. This can read as a fault, although it is only information.
-
-- (a) Keep it as built. Every message counts, and the "!" means "something to read here".
-- (b) Count only errors in the tree and on the map. Advices are still listed in the Problems tab and in the Alerts panel.
-- (c) A separate mark for advices (for example "i" instead of "!").
-
-Recommendation: (c). The place stays visible, and it does not look like an error. (b) is simpler, but then an advice is easy to miss.
-
-For now the build counts it as built (a); this question can change it later.
+The words HOME and the export show for a recipe without plots are PROVISIONAL; you correct them on the screen.
 
 Your answer: ______
 
 ## Counts
 
-2026-12-17, latest: open questions 4 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:

@@ -4,7 +4,7 @@ The map is a foldable block of the CENTRAL panel above the tabs, the recipe tree
 else; the script that draws the map is in a shared folder of `app/src/www/` and every page that needs it points there.
 
 # @deps
-# consumes: app/blueprint/screen.py, app/src/ui.py, config/ui/sidebars/blueprint_standard_left.yaml, app/src/www/shared/lineage_view.js
+# consumes: app/blueprint/screen.py, app/src/ui.py, config/ui/sidebars/blueprint_standard_left.yaml, app/src/www/lineage_view.js
 # doc: .claude/design/spaces/BLUEPRINT.md (section 8.1)
 # @end_deps
 """
@@ -16,7 +16,7 @@ import yaml
 from app.blueprint.screen import blueprint_ui
 
 REPO = Path(__file__).resolve().parents[2]
-SHARED = REPO / "app" / "src" / "www" / "shared" / "lineage_view.js"
+SHARED = REPO / "app" / "src" / "www" / "lineage_view.js"
 
 
 def _split(html: str):
@@ -46,17 +46,17 @@ def test_the_home_theater_builds_the_blueprint_left_sidebar_from_the_registry():
     assert 'if active_sidebar == frame_widths.BLUEPRINT:\n            return _build_left_sidebar("blueprint", open_panels=[])' in text
 
 
-def test_the_map_script_is_in_the_shared_folder_and_every_page_points_there():
+def test_the_map_script_is_in_www_and_every_page_points_there():
+    """D-1396: the shared map script lives directly in app/src/www/, not in a shared folder."""
     assert SHARED.is_file() and SHARED.stat().st_size > 1000
-    assert not (REPO / "app" / "src" / "www" / "lineage_view.js").exists(), "the old place must be empty (no copy)"
-    assert '_versioned("/shared/lineage_view.js")' in (REPO / "app" / "src" / "ui.py").read_text(encoding="utf-8")
-    assert (REPO / "app" / "src" / "www" / "shared" / "lineage_view.js").exists()
+    assert not (REPO / "app" / "src" / "www" / "shared").exists(), "the old folder must be gone (no copy)"
+    assert '_versioned("/lineage_view.js")' in (REPO / "app" / "src" / "ui.py").read_text(encoding="utf-8")
     for name in ("blueprint_map_app.py", "blueprint_screen_app.py"):
-        assert '"shared" / "lineage_view.js"' in (REPO / "app" / "tests" / name).read_text(encoding="utf-8")
+        assert '"www" / "lineage_view.js"' in (REPO / "app" / "tests" / name).read_text(encoding="utf-8")
 
 
 def test_no_file_still_names_the_old_place_of_the_script():
-    old = re.compile(r"www/lineage_view\.js")
+    old = re.compile(r"www/shared/lineage_view\.js|/shared/lineage_view\.js|\"www\" / \"shared\"")
     hits = []
     for root in ("app", "libs", "config", "assets", "docs/deployment", ".claude/rules", ".claude/design/spaces", ".claude/design/uml_model_plan.md"):
         base = REPO / root
@@ -67,3 +67,10 @@ def test_no_file_still_names_the_old_place_of_the_script():
             if old.search(f.read_text(encoding="utf-8", errors="ignore")):
                 hits.append(str(f.relative_to(REPO)))
     assert hits == []
+
+
+def test_blueprint_has_no_problems_tab_and_no_problems_output():
+    """D-1394: the problems of the check are in HOME's Alerts panel only."""
+    from app.blueprint.screen import blueprint_ui
+    html = str(blueprint_ui("bp"))
+    assert 'data-value="Problems"' not in html and "problems_view" not in html

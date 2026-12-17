@@ -121,7 +121,7 @@ def test_the_screen_draws_the_tab_only_when_it_is_given_one():
     given = str(blueprint_ui("bp", helper=HelperPanel.from_bootloader(Boot(True, API))))
     assert "helper_tab" not in plain and "Claude" not in plain
     assert "bp-helper_controls" in given and "bp-helper_view" in given and "data-value=\"Claude\"" in given
-    assert given.index("data-value=\"Problems\"") < given.index("data-value=\"Claude\"")            # the last tab of the centre
+    assert given.index("data-value=\"Recipe text\"") < given.index("data-value=\"Claude\"")            # the last tab of the centre
 
 
 # -- the standing rule: the helper changes only the recipe being worked on (D-1388) ------------------------------------------------------------------------------

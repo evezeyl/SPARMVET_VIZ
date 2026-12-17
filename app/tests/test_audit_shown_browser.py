@@ -6,7 +6,7 @@ and, for the test that nothing of this exists without the audit:
     PYTHONPATH=. SPARMVET_DATA_ANALYSIS_RECIPE=1_test_data_ST22_dummy SPARMVET_APP_FEATURES=pipeline-exploration-simple ./.venv/bin/python -m pytest app/tests/test_audit_shown_browser.py -q
 
 # @deps
-# consumes: app/handlers/home_theater.py (the band, the data preview, the strip), app/handlers/lineage_handlers.py (Show), app/src/www/shared/lineage_view.js (the chosen places), app/handlers/filter_and_audit_handlers.py (the guard), app/tests/browser_view.py
+# consumes: app/handlers/home_theater.py (the band, the data preview, the strip), app/handlers/lineage_handlers.py (Show), app/src/www/lineage_view.js (the chosen places), app/handlers/filter_and_audit_handlers.py (the guard), app/tests/browser_view.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0653, D-0654, D-0655, D-0657)
 # @end_deps
 

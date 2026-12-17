@@ -2612,6 +2612,8 @@ All 6 existing persona templates receive `workspaces:` sections whose default sl
 
 ## ADR-074: Lineage Infrastructure as Shared Provision (2026-05-09)
 
+> **Superseded by ADR-109 on one point (D-1406):** `get_plot_ids_in_group` was retired with the old navigator at BP-S21 (D-1140). The rest of this ADR stands.
+
 > **Partly stale (2026-11-14, ADR-SYNC-1):** the placement of the lineage code in `blueprint_arch` is superseded in part: the recipe graph is new shared code in `libs/utils` and the navigator is rebuilt on it (ADR-099 point 16(d), 2026-11-12); not built.
 
 **Status:** DECIDED — implementation pending
@@ -2643,7 +2645,7 @@ Returns an ordered list of step dicts: `{step_type, source_file, action, params,
 
 T3 modifications are NOT included — T3 lives in session state, not the manifest. The caller (export handler or BLUEPRINT handler) appends the T3 overlay from `home_state` after calling this function.
 
-**`get_plot_ids_in_group(group_id, manifest_path) → list[str]`**
+**`get_plot_ids_in_group(group_id, manifest_path) → list[str]`** [Superseded by ADR-109: retired with BP-S21, D-1140, D-1406]
 
 Forward trace: reads `analysis_groups[group_id].plots` from the manifest and returns the list of `plot_id`s declared in that group. Used as the first step in group-scope export.
 
@@ -5529,7 +5531,7 @@ Note 2026-11-15 (Eve): row order: the user is informed; warnings are clearly dis
 **Status:** DECIDED by @evezeyl (ledger lines named in each point; the design page is `.claude/design/spaces/BLUEPRINT.md`, sections 15 and 8). BUILT: the new screen, `app/blueprint/`, replaced the old one at BP-S21 (merged 2026-12-17, commit 74d4059c). Three points of the screen are decided and being built as separate tasks (point 6). Written by an agent (task BP-D2); the D-numbers are those of the design page and the ledger, none is new.
 **Supersedes:** points of ADR-039, ADR-040, ADR-075, ADR-076 (section 3) and ADR-082, listed in the table below. Their texts stay; each changed point carries "Superseded by ADR-109".
 **Builds on:** ADR-045 (the Two-Category Law), ADR-071 (positive inclusion), ADR-077 (the flag cascades), ADR-093 (every handoff between user spaces is a file), ADR-100 (recipe format 1), ADR-104 (no silent error).
-**Not touched here:** ADR-074 (the navigator's `get_plot_ids_in_group`, which went with the retired navigator): an open question for Eve (item 243 of `FOR_EVE/QUESTIONS.md`); it is not marked.
+**Also superseded (D-1406, Eve, question 243):** ADR-074 on the point of `get_plot_ids_in_group` (it went with the retired navigator, BP-S21, D-1140); the entry and the point carry "Superseded by ADR-109". The rest of ADR-074 stands.
 
 **Context.** ADR-039, 040, 075, 076 and 082 describe the first BLUEPRINT: a screen of about 5,300 lines in `wrangle_studio.py` and `blueprint_handlers.py`, a TubeMap, a 3-column contract viewer, an Apply gate, a Joint Designer, a chat helper with tool calls, and BLUEPRINT's own rules for what a recipe may hold. Eve decided to rebuild BLUEPRINT as a whole (D-0885, D-1105), with no shim and no repair of the old code (D-0031, D-1140). The new design is the page `.claude/design/spaces/BLUEPRINT.md`.
 
