@@ -129,7 +129,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/modules/held_files_view.py", _P, MIXED, "counts the rows of a held file lazily with a Polars expression, so that only the first rows are read"),
     ("app/modules/orchestrator.py", _P, MIXED, "runs the tiers through the shared parts and the engine entry, types tables as LazyFrame and catches Polars errors"),
     ("app/modules/t3_audit_engine.py", _P, MIXED, "applies audit filters and drops with Polars casts and expressions"),
-    ("app/modules/wrangle_studio.py", _P, MIXED, "reads stored tables with Polars and names Polars dtypes"),
     (_U + "build_failure.py", _P, MIXED, "catches Polars errors of a computed table and cuts the query plan from their text"),
     ("app/shared/failure_kind.py", _P, MIXED, "names the Polars error types that say a fault of the recipe or its data"),
     ("app/shared/build.py", _GP, MIXED, "reads a source table into a Polars LazyFrame, completes its ids, chooses the engine entry that runs a tier, stores a built table and closes the matplotlib figure of a drawing proof; HOME and BLUEPRINT share it"),
@@ -140,7 +139,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("app/modules/opening_build.py", _P, MIXED, "builds the tables as LazyFrames and reads the row count of a stored table"),
     ("app/modules/gallery_examples.py", _GP, MIXED, "builds a gallery example as a LazyFrame and sets the matplotlib backend to draw it"),
     ("app/handlers/home_theater.py", _P, MIXED, "the HOME handlers; holds Polars tables; its error pictures are made by the plot factory"),
-    ("app/handlers/blueprint_handlers.py", _P, MIXED, "the BLUEPRINT handlers; catches Polars errors and scans stored tables"),
     ("assets/scripts/figshare_plot_integration.py", _GP, MIXED, "a script that draws with plotnine and pandas directly, outside the engine registry"),
     # -- table-library: Polars as the app's own table library ------------------------------------------------------------------------
     ("libs/ingestion/src/ingestion/declared.py", _P, TABLE_LIBRARY, "reads the declared types and missing-value texts into Polars"),
@@ -196,7 +194,6 @@ PLACES: Tuple[EnginePlace, ...] = tuple(_place(*row) for row in (
     ("assets/scripts/viz_rename_table.py", _G, NAMES_AS_DATA, "the table of old plot component names and the plotnine names that replace them"),
     ("assets/scripts/debug_bootstrap_viz_yamls.py", _G, NAMES_AS_DATA, "writes plotnine layer names, such as geoms, scales, coords, guides and theme elements, into the test recipes it makes"),
     ("assets/scripts/migrate_plot_specs.py", _G, NAMES_AS_DATA, "maps the old plot shorthand to plotnine geom layer names and writes them into recipes"),
-    ("app/modules/plot_defaults_form.py", _G, NAMES_AS_DATA, "the plotnine theme names that the plot defaults form offers, and the plotnine default when none is chosen"),
     ("libs/utils/src/utils/recipe_factory.py", _G, NAMES_AS_DATA, "writes a plot entry whose default layer is the plotnine geom_bar"),
     ("scripts/audit_parity_coverage.py", _PG, NAMES_AS_DATA, "compares the Polars and plotnine public names with the registered ones"),
     ("scripts/audit_package_deps.py", _PG, NAMES_AS_DATA, "names Polars and plotnine as the packages that carry a parity rule"),

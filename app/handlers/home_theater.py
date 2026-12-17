@@ -1356,7 +1356,7 @@ def define_server(input, output, session, *,
             _make_plot_cell_handler(p_id)
 
     # 2b. The gate of the HOME theater, shared by `dynamic_tabs` and the mode row (MODE-ROW-REDRAW-1). Returns None when HOME can show its theater, else the
-    # alert that stands in its place. Only HOME reads it (a hidden user space computes nothing of HOME, `blueprint_is_open`).
+    # alert that stands in its place. Only HOME reads it.
     @reactive.Calc
     def _home_gate():
         # issue #38: Home has nothing to run without at least one usable data analysis recipe

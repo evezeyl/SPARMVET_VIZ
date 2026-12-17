@@ -11,7 +11,7 @@ recipe's default engine (`utils.engines.plot_engine_slot`); the plot's own engin
 `PlotEngines.render` alone chooses between the two (D-0237). `test_plot_own_engine_over_recipe.py` holds that choice.
 
 # @deps
-# consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/wrangle_studio.py, libs/viz_factory/src/viz_factory/viz_factory.py
+# consumes: libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe), app/handlers/home_theater.py, app/handlers/export_handlers.py, libs/viz_factory/src/viz_factory/viz_factory.py
 # doc: .claude/knowledge/architecture_decisions.md (ADR-106 V8)
 # @end_deps
 """
@@ -23,7 +23,6 @@ ROOT = Path(__file__).resolve().parents[2]
 BUILDERS = {
     "libs/utils/src/utils/plot_render_recipe.py": "return {",   # `plot_render_recipe`: the dictionary of HOME's plot, its comparison pane and the opening's proof of drawing
     "app/handlers/export_handlers.py": "synthetic_data_analysis_recipe = {",
-    "app/modules/wrangle_studio.py": "render_data_analysis_recipe = {",
 }
 
 

@@ -29,7 +29,7 @@ from utils.recipe_check import check_recipe
 REPO = Path(__file__).resolve().parents[2]
 
 CATALOGS = {
-    "actions": {"polars_join": {"context": ["assembly"], "params": {
+    "actions": {"polars_join": {"params": {
         "right_ingredient": {"widget": "string", "required": True}, "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
         "on": {"widget": "string", "required": False}, "left_on": {"widget": "string", "required": False}, "right_on": {"widget": "string", "required": False}}}},
     "components": {"geom_col"}, "component_arguments": {"geom_col": {"fill", "color"}}, "themes": {"theme_bw"}, "old_action_names": {},
@@ -402,8 +402,7 @@ def test_no_code_reads_or_writes_a_removed_name():
         "label_keys": re.compile(r"label_keys"),
         "title-case fallback": re.compile(r"""replace\(["']_["'], ["'] ["']\)\.title\(\)"""),
     }
-    allowed = {"title-case fallback": {"libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py",
-                                       "libs/test_lab/src/test_lab/bootstrapper.py", "libs/test_lab/src/test_lab/scaffolder.py",
+    allowed = {"title-case fallback": {"libs/test_lab/src/test_lab/bootstrapper.py", "libs/test_lab/src/test_lab/scaffolder.py",
                                        "assets/scripts/create_data_analysis_recipe.py", "assets/scripts/SF_create_data_analysis_recipe.py",
                                        "libs/utils/src/utils/recipe_factory.py", "libs/utils/src/utils/field_suggest.py"}}
     bad = []

@@ -5,8 +5,7 @@ Each writer is run for real, and what it wrote is judged three ways:
   2. the loader of the app (`validate_data_analysis_recipe`, which loads through `ConfigManager`);
   3. where the recipe has data, the engine (`validate_data_analysis_recipe_data`, `DataOrchestrator`).
 
-The writers: `utils.recipe_factory` (the shared helper), Blueprint's new-recipe form (`new_recipe_draft`), Blueprint's branch
-(`generate_branch_plan`) and the scripts `assets/scripts/create_data_analysis_recipe.py` and `SF_create_data_analysis_recipe.py`.
+The writers: `utils.recipe_factory` (the shared helper), Blueprint's new-recipe form (`new_recipe_draft`), the branch writer of the new BLUEPRINT is tested in `libs/utils/tests/test_recipe_branch.py`, and the scripts `assets/scripts/create_data_analysis_recipe.py` and `SF_create_data_analysis_recipe.py`.
 The Test Lab writers have their own tests in `libs/test_lab/tests` (they run the checker on what they write).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_writers_emit_format_one.py -q
@@ -24,7 +23,6 @@ from app.shared.gate import validate_data_analysis_recipe
 from app.modules.home_data_check import validate_data_analysis_recipe_data
 from app.shared.catalogues import checker_catalogs
 from app.modules.orchestrator import DataOrchestrator
-from blueprint_arch.data_analysis_recipe_navigator import generate_branch_plan
 from blueprint_arch.new_recipe import new_recipe_draft
 from utils import action_names
 from utils.example_data import example_data_file_of, read_example_data
@@ -126,39 +124,6 @@ def test_the_new_recipe_of_blueprint_is_a_valid_draft(project, catalogs):
                    "valid in profile build cannot be loaded by the app; needs a decision (reported with work order W8)")
 def test_the_new_recipe_of_blueprint_loads_through_the_loader_of_the_app(project):
     assert validate_data_analysis_recipe(new_draft(project), name_check=None) == []
-
-
-# -- 3. Blueprint's branch
-
-def apply_plan(master: Path, plan: dict) -> None:
-    assert plan["ok"], plan["error"]
-    for fragment in plan["fragments"]:
-        target = Path(fragment["abs_path"])
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(fragment["content"], encoding="utf-8")
-    if plan.get("example_data"):      # W5: the branch of a table lists its data file in the example-data file of the template
-        Path(plan["example_data"]["abs_path"]).write_text(plan["example_data"]["content"], encoding="utf-8")
-    master.write_text(plan["new_master_text"], encoding="utf-8")
-
-
-@pytest.mark.parametrize("node, role, new_id", [
-    ("samples", "wrangling", "samples_b"), ("C", "join", "C_b"), ("tiny_plot", "plot_spec", "tiny_plot_b")])
-def test_a_branch_of_blueprint_passes_the_checker_loads_and_reads_its_data(project, catalogs, node, role, new_id):
-    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
-    apply_plan(path, generate_branch_plan(str(path), node, role, new_id))
-    assert judged(path, catalogs) == []
-    assert validate_data_analysis_recipe(path, name_check=None) == []
-    assert validate_data_analysis_recipe_data(path) == []
-    assert "output_fields" not in path.read_text(encoding="utf-8")
-
-
-def test_a_join_branch_runs_and_gives_the_table_of_its_base(project, catalogs):
-    path = write_recipe(project / "recipes" / "tiny.yaml", tiny_recipe(), data=TINY_DATA)
-    apply_plan(path, generate_branch_plan(str(path), "C", "join", "C_b"))
-    orchestrator = DataOrchestrator(project / "recipes")
-    table = orchestrator.materialize_tier1("tiny", "C_b", project / "anchors" / "C_b.parquet")
-    assert [row["sample_id"] for row in rows(table)] == ["s2", "s3"]
-    assert table.collect_schema().names() == ["sample_id", "country", "reads", "samples_not_in_original_data"]   # the table of its base, with the marker column of the completion of the ids
 
 
 # -- 4. the script create_data_analysis_recipe.py

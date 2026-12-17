@@ -25,7 +25,6 @@
  *  16. Theater & Audit Sidebar Typography Harmonization
  *  17. Educational Guidance Pane Content  ← edit here to restyle guidance markdown
  *  24. Blueprint IDE — Enum Preview Legend (BP-ENUM-PREVIEW-1)
- *  25. Blueprint IDE — Expression Widget Autocomplete (BP-EXPR-EDITOR-1)
  *  26. Side panel drag handle (D-0375, D-0381)
  *  27. HOME warning of the ids (D-0582)
  *  28. (removed in FLOW-3, 2026-11-27: the audit dialog's places as a path)
@@ -342,15 +341,6 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .wrangle-studio-container .form-control { font-size: 0.8rem !important; }
 /* Architect internal tabs — accordion buttons match sidebar */
 #architect_internal_tabs .accordion-button { font-size: 0.85rem !important; font-weight: 700 !important; }
-/* TubeMap accordion header */
-#blueprint_tubemap_accordion .accordion-button {
-    color: #345beb !important; font-weight: 700 !important; font-size: 0.85rem !important;
-    background-color: #f8f9fa !important;
-}
-#blueprint_tubemap_accordion .accordion-button:not(.collapsed) {
-    background-color: #ffffff !important; color: #345beb !important;
-    box-shadow: none !important;
-}
 /* Slot labels inside lineage rail */
 .wrangle-studio-container .ultra-small { font-size: 0.65rem !important; color: #6c757d !important; }
 
@@ -1126,32 +1116,6 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
     align-items: center;
     gap: 8px;
     padding: 1px 2px;
-}
-
-/* ── 25. Blueprint IDE — Expression Widget Autocomplete (BP-EXPR-EDITOR-1) ── */
-/* Floating dropdown rendered by bp_expr_editor.js on pl.col(' trigger */
-#bp-expr-autocomplete {
-    position: absolute;
-    z-index: 9999;
-    background: #ffffff;
-    border: 1px solid #dee2e6;
-    border-radius: 4px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-    overflow: hidden;
-    max-height: 200px;
-    overflow-y: auto;
-}
-.bp-expr-autocomplete-item {
-    padding: 4px 10px;
-    font-size: 0.78rem;
-    font-family: monospace;
-    cursor: pointer;
-    color: #1a1a1a;
-    white-space: nowrap;
-}
-.bp-expr-autocomplete-item:hover {
-    background: #eef0fb;
-    color: #345beb;
 }
 
 /* ── Data Import: rejected-file message (status banner pattern, rules_css_style_spec §1e/§7) ── */

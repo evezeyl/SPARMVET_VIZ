@@ -49,7 +49,7 @@ EDGE_STYLES = {
     "consumed_by":    "consumed_by",    # backlink (derived from forward links)
 }
 
-# Node role colours — mirrors _CY_COLOURS in blueprint_mapper.py
+# Node role colours
 # Role is inferred from file path/type
 ROLE_MAP = {
     "app/modules":              "ref",

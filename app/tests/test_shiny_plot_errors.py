@@ -1,7 +1,7 @@
 """A plot that cannot be drawn, in the browser (VIZ-STANDARD-1, V7): the message in the plot's place, ONE alert, the rest works.
 
 # @deps
-# consumes: app/handlers/home_theater.py, app/modules/plot_issue_reporter.py, app/handlers/export_handlers.py, app/modules/wrangle_studio.py, app/tests/test_shiny_step_order.py (_press, _confirm_and_apply: the audit step), app/tests/browser_view.py
+# consumes: app/handlers/home_theater.py, app/modules/plot_issue_reporter.py, app/handlers/export_handlers.py, app/tests/test_shiny_step_order.py (_press, _confirm_and_apply: the audit step), app/tests/browser_view.py
 # @end_deps
 
 A staged recipe of one table and three plots in one group; the middle one has a `scale_y_log10`. It draws from the table the opening
@@ -19,10 +19,6 @@ features, once the user has audited the filter `value >= 100` on that plot (no r
 - the Compare pane still draws the original (Result) plot, and the Alerts panel holds one entry.
 
 One expected failure is kept as a strict `xfail`: the message picture of a plot that fails in plotnine's build step (see the test).
-
-The Blueprint plot preview (`architect_active_plot` in `wrangle_studio.py`) is not mounted in the page today (no `output_plot` of it
-exists), so it cannot be seen in a browser; its draw error is shown in the plot's place by the same `show_draw_errors` call, which
-`test_plot_callers_are_checked.py` guards.
 
 The first version of this report read a reactive value outside a reactive context in `session.on_flushed`: the alert was lost,
 the other plots stayed blank and the Export panel opened empty.

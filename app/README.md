@@ -28,13 +28,9 @@ app/
 │
 ├── modules/                    ← Importable, testable, Shiny-free
 │   ├── orchestrator.py         ← Tier 1/2 assembly bridge, cache keys
-│   ├── wrangle_studio.py       ← Blueprint Architect UI class
 │   ├── gallery_viewer.py       ← Static gallery browser
 │   ├── test_lab_studio.py      ← Test Lab coordinator (renamed from dev_studio.py)
 │   ├── session_manager.py      ← Session ghost files
-│
-│   (Pure data analysis recipe introspection — `DataAnalysisRecipeNavigator` — moved to
-│    `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`, ADR-067)
 │
 ├── shared/                     ← What HOME and BLUEPRINT both use (D-1137); imports libs only, never app.modules/handlers/src
 │   ├── catalogues.py           ← The registries as plain data for the checker (checker_catalogs, engine_tables)
@@ -50,7 +46,6 @@ app/
     ├── export_handlers.py           ← Export bundle (ADR-043/047)
     ├── session_handlers.py          ← Session save/restore/import/delete
     ├── data_import_handlers.py      ← Data Import panel (upload, assign, metadata replace)
-    ├── blueprint_handlers.py        ← Data analysis recipe import, TubeMap, Lineage Rail
     ├── gallery_handlers.py          ← Gallery filtering, preview, clone
     ├── ingestion_handlers.py        ← Data analysis recipe file ingestion, app features switching
     └── test_lab_handlers.py         ← Test Lab tools (scaffolding, reconciliation, synthetic data)
@@ -80,13 +75,13 @@ app/
 # Import sanity check
 .venv/bin/python -c "from app.src.server import server; print('OK')"
 
-# Navigator unit check (lib moved to blueprint_arch, ADR-067)
-.venv/bin/python -c "from blueprint_arch.data_analysis_recipe_navigator import build_sibling_map; print('OK')"
+# Recipe structure unit check (moved to utils, BP-S21a)
+.venv/bin/python -c "from utils.recipe_structure import recipe_structure; print('OK')"
 
 # Full headless test suite (most app/tests files are pytest-style, not unittest.TestCase —
 # use pytest, not `python -m unittest discover`, to run them all)
 PYTHONPATH=. ./.venv/bin/python -m pytest app/tests \
-  --ignore=app/tests/test_shiny_smoke.py --ignore=app/tests/test_shiny_smoke_blueprint.py \
+  --ignore=app/tests/test_shiny_smoke.py \
   --ignore=app/tests/test_export_download.py --ignore=app/tests/test_every_app_features_starts.py -q
 ```
 

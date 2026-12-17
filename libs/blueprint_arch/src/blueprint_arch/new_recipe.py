@@ -7,7 +7,7 @@ author adds the tables, the joins and the plots in Blueprint.
 # @deps
 # provides: function:new_recipe_draft
 # consumes: libs/utils/src/utils/recipe_factory.py (minimal_recipe)
-# consumed_by: app/handlers/blueprint_handlers.py (_handle_new_data_analysis_recipe_submit), libs/blueprint_arch/tests/test_new_recipe.py
+# consumed_by: libs/blueprint_arch/tests/test_new_recipe.py
 # doc: .claude/design/recipe_format_spec.md (sections 3, 4, 7.1), .claude/design/recipe_format_work_order.md (W8)
 # @end_deps
 """

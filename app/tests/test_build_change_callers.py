@@ -2,7 +2,7 @@
 
 D-0050 "No silent error that is the rule", D-0005 "export refuses when files changed since the view", D-0003 "no anchor reuse by
 file name". A table built while its recipe or data change is returned, not stored; the build tells its caller through
-`on_inputs_changed`. This file checks the callers: HOME (data_change_notice tests), the export (refuses), Blueprint and the gallery
+`on_inputs_changed`. This file checks the callers: HOME (data_change_notice tests), the export (refuses) and the gallery
 (tell), and that no caller in `app/` can forget the callback.
 
 Choice for the last point (a new caller must not forget): a SCAN of the call sites, not a required argument. A required argument would
@@ -19,7 +19,6 @@ from unittest import mock
 
 import pytest
 
-from app.handlers.blueprint_handlers import tell_inputs_changed as blueprint_tell
 from app.handlers.export_handlers import blocked_export_notice, refusal_for_build_changes
 from app.modules import gallery_examples
 from utils.table_keys import DataAnalysisRecipeKeys, clear_data_analysis_recipe_cache
@@ -124,15 +123,7 @@ def test_the_export_refuses_at_the_end_before_it_hands_over_the_bundle():
     assert source.index("_write_server_copy(", check) < source.index("flush_soon()", check) < handed, "a notice writes the log from the download request: one flush lets the page leave its busy state"
 
 
-# ------------------------------------------------------------------ Blueprint and the gallery tell
-
-def test_blueprint_tells_the_user_in_the_form_of_the_home_notice():
-    told = []
-    blueprint_tell(InputsChanged("the data analysis recipe changed"), notify=lambda msg, **kw: told.append((kw.get("type"), msg)))
-    assert len(told) == 1 and told[0][0] == "warning"
-    happened, _, suggestion = told[0][1].partition(" Suggestion: ")
-    assert "While a table was being built, the data analysis recipe changed" in happened and "reload the page (F5)" in suggestion
-
+# ------------------------------------------------------------------ the gallery tells
 
 def test_the_gallery_build_fails_with_the_plain_notice(capsys):
     with pytest.raises(gallery_examples.InputsChangedDuringBuild) as raised:

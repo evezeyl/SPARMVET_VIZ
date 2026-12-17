@@ -1,6 +1,6 @@
 """The structure of a recipe file and the lineage of a plot, read from the recipe graph.
 
-Moved unchanged from `blueprint_arch.data_analysis_recipe_navigator` (BP-S21a, D-1136): HOME's export bundle writes its lineage graph
+Moved out of the old BLUEPRINT library (BP-S21a, D-1136): HOME's export bundle writes its lineage graph
 from `build_plot_lineage`, so the code belongs to a shared library and not to BLUEPRINT. Nothing here imports another domain library.
 
 Public API
@@ -19,7 +19,7 @@ from __future__ import annotations
 # @deps
 # provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:sibling_map, function:build_plot_lineage
 # consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_loader.py
-# consumed_by: app/handlers/export_handlers.py, app/handlers/blueprint_handlers.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py
+# consumed_by: app/handlers/export_handlers.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-074
 # @end_deps
 

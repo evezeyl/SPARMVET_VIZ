@@ -144,7 +144,6 @@ def test_no_reader_builds_the_sentence_itself():
     assert "a.tip" not in boot and "a.text()" in boot
     validator = (ROOT / "app" / "modules" / "data_analysis_recipe_validator.py").read_text() + (ROOT / "app" / "shared" / "gate.py").read_text()      # the readers of the advice moved to the gate (BP-S9)
     assert "fix_label" not in validator and validator.count("with_fix(") >= 6
-    assert 'ui.tags.div(tip' not in (ROOT / "app" / "handlers" / "blueprint_handlers.py").read_text().split("advice_rows = [")[1].split("]")[0]
 
 
 def test_the_real_bootloader_lists_the_anti_advice_of_a_recipe_in_the_deployment(tmp_path, monkeypatch):

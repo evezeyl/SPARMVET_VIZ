@@ -1,7 +1,7 @@
 # @deps
 # provides: class:ConfigManager, func:_normalise_yaml_boolean_keys
 # consumes: utils.deployment_error
-# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py, app/handlers/blueprint_handlers.py
+# consumed_by: app/modules/orchestrator.py, app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-041, ADR-078, .claude/rules/rules_data_analysis_recipe_structure.md#7
 # @end_deps
 
@@ -22,7 +22,7 @@ def _normalise_yaml_boolean_keys(config, data_analysis_recipe_path: str) -> None
     trap — rules_data_analysis_recipe_structure.md §7). This post-load walk catches the mistake,
     converts the key in place, and warns the data analysis recipe author. The DataAssembler has a
     step.get(True) fallback, but correcting the loaded dict here means every downstream
-    consumer (assembler, navigator, join_designer) sees a structurally correct config
+    consumer (assembler, navigator) sees a structurally correct config
     without needing their own guards.
     """
     if isinstance(config, dict):

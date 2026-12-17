@@ -56,10 +56,6 @@ PANEL_REGISTRY: dict[str, dict] = {
         "gate_flag": "t3_sandbox_enabled",
         "label": "Pipeline Audit",
     },
-    "blueprint_agent_chat": {
-        "gate_flag": "blueprint_agent_enabled",
-        "label": "Blueprint Agent",
-    },
     "gallery_info": {
         "gate_flag": "gallery_enabled",
         "label": "Info",
@@ -67,26 +63,6 @@ PANEL_REGISTRY: dict[str, dict] = {
     "gallery_main": {
         "gate_flag": "gallery_enabled",
         "label": "Gallery Explorer",
-    },
-    "blueprint_main": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Blueprint Recipe Editor",
-    },
-    "blueprint_surgeon": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Blueprint Surgeon",
-    },
-    "blueprint_action_help": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Action Help",
-    },
-    "blueprint_plot_defaults": {
-        "gate_flag": "blueprint_enabled",
-        "label": "Plot Defaults",
-    },
-    "blueprint_branch_node": {
-        "gate_flag": "data_analysis_recipe_edit_enabled",
-        "label": "Branch Node",
     },
     "gallery_right_info": {
         "gate_flag": "gallery_enabled",

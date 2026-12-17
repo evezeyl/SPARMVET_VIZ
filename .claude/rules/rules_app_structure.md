@@ -21,13 +21,13 @@ All code in `app/` falls into exactly one of two categories. **Mixing them is a 
 
 | Category | Where it lives | Rule |
 |---|---|---|
-| **Pure data analysis recipe introspection** | `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` (Phase 29 move — ADR-067) | Zero Shiny imports. Zero `input`/`output`/`session`. Pure Python functions — importable from headless scripts, test suites, CLI tools, and export handlers without side effects. Formally shared infrastructure (ADR-074). |
+| **Pure data analysis recipe introspection** | `libs/utils/src/utils/recipe_structure.py` (the plot lineage; moved from `blueprint_arch` in BP-S21a, ADR-074) and BLUEPRINT's headless core `libs/blueprint_arch/src/blueprint_arch/draft_session.py` | Zero Shiny imports. Zero `input`/`output`/`session`. Pure Python functions — importable from headless scripts, test suites, CLI tools and export handlers without side effects. Formally shared infrastructure (ADR-074). |
 | **Shiny reactive wiring** | `app/handlers/<concern>.py` | Contains `@render.*`, `@reactive.Effect`, `@reactive.Calc`. Receives shared state via explicit `define_server(...)` keyword arguments. **Never imported by non-Shiny contexts.** |
 
 **Violation examples:**
-- Adding a `@render.ui` decorator inside `data_analysis_recipe_navigator.py` → FORBIDDEN.
-- Importing from `app/handlers/blueprint_handlers.py` in a headless debug script → FORBIDDEN (handler files carry Shiny registration side-effects).
-- Calling `build_sibling_map()` directly inside `server.py` without going through a handler → ALLOWED (it is a pure function), but new callers in `server.py` should be delegated to handlers.
+- Adding a `@render.ui` decorator inside `recipe_structure.py` → FORBIDDEN.
+- Importing from `app/handlers/home_theater.py` in a headless debug script → FORBIDDEN (handler files carry Shiny registration side-effects).
+- Calling `recipe_structure()` directly inside `server.py` without going through a handler → ALLOWED (it is a pure function), but new callers in `server.py` should be delegated to handlers.
 
 ---
 
@@ -44,7 +44,6 @@ app/
 │   ├── orchestrator.py         # DataOrchestrator — HOME's build: the session's files (locator), the keys and cache (utils.table_keys), the audit copies, the tier 3;
 │   │                           # it runs the parts, the store and the explanations of app/shared/build.py (BP-S8a, BP-S8b, BP-S8c).
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
-│   ├── wrangle_studio.py       # WrangleStudio — Blueprint Architect UI class (~2360 lines, the largest module).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
 │   ├── exporter.py             # SubmissionExporter — gallery submission (imported only by tests today, F-20).
@@ -103,7 +102,6 @@ app/
 │   ├── session_handlers.py     # Session panel: import, restore, delete.
 │   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
 │   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
-│   ├── blueprint_handlers.py   # Blueprint Architect: data analysis recipe import, lineage, TubeMap (~2800 lines). RETIRED at BP-S21; the screen is app/blueprint/screen.py (BP-S18).
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
 │   ├── ingestion_handlers.py   # Data analysis recipe file ingestion (btn_ingest).
 │   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
@@ -119,7 +117,7 @@ app/
 `server.py` MUST contain ONLY the following. Nothing else.
 
 1. **Imports** of modules, handlers, and libraries.
-2. **Module initialisation**: `WrangleStudio(session.id)`, `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
+2. **Module initialisation**: `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
 3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
 4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; the tables of each view are resolved in `home_theater.py` and the orchestrator; there is no "My view" any more, D-0179.)
 5. **Shared utility functions**: `_safe_input`, `_apply_tier2_transforms`. These are pure helpers used by multiple handlers.
@@ -129,30 +127,15 @@ app/
 
 ---
 
-## 4. `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` — Public API
+## 4. The structure and lineage of a recipe: `libs/utils/src/utils/recipe_structure.py`
 
-**Moved to `libs/blueprint_arch/` in Phase 29 (ADR-067).** The module is formally shared infrastructure (ADR-074) — importable from any context without Shiny side-effects.
+The old navigator of `libs/blueprint_arch` (sibling map, schema registry, lineage chain, branch plan) was removed with the old BLUEPRINT screen (BP-S21). What stays is the code HOME's export needs, in a shared library (ADR-074, BP-S21a):
 
-The `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` module exports five public functions (no leading underscore). `build_plot_lineage`, `recipe_structure`, `recipe_structure_of_file` and `sibling_map` moved unchanged to `libs/utils/src/utils/recipe_structure.py` (BP-S21a, D-1136: HOME's export uses them, so they belong to a shared library). Internal sub-helpers within those functions remain private.
-
-| Public Function | Signature | Returns |
-|---|---|---|
-| `build_sibling_map(data_analysis_recipe_path_str)` | `str → dict` | `rel_path → {role, schema_id, schema_type, siblings, ingredients}` |
-| `build_schema_registry(data_analysis_recipe_path_str, includes_map)` | `str, dict → dict` | `schema_id → {schema_type, input_fields, wrangling, output_fields, …}` |
-| `build_lineage_chain(selected_rel, ctx_map)` | `str, dict → list[dict]` | Ordered `[{rel, schema_id, role, label, is_active}]` |
-| `load_fields_file(abs_path)` | `Path → dict` | ADR-041 Rich Dict with ADR-014 unnesting |
-| `resolve_fields_for_schema(schema_id, ctx_map, inc_map)` | `str, dict, dict → dict` | ADR-041 Rich Dict, recursive with cycle guard |
-| `get_plot_ids_in_group(group_id, data_analysis_recipe_path)` | `str, str → list[str]` | Forward trace — all plot IDs declared in an analysis group (ADR-074). |
-
-**Import pattern** (from any context):
 ```python
-from blueprint_arch.data_analysis_recipe_navigator import (
-    build_sibling_map, build_schema_registry, build_lineage_chain,
-    load_fields_file, resolve_fields_for_schema,
-    get_plot_ids_in_group
-)
-from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file   # `str, str → list[dict]`: backward trace of a plot to its T1 root (ADR-074), used by the export bundle lineage graph
+from utils.recipe_structure import build_plot_lineage, recipe_structure, recipe_structure_of_file   # `str, str → list[dict]`: backward trace of a plot to its T1 root (ADR-074), used by the export bundle lineage graph
 ```
+
+The new BLUEPRINT screen (`app/blueprint/`) edits recipes through `blueprint_arch.draft_session` and `utils.recipe_edit`, `utils.recipe_branch`, `utils.recipe_forms` and `utils.recipe_check`.
 
 ---
 
@@ -178,7 +161,7 @@ def define_server(input, output, session, *, <explicit_dependencies>):
 def define_server(input, output, session, *,
                   active_cfg, tier1_anchor,
                   current_app_features, anchor_path, snapshot_steps,
-                  wrangle_studio, orchestrator, viz_factory, bootloader):
+                  orchestrator, viz_factory, bootloader):
 ```
 
 ---
@@ -199,13 +182,13 @@ def define_server(input, output, session, *,
 | Session save / restore / import / delete | `app/handlers/session_handlers.py` |
 | Data Import panel (upload, assign, replace metadata) | `app/handlers/data_import_handlers.py` |
 | The Pipeline Audit stack (Violet recipe steps, the cards of the added steps, the bin) | `app/handlers/audit_stack.py` (the session save: `app/modules/audit_session_save.py`) |
-| Blueprint Architect data analysis recipe import / TubeMap / Lineage Rail | `app/handlers/blueprint_handlers.py` |
+| The BLUEPRINT screen (sessions, tree, forms, map, tabs, Claude helper tab) | `app/blueprint/screen.py` and its neighbours (`screen_model.py`, `map_panel.py`, `helper_tab.py`) |
 | Gallery filtering, preview, clone, submission | `app/handlers/gallery_handlers.py` |
 | Data ingestion (btn_ingest) | `app/handlers/ingestion_handlers.py` |
 | Test Lab tools (scaffolding, ID reconciliation, synthetic data) | `app/handlers/test_lab_handlers.py` |
 | Which panel types exist, their gate flag, their label | `app/modules/sidebar_registry.py` (ADR-073) |
-| How data analysis recipes are parsed structurally (sibling map, registry, lineage) | `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` |
-| BLUEPRINT form catalog + `ui_schema` registry at startup | `libs/blueprint_arch/src/blueprint_arch/schema_registry.py` (ADR-075) |
+| The plot lineage of a recipe (the export bundle) | `libs/utils/src/utils/recipe_structure.py` |
+| The catalogues of the registries (actions, plot components) | `app/shared/catalogues.py` |
 | The static Shiny HTML shell / CSS | `app/src/ui.py` |
 | Path authority / app features bootstrap | `app/src/bootloader.py` |
 | Shared reactive state or tier calcs | `app/src/server.py` (§3 only) |

@@ -5,7 +5,7 @@ report 'output ... is in an unexpected state' and the widget snaps back. The one
 a write inside a callback the render hands to session.on_flushed(): it runs after the render, so
 the callback is a nested function and is not counted here.
 
-Found by the ADR behavioural audit of 2026-11-06 (wrangle_studio.architect_active_plot).
+Found by the ADR behavioural audit of 2026-11-06.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_render_purity.py -q
 """

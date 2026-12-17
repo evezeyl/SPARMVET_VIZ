@@ -6,7 +6,6 @@
 │   │   └── normalize_data_analysis_recipe_fields.py
 │   ├── handlers
 │   │   ├── audit_stack.py
-│   │   ├── blueprint_handlers.py
 │   │   ├── data_import_handlers.py
 │   │   ├── export_handlers.py
 │   │   ├── filter_and_audit_handlers.py
@@ -38,7 +37,6 @@
 │   │   ├── t3_audit_engine.py
 │   │   ├── test_lab_studio.py
 │   │   ├── view_badge.py
-│   │   └── wrangle_studio.py
 │   ├── pyproject.toml
 │   ├── README.md
 │   ├── src
@@ -57,7 +55,6 @@
 │   │   ├── server.py
 │   │   ├── ui.py
 │   │   └── www
-│   │       └── bp_expr_editor.js
 │   └── tests
 │       ├── audit_export_bundle.py
 │       ├── conftest.py
@@ -92,7 +89,6 @@
 │       ├── test_retest_data_analysis_recipes.py
 │       ├── test_server_wiring.py
 │       ├── test_session_manager.py
-│       ├── test_shiny_smoke_blueprint.py
 │       ├── test_shiny_smoke.py
 │       ├── test_skeleton_flow.py
 │       ├── test_tier2_store.py
@@ -622,22 +618,9 @@
 │   │   ├── README.md
 │   │   ├── src
 │   │   │   └── blueprint_arch
-│   │   │       ├── agent_adapter.py
-│   │   │       ├── agent_context.py
-│   │   │       ├── agent_tool_parser.py
-│   │   │       ├── agent_tools.py
-│   │   │       ├── blueprint_mapper.py
-│   │   │       ├── data_analysis_recipe_navigator.py
-│   │   │       ├── group_plot_manager.py
 │   │   │       ├── __init__.py
-│   │   │       ├── join_designer.py
-│   │   │       └── schema_registry.py
 │   │   └── tests
-│   │       ├── debug_blueprint_mapper.py
-│   │       ├── test_group_plot_manager.py
-│   │       ├── test_join_designer.py
 │   │       ├── test_lineage_nav.py
-│   │       └── test_schema_registry.py
 │   ├── connector
 │   │   ├── pyproject.toml
 │   │   ├── README.md

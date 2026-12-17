@@ -66,10 +66,3 @@ def test_whole_recipe_with_bad_key_gives_the_exact_code():
     assert any(l.startswith("[RC") or l.startswith("[T0") for l in uploaded_recipe_report(raw))
 
 
-def test_warn_on_upload_does_not_raise_when_notification_fails(monkeypatch):
-    from app.handlers import blueprint_handlers as bh
-
-    def boom(*a, **k):
-        raise RuntimeError("no session")
-    monkeypatch.setattr(bh.ui, "notification_show", boom)
-    bh._warn_on_upload({"steps": [{"action": "no_such_action"}]}, "f.yaml")

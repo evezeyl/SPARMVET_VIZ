@@ -3,8 +3,7 @@
 `checker_catalogs` is what the recipe checker (`utils.recipe_check.check_recipe`) needs: the actions with their form schema, the plot
 components, the arguments each accepts, what each is to plotnine (exact, modified, own), the themes, the old action names and the engine
 of every action and component. HOME's gate, BLUEPRINT's validate action, the Gallery check, the forms of `utils.recipe_forms` and the
-scripts read it. `action_schemas` and `component_schemas` are the two registries of forms on their own (the help grid, the old
-BLUEPRINT form catalogue that `app/src/server.py` hands to `blueprint_arch.schema_registry` until slice S21).
+scripts read it. `action_schemas` and `component_schemas` are the two registries of forms on their own (the help grid).
 
 Built here because only the app layer may read two libraries (Clear Lines). Importing the two libraries registers every action and
 plot component, so a catalogue is never read before the registries are full.

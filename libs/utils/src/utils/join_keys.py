@@ -3,9 +3,9 @@
 
 A join keeps the types the tables have (JOIN-KEY-TYPES-1). It cannot be built when the two lists of key columns differ
 in length, when a key column does not exist, or when the two columns of a pair have different types. The build
-(DataAssembler._check_join_key_types), the Blueprint preview (blueprint_arch.join_designer.check_join_keys) and the
+(DataAssembler._check_join_key_types), and the
 checker (utils.recipe_check, J11, J10, J09) all ask this module, so they cannot disagree; each one phrases the problem for
-its own reader and keeps what is its own (the build raises, the preview returns rows, the checker adds its code).
+its own reader and keeps what is its own (the build raises, the checker adds its code).
 
 A self-join (a join whose right table is, or is already held by, the table being joined) is never an error (D-0183): `self_join`
 finds it and `self_join_text` writes what it does, for the checker (J12, before any data is read) and for the build (with the
@@ -13,9 +13,9 @@ row numbers). Pure: column names and types in, a plain dictionary out. A type is
 dtype name); `None` means "not known here" and a pair with an unknown type is never a difference (the checker, which reads
 declarations, does not always know a type). No import from another library of the repository.
 
-Consumed by: libs/transformer/src/transformer/data_assembler.py, libs/blueprint_arch/src/blueprint_arch/join_designer.py,
+Consumed by: libs/transformer/src/transformer/data_assembler.py,
 libs/utils/src/utils/recipe_check.py.
-If deleted: the three callers stop giving one verdict for the same join.
+If deleted: the two callers stop giving one verdict for the same join.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from utils import action_names, recipe_tiers
 
 # @deps
 # provides: function:recipe_join_keys, function:join_key_problem, function:key_length_problem, function:self_join, function:self_join_text, function:key_columns, function:suffix_of, constant:JOIN_KEEPS_COLUMNS, constant:JOIN_ACTIONS, constant:ROW_STEPS
-# consumed_by: libs/transformer/src/transformer/data_assembler.py, libs/blueprint_arch/src/blueprint_arch/join_designer.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (suffix_of, key_columns, ROW_STEPS)
+# consumed_by: libs/transformer/src/transformer/data_assembler.py, libs/utils/src/utils/recipe_check.py, libs/utils/src/utils/step_effects.py (suffix_of, key_columns, ROW_STEPS)
 # doc: .claude/knowledge/architecture_decisions.md#ADR-102
 # @end_deps
 

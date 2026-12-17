@@ -3,7 +3,7 @@ YAML loading that refuses a repeated key in one mapping, at any depth.
 
 # @deps
 # provides: function:load_strict, class:DuplicateKeyError
-# consumed_by: libs/blueprint_arch/src/blueprint_arch/widget_text.py
+# consumed_by: libs/utils/src/utils/recipe_loader.py
 # doc: .claude/design/recipe_format_spec.md (check T10)
 # @end_deps
 

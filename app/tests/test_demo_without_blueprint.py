@@ -77,7 +77,7 @@ def test_the_validator_refuses_the_cascade_when_only_blueprint_is_switched_off(t
 def test_the_two_handler_modules_are_imported_only_inside_their_flag_branch():
     """The registration is lazy and gated by the flags the deployment locks off (server.py)."""
     src = (REPO / "app" / "src" / "server.py").read_text()
-    for module, flag in (("app.handlers.blueprint_handlers", "blueprint_enabled"), ("app.handlers.test_lab_handlers", "test_lab_enabled")):
+    for module, flag in (("app.blueprint.screen", "blueprint_enabled"), ("app.handlers.test_lab_handlers", "test_lab_enabled")):
         lines = src.splitlines()
         hits = [i for i, line in enumerate(lines) if re.match(rf"\s*from {re.escape(module)} import", line)]
         assert hits, module
@@ -157,5 +157,6 @@ def test_home_and_gallery_work_and_blueprint_and_test_lab_are_absent(page: Page,
     assert not any(m in server_log for m in SERVER_ERRORS), server_log[-1500:]
     imported = re.findall(r"\|\s+(app\.handlers\.\w+)\s*$", server_log, flags=re.M)
     assert "app.handlers.home_theater" in imported and "app.handlers.gallery_handlers" in imported, sorted(set(imported))
-    assert "app.handlers.blueprint_handlers" not in imported and "app.handlers.test_lab_handlers" not in imported, sorted(set(imported))
+    assert "app.handlers.test_lab_handlers" not in imported, sorted(set(imported))
+    assert not re.search(r"\|\s+app\.blueprint\.screen\s*$", server_log, flags=re.M), "the BLUEPRINT screen is not imported in the demo"
     assert page.locator("#shiny-disconnected-overlay, .shiny-output-error").count() == 0
