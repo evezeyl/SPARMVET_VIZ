@@ -60,7 +60,7 @@ elements:
       tier1: {kind: element, element: tier, help: "The steps of tier 1: the cleaning shared by everything built from this table"}
       description: {kind: long_text, help: "The grain of the table: what one row is"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
-      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run only when a plot reads this table directly"}
+      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run for this table, also when no plot reads it (D-1365)"}
       completion: {kind: completion, help: "What a line the app adds for an entity this table lacks means for this table"}
   # W5 (D-0967, D-1000): a recipe names no data file; the source says only how the file is read. A `path` is refused (S05).
   source:

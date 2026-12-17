@@ -295,7 +295,7 @@ Tests (S11c): the suggestions of `utils.field_suggest` equal TEST_LAB's before t
 **Adding a step** (right panel): the form says where the step sits and what follows from it, in plain words (DECIDED that the user sees where each step sits, D-0308):
 - the place and the file it is written in ("Tier 1 of table Summary, file `wrangling/Summary_wrangling.yaml`"), and the other places of a shared file (1.4);
 - what is built from here: `built_from_sentence` of the layout ("Built from here: 2 other tables and 3 plots");
-- for tier 2 of a table: it runs only when a plot reads this table directly (spec 7.3, DEC16), with the list of those plots ("none" is said);
+- for tier 2 of a table: it runs for every table, also one no plot reads (D-1365), with the list of those plots ("none" is said);
 - for tier 3: data steps for this one plot; steps shared by several plots belong in tier 1 or 2 (D-0063, D-0306 words);
 - the action choice offers `actions_at(place)`; the column choices offer the columns at that place and step (from the preview when data is there, else the declared plan book);
 - the step is inserted at the position the user chooses (end by default); "Add" makes one edit (one undo).
@@ -578,7 +578,7 @@ The left panel chooses the part worked on (map and tree, each foldable); the rig
 | New recipe | "New recipe. Give it a short id (letters, digits, _ or -). The file will be <id>.yaml in this BLUEPRINT session. Nothing in HOME changes." |
 | Import | "Imported amr_study.yaml into a new session. The original file is not changed. 4 included files and 3 data files were copied. Check: 0 errors, 2 warnings." |
 | Shared file | "This step goes into wrangling/Summary_wrangling.yaml. Table Summary_quality reads the same file, so the step would run there too. [Add to both] [Give Summary its own copy first] [Cancel]" |
-| Tier 2 | "Tier 2 of a table runs only when a plot reads this table directly. Plots that read it now: none." |
+| Tier 2 | "Tier 2 of a table runs for every table, also when no plot reads it. Plots that read it now: none." |
 | Tier 3 | "Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2." |
 | Step counts | "Step 2 (modif_filter): 412 rows before, 380 after (32 removed)." |
 | Step fails | "Table Summary stops at step 3 (modif_filter): the column 'scor' does not exist. Did you mean 'score'? Shown: the table after step 2." |
