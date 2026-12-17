@@ -192,7 +192,7 @@ def test_the_export_provenance_records_the_app_version_and_the_versions_of_the_o
     from app.handlers.export_handlers import build_export_provenance
     _as(monkeypatch)
     prov = build_export_provenance(
-        now=datetime(2026, 12, 3), data_analysis_recipe_id="tiny", safe_name="x", app_features="qa", preset="p", dpi=100, screen_view="T3",
+        now=datetime(2026, 12, 3), data_analysis_recipe_id="tiny", safe_name="x", app_features="qa", preset="p", dpi=100,
         all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="a" * 64, data_sha="b" * 64, bootloader=SimpleNamespace(available_data_analysis_recipes={}))
     assert prov["app_version"] == "0.1.0" and prov["git_commit"] == "abc1234"
     assert prov["software_versions"]["polars"] == "1.2.3" and prov["software_versions"]["plotnine"] == "0.14.0" and prov["software_versions"]["app"] == "0.1.0"

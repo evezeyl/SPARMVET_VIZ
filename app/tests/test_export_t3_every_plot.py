@@ -184,7 +184,7 @@ def test_the_export_has_no_access_to_exploration_filters_so_no_t3_file_can_hold_
     first, _, _ = _bundle(tmp_path / "a", monkeypatch)
     second_world = ThreePlots(tmp_path / "b")
     view = second_world.orch.compute_data_analysis_recipe_keys("tiny")
-    yielded = _run(_download_function(second_world, view, [], monkeypatch, flags=FLAGS, screen_view=lambda: "Audit mode, data view T1"))
+    yielded = _run(_download_function(second_world, view, [], monkeypatch, flags=FLAGS))
     second = {n.split("/", 1)[-1]: zipfile.ZipFile(io.BytesIO(yielded[0])).read(n) for n in zipfile.ZipFile(io.BytesIO(yielded[0])).namelist()}
     for name in ("C/T3_data_p.tsv", "C/T3_data_r.tsv", "E/T3_data_q.tsv"):
         assert first[name] == second[name], name

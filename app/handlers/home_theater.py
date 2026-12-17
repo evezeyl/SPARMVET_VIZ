@@ -534,18 +534,6 @@ def define_server(input, output, session, *,
             return []      # exploration filters do not exist in Audit mode (D-0311, D-0361)
         return rows_built_on(list(applied_filters.get()), _current_view_key())
 
-    def _screen_view_text() -> str:
-        """The mode and the data choice on screen, in words, for the export record (P-B6): "Exploration mode, data view T3"."""
-        with reactive.isolate():
-            mode_word = "Audit" if _in_audit() else "Exploration"
-            view = _effective_view()
-            if view != "SRC":
-                shown = _audit_viewed_safe() if _in_audit() else None
-                named = f" (table '{shown.table}')" if shown is not None and shown.table and view in ("T1", "T2") else ""
-                return f"{mode_word} mode, data view {view}{named}"
-            table = _view_source_table()
-            return f"{mode_word} mode, data view Source" + (f" (table '{table}')" if table else "")
-
     _source_memo: dict = {}
 
     def _read_source_lf(spec: dict | None):
@@ -3332,7 +3320,6 @@ def define_server(input, output, session, *,
         current_app_features=current_app_features,
         active_cfg=active_cfg,
         tier1_anchor=tier1_anchor,
-        screen_view=_screen_view_text,
         home_state=home_state,
         safe_input=safe_input,
         notification_log=notification_log,

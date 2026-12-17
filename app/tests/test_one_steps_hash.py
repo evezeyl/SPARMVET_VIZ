@@ -30,7 +30,7 @@ def sm(tmp_path):
 def _export_hash(steps, overrides) -> str:
     return build_export_provenance(
         now=datetime.datetime(2026, 12, 13, 12, 0, 0), data_analysis_recipe_id="tiny", safe_name="eve", app_features="qa",
-        preset="web", dpi=300, screen_view="x", all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64,
+        preset="web", dpi=300, all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64,
         data_sha="d" * 64, bootloader=SimpleNamespace(available_data_analysis_recipes={}), stage_keys=None,
         audit_pipeline=steps, t3_plot_overrides=overrides,
     )["audit_steps_sha256"]

@@ -58,8 +58,6 @@ def test_the_new_calls_of_the_start_path_are_guarded(tmp_path, monkeypatch, view
     """The Source list, the screen record of the export, the badge and the table do not raise: they say so in plain words or show nothing."""
     home = zero_recipes(tmp_path, monkeypatch, view=view)
     with reactive.isolate():
-        text = home.readers["export"]["screen_view"]()
-        assert text.startswith("Exploration mode, data view")
         home.outputs["source_table_ui"]()
         home.outputs["home_data_preview_badge"]()
         assert home.readers["view_source_table"]() is None

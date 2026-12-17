@@ -104,7 +104,7 @@ def _download_function(world, view_keys, notes, monkeypatch, tier1_anchor=None, 
         bootloader=_Bootloader(world, flags, deployment_contact, recipe_id), orchestrator=world.orch, viz_factory=PlotEngines(),
         current_app_features=SimpleNamespace(get=lambda: "qa"), active_cfg=lambda: cfg,
         tier1_anchor=tier1_anchor or (lambda: pl.DataFrame().lazy()),
-        **{"home_state": None, "screen_view": lambda: "Exploration mode, data view T3", **handler_kwargs},
+        **{"home_state": None, **handler_kwargs},
         safe_input=lambda _input, key, default: default if values.get(key) is None else values[key], view_keys=lambda: view_keys)
     return captured["fn"]
 

@@ -145,7 +145,7 @@ def test_the_export_names_the_copy_by_its_session_and_hash_not_by_a_path_of_this
     assert run is not None
     prov = build_export_provenance(
         now=datetime.datetime(2026, 12, 3, 12, 0, 0), data_analysis_recipe_id=DEMO, safe_name="eve", app_features="qa", preset="web", dpi=300,
-        screen_view="Exploration mode, data view T3", all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha=run.sha256, data_sha="d" * 64,
+        all_plots=[], tiers_exported=["T1"], data_analysis_recipe_sha=run.sha256, data_sha="d" * 64,
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), orchestrator=two_sessions.view)
 
     path_text = prov["data_analysis_recipe_path"]
