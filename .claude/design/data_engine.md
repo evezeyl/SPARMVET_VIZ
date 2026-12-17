@@ -78,13 +78,44 @@ Built differs. `rules_data_analysis_recipe_structure.md` section 13 gives the lo
 
 ## 4. The three tiers
 
-| Tier | Name | What it is | Source |
-|---|---|---|---|
-| Tier 1 | Trunk | The relational anchor: cleaning, renaming, joining, one table per collection, shared by all plots that read it | ADR-024, D-0003 |
-| Tier 2 | Branch | Logic shared by a functional group of plots; the table after the `tier2` steps of the collection | ADR-024, D-0003 |
-| Tier 3 | Leaf, the Result data | The table a plot reads: its Tier 2 plus the plot's own `tier3` steps | D-0024, D-0179, D-0343 |
+### 4.1 What the tiers are for, and how the lineage branches (D-1417 to D-1420)
 
-Why tiers: the relational assembly of several tables is heavy and is done once and stored; a plot reads a stored table, so a plot and a view need no new assembly (ADR-024; the old 22-minute render for more than 200,000 rows). T1 feeds T2 feeds T3 feeds the plot. The Bifurcation Point Rule: logic that all plots of a source share lives in tier 1; logic that serves only a plot group branches into tier 2 (ADR-024). The table a plot reads is T1, T2 or T3 depending on which tiers have steps (D-0179, D-0343).
+**Purpose (D-1417).** T1, T2 and T3 are a convention, not three kinds of data. A recipe is a kind of code; the tiers exist so that the same steps are not written twice and not computed twice. What is common to several results goes in the lowest tier possible; the steps after it are the ones that differ. T3 is usually the format a plot needs (for example the data in long form, or in wide form). The same reason was given before (D-0539: avoid costly recalculation and branch to steps unique to results), and the relational assembly of several tables is the heavy part that is done once and stored (ADR-024).
+
+**The lineage may branch at every tier (D-1418).** T1 may feed several T2; a T2 may feed several T3 (for example a "T3 long" and a "T3 wide"); a T3 may feed several plots.
+
+**A shared T3 is a named branch, and each plot says what it reads (D-1419).** Several plots that need the same table read one T3. That T3 has a name, and each plot names what it reads: a T2 or a T3. A plot that needs the wide form reads the wide T3 and is never forced through the long one. A T3 exists only when steps are written there. D-1419 changes D-0539 (where only T3 could hold nothing used by different results) and D-0063 (where T3 was the data step of one plot).
+
+**Tables and plots are places, chosen independently (D-1420).** A table is a place at T1, at T2 and, when steps are written there, at T3; with no T3 steps its T3 equals its T2 and is no separate place. A plot is its own place: its own steps if it has some, its mapping and its layers.
+
+The model, on one example (a table read by three plots and one table result):
+
+```
+T1 table --+-- T2 table --+-- T3 "long" --+-- plot A
+           |              |               +-- plot B (its own steps: a filter)
+           |              +-- T3 "wide" ----- plot C
+           +-- T2 of a second branch of the table ... (T1 into several T2)
+```
+
+| Part of the model | Built today | Where (verified) |
+|---|---|---|
+| T1 of a table, T2 of a table, one each; T2 runs for every table, read by a plot or not | Built | D-1365; `recipe_graph.py:668-675`, `_collection_nodes` |
+| A plot's own steps (its place) | Built, written as the plot's `tier3` | `recipe_graph.py:680-681` (node `T3:<plot>`, parent `T2:<target>`) |
+| T1 into several T2 | Built only from a SOURCE table, written as a join with one ingredient (the table itself) whose tier 1 continues from the table's T1; BLUEPRINT can write it ("New join" with no other table) | `testing/recipes/1_test_data_ST22_dummy.yaml:327-339` (`QA_ST_with_NA`, `QA_L50_integer`); `recipe_branch.py:218-246`; a join reads the tier 1 of source tables only (J04, D-0344), so a joined table cannot branch this way |
+| T2 into several T3, a T3 shared by several plots, a plot that names what it reads | NOT built. Each plot has one private T3; sharing is possible only by repeating the steps in each plot (`copy_steps`, which says the copy is repeated work) | `recipe_graph.py:680`; `recipe_spec.yaml:159-161` (`tier3` only in a plot entry) |
+| Where the recipe writes a named T3 | OPEN: the recipe form is studied in `.claude/design/studies/t3_without_plot_2026-12/DESIGN.md` | D-1410, D-1419 |
+
+Until the form is decided, the as-built rules below hold: a plot reads the end of its table (its T2, or its T1 when there are no tier 2 steps) plus its own `tier3` steps (D-0024, D-0179, D-0343).
+
+### 4.2 The tiers as built
+
+| Tier | Name | What it is, as built | Source |
+|---|---|---|---|
+| Tier 1 | Trunk | The relational anchor: cleaning, renaming, joining; one table per collection; every join and every T2 of the table reads it | ADR-024, D-0003, D-1365 |
+| Tier 2 | Branch | The table after the `tier2` steps of the collection; runs for every table and join, read by a plot or not | ADR-024, D-0003, D-1365 |
+| Tier 3 | Leaf, the Result data | The table a plot reads: the T2 of its table plus the plot's own `tier3` steps (one private T3 per plot; the shared, named T3 of D-1419 is not built) | D-0024, D-0179, D-0343, D-1419 |
+
+A plot reads a stored table, so a plot and a view need no new assembly (ADR-024; the old 22-minute render for more than 200,000 rows). The table a plot reads is T1, T2 or T3 depending on which tiers have steps (D-0179, D-0343). The Bifurcation Point Rule of ADR-024 is the purpose of D-1417 applied to tier 1 and tier 2.
 
 Identity. A tier with no steps is the identity: T2 equals T1 when there are no tier 2 steps, T3 equals T2 when the plot has no tier 3 steps (D-0024, D-0343, ADR-014). A tier is written as its own key (`tier1`, `tier2`, in a plot entry `tier3`), a mapping with an optional `data_engine` and `steps` (D-0250; the keys: `recipe_format_spec.md`). A flat list or the old container `wrangling` is refused.
 
