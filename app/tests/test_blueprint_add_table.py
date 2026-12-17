@@ -1,0 +1,118 @@
+"""BLUEPRINT: "Add a table from a data file" on an open recipe (D-1381, task BP-ADD-TABLE; design BLUEPRINT.md 8.2 and 14.2).
+
+Headless: the same call the screen makes (`ScreenModel.add_table`). One edit, one undo; a bad file or a clash of ids writes nothing; the new-recipe path is not changed.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_blueprint_add_table.py -q
+
+# @deps
+# consumes: app/blueprint/screen_model.py, app/blueprint/scaffold.py, app/blueprint/new_recipe_flow.py
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 8.2, 14.2)
+# @end_deps
+"""
+from pathlib import Path
+
+import yaml
+
+from app.blueprint.scaffold import TableChoice
+from app.blueprint.screen_model import Done, Refused, ScreenModel
+from app.blueprint.settings import BlueprintSettings
+from app.modules.name_budget import name_problem
+from blueprint_arch.draft_session import DraftStore
+
+DEMO = Path("testing/recipes/1_test_data_ST22_dummy.yaml")
+
+
+def _model(tmp_path):
+    store = DraftStore(tmp_path / "bp")
+    session = store.import_recipe(DEMO, name="Demo", copy_outside=True).session
+    return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+
+
+def _tsv(tmp_path, name="lookup.tsv", text="code\tweight\tzip\nA\t1.5\t00123\nB\t2.5\t00456\n"):
+    path = tmp_path / "up" / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _snapshot(model):
+    folder = model.session.recipe_folder
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def test_a_good_file_adds_a_table_with_schema_data_file_and_listing(tmp_path):
+    m = _model(tmp_path)
+    before_tables = set(m.tables())
+    result = m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup", types={"weight": "Float64"}))
+    assert isinstance(result, Done), getattr(result, "text", result)
+    assert "lookup" in m.tables() and set(m.tables()) == before_tables | {"lookup"}
+    schema = m.raw()["data_schemas"]["lookup"]
+    assert schema["input_fields"]["code"]["is_entity_id"] is True
+    assert schema["input_fields"]["weight"]["type"] == "Float64"
+    assert schema["input_fields"]["zip"]["type"] == "String"            # leading zeros keep text (D-1188)
+    assert schema["tier1"] == {"steps": []}
+    copied = m.session.recipe_folder / "data" / "lookup.tsv"
+    assert copied.read_bytes() == _tsv(tmp_path).read_bytes()
+    listing = yaml.safe_load(m.session.example_data_file.read_text(encoding="utf-8"))
+    assert "data/lookup.tsv" in str(listing)
+    assert m.table_file("lookup") == copied
+    assert m.check_line().startswith("0 errors")                         # the check ran after the edit (it may advise, it never blocks)
+
+
+def test_the_new_table_is_in_the_tree_and_one_undo_takes_the_recipe_part_back(tmp_path):
+    m = _model(tmp_path)
+    before = _snapshot(m)
+    m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup"))
+    assert any(n.kind == "table" and n.label == "lookup" or "lookup" in n.key for n in m.tree())
+    assert isinstance(m.undo(), Done)
+    assert "lookup" not in m.tables()
+    after = _snapshot(m)
+    assert set(after) - set(before) == {"data/lookup.tsv"}               # only the copied data file stays: a data file is not part of undo
+    assert {k: v for k, v in after.items() if k != "data/lookup.tsv"} == before
+    assert isinstance(m.redo(), Done) and "lookup" in m.tables()
+
+
+def test_a_file_that_is_not_utf8_is_refused_and_nothing_is_written(tmp_path):
+    m = _model(tmp_path)
+    before = _snapshot(m)
+    bad = tmp_path / "up" / "bad.tsv"
+    bad.parent.mkdir()
+    bad.write_bytes(b"code\tname\nA\tcaf\xe9\n")
+    result = m.add_table(TableChoice(bad, "code", table_id="bad"))
+    assert isinstance(result, Refused) and result.text.endswith("Nothing was changed.")
+    assert _snapshot(m) == before and not m.can_undo()
+
+
+def test_an_id_that_is_used_or_not_portable_is_refused_and_nothing_is_written(tmp_path):
+    m = _model(tmp_path)
+    used = m.tables()[0]
+    before = _snapshot(m)
+    for bad_id in (used, "metadata_schema", "bad id!", "-lead"):
+        assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code", table_id=bad_id)), Refused), bad_id
+    assert _snapshot(m) == before
+
+
+def test_an_id_column_that_is_not_in_the_file_is_refused(tmp_path):
+    m = _model(tmp_path)
+    before = _snapshot(m)
+    result = m.add_table(TableChoice(_tsv(tmp_path), "nope", table_id="lookup"))
+    assert isinstance(result, Refused) and "nope" in result.text
+    assert _snapshot(m) == before
+
+
+def test_a_table_with_no_id_column_is_a_stated_choice(tmp_path):
+    m = _model(tmp_path)
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), None, table_id="lookup")), Done)
+    assert not any(f.get("is_entity_id") for f in m.raw()["data_schemas"]["lookup"]["input_fields"].values())
+
+
+def test_the_same_file_name_with_other_bytes_gets_another_name_and_a_refusal_removes_its_copy(tmp_path):
+    m = _model(tmp_path)
+    m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="one"))
+    other = _tsv(tmp_path, text="code\tx\nZ\t1\n")
+    assert isinstance(m.add_table(TableChoice(other, "code", table_id="two")), Done)
+    assert (m.session.recipe_folder / "data" / "lookup_2.tsv").is_file()
+    # a refusal after the copy removes the copy this call made
+    third = _tsv(tmp_path, text="code\ty\nQ\t1\n")
+    assert isinstance(m.add_table(TableChoice(third, "code", table_id="one")), Refused)
+    assert not (m.session.recipe_folder / "data" / "lookup_3.tsv").exists()
