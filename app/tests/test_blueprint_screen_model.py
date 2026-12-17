@@ -179,10 +179,10 @@ def test_export_for_home_writes_a_dated_folder_only_when_home_would_open_the_rec
     target = tmp_path / "out"
     done, words = model.export_for_home(target, date(2026, 12, 16))
     assert done and "HOME would open this recipe" in words and "Move them into HOME's recipe folder yourself" in words
-    assert (target / "3_test_no_joins_2026-12-16" / "3_test_no_joins_2026-12-16.yaml").is_file()
+    assert (target / "3_test_no_joins_2026-12-16" / "3_test_no_joins.yaml").is_file()
     again, words2 = model.export_for_home(target, date(2026, 12, 16))
     assert not again and "already there" in words2          # a folder that is there is never touched
-    assert model.export_id_words(date(2026, 12, 16)) == "The recipe id becomes 3_test_no_joins_2026-12-16."
+    assert model.export_id_words(date(2026, 12, 16)) == "The recipe id stays 3_test_no_joins; the date 2026-12-16 is in the folder name."
 
 
 def test_export_for_home_is_refused_for_a_recipe_home_would_refuse_and_nothing_is_written(tmp_path):
