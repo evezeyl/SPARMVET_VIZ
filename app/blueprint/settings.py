@@ -26,12 +26,14 @@ class BlueprintSettings:
     `name_check`: HOME's rule of the length of the stored names (`app.modules.name_budget.name_problem`), or None for no judgement of the names.
     `plot_engines`: the plot engines of the deployment (its palettes); None means no deployment palette.
     `helper`: the Claude helper's tab of the centre panel (`app/blueprint/helper_tab.py` `HelperPanel`), made by the composition root; None means no tab (the deployment does
-    not offer the helper, ADR-071). The screen imports nothing of the helper (rule 6 of the import boundary): it only mounts what it is given (BP-S20)."""
+    not offer the helper, ADR-071). The screen imports nothing of the helper (rule 6 of the import boundary): it only mounts what it is given (BP-S20).
+    `alerts`: `alerts(text, type)` writes one line to HOME's Alerts panel (D-1383: the problems of BLUEPRINT go there, no panel of its own); None means no line is written."""
     folder: Path
     edit_text_enabled: bool = False
     name_check: Optional[NameCheck] = None
     plot_engines: Optional[PlotEngines] = None
     helper: Optional[Any] = None
+    alerts: Optional[Callable[[str, str], None]] = None
 
 
 @dataclass(frozen=True)

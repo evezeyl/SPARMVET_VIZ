@@ -554,7 +554,7 @@ No code compares app feature names; only flags gate (ADR-053). The panels of HOM
 | The screen | `app/handlers/home_theater.py` and its handlers: `filter_and_audit_handlers.py`, `step_bar_handlers.py`, `trial_handlers.py`, `lineage_handlers.py`, `audit_stack.py`, `export_handlers.py`, `session_handlers.py`, `session_list_handlers.py`, `data_import_handlers.py`, `opening_handlers.py`, `id_warning_handlers.py`, `metadata_update_handlers.py`, `pipeline_data_handlers.py`, `result_lines_handlers.py` |
 | Pure rules (no Shiny) | `app/modules/audit_place_view.py`, `audit_shown.py`, `audit_try.py`, `audit_trial.py`, `audit_add.py`, `audit_places.py`, `audit_view.py`, `audit_run.py`, `audit_tiers.py`, `audit_log.py`, `audit_log_use.py`, `step_bar.py`, `t3_audit_engine.py`, `view_badge.py`, `opening_build.py`, `home_return.py`, `frame_widths.py` |
 | Shared with BLUEPRINT | `app/shared/` (the build, the gate, the file check, notices) |
-| The lineage | `libs/utils/src/utils/lineage_data.py`, `lineage_layout.py`; `app/src/www/lineage_view.js` |
+| The lineage | `libs/utils/src/utils/lineage_data.py`, `lineage_layout.py`; `app/src/www/shared/lineage_view.js` |
 
 The handler map and the ownership table are in `rules_ui_dashboard.md` section 6 and `rules_app_structure.md` sections 2 and 6. The UML model of HOME is in `docs/UML/app.mdj` (the diagrams `UI-HOME-*`, `HOME-*` and `DM-KEYS-HOME-AUDIT`; catalogue: `uml_model_plan.md`); a change to the screen is checked against it (`workspace_standard.md`, UML and ADR sync).
 

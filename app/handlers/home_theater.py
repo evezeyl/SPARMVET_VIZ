@@ -3007,7 +3007,7 @@ def define_server(input, output, session, *,
             return _build_left_sidebar("gallery", open_panels=[])
 
         if active_sidebar == frame_widths.BLUEPRINT:
-            return ui.div()          # the new BLUEPRINT screen has its own left panel (the tree); the old sidebar of the Wrangle Studio is not mounted (removal: slice S21)
+            return _build_left_sidebar("blueprint", open_panels=[])   # D-1383: the Alerts panel of HOME (the new screen has its own tree panel; the old Wrangle Studio sidebar is not mounted, removal: slice S21)
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
         open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []

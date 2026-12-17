@@ -5,7 +5,7 @@ Two-Category Law (ADR-045): this module contains @render.* / @reactive.* only; t
 
 WHAT THE USER SEES. In Audit mode, below the header strip of HOME, a collapsible panel "Path of the data" (open when Audit mode is entered). Inside: a list of the tables and plots of the recipe by
 independent graph (the reader and the text twin of every dot) and a map of dots with arrows. The user chooses the places of an audit step in either, and shows one of them. The panel is drawn once for
-a recipe; hover, focus, choice, the switch "Whole recipe / Around my selection" and the keyboard are the browser's (app/src/www/lineage_view.js), so a click never draws the panel again
+a recipe; hover, focus, choice, the switch "Whole recipe / Around my selection" and the keyboard are the browser's (app/src/www/shared/lineage_view.js), so a click never draws the panel again
 (ui_implementation_contract.md section 14, R4). The browser tells the server the choice (`input.lineage_chosen`); the server's reading of it is the Try of a step (`trial_handlers.py`), which writes
 the step at the places chosen. FLOW-3: the panel has no button that creates a step and no form (the step is created in ONE way: show an item, stage the step, Try, reason, Add to audit pipeline,
 D-0662, D-0663, D-0672); a table no plot reads is shown with "Show" like any place and its condition is built in the Filters panel.
@@ -17,7 +17,7 @@ PROVISIONAL (the builder's choices, not decided by the owner): the title and the
 
 # @deps
 # provides: function:define_server (lineage_handlers), output:lineage_panel_ui, effect:_send_marks, effect:_send_shown, effect:_show_place
-# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/lineage_view.js
+# consumes: app/modules/audit_shown.py (request_to_show), libs/utils/src/utils/lineage_layout.py (view_data), libs/utils/src/utils/lineage_data.py (lineage_of), app/modules/audit_places.py (place_words), app/src/www/shared/lineage_view.js
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/rules/ui_implementation_contract.md#14, .claude/knowledge/decision_ledger.md (D-0627, D-0629, D-0634)
 # @end_deps
