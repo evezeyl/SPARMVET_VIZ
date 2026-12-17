@@ -139,18 +139,23 @@ def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places
     expect(page.locator("#bp-message_text")).to_contain_text("Nothing was changed")
 
 
-def test_export_for_home_is_refused_with_the_words_and_export_session_writes_a_zip(bp_page: Page, tmp_path):
-    """The demo recipe, dated, is too long for HOME's rule of the stored names: HOME would refuse it, so the export says so and writes nothing. The session export keeps the work."""
+def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_session_writes_a_zip(bp_page: Page, tmp_path):
+    """D-1382: the date is in the folder name only, so the demo recipe, whose dated id broke HOME's length rule, is exported. The session export keeps the work."""
     page = bp_page
     page.click("#bp-export_home_open")
     _wait(page)
-    expect(page.locator("#bp-export_box")).to_contain_text("The recipe id becomes 1_test_data_ST22_dummy_")
+    expect(page.locator("#bp-export_box")).to_contain_text("The recipe id stays 1_test_data_ST22_dummy")
     out = tmp_path / "for_home"
     page.fill("#bp-export_target", str(out))
     page.click("#bp-export_home_do")
     _wait(page)
-    expect(page.locator("#bp-message_text")).to_contain_text("Not exported: HOME would refuse this recipe", timeout=60000)
-    assert not out.exists() or not any(out.iterdir())
+    expect(page.locator("#bp-message_text")).to_contain_text("HOME would open this recipe", timeout=60000)
+    folders = [p for p in out.iterdir() if p.is_dir()]
+    assert len(folders) == 1 and folders[0].name.startswith("1_test_data_ST22_dummy_20")
+    assert (folders[0] / "1_test_data_ST22_dummy.yaml").is_file()
+    page.click("#bp-export_home_do")
+    _wait(page)
+    expect(page.locator("#bp-message_text")).to_contain_text("already there", timeout=60000)
     page.click("#bp-export_session_open")
     _wait(page)
     zips = tmp_path / "zips"
