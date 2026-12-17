@@ -81,9 +81,21 @@ Today "Table to view" (Source, T1, T2, T3) shows only the tables of the open plo
 
 Your answer: ______
 
+### 241. BLUEPRINT: what kind of table can "Add a table from a data file" add? (D-1381)
+
+Asked 2026-12-17. The new button on an open recipe (built, in review) adds a data table only. A recipe can also have an additional (look-up) table and one metadata table. The design does not say which kinds the button offers.
+
+- (a) Data table only (as built). Look-up and metadata tables are still made with a new recipe or the Recipe text.
+- (b) Data table or look-up table, chosen in the box.
+- (c) All three. The metadata is refused when the recipe already has one, and the rules S10 and S11 apply (the metadata needs at least one other table and must be joined).
+
+Recommendation: (b) now, and (c) later. A look-up table is common (for example a table of gene names). The metadata has more rules, so it is safer to add it later, after you try it.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 2 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 3 (239, the BLUEPRINT map in the centre; 240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
