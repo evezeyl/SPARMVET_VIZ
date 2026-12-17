@@ -249,14 +249,8 @@ def server(input, output, session):
             audit_initials=audit_initials,
         )
 
-    def _blueprint_alert(lines: list) -> None:
-        """BLUEPRINT's present problems in HOME's Alerts panel (D-1383, D-1395): its lines follow the check, a fixed problem's line is removed; no pop-up, the panel keeps the last 20 lines."""
-        from app.shared.notices import sync_source_lines
-        with reactive.isolate():
-            current = notification_log.get()
-            new = sync_source_lines(current, "blueprint", lines)
-            if new != current:
-                notification_log.set(new)
+    from app.shared.notices import make_source_alert
+    _blueprint_alert = make_source_alert(notification_log, "blueprint")      # BLUEPRINT's present problems in the Alerts panel (D-1383, D-1395)
 
     # The new BLUEPRINT screen (slice BP-S18): replaces the old one at once (Eve, question 233). Its sessions live in BLUEPRINT's own folder of the app folder (D-1144).
     if bootloader.is_enabled("blueprint_enabled"):
