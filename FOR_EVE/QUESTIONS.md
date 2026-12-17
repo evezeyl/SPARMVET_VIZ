@@ -22,9 +22,31 @@ Owner: the coordinator.
 
 *Note (not a question, from the coordinator; kept until the ledger carries it):* Restore does not judge the recipe of a session's copy (it checks the copy's bytes and the save's hash). A copy that holds the removed `audit_steps` key is refused by the gate when HOME opens it and by the engine at a build, with a plain line that names the new form; so it is not silent and it changes no result. The user may first see "restored" and then the refusal. (Follow D-1296: a session file whose audit steps do not match their hash, or that has no hash, is refused at restore.)
 
+### 245. A recipe with tables and no plot (D-1401): three details before the build
+
+You decided that a recipe with tables and no plot is allowed. A survey of the code found what refuses such a recipe today: the recipe check (T09), HOME's check, Restore and Import of a session, and BLUEPRINT's export for HOME. All of these change to accept it. Three details are not covered by your answer:
+
+1. Gallery examples. A Gallery example is a picture of a plot, and the Gallery has its own rule that every example has exactly one group with one plot.
+   - a: keep that rule: Gallery examples always have a plot. The new freedom is for recipes only.
+   - b: allow Gallery examples without a plot too.
+   - Recommendation: a. A Gallery example without a picture has nothing to show.
+2. How a recipe says "no plots".
+   - a: the `analysis_groups` key may be left out.
+   - b: write `analysis_groups: {}` (empty).
+   - c: both are accepted.
+   - Recommendation: c. Leaving it out is the simplest for a tables-only recipe, and an empty mapping is what a recipe looks like after its last plot is deleted in BLUEPRINT.
+3. An empty group (a group with no plot) in a recipe that has other groups with plots.
+   - a: refuse it, with a plain line. A group exists to hold plots, and an empty tab in HOME would confuse.
+   - b: allow it, and show an empty tab.
+   - Recommendation: a.
+
+The words HOME and the export show for a recipe without plots are PROVISIONAL; you correct them on the screen.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
