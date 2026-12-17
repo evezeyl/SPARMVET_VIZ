@@ -171,7 +171,7 @@
     (data.legend || []).forEach(function (it) {
       var item = el("span", "spv-lin-legend-item");
       if (it.kind !== "mark") item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));      // a mark is the character in its words
-      item.appendChild(el("span", "", (single && it.kind === "mark") ? "!: the check found an error at this place; i: it found information only (see the Problems tab)" : it.text));
+      item.appendChild(el("span", "", (single && it.kind === "mark") ? "!: the check found an error at this place; i: it found information only (listed in the Alerts panel)" : it.text));
       legend.appendChild(item);
     });
     root.appendChild(legend);
@@ -331,6 +331,7 @@
       var m = svg("text", { "class": "spv-lin-dotmark", "aria-hidden": "true" });
       m.textContent = "";
       dotLayer.appendChild(m);
+      if (single) m.addEventListener("click", function () { activate(n.id); });      // a click on the "!" or "i" picks the place like a click on the dot (D-1407); the mark is clickable by theme.css section 43
       var sm = svg("text", { "class": "spv-lin-shownmark", "aria-hidden": "true" });
       sm.textContent = "";
       dotLayer.appendChild(sm);
@@ -431,7 +432,7 @@
     zoomReset.addEventListener("click", resetView);
     var pan = null;
     mapWrap.addEventListener("pointerdown", function (ev) {
-      if (ev.button !== 0 || (ev.target.closest && ev.target.closest(".spv-lin-dot"))) return;
+      if (ev.button !== 0 || (ev.target.closest && ev.target.closest(".spv-lin-dot, .spv-lin-dotmark"))) return;      // a dot or its mark is clicked, not dragged
       mapWrap.setPointerCapture(ev.pointerId);
       pan = { x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty };
       mapWrap.classList.add("panning");
@@ -599,7 +600,7 @@
       text.textContent = "";
       if (shownId) {
         byId[shownId].detail.forEach(function (ln, i) { text.appendChild(el("div", i === 0 ? "spv-lin-text-head" : "spv-lin-text-line", ln)); });
-        if (marksNow()[shownId]) text.appendChild(el("div", "spv-lin-text-line", single ? ("The check found " + marksNow()[shownId] + " thing(s) at this place" + (markOf(shownId) === "!" ? ", with an error" : " (information only)") + ": see the Problems tab.")
+        if (marksNow()[shownId]) text.appendChild(el("div", "spv-lin-text-line", single ? ("The check found " + marksNow()[shownId] + " thing(s) at this place" + (markOf(shownId) === "!" ? ", with an error" : " (information only)") + ": listed in the Alerts panel.")
           : ("This place holds " + marksNow()[shownId] + " audit step(s): see the Pipeline Audit panel on the right (reason, remove).")));
       } else {
         text.appendChild(el("div", "spv-lin-text-line", HINT));

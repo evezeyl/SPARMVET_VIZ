@@ -7,7 +7,7 @@ no plot and no join still draws a map; with the flag `data_analysis_recipe_edit_
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_map_browser.py -q
 
 # @deps
-# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/lineage_view.js
+# consumes: app/tests/blueprint_map_app.py (the Alerts lines through alert_row), app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/lineage_view.js
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1)
 # @end_deps
 """
@@ -242,3 +242,47 @@ def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     page.click("#poll_alerts")
     _wait(page)
     assert page.locator(".test-alert").count() == before
+
+
+def _make_a_problem(page: Page) -> str:
+    """Put one error into the tier 1 of Summary through the recipe text; returns the original text so that the caller can undo."""
+    _dot(page, "T1:Summary").dispatch_event("click")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait(page)
+    box = page.locator("#bp-text_edit")
+    expect(box).to_be_visible(timeout=15000)
+    box.fill(re.sub(r"action: \S+", "action: polars_no_such_action", box.input_value(), count=1))
+    page.click("#bp-text_apply")
+    _wait(page)
+    page.click("#poll_alerts")
+    _wait(page)
+    return box.input_value()
+
+
+def test_a_click_on_an_alerts_line_and_on_the_mark_opens_the_place_that_fixes_it(demo_page: Page):
+    """D-1407: the BLUEPRINT line of the Alerts panel is a button (keyboard reachable) that picks the place like a tree click; the "!" of the map does the same."""
+    page = demo_page
+    _make_a_problem(page)
+    line = page.locator(".test-alert button.spv-alert-link", has_text="BLUEPRINT, error:").first
+    expect(line).to_be_visible()
+    key = line.get_attribute("onclick").split('", "')[-1].split('"')[0]
+    assert key, "the line carries the key of its place"
+    tree_line = f".spv-bp-tree button[onclick*='\"{key}\"']"
+    _dot(page, "T1:ResFinder").dispatch_event("click")                      # the selection is elsewhere
+    _wait(page)
+    assert key not in (page.locator(".spv-bp-chosen").get_attribute("onclick") or "")
+    line.focus()
+    page.keyboard.press("Enter")                                            # the keyboard works as a click
+    _wait(page)
+    assert key in page.locator(".spv-bp-chosen").get_attribute("onclick"), "the place of the problem is the selected node"
+    expect(page.locator(tree_line)).to_have_attribute("aria-current", "true")
+    # the mark on the map: select another place, then click the "!"
+    _dot(page, "T1:ResFinder").dispatch_event("click")
+    _wait(page)
+    assert key not in page.locator(".spv-bp-chosen").get_attribute("onclick")
+    page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!").first.click()
+    _wait(page)
+    assert key in page.locator(".spv-bp-chosen").get_attribute("onclick"), "a click on the ! picks the place as the dot does"
+    page.click("#bp-undo")
+    _wait(page)

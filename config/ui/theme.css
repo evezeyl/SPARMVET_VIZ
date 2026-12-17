@@ -1503,3 +1503,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 /* ── 41. BLUEPRINT: the marks "!" (error) and "i" (information) on the map and the tree (BP-INFO-MARK, D-1405; PROVISIONAL; existing tokens only: rules_css_style_spec.md section 21) ──── */
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark.spv-lin-info { fill: #6c757d; }
 .spv-bp-info { font-size: 0.75rem; font-weight: 700; color: #6c757d; }
+
+/* ── 43. BLUEPRINT problem to its place (BP-PROBLEM-CLICK, D-1407; PROVISIONAL; existing tokens only: rules_css_style_spec.md section 22) ──── */
+.spv-alert-link { background: transparent; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; cursor: pointer; font-weight: 400; }
+.spv-alert-link:hover, .spv-alert-link:focus-visible { outline: 2px solid #345beb; outline-offset: 1px; }
+.spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark { pointer-events: all; cursor: pointer; }

@@ -42,6 +42,7 @@ from __future__ import annotations
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
+# consumes: app/shared/notices.py (alert_row: a BLUEPRINT line of the Alerts panel is a button that opens the place that fixes it while BLUEPRINT is open, D-1407)
 # consumed_by: app/src/server.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-043, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-047, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-073, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/architecture_decisions.md#ADR-097, .claude/knowledge/architecture_decisions.md#ADR-099, .claude/design/spaces/HOME.md sections 2 to 14, .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
@@ -58,6 +59,7 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
+from app.shared.notices import alert_row
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
@@ -3253,24 +3255,13 @@ def define_server(input, output, session, *,
         }
         entries = notification_log.get() if notification_log is not None else []
         count = len(entries)
+        # A BLUEPRINT line that carries the place that fixes it is a button while BLUEPRINT is the open user space and enabled (D-1407); from another space it stays plain text:
+        # the app has no handoff between user spaces, so a click here never switches the space.
+        links_on = bootloader.is_enabled("blueprint_enabled") and safe_input(input, "sidebar_nav", frame_widths.HOME) == frame_widths.BLUEPRINT
         rows = []
         for e in reversed(entries):
             color = _type_color.get(e.get("type", "message"), "#345beb")
-            rows.append(
-                ui.div(
-                    ui.tags.span(
-                        e.get("ts", ""),
-                        class_="text-muted spv-text-meta",
-                        style="white-space:nowrap; margin-right:6px;",
-                    ),
-                    ui.tags.span(
-                        e.get("msg", ""),
-                        class_="spv-text-xs",
-                        style=f"color:{color};",
-                    ),
-                    class_="spv-tag-row",
-                )
-            )
+            rows.append(alert_row(e, color, links_on))
         body = (
             ui.div(*rows, class_="spv-scroll-md")
             if rows

@@ -14,7 +14,7 @@ Rules kept here, none of them new:
 - a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
 
 # @deps
-# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step
+# provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
@@ -252,6 +252,15 @@ class ScreenModel:
         refused = self.home_says().refused
         tail = "HOME would refuse this recipe." if refused else "HOME would open this recipe."
         return f"{report.line}. You can keep building. {tail}" if report.findings else f"{report.line}. {tail}"
+
+    def alert_lines(self) -> List[Tuple[str, str, str]]:
+        """The lines of HOME's Alerts panel for the findings of the check: (text, type, key). `key` is the tree key of the place that fixes the problem (D-1407), "" when the check gave
+        no place (the line then stays plain text). Errors and advices both count (D-1405)."""
+        lines = []
+        for f in self.report().findings:
+            kind = "error" if f.severity == "error" else "warning"
+            lines.append((f"BLUEPRINT, {kind}: {f.text()}", kind, self.key_of_node(f.node) if f.node is not None else ""))
+        return lines
 
     def key_of_node(self, node: Any) -> str:
         """The tree key of the form node a finding opens (`problem_form.FormNode`): the nearest element of the tree at or above its path."""

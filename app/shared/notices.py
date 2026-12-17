@@ -15,15 +15,16 @@ from one session to another; the notices of the panels are not removed by it, be
 result line replaces the earlier one (a session that is made by the upload itself, from no session, must not take away the line of that upload).
 
 # @deps
-# provides: function:sync_source_lines, function:make_source_alert, function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
+# provides: constant:BLUEPRINT_PICK_INPUT, function:alert_row, function:sync_source_lines, function:make_source_alert, function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
 # consumes: shiny.ui, datetime
-# consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py, app/tests/test_alert_lines_sync.py, app/blueprint/screen.py (through app/src/server.py)
+# consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py, app/tests/test_alert_lines_sync.py, app/tests/blueprint_map_app.py, app/blueprint/screen.py (through app/src/server.py), app/handlers/home_theater.py (alert_row)
 # doc: .claude/rules/ui_implementation_contract.md#result-lines-of-the-panels
 # @end_deps
 """
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -41,24 +42,46 @@ PANELS: dict[str, tuple[str, ...]] = {
 
 
 
-def sync_source_lines(log: list[dict], source: str, lines: list[tuple[str, str]], keep: int = 20) -> list[dict]:
-    """The log with the lines of `source` made equal to `lines` (list of (text, type)): a line whose problem is gone is removed, a new one is added, a line still there is kept as it is; the lines of other sources and HOME's own lines are untouched and never pushed out by `source`: it gets only the room left under `keep`, and a line that does not fit is not written (so a repeated sync with the same set writes nothing) (D-1395)."""
+def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: int = 20) -> list[dict]:
+    """The log with the lines of `source` made equal to `lines` (list of (text, type) or (text, type, key)): a line whose problem is gone is removed, a new one is added, a line still there is kept as it is; the lines of other sources and HOME's own lines are untouched and never pushed out by `source`: it gets only the room left under `keep`, and a line that does not fit is not written (so a repeated sync with the same set writes nothing) (D-1395). `key` is the place that fixes the problem (a node of BLUEPRINT's tree, D-1407); "" or absent means the line has no place and stays plain text. A line is the same line when text and key are both the same."""
+    def parts(line: tuple) -> tuple[str, str, str]:
+        return line[0], line[1], (line[2] if len(line) > 2 and line[2] else "")
+
     others = [e for e in log if e.get("src") != source]
     room = max(0, keep - len(others))
-    wanted = {text for text, _ in lines}
-    mine = [e for e in log if e.get("src") == source and e.get("msg") in wanted][:room]
-    have = {e.get("msg") for e in mine}
+    wanted = {(text, key) for text, _, key in map(parts, lines)}
+    mine = [e for e in log if e.get("src") == source and (e.get("msg"), e.get("key", "")) in wanted][:room]
+    have = {(e.get("msg"), e.get("key", "")) for e in mine}
     stamp = datetime.now().strftime("%H:%M:%S")
-    for text, kind in lines:
+    for text, kind, key in map(parts, lines):
         if len(mine) >= room:
             break
-        if text not in have:
-            mine.append({"ts": stamp, "msg": text, "type": kind, "src": source})
-            have.add(text)
+        if (text, key) not in have:
+            entry = {"ts": stamp, "msg": text, "type": kind, "src": source}
+            if key:
+                entry["key"] = key
+            mine.append(entry)
+            have.add((text, key))
     allowed = {id(e) for e in mine}
     kept = [e for e in log if e.get("src") != source or id(e) in allowed]
     kept += [e for e in mine if all(e is not k for k in kept)]
     return kept
+
+
+# The Alerts line of BLUEPRINT is a button that sets this input of the BLUEPRINT screen (the module id "bp" of app/src/ui.py and server.py) to the key of the place (D-1407).
+BLUEPRINT_PICK_INPUT = "bp-alert_pick"
+
+
+def alert_row(entry: dict, color: str, links_on: bool):
+    """One line of HOME's Alerts panel. A BLUEPRINT line that carries the place that fixes it is a button (reachable by keyboard) while `links_on` (BLUEPRINT is enabled and the open user
+    space); a click sets `BLUEPRINT_PICK_INPUT` to the place and the screen picks it like a tree click (D-1407). Any other line, and a BLUEPRINT line without a place, is plain text."""
+    style = f"color:{color};"
+    if links_on and entry.get("src") == "blueprint" and entry.get("key"):
+        text = ui.tags.button(entry.get("msg", ""), type="button", class_="spv-text-xs spv-alert-link", style=style, title="Open the place that fixes this",
+                              onclick=f"Shiny.setInputValue({json.dumps(BLUEPRINT_PICK_INPUT)}, {json.dumps(entry['key'])}, {{priority: 'event'}});")
+    else:
+        text = ui.tags.span(entry.get("msg", ""), class_="spv-text-xs", style=style)
+    return ui.div(ui.tags.span(entry.get("ts", ""), class_="text-muted spv-text-meta", style="white-space:nowrap; margin-right:6px;"), text, class_="spv-tag-row")
 
 
 def make_source_alert(notification_log, source: str):

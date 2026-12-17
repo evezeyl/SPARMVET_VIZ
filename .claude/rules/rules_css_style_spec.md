@@ -485,3 +485,7 @@ Existing tokens only. The tab is the last tab of the centre panel. A line that s
 ## 21. The BLUEPRINT marks "!" and "i" (BP-INFO-MARK, D-1405, 2026-12-17; PROVISIONAL, `theme.css` section 41)
 
 Existing tokens only. On the map and in the tree of BLUEPRINT, an error (severity E) is marked "!" in error red `#d62828` (section 1c) and information (severity A, the advices) is marked "i" in the muted grey `#6c757d` (section 1d, 0.75rem / 700 in the tree). The letter carries the meaning, not the colour alone. Where a place has both, "!" is shown (PROVISIONAL). No new colour, no new size.
+
+## 22. BLUEPRINT problem to its place (BP-PROBLEM-CLICK, D-1407, 2026-12-17; PROVISIONAL, `theme.css` section 43)
+
+Existing tokens only. A BLUEPRINT line of the Alerts panel that opens its place is a button drawn as text: it keeps the colour of its line (section 1c, 1e), is underlined, and shows a 2px `#345beb` outline on hover and keyboard focus (as the lineage dots, section 9g; an outline, never a fill change). The "!" or "i" of a BLUEPRINT map dot is clickable (pointer cursor). No new colour, no new size.
