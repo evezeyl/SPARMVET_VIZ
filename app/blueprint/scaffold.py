@@ -16,9 +16,9 @@ Not here: the old TEST_LAB scaffold (`test_lab.scaffolder`) stays until TL10; BL
 not read it). Nothing here imports `app.modules`, `app.handlers` or `app.src` (BP-S1 boundary test).
 
 # @deps
-# provides: function:read_tables, function:scaffold, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
+# provides: function:read_tables, function:scaffold, function:table_schema, function:often_an_id, class:TableChoice, class:JoinChoice, class:TableInfo, class:ColumnInfo, class:ScaffoldResult, class:ScaffoldRefused
 # consumes: app/shared/file_check.py (reason), libs/ingestion/src/ingestion/ingestor.py (check_text_encoding), libs/utils/src/utils/errors.py (NotUtf8Error), libs/utils/src/utils/field_suggest.py (read_text_table, suggest_columns, sanitize_name), libs/utils/src/utils/recipe_factory.py (minimal_recipe, minimal_schema, minimal_join, write_recipe), libs/utils/src/utils/example_data.py (example_data_file_of), libs/utils/src/utils/recipe_tiers.py (METADATA_SCHEMA), libs/utils/src/utils/step_effects.py (FOLLOWED_JOINS, NOT_YET_FOLLOWED_JOINS), libs/utils/src/utils/action_names.py (JOIN), libs/utils/src/utils/polars_types.py (text_dtype_names), libs/utils/src/utils/recipe_check.py (RECIPE_ID_FORM)
-# consumed_by: app/tests/test_blueprint_scaffold.py
+# consumed_by: app/tests/test_blueprint_scaffold.py, app/blueprint/screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 14.2), .claude/design/spaces/TEST_LAB.md (section 13), .claude/knowledge/decision_ledger.md (D-1163, D-1181, D-1188, D-0225, D-1135)
 # @end_deps
 """
@@ -257,36 +257,12 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
         steps.append(step)
 
     # the schemas
-    allowed_types = set(text_dtype_names())
     schemas: Dict[str, dict] = {}
     notes: List[str] = []
     for table in order:
         choice, file, columns = infos[table]
-        by_header = {c.header: c for c in columns}
-        if choice.id_column is not None and choice.id_column not in by_header:
-            raise ScaffoldRefused(f"the id column '{choice.id_column}' is not a column of the table '{table}' (its columns: {', '.join(by_header)})")
-        for header, type_name in choice.types.items():
-            if header not in by_header:
-                raise ScaffoldRefused(f"a type was given for '{header}', which is not a column of the table '{table}'")
-            if type_name not in allowed_types:
-                raise ScaffoldRefused(f"'{type_name}' is not a type a text file can hold (the types: {', '.join(sorted(allowed_types))})")
-        fields: Dict[str, dict] = {}
-        for c in columns:
-            as_text = c.header == choice.id_column or c.header in keys[table]
-            type_name = choice.types.get(c.header, TEXT_TYPE if as_text else c.type)
-            fields[c.key] = {**c.field(), "type": type_name}      # the label and the exact header are the suggestion's (one place, `utils.field_suggest`)
-            if c.header in choice.types:
-                notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
-            elif as_text and c.type != TEXT_TYPE:
-                role = "the id" if c.header == choice.id_column else "a join key"
-                notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text, D-0225).")
-            elif c.reason:
-                notes.append(f"Table '{table}', column '{c.header}' is text: {c.reason}.")
-        id_key = by_header[choice.id_column].key if choice.id_column is not None else None
-        schemas[table] = minimal_schema(fields, label=table.replace("_", " ").capitalize() if table != metadata else "Metadata", entity_key=id_key,
-                                        null_values=choice.null_values, strip=choice.strip, table_id=recipe_id_of[table])
-        if choice.id_column is None:
-            notes.append(f"Table '{table}' has no id column (you said so): it takes no part in the completion of the ids.")
+        schemas[table] = _build_schema(table, choice, columns, keys[table], label="Metadata" if table == metadata else table.replace("_", " ").capitalize(),
+                                       recipe_table_id=recipe_id_of[table], notes=notes)
     if metadata is not None:
         notes.append(f"The table '{metadata}' is the metadata: the recipe calls it '{METADATA_SCHEMA}', and it is joined with a left join (the format asks for that).")
 
@@ -301,6 +277,49 @@ def scaffold(recipe_id: str, tables: Sequence[TableChoice], joins: Sequence[Join
     listed = {recipe_id_of[t]: _listed_path(infos[t][1], out) for t in order}
     write_recipe(recipe_file, recipe, data=listed)
     return ScaffoldResult(recipe_file, listing, recipe_id_of, tuple(notes))
+
+
+def _build_schema(table: str, choice: TableChoice, columns: Sequence[ColumnSuggestion], key_headers: set, *, label: str, recipe_table_id: str, notes: List[str]) -> dict:
+    """The schema of one table from the user's choices (the one place that makes it: a new recipe and a table added to an open recipe both come here). The id column and the join key
+    columns start as text; a type the user changed is kept as written; `notes` get what a rule of the format decided."""
+    allowed_types = set(text_dtype_names())
+    by_header = {c.header: c for c in columns}
+    if choice.id_column is not None and choice.id_column not in by_header:
+        raise ScaffoldRefused(f"the id column '{choice.id_column}' is not a column of the table '{table}' (its columns: {', '.join(by_header)})")
+    for header, type_name in choice.types.items():
+        if header not in by_header:
+            raise ScaffoldRefused(f"a type was given for '{header}', which is not a column of the table '{table}'")
+        if type_name not in allowed_types:
+            raise ScaffoldRefused(f"'{type_name}' is not a type a text file can hold (the types: {', '.join(sorted(allowed_types))})")
+    fields: Dict[str, dict] = {}
+    for c in columns:
+        as_text = c.header == choice.id_column or c.header in key_headers
+        type_name = choice.types.get(c.header, TEXT_TYPE if as_text else c.type)
+        fields[c.key] = {**c.field(), "type": type_name}      # the label and the exact header are the suggestion's (one place, `utils.field_suggest`)
+        if c.header in choice.types:
+            notes.append(f"Table '{table}', column '{c.header}': the type is {type_name}, as you changed it (the rule proposed {c.type}).")
+        elif as_text and c.type != TEXT_TYPE:
+            role = "the id" if c.header == choice.id_column else "a join key"
+            notes.append(f"Table '{table}', column '{c.header}' is {role}: it starts as text ({TEXT_TYPE}), not {c.type}, so that no zero or sign is lost (an id is text, D-0225).")
+        elif c.reason:
+            notes.append(f"Table '{table}', column '{c.header}' is text: {c.reason}.")
+    id_key = by_header[choice.id_column].key if choice.id_column is not None else None
+    schema = minimal_schema(fields, label=label, entity_key=id_key, null_values=choice.null_values, strip=choice.strip, table_id=recipe_table_id)
+    if choice.id_column is None:
+        notes.append(f"Table '{table}' has no id column (you said so): it takes no part in the completion of the ids.")
+    return schema
+
+
+def table_schema(choice: TableChoice) -> Tuple[str, dict, Tuple[str, ...]]:
+    """The schema of ONE table from one data file, for a table added to an open recipe: `(table id, schema, notes)`. The file is read as text and checked as for a new recipe
+    (UTF-8, the whole file); nothing is written. Raises `ScaffoldRefused`."""
+    file = Path(os.path.normpath(Path(choice.file).absolute()))
+    table_id = _table_id(file, choice.table_id)
+    _, columns = _read(file, table_id, choice.null_values, choice.strip)
+    notes: List[str] = []
+    schema = _build_schema(table_id, choice, columns, set(), label=table_id.replace("_", " ").capitalize(), recipe_table_id=table_id, notes=notes)
+    return table_id, schema, tuple(notes)
+
 
 
 def _with_metadata(recipe: dict, schema: dict) -> dict:

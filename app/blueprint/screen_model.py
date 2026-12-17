@@ -10,12 +10,13 @@ Rules kept here, none of them new:
   by the checker and shown as information, never as a block (D-0009); only a change that cannot be placed so that the file reads as intended is refused (nothing is written);
 - an edit of a shared file is NOT applied silently: `Shared` is returned with the places, and the screen asks (design 8.2, "Shared file");
 - the words are those of design section 8.2 as they are (D-1367);
+- "Add a table from a data file" (`add_table`, D-1381) is ONE edit: the schema and the listing of its data file; the copied bytes are not part of undo;
 - a data file the user uploads is copied into the session (`recipe/data/`, by SHA-256) and listed in the example-data file; it is not part of undo (told in the words below).
 
 # @deps
 # provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step
-# consumes: app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
-# consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py
+# consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
+# consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2)
 # @end_deps
 """
@@ -35,6 +36,7 @@ from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
 from app.blueprint.draft_reader import DraftTableReader
 from app.blueprint.export_service import Exported, Refused as ExportRefused, export_for_home
 from app.blueprint.preview_service import Drawn, Place, Preview, PreviewFailed, PreviewService, StepRows
+from app.blueprint.scaffold import ScaffoldRefused, TableChoice, table_schema
 from app.blueprint.settings import BlueprintSettings
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
@@ -42,7 +44,8 @@ from utils import recipe_branch, recipe_tiers
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
-from utils.recipe_edit import (AddKey, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
+from utils.portable_names import id_problem
+from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, set_field_type)
 from utils.recipe_forms import Form, form_of, place_actions, step_form
 
@@ -639,6 +642,13 @@ class ScreenModel:
         name = Path(file_name).name
         if not name or name.startswith("."):
             return Refused("The file has no usable name.")
+        target, _ = self._copy_data_file(name, data)
+        self._list_data_file(table_id, f"{DATA_DIR}/{target.name}")
+        self.preview_service.empty()
+        return Done(f"Data file {target.name} is the data of table {table_id} in this session. A data file is not part of undo.")
+
+    def _copy_data_file(self, name: str, data: bytes) -> Tuple[Path, bool]:
+        """Copy the bytes into `recipe/data/` under `name` (a name already there with other bytes gets another name); returns the file and whether this call created it."""
         data_folder = self.session.recipe_folder / DATA_DIR
         data_folder.mkdir(parents=True, exist_ok=True)
         target = data_folder / name
@@ -646,15 +656,15 @@ class ScreenModel:
         while target.exists() and _sha(target.read_bytes()) != _sha(data):
             n += 1
             target = data_folder / f"{stem}_{n}{suffix}"
-        if not target.exists():
+        created = not target.exists()
+        if created:
             tmp = target.with_name(target.name + ".part")
             tmp.write_bytes(data)
             os.replace(tmp, target)
-        self._list_data_file(table_id, f"{DATA_DIR}/{target.name}")
-        self.preview_service.empty()
-        return Done(f"Data file {target.name} is the data of table {table_id} in this session. A data file is not part of undo.")
+        return target, created
 
-    def _list_data_file(self, table_id: str, path_text: str) -> None:
+    def _listing_text(self, table_id: str, path_text: str) -> Optional[str]:
+        """The text of the example-data file with `table_id` listed at `path_text` (the other entries and their comments kept)."""
         listing = self.session.example_data_file
         recipe_id = self.session.recipe_id
         found = read_example_data(listing, recipe_id) if listing.is_file() else None
@@ -666,8 +676,51 @@ class ScreenModel:
                 if entry.comment:
                     comments[table] = entry.comment
         entries[table_id] = path_text
+        return example_data_text(recipe_id, entries, comments, relative_to="the recipe's folder")
+
+    def add_table(self, choice: TableChoice) -> Result:
+        """"Add a table from a data file" to the open recipe (D-1381): the file is checked as for a new recipe and gets the schema of the one scaffold (`scaffold.table_schema`);
+        ONE edit (one undo) adds the table to `data_schemas` and lists its data file in the example-data file; the file's bytes are copied into the session first and
+        are not part of undo (said in the words). A refusal writes nothing (a copy this call made is removed again)."""
+        raw = self.raw()
+        if not isinstance(raw, dict):
+            return Refused("The recipe does not read, so a table cannot be added to it. Nothing was changed.")
+        try:
+            table_id, schema, notes = table_schema(choice)
+        except ScaffoldRefused as error:
+            return Refused(error.reason[0].upper() + error.reason[1:] + ". Nothing was changed.")
+        problem = id_problem(table_id, kind="table id")
+        if problem:
+            return Refused(problem[0].upper() + problem[1:] + ". Nothing was changed.")
+        taken = set(recipe_tiers.schema_bodies(raw)) | set(raw.get("joins") or {}) | {recipe_tiers.METADATA_SCHEMA}
+        if table_id in taken:
+            return Refused(f"The id '{table_id}' is already used in this recipe: choose another. Nothing was changed.")
+        file = Path(choice.file)
+        data = file.read_bytes()
+        target, created = self._copy_data_file(Path(file.name).name, data)
+        listing = self.session.example_data_file
+        text = self._listing_text(table_id, f"{DATA_DIR}/{target.name}")
+        edits: List[Any] = [AddKey(("data_schemas",), table_id, schema)]
+        edits.append(ReplaceFile(listing.name, text) if listing.is_file() else AddFile(listing.name, text))
+        what = f"Add table {table_id} from {file.name}"
+        try:
+            change = self.session.change(Compound(tuple(edits), what, (f"Table {table_id} is added with the types shown. The data file {target.name} is copied into this session; a data file is not part of undo.",) + notes))
+            self.session.commit(change)
+        except EditRefused as error:
+            if created:
+                target.unlink(missing_ok=True)
+            return Refused(error.reason + ". Nothing was changed.")
+        except OSError as error:
+            if created:
+                target.unlink(missing_ok=True)
+            return Refused(f"The computer could not write the change ({error.strerror}). Nothing was changed.")
+        self.preview_service.empty()
+        return Done(what + ".", tuple(change.notes))
+
+    def _list_data_file(self, table_id: str, path_text: str) -> None:
+        listing = self.session.example_data_file
         tmp = listing.with_name(listing.name + ".part")
-        tmp.write_text(example_data_text(recipe_id, entries, comments, relative_to="the recipe's folder"), encoding="utf-8")
+        tmp.write_text(self._listing_text(table_id, path_text), encoding="utf-8")
         os.replace(tmp, listing)
 
     # -- the recipe text ----------------------------------------------------------------------------------------------------------------------------------

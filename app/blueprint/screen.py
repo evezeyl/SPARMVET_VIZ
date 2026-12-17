@@ -15,7 +15,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 # @deps
 # provides: function:blueprint_ui, function:blueprint_server
 # consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
-# consumed_by: app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
+# consumed_by: app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (section 37)
 # @end_deps
 """
@@ -101,6 +101,20 @@ def _new_layout():
         class_="spv-bp-start")
 
 
+def _add_table_layout():
+    """"Add a table from a data file" on an open recipe (D-1381): one data file, checked as for a new recipe; the table id and the id column are the user's, the proposed types can be changed."""
+    return ui.div(
+        ui.h4("Add a table from a data file"),
+        ui.input_file("add_table_file", "Your data file (tab or comma separated text)", multiple=False, accept=[".tsv", ".csv", ".txt"]),
+        ui.output_ui("add_table_details"),
+        ui.input_action_button("add_table_close", "Cancel", class_="spv-bp-btn"),
+        class_="spv-bp-addtable", id="add_table_box")
+
+
+def when_add() -> str:
+    return "output.add_table_state == 'yes'"
+
+
 @module.ui
 def blueprint_ui(helper=None):
     """The whole screen is mounted once and stays mounted: the three stages are conditional panels, never swapped in and out (an output that is taken out of the page and put back
@@ -112,7 +126,8 @@ def blueprint_ui(helper=None):
         ui.output_ui("top_bar"),
         ui.output_ui("message_line"),
         ui.output_ui("export_panel"),
-        ui.div(ui.output_text("stage_name"), style="display:none"),
+        ui.div(ui.output_text("stage_name"), ui.output_text("add_table_state"), style="display:none"),
+        ui.panel_conditional(when_add(), _add_table_layout()),
         ui.panel_conditional(when("start"), _start_layout()),
         ui.panel_conditional(when("new"), _new_layout()),
         ui.panel_conditional(when("work"), _work_layout(helper)),
@@ -133,6 +148,9 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     adding: reactive.Value[bool] = reactive.Value(False)                        # the form of a new step is open
     show_home: reactive.Value[bool] = reactive.Value(False)
     uploads: reactive.Value[Optional[UploadedFiles]] = reactive.Value(None)
+    add_up: reactive.Value[Optional[UploadedFiles]] = reactive.Value(None)       # the one file of "Add a table from a data file" (a scratch folder of its own)
+    add_open: reactive.Value[bool] = reactive.Value(False)
+    add_rev = reactive.Value(0)
     upload_rev = reactive.Value(0)
     outside: reactive.Value[Optional[str]] = reactive.Value(None)               # a path whose recipe includes files outside its folder (asked: copy them?)
     confirm_delete: reactive.Value[Optional[str]] = reactive.Value(None)
@@ -213,6 +231,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                    ui.span(f"Session: {m.session.name} (draft of {m.session.recipe_id}.yaml)", class_="spv-bp-sub"),
                    ui.input_action_button("undo", "Undo", class_="spv-bp-btn", disabled=None if m.can_undo() else True),
                    ui.input_action_button("redo", "Redo", class_="spv-bp-btn", disabled=None if m.can_redo() else True),
+                   ui.input_action_button("add_table_open", "Add a table from a data file", class_="spv-bp-btn"),
                    ui.input_action_button("new_recipe", "New recipe", class_="spv-bp-btn"),
                    ui.input_action_button("import_recipe", "Import recipe", class_="spv-bp-btn"),
                    ui.input_action_button("sessions", "Sessions", class_="spv-bp-btn"),
@@ -571,6 +590,112 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
         up.close()
         uploads.set(None)
         open_session(created.session, created.notes)
+
+    # ------------------------------------------------------------------ add a table to the open recipe (D-1381)
+    @output(suspend_when_hidden=False)
+    @render.text
+    def add_table_state():
+        return "yes" if add_open.get() and stage.get() == "work" else "no"
+
+    def _add_close(text: str = "") -> None:
+        up = add_up.get()
+        if up is not None:
+            up.close()
+        add_up.set(None)
+        add_open.set(False)
+        say(text)
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.add_table_open)
+    def _add_open():
+        up = add_up.get()
+        if up is not None:
+            up.close()
+        add_up.set(UploadedFiles())
+        add_rev.set(add_rev.get() + 1)
+        add_open.set(True)
+        export_kind.set("")
+        say("Add a table. Choose one data file. It is checked as a new recipe's files are. Nothing changes in the recipe until you add it.")
+        changed()
+
+    @reactive.effect
+    @reactive.event(input.add_table_close)
+    def _add_cancel():
+        _add_close("")
+
+    @reactive.effect
+    @reactive.event(input.add_table_file)
+    def _add_file_given():
+        up = add_up.get()
+        files = input.add_table_file()
+        if up is None or not files:
+            return
+        for name in list(up.names):
+            up.remove(name)
+        f = files[0]
+        try:
+            with open(f["datapath"], "rb") as handle:
+                up.add(f["name"], handle.read())
+        except (OSError, ScaffoldRefused) as error:
+            say(str(error))
+        add_rev.set(add_rev.get() + 1)
+        changed()
+
+    @reactive.calc
+    def add_info() -> Any:
+        add_rev.get()
+        up = add_up.get()
+        if up is None or not up.names:
+            return None
+        try:
+            return up.read()[0]
+        except Exception as error:  # noqa: BLE001 - the file is the user's: the reason is shown (one plain line), nothing is written
+            return str(error)
+
+    @render.ui
+    def add_table_details():
+        info = add_info()
+        if info is None:
+            return ui.div()
+        if isinstance(info, str):
+            return ui.div(f"This file cannot be added: {info}. Nothing was written.", class_="spv-bp-note spv-bp-bad")
+        cols = [ui.tags.tr(ui.tags.td(c.header), ui.tags.td(ui.input_select(f"atype_{_key(c.header)}", None, choices=list(_types()), selected=c.type, width="150px")),
+                           ui.tags.td(" ".join(x for x in (c.reason, "every row has its own value" if c.all_different else "",
+                                                            "the name often holds an id" if c.often_an_id else "", f"{c.missing} missing" if c.missing else "") if x)))
+                for c in info.columns]
+        return ui.div(
+            ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
+            ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px"),
+            ui.input_select("add_table_idcol", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
+                            width="320px"),
+            ui.tags.table(ui.tags.thead(ui.tags.tr(ui.tags.th("Column"), ui.tags.th("Type"), ui.tags.th("Note"))), ui.tags.tbody(*cols), class_="spv-bp-table"),
+            ui.div("The table is added as a data table with an empty tier 1. Join it to the others afterwards. The data file is copied into this session and is not part of undo.", class_="spv-bp-note"),
+            ui.input_action_button("add_table_do", "Add the table", class_="spv-bp-btn spv-bp-primary"),
+            class_="spv-bp-filecard")
+
+    @reactive.effect
+    @reactive.event(input.add_table_do)
+    def _add_do():
+        m = current()
+        info = add_info()
+        if m is None or info is None or isinstance(info, str):
+            say("Choose a data file first.")
+            changed()
+            return
+        chosen = val("add_table_idcol", "")
+        if not chosen:
+            say(f"Say which column of {info.file.name} holds the id of each row, or that the table has none. Nothing was written.")
+            changed()
+            return
+        overrides = {c.header: val(f"atype_{_key(c.header)}", c.type) for c in info.columns if val(f"atype_{_key(c.header)}", c.type) != c.type}
+        choice = TableChoice(info.file, None if chosen == "__none__" else chosen, table_id=str(val("add_table_id", "") or "").strip() or None, types=overrides)
+        result = m.add_table(choice)
+        if isinstance(result, Done):
+            add_up.get().close()
+            add_up.set(None)
+            add_open.set(False)
+        finish(result)
 
     # ------------------------------------------------------------------ the tree
     @render.ui
