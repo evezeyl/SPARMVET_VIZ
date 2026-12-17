@@ -90,3 +90,18 @@ def test_the_alerts_row_is_a_button_only_for_a_blueprint_line_with_a_place_while
     assert "<button" not in str(alert_row({**line, "key": ""}, "#d62828", True))                      # no place found: plain text
     assert "<button" not in str(alert_row({k: v for k, v in line.items() if k != "key"}, "#d62828", True))
     assert "<button" not in str(alert_row({**line, "src": None}, "#d62828", True))                    # HOME's own line is unchanged
+
+
+def test_links_are_on_only_when_blueprint_is_enabled_and_the_open_space():
+    from app.shared.notices import alert_links_on
+    space = "Wrangle Studio"
+    assert alert_links_on(True, space, space) is True
+    assert alert_links_on(False, space, space) is False       # BLUEPRINT not enabled
+    assert alert_links_on(True, "Home", space) is False       # another space is open
+    assert alert_links_on(False, "Home", space) is False
+
+
+def test_home_theater_asks_the_helper_with_the_real_space_names():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
+    assert 'alert_links_on(bootloader.is_enabled("blueprint_enabled"), safe_input(input, "sidebar_nav", frame_widths.HOME), frame_widths.BLUEPRINT)' in src

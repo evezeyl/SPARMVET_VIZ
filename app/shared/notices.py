@@ -72,6 +72,11 @@ def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: in
 BLUEPRINT_PICK_INPUT = "bp-alert_pick"
 
 
+def alert_links_on(blueprint_enabled: bool, open_space: str, blueprint_space: str) -> bool:
+    """A BLUEPRINT line of the Alerts panel is a button only while BLUEPRINT is enabled and is the open user space (D-1407); the app has no handoff between spaces."""
+    return bool(blueprint_enabled) and open_space == blueprint_space
+
+
 def alert_row(entry: dict, color: str, links_on: bool):
     """One line of HOME's Alerts panel. A BLUEPRINT line that carries the place that fixes it is a button (reachable by keyboard) while `links_on` (BLUEPRINT is enabled and the open user
     space); a click sets `BLUEPRINT_PICK_INPUT` to the place and the screen picks it like a tree click (D-1407). Any other line, and a BLUEPRINT line without a place, is plain text."""

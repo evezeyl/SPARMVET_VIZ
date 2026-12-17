@@ -59,7 +59,7 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
-from app.shared.notices import alert_row
+from app.shared.notices import alert_links_on, alert_row
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
@@ -3257,7 +3257,7 @@ def define_server(input, output, session, *,
         count = len(entries)
         # A BLUEPRINT line that carries the place that fixes it is a button while BLUEPRINT is the open user space and enabled (D-1407); from another space it stays plain text:
         # the app has no handoff between user spaces, so a click here never switches the space.
-        links_on = bootloader.is_enabled("blueprint_enabled") and safe_input(input, "sidebar_nav", frame_widths.HOME) == frame_widths.BLUEPRINT
+        links_on = alert_links_on(bootloader.is_enabled("blueprint_enabled"), safe_input(input, "sidebar_nav", frame_widths.HOME), frame_widths.BLUEPRINT)
         rows = []
         for e in reversed(entries):
             color = _type_color.get(e.get("type", "message"), "#345beb")

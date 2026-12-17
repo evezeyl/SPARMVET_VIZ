@@ -10,6 +10,7 @@ Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/test
 # doc: .claude/design/spaces/BLUEPRINT.md (section 13), .claude/design/current_limits.md
 # @end_deps
 """
+import re
 from pathlib import Path
 
 from playwright.sync_api import Page, expect
@@ -44,3 +45,37 @@ def test_the_screen_comes_back_as_it_was_after_a_visit_to_home(shiny_app, page: 
     _to(page, "Blueprint Architect")
     expect(page.locator(".spv-bp-tree")).to_contain_text("Summary_quality")
     expect(page.locator("#bp-check_line")).to_contain_text("errors")
+
+
+def test_an_alerts_line_of_blueprint_is_a_button_only_while_blueprint_is_open(shiny_app, page: Page):
+    _open_app(page, shiny_app.url)
+    _to(page, "Blueprint Architect")
+    page.fill("#bp-import_path", str(DEMO))
+    page.click("#bp-do_import")
+    expect(page.locator(".spv-bp-tree")).to_contain_text("Summary_quality", timeout=60000)
+    expect(page.locator("#bp-check_line")).to_contain_text("errors", timeout=60000)
+    # one error: a text edit that names an action nobody registered (as test_blueprint_map_browser.py does)
+    page.locator(".spv-bp-map .spv-lin-dot[data-id='T1:Summary']").dispatch_event("click")
+    _wait_shiny(page, 60_000)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait_shiny(page, 60_000)
+    box = page.locator("#bp-text_edit")
+    expect(box).to_be_visible(timeout=15000)
+    page.locator("#bp-text_edit").fill(re.sub(r"action: \S+", "action: polars_no_such_action", box.input_value(), count=1))
+    page.click("#bp-text_apply")
+    _wait_shiny(page, 60_000)
+    expect(page.locator("#bp-check_line")).to_contain_text("1 error", timeout=60000)
+    header = page.locator("#notification_log_accordion .accordion-button")
+    lines = page.locator("#notification_log_accordion .spv-tag-row", has_text="BLUEPRINT, error:")
+
+    def _open_alerts():
+        if header.get_attribute("aria-expanded") != "true":
+            header.click()
+
+    _open_alerts()
+    expect(lines.first).to_be_visible(timeout=30000)
+    assert page.locator("#notification_log_accordion button.spv-alert-link").count() >= 1   # BLUEPRINT open: a button
+    _to(page, "Home")
+    _open_alerts()
+    expect(lines.first).to_be_visible(timeout=30000)
+    assert page.locator("#notification_log_accordion button.spv-alert-link").count() == 0   # HOME open: plain text
