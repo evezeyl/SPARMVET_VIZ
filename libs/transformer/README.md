@@ -149,7 +149,7 @@ All 68 actions available for use in data analysis recipe `wrangling` and `steps`
 
 ## Action UI Schema (ADR-075)
 
-Every action that should be visible in the **Blueprint Architect IDE** must declare a `ui_schema` dict in its `@register_action(...)` decorator. The schema drives automatic form generation — no hand-coded forms required.
+Every action that should be visible in the **BLUEPRINT forms** must declare a `ui_schema` dict in its `@register_action(...)` decorator. The schema drives automatic form generation — no hand-coded forms required.
 
 ### Adding a schema to a new action
 
@@ -194,32 +194,22 @@ def action_my_action(lf, spec):
 | `list` | A YAML list typed as one line, `[a, b]`; `items: mapping` when each item is a mapping | Values to replace, new column names, recode rules |
 | `mapping` | A YAML mapping typed as one line, `{old: new}` | Rename mapping |
 
-### Context tags
+### Where an action may be used
 
-| Tag | Tier | Usage |
-|---|---|---|
-| `t1` | Tier 1 wrangling | Cleaning, renaming, filtering |
-| `t2` | Tier 2 wrangling | Reshaping, aggregation |
-| `assembly` | Assembly steps | Joins, cross-source derivation |
+An action carries no tag for the tier it belongs to (the `context` field was removed, D-1140). Which actions a place accepts is decided by the recipe checker, one rule for the check and for the forms: `utils.recipe_check.actions_at(tier, engine, catalogs)` returns the registered actions that a tier (`tier1`, `tier2`, `tier3`) of a block accepts.
 
 ### Accessing the catalog programmatically
 
 ```python
-from blueprint_arch.schema_registry import (
-    get_action_catalog,
-    get_actions_for_context,
-    get_actions_by_category,
-    search_actions,
-)
+from app.shared.catalogues import action_schemas, checker_catalogs
+from utils.recipe_check import actions_at
 
-# All annotated actions
-catalog = get_action_catalog()
+# The form schema (ui_schema) of every registered action, by name
+schemas = action_schemas()
 
-# Filter to t1-valid actions
-t1_actions = get_actions_for_context("t1")
-
-# Search by keyword
-matches = search_actions("regex")
+# The actions the checker accepts in tier 1 of a block run by the polars engine
+catalogs = checker_catalogs()
+t1_actions = actions_at("tier1", "polars", catalogs)
 ```
 
 ### Tests

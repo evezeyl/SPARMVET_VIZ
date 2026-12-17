@@ -156,10 +156,6 @@ app_ui = ui.page_fillable(
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),
-        # Cytoscape core + dagre layout plugin: still vendored and shipped (the release checks name them); no page code calls them since BP-S21 removed the TubeMap bridge
-        ui.tags.script(src=_versioned("/vendor/cytoscape.min.js")),
-        ui.tags.script(src=_versioned("/vendor/dagre.min.js")),
-        ui.tags.script(src=_versioned("/vendor/cytoscape-dagre.js")),
     ),
 
     # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file

@@ -180,11 +180,11 @@ note = "Inside the image: the licence of Python is /usr/local/lib/python3.14/LIC
 [[component]]
 id = "vendored-js"
 name = "JavaScript, style sheets and fonts of the app (app/src/www/vendor)"
-version = "cytoscape 3.29.2, dagre 0.8.5, cytoscape-dagre 2.5.0, Bootstrap Icons 1.11.1"
+version = "Bootstrap Icons 1.11.1"
 kind = "app"
 licence = "MIT"
-role = "the graph view of the lineage panel and the icons; the licence texts are in app/src/www/vendor/licenses/ (listed in VENDOR_MANIFEST.md); the files keep their own notices, which include those of the libraries bundled inside them (for example graphlib in dagre.min.js)"
-home = "https://github.com/cytoscape/cytoscape.js ; https://github.com/dagrejs/dagre ; https://github.com/cytoscape/cytoscape.js-dagre ; https://github.com/twbs/icons"
+role = "the icons; the licence texts are in app/src/www/vendor/licenses/ (listed in VENDOR_MANIFEST.md); the files keep their own notices, which include those of the libraries bundled inside them"
+home = "https://github.com/twbs/icons"
 source = "the files are the unmodified distribution files; see app/src/www/vendor/VENDOR_MANIFEST.md"
 
 [[component]]
