@@ -143,14 +143,14 @@ def test_show_in_the_recipe_text_opens_the_file_of_the_tier(demo):
 def test_the_places_where_the_check_found_a_problem_are_marked_on_the_map(demo):
     from app.blueprint.map_panel import problem_places
     # no error; the count includes advices such as S12 (D-1380): the tier 2 of ResFinder changes its own result
-    assert problem_places(demo) == {"T2:ResFinder": 1}
+    assert problem_places(demo) == {"T2:ResFinder": {"errors": 0, "advices": 1}}
     sel = demo.selection("tier:schema:Summary:tier1")
     demo.add_step(sel, {"action": "polars_no_such_action"})              # a step the registry does not know is one problem, at tier 1 of Summary
     assert demo.check_line().startswith("1 error")
     found = problem_places(demo)
-    assert found == {"T2:ResFinder": 1, "T1:Summary": 1}                                    # counted once, not once for the table and again for its tier
+    assert found == {"T2:ResFinder": {"errors": 0, "advices": 1}, "T1:Summary": {"errors": 1, "advices": 0}}                                    # counted once, not once for the table and again for its tier
     demo.undo()
-    assert problem_places(demo) == {"T2:ResFinder": 1}
+    assert problem_places(demo) == {"T2:ResFinder": {"errors": 0, "advices": 1}}
 
 
 def test_a_problem_in_a_plot_is_counted_at_its_place(demo):
@@ -158,4 +158,13 @@ def test_a_problem_in_a_plot_is_counted_at_its_place(demo):
     sel = demo.selection("tier:plot:miaou:tier3")
     demo.add_step(sel, {"action": "polars_no_such_action"})
     # the count includes advices (BP-S19): the demo recipe carries the S12 advice (D-1380) at T2:ResFinder
-    assert problem_places(demo) == {"T2:ResFinder": 1, "T3:miaou": 1}
+    assert problem_places(demo) == {"T2:ResFinder": {"errors": 0, "advices": 1}, "T3:miaou": {"errors": 1, "advices": 0}}
+
+
+def test_the_tree_counts_errors_and_information_apart(demo):
+    # D-1405: the S12 advice is information (infos), not an error; an added bad step is an error
+    node = {n.key: n for n in demo.tree()}["tier:schema:ResFinder:tier2"]
+    assert (node.problems, node.infos) == (0, 1)
+    demo.add_step(demo.selection("tier:schema:Summary:tier1"), {"action": "polars_no_such_action"})
+    node = {n.key: n for n in demo.tree()}["tier:schema:Summary:tier1"]
+    assert (node.problems, node.infos) == (1, 0)

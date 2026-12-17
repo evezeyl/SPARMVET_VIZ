@@ -124,9 +124,20 @@
     function sendNs(name, value) { send(name, value, ns); }
     // the marks of audit steps and the shown place are HOME's; a single panel (BLUEPRINT) draws neither
     // a single panel (BLUEPRINT) marks, with a "!", the places where the check found a problem (message "lineage_problems"); HOME's panel marks, with a "*", the places that hold an audit step
+    // a single panel gets {place: {errors, advices}}: "!" where there is an error, "i" where there are only advices (D-1405); the count shown is the total
     var problems = {};
     var MARK = single ? "!" : "*";
-    function marksNow() { return single ? problems : lastMarks; }
+    function markOf(id) {
+      if (!single) return MARK;
+      var p = problems[id] || {};
+      return (p.errors || 0) > 0 ? "!" : "i";
+    }
+    function marksNow() {
+      if (!single) return lastMarks;
+      var total = {};
+      Object.keys(problems).forEach(function (id) { var p = problems[id] || {}; var t = (p.errors || 0) + (p.advices || 0); if (t > 0) total[id] = t; });
+      return total;
+    }
     function shownNow() { return single ? null : lastShown; }
     var byId = {};
     data.nodes.forEach(function (n) { byId[n.id] = n; });
@@ -160,7 +171,7 @@
     (data.legend || []).forEach(function (it) {
       var item = el("span", "spv-lin-legend-item");
       if (it.kind !== "mark") item.appendChild(el("span", "spv-lin-legend-mark " + it.kind + " " + it.cls));      // a mark is the character in its words
-      item.appendChild(el("span", "", (single && it.kind === "mark") ? "!: the check found a problem at this place (see the Problems tab)" : it.text));
+      item.appendChild(el("span", "", (single && it.kind === "mark") ? "!: the check found an error at this place; i: it found information only (see the Problems tab)" : it.text));
       legend.appendChild(item);
     });
     root.appendChild(legend);
@@ -537,20 +548,21 @@
         r.dot.setAttribute("class", "spv-lin-dot " + n.cls + cls);
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
         r.shownmark.style.display = on && shownNow() === n.id ? "" : "none";
-        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (shownNow() === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (marksNow()[n.id] ? (single ? ", the check found a problem here" : ", holds audit step(s)") : "") + ", graph " + n.gnum);
+        r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (shownNow() === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (marksNow()[n.id] ? (single ? (markOf(n.id) === "!" ? ", the check found an error here" : ", the check has information here") : ", holds audit step(s)") : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
           if (n.shape === "square") { r.dot.setAttribute("x", p[0] - 5.5); r.dot.setAttribute("y", p[1] - 5.5); }
           else { r.dot.setAttribute("cx", p[0]); r.dot.setAttribute("cy", p[1]); }
           r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5);
-          r.dotmark.textContent = marksNow()[n.id] ? MARK : "";
+          r.dotmark.textContent = marksNow()[n.id] ? markOf(n.id) : "";
+          r.dotmark.setAttribute("class", "spv-lin-dotmark" + (single && markOf(n.id) === "i" ? " spv-lin-info" : ""));
           r.shownmark.setAttribute("x", p[0] + 7); r.shownmark.setAttribute("y", p[1] + 12);
           r.shownmark.textContent = shownNow() === n.id ? "shown" : "";
         }
         var mk = marksNow()[n.id];
-        r.mark.textContent = mk ? MARK : "";
-        r.mark.title = mk ? (single ? "problem" : "audit step") + (mk > 1 ? "s: " + mk : "") : "";
-        if (mk) r.mark.setAttribute("aria-label", single ? "the check found " + mk + " problem(s)" : "holds " + (mk > 1 ? mk + " audit steps" : "an audit step")); else r.mark.removeAttribute("aria-label");
+        r.mark.textContent = mk ? markOf(n.id) : "";
+        r.mark.title = mk ? (single ? (markOf(n.id) === "!" ? "error" : "information") : "audit step") + (mk > 1 ? "s: " + mk : "") : "";
+        if (mk) r.mark.setAttribute("aria-label", single ? "the check found " + mk + (markOf(n.id) === "!" ? " finding(s), with an error" : " piece(s) of information") : "holds " + (mk > 1 ? mk + " audit steps" : "an audit step")); else r.mark.removeAttribute("aria-label");
       });
       heads.forEach(function (h) {
         h.el.style.display = h.nodes.some(function (i) { return visible[i]; }) ? "" : "none";
@@ -587,7 +599,7 @@
       text.textContent = "";
       if (shownId) {
         byId[shownId].detail.forEach(function (ln, i) { text.appendChild(el("div", i === 0 ? "spv-lin-text-head" : "spv-lin-text-line", ln)); });
-        if (marksNow()[shownId]) text.appendChild(el("div", "spv-lin-text-line", single ? ("The check found " + marksNow()[shownId] + " problem(s) at this place: see the Problems tab.")
+        if (marksNow()[shownId]) text.appendChild(el("div", "spv-lin-text-line", single ? ("The check found " + marksNow()[shownId] + " thing(s) at this place" + (markOf(shownId) === "!" ? ", with an error" : " (information only)") + ": see the Problems tab.")
           : ("This place holds " + marksNow()[shownId] + " audit step(s): see the Pipeline Audit panel on the right (reason, remove).")));
       } else {
         text.appendChild(el("div", "spv-lin-text-line", HINT));

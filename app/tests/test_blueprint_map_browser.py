@@ -179,14 +179,16 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("1 error")
-    # The mark is the text element right after the dot of its place. The demo recipe also carries the advice S12 at T2:ResFinder, which the map marks too
-    # (BP-S19 counts advices), so the test looks at the place it creates (T1:Summary) and leaves the S12 mark alone.
+    # The mark is the text element right after the dot of its place. The demo recipe also carries the advice S12 at T2:ResFinder, which the map marks with "i"
+    # (information, D-1405) and never with "!": the error and the information are told apart.
+    expect(_dot(page, "T2:ResFinder").locator("xpath=following-sibling::*[1]")).to_have_text("i", timeout=15000)
     mark = _dot(page, "T1:Summary").locator("xpath=following-sibling::*[1]")
     expect(mark).to_have_text("!", timeout=15000)
     page.click("#bp-undo")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
     expect(mark).not_to_have_text("!", timeout=15000)
+    expect(_dot(page, "T2:ResFinder").locator("xpath=following-sibling::*[1]")).to_have_text("i")
 
 
 def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):

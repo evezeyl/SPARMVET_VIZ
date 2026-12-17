@@ -152,10 +152,10 @@
 
 ## `app/blueprint/map_panel.py`
 - **Role:** `info`
-- **provides:** `function:map_ui`, `function:map_server`, `function:map_view`, `function:place_of_key`, `function:key_of_place`, `function:file_of_selection`, `function:problem_places`, `class:MapView`
+- **provides:** `function:map_ui`, `function:map_server`, `function:map_view`, `function:place_of_key`, `function:key_of_place`, `function:file_of_selection`, `function:problem_places (returns {place: {errors`, `advices}})`, `class:MapView`
 - **consumes:** `app/blueprint/screen_model.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/lineage_layout.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/recipe_edit.py`, `app/src/www/lineage_view.js`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_map_panel.py`, `app/tests/test_blueprint_map_browser.py`
-- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`, `config/ui/theme.css (section 38)`, `.claude/knowledge/decision_ledger.md (D-1145`, `D-1149)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`, `config/ui/theme.css (sections 38`, `41)`, `.claude/knowledge/decision_ledger.md (D-1145`, `D-1149)`
 
 ## `app/blueprint/new_recipe_flow.py`
 - **Role:** `info`
@@ -190,14 +190,14 @@
 - **provides:** `function:blueprint_ui`, `function:blueprint_server`
 - **consumes:** `app/blueprint/screen_model.py`, `app/blueprint/settings.py (BlueprintSettings.helper`, `ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here`, `BP-S20)`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/blueprint/scaffold.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`
 - **consumed_by:** `app/tests/test_blueprint_add_table_browser.py`, `app/tests/blueprint_screen_app.py`, `app/tests/blueprint_map_app.py`, `app/tests/test_blueprint_screen_browser.py`, `app/tests/test_blueprint_map_browser.py`, `app/tests/blueprint_helper_app.py`, `app/tests/test_blueprint_helper_tab.py`
-- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (section 37)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 8.1`, `8.2`, `14.2)`, `config/ui/theme.css (sections 37`, `41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)`
 
 ## `app/blueprint/screen_model.py`
 - **Role:** `info`
 - **provides:** `class:ScreenModel`, `class:Selection`, `class:TreeNode`, `class:Shared`, `class:Refused`, `class:Done`, `function:coerce_param`, `function:build_step`
 - **consumes:** `app/blueprint/scaffold.py`, `app/blueprint/settings.py`, `app/blueprint/export_service.py`, `app/blueprint/check_service.py`, `app/blueprint/preview_service.py`, `app/blueprint/draft_reader.py`, `app/shared/catalogues.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `libs/utils/src/utils/recipe_edit.py`, `libs/utils/src/utils/recipe_forms.py`, `libs/utils/src/utils/recipe_tiers.py`, `libs/utils/src/utils/recipe_branch.py`, `libs/utils/src/utils/field_suggest.py`, `libs/utils/src/utils/example_data.py`
 - **consumed_by:** `app/blueprint/screen.py`, `app/blueprint/map_panel.py`, `app/blueprint/new_recipe_flow.py`, `app/tests/test_blueprint_screen_model.py`, `app/tests/test_blueprint_add_table.py`
-- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 2`, `2.5`, `3`, `5`, `8`, `14.2)`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 2`, `2.5`, `3`, `5`, `8`, `14.2; the marks of D-1405)`
 
 ## `app/blueprint/settings.py`
 - **Role:** `info`
@@ -919,7 +919,7 @@
 
 ## `app/shared/notices.py`
 - **Role:** `info`
-- **provides:** `function:sync_source_lines`, `function:make_notifier (returns _notify`, `with _notify.action and _notify.as_one_result)`, `function:result_id`, `function:panel_ids`, `function:all_result_ids`, `class:Scope`, `class:Change`, `constant:PANELS`, `function:scope_change`, `function:combine`
+- **provides:** `function:sync_source_lines`, `function:make_source_alert`, `function:make_notifier (returns _notify`, `with _notify.action and _notify.as_one_result)`, `function:result_id`, `function:panel_ids`, `function:all_result_ids`, `class:Scope`, `class:Change`, `constant:PANELS`, `function:scope_change`, `function:combine`
 - **consumes:** `shiny.ui`, `datetime`
 - **consumed_by:** `app/src/server.py`, `app/handlers/session_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/data_import_handlers.py`, `app/handlers/example_data_handlers.py`, `app/handlers/lineage_handlers.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/recipe_gate_handlers.py`, `app/handlers/session_list_handlers.py`, `app/handlers/template_notice_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/result_lines_handlers.py`, `app/tests/test_result_lines.py`, `app/tests/test_alert_lines_sync.py`, `app/blueprint/screen.py (through app/src/server.py)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#result-lines-of-the-panels`

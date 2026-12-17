@@ -17,7 +17,8 @@ Rules kept here, none of them new:
 # provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py
-# doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2)
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
+# note: TreeNode.problems counts errors (severity E), TreeNode.infos the advices (severity A); consumed by map_panel.problem_places and screen.tree_view
 # @end_deps
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -91,6 +92,7 @@ class TreeNode:
     kind: str
     problems: int = 0
     note: str = ""
+    infos: int = 0
 
 
 @dataclass(frozen=True)
@@ -298,10 +300,12 @@ class ScreenModel:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
 
     # -- the tree ------------------------------------------------------------------------------------------------------------------------------------------
-    def _problem_counts(self) -> Dict[str, int]:
+    def _problem_counts(self, severity: str = "error") -> Dict[str, int]:
+        """Findings per path of one severity: "error" (a problem, mark "!") or "warning" (an advice, mark "i"; D-1405)."""
         counts: Dict[str, int] = {}
         for finding in self.report().findings:
-            counts[finding.path] = counts.get(finding.path, 0) + 1
+            if finding.severity == severity:
+                counts[finding.path] = counts.get(finding.path, 0) + 1
         return counts
 
     def _below(self, counts: Dict[str, int], prefix: str) -> int:
@@ -313,7 +317,11 @@ class ScreenModel:
         raw = self.raw()
         if not isinstance(raw, dict):
             return []
-        counts = self._problem_counts()
+        errors = self._tree_nodes(raw, self._problem_counts("error"))
+        advices = {n.key: n.problems for n in self._tree_nodes(raw, self._problem_counts("warning"))}
+        return [replace(n, infos=advices.get(n.key, 0)) for n in errors]
+
+    def _tree_nodes(self, raw: dict, counts: Dict[str, int]) -> List[TreeNode]:
         nodes: List[TreeNode] = [TreeNode("top", f"Recipe {raw.get('id', self.session.recipe_id)}", 0, "top", self._below(counts, "id") + self._below(counts, "data_engine")
                                           + self._below(counts, "plot_engine")),
                                  TreeNode("info", "Info card", 1, "info", self._below(counts, "info"))]
