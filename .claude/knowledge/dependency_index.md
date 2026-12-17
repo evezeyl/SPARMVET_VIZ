@@ -153,7 +153,7 @@
 ## `app/blueprint/map_panel.py`
 - **Role:** `info`
 - **provides:** `function:map_ui`, `function:map_server`, `function:map_view`, `function:place_of_key`, `function:key_of_place`, `function:file_of_selection`, `function:problem_places`, `class:MapView`
-- **consumes:** `app/blueprint/screen_model.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/lineage_layout.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/recipe_edit.py`, `app/src/www/lineage_view.js`
+- **consumes:** `app/blueprint/screen_model.py`, `libs/utils/src/utils/lineage_data.py`, `libs/utils/src/utils/lineage_layout.py`, `libs/utils/src/utils/declared_plans.py`, `libs/utils/src/utils/recipe_graph.py`, `libs/utils/src/utils/recipe_edit.py`, `app/src/www/shared/lineage_view.js`
 - **consumed_by:** `app/blueprint/screen.py`, `app/tests/test_blueprint_map_panel.py`, `app/tests/test_blueprint_map_browser.py`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`, `config/ui/theme.css (section 38)`, `.claude/knowledge/decision_ledger.md (D-1145`, `D-1149)`
 
@@ -284,7 +284,7 @@
 ## `app/handlers/lineage_handlers.py`
 - **Role:** `ref`
 - **provides:** `function:define_server (lineage_handlers)`, `output:lineage_panel_ui`, `effect:_send_marks`, `effect:_send_shown`, `effect:_show_place`
-- **consumes:** `app/modules/audit_shown.py (request_to_show)`, `libs/utils/src/utils/lineage_layout.py (view_data)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `app/modules/audit_places.py (place_words)`, `app/src/www/lineage_view.js`
+- **consumes:** `app/modules/audit_shown.py (request_to_show)`, `libs/utils/src/utils/lineage_layout.py (view_data)`, `libs/utils/src/utils/lineage_data.py (lineage_of)`, `app/modules/audit_places.py (place_words)`, `app/src/www/shared/lineage_view.js`
 - **consumed_by:** `app/handlers/home_theater.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/rules/ui_implementation_contract.md#14`, `.claude/knowledge/decision_ledger.md (D-0627`, `D-0629`, `D-0634)`
 
@@ -989,7 +989,7 @@
 ## `app/src/ui.py`
 - **Role:** `ref`
 - **provides:** `app_ui (Shiny UI definition`, `page_fillable layout)`
-- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1`, `included via ui.tags.script)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`
+- **consumes:** `pathlib`, `shiny`, `app.src.bootloader`, `base64`, `mimetypes`, `app/blueprint/screen.py (blueprint_ui)`, `app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab`, `None when the deployment does not offer it; BP-S20)`, `app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1`, `included via ui.tags.script)`, `app/src/www/export_ready.js (D-0270`, `included via ui.tags.script)`, `app/src/www/gallery_select_all.js (GALLERY-CHECK-1`, `included via ui.tags.script`, `only with gallery_enabled)`, `app/src/www/shared/lineage_view.js (the lineage panel of HOME's Audit mode)`, `app/src/www/trial_counting.js (the line of the count at the click on Try)`, `app/src/www/step_bar.js (the switch of the step bar)`, `app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)`, `app/src/www/panel_widths.js (D-0381`, `D-0382`, `D-0384: the drag of the side panels)`, `app/modules/frame_widths.py (the widths)`, `app/modules/home_return.py + app/src/www/return_state.js (HOME-RETURN-STATE: the page forgets the last draw of the outputs that mount a control`, `when HOME is left)`
 - **consumed_by:** `app.src.main`
 - **doc:** `ADR-027`, `ADR-029a`, `ADR-030`, `ADR-039`, `ADR-052`
 
@@ -1016,7 +1016,7 @@
 
 ## `app/tests/blueprint_map_app.py`
 - **Role:** `info`
-- **consumes:** `app/blueprint/screen.py`, `app/blueprint/settings.py`, `app/src/www/lineage_view.js`
+- **consumes:** `app/blueprint/screen.py`, `app/blueprint/settings.py`, `app/src/www/shared/lineage_view.js`
 - **consumed_by:** `app/tests/test_blueprint_map_browser.py`
 
 ## `app/tests/blueprint_screen_app.py`
@@ -1026,7 +1026,7 @@
 
 ## `app/tests/browser_view.py`
 - **Role:** `info`
-- **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/lineage_view.js (the chosen places and their Show buttons)`
+- **consumes:** `app/handlers/home_theater.py (the inputs home_mode`, `data_view`, `source_table`, `audit_compare)`, `app/src/www/shared/lineage_view.js (the chosen places and their Show buttons)`
 - **consumed_by:** `app/tests/test_audit_add_browser.py`, `app/tests/test_audit_one_plot_browser.py`, `app/tests/test_shiny_na_tick.py`, `app/tests/test_shiny_step_order.py`, `app/tests/test_tier_decides_filter_form.py`, `app/tests/test_filter_form_survives_rerender.py`, `app/tests/test_shiny_plot_tier3.py`, `app/tests/test_shiny_seed_places.py`, `app/tests/test_shiny_plot_errors.py`, `app/tests/test_filters_cleared_on_recipe_change.py`, `app/tests/test_shiny_session_restore.py`, `app/tests/test_shiny_apply_blocked.py`, `app/tests/test_export_download.py`, `app/tests/test_shiny_smoke.py`
 
 ## `app/tests/data_import_verdicts.py`
@@ -1089,7 +1089,7 @@
 
 ## `app/tests/test_audit_shown_browser.py`
 - **Role:** `info`
-- **consumes:** `app/handlers/home_theater.py (the band`, `the data preview`, `the strip)`, `app/handlers/lineage_handlers.py (Show)`, `app/src/www/lineage_view.js (the chosen places)`, `app/handlers/filter_and_audit_handlers.py (the guard)`, `app/tests/browser_view.py`
+- **consumes:** `app/handlers/home_theater.py (the band`, `the data preview`, `the strip)`, `app/handlers/lineage_handlers.py (Show)`, `app/src/www/shared/lineage_view.js (the chosen places)`, `app/handlers/filter_and_audit_handlers.py (the guard)`, `app/tests/browser_view.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0653`, `D-0654`, `D-0655`, `D-0657)`
 
 ## `app/tests/test_audit_step_refused_not_skipped.py`
@@ -1128,8 +1128,13 @@
 
 ## `app/tests/test_blueprint_map_browser.py`
 - **Role:** `info`
-- **consumes:** `app/tests/blueprint_map_app.py`, `app/blueprint/map_panel.py`, `app/blueprint/screen.py`, `app/src/www/lineage_view.js`
+- **consumes:** `app/tests/blueprint_map_app.py`, `app/blueprint/map_panel.py`, `app/blueprint/screen.py`, `app/src/www/shared/lineage_view.js`
 - **doc:** `.claude/design/spaces/BLUEPRINT.md (sections 3`, `8.1)`
+
+## `app/tests/test_blueprint_map_centre.py`
+- **Role:** `info`
+- **consumes:** `app/blueprint/screen.py`, `app/src/ui.py`, `config/ui/sidebars/blueprint_standard_left.yaml`, `app/src/www/shared/lineage_view.js`
+- **doc:** `.claude/design/spaces/BLUEPRINT.md (section 8.1)`
 
 ## `app/tests/test_blueprint_map_panel.py`
 - **Role:** `info`

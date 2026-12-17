@@ -577,16 +577,12 @@ class TestPhase25Panels:
         _LAUNCH_APP_FEATURES not in ("developer", "qa"),
         reason="Blueprint only visible for developer/qa app features",
     )
-    @pytest.mark.skip(reason="BP-S21: the Alerts panel is not on the new BLUEPRINT screen (D-1368, current_limits.md): design section 8 does not name an Alerts panel for the new screen (open choice, current_limits.md), so BP-S19 did not build it; BP-S21 removes the old sidebar this test drives")
     def test_blueprint_left_sidebar_shows_alerts(self, page: Page, shiny_app: ShinyAppProc):
-        """Alerts (notification_log) moved to Blueprint's LEFT sidebar, 2026-11-08 (issue #33):
-        Blueprint's own left/right panels keep their existing, distinct layout (Eve: "they have
-        their own specificity... I do not see what is the problem") — only the alerts placement
-        changed, matching Home/Gallery/Test Lab."""
+        """Alerts (notification_log) in Blueprint's LEFT sidebar: the same Alerts panel as HOME's (D-1383, the new screen has no panel of its own for the problems of the check)."""
         page.goto(shiny_app.url)
         page.wait_for_selector("#sidebar_nav", timeout=OPENING_WAIT_MS)
         page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
-        page.wait_for_selector("#wrangle_sidebar_accordion", timeout=20_000)
+        page.wait_for_selector(".spv-bp-screen", timeout=20_000)
         expect(page.locator("#sidebar_tools_ui #notification_log_panel_ui")).to_be_visible()
         assert page.locator("#audit_sidebar #notification_log_panel_ui").count() == 0, \
             "Alerts must not also render in the right sidebar (no duplicate DOM id, REG-10)"

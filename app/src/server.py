@@ -307,6 +307,12 @@ def server(input, output, session):
             active_cfg=active_cfg,
         )
 
+    def _blueprint_alert(text: str, kind: str = "warning") -> None:
+        """One line of the new BLUEPRINT screen in HOME's Alerts panel (D-1383); no pop-up, the panel keeps the last 20 lines."""
+        from datetime import datetime
+        with reactive.isolate():
+            notification_log.set((notification_log.get() + [{"ts": datetime.now().strftime("%H:%M:%S"), "msg": str(text), "type": kind}])[-20:])
+
     # The new BLUEPRINT screen (slice BP-S18): replaces the old one at once (Eve, question 233). Its sessions live in BLUEPRINT's own folder of the app folder (D-1144).
     if bootloader.is_enabled("blueprint_enabled"):
         from app.blueprint.helper_tab import HelperPanel
@@ -314,7 +320,7 @@ def server(input, output, session):
         from app.blueprint.settings import BlueprintSettings
         from app.modules.name_budget import name_problem
         blueprint_server("bp", BlueprintSettings(bootloader.get_app_folder("blueprint"), edit_text_enabled=bootloader.is_enabled("data_analysis_recipe_edit_enabled"),
-                                                 name_check=name_problem, plot_engines=viz_factory,
+                                                 name_check=name_problem, plot_engines=viz_factory, alerts=_blueprint_alert,
                                                  helper=HelperPanel.from_bootloader(bootloader)))      # the Claude helper's tab, None when the deployment does not offer it (BP-S20)
 
     # Gallery: filtering and preview only — static reference browser (rules_ui_dashboard.md §5)

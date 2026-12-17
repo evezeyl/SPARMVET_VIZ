@@ -7,7 +7,7 @@ no plot and no join still draws a map; with the flag `data_analysis_recipe_edit_
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_blueprint_map_browser.py -q
 
 # @deps
-# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/lineage_view.js
+# consumes: app/tests/blueprint_map_app.py, app/blueprint/map_panel.py, app/blueprint/screen.py, app/src/www/shared/lineage_view.js
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1)
 # @end_deps
 """
@@ -187,3 +187,56 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
     expect(mark).not_to_have_text("!", timeout=15000)
+
+
+def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):
+    """D-1385: the map is in the CENTRAL panel above the tabs, the tree in the left panel; a fold and an open again keep the map."""
+    page = demo_page
+    assert page.locator(".spv-bp-left .spv-bp-map").count() == 0
+    assert page.locator(".spv-bp-left .spv-bp-tree").count() == 1
+    assert page.locator(".spv-bp-centre > .spv-bp-map").count() == 1
+    map_box = page.locator(".spv-bp-centre > .spv-bp-map").bounding_box()
+    tabs_box = page.locator(".spv-bp-centre .nav-tabs").first.bounding_box()
+    assert map_box["y"] + map_box["height"] <= tabs_box["y"] + 1, "the map block lies above the tabs"
+    assert map_box["width"] > 400, "the map has the width of the centre, not of the 240 px left panel"
+    dots_before = page.locator(".spv-bp-map .spv-lin-dot").count()
+    assert dots_before > 0
+    page.locator(".spv-bp-map > summary").click()                       # fold
+    expect(page.locator(".spv-bp-map .spv-lineage")).to_be_hidden()
+    expect(page.locator(".spv-bp-centre .nav-tabs").first).to_be_visible()   # the work tabs stay
+    page.locator(".spv-bp-map > summary").click()                       # open again
+    expect(page.locator(".spv-bp-map .spv-lineage")).to_be_visible()
+    assert page.locator(".spv-bp-map .spv-lin-dot").count() == dots_before
+    _dot(page, "T1:Summary").dispatch_event("click")                      # and a click still works after the fold
+    _wait(page)
+    expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table Summary")
+
+
+def test_the_problems_of_the_check_are_written_once_to_the_alerts_hook(demo_page: Page):
+    """D-1383: a new finding is one line for HOME's Alerts panel; the same finding is not written again by an unrelated change; Undo and the same edit again write it again."""
+    page = demo_page
+    _dot(page, "T1:Summary").dispatch_event("click")
+    _wait(page)
+    page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
+    _wait(page)
+    box = page.locator("#bp-text_edit")
+    expect(box).to_be_visible(timeout=15000)
+    original = box.input_value()
+    bad = re.sub(r"action: \S+", "action: polars_no_such_action", original, count=1)
+    page.click("#poll_alerts")
+    _wait(page)
+    before = page.locator(".test-alert").count()
+    box.fill(bad)
+    page.click("#bp-text_apply")
+    _wait(page)
+    page.click("#poll_alerts")
+    _wait(page)
+    lines = page.locator(".test-alert")
+    assert lines.count() > before, "the finding of the check is written"
+    assert "BLUEPRINT, error:" in lines.last.inner_text() or "BLUEPRINT, warning:" in lines.last.inner_text()
+    written = lines.count()
+    page.click("#bp-undo")                                                # the finding is gone; nothing new is written
+    _wait(page)
+    page.click("#poll_alerts")
+    _wait(page)
+    assert page.locator(".test-alert").count() == written

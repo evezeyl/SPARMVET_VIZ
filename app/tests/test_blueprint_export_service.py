@@ -74,13 +74,13 @@ def test_an_exported_recipe_passes_homes_gate_from_a_fresh_folder_and_builds(tmp
     draft = _draft(tmp_path)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
     assert isinstance(result, ex.Exported), result
-    assert result.folder == tmp_path / "exports" / "d_2026-12-12" and result.recipe_id == "d_2026-12-12"
-    assert result.id_change == "The recipe id becomes d_2026-12-12"
+    assert result.folder == tmp_path / "exports" / "d_2026-12-12" and result.recipe_id == "d"
+    assert result.id_change.startswith("The recipe id stays d;") and "2026-12-12" in result.id_change
     fresh = _fresh_copy(result.folder, tmp_path)
-    recipe = fresh / "d_2026-12-12.yaml"
+    recipe = fresh / "d.yaml"
     assert gate.validate_data_analysis_recipe(recipe, "run", True, name_check=name_problem) == []
     raw, problems = load_recipe(recipe)
-    assert not problems and raw["id"] == "d_2026-12-12"
+    assert not problems and raw["id"] == "d" and raw["info"]["exported_date"] == "2026-12-12"
     # builds with its example data: the shared build reads the table from the copy inside the folder
     reader = DraftTableReader(recipe)
     table = next(iter(raw["data_schemas"]))
@@ -93,8 +93,8 @@ def test_data_outside_the_project_is_copied_and_named_from_the_recipes_folder(tm
     draft = _draft(tmp_path)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
     assert result.data_files == ("data/x.tsv",)
-    listing = (result.folder / "d_2026-12-12.data.yaml").read_text(encoding="utf-8")
-    assert "recipe_id: d_2026-12-12" in listing and "path: data/x.tsv" in listing and str(tmp_path) not in listing
+    listing = (result.folder / "d.data.yaml").read_text(encoding="utf-8")
+    assert "recipe_id: d" in listing and "path: data/x.tsv" in listing and str(tmp_path) not in listing
     assert (result.folder / "data" / "x.tsv").read_text(encoding="utf-8") == TSV
     # the original lies where it was and the folder does not point at it
     assert (tmp_path / "session" / "elsewhere" / "x.tsv").read_text(encoding="utf-8") == TSV
@@ -107,14 +107,14 @@ def test_data_given_by_an_absolute_path_is_copied_too(tmp_path, check):
     draft = _draft(tmp_path, data_at=str(other / "y.tsv"))
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
     assert isinstance(result, ex.Exported) and result.data_files == ("data/y.tsv",)
-    assert str(other) not in (result.folder / "d_2026-12-12.data.yaml").read_text(encoding="utf-8")
+    assert str(other) not in (result.folder / "d.data.yaml").read_text(encoding="utf-8")
 
 
 def test_a_recipe_without_example_data_is_exported_with_the_warning_of_homes_data_check(tmp_path, check):
     draft = _draft(tmp_path, with_data=False)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
     assert isinstance(result, ex.Exported) and result.data_files == ()
-    assert not (result.folder / "d_2026-12-12.data.yaml").exists()
+    assert not (result.folder / "d.data.yaml").exists()
     assert any("no data file" in w for w in result.warnings)
 
 
@@ -161,15 +161,39 @@ def test_an_id_clash_in_the_target_folder_warns_with_the_name_of_the_file(tmp_pa
     draft = _draft(tmp_path)
     target = tmp_path / "home_like"
     target.mkdir()
-    clashing = write_recipe(target / "d_2026-12-12.yaml", minimal_recipe("d_2026-12-12"))
+    clashing = write_recipe(target / "d.yaml", minimal_recipe("d"))
     other = target / "other_name.yaml"
-    other.write_text("id: d_2026-12-12\n", encoding="utf-8")
+    other.write_text("id: d\n", encoding="utf-8")
     before = (clashing.read_bytes(), other.read_bytes())
     result = ex.export_for_home(draft, target, DAY, check=check)
     assert isinstance(result, ex.Exported)
-    clash = [w for w in result.warnings if w.startswith("A recipe with the id d_2026-12-12 is already in this folder")]
-    assert len(clash) == 1 and ("d_2026-12-12.yaml" in clash[0] or "other_name.yaml" in clash[0])
-    assert (clashing.read_bytes(), other.read_bytes()) == before and (result.folder / "d_2026-12-12.yaml").is_file()
+    clash = [w for w in result.warnings if w.startswith("A recipe with the id d is already there")]
+    assert len(clash) == 1 and "d.yaml" in clash[0] and "other_name.yaml" in clash[0] and "Nothing was overwritten" in clash[0]
+    assert (clashing.read_bytes(), other.read_bytes()) == before and (result.folder / "d.yaml").is_file()
+
+
+def test_two_exports_of_one_recipe_on_two_days_are_both_kept_and_the_second_is_told(tmp_path, check):
+    draft = _draft(tmp_path)
+    first = ex.export_for_home(draft, tmp_path / "exports", DAY, check=check)
+    first_bytes = _tree(first.folder)
+    assert not [w for w in first.warnings if "already there" in w]
+    second = ex.export_for_home(draft, tmp_path / "exports", date(2026, 12, 13), check=check)
+    assert isinstance(second, ex.Exported) and second.recipe_id == first.recipe_id
+    told = [w for w in second.warnings if "A recipe with the id d is already there" in w]
+    assert len(told) == 1 and "d_2026-12-12/d.yaml" in told[0]
+    assert _tree(first.folder) == first_bytes, "the first export is not touched"
+    assert "exported_date: '2026-12-13'" in (second.folder / "d.yaml").read_text(encoding="utf-8") or "exported_date: 2026-12-13" in (second.folder / "d.yaml").read_text(encoding="utf-8")
+
+
+def test_the_date_is_written_into_info_even_when_the_recipe_has_none_or_already_has_the_key(tmp_path, check):
+    draft = _draft(tmp_path)
+    again = ex.export_for_home(ex.Path(draft), tmp_path / "e1", DAY, check=check)
+    # the exported recipe, exported again on another day, keeps one key with the new day
+    re_exported = ex.export_for_home(again.recipe_file, tmp_path / "e2", date(2026, 12, 20), check=check)
+    assert isinstance(re_exported, ex.Exported)
+    raw, problems = load_recipe(re_exported.recipe_file)
+    assert not problems and raw["info"]["exported_date"] == "2026-12-20"
+    assert (re_exported.recipe_file.read_text(encoding="utf-8")).count("exported_date") == 1
 
 
 def test_no_clash_no_warning_about_ids(tmp_path, check):
@@ -178,7 +202,7 @@ def test_no_clash_no_warning_about_ids(tmp_path, check):
     target.mkdir()
     write_recipe(target / "another.yaml", minimal_recipe("another"))
     result = ex.export_for_home(draft, target, DAY, check=check)
-    assert not [w for w in result.warnings if "already in this folder" in w]
+    assert not [w for w in result.warnings if "already there" in w]
 
 
 def test_an_existing_folder_is_refused_and_not_touched(tmp_path, check):
@@ -221,23 +245,21 @@ def test_included_files_keep_their_relative_paths(tmp_path, check):
     assert all(exported[rel] == original[rel] for rel in fragments), "at the same relative path, same bytes"
     assert len(fragments) < len([r for r in original if r.startswith("1_test_data_ST22_dummy/")]), "only what the recipe includes, not the whole folder"
     assert result.data_files and (result.folder / result.data_files[0]).is_file()
-    assert gate.validate_data_analysis_recipe(result.folder / "d_2026-12-12.yaml", "run", True, name_check=name_problem) == []
+    assert gate.validate_data_analysis_recipe(result.folder / "d.yaml", "run", True, name_check=name_problem) == []
 
 
-def test_a_recipe_that_is_valid_under_the_old_id_but_too_long_for_homes_names_is_refused_with_the_new_id(tmp_path, check, monkeypatch):
-    """The new id is 11 characters longer: HOME's rule of the stored names is asked of the exported copy, not only of the draft."""
+def test_the_exported_copy_is_judged_again_by_homes_name_rule_in_the_stage(tmp_path):
+    """HOME's rule of the stored names is asked of the staged copy too, not only of the draft; a refusal there writes nothing."""
     draft = _draft(tmp_path)
     calls = []
-    real = name_problem
 
     def strict(raw, recipe_id, budget=None):
         calls.append(recipe_id)
-        return ("the names are too long", "shorten") if recipe_id.endswith("2026-12-12") else real(raw, recipe_id) if budget is None else real(raw, recipe_id, budget)
+        return ("the names are too long", "shorten") if len(calls) > 1 else None
 
     svc = CheckService(name_check=strict)
-    assert not svc.home_would_say(draft).refused
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=svc)
-    assert isinstance(result, ex.Refused) and "2026-12-12" in " ".join(calls)
+    assert isinstance(result, ex.Refused) and len(calls) >= 2
     assert not (tmp_path / "exports").exists()
 
 
@@ -291,3 +313,21 @@ def test_a_stale_staging_folder_of_a_dead_process_is_removed_and_nothing_else(tm
     assert isinstance(ex.export_for_home(draft, target, DAY, check=check), ex.Exported)
     assert not stale.exists(), "a leftover of a dead process is removed when it is detected"
     assert alive.exists() and all(o.exists() for o in others)
+
+
+def test_the_demo_recipe_exports_without_the_date_in_its_id_and_passes_homes_gate(tmp_path, check):
+    """D-1382: with the date in the id, the demo recipe's stored names were too long for Windows and the export was refused; now the id is the one HOME already opens."""
+    folder = tmp_path / "session" / "recipe"
+    folder.mkdir(parents=True)
+    name = "1_test_data_ST22_dummy"
+    shutil.copy(ROOT / f"testing/recipes/{name}.yaml", folder / f"{name}.yaml")
+    shutil.copytree(ROOT / f"testing/recipes/{name}", folder / name)
+    listing = (ROOT / f"testing/recipes/{name}.data.yaml").read_text(encoding="utf-8").replace("../data", str(ROOT / "testing/data"))
+    (folder / f"{name}.data.yaml").write_text(listing, encoding="utf-8")
+    assert not check.home_would_say(folder / f"{name}.yaml").refused
+    result = ex.export_for_home(folder / f"{name}.yaml", tmp_path / "exports", DAY, check=check)
+    assert isinstance(result, ex.Exported), result
+    assert result.folder.name == f"{name}_2026-12-12" and result.recipe_file.name == f"{name}.yaml"
+    assert gate.validate_data_analysis_recipe(result.recipe_file, "run", True, name_check=name_problem) == []
+    raw, problems = load_recipe(result.recipe_file)
+    assert not problems and raw["id"] == name and raw["info"]["exported_date"] == "2026-12-12"

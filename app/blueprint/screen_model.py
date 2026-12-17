@@ -841,7 +841,7 @@ class ScreenModel:
         return self.settings.folder / "exports"
 
     def export_id_words(self, today: date) -> str:
-        return f"The recipe id becomes {self.session.recipe_id}_{today.isoformat()}."
+        return f"The recipe id stays {self.session.recipe_id}; the date {today.isoformat()} is in the folder name."
 
     def export_for_home(self, target_dir: Union[str, Path], today: date) -> Tuple[bool, str]:
         """Export the draft for HOME into `<target_dir>/<id>_<today>/`, only when HOME would open it (D-1142). Returns (done, the words for the user); nothing is written when not done."""

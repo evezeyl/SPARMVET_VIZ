@@ -64,8 +64,8 @@ def _work_layout(helper=None):
     return ui.div(
         ui.div(ui.div(ui.span("Recipe parts", class_="spv-bp-h"), ui.tags.button("Fold", type="button", class_="spv-bp-fold",
                                                                                   onclick="this.closest('.spv-bp-screen').classList.toggle('spv-bp-left-folded');"),
-                      class_="spv-bp-panelhead"), map_ui(), ui.output_ui("tree_view"), class_="spv-bp-left"),
-        ui.div(ui.navset_tab(
+                      class_="spv-bp-panelhead"), ui.output_ui("tree_view"), class_="spv-bp-left"),
+        ui.div(map_ui(), ui.navset_tab(
             ui.nav_panel("Table", ui.output_ui("after_select"), ui.output_ui("table_body")),
             ui.nav_panel("Plot", ui.output_plot("plot_figure", height="380px"), ui.output_ui("plot_note")),
             ui.nav_panel("Recipe text", ui.output_ui("text_files"), ui.output_ui("text_body")),
@@ -785,6 +785,27 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             rows.append(ui.div(ui.span(f"{'Error' if f.severity == 'error' else 'Warning'}: ", class_="spv-bp-h"), ui.span(f.text()),
                                ui.tags.button("Open", type="button", class_="spv-bp-btn", onclick=_click(ns("finding"), n)), class_="spv-bp-finding"))
         return ui.div(*rows)
+
+    alerted: Dict[str, Any] = {"draft": None, "seen": set()}      # plain memory of the effect below, never read by a render
+
+    @reactive.effect
+    def _alerts():
+        """The problems the check finds go to HOME's Alerts panel (D-1383): each finding once, when it is new in this draft (the effect reads, it writes only to the log)."""
+        rev.get()
+        m = model.get()
+        if settings.alerts is None:
+            return
+        if m is None:
+            alerted["draft"], alerted["seen"] = None, set()
+            return
+        draft = str(m.session.recipe_file)
+        if alerted["draft"] != draft:
+            alerted["draft"], alerted["seen"] = draft, set()
+        texts = [("error" if f.severity == "error" else "warning", f.text()) for f in m.report().findings]
+        for kind, text in texts:
+            if text not in alerted["seen"]:
+                settings.alerts(f"BLUEPRINT, {'error' if kind == 'error' else 'warning'}: {text}", "error" if kind == "error" else "warning")
+        alerted["seen"] = {t for _, t in texts}
 
     @reactive.effect
     @reactive.event(input.finding)
