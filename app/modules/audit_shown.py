@@ -20,8 +20,8 @@ order of the clicks).
 Consumed by: app/handlers/lineage_handlers.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/audit_stack.py, app/tests/test_audit_shown.py. If deleted: HOME's Audit mode has no shown item.
 
 # @deps
-# provides: function:request_to_show, function:others_chosen, function:band_lines, function:selection_problem, function:open_subtab_of, function:table_shown_in_panel, function:plot_area_title, function:table_shown_lines, class:ShowOutcome, constant:CHOOSE_FIRST
-# consumes: app/modules/audit_place_view.py (viewed, TableFacts), libs/utils/src/utils/lineage_data.py (Lineage), libs/utils/src/utils/recipe_graph.py (RecipeGraph)
+# provides: function:plot_kept_above, function:plot_and_table_line, function:request_to_show, function:others_chosen, function:band_lines, function:selection_problem, function:open_subtab_of, function:table_shown_in_panel, function:plot_area_title, function:table_shown_lines, class:ShowOutcome, constant:CHOOSE_FIRST
+# consumes: app/modules/audit_places.py (plots_below), app/modules/audit_place_view.py (viewed, TableFacts), libs/utils/src/utils/lineage_data.py (Lineage), libs/utils/src/utils/recipe_graph.py (RecipeGraph)
 # consumed_by: app/handlers/lineage_handlers.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/audit_stack.py, app/tests/test_audit_shown.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0653, D-0654, D-0655, D-0657)
 # @end_deps
@@ -31,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
+from app.modules.audit_places import plots_below
 from app.modules.audit_place_view import AUDIT, SOURCE, TableFacts, Viewed, viewed
 from app.modules.source_view import BAND_LINE
 from utils.lineage_data import Lineage
@@ -144,3 +145,19 @@ def table_shown_in_panel(shown_place: Optional[str]) -> str:
     steps of the TABLE then, not of a plot."""
     place = shown_place or ""
     return place if place[:3] in ("T1:", "T2:") else ""
+
+
+def plot_kept_above(graph: RecipeGraph, shown_place: Optional[str], held_plot: Optional[str]) -> Optional[str]:
+    """The plot that stays above while a TABLE is shown (D-1423): the plot that was open (`held_plot`) when the table shown lies in its lineage (that plot is built from the table), else None
+    (the plot area then says what the table's own plots are, or that there is none, as for every other choice). None when no plot is held, when a plot is shown, or when the plot is not in the
+    recipe any more (a change of recipe)."""
+    if not held_plot or not shown_place or shown_place.startswith("T3:"):
+        return None
+    if not graph.has_node(f"T3:{held_plot}") or not graph.has_node(shown_place):
+        return None
+    return held_plot if held_plot in plots_below(graph, [shown_place]) else None
+
+
+def plot_and_table_line(plot_name: str, table_name: str) -> str:
+    """The line that says which is which when a plot stays above and a table of its lineage is shown below (D-1423). PROVISIONAL words."""
+    return f"Plot: {plot_name}. Table below: {table_name}, on the way to this plot."

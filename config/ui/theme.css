@@ -1348,9 +1348,7 @@ body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 .spv-lin-show:hover { background: #eef0fb; }
 .spv-lin-show:focus-visible { outline: 2px solid #345beb; }
 .spv-lin-showsel { height: 28px; border-radius: 6px; font-size: 0.8rem; font-weight: 600; padding: 0 12px; }
-.spv-lin-shown { font-size: 0.65rem; font-weight: 700; color: #345beb; background: #eef0fb; border: 1px solid #345beb; border-radius: 3px; padding: 0 4px; white-space: nowrap; }
-.spv-lin-shown:empty { display: none; }
-.spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #345beb; pointer-events: none; }
+/* the look of the shown mark moved to section 44 (D-1422) */
 .spv-shown-band { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 0; padding: 4px 10px; font-size: 0.8rem; font-weight: 700; color: #0b6358; background: #fff3cd; border: 0; border-left: 3px solid #0b6358; border-radius: 4px; }
 .spv-shown-band-line { overflow-wrap: anywhere; }
 .spv-shown-band-line + .spv-shown-band-line { font-weight: 400; }
@@ -1521,3 +1519,12 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-alert-link { background: transparent; border: 0; padding: 0; margin: 0; text-align: left; text-decoration: underline; cursor: pointer; font-weight: 400; }
 .spv-alert-link:hover, .spv-alert-link:focus-visible { outline: 2px solid #345beb; outline-offset: 1px; }
 .spv-bp-map .spv-lineage[data-single="1"] .spv-lin-dotmark { pointer-events: all; cursor: pointer; }
+
+/* ── 44. HOME lineage panel: the shown mark is a filled green mark with a tick (D-1422; PROVISIONAL, the green is corrected on screen) ──── */
+/* The only new colour is the green #1e7e34 (white text on it: 5.1 to 1, rules_css_style_spec.md section 1c). The mark says the word "shown" and a tick, so the state is not told by colour alone.
+   "Show" stays the plain small button of section 31. The teal of the dots keeps its meaning (rules_css_style_spec.md section 9g) and the hover outline is unchanged. */
+.spv-lin-shown { font-size: 0.65rem; font-weight: 700; color: #ffffff; background: #1e7e34; border: 1px solid #1e7e34; border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.spv-lin-shown:not(:empty)::before { content: "\2713\00a0"; }
+.spv-lin-shown:empty { display: none; }
+.spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
+.spv-lin-shownmark { font-size: 10px; font-weight: 700; fill: #ffffff; pointer-events: none; }

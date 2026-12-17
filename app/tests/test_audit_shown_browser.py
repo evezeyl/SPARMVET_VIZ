@@ -192,8 +192,8 @@ def test_choosing_changes_nothing_and_show_changes_the_preview_the_title_the_cho
     expect(_line(page, "T1:ResFinder")).to_have_class(re.compile(r"\bshown\b"))
     expect(_line(page, "T3:amr_heatmap")).not_to_have_class(re.compile(r"\bshown\b"))
     assert page.locator(f"#lineage_root .spv-lin-dot[data-id='T1:ResFinder']").evaluate("e => e.parentNode.querySelectorAll('.spv-lin-shownmark').length") >= 1
-    # slice 3b: a table is not a figure: the plot area says so (the tests of the plot area are in `test_audit_one_plot_browser.py`)
-    expect(page.locator(".spv-audit-plot-area")).to_contain_text("No figure: ResFinder: Table, T1 is a table", timeout=30_000)
+    # D-1423: the plot open (AMR Heatmap) is built from this table, so it stays above and a line says which is which (the tests of the plot area are in `test_audit_one_plot_browser.py`)
+    expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot: AMR Heatmap. Table below: ResFinder: Table, T1", timeout=30_000)
 
 
 @NEEDS_AUDIT

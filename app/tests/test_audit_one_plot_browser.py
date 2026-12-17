@@ -161,11 +161,10 @@ def test_a_table_shown_gives_a_note_no_figure_and_no_compare(ready: Page, tables
     page = ready
     _enter_audit(page)
     expect(page.locator("#audit_compare")).to_be_attached(timeout=15_000)
-    show_place(page, "T1:ResFinder", keep_chosen=False)
-    wait_preview_rows(page, tables["ResFinder"].height, timeout=60_000)
+    show_place(page, "T1:MLST", keep_chosen=False)               # a table that the open plot (AMR Heatmap) is NOT built from: its own plots, as information (D-1423)
     area = page.locator(AREA)
-    expect(area).to_contain_text("No figure: ResFinder: Table, T1 is a table", timeout=30_000)
-    expect(area).to_contain_text("AMR Heatmap")                                                # the plots built from it, as information
+    expect(area).to_contain_text("No figure: MLST: Table, T1 is a table", timeout=30_000)
+    expect(area).to_contain_text("MLST Bar")                                                   # the plots built from it, as information
     expect(page.locator("[id^='plot_group_']")).to_have_count(0)
     expect(page.locator("#audit_compare")).to_have_count(0, timeout=15_000)                    # absent, not greyed
     assert page.locator(f"{AREA} button").count() == 0, "the names are information, not buttons to tick"

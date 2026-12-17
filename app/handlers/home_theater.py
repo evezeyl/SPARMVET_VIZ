@@ -82,7 +82,7 @@ from app.modules.audit_place_view import AUDIT, AUDITED, TRIAL, Readers, Viewed,
 from app.modules.audit_trial import TRIAL_FOLDER, PlaceTrial
 from app.modules import audit_try
 from app.modules.source_view import BAND_LINE, source_name
-from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_area_title, table_shown_lines
+from app.modules.audit_shown import band_lines, open_subtab_of, others_chosen, plot_and_table_line, plot_area_title, plot_kept_above, table_shown_lines
 from utils.lineage_layout import line_text
 from app.handlers.id_warning_handlers import define_server as define_id_warning_server
 from app.handlers.result_lines_handlers import define_result_lines_server
@@ -679,6 +679,9 @@ def define_server(input, output, session, *,
     def _trial_reaches(plot_id: str | None) -> bool:
         """True when a trial exists and the step being tried changes the table this plot reads (what the plot shows is then the trial)."""
         return bool(plot_id) and _trial_plot_reader(plot_id) is not None
+    # The plot that stays above while a table of its lineage is shown (D-1423): the plot last shown, kept while the tables shown lie in its lineage, forgotten when a table outside it is shown or
+    # Audit mode is left. Written only by `_track_held_plot` (R1); the plot area reads it.
+    held_plot = reactive.Value(None)
     # The number of audit steps of a restored session, told by the band until the user shows something or leaves Audit mode (PROVISIONAL words).
     restored_steps = reactive.Value(0)
 
@@ -1772,6 +1775,12 @@ def define_server(input, output, session, *,
         if shown.tier == "Source":
             # a source file opened to be seen (D-0842): the figure area says so and nothing else
             return _audit_area_frame("Source file shown", ui.p(BAND_LINE, class_="spv-view-note m-0"))
+        above = plot_kept_above(_open_graph(), shown.place, held_plot.get())
+        if above:
+            # D-1423: the plot stays above, the table is shown below (the data preview), and one line says which is which
+            plot_name = display_names.shown_name(names, display_names.PLOT, above)
+            return _audit_area_frame(plot_area_title(plot_name), ui.output_ui(f"plot_cell_{_bid(above)}"), ui.p(plot_and_table_line(plot_name, _shown_name(shown)), class_="spv-view-note mt-1 mb-0 spv-plot-table-line"),
+                                     extra=ui.output_ui("trial_plot_label_ui", inline=True))
         lineage, _ = _lineage_calc()
         plot_names = []
         if lineage is not None and shown.place:
@@ -2457,6 +2466,24 @@ def define_server(input, output, session, *,
         if val:
             _set_active(val)
             return
+
+    @reactive.Effect
+    def _track_held_plot():
+        """The plot shown is the plot held (D-1423); a table in its lineage keeps it; a table outside its lineage, or leaving Audit mode, lets it go. Idempotent (R3)."""
+        if not _in_audit():
+            new = None
+        else:
+            shown = _audit_viewed_safe()
+            if shown is None or shown.nothing_chosen:
+                return
+            with reactive.isolate():
+                if shown.shown_plot:
+                    new = shown.shown_plot
+                else:
+                    new = plot_kept_above(_open_graph(), shown.place, held_plot.get())
+        with reactive.isolate():
+            if held_plot.get() != new:
+                held_plot.set(new)
 
     @reactive.Effect
     def _sync_open_plot():
