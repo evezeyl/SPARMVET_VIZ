@@ -8,8 +8,7 @@ tools (`.claude/rules/rules_test_lab.md §1`, ADR-084). Each tool runs to comple
 downloadable file. Close the panel and the tool resets to empty — nothing is remembered except the named
 files you explicitly save.
 
-This is a deliberate contrast with **Blueprint Architect** (nicknamed "Wrangle Studio" elsewhere in this
-book — see `Terminology.qmd`), which *is* the space where wrangling, joins, and plot authoring happen as a
+This is a deliberate contrast with **Blueprint Architect** (see `Terminology.qmd`), which *is* the space where wrangling, joins, and plot authoring happen as a
 persistent, saved recipe. Test Lab never authors `tier1`/`tier2` wrangling logic or plot specs; it only
 prepares the raw files a scientist hands to that pipeline. The "Audit Stack" (the T3 right-sidebar panel
 in HOME that records row filters, exclusions, and column drops with a mandatory reason) is a real feature

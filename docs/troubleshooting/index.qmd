@@ -431,7 +431,7 @@ panels:
 
 Known panel types (from `sidebar_registry.py`): `data_analysis_recipe_info`, `deployment_info`,
 `data_analysis_recipe_choice`, `filters`, `data_import`, `export`, `session_management`,
-`audit_stack`, `blueprint_nav`, `blueprint_logic`, `gallery_search`,
+`audit_stack`, `gallery_search`,
 `notification_log`.
 
 **Source:** `app/modules/sidebar_validator.py → validate()`.

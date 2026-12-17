@@ -521,6 +521,8 @@ not scale, and the Gallery is required to be a static reference browser with no 
 
 ## ADR-039: The Blueprint Architect Workflow & TubeMap
 
+> **Partly superseded by ADR-109 (2026-12-17):** the right sidebar as the "Active Blueprint Stack", the stacked live preview (plot over data) and the Mermaid/SVG map are replaced (forms in the right panel; tabs Table, Plot, Recipe text; the shared lineage map as a foldable block of the centre, D-1385). The map-first idea and the focus by a click stand.
+
 **Status:** PROPOSED (April 19, 2026)
 **Context:** Manifest-driven development requires a "multiscale" environment—switching between project-wide lineage (Macro) and component-level transformations (Micro). Fragmented UI tabs prevent a cohesive "Design → Verify" loop.
 **Decision:** Implement the **Blueprint Architect** as a Tri-Pane "Flight Deck" with a DAG-driven project context.
@@ -560,6 +562,8 @@ not scale, and the Gallery is required to be a static reference browser with no 
 
 ## ADR-040: Bidirectional Lineage Navigation & Blueprint Interface Fields
 
+> **Partly superseded by ADR-109 (2026-12-17):** core concepts 1 (two TubeMap levels), 2 (the 3-column contract viewer) and 4 (`pre_plot_wrangling`) are replaced by one map and the tree, generated forms, and a plot's own tier 3 (D-0063, D-0306). Concept 3 (the two-way workflow) is not marked.
+
 > **Partly stale (2026-11-14, ADR-SYNC-1):** the right column shows `output_fields` and `final_contract`, both removed (ADR-100 point 5, DEC23, 2026-11-13); the published columns are the last tier-1 step. `mutate` and `pre_plot_wrangling` are old names (ADR-100 point 6).
 
 **Status:** PARTIALLY IMPLEMENTED (April 20, 2026 — Phases 18-A through 18-D, 18-B-fixes, 18-C, 18-F complete; 18-E pending)
@@ -569,12 +573,12 @@ not scale, and the Gallery is required to be a static reference browser with no 
 
 ### Core Concepts
 
-**1. Two TubeMap levels (tabs within the existing accordion):**
+**1. Two TubeMap levels (tabs within the existing accordion):** [Superseded by ADR-109]
 
 - **Tab A — Project Overview (existing):** Full project DAG showing all Tier 1 datasets, assemblies, and plots. Provides macro context.
 - **Tab B — Component Lineage Rail (new):** When a node is selected in Tab A, this renders only the linear chain for that node — from raw source to the terminal plot, showing the exact path that data travels. If the project branches (one assembly → N plots), the Rail shows one branch at a time, with a branch selector.
 
-**2. 3-column Interface panel (replaces flat tab-3 Fields):**
+**2. 3-column Interface panel (replaces flat tab-3 Fields):** [Superseded by ADR-109]
 When any node on the Lineage Rail is selected:
 
 - **Left — Upstream Contract:** Fields arriving at this node. For Tier 1 wrangling: input_fields. For assembly: one collapsible accordion per ingredient showing each dataset's output_fields. For a plot: the parent assembly's final_contract.
@@ -586,7 +590,7 @@ When any node on the Lineage Rail is selected:
 - **Forward (build):** Source → wrangle → assemble → plot. Select a component, see what comes in, edit the recipe, see what goes out.
 - **Reverse (design):** Start at a plot node. The left panel shows what fields are available from the assembly. If a needed field is missing, click backwards along the Rail to the assembly → then to the relevant Tier 1 wrangling → add the `mutate` step there → the field propagates forward. The Rail makes the gap immediately visible.
 
-**4. Per-plot wrangling (new manifest concept):**
+**4. Per-plot wrangling (new manifest concept):** [Superseded by ADR-109]
 Some plots require dataset-specific transformations after the assembly (wide/long format pivots, aggregations, filters). These are represented as an optional `pre_plot_wrangling` key in the plot block:
 
 ```yaml
@@ -2720,6 +2724,8 @@ SVG/PNG export of the manifest DAG for use in pipeline publications is a **BLUEP
 
 ## ADR-075: BLUEPRINT IDE Build Mode — Design Specification (2026-05-09)
 
+> **Partly superseded by ADR-109 (2026-12-17):** section 1 (the field `context` of `ui_schema`, removed for actions, D-1140), section 5 (position rules: the checker is the only judge), section 6 (the Apply gate: each change is one edit, shown with its check and never blocked, D-0009, D-0079, D-1139) and section 8 (the action picker: the actions offered come from `actions_at(place)`, D-1198).
+
 > **Partly stale (2026-11-14, ADR-SYNC-1):** action names now carry the prefixes `polars_`, `modif_`, `step_`, and the registry has the field `polars` beside `wraps` (ADR-100 point 6, DEC31, 2026-11-13); old action names in the examples below no longer exist.
 
 **Status:** DECIDED — implementation pending (Phase 31+)
@@ -2731,6 +2737,8 @@ SVG/PNG export of the manifest DAG for use in pipeline publications is a **BLUEP
 ---
 
 ### 1. Action Schema — Embedded in Decorator
+
+> [Superseded by ADR-109 for the field `context`.]
 
 Action UI schemas are declared as a `ui_schema` keyword argument on the existing `@register_action` and `@register_plot_component` decorators. No separate schema files are created — the schema lives where the action lives, so updating a decorator immediately surfaces that its UI schema also needs updating.
 
@@ -2847,6 +2855,8 @@ Action renames are tracked and migrated via **ACTION-RENAME-1** (compatibility s
 
 ### 5. Position Rules — BLUEPRINT Enforces DAG Validity
 
+> [Superseded by ADR-109.]
+
 BLUEPRINT enforces valid node placement using the `context` tag in each action's `ui_schema`. Invalid positions are blocked at authoring time (not at manifest run time). The "Add node" menu only offers actions valid at the selected insertion point.
 
 | `context` value | Valid positions |
@@ -2859,6 +2869,8 @@ BLUEPRINT enforces valid node placement using the `context` tag in each action's
 ---
 
 ### 6. Apply Gate and Edit/Remove After Apply
+
+> [Superseded by ADR-109.]
 
 BLUEPRINT Apply propagates schema through the DAG but the manifest YAML is always the ground truth. No change is destructive until the manifest is saved to disk.
 
@@ -2885,6 +2897,8 @@ Default `false` for all personas. Custom deployments can enable for any persona 
 ---
 
 ### 8. Action Picker — Searchable Catalog
+
+> [Superseded by ADR-109.]
 
 The "Add node" picker in BLUEPRINT is a searchable, filtered catalog driven by `ui_schema` metadata:
 
@@ -2916,6 +2930,8 @@ The "Add node" picker in BLUEPRINT is a searchable, filtered catalog driven by `
 ---
 
 ## ADR-076: BLUEPRINT AI Agent Helper — Adapter Architecture and Conversational Design (2026-05-09)
+
+> **Partly superseded by ADR-109 (2026-12-17):** section 3 (the three knowledge layers of the agent) is replaced by the recipe agent's instructions, a short fixed part and the detail of the edited place (D-1138, D-1141). The other sections are not marked; see ADR-109, Consequences.
 
 > **Partly stale (2026-11-14, ADR-SYNC-1):** the tool `get_field_contract` returns `output_fields`, and the manifest rules name `final_contract`; both are removed (ADR-100 point 5, DEC23).
 
@@ -2982,6 +2998,8 @@ blueprint_agent:
 ---
 
 ### 3. Knowledge Architecture — Three Layers
+
+> [Superseded by ADR-109.]
 
 The agent never sees the entire codebase. It sees three layers, in decreasing order of stability:
 
@@ -3809,6 +3827,8 @@ Resolution order: **plot-level palette > `plot_defaults.palette` > no palette (m
 
 ## ADR-082: BLUEPRINT Full Feature Set & Build-Mode Contract (2026-05-20)
 
+> **Partly superseded by ADR-109 (2026-12-17):** section 1 (layers L1, L3, L4 as they were built), Q1 (preview on Apply only), Q3 (a branch at a chosen node: now at the end of a tier, D-1149), Q5 (the Joint Designer pane), Q6 (the sidebar inventory list) and section 5 (the form architecture unification mandate). See the table of ADR-109.
+
 > **Partly stale (2026-11-14, ADR-SYNC-1):** the 3-column viewer shows `output_fields`, removed by ADR-100 (DEC23). Q2 "BLUEPRINT never authors or previews T3": Superseded by D-0063 (2026-11-15; it was OPEN, awaiting Eve) (see ADR-100: a recipe maker may write any action in the plot entry's tier-3 list, DEC17, 2026-11-13).
 
 **Status:** ACCEPTED — decided with Eve 2026-05-20. Supersedes the research draft `.claude/design/outdated/blueprint_full_feature_set_research.md` (now RESOLVED). Umbrella ADR over ADR-039/040/056/067/071/074/075/076.
@@ -3820,6 +3840,8 @@ Resolution order: **plot-level palette > `plot_defaults.palette` > no palette (m
 ---
 
 ### 1. The Four-Layer Feature Lock
+
+> [Superseded by ADR-109 for L1, L3 and L4 as built.]
 
 BLUEPRINT is locked into four composable layers. Each layer has an owning ADR; this ADR names the composition.
 
@@ -3838,12 +3860,12 @@ Resolves §6 of the research draft. Two were already settled by the May 10–11 
 
 | Q | Decision | Source |
 |---|---|---|
-| **Q1 — Preview trigger** | **On-Apply only.** Editing a node marks it pending; the Glimpse + plot recompute on Apply. Matches the HOME T3 Apply mental model and the existing `btn_bp_apply_node` gate. | Ratified (implemented) |
+| **Q1 — Preview trigger** | **On-Apply only.** Editing a node marks it pending; the Glimpse + plot recompute on Apply. Matches the HOME T3 Apply mental model and the existing `btn_bp_apply_node` gate. | Ratified (implemented) [Superseded by ADR-109] |
 | **Q2 — T3 authoring scope** | **Manifest only (T1/T2 + plots).** BLUEPRINT never authors or previews T3. T3 is HOME-only (publication finisher). Clean separation of concerns: BLUEPRINT = pipeline author, HOME = analyst. Superseded by D-0063 (2026-11-15): BLUEPRINT may author a plot entry's tier 3; HOME's audit steps stay HOME's (see the note at ADR-100) | Decided, superseded in part |
-| **Q3 — Branch storage** | **LOCKED (2026-05-20): branch = lineage bifurcation at a node.** A "branch" (Eve's manifest sense) splits one lineage into two **at a chosen node**: everything *upstream* of the node stays **shared** (the Tier 1 trunk is materialized once via `sink_parquet`; branches read it via `scan_parquet` — no recompute), and the child lineages **diverge downstream**. Physically this is the existing **fragment-per-component** structure — each branch is a new `!include` fragment (`wrangling/`, `output_fields/`, `assembly/`, `plots/`) wired into the master manifest; the canonical example is `Summary` / `Summary_quality` (shared source + `input_fields`, divergent wrangling/`output_fields`). This is the **Bifurcation Point Rule** (`rules_data_engine.md`) made interactive. NOT whole-file duplication: duplicating an entire manifest is the *rare* path, used only when adding genuinely new data (the usual start is a boilerplate template). Terminology: the TubeMap graph *fan-out* is the visual; the *manifest branch* is the lineage split. | Locked |
+| **Q3 — Branch storage** | **LOCKED (2026-05-20): branch = lineage bifurcation at a node.** A "branch" (Eve's manifest sense) splits one lineage into two **at a chosen node**: everything *upstream* of the node stays **shared** (the Tier 1 trunk is materialized once via `sink_parquet`; branches read it via `scan_parquet` — no recompute), and the child lineages **diverge downstream**. Physically this is the existing **fragment-per-component** structure — each branch is a new `!include` fragment (`wrangling/`, `output_fields/`, `assembly/`, `plots/`) wired into the master manifest; the canonical example is `Summary` / `Summary_quality` (shared source + `input_fields`, divergent wrangling/`output_fields`). This is the **Bifurcation Point Rule** (`rules_data_engine.md`) made interactive. NOT whole-file duplication: duplicating an entire manifest is the *rare* path, used only when adding genuinely new data (the usual start is a boilerplate template). Terminology: the TubeMap graph *fan-out* is the visual; the *manifest branch* is the lineage split. | Locked [Superseded by ADR-109] |
 | **Q4 — Comments / intent documentation** | **`comment:` keys (data-level), not `#` comments.** Intent documentation is a first-class **free-text `comment` field on every node / step / group / plot**, surfaced in the BLUEPRINT form. It is written into the manifest YAML as a `comment:` data key and is **preserved by the ingest** (PyYAML `SafeLoader` keeps data keys; round-trip-safe with no new dependency). The comment input MUST carry a **hover tooltip** nudging good-comment practice (e.g. "Write your intent — *why* this step, not what"). Hand-written **`#` free-form comments are NOT preserved** through a form round-trip (PyYAML strips them on load and `yaml.dump` on save) — accepted limitation. *v2:* adopt `ruamel.yaml` round-trip across loader + save paths only if `#`-comment preservation becomes a real need. Build task: BP-COMMENTS-1. | Decided 2026-05-20 |
-| **Q5 — Join authoring** | **Dedicated Joint Designer pane.** A BLUEPRINT sub-surface showing left + right ingredient schemas side-by-side with a live key-match preview, producing a canonical `join` recipe step. Not just a generic action form. | Decided |
-| **Q6 — Group/plot creation** | **Sidebar inventory list (MVP)** — a persistent list of all groups/plots with create/delete/assign affordances. **Expandable to Q6-C (add TubeMap context menu) in v2** — the two are independent affordances over the same group/plot CRUD; the context menu is purely additive, no rework. | Decided + v2 path |
+| **Q5 — Join authoring** | **Dedicated Joint Designer pane.** A BLUEPRINT sub-surface showing left + right ingredient schemas side-by-side with a live key-match preview, producing a canonical `join` recipe step. Not just a generic action form. | Decided [Superseded by ADR-109] |
+| **Q6 — Group/plot creation** | **Sidebar inventory list (MVP)** — a persistent list of all groups/plots with create/delete/assign affordances. **Expandable to Q6-C (add TubeMap context menu) in v2** — the two are independent affordances over the same group/plot CRUD; the context menu is purely additive, no rework. | Decided + v2 path [Superseded by ADR-109] |
 | **Q7 — Data inspection** | **Glimpse only** (current DataGrid + preview). No per-column stats panel or profiler in MVP. | Decided |
 
 ---
@@ -3903,6 +3925,8 @@ Each of the functionalities listed in `BLUEPRINT.md` is classified MVP (ships in
 ---
 
 ### 5. Form Architecture — Unification Mandate (resolves gaps #1, #2)
+
+> [Superseded by ADR-109.]
 
 Verification found the form layer is **half-built**: the rich 8-widget renderer (`_render_action_form`) is wired only for *editing* a node already in the logic stack (right sidebar), while *adding* a node uses a primitive Focus-tab UI (single column selector + one free-text param). Plot/component nodes have no form path at all.
 
@@ -5497,3 +5521,43 @@ Note 2026-11-15 (Eve): row order: the user is informed; warnings are clearly dis
 - A carried audit log whose hash chain is broken: the design reads D-1296 as a refusal (option O3 a); no ledger line states it.
 - The clean-up of old sessions on a server (D-1323; many-users study).
 - The fields of the register event and of the log record "imported", and every refusal line: PROVISIONAL.
+
+---
+
+## ADR-109: BLUEPRINT is rebuilt as a whole on a shared core; what it replaces in ADR-039, ADR-040, ADR-075, ADR-076 section 3 and ADR-082 (2026-12-17)
+
+**Status:** DECIDED by @evezeyl (ledger lines named in each point; the design page is `.claude/design/spaces/BLUEPRINT.md`, sections 15 and 8). BUILT: the new screen, `app/blueprint/`, replaced the old one at BP-S21 (merged 2026-12-17, commit 74d4059c). Three points of the screen are decided and being built as separate tasks (point 6). Written by an agent (task BP-D2); the D-numbers are those of the design page and the ledger, none is new.
+**Supersedes:** points of ADR-039, ADR-040, ADR-075, ADR-076 (section 3) and ADR-082, listed in the table below. Their texts stay; each changed point carries "Superseded by ADR-109".
+**Builds on:** ADR-045 (the Two-Category Law), ADR-071 (positive inclusion), ADR-077 (the flag cascades), ADR-093 (every handoff between user spaces is a file), ADR-100 (recipe format 1), ADR-104 (no silent error).
+**Not touched here:** ADR-074 (the navigator's `get_plot_ids_in_group`, which went with the retired navigator): an open question for Eve (item 243 of `FOR_EVE/QUESTIONS.md`); it is not marked.
+
+**Context.** ADR-039, 040, 075, 076 and 082 describe the first BLUEPRINT: a screen of about 5,300 lines in `wrangle_studio.py` and `blueprint_handlers.py`, a TubeMap, a 3-column contract viewer, an Apply gate, a Joint Designer, a chat helper with tool calls, and BLUEPRINT's own rules for what a recipe may hold. Eve decided to rebuild BLUEPRINT as a whole (D-0885, D-1105), with no shim and no repair of the old code (D-0031, D-1140). The new design is the page `.claude/design/spaces/BLUEPRINT.md`.
+
+**Decisions.**
+1. **A whole rebuild; the old screen goes at once.** The new screen replaces the old one with no tab and no switch (D-1368). The old code is retired and leaves a tombstone, not a copy (D-0885, D-0031; list: design page section 9).
+2. **A core without Shiny, with a layered import rule.** What BLUEPRINT may import is a rule with a boundary test (D-1136). The build of tables and plots is shared with HOME in `app/shared/` (D-1137). `app/blueprint/` holds BLUEPRINT's own code and imports the libraries and `app/shared` only.
+3. **The recipe is held as text.** Each edit is re-read and compared with the expected recipe, else refused; the comments of the file are kept; no new YAML library (D-1139, D-0174). Each change is one edit of an edit list, with undo and redo. BLUEPRINT has its own place and sessions, never HOME's recipe folder (D-1144, D-0847, D-1025).
+4. **One judge, forms from the specification.** The checker (`recipe_check`) is the only judge of what a recipe may hold; the forms are generated from `recipe_spec.yaml` and the registries; the field `context` is removed from the action entries; the actions offered at a place come from `actions_at(place)` (D-1140, D-1198, D-1154).
+5. **BLUEPRINT informs and never blocks the building.** The check runs after each change and "What HOME would say" is HOME's own gate; the export for HOME is refused only when HOME would refuse the recipe (D-0009, D-0079, D-1142). The problems of the check go to ONE place, HOME's Alerts panel in the left panel (D-1383, refined by D-1394), and a fixed problem leaves it (D-1395).
+6. **The screen** (design page 8.1): the left panel holds the tree of the recipe parts and the Alerts panel; the centre holds the lineage map as a foldable block above the tabs (D-1385; its action bar stays under it, D-1384) and the tabs Table, Plot, Recipe text and Claude (D-1364); the right panel holds the form of the part. The script that draws the map is shared with HOME and tested in both (D-1386); it lives directly in `app/src/www/` (D-1396). **Being built when this was written:** the removal of the Problems tab (D-1394), the Alerts-only rule (D-1395) and the move of `lineage_view.js` from `app/src/www/shared/` to `app/src/www/` (D-1396) are separate tasks (BP-ALERTS-ONLY); until they merge, the model and the page name the path that exists.
+7. **One executor for the preview.** The table and the plot of a half-built recipe are made by the shared build in a folder of BLUEPRINT's own, step by step, with the failing step named in plain words (D-1137, D-0176). Tier 3 may be authored as a plot's own steps (D-0063, D-0306).
+8. **Branching, joins and tables.** A branch is made at the end of a tier (D-1145, D-1149); a join is the generated form of its step; a table is added to an open recipe from a data file with the same column-type check as a new recipe (D-1381); a new recipe starts from data files with one scaffolder in BLUEPRINT (D-1163, D-1188).
+9. **The Claude helper** is a specialised recipe agent with short instructions (a fixed part and the detail of the edited place, D-1138, D-1141), a tab of the centre (D-1364); the command line runs with `--setting-sources ""` (D-1150); the API and the command line are both allowed by the deployment (D-1143, D-1146, D-1152, D-1157); it is sent the whole recipe, and each time data rows would be sent the app asks again (D-1389, D-1391); it changes only the recipe being worked on (D-1388). That the helper proposes edits and the user applies or discards them is PROVISIONAL: no ledger line says it (design page 17).
+10. **The flags keep their names** and switch the new screen: `blueprint_enabled`, `data_analysis_recipe_edit_enabled` (the recipe text is editable only with it), `blueprint_agent_enabled` (ADR-076 section 6, ADR-077).
+
+**What this supersedes** (the old text stays where it is, marked):
+
+| Old point | Superseded by | Replaced by |
+|---|---|---|
+| ADR-039: the right sidebar as the "Active Blueprint Stack"; the stacked live preview (plot over data); the Mermaid/SVG map | points 6 and 7 | forms in the right panel; tabs Table, Plot, Recipe text; the shared lineage map of the centre. The map-first idea and the click that focuses the screen stand |
+| ADR-040 point 1 (two TubeMap levels), point 2 (the 3-column contract viewer, with `output_fields` and `final_contract`), point 4 (`pre_plot_wrangling`) | points 4, 6 and 7 | one map and the tree; forms; a plot's own tier 3 (D-0063, D-0306). Point 3 (the two-way workflow) is a user need that the map keeps; it is not marked |
+| ADR-075 section 1 (the field `context` of `ui_schema`), section 5 (position rules enforced by BLUEPRINT), section 6 (the Apply gate and edit or remove after Apply), section 8 (the searchable action picker) | points 3, 4 and 5 | the checker as the only judge; `actions_at(place)`; each change one edit, shown with its check, never blocked |
+| ADR-076 section 3 (the three knowledge layers of the agent) | point 9 | the recipe agent's instructions: a short fixed part and the detail of the edited place |
+| ADR-082 section 1 (layers L1, L3, L4 as built: the contract viewer, the Glimpse on Apply, the 20-step undo); Q1 (preview on Apply only); Q3 (a branch "at a chosen node": now at the end of a tier); Q5 (the Joint Designer pane); Q6 (the sidebar inventory list); section 5 (the form architecture unification mandate) | points 3, 4, 7 and 8 | the edit list with undo and redo; the preview after each change; the generated join form; the tree; forms generated from the specification. Q2 was already superseded by D-0063 |
+
+**Alternatives not chosen.** Repairing the old screen (D-0885: the rebuild is whole); two screens side by side with a switch (D-1368); the lineage map in the left panel (D-1145; replaced by D-1385); a Problems tab inside BLUEPRINT (D-1383, D-1394).
+
+**Consequences.**
+- The retired code is `app/modules/wrangle_studio.py`, `app/handlers/blueprint_handlers.py`, `app/modules/blueprint_plot_view.py`, `blueprint_tier_refusal.py`, `plot_defaults_form.py`, and in `libs/blueprint_arch/src/blueprint_arch/`: `agent_adapter.py`, `agent_context.py`, `agent_tools.py`, `agent_tool_parser.py`, `blueprint_mapper.py`, `data_analysis_recipe_navigator.py`, `group_plot_manager.py`, `join_designer.py`, `schema_registry.py`, `widget_text.py`. `blueprint_arch` keeps `draft_session.py` and `recipe_agent.py` (and `new_recipe.py`, which the design page lists for removal).
+- The UML model, the design page, `current_limits.md` and the user pages are drawn for the new screen (task BP-D2).
+- Not marked here and still to be checked against the design page by the reviewer: ADR-076 sections 1, 2, 4 to 7 (the adapters, the configuration, the data toggle, the proposal discipline, the flag, the creation report), changed in part by D-1143, D-1146, D-1150, D-1152; ADR-082 sections 2a, 3 and 6.
