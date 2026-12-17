@@ -128,9 +128,13 @@ def test_the_bootloader_with_the_helper_flag_off_by_override_says_nothing(tmp_pa
 
 
 def test_blueprint_shows_the_reason_where_the_helper_would_be():
-    text = (REPO / "app" / "handlers" / "home_theater.py").read_text(encoding="utf-8")
-    assert 'ptype == "blueprint_agent_chat" and getattr(bootloader, "helper_off_reason"' in text
-    assert "_render_blueprint_agent_off(bootloader.helper_off_reason)" in text and "blueprint_agent_off_reason" in text
+    from types import SimpleNamespace
+    from app.blueprint.helper_tab import HelperPanel
+    boot = SimpleNamespace(helper_off_reason="set users: one", is_enabled=lambda flag: False)
+    panel = HelperPanel.from_bootloader(boot)
+    assert panel is not None and panel.deployment.reason == "set users: one"             # the Claude tab says why the helper is off (D-1390)
+    quiet = SimpleNamespace(helper_off_reason="", is_enabled=lambda flag: False)
+    assert HelperPanel.from_bootloader(quiet) is None                                      # flag off, nothing to say: no tab
 
 
 def test_the_command_line_is_allowed_on_one():
