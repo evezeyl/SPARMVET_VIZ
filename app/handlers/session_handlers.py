@@ -1162,7 +1162,8 @@ def define_session_server(input, output, session, *,
             _switch_data()
             saved_log = latest.get("notification_log", [])
             if saved_log and notification_log is not None:
-                notification_log.set(saved_log)
+                from app.shared.notices import restore_home_lines
+                notification_log.set(restore_home_lines(notification_log.get(), saved_log))      # D-1412: a session holds HOME's lines only
             _record_restore(session_id, "restored", f"restored the save of {str(latest.get('saved_at') or '')[:16].replace('T', ' ')} with {len({n.get('id') for n in steps})} step(s)",
                             save=Path(str(latest.get("file") or "")).name, steps=len({n.get("id") for n in steps}),
                             recipe=(f"ran on the session's copy of the template (hash {run.sha256[:12]})" if run else "ran on the recipe on disk"))

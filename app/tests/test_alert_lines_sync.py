@@ -121,3 +121,28 @@ def test_home_theater_filters_the_alerts_by_the_open_space():
     src = (Path(__file__).resolve().parents[1] / "handlers" / "home_theater.py").read_text()
     assert 'lines_of_space(notification_log.get(), space)' in src
     assert 'safe_input(input, "sidebar_nav", frame_widths.HOME)' in src and "alert_links_on" not in src
+
+
+def test_restore_brings_back_only_home_lines_and_keeps_the_live_blueprint_lines():
+    from app.shared.notices import restore_home_lines
+    live = [HOME, {"ts": "t", "msg": "live bp", "type": "error", "src": "blueprint"}]
+    saved = [{"ts": "s", "msg": "saved home", "type": "info"},
+             {"ts": "s", "msg": "old bp", "type": "error", "src": "blueprint"},
+             {"ts": "s", "msg": "old gallery", "type": "info", "src": "gallery"}]
+    out = restore_home_lines(live, saved)
+    assert sorted(e["msg"] for e in out) == ["live bp", "saved home"]
+
+
+def test_the_save_keeps_only_home_lines():
+    from app.modules.audit_session_save import save_audit_session
+
+    class SM:
+        writable = True
+        got = None
+
+        def write_t3_ghost(self, **kw):
+            SM.got = kw["notification_log"]
+
+    log = [HOME, {"ts": "t", "msg": "bp", "type": "error", "src": "blueprint"}]
+    assert save_audit_session({"session_id": "s1"}, SM(), log) is None
+    assert SM.got == [HOME]
