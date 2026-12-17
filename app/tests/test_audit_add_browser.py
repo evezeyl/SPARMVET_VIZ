@@ -157,7 +157,7 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     entry = page.locator("#trial_entry_ui")
     expect(entry).to_contain_text("written at 0 of 2 places")
     expect(entry).to_contain_text("Nothing is written at a pending place")
-    assert page.locator(ADD).count() == 2
+    expect(page.locator(ADD)).to_have_count(2, timeout=15_000)          # the buttons are drawn by an output of their own: wait for them, a count taken at once raced it
     reason_box(page).fill(REASON)
     reason_box(page).press("Tab")
     expect(page.locator(ADD).first).to_be_enabled(timeout=15_000)
@@ -166,9 +166,9 @@ def test_two_places_are_written_one_at_a_time_with_one_reason_and_the_other_plac
     expect(page.locator("#shiny-notification-panel")).to_contain_text("Written at 1 of 2 places", timeout=30_000)
     expect(page.locator("#shiny-notification-panel")).to_contain_text("recomputed on the new state", timeout=30_000)
     expect(entry).to_contain_text("written at 1 of 2 places")
-    assert page.locator(ADD).count() == 1, "the other place is still pending"
+    expect(page.locator(ADD), "the other place is still pending").to_have_count(1, timeout=15_000)
     assert reason_box(page).count() == 0 and REASON in entry.inner_text(), "the reason is locked: the same at every place"
-    assert page.locator("[id^='t3_delete_']").count() == 1, "nothing is written at the pending place"
+    expect(page.locator("[id^='t3_delete_']"), "nothing is written at the pending place").to_have_count(1, timeout=15_000)
     if GHOST:
         mine = [n for n in newest_session_steps() if n["reason"] == REASON]
         assert len(mine) == 1 and sorted(mine[0]["decision_places"]) == ["T1:Quality_metrics", "T1:ResFinder"] and mine[0]["user_verified"] is True

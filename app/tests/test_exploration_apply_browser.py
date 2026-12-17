@@ -99,7 +99,8 @@ def _assert_idle(page: Page, user_dir: Path, what: str, settle_s: int = 90) -> N
 
 def _start(page: Page, url: str) -> None:
     page.goto(url)
-    page.wait_for_timeout(4_000)
+    # either the recipe selector (the full instance, empty choice) or the opened recipe shows: a fixed wait raced the start of the page (the selector came at 5 s)
+    page.wait_for_selector("#data_analysis_recipe_id, #data_view", timeout=120_000)
     if page.locator("#data_analysis_recipe_id").count() and not page.locator("#data_view").count():
         _choose_recipe(page, "1_test_data_ST22_dummy")        # the full instance opens on the empty choice (D-0741)
     try:
