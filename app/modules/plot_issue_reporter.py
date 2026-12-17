@@ -27,6 +27,7 @@ from datetime import datetime
 from shiny import reactive
 
 from app.modules.flush_now import after_flush_then_flush
+from app.shared.notices import ALERT_CAP, HOME_SPACE, append_line, space_of
 
 from utils.fix_text import fix_label
 
@@ -36,7 +37,6 @@ def plot_warning_text(warning) -> str:
 
 
 ISSUE_CAP = 50   # entries kept in session_processing_issues
-ALERT_CAP = 20   # entries kept in the Alerts panel, as make_notifier keeps them
 
 
 def make_issue_reporter(session, session_processing_issues, notification_log):
@@ -58,9 +58,9 @@ def make_issue_reporter(session, session_processing_issues, notification_log):
                         wrote = True
                 if notification_log is not None:
                     current = notification_log.get()
-                    if not any(e.get("msg") == message and e.get("type") == kind for e in current):
-                        alert = {"ts": datetime.now().strftime("%H:%M:%S"), "msg": message, "type": kind}
-                        notification_log.set((current + [alert])[-ALERT_CAP:])
+                    if not any(e.get("msg") == message and e.get("type") == kind and space_of(e) == HOME_SPACE for e in current):
+                        alert = {"ts": datetime.now().strftime("%H:%M:%S"), "msg": message, "type": kind, "src": HOME_SPACE}      # plot problems are HOME's (D-1412)
+                        notification_log.set(append_line(current, alert, ALERT_CAP))
                         wrote = True
         return wrote
 

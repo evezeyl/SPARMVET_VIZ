@@ -3,7 +3,7 @@
 Shared by HOME and BLUEPRINT (D-1137; design round 2, section 1.6): it imports Shiny and nothing of HOME (`app/tests/test_import_boundary.py`, rule 2).
 
 `make_notifier(notification_log, panel, part)` returns `_notify(msg, type, duration)`, which shows a toast (`ui.notification_show`) and
-appends `{"ts": "HH:MM:SS", "msg": ..., "type": ...}` to `notification_log` (the last 20 entries, the Alerts panel). With no log it only shows.
+appends `{"ts": "HH:MM:SS", "msg": ..., "type": ..., "src": "home"}` to `notification_log` (the last 20 entries of the space, the Alerts panel of HOME; D-1412). With no log it only shows.
 
 The result lines: a panel (Data Import, Export, Session, the audit trial) writes the result of an action as ONE line. The line belongs to its
 action: the next action of the same panel replaces it (one fixed notification id for each panel), and it is removed when the thing it talks
@@ -15,7 +15,7 @@ from one session to another; the notices of the panels are not removed by it, be
 result line replaces the earlier one (a session that is made by the upload itself, from no session, must not take away the line of that upload).
 
 # @deps
-# provides: constant:BLUEPRINT_PICK_INPUT, function:alert_row, function:sync_source_lines, function:make_source_alert, function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
+# provides: constant:BLUEPRINT_PICK_INPUT, function:alert_row, function:space_of, function:lines_of_space, function:restore_home_lines, function:append_line, constant:SPACES, constant:ALERT_CAP, function:sync_source_lines, function:make_source_alert, function:make_notifier (returns _notify, with _notify.action and _notify.as_one_result), function:result_id, function:panel_ids, function:all_result_ids, class:Scope, class:Change, constant:PANELS, function:scope_change, function:combine
 # consumes: shiny.ui, datetime
 # consumed_by: app/src/server.py, app/handlers/session_handlers.py, app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/filter_and_audit_handlers.py, app/handlers/export_handlers.py, app/handlers/data_import_handlers.py, app/handlers/example_data_handlers.py, app/handlers/lineage_handlers.py, app/handlers/metadata_update_handlers.py, app/handlers/recipe_gate_handlers.py, app/handlers/session_list_handlers.py, app/handlers/template_notice_handlers.py, app/handlers/trial_handlers.py, app/handlers/result_lines_handlers.py, app/tests/test_result_lines.py, app/tests/test_alert_lines_sync.py, app/tests/blueprint_map_app.py, app/blueprint/screen.py (through app/src/server.py), app/handlers/home_theater.py (alert_row)
 # doc: .claude/rules/ui_implementation_contract.md#result-lines-of-the-panels
@@ -42,19 +42,48 @@ PANELS: dict[str, tuple[str, ...]] = {
 
 
 
-def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: int = 20) -> list[dict]:
-    """The log with the lines of `source` made equal to `lines` (list of (text, type) or (text, type, key)): a line whose problem is gone is removed, a new one is added, a line still there is kept as it is; the lines of other sources and HOME's own lines are untouched and never pushed out by `source`: it gets only the room left under `keep`, and a line that does not fit is not written (so a repeated sync with the same set writes nothing) (D-1395). `key` is the place that fixes the problem (a node of BLUEPRINT's tree, D-1407); "" or absent means the line has no place and stays plain text. A line is the same line when text and key are both the same."""
+# The user spaces an Alerts line can belong to: the `src` of a line (D-1412). The Alerts of a space show only its own lines; the cap is per space.
+HOME_SPACE = "home"
+BLUEPRINT_SPACE = "blueprint"
+SPACES = (HOME_SPACE, BLUEPRINT_SPACE, "gallery", "test_lab")
+ALERT_CAP = 20
+
+
+def space_of(entry: dict) -> str:
+    """The user space a line belongs to. A line with no `src` (every line written before D-1412, also in a saved session) is HOME's."""
+    return entry.get("src") or HOME_SPACE
+
+
+def lines_of_space(log: list[dict], space: str) -> list[dict]:
+    """The lines of the Alerts log that the Alerts panel of `space` shows (D-1412): its own, never those of another user space."""
+    return [e for e in log if space_of(e) == space]
+
+
+def restore_home_lines(live: list[dict], saved: list[dict]) -> list[dict]:
+    """The log after a Restore (D-1412, D-1395): a session is HOME's, so only the HOME lines of the saved log come back; the lines of the other spaces stay as they are now (BLUEPRINT's come from the live check of its open draft). Lines of another space inside an older save are dropped."""
+    return [e for e in live if space_of(e) != HOME_SPACE] + lines_of_space(saved, HOME_SPACE)
+
+
+def append_line(log: list[dict], entry: dict, keep: int = ALERT_CAP) -> list[dict]:
+    """The log with `entry` added; the cap is per user space: only the oldest lines of the same space go out, the lines of another space never do (D-1412)."""
+    space = space_of(entry)
+    new = list(log) + [entry]
+    mine = [i for i, e in enumerate(new) if space_of(e) == space]
+    drop = set(mine[:max(0, len(mine) - keep)])
+    return [e for i, e in enumerate(new) if i not in drop]
+
+
+def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: int = ALERT_CAP) -> list[dict]:
+    """The log with the lines of `source` (a user space, D-1412) made equal to `lines` (list of (text, type) or (text, type, key)): a line whose problem is gone is removed (D-1395), a new one is added, a line still there is kept as it is; the lines of other spaces are untouched. The cap `keep` is per space, so `source` never pushes out another space's lines; a line that does not fit is not written (a repeated sync with the same set writes nothing). `key` is the place that fixes the problem (a node of BLUEPRINT's tree, D-1407); "" or absent means the line has no place and stays plain text. A line is the same line when text and key are both the same."""
     def parts(line: tuple) -> tuple[str, str, str]:
         return line[0], line[1], (line[2] if len(line) > 2 and line[2] else "")
 
-    others = [e for e in log if e.get("src") != source]
-    room = max(0, keep - len(others))
     wanted = {(text, key) for text, _, key in map(parts, lines)}
-    mine = [e for e in log if e.get("src") == source and (e.get("msg"), e.get("key", "")) in wanted][:room]
+    mine = [e for e in log if space_of(e) == source and (e.get("msg"), e.get("key", "")) in wanted][:keep]
     have = {(e.get("msg"), e.get("key", "")) for e in mine}
     stamp = datetime.now().strftime("%H:%M:%S")
     for text, kind, key in map(parts, lines):
-        if len(mine) >= room:
+        if len(mine) >= keep:
             break
         if (text, key) not in have:
             entry = {"ts": stamp, "msg": text, "type": kind, "src": source}
@@ -63,7 +92,7 @@ def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: in
             mine.append(entry)
             have.add((text, key))
     allowed = {id(e) for e in mine}
-    kept = [e for e in log if e.get("src") != source or id(e) in allowed]
+    kept = [e for e in log if space_of(e) != source or id(e) in allowed]
     kept += [e for e in mine if all(e is not k for k in kept)]
     return kept
 
@@ -72,16 +101,11 @@ def sync_source_lines(log: list[dict], source: str, lines: list[tuple], keep: in
 BLUEPRINT_PICK_INPUT = "bp-alert_pick"
 
 
-def alert_links_on(blueprint_enabled: bool, open_space: str, blueprint_space: str) -> bool:
-    """A BLUEPRINT line of the Alerts panel is a button only while BLUEPRINT is enabled and is the open user space (D-1407); the app has no handoff between spaces."""
-    return bool(blueprint_enabled) and open_space == blueprint_space
-
-
-def alert_row(entry: dict, color: str, links_on: bool):
-    """One line of HOME's Alerts panel. A BLUEPRINT line that carries the place that fixes it is a button (reachable by keyboard) while `links_on` (BLUEPRINT is enabled and the open user
-    space); a click sets `BLUEPRINT_PICK_INPUT` to the place and the screen picks it like a tree click (D-1407). Any other line, and a BLUEPRINT line without a place, is plain text."""
+def alert_row(entry: dict, color: str):
+    """One line of an Alerts panel. A BLUEPRINT line that carries the place that fixes it is a button (reachable by keyboard); only BLUEPRINT's own Alerts panel shows such lines (D-1412),
+    so no switch of user space is needed. A click sets `BLUEPRINT_PICK_INPUT` to the place and the screen picks it like a tree click (D-1407). Any other line, and a BLUEPRINT line without a place, is plain text."""
     style = f"color:{color};"
-    if links_on and entry.get("src") == "blueprint" and entry.get("key"):
+    if entry.get("src") == BLUEPRINT_SPACE and entry.get("key"):
         text = ui.tags.button(entry.get("msg", ""), type="button", class_="spv-text-xs spv-alert-link", style=style, title="Open the place that fixes this",
                               onclick=f"Shiny.setInputValue({json.dumps(BLUEPRINT_PICK_INPUT)}, {json.dumps(entry['key'])}, {{priority: 'event'}});")
     else:
@@ -186,9 +210,8 @@ def make_notifier(notification_log=None, panel: str | None = None, part: str = "
         if notification_log is None:
             return
         ts = datetime.now().strftime("%H:%M:%S")
-        entry = {"ts": ts, "msg": str(msg), "type": type}
-        current = notification_log.get()
-        notification_log.set((current + [entry])[-20:])
+        entry = {"ts": ts, "msg": str(msg), "type": type, "src": HOME_SPACE}      # the panels of the notifier are HOME's (D-1412)
+        notification_log.set(append_line(notification_log.get(), entry))
 
     def _show(msg, type, duration):
         if nid:
