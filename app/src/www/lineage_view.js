@@ -254,10 +254,10 @@
       var all = el("button", "spv-lin-all", "All original tables of this group");
       all.type = "button";
       all.disabled = !g.first_places.length;
-      all.addEventListener("click", function () { lastClick = { id: null, t: 0 }; choose(g.id, g.first_places.slice()); });
+      all.addEventListener("click", function () { choose(g.id, g.first_places.slice()); });
       var clear = el("button", "spv-lin-clear", "Clear");
       clear.type = "button";
-      clear.addEventListener("click", function () { lastClick = { id: null, t: 0 }; choose(g.id, []); });
+      clear.addEventListener("click", function () { choose(g.id, []); });
       head.appendChild(all); head.appendChild(clear);
       list.appendChild(head);
       g.nodes.forEach(function (id) {
@@ -356,19 +356,19 @@
       e.addEventListener("mouseleave", function () { if (st.hot === id) { st.hot = null; paint(); } });
       e.addEventListener("focus", function () { st.hot = id; paint(); });
       e.addEventListener("blur", function () { if (st.hot === id) { st.hot = null; paint(); } });
-      // HOME only (D-1421): a double click on a node shows it, as its "Show" button does. The first click of the double click chooses as a single click does; the second is not a choice
-      // (the same node within 500 ms) and the double click puts the choice back as it was before the first click, so a double click never leaves the choice changed. Shift+Enter does the same from the keyboard
-      // (Enter and Space choose).
-      e.addEventListener("click", function (ev) {
+      // HOME only (D-1421): a double click on a node shows it, as its "Show" button does. Every click chooses as a single click does, nothing is swallowed; the browser's own "dblclick"
+      // (both clicks on the same element) shows the node and puts the choice back as it was before the first click, so a double click never leaves the choice changed
+      // (two toggles of one node already do, but a node chosen among several would not). Shift+Enter shows from the keyboard (Enter and Space choose).
+      e.addEventListener("click", function () {
         var now = Date.now();
-        if (!single && lastClick.id === id && now - lastClick.t < 500) { lastClick.t = now; return; }      // the second click of a double click on the same node (the browser's own count would also take two quick clicks on neighbouring lines)
+        if (!single && !(lastClick.id === id && now - lastClick.t < 500)) before = { chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice() };
         lastClick = { id: id, t: now };
-        before = single ? null : { chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice() };
         activate(id);
       });
       if (!single) e.addEventListener("dblclick", function (ev) {
         ev.preventDefault();
-        if (before) { st.chosen = before.chosen; st.order = before.order; before = null; root.setAttribute("data-chosen", JSON.stringify(flat())); remember(); sendNs("lineage_chosen", flat()); paint(); }
+        if (before && JSON.stringify(before.chosen) !== JSON.stringify(st.chosen)) { st.chosen = before.chosen; st.order = before.order; root.setAttribute("data-chosen", JSON.stringify(flat())); remember(); sendNs("lineage_chosen", flat()); paint(); }
+        before = null;
         showNode(id);
       });
       e.addEventListener("keydown", function (ev) {

@@ -1523,7 +1523,8 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 /* ── 44. HOME lineage panel: the shown mark is a filled green mark with a tick (D-1422; PROVISIONAL, the green is corrected on screen) ──── */
 /* The only new colour is the green #1e7e34 (white text on it: 5.1 to 1, rules_css_style_spec.md section 1c). The mark says the word "shown" and a tick, so the state is not told by colour alone.
    "Show" stays the plain small button of section 31. The teal of the dots keeps its meaning (rules_css_style_spec.md section 9g) and the hover outline is unchanged. */
-.spv-lin-shown { font-size: 0.65rem; font-weight: 700; color: #ffffff; background: #1e7e34; border: 1px solid #1e7e34; border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.spv-lin-shown { font-size: 0.65rem; font-weight: 700; color: #ffffff; background: #1e7e34; border: 1px solid #1e7e34; border-radius: 3px; padding: 0 4px; white-space: nowrap; pointer-events: none; }
+
 .spv-lin-shown:not(:empty)::before { content: "\2713\00a0"; }
 .spv-lin-shown:empty { display: none; }
 .spv-lin-shownbg { fill: #1e7e34; pointer-events: none; }
