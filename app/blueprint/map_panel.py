@@ -1,7 +1,7 @@
 """The map of the data on the BLUEPRINT screen (slice BP-S19; design BLUEPRINT.md section 3 "The map for navigation" and section 8.1; D-1145).
 
 WHAT THE USER SEES. In the left panel, above the tree of the recipe parts, a foldable "Map of the data": the same picture HOME draws in its panel "Path of the data" (the shared
-layout `utils.lineage_layout`, the shared script `app/src/www/lineage_view.js`). A click on a dot selects that place, exactly as a click on its line in the tree does, and a click on a
+layout `utils.lineage_layout`, the shared script `app/src/www/shared/lineage_view.js`). A click on a dot selects that place, exactly as a click on its line in the tree does, and a click on a
 line in the tree moves the mark on the map to the dot: ONE selection (`selected` of the screen), two ways to make it. Under the map, the menu of the selected node: "Branch from here" (the
 branch actions of the end of that tier, the same buttons the right panel offers), "Add a step here", "Show in the recipe text".
 
@@ -19,7 +19,7 @@ Two-Category Law: `map_view`, `place_of_key`, `key_of_place`, `file_of_selection
 
 # @deps
 # provides: function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places, class:MapView
-# consumes: app/blueprint/screen_model.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_edit.py, app/src/www/lineage_view.js
+# consumes: app/blueprint/screen_model.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_edit.py, app/src/www/shared/lineage_view.js
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_map_panel.py, app/tests/test_blueprint_map_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1), config/ui/theme.css (section 38), .claude/knowledge/decision_ledger.md (D-1145, D-1149)
 # @end_deps

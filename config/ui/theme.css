@@ -37,7 +37,7 @@
  *  35. HOME Audit mode: the entry of a step in the right panel and the right panel per tier
  *  36. A metadata update of a session (S7): a step set aside (red) or applied again on its card, the result in Data Import
  *  37. BLUEPRINT screen (BP-S18): bar, three panels, tree, forms, tables
- *  38. BLUEPRINT screen: the map of the data in the left panel (BP-S19)
+ *  38. BLUEPRINT screen: the map of the data in the central panel (BP-S19, BP-MAP-CENTRE)
  *  39. BLUEPRINT Claude helper tab (BP-S20): the proposal as a diff, the notes
  */
 
@@ -1239,7 +1239,7 @@ body:has(#home_opening_cover) #session_management_ui { visibility: hidden; }
 body:has(#home_opening_cover) #id_warning_ui { visibility: hidden; }
 
 /* ── 29. HOME lineage panel in Audit mode (D-0629, D-0634) ───────────────── */
-/* app/handlers/lineage_handlers.py draws the container, app/src/www/lineage_view.js builds the list and the map. THE MAP SHOWS MEANING, NOT TIER (Eve, 2026-12-01; PROVISIONAL, D-0634) and says each meaning ONCE, in the legend, not on each line:
+/* app/handlers/lineage_handlers.py draws the container, app/src/www/shared/lineage_view.js builds the list and the map. THE MAP SHOWS MEANING, NOT TIER (Eve, 2026-12-01; PROVISIONAL, D-0634) and says each meaning ONCE, in the legend, not on each line:
    grey #6c757d = can be viewed, cannot be edited (a source file, the figure of a plot); teal #10a395 = an editable place whose lineage can be followed; red #d62828 = the lineage cannot YET be followed (a join of a kind the app does not follow, D-0452,
    D-0844; a row condition can still be written there); black #1a1a1a = the current selection; amber #ffc107 (tint #fff3cd on the list line) = built from the selection; "*" in bold dark teal = holds an audit step. Shape: a square is a table, a circle a figure.
    No colour changes on hover; a keyboard focus has a visible outline (:focus-visible). 2026-11-26: the list and the map have their own sizes (drag handles, kept in local storage), the map pans and zooms, the line Chosen is bold dark teal on the amber tint, the tag no plot is the result colour, the column headings and the graph numbers are SVG text. */
@@ -1506,9 +1506,9 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-bp-pre { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 4px; padding: 6px; max-height: 60vh; overflow: auto; }
 .spv-bp-typesel { height: 26px; padding: 0 6px; font-size: 0.75rem; }
 
-/* ── 38. BLUEPRINT screen: the map of the data in the left panel (BP-S19, design 3 and 8.1; PROVISIONAL; existing tokens only) ──── */
+/* ── 38. BLUEPRINT screen: the map of the data in the central panel, a foldable block above the tabs (BP-S19, BP-MAP-CENTRE, D-1385; design 3 and 8.1; PROVISIONAL; existing tokens only) ──── */
 /* The map is HOME's panel (section 29) in single mode (`data-single="1"`): the list, the drag handles and the list of chosen places are hidden here (the tree is the list, one place is selected). */
-.spv-bp-map { margin: 0 0 8px 0; border-bottom: 1px solid #e9ecef; padding-bottom: 6px; }
+.spv-bp-map { margin: 0 0 8px 0; padding: 6px 10px; background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 .spv-bp-map > summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; color: #345beb; }
 .spv-bp-map > summary:focus-visible { outline: 2px solid #1a1a1a; }
 .spv-bp-mapwrap { max-width: 100%; overflow: hidden; }
