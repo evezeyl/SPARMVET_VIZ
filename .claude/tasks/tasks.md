@@ -267,7 +267,7 @@ Plan: `.claude/design/home_stage2_mechanism_spec.md` section 5 (packages P0-P12;
 
 ### P9-P11 - audit screen, replacing the old model
 
-- [ ] **AUDIT-USABILITY-1** `[sonnet/low]` — before the dialog wording is final: 2-3 scientists who did not write the design use it on the ST22 recipe, thinking aloud (persona 5 of `design_review_personas.md`). Depends: dialog built.
+- [ ] **AUDIT-USABILITY-1** `[sonnet/low]` — before the dialog wording is final: 2-3 scientists who did not write the design use it on the ST22 recipe, thinking aloud (persona 5 of `design_review_personas.md`). Depends: dialog built. <!-- audit:allow-old-word -->
 - [ ] **FILTER-PICKERS-1** `[sonnet/medium]` — Eve 2026-11-15 (channel M84 point 9; ADR-104 point 4 note): in the HOME filter a Date column gets a date picker, a Boolean column a two-choice control, and text greater/less is not offered (reversible). Every type is usable with the control that fits it. Starts after typed values (ADR-104 point 7) is merged; the value list served on demand while typing comes with it. Eve 2026-11-15 (channel M87 point 4): Time and Duration columns needed controls too (Eve: every type usable). TEXT CORRECTED 2026-11-26 to what is built: today `ops_for_column` (`app/modules/t3_audit_engine.py:330-357`) offers a time of day and a duration the comparisons (eq, ne, gt, ge, lt, le) and `between`, with no list (P2 below); the controls are P3 (a time of day: three number boxes) and P4 (a duration: a number with 8 units); only a column of another type (binary, lists, ...) is offered nothing (`not_offered_line`, `:360`). Partly done (2026-12-17): merged a386422a (HOME filter dialog offers a control that fits the type), fix c19d0b65; left: her eight choices.
   - MERGED in `a386422a` (2026-11-16), not pushed; the next push needs one full control run on the merged tree. PROVISIONAL (FILTER-PICKERS-1, an agent's choice, waits for Eve), one line per choice; the points for Eve are in `tmpAI/filter_pickers_points_for_eve.md` of the worktree:
   - P1 PROVISIONAL: a true/false column offers equal and not equal only (`ops_for_column`).
@@ -1501,7 +1501,7 @@ Deferred by the owner to her own testing (2026-11-20 evening; no ledger line):
 - [tasks_archive_hygiene_2026-05-21.md](archives/tasks_archive_hygiene_2026-05-21.md) — archive file of the older work
 - [tasks_archive_phase9.md](archives/tasks_archive_phase9.md) — archive file of the older work
 - [tasks_test_22J.md](archives/tasks_test_22J.md) — archive file of the older work
-- [test_ui_persona_archived_20260505.md](archives/test_ui_persona_archived_20260505.md) — archive file of the older work
+- [test_ui_persona_archived_20260505.md](archives/test_ui_persona_archived_20260505.md) — archive file of the older work <!-- audit:allow-old-word -->
 
 - D0 of HOME-DEMO-UPLOAD (2026-11-28): the demo deployment file `config/deployment/demo/202612_demo_deployment.yaml`: done (developer app features, shipped recipes folder, `USER_DIRECTORY/` as user_data; test `app/tests/test_demo_deployment_file.py`). Does NOT yet work with it: a recipe without its data is rejected at start; no upload key or off-by-default upload (D-0439, D-0440); no `locations.logs`; the app writes at the root of the user directory (no `SPARMVET-VIZ_APP`); an upload overwrites the file at the recipe's source.path (repository test data for shipped recipes) until the store by hash exists.
 
