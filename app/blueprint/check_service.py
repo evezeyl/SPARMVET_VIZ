@@ -134,7 +134,7 @@ class CheckService:
         path = Path(recipe_file)
         problems = validate_data_analysis_recipe(path, "run", True, name_check=self.name_check)
         if problems:
-            return HomeVerdict(True, tuple(problems), advice_warnings(path))
+            return HomeVerdict(True, tuple(problems), warnings=advice_warnings(path))
         warnings = list(advice_warnings(path))
         try:
             data = self.data_check(path)
@@ -142,7 +142,7 @@ class CheckService:
             # a data check that cannot run is a refusal here, as a gate that cannot run is in HOME
             failed = f"the data check could not run ({type(exc).__name__}: {exc})"
             return HomeVerdict(True, (DataAnalysisRecipeProblem(path.name, "data", f"[CHECK] {failed}; the recipe is not accepted",
-                                                                 "This is a fault of the app, not of the recipe: report it."),), tuple(warnings), failed)
+                                                                 "This is a fault of the app, not of the recipe: report it."),), warnings=tuple(warnings), check_failed=failed)
         warnings += list(data.warnings)
         return HomeVerdict(False, (), tuple(data.problems), tuple(warnings))
 

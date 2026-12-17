@@ -885,9 +885,8 @@ class ScreenModel:
         if sel.holder == "plot":
             lines.append("Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2.")
         elif sel.tier == "tier2" and sel.holder == "schema" and isinstance(raw, dict):
-            feeds = [j for j, body in (raw.get("joins") or {}).items() if isinstance(body, dict) and sel.ident in (body.get("ingredients") or [])]
-            if feeds:
-                lines.append(f"This step changes table {sel.ident}'s own result. Joins that use table {sel.ident} read its T1, so they will not see it.")
+            if recipe_tiers.joins_reading(raw, sel.ident):
+                lines.append(recipe_tiers.tier2_unseen_words(sel.ident))
         return lines
 
     # -- export for HOME (design 6.2, 8.2; D-1142) ---------------------------------------------------------------------------------------------------------

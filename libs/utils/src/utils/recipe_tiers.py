@@ -20,8 +20,8 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies
-# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py
+# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
 # doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
@@ -151,6 +151,30 @@ def schema_bodies(raw: dict) -> Dict[str, Any]:
     if METADATA_SCHEMA in raw:
         found[METADATA_SCHEMA] = raw[METADATA_SCHEMA]
     return found
+
+
+def joins_reading(raw: dict, table_id: str) -> List[str]:
+    """The ids of the joins that list the table among their ingredients (a join reads the TIER 1 of each ingredient)."""
+    joins = raw.get("joins") if isinstance(raw, dict) else None
+    found: List[str] = []
+    for join_id, body in (joins.items() if isinstance(joins, dict) else []):
+        ingredients = body.get("ingredients") if isinstance(body, dict) else None
+        if any(isinstance(item, dict) and item.get("dataset_id") == table_id for item in (ingredients if isinstance(ingredients, list) else [])):
+            found.append(join_id)
+    return found
+
+
+def tier2_unseen_words(table_id: str) -> str:
+    """The one information line (D-1367, D-1380; words PROVISIONAL) of a table whose own tier 2 a join does not read; BLUEPRINT's form and HOME's check (advice S12) both show it."""
+    return f"This step changes table {table_id}'s own result. Joins that use table {table_id} read its T1, so they will not see it."
+
+
+def tables_hidden_from_joins(raw: dict) -> List[str]:
+    """The ids of the tables that have tier-2 steps AND are read by at least one join: those steps change the table's own result only (once per table, however many joins read it)."""
+    if not isinstance(raw, dict):
+        return []
+    return [table_id for table_id, body in schema_bodies(raw).items()
+            if isinstance(body, dict) and step_list(body, "tier2") and joins_reading(raw, table_id)]
 
 
 def collection_body(raw: dict, collection_id: str) -> Any:

@@ -179,12 +179,14 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("1 error")
-    marks = page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!")
-    expect(marks).to_have_count(1, timeout=15000)
+    # The mark is the text element right after the dot of its place. The demo recipe also carries the advice S12 at T2:ResFinder, which the map marks too
+    # (BP-S19 counts advices), so the test looks at the place it creates (T1:Summary) and leaves the S12 mark alone.
+    mark = _dot(page, "T1:Summary").locator("xpath=following-sibling::*[1]")
+    expect(mark).to_have_text("!", timeout=15000)
     page.click("#bp-undo")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
-    expect(page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!")).to_have_count(0, timeout=15000)
+    expect(mark).not_to_have_text("!", timeout=15000)
 
 
 def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):

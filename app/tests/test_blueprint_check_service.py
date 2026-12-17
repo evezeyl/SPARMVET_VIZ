@@ -140,6 +140,17 @@ def test_home_only_rules_are_in_the_verdict_and_not_in_the_build_check(tmp_path,
     assert [str(p) for p in verdict.problems] == [str(p) for p in _home_problems(path)]
 
 
+def test_a_refused_verdict_keeps_the_advices_as_warnings_and_no_data_problems(cases, service, monkeypatch):
+    """The slots of HomeVerdict are named: a refusal has no data problems, its advices are in `warnings`, a failed check sets `check_failed`."""
+    monkeypatch.setattr(cs, "advice_warnings", lambda path: ("an advice",))
+    bad = service.home_would_say(next(p for n, p in cases.items() if n.endswith("v_unknown_action")))
+    assert bad.refused and bad.data_problems == () and bad.warnings == ("an advice",) and bad.check_failed is None
+    ok = cases["testing/recipes/3_test_no_joins.yaml"]
+    monkeypatch.setattr(cs, "check_data", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    failed = service.home_would_say(ok)
+    assert failed.refused and failed.data_problems == () and "an advice" in failed.warnings and "boom" in failed.check_failed
+
+
 def test_the_words_of_the_verdict(cases, service):
     ok = service.home_would_say(cases["testing/recipes/3_test_no_joins.yaml"])
     assert not ok.refused and ok.text.startswith("HOME would open this recipe")
