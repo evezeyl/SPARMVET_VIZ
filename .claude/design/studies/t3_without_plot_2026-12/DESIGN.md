@@ -1,94 +1,102 @@
-# Where a table with no plot writes its tier 3 steps (study, 2026-12-17)
+# Where a recipe writes a T3: a shared, named T3 that plots choose (study, revised 2026-12-17)
 
-Task T3-WITHOUT-PLOT-DESIGN, decision D-1410. A design study: nothing is built. Written by a builder agent; every choice here is a PROPOSAL, Eve decides.
-Tags: **DECIDED** (a ledger line taken by Eve), **CONFIRM** (my reading of a decision, to confirm), **OPEN** (not decided), **MINE** (my proposal).
+Tasks T3-WITHOUT-PLOT-DESIGN (D-1410) and T3-SHARED-STUDY-REVISE (D-1417 to D-1420). A design study: nothing is built. Written by a builder agent; every choice marked MINE is a PROPOSAL, Eve decides. This version replaces the first one (options A to D, commit 24e34e48), which was written before her answer 248.0.
+Tags: **DECIDED** (a ledger line taken by Eve), **CONFIRM** (my reading of a decision, to confirm), **OPEN**, **MINE** (my proposal).
 
 ## 0. Flags first
 
-1. **Option C changes a result if it is migrated wrongly.** It moves the tier 3 steps of the 7 shipped plots that have some (found by a search of the recipe folders: 4 plots of `1_test_data_ST22_dummy`, 3 of `cgmlst_hamming`) out of the plot entry. Their tables must be proven identical after the move. It also reconsiders D-0063, D-0343, D-0539, D-1269 and the plot place `T3:<plot>`.
-2. **One variant is excluded because it changes plots silently:** a `tier3` on a table that every plot of that table then reads (variant A3). Adding such steps would change every plot built from the table, and T3 would hold steps used by several results, which D-0539 forbids.
-3. **Option B reconsiders the literal words of two decisions:** D-1409 ("a recipe with no plots leaves analysis_groups out") and D-1365 ("a result with no extra declaration"). It also keeps tier 3 inside the result entry, which is reading 1 of D-0516, a question she left open. CONFIRM.
-4. **Option D answers "where" with "in tier 2".** No tier 3 step is ever written for such a table. That may not be what D-1410 means.
-5. **Two records disagree (rule H, reported, not fixed here):** `libs/utils/src/utils/recipe_spec.yaml:63` and `:98` (the help text of `tier2`, which BLUEPRINT's forms show) say tier 2 runs "only when a plot reads this table". D-1365 (built) says tier 2 runs on any table.
+1. **No option below changes a shipped result silently.** Verified (scratch `tmpAI/t3_shared_study/plots_with_tier3.py`, over `testing/recipes`, `config/data_analysis_recipes`, `assets/gallery_data`, `assets/template_data_analysis_recipes`): 67 plots, 7 with tier-3 steps, and no two plots of one table have equal tier-3 steps (the two multi-resistance plots differ by their group column). So nothing has to move to a shared T3; options E and F only ADD keys. A later rewrite that MOVES steps of several plots into one shared T3 must prove the tables identical first (the order of work of D-1302).
+2. **A step at a shared T3 changes every plot that reads it**, a recipe step as well as an audit step. That is the purpose (D-1419). It must be shown: the reach of the place (D-0346) and the affected plots of an audit (D-0023), as for a T1 or T2 place today. Without that, one audit step would change several figures without the user seeing which.
+3. **Decisions reconsidered.** D-0539 and D-0063 are already changed by D-1419. Option E also reconsiders DEC17 (a `tier3` is written only in a plot entry; on a table it is refused today, `recipe_spec.yaml:159-161`) and D-0115 (each plot has its own T3: under E a plot that reads a named T3 shares it, and its own steps stay its own). Option F reconsiders D-0344 (a join takes only source tables) if `from:` may start from a joined table. Option B reconsiders the literal words of D-1409 and D-1420 (it puts a table into `analysis_groups`).
+4. **Option C is excluded by D-1419**: it removed a plot's own steps, and D-1419 says a plot is its own place with its own steps. **Option A is part of E** (A was one unnamed `tier3` on a table, which cannot hold a long and a wide T3). **Option D** (the last steps of a table go in its tier 2) stays possible as written today, but it does not give T2 into several T3 (D-1418).
+5. **Records that now say the old thing (rule H, reported, not fixed here):** "steps shared by several plots belong in tier 1 or 2" in `libs/utils/src/utils/recipe_spec.yaml:132` (the help text BLUEPRINT's form shows), `.claude/design/spaces/BLUEPRINT.md:369` and `:905`, `docs/workflows/blueprint_architect.qmd:37`. True as built, against the model of D-1419.
 
-## 1. What is true today
+## 1. The model (DECIDED) and what is built
 
-| What | Where (file:line) | Tag |
+The model of D-1417 to D-1420 is written in `data_engine.md` section 4.1 and `recipe_format_spec.md` section 7.7. In short: the tiers are a convention against repeated steps and computation; the lineage may branch at every tier; a T3 that several plots need is a named branch and each plot names what it reads (a T2 or a T3); a T3 exists only when steps are written there; tables and plots are places, chosen independently; a plot is its own place (its own steps, mapping, layers).
+
+| Part | Built today | Evidence |
 |---|---|---|
-| Tier 3 is written only in a plot entry: `tier3: {data_engine, steps}`. A table and a join hold `tier1` and `tier2` only; `tier3` on a table is an unknown key and is refused | `recipe_spec.yaml:53, 90, 116, 159-161`; spec 7.5, 7.7 (`recipe_format_spec.md:441, 530`) | DECIDED (DEC17, DEC50, D-0250) |
-| T3 is "the data that goes to a plot, not the plot recipe"; steps shared by several plots go in tier 1 or 2; T3 holds nothing used by different results | spec 7.7 (`:536`) | DECIDED (D-0063, D-0539) |
-| Each plot has its own T3, also when two plots read one table | `recipe_graph.py:680` (one node `T3:<plot>` per plot, parent `T2:<target>`) | DECIDED (D-0115) |
-| An empty tier equals the one before: T3 = T2 = T1. Nothing extra is built or stored | `orchestrator.py:836-841` | DECIDED (D-0024, D-0343) |
-| The one reader of a T3: `materialize_tier3(recipe, plot_id, ...)`; it takes a plot id | `orchestrator.py:800`; parts `build.py:351` (`tier3_parts`), `:367` (`tier3_frames`) | built |
-| Stored name: `<recipe>@<target>__T3_<plot>.parquet` | `build.py:257` (`tier3_path_for`) | DECIDED (D-0771, D-0914) |
-| Key: the tier 2 key plus `s3` (recipe steps) and `a3` (audit steps) | `table_keys.py:351` (`plot_tier3_key`) | DECIDED (D-0025) |
-| Audit places: `T1:<table>`, `T2:<table>`, `T3:<plot>`. The audit copy finds tier 3 holders only in plot entries | `audit_place_view.py:156`; `audit_copy.py:128-139` | DECIDED (D-0662) |
-| An empty tier is not a place, except a plot's T3, which is always a place (two plots may share one T2) | data engine, `data_engine.md:320` | DECIDED (D-0346) |
-| Export: `<table>/T1_data.tsv` for every table, `T2_data.tsv` when it has tier 2 steps, `T3_data_<plot>.tsv` for every plot | `export_specification.md:59-62`; `export_handlers.py:119, 1305` | DECIDED (D-0457, D-1365, D-1269) |
-| HOME greys T3 for a table picked in the Tables list | `app/modules/tables_list.py:33, 85-87` | built from D-1397; D-1410 changes it (task TABLES-LIST-FOLLOWUP) |
-| A recipe with tables and no plot is allowed; HOME still refuses it (check T09) | `recipe_check.py:1277-1278` | DECIDED (D-1401), not built (RECIPE-TABLES-NO-PLOT) |
-| A table with no plot has a T3, not greyed; with no T3 steps nothing is written | ledger D-1410 | DECIDED |
-| Where its T3 steps are written | - | **OPEN** (this study) |
-
-**A fact that matters for every option (verified in code).** A join reads the **tier 1** of its ingredients (`recipe_graph.py:675`, D-1365). So the T2 of a table is read only by the plots of that table. For a table that no plot reads, its T2 has **no other reader**: its tier 2 is already "the steps of this one result". In that case T2 and the wanted T3 are the same table.
+| A plot's own steps | yes, the plot's `tier3`; node `T3:<plot>`, parent `T2:<target>` | `recipe_graph.py:676-681` |
+| T1 into several T2 | only from a SOURCE table, as a join with one ingredient (section 5) | `1_test_data_ST22_dummy.yaml:327-339` |
+| T2 into several T3; a T3 read by several plots | no; only by repeating the steps in each plot | `recipe_spec.yaml:159-161` |
+| A T3 of a table that no plot reads | no; its last steps can go in its tier 2 (D-1365) | D-1410 open |
 
 ## 2. The options, on one example
 
-The example: a table `qc_counts` (isolate counts per quality module, the APP case of A47) that no plot reads, and a last step "keep the modules with at least 5 isolates" for this result only.
+The example (invented): the table `ResFinder_with_metadata`. Two plots need the counts per country and status in LONG form (a bar plot, and a dot plot that also keeps the countries with at least 5 samples); a heat map needs them in WIDE form (one column per status); a fourth plot reads the table as it is. And a table `qc_counts` that no plot reads, whose result keeps the modules with at least 5 isolates.
 
-**A. `tier3` on the table itself.** `qc_counts: {..., tier1: {...}, tier2: {...}, tier3: {steps: [filter n >= 5]}}`. Sub-variants for a table that a plot also reads: A1 refuse `tier3` there (the checker names the fix: move the steps to tier 2 or to the plot's `tier3`); A2 allow it, plots ignore it; A3 plots read it (excluded, flag 2).
-
-**B. A table result entry in a group** (D-0485: "a result entry with either a plot or a table"; D-1411: "a group that holds a T3 result table"). Beside `plots:`, a group gets `tables:` (MINE, name OPEN):
+**E. Named T3 on the table; a plot names what it reads (MINE, new).**
 ```yaml
+joins:
+  ResFinder_with_metadata:
+    ...                                   # ingredients, tier1, tier2 as today
+    tier3:                                # NEW on a table: its named T3, each a tier (data_engine, steps)
+      per_country_long: {ui_label: Samples per country and status (long), steps: [polars_group_by ...]}
+      per_country_wide: {ui_label: Samples per country, one column per status (wide), steps: [polars_pivot ...]}
+data_schemas:
+  qc_counts: {..., tier3: {modules_min5: {ui_label: Modules with at least 5 isolates, steps: [modif_filter ...]}}}
 analysis_groups:
-  quality:
-    ui_label: Quality
-    tables:
-      qc_counts_result: {ui_label: Isolates per module, target_dataset: qc_counts, tier3: {steps: [filter n >= 5]}}
+  amr:
+    plots:
+      share_bar:  {target_dataset: ResFinder_with_metadata, reads: per_country_long, mapping: ..., layers: ...}
+      share_dots: {target_dataset: ResFinder_with_metadata, reads: per_country_long, tier3: {steps: [modif_filter n >= 5]}, ...}
+      status_heat: {target_dataset: ResFinder_with_metadata, reads: per_country_wide, ...}
+      by_gene:    {target_dataset: ResFinder_with_metadata, ...}      # no `reads`: the end of the table, as today
 ```
-The entry is the plot entry without its drawing part (no `mapping`, `layers`, `theme`). It works like a plot for everything below the drawing.
+Rules (MINE): a named T3 reads the end of its table (its T2, or its T1 with no tier 2 steps), never another T3; its name has the form of a plot id (P03) and is unique within its table; a named T3 with no steps is refused (CONFIRM: my reading of D-1419 "a T3 exists only when steps are written there"); `reads` names a T3 of the plot's `target_dataset`; a plot's own `tier3` runs after what it reads. A named T3 that no plot reads is a result table of its own (D-1410); a recipe with tables and no plot keeps `analysis_groups` out (D-1409 holds as written).
 
-**C. Tier 3 off the plot, on the table; plots only read it.** One `tier3` per table; a plot has none. Two plots that need different last steps need two tables, made with `from:` (D-1302, decided to add, not designed). This is form 3 of the panel round of 2026-11-22 (`whole_picture_2026-11/sources/tables_as_results/TABLE_FOR_THE_OWNER_5.md`).
+**F. A derived table with `from:` (form 3, D-1302, O13).** The long form is a table of its own, `amr_per_country_long: {from: ResFinder_with_metadata, tier1: {steps: [polars_group_by ...]}}`, and the plots name it in `target_dataset`. Not designed yet: where `from:` sits, whether it reads the T2 or the T1 of its source, its tiers (D-1302 order of work: complete examples first, then a trial rewrite).
 
-**D. No new key: the tier 2 of such a table is its last tier.** The step goes in `qc_counts.tier2`. HOME shows T3 = T2, not greyed (D-1410 met as a fall back). Nothing is added to the format.
+**B (revised). A table result entry in a group** (`tables:` beside `plots:`, with a private `tier3`; first version section 2). It gives one table its own last steps; it does not let several plots share a T3.
 
 ## 3. What each option means
 
-| | A (tier3 on the table, A1) | B (table entry in a group) | C (tier3 only on tables) | D (tier 2 is the last tier) |
-|---|---|---|---|---|
-| What the user writes | `tier3` next to `tier2` in the table | a `tables:` entry in a group, only when there are T3 steps (or a tab is wanted, question 3) | `tier3` in tables; plots lose `tier3`; derived tables with `from:` | nothing new: steps in `tier2` |
-| HOME | "Table to view: T3" of the table shows its T3 | the table is a sub-tab of its group (the plot area says "the result is a table", the preview opens at its T3, D-0485, D-0487); the Tables list needs a rule when a table has several entries (question 6) | T3 of every table; plots show the T3 of their table | T3 shows T2 |
-| Audit places | new place for a table's T3 (not `T3:<table>`: no check that a plot id differs from a table id was found, so the id could clash) | `T3:<entry id>`, the same as a plot (the entry id is unique among plots and tables of the recipe, P07 widened) | `T3:<table>` replaces `T3:<plot>` | T1, T2 only; a step "at T3" is written at T2, which has one reader (D-0346, CONFIRM) |
-| Several readers of one table | a table T3 and plot T3s are two kinds of node; A1 forbids mixing | one more reader beside the plots: the same picture as today | readers share one T3: against D-0539 unless one table per plot | not covered: a table that a plot reads has no private result table |
-| Export | new file `<table>/T3_data.tsv` | `<table>/T3_data_<entry>.tsv`, today's pattern | rename of every plot file | none new (T1, T2 files) |
-| Audit recipe and copy | the copy can add `tier3` to a table (like plots, D-0346 exception) | the copy writes at the entry's `tier3`; with no entry, at T2 | rewritten | unchanged |
-| Stored names and keys | new name `<recipe>@<table>__T3.parquet`, a new key function | unchanged form `__T3_<entry>`; `plot_tier3_key` read for any result entry | all T3 names change | none |
-| Existing recipes | no change (the key is refused today) | no change | 7 shipped plots move (flag 1) | no change |
-| Checker | `tier3` allowed on schema and join; new rule A1 | new group key, its element, P07 widened, a table entry with drawing keys refused (D-0487), T09 rewritten | many rules | none |
-| Links | A49 yes; A47 no (a plot's T3 still has no name) | A49 and A47 (the entry has an id and a `ui_label`); compatible with `from:` (D-1302): form 4 of the panel = `from:` + a result's private `tier3` | the renewal-scale change of A49 | answers A49 by "not needed"; A47 not covered |
-| Effort, risk (information only) | medium | medium, plus HOME tabs for a table | large | small (display only) |
+| | E: named T3 on the table | F: derived table with `from:` | B: table entry in a group |
+|---|---|---|---|
+| What is written | `tier3: {<name>: tier}` on a table or join; `reads: <name>` on a plot | a new table with `from:` and its own tiers; plots target it | `tables:` in a group, each with `target_dataset` and `tier3` |
+| Shipped recipes | unchanged: no plot has `reads`, no table has `tier3` (verified, flag 1); a plot without `reads` reads as today | unchanged | unchanged |
+| HOME places, lineage | new place `T3:<table>.<name>` between `T2:<table>` and the plots that read it; plot place `T3:<plot>` unchanged. A dot cannot occur in a table or plot id (`portable_names.py:3`), so the two never clash. The Tables list (D-1397) needs a T3 choice when a table has two named T3 (question 4) | the long form is shown as T1 of a new table, not as a T3: the user sees "T1" where she wrote "T3 long" | the entry is a place `T3:<entry>`, like a plot; no sharing |
+| Audit at T3 | an audit step may be written at a named T3; it reaches every plot that reads it (flag 2); `audit_copy._holders` (`audit_copy.py:128-139`) adds these holders | audit places are `T1:`/`T2:` of the derived table: works with today's code | as a plot |
+| Stored names, keys | new name `<recipe>@<table>__T3.<name>.parquet`; key = T2 key + a new part `b3` (its steps) + its audit part; a plot that reads it: that key + `s3` + `a3`. A plot without `reads` keeps exactly today's key (`plot_tier3_key`, `table_keys.py:351-362`), so no stored table of a shipped recipe is rebuilt | T1 key of the derived table must chain the key of its source's end (new) | today's `__T3_<entry>` form |
+| Export, audit recipe | a new file per named T3, `<table>/T3.<name>_data.tsv` (MINE; written always, like D-1269 for plots, question 6); `T3_data_<plot>.tsv` per plot unchanged; the audit copy writes at the end of the named T3's `steps` | a new table folder with T1/T2 files | `T3_data_<entry>.tsv` |
+| Checker | `tier3` allowed on schema and join as a mapping of named tiers; new codes: name form and unique, empty T3 refused, `reads` names a T3 of the target; join actions refused there (ST05 already) | `from:` rules: one source, no cycle, what it reads; D-0344 revisited for joined sources | new group key, P07 widened, T09 rewritten |
+| BLUEPRINT | new action "New T3" at the end of a table (today `offers_at` offers no T3 at a T2 end, `recipe_branch.py:124-157`); "Reads" field in the plot form; tree and map nodes; "copy steps" exists | new action "New table from the end of this table" | a table entry form |
+| Effort, risk (information only) | medium to large: every reader that takes `T3:` to mean "a plot" must be found (`audit_place_view.py:156, 201`, `lineage_data.py:51`, `opening_build.py:86-90`, `orchestrator.py:800`, `tables_list.py`, `export_handlers.py:1305, 2088, 2286`); low risk of a silent change (flag 1) | large, and the design of `from:` comes first | medium; does not meet D-1419 |
 
 ## 4. Recommendation (MINE) and counter-arguments
 
-**Option B**, with `tables:` beside `plots:` in a group, and the D-0346 collapse kept: a table with no entry and no T3 steps is audited at T2.
+**Option E**, with `reads` optional (absent = the end of the table, as today), a named T3 that reads only the end of its table and feeds only plots or stands as a table result, and the plot's own `tier3` kept. Keep `from:` (D-1302) for what it was decided for: a table that CONTINUES from a joined table, with tiers of its own and joins. The line between them (MINE): a named T3 is the last format before the plots and is never joined or continued; a derived table is a table.
 
-Why: it is what her own words describe (D-0485 "a result entry with either a plot or a table", D-1411 "a group that holds a T3 result table"). It keeps one meaning of T3 (the private last steps of ONE result, D-0539) for plots and tables alike. It reuses every T3 mechanism by entry id (place, stored name, key, export file), so no existing name changes. It gives A47's result table a name. It is the private-steps half of the panel's form 4, so it does not block `from:` (D-1302).
+Why: E is her own model in her own words, "T3 long" and "T3 wide" read by plots that name them (D-1418, D-1419). It defines T3 like tiers 1 and 2, on the table, before the results, the same for a table and for a plot (her request D-0516). It answers D-1410 (a table with no plot writes its T3 on the table) without touching `analysis_groups`, so D-1409 holds as written. No shipped recipe and no stored key changes.
 
 Counter-arguments:
-- **D is enough today and is correct by construction** (the fact of section 1). B adds a second way to make a table a result: automatic (D-1365) and declared.
-- **D-0516:** she asked for tier 3 to be defined like tiers 1 and 2, before the results. B keeps it inside the result (reading 1). A does what she asked there, for tables.
-- **D-1409 and D-1410 wording:** under B a tables-only recipe with a T3 step has `analysis_groups`, and an entry with no steps may count as "an empty entry".
-- **The renewal (A47, A49) may redo this** with `from:`; building B now may be built twice.
+- **Two ways to share a table** once `from:` is built: a named T3 and a derived table can both carry "counts in long form". The checker can hold the line above only for what it can see (a named T3 has no join and no further T3); the choice between them stays the recipe maker's.
+- **One key, two shapes**: `tier3` is a mapping of named tiers on a table and a single tier on a plot (question 3).
+- **F covers more**: it would also give "T1 into several T2" for a joined table, which E does not.
+- **The sweep of `T3:`**: many readers assume that a T3 place is a plot; missing one would show a wrong table, so the build needs a complete list first.
 
-## 5. Questions for Eve
+## 5. Can BLUEPRINT make a one-table branch today? Yes, from a source table.
 
-1. Which option: A, B, C or D?
-2. If B: the key. `tables:` beside `plots:` (my proposal), one `results:` mapping with a kind, or a plot entry without drawing keys (the `show` idea she found weak, D-0487)?
-3. If B: may a table entry exist without tier 3 steps, only to show the table as a tab of a group, or only with steps (D-1410 "no empty entry")?
-4. If B: does D-1409 read as "a recipe with no results (no plot and no result table) leaves analysis_groups out"?
-5. If A or B: may a table that a plot reads also have its own result table (the A47 summary beside its plot)? I propose yes under B.
-6. If B: in Exploration, a table picked in the Tables list that has two table entries: what does T3 show? My proposal: T2, with one sentence naming the entries, which are opened by their tab (as D-1413 for plots).
+A one-table branch is a join with one ingredient, the table itself, whose tier 1 continues from that table's T1 (as `QA_L50_integer` and `QA_ST_with_NA`). Read: `offers_at` offers "New join" at the T1 end of a source table (`recipe_branch.py:124-143`); the form's "Join with these tables" may be left empty (`screen.py:1152`), and the screen hands `others=[]` (`screen.py:1186`); `new_join` takes `others=()` by default (`recipe_branch.py:218`); the checker asks for at least one ingredient (J04, `recipe_check.py:928`). Ran (scratch `tmpAI/t3_shared_study/one_table_branch.py`, on a copy of the demo): `new_join(raw, "T1:Quast", "Quast_branch", [])` writes `ingredients: [{dataset_id: Quast}]`; a step added to its tier 1 is kept; the check adds only the advice J03 (no description); the lineage draws `T1:Quast -> T1:Quast_branch`.
 
-## 6. Not verified
+What is missing, in plain words:
+- The words: the button is "New join" and the note says "write the steps that join Quast". Nothing tells the user that "New join" with no other table is the way to branch a table into a second T2.
+- From a JOINED table it is refused ("A join joins tables, not another join", `recipe_branch.py:143`), as D-0344 says; only `from:` would lift it.
+- From a T2 end there is no branch to a T3 (`recipe_branch.py:141`, and the format has no named T3).
+- No test applies a one-table `new_join` and checks the result; `test_recipe_branch.py:312-324` calls it with `[]` only to test the id.
 
-Nothing was run. The line numbers were read on dev `b807fe83`. Whether BLUEPRINT's forms show the stale `tier2` help text to the user was not checked. The effort column is reasoned, not measured.
+## 6. Open questions for Eve (replacing 248.1 to 248.6)
+
+1. Which form for a shared T3: E (named T3 on the table, each plot names what it reads), F (a derived table with `from:`) or B (a table entry in a group, no sharing)? **Recommendation: E**, with `from:` kept for tables that continue from a joined table.
+2. If E: may a plot leave out what it reads, meaning the end of its table as today, or must every plot name it (one line in each of 67 plots, results identical)? **Recommendation: may leave it out**; HOME and BLUEPRINT always show what a plot reads.
+3. If E: the names. `tier3` on the table for the named T3 and `tier3` on the plot for its own steps, and `reads` for what a plot reads (my proposal); or another key for one of them (renaming the plot key touches 7 shipped plots, results identical)? **Recommendation: keep `tier3` on both, add `reads`**; HOME's words tell them apart ("T3 long of table X", "steps of plot Y").
+4. If E: in HOME, a table picked in the Tables list that has two named T3: what does "Table to view: T3" show? **Recommendation: T3 lists the table's named T3, one choice each; with one it is shown directly.**
+5. "T1 into several T2" (D-1418): is the one-table join (built, BLUEPRINT can write it) the form for a source table, and `from:` (D-1302) the form for a joined table, or do T2 get named branches like T3? **Recommendation: no named T2 now**; tell the one-table branch in BLUEPRINT's words.
+6. If E: is the file of a named T3 always in the export, like the file of every plot (D-1269)? **Recommendation: yes.**
+
+Under E the former questions 248.2 to 248.6 (all about B) dissolve, and recipes with tables and no plot (RECIPE-TABLES-NO-PLOT) no longer wait on the reading of D-1409.
+
+## 7. Not verified
+
+Read and run on dev `9effdc18`. The effort row is reasoned, not measured. The list of readers that assume "`T3:` is a plot" is a first list from a search, not complete. Whether a named T3 could reuse `materialize_tier3` as it is was not tried.
