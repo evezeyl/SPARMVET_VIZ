@@ -148,3 +148,19 @@ def test_the_plot_is_drawn_and_the_warning_is_in_the_alerts_as_a_warning(page: P
     message_colour = found[0].locator("span").nth(1).evaluate("e => getComputedStyle(e).color")
     assert message_colour == "rgb(202, 111, 0)", f"the warning colour (#ca6f00), not the error colour: {message_colour}"
     assert "No current reactive context" not in _server_log()
+
+
+def test_a_home_alerts_line_is_in_home_and_not_in_blueprint(page: Page, staged_app):
+    """D-1412: the alerts are not shared between user spaces; the plot warning is a HOME line, so BLUEPRINT's own Alerts panel does not show it."""
+    _open_home(page, staged_app)
+    _show_plot(page, PLOT)
+    assert len(_about_the_palette(_alert_rows(page))) == 1
+    page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
+    _wait_shiny(page, 60_000)
+    page.wait_for_selector(".spv-bp-screen", timeout=30_000)
+    assert page.locator("#notification_log_accordion").count() == 1
+    assert _about_the_palette(_alert_rows(page)) == []
+    assert "Alerts (0)" in page.locator("#notification_log_accordion").inner_text()
+    page.locator("#sidebar_nav").get_by_text("Home").first.click()
+    _wait_shiny(page, 60_000)
+    assert len(_about_the_palette(_alert_rows(page))) == 1

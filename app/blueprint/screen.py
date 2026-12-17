@@ -937,7 +937,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
 
     @reactive.effect
     def _alerts():
-        """The problems the check finds go to HOME's Alerts panel (D-1383, D-1394), and only the present ones stay there (D-1395): the effect reads, and writes only when the set of lines changed (R3)."""
+        """The problems the check finds go to BLUEPRINT's own Alerts panel (D-1383, D-1394, D-1412), and only the present ones stay there (D-1395): the effect reads, and writes only when the set of lines changed (R3)."""
         rev.get()
         m = model.get()
         if settings.alerts is None:
@@ -950,7 +950,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
     @reactive.effect
     @reactive.event(input.alert_pick)
     def _alert_pick():
-        """A click on a BLUEPRINT line of HOME's Alerts panel opens the place that fixes it: the same `pick` as a tree click (D-1407). A key the tree no longer has (the line is older than the
+        """A click on a BLUEPRINT line of BLUEPRINT's Alerts panel opens the place that fixes it: the same `pick` as a tree click (D-1407). A key the tree no longer has (the line is older than the
         draft) changes nothing."""
         m = model.get()
         key = str(input.alert_pick())

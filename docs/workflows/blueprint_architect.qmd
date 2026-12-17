@@ -29,7 +29,7 @@ This page is the architecture reference: how the screen is built and why. For th
 | Where | What |
 |---|---|
 | Top bar | Session, Undo, Redo, add a table, new recipe, import, sessions, export for HOME, export session, and the check line |
-| Left panel | The tree of the recipe parts, and HOME's Alerts panel for the problems of the check |
+| Left panel | The tree of the recipe parts, and BLUEPRINT's own Alerts panel for the problems of the check |
 | Centre, top | The lineage map, a foldable block. The same picture HOME draws for its lineage; a click selects the place in the map and the tree |
 | Centre, tabs | Table, Plot, Recipe text (editable only with `data_analysis_recipe_edit_enabled`), and Claude (with `blueprint_agent_enabled`) |
 | Right panel | The form of the chosen part: its steps and the fields of a step |

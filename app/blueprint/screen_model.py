@@ -257,7 +257,7 @@ class ScreenModel:
         return f"{report.line}. You can keep building. {tail}" if report.findings else f"{report.line}. {tail}"
 
     def alert_lines(self) -> List[Tuple[str, str, str]]:
-        """The lines of HOME's Alerts panel for the findings of the check: (text, type, key). `key` is the tree key of the place that fixes the problem (D-1407), "" when the check gave
+        """The lines of BLUEPRINT's Alerts panel for the findings of the check: (text, type, key). `key` is the tree key of the place that fixes the problem (D-1407), "" when the check gave
         no place (the line then stays plain text). Errors and advices both count (D-1405)."""
         lines = []
         for f in self.report().findings:

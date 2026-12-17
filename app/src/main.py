@@ -11,7 +11,7 @@ from app.src.ui import app_ui
 from app.src.server import server
 
 # Vendored static assets (JS/CSS) served locally — no CDN dependency (air-gap safe).
-# www/ contains: vendor/{cytoscape,dagre,cytoscape-dagre,bootstrap-icons} at pinned versions.
+# www/ contains: vendor/{bootstrap-icons} at pinned versions.
 _www = Path(__file__).parent / "www"
 
 # ADR-096: Conditional docs bundling. Pre-deployment: `quarto render docs/` writes

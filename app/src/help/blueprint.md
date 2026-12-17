@@ -1,46 +1,35 @@
-## Blueprint Architect — Quick Reference
+## BLUEPRINT: quick reference
 
-**Blueprint Architect** lets you inspect, edit, and design data analysis recipes through a visual interface.
+**BLUEPRINT** is where you build and edit a data analysis recipe. You work on a draft. The recipe file in your recipe folder does not change until you export for HOME.
 
-### TubeMap
-The DAG at the top shows your data analysis recipe's data lineage — from raw schemas through joins and assembly to plots. Click any node to load its configuration in the right sidebar.
+### Start
+On the start page, choose **New recipe from data files** (you upload data files, give each table an id, and say how the tables join), or **Import** a recipe file. **Sessions** lists your drafts: open one or delete one.
 
-### Lineage Rail
-The breadcrumb strip below the TubeMap shows the path from the selected node back to its data source.
+### Top bar
+The bar shows the session name and the buttons: **Undo**, **Redo**, **Add a table from a data file**, **New recipe**, **Import recipe**, **Sessions**, **Export for HOME** and **Export session**. The check line says whether the recipe passes the checks. **See why** shows what HOME would say about this recipe.
 
-### Right Sidebar — Blueprint Surgeon
-When a **transformation node** is selected, the Surgeon panel shows the node's wrangling steps. Use the action/component picker (searchable, filtered by position) to add or edit steps. Apply propagates the schema to downstream nodes.
+### Left: recipe parts
+A tree of the recipe: tables, their fields, tiers and steps, joins, groups and plots. Click a node to work on it. A node with a problem shows a red **!**. A node with only information shows an **i**. **Fold** hides the panel.
 
-### Joint Designer
-A dedicated pane for authoring `join` steps: pick left and right ingredient schemas side-by-side, choose the key column(s), and see a live key-match preview computed from real data. Apply is audit-gated (requires a justification) and emits a canonical `join` step.
+### Centre: map of the data
+At the top of the centre panel. It draws how the tables flow into joins and plots. Clicking a node on the map or in the tree chooses the same part. Under the map, a menu for the chosen part: **Branch from here**, **Add a step here**, **Show in the recipe text**.
 
-### Right Sidebar — Plot Defaults
-When the **data analysis recipe root** is selected (no sub-node active), the Plot Defaults form lets you set style defaults for all plots in this data analysis recipe:
-- **Palette** — named color palette (deployment or matplotlib)
-- **Theme** — plotnine theme (theme_light, theme_bw, etc.)
-- **Default font family** — axis/label font
-- **Facet panel spacing** — space between facet panels (0–1)
-- **Legend position** — right / top / bottom / left / none
+### Centre: work tabs
+- **Table**: the data at the chosen place. Use **Show the table after step** to see the table after a given step.
+- **Plot**: the picture of the chosen plot.
+- **Recipe text**: the recipe file as text. You can edit it only when the app setup allows it. **Apply this text** checks it first.
+- **Claude**: the last tab, only where your deployment offers the helper. Claude proposes changes as a list. You see the difference and the check before and after. **Apply** makes one change that **Undo** takes back. Your data is sent only after you say Yes.
 
-Changes apply immediately in-session (not saved to YAML — edit the YAML directly, or use the escape hatch, to persist).
+### Right: this part
+The form of the chosen part. For a tier: its steps (**Edit**, **Up**, **Down**, **Delete**) and **+ Add a step here**. For a table: its fields, with **Propose the fields from the data file**. For a plot or join: its settings.
 
-### Branching
-Branch a data schema, assembly, join, or plot node to split its lineage: upstream stays shared, the new branch diverges downstream. Give the new branch an ID, **Preview branch** to see what will be written, then **Create branch**.
+If a part is shared with another place, you are asked first: **Add to both**, or give this place its own copy.
 
-### Undo
-Every applied change is pushed onto a session undo stack — use it to step back through recent edits.
+### Add a table from a data file
+Adds one table to the open recipe. Choose the file, give the table id, choose the column that holds the id of each row (or say there is none), and check the proposed types. The file is checked as for a new recipe. Then **Add the table**.
 
-### YAML Escape Hatch
-The YAML panel shows the raw data analysis recipe fragment for the selected node. It is read-only unless the app features enables `data_analysis_recipe_edit_enabled` (developer/qa) — there it becomes editable.
+### Problems and the Alerts panel
+The problems the check finds are listed in BLUEPRINT's own Alerts panel (left panel), and only the present ones. A line that names a place is a button: click it to open that place. Alerts are not shared with the other user spaces. When you fix a problem, its line goes.
 
-### AI Agent
-A conversational helper panel in the right sidebar (when the app features enables `blueprint_agent_enabled` and a backend is configured) — ask it about the active data analysis recipe or request changes.
-
-### Validate
-**Run validation** runs the same recipe check as HOME's gate (names, keys, joins, plots, loading) and a check of the data against the recipe's declared fields, and reports PASS/FAIL per check.
-
-### Groups & Plots
-Use the groups inventory panel to create analysis groups, add plots to a group, or move a plot between groups.
-
-### Import / Save / New
-**Import** loads a data analysis recipe YAML from disk (also via clicking a TubeMap node). **Save** writes the current component back to its file. **New** creates a new data analysis recipe from scratch.
+### Export
+**Export for HOME** writes the recipe into the folder you name. **Export session** writes a zip file of the session, with the data copies if you tick the box.

@@ -42,7 +42,7 @@ from __future__ import annotations
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
 # consumes: app/handlers/opening_handlers.py (define_server: the opening of the recipe; opening_waits), app/handlers/id_warning_handlers.py (define_server: the red warning of the ids), app/modules/opening_build.py (opening_signature), libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe: the recipe handed to the plot engine, D-0237, D-0239)
-# consumes: app/shared/notices.py (alert_row: a BLUEPRINT line of the Alerts panel is a button that opens the place that fixes it while BLUEPRINT is open, D-1407)
+# consumes: app/shared/notices.py (alert_row, lines_of_space: each user space shows only its own Alerts lines, D-1412; a BLUEPRINT line is a button that opens the place that fixes it, D-1407)
 # consumed_by: app/src/server.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-043, .claude/knowledge/architecture_decisions.md#ADR-044, .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-047, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-073, .claude/knowledge/architecture_decisions.md#ADR-085, .claude/knowledge/architecture_decisions.md#ADR-094, .claude/knowledge/architecture_decisions.md#ADR-097, .claude/knowledge/architecture_decisions.md#ADR-099, .claude/design/spaces/HOME.md sections 2 to 14, .claude/design/spaces/HOME.md sections 2 to 14
 # @end_deps
@@ -60,7 +60,7 @@ from app.handlers.recipe_gate_handlers import unusable_heading, view_data_status
 from app.modules.recipe_start import NO_RECIPE_LINE, recipe_choice
 from app.modules.flush_now import after_flush_then_flush
 from app.modules import frame_widths
-from app.shared.notices import alert_links_on, alert_row
+from app.shared.notices import BLUEPRINT_SPACE, HOME_SPACE, alert_row, lines_of_space
 from utils.error_notice import notice
 from app.modules.recipe_banner import recipe_banner_title
 from utils.table_keys import load_data_analysis_recipe
@@ -3381,6 +3381,8 @@ def define_server(input, output, session, *,
             style="padding:2px 0 4px;border-bottom:1px solid #e9ecef;",
         )
 
+    _ALERT_SPACE_OF_NAV = {frame_widths.HOME: HOME_SPACE, frame_widths.BLUEPRINT: BLUEPRINT_SPACE, "Gallery": "gallery", "Test Lab": "test_lab"}      # the value of `sidebar_nav` -> the space tag of the lines
+
     # ── UX-NOTIF-1: Persistent Alert Log ──────────────────────────────────────
     @output
     @render.ui
@@ -3395,15 +3397,14 @@ def define_server(input, output, session, *,
             "error": "#dc3545",
             "message": "#345beb",
         }
-        entries = notification_log.get() if notification_log is not None else []
+        # Each user space shows only its own lines (D-1412): the space is the open `sidebar_nav`; a BLUEPRINT line with a place is a button there (D-1407).
+        space = _ALERT_SPACE_OF_NAV.get(safe_input(input, "sidebar_nav", frame_widths.HOME), HOME_SPACE)
+        entries = lines_of_space(notification_log.get(), space) if notification_log is not None else []
         count = len(entries)
-        # A BLUEPRINT line that carries the place that fixes it is a button while BLUEPRINT is the open user space and enabled (D-1407); from another space it stays plain text:
-        # the app has no handoff between user spaces, so a click here never switches the space.
-        links_on = alert_links_on(bootloader.is_enabled("blueprint_enabled"), safe_input(input, "sidebar_nav", frame_widths.HOME), frame_widths.BLUEPRINT)
         rows = []
         for e in reversed(entries):
             color = _type_color.get(e.get("type", "message"), "#345beb")
-            rows.append(alert_row(e, color, links_on))
+            rows.append(alert_row(e, color))
         body = (
             ui.div(*rows, class_="spv-scroll-md")
             if rows

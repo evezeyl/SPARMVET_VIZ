@@ -14,24 +14,6 @@ SPDX-License-Identifier = "Apache-2.0"
 
 # Vendored JavaScript, style sheets and fonts (licence texts: app/src/www/vendor/licenses/, list: VENDOR_MANIFEST.md).
 [[annotations]]
-path = ["app/src/www/vendor/cytoscape.min.js"]
-precedence = "override"
-SPDX-FileCopyrightText = "2016-2024 The Cytoscape Consortium"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = ["app/src/www/vendor/dagre.min.js"]
-precedence = "override"
-SPDX-FileCopyrightText = "2012-2014 Chris Pettitt"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
-path = ["app/src/www/vendor/cytoscape-dagre.js"]
-precedence = "override"
-SPDX-FileCopyrightText = "The cytoscape-dagre authors"
-SPDX-License-Identifier = "MIT"
-
-[[annotations]]
 path = ["app/src/www/vendor/bootstrap-icons.css", "app/src/www/vendor/fonts/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "2019-2023 The Bootstrap Authors"

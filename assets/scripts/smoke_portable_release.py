@@ -6,7 +6,7 @@ link target answers, the demo recipe opens on its example data (its plots appear
 It also proves the isolation (D-1081, D-1083): the app is started with a HOSTILE computer (a PYTHONPATH and a user site-packages that hold decoy copies of polars, plotnine
 and matplotlib, and a home folder of their own) and `launch.py --isolation-report` must show that Python runs isolated, that every import-path entry and every library lies inside
 the release, that the installed versions are the ones of uv.lock, and that no decoy was loaded. Quarto (D-1082): an export made in the browser must hold report.html rendered by the Quarto of the release; LaTeX (D-1091): it must hold report.pdf too, rendered by the TinyTeX of the release (a decoy TeX first on the PATH must not run).
-Cytoscape and the other vendored scripts must be served by the app and the page must make no request to another computer.
+The vendored icons must be served by the app and the page must make no request to another computer.
 What it cannot prove: that a company's rules (AppLocker, antivirus, proxy) let the program run.
 
 Needs Playwright with Chromium in the Python that runs this script (`pip install playwright && playwright install chromium`) unless --no-browser-check is given.
@@ -228,11 +228,11 @@ def read_isolation_report(output: str) -> dict:
 
 # ---- what the page loads and the report of an export ---------------------------------------------------------------------------------------------------------
 
-VENDOR_FILES = ("cytoscape.min.js", "dagre.min.js", "cytoscape-dagre.js", "bootstrap-icons.css")
+VENDOR_FILES = ("bootstrap-icons.css",)
 
 
 def check_vendor_files(url: str) -> None:
-    """The vendored scripts (Cytoscape and its helpers, the icons) are served by the app itself: no CDN, so the page works without the internet."""
+    """The vendored scripts (the icons) are served by the app itself: no CDN, so the page works without the internet."""
     for name in VENDOR_FILES:
         if get(f"{url}/vendor/{name}") != 200:
             raise SmokeError(f"The vendored file /vendor/{name} is not served by the app (the release must not depend on the internet for it).")
@@ -490,7 +490,7 @@ def parse_args(argv: Optional[Iterable[str]] = None) -> argparse.Namespace:
 
 def check_licence_files(release: Path) -> None:
     """D-1085, D-1086, D-1090: the unzipped release carries our licence and copyright, the credit of the example data and the licences of the third-party parts."""
-    for name in ("LICENSE", "NOTICE", "DATA_SOURCES.md", "THIRD_PARTY_LICENSES/README.md", "app/src/www/vendor/licenses/cytoscape-3.29.2-LICENSE-MIT.txt"):
+    for name in ("LICENSE", "NOTICE", "DATA_SOURCES.md", "THIRD_PARTY_LICENSES/README.md", "app/src/www/vendor/licenses/bootstrap-icons-1.11.1-LICENSE-MIT.txt"):
         if not (release / name).is_file():
             raise SmokeError(f"The release holds no {name}.")
     if "Norwegian Veterinary Institute" not in (release / "NOTICE").read_text(encoding="utf-8"):
@@ -535,7 +535,7 @@ def run(args: argparse.Namespace) -> None:
             raise SmokeError("The documentation link target /docs/index.html does not answer 200.")
         print("documentation answers at /docs/index.html")
         check_vendor_files(url)
-        print("Cytoscape and the other vendored scripts are served by the app")
+        print("The vendored icons are served by the app")
         report_run = subprocess.run(start_command(release, args.port + 1, ["--isolation-report"]), cwd=release, env=env, capture_output=True, text=True, encoding="utf-8", timeout=300)
         problems = isolation_problems(read_isolation_report(report_run.stdout + report_run.stderr), [str(release)], locked_versions(), decoys["folders"], decoys["marker"])
         if problems:

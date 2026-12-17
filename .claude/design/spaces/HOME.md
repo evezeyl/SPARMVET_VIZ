@@ -62,7 +62,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 | Part | What it holds in HOME |
 |---|---|
 | Banner (top) | The deployment banner: logo, name (`ui_label`), one line of description, from the deployment file (D-0410, D-0474, D-0482) |
-| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session, Alerts (D-0011; ADR-073) |
+| Left panel | Navigation pills (HOME, BLUEPRINT, TEST_LAB, GALLERY), then an accordion of panels from the slot list of the app features file (section 22): Info, Deployment info, Data analysis templates, Filters, Data Import, Export, Session, Alerts (D-0011; ADR-073; HOME's own lines only, D-1412) |
 | Centre | The mode row (Audit only with the audit flag), the notices above the theater, the plots area, the data area with "Table to view" and the data preview |
 | Right panel | Pipeline Audit (section 13), only with the audit flag |
 
@@ -517,7 +517,7 @@ The completion of the ids belongs to the data engine document; the id log file: 
 
 **Notices that are drawn from the state** need no clearing: the template notice, the session list, the id warning, the trial panel.
 
-**Alerts** (D-0011; ADR-060; built). Every message is also kept in the Alerts panel of the left side.
+**Alerts** (D-0011; ADR-060; built). Every message of HOME is also kept in the Alerts panel of the left side; that panel shows only HOME's lines, never those of another user space (D-1412).
 
 **While a plot is recomputed** (rules_ui_dashboard.md section 1, "State Feedback"). The rule asks for a dimming overlay with a "recalculating" message. **Built differs:** after an upload there is no such overlay (contract section 9, step 7); the first opening shows a progress line instead (D-0334). Which outputs show Shiny's own busy state is not checked here.
 
