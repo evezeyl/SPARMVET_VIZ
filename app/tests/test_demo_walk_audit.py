@@ -16,7 +16,7 @@ The walk (each stage is a small function, so that a later slice changes one stag
   2 audit mode    switch to Audit: the Compare switch appears, the lineage panel can be opened; no group tabs and no plot tabs (slice 3b): one plot area, "Plot shown: AMR Heatmap"
   2a try          (FLOW-1) a condition on the plot shown is tried: the rows the step removes, the trial shown in words, Discard (nothing is applied)
   3 lineage       open "Path of the data" (it is open on entering Audit mode); choose the place: the first table, tier 1 (ResFinder): nothing changes on screen; Show it and see its table (slice 3a);
-                  (the plot area says "No figure: ResFinder ... is a table" and the Compare switch is absent while the table is shown)
+                  (D-1423: the plot area keeps the plot and says "Plot: AMR Heatmap. Table below: ResFinder ..."; and the Compare switch is absent while the table is shown)
   4 add table     (FLOW-3: the one way) a condition on the table shown (ResFinder, tier 1), a value taken from the data (never a fixed count): Try, look, mark "User verified", reason, "Add to audit
                   pipeline": the card says where it was written, the place is marked in the lineage, the plot built from it is the audited one, the rows are the independent count
   5 add plot      (the same way) a second condition on the Result data (T3) of the plot shown (already audited by the first step): Try, look at the table, mark the place "User verified", a reason,
@@ -147,7 +147,7 @@ def stage_lineage(page: Page, expected: dict) -> None:
     _wait_shiny(page)
     expect(page.locator("#shown_band_ui")).to_contain_text("Shown: ResFinder: Table, T1")
     wait_preview_rows(page, expected["resfinder"], timeout=60_000)
-    expect(page.locator(".spv-audit-plot-area")).to_contain_text("No figure: ResFinder: Table, T1 is a table")      # a table is not a figure
+    expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot: AMR Heatmap. Table below: ResFinder: Table, T1")      # D-1423: the plot stays, the table of its lineage is below
     expect(page.locator("#audit_compare")).to_have_count(0)                                                           # no Compare for a table
 
 

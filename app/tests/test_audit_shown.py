@@ -223,3 +223,29 @@ def test_a_switch_between_the_modes_names_the_mode_even_when_one_key_has_no_dige
     assert len(exploration) != len(audit), "the Audit key carries the digest of the columns, the Exploration key does not"
     assert "switched to Audit mode" in view_change_notice(exploration, audit, 1, 0)
     assert "switched to Exploration mode" in view_change_notice(audit, exploration, 1, 0)
+
+
+# -- plot_kept_above, plot_and_table_line (HOME-MAP-DOUBLE-CLICK-SHOW; D-1423) ------------------------------------------
+# MUTATION K1 `plot_kept_above` ignores the lineage and returns the held plot for any table.
+def test_the_plot_is_kept_above_only_for_a_table_in_its_lineage(world):
+    from app.modules.audit_shown import plot_kept_above
+    plots_of = lambda place: plots_below(world.graph, [place])
+    inside = next(t for t in ("T1:ResFinder", "T1:MLST", "T1:Quality_metrics") if plots_of(t))
+    plot = plots_of(inside)[0]
+    outside = next(t for t in ("T1:ResFinder", "T1:MLST", "T1:Quality_metrics") if plot not in plots_of(t))
+    assert plot_kept_above(world.graph, inside, plot) == plot
+    assert plot_kept_above(world.graph, outside, plot) is None, "a table outside the plot's lineage does not keep it"
+
+
+def test_nothing_is_kept_above_without_a_held_plot_for_a_plot_shown_or_for_a_stale_plot(world):
+    from app.modules.audit_shown import plot_kept_above
+    plot = plots_below(world.graph, ["T1:ResFinder"])[0]
+    assert plot_kept_above(world.graph, "T1:ResFinder", None) is None
+    assert plot_kept_above(world.graph, None, plot) is None
+    assert plot_kept_above(world.graph, f"T3:{plot}", plot) is None, "a plot shown is not a table below a plot"
+    assert plot_kept_above(world.graph, "T1:ResFinder", "no_such_plot") is None, "a plot of another recipe"
+
+
+def test_the_line_names_the_plot_and_the_table():
+    from app.modules.audit_shown import plot_and_table_line
+    assert plot_and_table_line("AMR Heatmap", "ResFinder: Table, T1") == "Plot: AMR Heatmap. Table below: ResFinder: Table, T1, on the way to this plot."

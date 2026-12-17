@@ -324,12 +324,15 @@ How the lineage is computed (the walk, the readings of a step, renames) belongs 
 | Item shown | Plot area |
 |---|---|
 | A plot | "Plot shown: <name>", the audited plot, its badge, Reshuffle when the plot has a random layer, and Compare |
-| A table plots are built from | A note: "No figure: <name> is a table, not the Result data (T3) of a plot.", the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
+| A table in the lineage of the plot that was open (D-1423; built, words PROVISIONAL) | The plot stays above (with its Compare), the table is shown below in the data preview, and one line says which is which: "Plot: <name>. Table below: <table>, on the way to this plot." The plot is forgotten when a table outside its lineage is shown, a plot is shown, or Audit mode is left |
+| A table plots are built from (not in the lineage of the plot that was open) | A note: "No figure: <name> is a table, not the Result data (T3) of a plot.", the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
 | A table no plot is built from | An empty plot holder, muted and centred: "No plot for this table". Not an error (D-0867, D-0877; `rules_css_style_spec.md` section 17) |
 
 D-0850 point 1 (a table shows a plot only when it is that plot's own target table) is not built; D-0877 keeps the note for a table with plots. The words are kept short and judged in the UI (D-0809).
 
-**The plot shown is the open plot** (built). Every reader of "the open plot" (the filter form, the trial, the column chooser, the badge, the right panel) reads it. While a table is shown no plot is open.
+**The plot shown is the open plot** (built). Every reader of "the open plot" (the filter form, the trial, the column chooser, the badge, the right panel) reads it. While a table is shown no plot is open for them; the plot area may still keep the last plot above for a table of its lineage (D-1423: `home_theater._track_held_plot`, `audit_shown.plot_kept_above`; a step written at the table is the table's, not the plot's).
+
+**A double click on a node of the map or the list shows it** (D-1421; built 2026-12-17, words PROVISIONAL; HOME's panel only, BLUEPRINT's map is unchanged). Same as the button "Show" on that node (a table or plot that can be chosen, a source file or a figure through its `show_place`). A single click chooses, as before; every click toggles as before, nothing is swallowed; the browser's own double click event (both clicks on the same element) shows the node and puts the choice back as it was before the first click (two toggles of one node already do; a node chosen among several needs the put-back). Keyboard: Shift+Enter on a focused dot or line shows it (Enter and Space still choose). **The shown one is a filled green mark with a tick** (D-1422; green `#1e7e34`, PROVISIONAL), in the list and on the map; "Show" stays a plain button.
 
 **The condition belongs to the table** (D-0654, D-0839; built). A staged condition is kept when the same table is shown again (also through another plot that reads it). When another table is shown it is cleared, with a notice that names the cause. While a trial exists, showing another item keeps the condition and the trial (D-0839); Try then refuses rows built on another table.
 

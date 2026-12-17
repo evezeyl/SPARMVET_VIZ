@@ -288,6 +288,7 @@
           vb.setAttribute("aria-label", "Show " + n.line + ", read-only");
           vb.addEventListener("click", function (ev) { ev.stopPropagation(); sendNs("lineage_show", { place: n.show_place, t: Date.now() }); });
           vb.addEventListener("keydown", function (ev) { ev.stopPropagation(); });
+          vb.addEventListener("dblclick", function (ev) { ev.stopPropagation(); });
           line.appendChild(vb);
         }
         var shownTag = el("span", "spv-lin-shown");
@@ -332,12 +333,14 @@
       m.textContent = "";
       dotLayer.appendChild(m);
       if (single) m.addEventListener("click", function () { activate(n.id); });      // a click on the "!" or "i" picks the place like a click on the dot (D-1407); the mark is clickable by theme.css section 43
+      var sb = svg("rect", { "class": "spv-lin-shownbg", "aria-hidden": "true", width: 42, height: 13, rx: 3 });      // the green fill behind the word "shown" (D-1422)
+      dotLayer.appendChild(sb);
       var sm = svg("text", { "class": "spv-lin-shownmark", "aria-hidden": "true" });
       sm.textContent = "";
       dotLayer.appendChild(sm);
       wire(d, n.id);
       refs[n.id] = refs[n.id] || {};
-      refs[n.id].dot = d; refs[n.id].dotmark = m; refs[n.id].shownmark = sm;
+      refs[n.id].dot = d; refs[n.id].dotmark = m; refs[n.id].shownmark = sm; refs[n.id].shownbg = sb;
     });
     var numEls = {};                    // one small number for each independent graph: the same N as the list heading
     data.groups.forEach(function (g) {
@@ -353,10 +356,32 @@
       e.addEventListener("mouseleave", function () { if (st.hot === id) { st.hot = null; paint(); } });
       e.addEventListener("focus", function () { st.hot = id; paint(); });
       e.addEventListener("blur", function () { if (st.hot === id) { st.hot = null; paint(); } });
-      e.addEventListener("click", function () { activate(id); });
+      // HOME only (D-1421): a double click on a node shows it, as its "Show" button does. Every click chooses as a single click does, nothing is swallowed; the browser's own "dblclick"
+      // (both clicks on the same element) shows the node and puts the choice back as it was before the first click, so a double click never leaves the choice changed
+      // (two toggles of one node already do, but a node chosen among several would not). Shift+Enter shows from the keyboard (Enter and Space choose).
+      e.addEventListener("click", function () {
+        var now = Date.now();
+        if (!single && !(lastClick.id === id && now - lastClick.t < 500)) before = { chosen: JSON.parse(JSON.stringify(st.chosen)), order: st.order.slice() };
+        lastClick = { id: id, t: now };
+        activate(id);
+      });
+      if (!single) e.addEventListener("dblclick", function (ev) {
+        ev.preventDefault();
+        if (before && JSON.stringify(before.chosen) !== JSON.stringify(st.chosen)) { st.chosen = before.chosen; st.order = before.order; root.setAttribute("data-chosen", JSON.stringify(flat())); remember(); sendNs("lineage_chosen", flat()); paint(); }
+        before = null;
+        showNode(id);
+      });
       e.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" && ev.shiftKey && !single) { ev.preventDefault(); showNode(id); return; }
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); activate(id); }
       });
+    }
+    var lastClick = { id: null, t: 0 };
+    var before = null;                  // the choice as it was before the last single click (to put it back at a double click)
+    function showNode(id) {
+      var n = byId[id];
+      var place = n.choosable ? n.id : (n.viewable ? n.show_place : "");
+      if (place) sendNs("lineage_show", { place: place, t: Date.now() });
     }
 
     function activate(id) {
@@ -511,7 +536,7 @@
       chosen.forEach(function (id) {
         var row = el("div", "spv-lin-staged-line");
         row.appendChild(el("span", "spv-lin-staged-name", byId[id].line));
-        if (shownNow() === id) row.appendChild(el("span", "spv-lin-shown", "shown"));
+        if (shownNow() === id) row.appendChild(el("span", "spv-lin-shown", "shown"));      // the tick comes from theme.css (section 44), so the text stays "shown"
         var b = el("button", "spv-lin-show", "Show");
         b.type = "button";
         b.setAttribute("data-place", id);
@@ -549,6 +574,7 @@
         r.dot.setAttribute("class", "spv-lin-dot " + n.cls + cls);
         r.dot.setAttribute("aria-pressed", chosenSet[n.id] ? "true" : "false");
         r.shownmark.style.display = on && shownNow() === n.id ? "" : "none";
+        r.shownbg.style.display = r.shownmark.style.display;
         r.dot.setAttribute("aria-label", n.line + (n.choosable ? "" : n.viewable ? " (can be viewed, never a place)" : " (cannot be chosen)") + (shownNow() === n.id ? ", shown" : "") + (chosenSet[n.id] ? ", chosen" : "") + (n.made_of ? ", made of " + n.made_of.replace(/^= /, "") : "") + (built[n.id] ? ", built from the chosen place" : "") + (marksNow()[n.id] ? (single ? (markOf(n.id) === "!" ? ", the check found an error here" : ", the check has information here") : ", holds audit step(s)") : "") + ", graph " + n.gnum);
         if (on) {
           var p = s.pos[n.id];
@@ -557,8 +583,9 @@
           r.dotmark.setAttribute("x", p[0] + 7); r.dotmark.setAttribute("y", p[1] - 5);
           r.dotmark.textContent = marksNow()[n.id] ? markOf(n.id) : "";
           r.dotmark.setAttribute("class", "spv-lin-dotmark" + (single && markOf(n.id) === "i" ? " spv-lin-info" : ""));
-          r.shownmark.setAttribute("x", p[0] + 7); r.shownmark.setAttribute("y", p[1] + 12);
-          r.shownmark.textContent = shownNow() === n.id ? "shown" : "";
+          r.shownbg.setAttribute("x", p[0] + 5); r.shownbg.setAttribute("y", p[1] + 2);
+          r.shownmark.setAttribute("x", p[0] + 8); r.shownmark.setAttribute("y", p[1] + 12);
+          r.shownmark.textContent = shownNow() === n.id ? "\u2713 shown" : "";
         }
         var mk = marksNow()[n.id];
         r.mark.textContent = mk ? markOf(n.id) : "";

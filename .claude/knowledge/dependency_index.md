@@ -430,8 +430,8 @@
 
 ## `app/modules/audit_shown.py`
 - **Role:** `ref`
-- **provides:** `function:request_to_show`, `function:others_chosen`, `function:band_lines`, `function:selection_problem`, `function:open_subtab_of`, `function:table_shown_in_panel`, `function:plot_area_title`, `function:table_shown_lines`, `class:ShowOutcome`, `constant:CHOOSE_FIRST`
-- **consumes:** `app/modules/audit_place_view.py (viewed`, `TableFacts)`, `libs/utils/src/utils/lineage_data.py (Lineage)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`
+- **provides:** `function:plot_kept_above`, `function:plot_and_table_line`, `function:request_to_show`, `function:others_chosen`, `function:band_lines`, `function:selection_problem`, `function:open_subtab_of`, `function:table_shown_in_panel`, `function:plot_area_title`, `function:table_shown_lines`, `class:ShowOutcome`, `constant:CHOOSE_FIRST`
+- **consumes:** `app/modules/audit_places.py (plots_below)`, `app/modules/audit_place_view.py (viewed`, `TableFacts)`, `libs/utils/src/utils/lineage_data.py (Lineage)`, `libs/utils/src/utils/recipe_graph.py (RecipeGraph)`
 - **consumed_by:** `app/handlers/lineage_handlers.py`, `app/handlers/home_theater.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/audit_stack.py`, `app/tests/test_audit_shown.py`
 - **doc:** `.claude/design/spaces/HOME.md sections 2 to 14`, `.claude/knowledge/decision_ledger.md (D-0653`, `D-0654`, `D-0655`, `D-0657)`
 
@@ -1265,6 +1265,11 @@
 - **Role:** `info`
 - **consumes:** `assets/scripts/gate_baseline.py`, `app/tests/golden/gate_baseline.json`, `app/shared/gate.py`, `app/modules/home_data_check.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1137`, `D-0773`, `D-1117)`, `.claude/design/studies/blueprint_2026-12/round2/design.md (S9)`
+
+## `app/tests/test_home_map_double_click_browser.py`
+- **Role:** `info`
+- **consumes:** `app/src/www/lineage_view.js (the double click`, `Shift+Enter`, `the shown mark)`, `app/handlers/home_theater.py (the plot kept above`, ``_track_held_plot`)`, `app/modules/audit_shown.py (plot_kept_above`, `plot_and_table_line)`, `config/ui/theme.css section 44`
+- **doc:** `.claude/design/spaces/HOME.md section on the lineage panel`, `.claude/knowledge/decision_ledger.md (D-1421`, `D-1422`, `D-1423)`
 
 ## `app/tests/test_home_mode_row_browser.py`
 - **Role:** `info`
