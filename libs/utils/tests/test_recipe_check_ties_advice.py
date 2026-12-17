@@ -12,7 +12,7 @@ import pytest
 from utils.recipe_check import check_recipe
 from test_recipe_check import CATALOGS, valid
 
-CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{n: {"context": ["t1", "t2"], "params": {}} for n in ("polars_top_k", "polars_bottom_k", "polars_head")}}}
+CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{n: {"params": {}} for n in ("polars_top_k", "polars_bottom_k", "polars_head")}}}
 
 
 def recipe(steps):

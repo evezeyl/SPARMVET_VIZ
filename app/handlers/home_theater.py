@@ -4,7 +4,7 @@ Home Theater Shiny wiring (ADR-043 / ADR-044 / ADR-045).
 
 Entry point:
     define_server(input, output, session, *,
-                  bootloader, wrangle_studio, dev_studio,
+                  bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
                   current_app_features, anchor_path, tier1_anchor,
                   active_cfg,
@@ -37,7 +37,7 @@ from __future__ import annotations
 # @deps
 # provides: function:define_server (home_theater), output:dynamic_tabs, output:home_mode_row_ui, output:home_mode_title_ui, effect:_sync_mode_row_shown, calc:_home_gate (MODE-ROW-REDRAW-1), output:home_plots_area_ui, output:home_data_preview, output:home_col_selector_ui, output:step_bar_ui (mounted here, defined in step_bar_handlers), output:sidebar_nav_ui, output:sidebar_tools_ui, output:right_sidebar_content_ui, output:plot_cell_{p_id} (per-plot); HELP-INLINE-1: btn_help_ws + _show_workspace_help; 22-J-10: mounts aesthetic_style_panel_ui slot; PROP-2: output:filter_inventory_ui, output:source_table_ui, output:mode_caption_ui, output:compare_switch_ui, output:plot_cmp_label_{p_id}, output:plot_badge_{p_id}, output:plot_reshuffle_{p_id} (Audit mode only, D-0341), output:data_strip_ui (Table to view, Exploration only, slice 3a), output:shown_band_ui (the band of the shown item, slice 3a), output:trial_plot_label_ui, output:trial_left_switch_ui, effect:_track_trial_left, output:plot_cmp_left_label_{p_id}, effect:_forget_shown_item, effect:_tab_shows_its_plot, effect:_track_view_inputs, effect:_drive_right_panel, effect:_open_audit_mode_after_restore, effect:_sync_active_space (the open user space as a value of its own, D-0502)
 # consumes: app/shared/helper_deployment.py (helper_off_reason, D-1300; read by the Bootloader for the sidebar note)
-# consumes: libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/wrangle_studio.py, app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
+# consumes: libs/utils/src/utils/portable_names.py (ascii_token: the browser id made from a group, plot or table id), app/handlers/metadata_update_handlers.py (define_metadata_update_server: S7, the audit steps applied again after a metadata update), app/handlers/step_bar_handlers.py (define_step_bar_server: the step bar, the one entry that creates an audit step, mounted as step_bar_ui), app/modules/audit_session_save.py (save_audit_session: the session save after Add to audit pipeline), app/handlers/trial_handlers.py (FLOW-1: the Try of an audit step, its panel and its ends; FLOW-2: the marks, the reason and Add), app/modules/audit_try.py (the words and rules of a trial), app/modules/audit_trial.py (PlaceTrial: the engine of a trial), app/modules/audit_place_view.py (viewed, table_for, view_identity, Readers: the ONE reader of the table shown in Audit mode, slice 3a), app/modules/audit_shown.py (band_lines, others_chosen, open_subtab_of, plot_area_title, table_shown_lines), app/modules/audit_places.py (plots_below: the plots built from a table shown), libs/utils/src/utils/lineage_layout.py (line_text: the name of a place), libs/utils/src/utils/lineage_data.py (lineage_of), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/handlers/lineage_handlers.py (the lineage panel it mounts: output lineage_panel_ui), app/modules/plan_composer.py (compose_plan_book: the engine's plan of the open recipe, for the rule of a key drop), app/modules/orchestrator.py (plot_read_error_text, read_source: the Source view, D-0310), app/modules/test_lab_studio.py, app/modules/gallery_viewer.py, libs/viz_factory/src/viz_factory/viz_factory.py (render, show_draw_errors), libs/utils/src/utils/config_loader.py, app/modules/t3_audit_engine.py (_apply_filter_rows, stored_table_identity, source_table_identity, rows_built_on, view_key, viewed_table), app/modules/audit_places.py (nodes_reaching_plot, own_plot_place, place_nodes: the audit steps of a plot at every tier), app/modules/audit_view.py (PlaceAudit, AUDIT_ERRORS: the audit copy that gives every audited table), app/modules/view_badge.py (view_badge, plot_badge, has_plot_steps, has_tier2_steps, PREVIEW_ROW_LIMIT), libs/utils/src/utils/recipe_graph.py (build_graph, source_tables_of_plot), app/modules/session_manager.py (LegacySessionError), app/modules/plot_seeds.py, app/modules/sidebar_registry.py, app/modules/sidebar_open_panels.py (open_panels_after_redraw: the left panels the user has open stay open, D-0502), app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, app/handlers/data_import_handlers.py, app/shared/build.py (tier1_path_for, inputs_changed_during_build_notice)
 #              libs/utils/src/utils/pipeline_error.py (PipelineError — DIAG-RUNTIME-AUDIT-1, via session.on_flushed capture)
 # consumes: app/src/www/preview_switch.js (the "All rows" switch it mounts in the header of the data panel needs this script so that a click does not fold the panel; mounted by app/src/ui.py)
 # consumes: app/modules/frame_widths.py (right_panel_open: the right panel follows the mode, D-0375, D-0385; HOME, BLUEPRINT: the nav values)
@@ -177,7 +177,7 @@ def _collect_all_group_plot_ids(bootloader) -> list[tuple[str, dict]]:
 
 
 def define_server(input, output, session, *,
-                  bootloader, wrangle_studio, dev_studio,
+                  bootloader, dev_studio,
                   orchestrator, viz_factory, gallery_viewer,
                   current_app_features, anchor_path, tier1_anchor,
                   active_cfg,
@@ -195,8 +195,6 @@ def define_server(input, output, session, *,
     ----------
     bootloader : Bootloader
         Path Authority (ADR-031).
-    wrangle_studio : WrangleStudio
-        Shared WrangleStudio state (for render_ui routing).
     dev_studio : TestLabStudio
         Shared TestLabStudio state.
     orchestrator : DataOrchestrator
@@ -1358,7 +1356,7 @@ def define_server(input, output, session, *,
             _make_plot_cell_handler(p_id)
 
     # 2b. The gate of the HOME theater, shared by `dynamic_tabs` and the mode row (MODE-ROW-REDRAW-1). Returns None when HOME can show its theater, else the
-    # alert that stands in its place. Only HOME reads it (a hidden user space computes nothing of HOME, `blueprint_is_open`).
+    # alert that stands in its place. Only HOME reads it.
     @reactive.Calc
     def _home_gate():
         # issue #38: Home has nothing to run without at least one usable data analysis recipe
@@ -1524,7 +1522,7 @@ def define_server(input, output, session, *,
     @render.ui
     def dynamic_tabs():
         """
-        Routes to WrangleStudio, TestLab, Gallery, or the Unified Home Theater.
+        Routes to TestLab, Gallery, or the Unified Home Theater.
         ADR-043 / Phase 21-A: 'Analysis Theater / Viz' nav mode eliminated.
         Home renders exclusively from data analysis recipe analysis_groups.
         """
@@ -1533,7 +1531,7 @@ def define_server(input, output, session, *,
 
         # 1. Module Routing (ADR-031 Compliance)
         if active_sidebar == frame_widths.BLUEPRINT:
-            # the new BLUEPRINT screen (app/blueprint/screen.py) is mounted once by ui.py and replaces the old one at once; the old screen is not mounted (removal: slice S21)
+            # the BLUEPRINT screen (app/blueprint/screen.py) is mounted once by ui.py
             return ui.div()
         if active_sidebar == "Test Lab":
             if dev_studio is None:
@@ -2768,11 +2766,7 @@ def define_server(input, output, session, *,
         # further down (issue #42, "gallery_main" freestanding panel type) — see the
         # `if active_sidebar == "Gallery":` branch below the registry helper.
 
-        # Data analysis recipe Workbench (Wrangle Studio)
-        # Blueprint's left sidebar is now built via _build_left_sidebar("blueprint", ...)
-        # further down (issue #42, "blueprint_main" freestanding panel type, content
-        # moved to WrangleStudio.build_sidebar_ui()) — see the
-        # `if active_sidebar == frame_widths.BLUEPRINT:` branch below the registry helper.
+        # BLUEPRINT's left sidebar is built via _build_left_sidebar("blueprint", ...) below (its Alerts panel only; the new screen has its own panels).
 
         # Standard Operation Sidebar (Home — ADR-043 / ADR-073)
         # Build data analysis recipe state needed by some panel renderers.
@@ -2915,9 +2909,6 @@ def define_server(input, output, session, *,
             with reactive.isolate():
                 return gallery_viewer.build_sidebar_ui(gallery_state.get() if gallery_state is not None else None)
 
-        def _render_blueprint_main():
-            return wrangle_studio.build_sidebar_ui()
-
         # Freestanding panel types (issue #42): the renderer returns a complete,
         # already-formed UI block (its own accordion, its own id) rather than a
         # single ui.accordion_panel() to merge into the shared nav_accordion. Needed
@@ -2926,7 +2917,6 @@ def define_server(input, output, session, *,
         # independent generic panels.
         _left_freestanding_renderers = {
             "gallery_main": _render_gallery_main,
-            "blueprint_main": _render_blueprint_main,
         }
 
         def _build_left_sidebar(workspace_key: str, open_panels: list[str], keep_user_panels: bool = False):
@@ -3007,7 +2997,7 @@ def define_server(input, output, session, *,
             return _build_left_sidebar("gallery", open_panels=[])
 
         if active_sidebar == frame_widths.BLUEPRINT:
-            return _build_left_sidebar("blueprint", open_panels=[])   # D-1383: the Alerts panel of HOME (the new screen has its own tree panel; the old Wrangle Studio sidebar is not mounted, removal: slice S21)
+            return _build_left_sidebar("blueprint", open_panels=[])   # D-1383: the Alerts panel of HOME (the screen has its own tree panel)
 
         _has_data_analysis_recipe = bootloader.get_data_analysis_recipe_selector().get("visible", True)
         open_panels = ["Data analysis templates"] if _has_data_analysis_recipe else []
@@ -3025,68 +3015,6 @@ def define_server(input, output, session, *,
         difference is preserved exactly, not unified away; see _build_right_sidebar.
         """
         active_sidebar = safe_input(input, "sidebar_nav", "Home")
-
-        def _render_blueprint_surgeon():
-            return ui.card(
-                ui.card_header(
-                    ui.div(ui.h5("Blueprint Surgeon", class_="mb-0"),
-                           class_="d-flex justify-content-center w-100")
-                ),
-                ui.div(
-                    ui.output_ui("bp_action_form_ui"),
-                    class_="p-2"
-                ),
-                class_="mb-2 shadow-sm border-0"
-            )
-
-        def _render_blueprint_action_help():
-            return ui.card(
-                ui.card_header(
-                    ui.div(ui.h5("Action Help", class_="mb-0"),
-                           class_="d-flex justify-content-center w-100")
-                ),
-                ui.output_ui("bp_help_panel_ui"),
-                class_="mb-2 shadow-sm border-0"
-            )
-
-        def _render_blueprint_plot_defaults():
-            # VIZFAC-BLUEPRINT-FORM-1: plot_defaults editor (data analysis recipe root node)
-            return ui.card(
-                ui.card_header(
-                    ui.div(ui.h5("Plot Defaults", class_="mb-0"),
-                           class_="d-flex justify-content-center w-100")
-                ),
-                ui.output_ui("bp_plot_defaults_form_ui"),
-                class_="mb-2 shadow-sm border-0"
-            )
-
-        def _render_blueprint_branch_node():
-            # BP-BRANCH-NODE-1
-            return ui.card(
-                ui.card_header(
-                    ui.div(ui.h5("Branch Node", class_="mb-0"),
-                           class_="d-flex justify-content-center w-100")
-                ),
-                ui.output_ui("bp_branch_ui"),
-                class_="mb-2 shadow-sm border-0"
-            )
-
-        def _render_blueprint_agent_off(reason):
-            return ui.card(
-                ui.card_header(ui.div(ui.h5("Blueprint Agent", class_="mb-0"), class_="d-flex justify-content-center w-100")),
-                ui.p(reason, id="blueprint_agent_off_reason", class_="text-muted small p-2 mb-0"),
-                class_="mb-2 shadow-sm border-0",
-            )
-
-        def _render_blueprint_agent_chat():
-            return ui.card(
-                ui.card_header(
-                    ui.div(ui.h5("Blueprint Agent", class_="mb-0"),
-                           class_="d-flex justify-content-center w-100")
-                ),
-                ui.output_ui("blueprint_agent_panel_ui"),
-                class_="mb-2 shadow-sm border-0 d-flex flex-column spv-flex-1-auto"
-            )
 
         def _render_audit_stack():
             return ui.TagList(
@@ -3179,11 +3107,6 @@ def define_server(input, output, session, *,
 
         _right_panel_renderers = {
             "audit_stack":             _render_audit_stack,
-            "blueprint_surgeon":       _render_blueprint_surgeon,
-            "blueprint_action_help":   _render_blueprint_action_help,
-            "blueprint_plot_defaults": _render_blueprint_plot_defaults,
-            "blueprint_branch_node":   _render_blueprint_branch_node,
-            "blueprint_agent_chat":    _render_blueprint_agent_chat,
             "gallery_right_info":      _render_gallery_right_info,
             "test_lab_right_info":     _render_test_lab_right_info,
         }
@@ -3201,9 +3124,6 @@ def define_server(input, output, session, *,
                 if ptype == "notification_log":
                     parts.append(ui.output_ui("notification_log_panel_ui"))
                     continue
-                if ptype == "blueprint_agent_chat" and getattr(bootloader, "helper_off_reason", ""):
-                    parts.append(_render_blueprint_agent_off(bootloader.helper_off_reason))     # D-1300: where the helper would be
-                    continue
                 if not is_panel_active(ptype, bootloader):
                     continue
                 renderer = _right_panel_renderers.get(ptype)
@@ -3215,9 +3135,9 @@ def define_server(input, output, session, *,
                     parts.append(block)
             return parts
 
-        # --- Blueprint Architect (Wrangle Studio) ---
+        # --- BLUEPRINT: no right sidebar of HOME; the screen has its own right panel and the Claude helper is a tab of its centre (BP-S20) ---
         if active_sidebar == frame_widths.BLUEPRINT:
-            return ui.div()          # the old right panel (the Claude helper, the old node help) is not mounted; the helper returns in slice S20 (removal of the old code: S21)
+            return ui.div()
 
         # --- Home Theater (ADR-043 / ADR-044 / ADR-073) ---
         if active_sidebar in ("Home", None, ""):

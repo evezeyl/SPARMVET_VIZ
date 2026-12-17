@@ -45,10 +45,7 @@ Pure Python — importable from headless scripts, test suites, and CLI tools wit
 
 | Module | Location | Role |
 |---|---|---|
-| `data_analysis_recipe_navigator.py` | `libs/blueprint_arch/` (ADR-067) | Pure data analysis recipe introspection engine: `build_sibling_map`, `build_schema_registry`, `build_lineage_chain`, `load_fields_file`, `resolve_fields_for_schema`, `get_plot_ids_in_group`. `build_plot_lineage` and `recipe_structure_of_file` moved to `libs/utils/src/utils/recipe_structure.py` (BP-S21a). |
-| `schema_registry.py` | `libs/blueprint_arch/` (ADR-075) | Headless-safe catalog of `ui_schema` dicts registered by `@register_action` and `@register_plot_component`. Powers Blueprint IDE form generation. |
 | `orchestrator.py` | `app/modules/` | `DataOrchestrator` — Tier 1 assembly bridge (Parquet materialization). |
-| `wrangle_studio.py` | `app/modules/` | `WrangleStudio` — Blueprint Architect visual builder class. |
 | `gallery_viewer.py` | `app/modules/` | `GalleryViewer` — static gallery browser. |
 | `test_lab_studio.py` | `app/modules/` | `TestLabStudio` — TEST_LAB tools (synthetic data, scaffolding, reconciliation). |
 
@@ -60,7 +57,6 @@ Contains `@render.*` and `@reactive.*` decorators only. Each module exposes `def
 |---|---|
 | `home_theater.py` | Home mode tabs, sidebar nav, filters, plots, tables. |
 | `audit_stack.py` | Pipeline Audit: the recipe's steps, the cards of the added audit steps and their bin (removal per place). No Apply and no Revert. The reason gate is at "Confirm and add" (`audit_add.can_add`). |
-| `blueprint_handlers.py` | Blueprint Architect: data analysis recipe import, TubeMap, Lineage Rail. |
 | `gallery_handlers.py` | Gallery: filtering, preview. |
 | `ingestion_handlers.py` | Data analysis recipe file ingestion (`btn_ingest`). |
 | `export_handlers.py` | Export results bundle (ZIP): plots, data tiers, step lists, lineage graph, Quarto report. |

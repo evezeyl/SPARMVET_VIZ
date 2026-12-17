@@ -2,4 +2,4 @@ visible: true
 panels:
   - type: notification_log
 # D-1383 (Eve, 2026-12-17): the problems of BLUEPRINT go to HOME's own Alerts panel on the left; no other panel here.
-# The new BLUEPRINT screen has its own left panel (the tree) in the page; the old `blueprint_main` panel is not listed any more (its removal: slice S21).
+# The BLUEPRINT screen has its own left panel (the tree) in the page; the page's left sidebar holds only the Alerts panel.

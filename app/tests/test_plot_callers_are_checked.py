@@ -1,7 +1,7 @@
 """Every place of the app that draws a factory plot draws it through a checked call (VIZ-STANDARD-1, V7).
 
 # @deps
-# consumes: app/handlers/home_theater.py, app/modules/wrangle_studio.py, app/handlers/export_handlers.py, app/modules/gallery_examples.py, libs/viz_factory/src/viz_factory/checked_plot.py
+# consumes: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/gallery_examples.py, libs/viz_factory/src/viz_factory/checked_plot.py
 # @end_deps
 
 `VizFactory.render` returns a plot that plotnine draws later; a draw error then names no layer and, on a screen, escapes
@@ -22,7 +22,7 @@ from utils.errors import VisualizationError
 
 ROOT = Path(__file__).resolve().parents[2]
 CALL = re.compile(r"(viz_factory|VizFactory\(\)|PlotEngines\([^)]*\))\.render\(")
-SCREENS = ["app/handlers/home_theater.py", "app/modules/wrangle_studio.py"]
+SCREENS = ["app/handlers/home_theater.py"]
 FILES = ["app/handlers/export_handlers.py", "app/modules/gallery_examples.py"]
 
 

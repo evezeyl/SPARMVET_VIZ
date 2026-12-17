@@ -17,7 +17,7 @@ the author is kept (spec 6.2); it does not load the file and write it again with
 # @deps
 # provides: function:minimal_recipe, function:minimal_schema, function:minimal_join, function:minimal_plot, function:recipe_text, function:inline_text, function:write_recipe, function:write_fragment, class:Include
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_spec.yaml
-# consumed_by: libs/utils/tests/test_recipe_factory.py, libs/utils/src/utils/recipe_edit.py, app/tests/test_writers_emit_format_one.py, assets/scripts/create_data_analysis_recipe.py, assets/scripts/SF_create_data_analysis_recipe.py, app/handlers/blueprint_handlers.py (new recipe form)
+# consumed_by: libs/utils/tests/test_recipe_factory.py, libs/utils/src/utils/recipe_edit.py, app/tests/test_writers_emit_format_one.py, assets/scripts/create_data_analysis_recipe.py, assets/scripts/SF_create_data_analysis_recipe.py
 # doc: .claude/design/recipe_format_spec.md (sections 1, 3, 4, 5, 7), .claude/design/recipe_format_work_order.md (W8)
 # @end_deps
 """

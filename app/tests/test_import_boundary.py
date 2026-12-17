@@ -2,13 +2,10 @@
 
 BLUEPRINT is built without importing HOME, and HOME imports nothing of BLUEPRINT. Rules, all read with `ast` (also imports inside
 a function), none by text search:
-1. the new BLUEPRINT code (`app/blueprint/`) imports nothing of `app.modules`, `app.handlers` or `app.src`
-   (`libs/blueprint_arch` joins this rule when the old code is retired, slice S21; until then it is old code);
+1. the BLUEPRINT code (`app/blueprint/` and `libs/blueprint_arch/src`, the old code is retired, BP-S21) imports nothing of `app.modules`, `app.handlers` or `app.src`;
 2. `app/shared/` imports nothing of `app.modules`, `app.handlers` or `app.src`;
-3. HOME's files import nothing of BLUEPRINT, except the entries of ALLOWED_HOME_IMPORTS, each with the slice that removes it; an entry
-   that matches no import is stale and fails; the list is empty after S21. The old BLUEPRINT files are excluded by name until S21;
-5. (BP-S14, D-1136, D-1222) the old BLUEPRINT files, still excluded from rule 3 until S21, do not import the HOME modules in OLD_BLUEPRINT_FORBIDDEN: what their Validate
-   needs comes from `app/shared` and `app/blueprint` (a ratchet: an entry is added when a piece is moved, never removed before S21);
+3. HOME's files import nothing of BLUEPRINT; ALLOWED_HOME_IMPORTS is empty since BP-S21 (an entry that matches no import is stale and fails);
+5. (BP-S21) no file of HOME's tree names the retired old screen (`wrangle_studio`, `WrangleStudio`, `blueprint_handlers`): a grep test of the names;
 4. `libs/utils` imports no other library of the repository; a domain library imports only utils (the `test_lab` exception kept,
    `rules_runtime_environment.md` section 4).
 6. (BP-S16b, D-1143, D-1146, D-1152) the Claude helper is off without touching building: the building files of `app/blueprint/` (every file that is not `helper_*.py`)
@@ -31,6 +28,7 @@ The checker is a function of a root folder and a configuration, so each rule is 
 """
 import ast
 import os
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -41,27 +39,18 @@ NOT_WALKED = {"tests", "venv", "worktrees", "tmpAI", "tmp", "archives", "EVE_WOR
               "node_modules", "build", "dist", "site-packages"}
 
 # what is BLUEPRINT's code, seen from HOME (rule 3)
-BLUEPRINT_MODULES = ("blueprint_arch", "app.blueprint", "app.modules.wrangle_studio", "app.handlers.blueprint_handlers")
+BLUEPRINT_MODULES = ("blueprint_arch", "app.blueprint")
 # HOME's side that BLUEPRINT's new code and the shared package may not import (rules 1 and 2)
 HOME_MODULES = ("app.modules", "app.handlers", "app.src")
-NEW_BLUEPRINT_DIRS = ("app/blueprint",)
+NEW_BLUEPRINT_DIRS = ("app/blueprint", "libs/blueprint_arch/src")
 SHARED_DIRS = ("app/shared",)
-# the old BLUEPRINT files, excluded from rule 3 by name until S21 deletes them
-OLD_BLUEPRINT_FILES = ("app/handlers/blueprint_handlers.py", "app/modules/wrangle_studio.py")
-# the HOME modules the old BLUEPRINT files no longer import (rule 5): HOME's reader of the tables for the data check was moved to `app/blueprint/draft_reader.py` (BP-S14)
-OLD_BLUEPRINT_FORBIDDEN = {f: ("app.modules.home_data_check",) for f in OLD_BLUEPRINT_FILES}
 # the composition root wires every user space, so it may import the new BLUEPRINT package: server.py wires its server part, ui.py mounts its screen (BP-S18)
 COMPOSITION_ROOT = {"app/src/server.py": ("app.blueprint",), "app/src/ui.py": ("app.blueprint",)}
 # libraries a library may import besides utils: the named exception of test_lab
 LIBRARY_EXCEPTIONS = {"test_lab": ("id_reconciliation", "ingestion")}
 
-# (HOME file, imported module, the slice that removes it); from the grep of 2026-12-10, design section 1.6
-ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = (
-    ("app/src/server.py", "app.modules.wrangle_studio", "S21"),
-    ("app/src/server.py", "blueprint_arch.schema_registry", "S7, entry gone in S21"),
-    ("app/src/server.py", "app.handlers.blueprint_handlers", "S18"),
-    ("app/src/bootloader.py", "blueprint_arch.agent_adapter", "S21"),
-)
+# (HOME file, imported module, the slice that removes it): empty since BP-S21
+ALLOWED_HOME_IMPORTS: Tuple[Tuple[str, str, str], ...] = ()
 
 
 # TEST_LAB (rules T1 to T4)
@@ -184,7 +173,7 @@ def new_code_problems(root: Path, dirs: Sequence[str], rule: str) -> List[str]:
 
 def home_problems(root: Path, allowed: Sequence[Tuple[str, str, str]]) -> List[str]:
     """Rule 3: HOME's files import nothing of BLUEPRINT outside the allow-list; a stale entry fails."""
-    return _home_side_problems(root, allowed, BLUEPRINT_MODULES, set(OLD_BLUEPRINT_FILES), NEW_BLUEPRINT_DIRS + SHARED_DIRS,
+    return _home_side_problems(root, allowed, BLUEPRINT_MODULES, set(), NEW_BLUEPRINT_DIRS + SHARED_DIRS,
                                COMPOSITION_ROOT, "3", "BLUEPRINT's code")
 
 
@@ -221,16 +210,18 @@ def _home_side_problems(root: Path, allowed: Sequence[Tuple[str, str, str]], for
     return problems
 
 
-def old_blueprint_problems(root: Path, forbidden: Dict[str, Sequence[str]] = OLD_BLUEPRINT_FORBIDDEN) -> List[str]:
-    """Rule 5: an old BLUEPRINT file does not import the HOME modules listed for it."""
+# `wrangle_studio_enabled` is the retired flag that `app/modules/renamed_keys.py` must still name to refuse it, so it is not a name of the screen
+OLD_SCREEN_NAMES = re.compile(r"\bwrangle_studio\b(?!_enabled)|\bWrangleStudio\b|\bblueprint_handlers\b")
+
+
+def old_screen_name_problems(root: Path) -> List[str]:
+    """Rule 5: no Python file of HOME's tree (`app/`, outside the tests) names the retired old screen."""
     problems: List[str] = []
-    for relative, modules in sorted(forbidden.items()):
-        path = root / relative
-        if not path.is_file():
-            continue
-        used = _read(root, path, problems)
-        for module, line in one_per_line(used, modules):
-            problems.append(f"{relative}:{line}: imports {module} (rule 5). BLUEPRINT's checks use app/shared and app/blueprint, not HOME's reader of the tables (D-1136).")
+    for path in source_files(root, "app"):
+        for number, text in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            found = OLD_SCREEN_NAMES.search(text)
+            if found:
+                problems.append(f"{_rel(root, path)}:{number}: names {found.group(0)} (rule 5). The old BLUEPRINT screen was removed in BP-S21.")
     return problems
 
 
@@ -289,7 +280,7 @@ def library_problems(root: Path, exceptions: Optional[Dict[str, Tuple[str, ...]]
 
 def all_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_HOME_IMPORTS) -> List[str]:
     return (new_code_problems(root, NEW_BLUEPRINT_DIRS, "1") + new_code_problems(root, SHARED_DIRS, "2")
-            + home_problems(root, allowed) + old_blueprint_problems(root) + library_problems(root) + helper_problems(root))
+            + home_problems(root, allowed) + old_screen_name_problems(root) + library_problems(root) + helper_problems(root))
 
 
 def all_testlab_problems(root: Path, allowed: Sequence[Tuple[str, str, str]] = ALLOWED_TESTLAB_IMPORTS) -> List[str]:
@@ -332,6 +323,7 @@ def test_allow_list_entries_name_real_slices_and_no_duplicates():
     pairs = [(f, m) for f, m, _ in ALLOWED_HOME_IMPORTS]
     assert len(pairs) == len(set(pairs))
     assert all(s.strip() for _, _, s in ALLOWED_HOME_IMPORTS)
+    assert ALLOWED_HOME_IMPORTS == (), "BP-S21: the allow-list of HOME's imports of BLUEPRINT is empty"
 
 
 # --- each rule fails on a planted tree ---------------------------------------------------------------------------------------------
@@ -374,13 +366,12 @@ def test_rule6_building_code_importing_the_helper_or_a_helper_package_elsewhere_
     assert len(problems) == 5, problems
 
 
-def test_rule5_old_blueprint_file_importing_the_home_data_reader_fails(tmp_path):
-    root = _tree(tmp_path, {"app/handlers/blueprint_handlers.py": "def f():\n    from app.modules.home_data_check import validate_data_analysis_recipe_data\n",
-                            "app/modules/wrangle_studio.py": "import app.modules.home_data_check\n"})
-    problems = old_blueprint_problems(root)
-    assert len(problems) == 2 and any("blueprint_handlers.py:2" in p for p in problems) and any("wrangle_studio.py:1" in p for p in problems)
-    clean = _tree(tmp_path / "clean", {"app/handlers/blueprint_handlers.py": "from app.shared.gate import check_data\n"})
-    assert old_blueprint_problems(clean) == []
+def test_rule5_a_name_of_the_old_screen_in_home_fails(tmp_path):
+    root = _tree(tmp_path, {"app/handlers/home_theater.py": "def f(wrangle_studio):\n    return 1\n",
+                            "app/modules/a.py": "# see blueprint_handlers\n", "app/modules/ok.py": "import utils\n", "app/modules/renamed.py": "OLD = 'wrangle_studio_enabled'\n"})
+    problems = old_screen_name_problems(root)
+    assert len(problems) == 2 and any("home_theater.py:1" in p for p in problems) and any("a.py:1" in p for p in problems)
+    assert old_screen_name_problems(_tree(tmp_path / "clean", {"app/modules/ok.py": "import utils\n"})) == []
 
 
 def test_rule2_shared_code_importing_home_fails(tmp_path):
@@ -412,10 +403,8 @@ def test_rule3_allow_list_lets_a_listed_import_pass_and_fails_a_stale_entry(tmp_
     assert any("stale" in p for p in home_problems(root, (("app/modules/a.py", "blueprint_arch.schema_registry", "S5"),)))
 
 
-def test_rule3_old_blueprint_files_and_composition_root(tmp_path):
-    root = _tree(tmp_path, {"app/handlers/blueprint_handlers.py": "import blueprint_arch\n",
-                            "app/modules/wrangle_studio.py": "import blueprint_arch\n",
-                            "app/src/server.py": "from app.blueprint import wire\n",
+def test_rule3_the_composition_root_may_import_the_blueprint_package(tmp_path):
+    root = _tree(tmp_path, {"app/src/server.py": "from app.blueprint import wire\n",
                             "app/modules/other.py": "from app.blueprint import wire\n"})
     problems = home_problems(root, ())
     assert len(problems) == 1 and "other.py" in problems[0]

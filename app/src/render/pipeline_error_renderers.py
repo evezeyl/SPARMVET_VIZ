@@ -4,8 +4,8 @@
 #           function:render_blueprint_inline, function:dispatch_pipeline_error
 # consumes: shiny.ui
 # consumed_by: app/src/server.py, app/handlers/home_theater.py,
-#              app/handlers/audit_stack.py, app/handlers/blueprint_handlers.py,
-#              app/handlers/ingestion_handlers.py, app/modules/wrangle_studio.py
+#              app/handlers/audit_stack.py,
+#              app/handlers/ingestion_handlers.py
 # doc: .claude/knowledge/architecture_decisions.md#adr-079, .claude/knowledge/architecture_decisions.md#adr-094
 # @end_deps
 """

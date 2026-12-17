@@ -148,7 +148,7 @@ def _unguarded_configmanager_calls():
 
 def test_no_file_of_the_app_calls_configmanager_where_systemexit_would_end_the_session():
     """ConfigManager ends the program on a contradictory recipe. Under `app/` every call is inside a `try` that catches
-    SystemExit, or goes through load_config_or_problems. Found 2026-11-15: wrangle_studio.py called it as `_CM(...)` inside
-    `except Exception` (SystemExit is not an Exception), and the old scan looked at blueprint_handlers.py only."""
+    SystemExit, or goes through load_config_or_problems. Found 2026-11-15: a screen called it as `_CM(...)` inside
+    `except Exception` (SystemExit is not an Exception)."""
     calls = _unguarded_configmanager_calls()
     assert calls == [], f"bare ConfigManager call(s) at {calls}: use load_config_or_problems"

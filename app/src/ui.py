@@ -1,7 +1,6 @@
 # @deps
 # provides: app_ui (Shiny UI definition, page_fillable layout)
 # consumes: pathlib, shiny, app.src.bootloader, base64, mimetypes, app/blueprint/screen.py (blueprint_ui), app/blueprint/helper_tab.py (HelperPanel: the Claude helper's tab, None when the deployment does not offer it; BP-S20)
-# consumes: app/src/www/bp_expr_editor.js (BP-EXPR-EDITOR-1, included via ui.tags.script)
 # consumes: app/src/www/export_ready.js (D-0270, included via ui.tags.script)
 # consumes: app/src/www/gallery_select_all.js (GALLERY-CHECK-1, included via ui.tags.script, only with gallery_enabled)
 # consumes: app/src/www/shared/lineage_view.js (the lineage panel of HOME's Audit mode), app/src/www/trial_counting.js (the line of the count at the click on Try), app/src/www/step_bar.js (the switch of the step bar), app/src/www/preview_switch.js (the "All rows" switch of the data preview does not fold the data panel)
@@ -141,7 +140,6 @@ app_ui = ui.page_fillable(
         # [BP-EXPR-EDITOR-1] Expression widget column autocomplete — vanilla JS, no CDN.
         # Cache-busted by mtime (issue #37) so an edit during development is always
         # picked up on reload, without needing "Disable cache" in DevTools.
-        ui.tags.script(src=_versioned("/bp_expr_editor.js")),
         # [D-0270] Export button is ready only when the server holds the values on the screen — vanilla JS, no CDN.
         *export_ready_script_tags(),
         # [GALLERY-CHECK-1] "Select all" of a Gallery filter group is done in the page, not by a server answer that can arrive late.
@@ -158,225 +156,10 @@ app_ui = ui.page_fillable(
         # HOME comes back as it was after a visit to another user space: the page forgets the last draw of the outputs that mount a control from an isolated choice (HOME-RETURN-STATE)
         ui.tags.script(home_return.data_script(frame_widths.HOME)),
         ui.tags.script(src=_versioned("/return_state.js")),
-        # [ADR-039] Cytoscape.js Tube-Map Integration (replaces Mermaid + svg-pan-zoom)
-        # Cytoscape core + dagre layout plugin for ranked-LR hierarchical DAG.
+        # Cytoscape core + dagre layout plugin: still vendored and shipped (the release checks name them); no page code calls them since BP-S21 removed the TubeMap bridge
         ui.tags.script(src=_versioned("/vendor/cytoscape.min.js")),
         ui.tags.script(src=_versioned("/vendor/dagre.min.js")),
         ui.tags.script(src=_versioned("/vendor/cytoscape-dagre.js")),
-        ui.tags.script("""
-// ── [ADR-039] Cytoscape TubeMap Bridge ──────────────────────────────────────
-//
-// Global instance — one Cytoscape graph per page (the TubeMap is a singleton).
-window._cyInstance = null;
-
-// Called by wrangle_studio.py blueprint_tubemap_ui render with the JSON elements string.
-function initCyTubeMap(elementsJson, containerId) {
-    var container = document.getElementById(containerId || 'cy_tubemap');
-    if (!container) return;
-
-    // Destroy previous instance if Shiny replaced the DOM
-    if (window._cyInstance) {
-        try { window._cyInstance.destroy(); } catch(e) {}
-        window._cyInstance = null;
-    }
-
-    var elements;
-    try { elements = JSON.parse(elementsJson); }
-    catch(e) { console.error('TubeMap: bad JSON', e); return; }
-
-    // ── Colour palette (mirrors _CY_COLOURS in blueprint_mapper.py) ──────────
-    var palette = {
-        trunk:   { bg: '#345beb', border: '#2a4bc4', text: '#ffffff' },
-        add:     { bg: '#6c757d', border: '#495057', text: '#ffffff' },
-        meta:    { bg: '#fd7e14', border: '#dc6a0d', text: '#ffffff' },
-        wrangle: { bg: '#ffc107', border: '#e0a800', text: '#212529' },
-        branch:  { bg: '#9c27b0', border: '#7b1fa2', text: '#ffffff' },
-        plot:    { bg: '#10a395', border: '#0d8a7e', text: '#ffffff' },
-        info:    { bg: '#eef0fb', border: '#345beb', text: '#1a1a1a' },
-    };
-
-    function styleFor(role) {
-        return palette[role] || { bg: '#adb5bd', border: '#6c757d', text: '#000' };
-    }
-
-    // ── Node shape per role ────────────────────────────────────────────────────
-    var shapes = {
-        trunk:   'ellipse',
-        add:     'ellipse',
-        meta:    'ellipse',
-        wrangle: 'round-rectangle',
-        branch:  'diamond',
-        plot:    'round-rectangle',
-        info:    'round-rectangle',
-    };
-
-    // Build per-role stylesheet entries
-    var roleStyles = [];
-    Object.keys(palette).forEach(function(role) {
-        var c = palette[role];
-        roleStyles.push({
-            selector: 'node.' + role,
-            style: {
-                'background-color': c.bg,
-                'border-color':     c.border,
-                'color':            c.text,
-                'shape':            shapes[role] || 'ellipse',
-            }
-        });
-    });
-
-    var cy = cytoscape({
-        container: container,
-        elements:  elements,
-
-        layout: {
-            name:       'dagre',
-            rankDir:    'LR',          // left → right pipeline flow
-            nodeSep:    12,            // vertical gap between nodes in same tier (tighter rail)
-            rankSep:    65,            // horizontal gap between tiers (tighter tube)
-            edgeSep:    6,
-            ranker:     'tight-tree',  // compact assignment — prevents gaps
-            animate:    false,
-        },
-
-        style: [
-            // ── Base node ────────────────────────────────────────────────────
-            {
-                selector: 'node',
-                style: {
-                    'label':              'data(label)',
-                    'text-wrap':          'wrap',
-                    'text-max-width':     '80px',
-                    'font-size':          '9px',
-                    'font-family':        'system-ui, sans-serif',
-                    'text-valign':        'center',
-                    'text-halign':        'center',
-                    'width':              'label',
-                    'height':             'label',
-                    'padding':            '4px',
-                    'border-width':       '1.5px',
-                    'border-style':       'solid',
-                    'cursor':             'pointer',
-                    'transition-property':'border-width border-color',
-                    'transition-duration':'0.15s',
-                }
-            },
-            // ── Per-role colours (generated above) ──────────────────────────
-            ...roleStyles,
-            // ── Active / selected node ───────────────────────────────────────
-            {
-                selector: 'node.active',
-                style: {
-                    'border-width':       '3px',
-                    'border-color':       '#212529',
-                    'border-style':       'dashed',
-                    'overlay-opacity':    0,
-                }
-            },
-            {
-                selector: 'node:selected',
-                style: {
-                    'border-width':       '3px',
-                    'border-color':       '#212529',
-                    'border-style':       'solid',
-                }
-            },
-            // ── Hover ────────────────────────────────────────────────────────
-            {
-                selector: 'node:active',
-                style: { 'overlay-opacity': 0.1, 'overlay-color': '#000' }
-            },
-            // ── Edges ────────────────────────────────────────────────────────
-            {
-                selector: 'edge',
-                style: {
-                    'width':              1.5,
-                    'line-color':         '#9e9e9e',
-                    'target-arrow-color': '#9e9e9e',
-                    'target-arrow-shape':'triangle',
-                    'arrow-scale':        0.7,
-                    'curve-style':        'bezier',
-                }
-            },
-            // ── Highlighted edge (connected to active node) ──────────────────
-            {
-                selector: 'edge.highlighted',
-                style: {
-                    'width':              2.5,
-                    'line-color':         '#212529',
-                    'target-arrow-color': '#212529',
-                    'z-index':            10,
-                }
-            },
-        ],
-
-        userZoomingEnabled:   true,
-        userPanningEnabled:   true,
-        boxSelectionEnabled:  false,
-        autounselectify:      false,
-        minZoom:              0.1,
-        maxZoom:              8,
-    });
-
-    // ── Click → Shiny bridge ─────────────────────────────────────────────────
-    cy.on('tap', 'node', function(evt) {
-        var node = evt.target;
-        var schemaId = node.data('schema_id');
-        if (!schemaId) return;
-        console.log('TubeMap node clicked: ' + schemaId);
-        Shiny.setInputValue('blueprint_node_clicked', schemaId, {priority: 'event'});
-
-        // Highlight connected edges
-        cy.edges().removeClass('highlighted');
-        node.connectedEdges().addClass('highlighted');
-    });
-
-    // ── Tooltip on hover ─────────────────────────────────────────────────────
-    cy.on('mouseover', 'node', function(evt) {
-        var node = evt.target;
-        var tip = document.getElementById('cy_tooltip');
-        if (!tip) return;
-        var label = node.data('label') || '';
-        var role  = node.data('role')  || '';
-        var grp   = node.data('group') || '';
-        tip.textContent = label.replace(/\\n/g,' ') + ' [' + role + (grp ? ' · ' + grp : '') + ']';
-        tip.style.display = 'block';
-    });
-    cy.on('mouseout', 'node', function() {
-        var tip = document.getElementById('cy_tooltip');
-        if (tip) tip.style.display = 'none';
-    });
-
-    cy.fit(undefined, 20);
-    window._cyInstance = cy;
-}
-window.initCyTubeMap = initCyTubeMap;
-
-// ── Highlight active node (called from server after component load) ───────────
-function cyHighlightNode(schemaId) {
-    var cy = window._cyInstance;
-    if (!cy) return;
-    cy.nodes().removeClass('active');
-    cy.edges().removeClass('highlighted');
-    var matches = cy.nodes().filter(function(n) {
-        return n.data('schema_id') === schemaId;
-    });
-    matches.addClass('active');
-    matches.connectedEdges().addClass('highlighted');
-    if (matches.length > 0) {
-        cy.animate({ fit: { eles: matches, padding: 60 } }, { duration: 250 });
-    }
-}
-window.cyHighlightNode = cyHighlightNode;
-
-// ── Toolbar helpers ──────────────────────────────────────────────────────────
-function cyZoomIn()  { if (window._cyInstance) window._cyInstance.zoom(window._cyInstance.zoom() * 1.3); }
-function cyZoomOut() { if (window._cyInstance) window._cyInstance.zoom(window._cyInstance.zoom() * 0.77); }
-function cyFit()     { if (window._cyInstance) window._cyInstance.fit(undefined, 20); }
-window.cyZoomIn  = cyZoomIn;
-window.cyZoomOut = cyZoomOut;
-window.cyFit     = cyFit;
-        """)
     ),
 
     # Optional deployment banner: logo, ui_label and description from branding.banner of the deployment file

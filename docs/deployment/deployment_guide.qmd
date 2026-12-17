@@ -290,7 +290,6 @@ For operators and developers who need to programmatically query the data analysi
 ## 9.1 Import
 
 ```python
-from blueprint_arch.data_analysis_recipe_navigator import get_plot_ids_in_group
 from utils.recipe_structure import build_plot_lineage
 ```
 
@@ -308,19 +307,6 @@ for step in lineage:
 #   amr_combined (assembly) → amr_results, metadata
 #   amr_results (data_schema) → [raw input]
 #   metadata (data_schema) → [raw input]
-```
-
-**Forward trace — which plots belong to an analysis group:**
-
-```python
-# List all plot IDs in a specific analysis group
-plot_ids = get_plot_ids_in_group("AMR_Resistance", "testing/recipes/master.yaml")
-for plot_id in plot_ids:
-    print(plot_id)
-# Output:
-#   amr_heatmap
-#   amr_scatter
-#   phenotype_distribution
 ```
 
 The API is fully headless and carries no UI dependencies — suitable for automation, auditing, and CI pipelines.

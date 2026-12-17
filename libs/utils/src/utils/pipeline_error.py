@@ -1,7 +1,7 @@
 # @deps
 # provides: class:PipelineError, function:make_render_payload, function:capture_entry (ADR-094)
 # consumes: -
-# consumed_by: app/src/render/pipeline_error_renderers.py, app/src/server.py, libs/ingestion/src/ingestion/ingestor.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/data_wrangler.py, libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/audit_stack.py, app/handlers/blueprint_handlers.py, app/handlers/home_theater.py (capture_entry), app/handlers/ingestion_handlers.py (capture_entry)
+# consumed_by: app/src/render/pipeline_error_renderers.py, app/src/server.py, libs/ingestion/src/ingestion/ingestor.py, libs/transformer/src/transformer/data_assembler.py, libs/transformer/src/transformer/data_wrangler.py, libs/viz_factory/src/viz_factory/viz_factory.py, app/handlers/audit_stack.py, app/handlers/home_theater.py (capture_entry), app/handlers/ingestion_handlers.py (capture_entry)
 # doc: .claude/knowledge/architecture_decisions.md#adr-079
 # @end_deps
 """

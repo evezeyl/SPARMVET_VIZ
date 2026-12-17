@@ -170,7 +170,7 @@ class Home:
         self.bootloader = bootloader
         home_theater.define_server(
             input_ if input_ is not None else mock.MagicMock(), output, mock.MagicMock(),
-            bootloader=bootloader, wrangle_studio=mock.MagicMock(), dev_studio=mock.MagicMock(),
+            bootloader=bootloader, dev_studio=mock.MagicMock(),
             orchestrator=world.orch, viz_factory=factory, gallery_viewer=mock.MagicMock(),
             current_app_features=mock.MagicMock(), anchor_path=mock.MagicMock(), tier1_anchor=lambda: pl.DataFrame().lazy(),
             active_cfg=lambda: self.cfg, active_collection_id=lambda: "J",

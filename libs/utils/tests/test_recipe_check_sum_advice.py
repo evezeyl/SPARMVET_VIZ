@@ -15,7 +15,7 @@ import pytest
 from utils.recipe_check import check_recipe
 from test_recipe_check import CATALOGS, valid
 
-CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{n: {"context": ["t1", "t2"], "params": {}} for n in
+CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{n: {"params": {}} for n in
            ("polars_sum", "polars_cum_sum", "polars_group_by", "polars_cast", "polars_select")}}}
 
 

@@ -1,10 +1,11 @@
-"""The Blueprint agent adapter is built when the app starts, never inside a render (CONTROLS-FIX-1, A).
+"""Starting the app builds no Claude adapter and the old adapter code is gone (BP-S21; it replaces the test of the old adapter built at start).
 
-Why: `ClaudeCliAdapter` runs `claude -p ok` as an auth probe (several seconds). Built lazily from
-`blueprint_agent_panel_ui`, the probe ran in the first session that opened Blueprint: it blocked the event loop of every
-session and held Shiny's reactive lock, so the timer task of the load-gate poll (GATE-GAP-1) was still waiting for the
-lock when the session ended and Shiny printed a Traceback into the server log (browser test
-`test_every_app_features_starts.py`, developer case).
+The old BLUEPRINT built its agent adapter when the app was imported (an auth probe, `claude -p ok`, several seconds; CONTROLS-FIX-1). The adapter, its module
+(`blueprint_arch.agent_adapter`) and the bootloader call (`get_agent_adapter`) are removed. The helper of the new screen (`app/blueprint/helper_*`) makes its adapter only
+when the user asks, inside `make_adapter`. This test imports the app in a child process, with the helper allowed (`developer`) and not (`standalone`), and checks that the old
+module is not loaded, cannot be imported, and that the bootloader has no call that builds an adapter.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_agent_adapter_at_startup.py -q
 """
 import subprocess
 import sys
@@ -17,20 +18,17 @@ from app.tests.subprocess_env import app_env
 REPO = Path(__file__).resolve().parents[2]
 LOCAL = "testing/deployments/local.yaml"
 
-# runs in a child process: a recording make_adapter stands in for the real one (no `claude` is started)
 CHILD = textwrap.dedent("""
-    import blueprint_arch.agent_adapter as aa
-    calls = []
-    def recording(**kw):
-        calls.append(kw["backend"])
-        return aa.DisabledAdapter("recorded")
-    aa.make_adapter = recording
-    import app.src.main as main
-    after_import = list(calls)
+    import sys
+    import app.src.main
     from app.src.bootloader import bootloader
-    bootloader.get_agent_adapter()
-    bootloader.get_agent_adapter()
-    print("AFTER_IMPORT", after_import, "AFTER_USE", calls)
+    print("LOADED", sorted(m for m in sys.modules if m in ("blueprint_arch.agent_adapter", "blueprint_arch.agent_context")))
+    try:
+        import blueprint_arch.agent_adapter
+        print("OLD_MODULE_IMPORTS True")
+    except ImportError:
+        print("OLD_MODULE_IMPORTS False")
+    print("HAS_OLD_ADAPTER_CALL", hasattr(bootloader, "get_agent_adapter"))
 """)
 
 
@@ -38,12 +36,12 @@ def _run(app_features, tmp_path):
     env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=with_fresh_user_data(LOCAL, tmp_path))
     out = subprocess.run([sys.executable, "-c", CHILD], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr[-1500:]
-    return [line for line in out.stdout.splitlines() if line.startswith("AFTER_IMPORT")][-1]
+    return [line for line in out.stdout.splitlines() if line.startswith(("LOADED", "HAS_OLD", "OLD_MODULE"))]
 
 
-def test_developer_builds_the_adapter_once_when_the_app_is_imported(tmp_path):
-    assert _run("developer", tmp_path) == "AFTER_IMPORT ['claude_cli'] AFTER_USE ['claude_cli']"
+def test_developer_builds_no_adapter_at_start(tmp_path):
+    assert _run("developer", tmp_path) == ["LOADED []", "OLD_MODULE_IMPORTS False", "HAS_OLD_ADAPTER_CALL False"]
 
 
-def test_an_app_features_without_the_agent_builds_none(tmp_path):
-    assert _run("standalone", tmp_path) == "AFTER_IMPORT [] AFTER_USE []"
+def test_an_app_features_without_the_agent_loads_none(tmp_path):
+    assert _run("standalone", tmp_path) == ["LOADED []", "OLD_MODULE_IMPORTS False", "HAS_OLD_ADAPTER_CALL False"]

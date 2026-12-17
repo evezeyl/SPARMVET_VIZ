@@ -130,10 +130,3 @@ def test_the_exported_plot_failure_file_has_one_label():
     assert "Fix (data_analysis_recipe_author): write 3" in failed_plot_stub(other)
 
 
-def test_the_join_verdict_of_blueprint_uses_the_same_rule():
-    """The verdict fixes are written "Pick ..." today, so nothing doubled there; the rule is applied (checked: no verdict fix starts with Suggestion)."""
-    from utils.fix_text import fix_prefix
-    assert fix_prefix("Pick the same number of key columns") == "Fix: " and fix_prefix("Suggestion: pick the same number") == ""
-    source = (ROOT / "app/handlers/blueprint_handlers.py").read_text()
-    assert 'ui.tags.strong(fix_prefix(verdict["fix"]))' in source and 'ui.tags.strong("Fix: ")' not in source
-    assert "Suggestion" not in (ROOT / "libs/blueprint_arch/src/blueprint_arch/join_designer.py").read_text()

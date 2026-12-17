@@ -17,7 +17,7 @@ from utils.recipe_check import check_recipe
 from test_recipe_check import CATALOGS, valid
 
 POSITION = ["polars_head", "polars_tail", "polars_slice", "polars_limit", "polars_gather_every", "polars_with_row_index"]
-CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{name: {"context": ["t1", "t2"], "params": {}} for name in
+CATALOG = {**CATALOGS, "actions": {**CATALOGS["actions"], **{name: {"params": {}} for name in
            POSITION + ["polars_sort", "polars_unique", "polars_group_by", "polars_select"]}}}
 
 

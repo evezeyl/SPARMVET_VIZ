@@ -21,7 +21,7 @@ from __future__ import annotations
 
 # @deps
 # provides: function:nfc, function:fold_key, function:is_portable_char, function:is_portable_letter, function:id_problem, function:is_snake, function:slug_problem, function:collision_groups, function:name_length_problem, function:file_stem, function:unique_name, function:ascii_token, function:from_ascii_token, constant:IdForm, constant:WINDOWS_RESERVED, constant:MAX_NAME_BYTES
-# consumed_by: libs/utils/src/utils/recipe_check.py, app/handlers/export_handlers.py, app/modules/export_copy.py, app/modules/name_budget.py, app/handlers/home_theater.py, app/handlers/blueprint_handlers.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py, libs/blueprint_arch/src/blueprint_arch/group_plot_manager.py, libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, app/modules/lineage_diagrams.py, app/src/bootloader.py, app/shared/build.py, app/modules/export_names.py, libs/utils/tests/test_portable_names.py
+# consumed_by: libs/utils/src/utils/recipe_check.py, app/handlers/export_handlers.py, app/modules/export_copy.py, app/modules/name_budget.py, app/handlers/home_theater.py, app/modules/lineage_diagrams.py, app/src/bootloader.py, app/shared/build.py, app/modules/export_names.py, libs/utils/tests/test_portable_names.py
 # doc: .claude/knowledge/decision_ledger.md (D-1279, D-1283, D-1284, D-1285, D-1286)
 # @end_deps
 

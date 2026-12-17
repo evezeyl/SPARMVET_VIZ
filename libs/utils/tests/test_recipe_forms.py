@@ -25,10 +25,10 @@ PLACES = {"schema": ["tier1", "tier2"], "join": ["tier1", "tier2"], "plot": ["ti
 def catalogs(**extra):
     """Three made-up actions: one of tier 1 only (a join), one anywhere, one of the plot engine (a step the data engine does not run)."""
     found = {
-        "actions": {"polars_join": {"params": {}, "context": ["assembly"]},
+        "actions": {"polars_join": {"params": {}},
                     "act_any": {"params": {"col": {"widget": "string", "label": "Column", "required": True, "help": "The column"}},
-                                "context": ["t1"]},
-                    "act_plot": {"params": {}, "context": ["t2"]}},
+                                },
+                    "act_plot": {"params": {}}},
         "action_engines": {"polars_join": DATA, "act_any": DATA, "act_plot": PLOT},
         "components": {"geom_bar"}, "component_engines": {"geom_bar": PLOT}, "themes": {"theme_bw"},
         "component_schemas": {"geom_bar": {"params": {"width": {"widget": "number", "label": "Width", "required": False}}}},
@@ -165,21 +165,6 @@ def test_the_engine_of_the_block_is_read_as_the_checker_reads_it():
     assert place_actions(recipe(tier_engine=PLOT), ("schema", "A", "tier1"), cat) == ("act_plot",)
     with pytest.raises(ValueError):
         place_engine(recipe(), ("plot", "p", "tier1"))
-
-
-def test_nothing_reads_context():
-    """D-1140 (ii): the registry's `context` is not read by the new code; whatever it says, the offer and the forms are the same."""
-    plain = catalogs()
-    for value in ([], ["nowhere"], None):
-        other = catalogs()
-        for schema in other["actions"].values():
-            if value is None:
-                schema.pop("context", None)
-            else:
-                schema["context"] = value
-        for tier in ("tier1", "tier2", "tier3"):
-            assert actions_at(tier, DATA, other) == actions_at(tier, DATA, plain)
-        assert step_form("act_any", catalogs=other) == step_form("act_any", catalogs=plain)
 
 
 def test_step_place_problems_codes():

@@ -12,13 +12,13 @@ the length of the stored names (`name_check`, `app/modules/name_budget.py`: it k
 moves to `app/shared/build.py` (S8b, S8c) the name rule and the reader can move here.
 
 Consumed by: `app/src/bootloader.py` (HOME's load gate, ADR-094, ADR-107), `app/modules/home_data_check.py`, `app/modules/session_import.py`,
-`app/handlers/blueprint_handlers.py` (Validate), `app/modules/data_analysis_recipe_validator.py` (the problem class, the upload report), `assets/scripts/recipe_pictures.py`, the tests of the gate.
+`app/modules/data_analysis_recipe_validator.py` (the problem class, the upload report), `assets/scripts/recipe_pictures.py`, the tests of the gate.
 If deleted: HOME lists no recipe (no verdict) and no recipe data is checked.
 
 # @deps
 # provides: class:DataAnalysisRecipeProblem, const:REQUIRED_COVERAGE, const:SHOWN_ADVICES, class:DataCheck, class:TableReader, type:NameCheck, function:graph_of, function:checker_problems, function:checker_advices, function:home_advice_entries, function:validate_advice_entries, function:validate_data_analysis_recipe, function:engine_load_problems, function:check_data, function:zero_rows_warning, function:count_steps_written, function:unread_steps_problem
 # consumes: app/shared/catalogues.py (checker_catalogs), libs/utils/src/utils/recipe_loader.py (load_recipe, check_recipe_file), libs/utils/src/utils/recipe_graph.py (build_graph), libs/utils/src/utils/recipe_tiers.py (tier3_steps), libs/utils/src/utils/id_completion.py (METADATA_ID, declared_id_columns, duplicate_ids_refusal), libs/utils/src/utils/config_loader.py (ConfigManager), libs/utils/src/utils/table_keys.py (load_error_text), libs/transformer/src/transformer/data_wrangler.py (tier_steps)
-# consumed_by: app/src/bootloader.py, app/modules/home_data_check.py, app/modules/data_analysis_recipe_validator.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py, app/handlers/recipe_gate_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py
+# consumed_by: app/src/bootloader.py, app/modules/home_data_check.py, app/modules/data_analysis_recipe_validator.py, app/modules/session_import.py, app/handlers/recipe_gate_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_gate_equality.py
 # doc: .claude/rules/rules_data_analysis_recipe_structure.md#11, .claude/knowledge/decision_ledger.md (D-1137, D-0760, D-0763, D-0773, D-1117), .claude/knowledge/architecture_decisions.md#ADR-107
 # @end_deps
 """

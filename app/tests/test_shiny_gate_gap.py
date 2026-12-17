@@ -29,65 +29,6 @@ def _open_home(page: Page, url: str):
     wait_shiny(page, timeout=120_000)
 
 
-@pytest.mark.skip(reason="BP-S21: drives the old BLUEPRINT save (btn_save_internal), replaced in BP-S18 (D-1368); the same behaviour, HOME does not get a recipe that fails the gate, is held on the new screen by Export for HOME, which refuses it (test_blueprint_screen_browser.py::test_export_for_home_is_refused_with_the_words_and_export_session_writes_a_zip, test_blueprint_export_service.py); BP-S21 removes this test with the old code")
-def test_a_step_saved_in_blueprint_that_fails_the_gate_is_not_used_by_home(page: Page, tmp_path):
-    with g.running_app(tmp_path, blueprint=True) as (url, log):
-        _open_home(page, url)
-        page.wait_for_function("() => document.querySelector('#data_analysis_recipe_id') !== null", timeout=30_000)
-        assert g.STAGE in g.selector_options(page)
-        expect(page.locator("body")).to_contain_text(g.LABEL, timeout=30_000)  # the control: the label is on the page while it passes
-
-        # Blueprint: open the recipe, load a wrangling component, break one step and save
-        page.locator("#sidebar_nav").get_by_text("Blueprint Architect").first.click()
-        page.wait_for_function(
-            "() => { var s = document.querySelector('#stored_data_analysis_recipe_selector'); return s && s.options.length > 1; }",
-            timeout=30_000)
-        page.evaluate(
-            """(name) => { var s = document.querySelector('#stored_data_analysis_recipe_selector');
-                for (var o of s.options) if (o.text == name) s.value = o.value;
-                s.dispatchEvent(new Event('change', {bubbles: true})); }""", g.STAGE)
-        page.wait_for_function(
-            f"() => Array.from(document.querySelectorAll('#dataset_pipeline_selector option')).some(o => o.value.includes('{g.STAGE}/wrangling/MLST_wrangling'))",
-            timeout=30_000)
-        page.evaluate(
-            """() => { var s = document.querySelector('#dataset_pipeline_selector');
-                for (var o of s.options) if (o.value.includes('wrangling/MLST_wrangling')) s.value = o.value;
-                s.dispatchEvent(new Event('change', {bubbles: true})); }""")
-        wait_shiny(page)
-        page.evaluate("() => document.querySelector('#btn_import_data_analysis_recipe').click()")
-        expect(page.locator(".bp-node-card").nth(2)).to_be_visible(timeout=30_000)
-        page.locator(".bp-node-card").nth(2).click()
-        limit = page.locator("#bp_form_limit")
-        expect(limit).to_be_visible(timeout=15_000)
-        limit.fill("banana")  # the limit of a fill is a number
-        page.locator("#btn_bp_apply_node").click()
-        expect(page.locator(".shiny-notification").filter(has_text="updated")).to_have_count(1, timeout=15_000)
-        page.evaluate("() => document.querySelector('#btn_save_internal').click()")
-
-        # the save is not blocked, and Blueprint says what it means for HOME
-        expect(page.locator(".shiny-notification").filter(has_text=f"Saved. HOME will not use '{g.STAGE}'")).to_have_count(1, timeout=60_000)
-        assert "banana" in g.FRAGMENT.read_text()
-
-        # HOME: not offered, listed as unavailable with its reason, nothing of it shown
-        page.locator("#sidebar_nav").get_by_text("Home").first.click()
-        page.wait_for_function("() => document.querySelector('#data_analysis_recipe_id') !== null", timeout=60_000)
-        wait_shiny(page, timeout=120_000)
-        assert g.STAGE not in g.selector_options(page)
-        assert g.selector_value(page) != g.STAGE
-        sidebar = page.locator("#nav_sidebar")
-        expect(sidebar).to_contain_text("unavailable", timeout=30_000)
-        expect(sidebar).to_contain_text(g.STAGE, timeout=30_000)
-        expect(sidebar).to_contain_text("no longer passes its checks", timeout=30_000)
-        assert g.LABEL not in page.locator("body").inner_text(), "something of the failing recipe is still shown"
-
-        # the user is informed and never silently switched (ADR-104): the notice names both recipes, stays (CONTROLS-FIX-1) and is written once to the Alerts log
-        page.wait_for_timeout(3_000)
-        expect(sidebar).to_contain_text(f"'{g.STAGE}' was open and no longer passes its checks", timeout=5_000)
-        expect(sidebar).to_contain_text(f"HOME shows '{g.selector_value(page)}' instead", timeout=5_000)
-        assert (page.locator("#notification_log_panel_ui").text_content() or "").count(f"'{g.STAGE}' was open and no longer passes") == 1
-    assert g.server_errors(log) == [], g.server_errors(log)
-
-
 def test_a_recipe_edited_on_disk_is_dropped_from_the_selector_when_home_is_opened_again_and_comes_back(page: Page, tmp_path):
     """No Blueprint save here and no poll (D-0768): the check is made when the user opens HOME again."""
     with g.running_app(tmp_path) as (url, log):

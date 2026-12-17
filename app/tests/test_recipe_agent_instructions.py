@@ -9,8 +9,6 @@ What each test holds, and how it can fail:
 - place detail: at every place of every shipped recipe the detail is the full entry of what is there and nothing of the others;
 - no copy: the curated file names no action, no plot component and no list of keys, so it cannot disagree with them;
 - length: the curated file is at most 40 lines, and a whole set at any place of any shipped recipe above `WARN_ABOVE_CHARACTERS` is only warned about (D-1141, D-1204: no limit);
-- the deployment: `blueprint_agent.instructions_file` of the app features files that have the agent is the curated file, and the old chat panel (which reads that
-  key until slice S21) loads it.
 What these tests do not catch: whether the advice is clear and good statistics (Eve reads it at S17), and whether a model follows it.
 """
 import copy
@@ -271,29 +269,6 @@ def test_the_curated_file_is_short():
     lines = CURATED.rstrip("\n").splitlines()
     assert len(lines) <= MAX_CURATED_LINES, len(lines)
     assert [line for line in lines if line.startswith("## ")] == ["## What you return", "## Good practice", "## Data science and statistics"]
-
-
-# -- the deployment key (until the old chat panel goes, slice S21) --------------------------------------------------------
-
-CHILD = textwrap.dedent("""
-    import json
-    from app.src.bootloader import bootloader
-    from blueprint_arch.agent_context import build_system_prompt
-    cfg = bootloader.get_agent_config()
-    file = cfg.get("instructions_file")
-    prompt = build_system_prompt(instructions_file=file) if file else ""
-    print("RESULT", json.dumps({"file": file, "enabled": bootloader.is_enabled("blueprint_agent_enabled"), "starts": prompt.startswith(open(file).read().strip())}))
-""")
-
-
-@pytest.mark.parametrize("app_features", ["developer", "qa"])
-def test_the_app_features_with_the_agent_point_at_the_curated_file(app_features, tmp_path):
-    import json
-    env = app_env(SPARMVET_APP_FEATURES=app_features, SPARMVET_DEPLOYMENT=with_fresh_user_data(LOCAL, tmp_path))
-    out = subprocess.run([sys.executable, "-c", CHILD], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
-    assert out.returncode == 0, out.stderr[-1500:]
-    result = json.loads([line for line in out.stdout.splitlines() if line.startswith("RESULT")][-1][len("RESULT "):])
-    assert result == {"file": f"config/ui/agents/{CURATED_FILE}", "enabled": True, "starts": True}, result
 
 
 def test_no_app_features_file_names_the_retired_instructions_file():

@@ -31,11 +31,10 @@ from utils.errors import TransformationError
 # doc: .claude/design/home_evidence/actions_and_polars_2026-11-13.md#19
 # @end_deps
 
-ALL3, T12 = ["t1", "t2", "assembly"], ["t1", "t2"]
 PICKER.update({
-    "head": ("rows", T12), "tail": ("rows", T12), "slice": ("rows", T12), "limit": ("rows", T12),
-    "top_k": ("rows", T12), "bottom_k": ("rows", T12), "reverse": ("rows", T12), "gather_every": ("rows", T12),
-    "with_row_index": ("rows", ALL3), "remove": ("rows", T12),
+    "head": "rows", "tail": "rows", "slice": "rows", "limit": "rows",
+    "top_k": "rows", "bottom_k": "rows", "reverse": "rows", "gather_every": "rows",
+    "with_row_index": "rows", "remove": "rows",
 })
 
 # What Polars defaults and a recipe must say, because the default hides a choice that changes the result (DEC34):

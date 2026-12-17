@@ -29,7 +29,7 @@ OPERATORS = ["eq", "ne", "gt", "ge", "lt", "le", "in", "not_in", "between"]
 
 MODIF_FILTER_SCHEMA = {
     "label": "filter rows",
-    "category": "filtering", "context": ["t1", "t2"], "tags": ["filter", "rows", "modified"],
+    "category": "filtering", "tags": ["filter", "rows", "modified"],
     "polars": "modified",
     "wraps": [{"lib": "polars", "attr_path": ["LazyFrame", "filter"]}],
     "params": {

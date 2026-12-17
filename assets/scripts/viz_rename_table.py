@@ -114,7 +114,7 @@ def group_of(path: str) -> str:
         return "other recipes in config"
     if p.startswith("assets/gallery_data"):
         return "gallery recipes and index"
-    if p.startswith(("config/ui/agents", "libs/blueprint_arch/src")) or p in ("app/modules/wrangle_studio.py", "app/handlers/blueprint_handlers.py"):
+    if p.startswith(("config/ui/agents", "libs/blueprint_arch/src")):
         return "Blueprint pickers, forms and the agent tool"
     if p.startswith("libs/viz_factory/src"):
         return "viz library code (registration and name logic)"

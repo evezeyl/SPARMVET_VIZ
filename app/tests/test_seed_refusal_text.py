@@ -63,13 +63,11 @@ def screen_text(source: Path, marker: str) -> str:
     return "\n".join(lines[max(0, i - 6): i + 3])
 
 
-def test_home_and_blueprint_show_the_whole_message_of_a_render_error():
-    """Both screens draw the exception text itself (HOME: `plot_read_error_text(..., e)`, which starts with `str(e)`; Blueprint: `str(e)`),
+def test_home_shows_the_whole_message_of_a_render_error():
+    """HOME draws the exception text itself (`plot_read_error_text(..., e)`, which starts with `str(e)`),
     so the problem and the fix reach the user."""
     home = screen_text(ROOT / "app/handlers/home_theater.py", 'error_figure("Render error", readable_error(plot_read_error_text(')
     assert "plot_read_error_text(cfg.raw_config, p_id, e)" in home
-    blueprint = screen_text(ROOT / "app/modules/wrangle_studio.py", 'return None, f"Render error: {msg}"')
-    assert "msg = str(e)" in blueprint
     message = str(refusal([{"name": "geom_point", "params": {"position": "jitter", "random_state": None}}]))
     from app.modules.orchestrator import plot_read_error_text
     home_text = plot_read_error_text({}, "p", refusal([{"name": "geom_point", "params": {"position": "jitter", "random_state": None}}]))

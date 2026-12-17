@@ -40,10 +40,10 @@ from utils.errors import TransformationError
 
 RANK_METHODS = ["average", "min", "max", "dense", "ordinal", "random"]
 
-calls.PICKER.update({"rank": ("analytical", calls.T12), "join_asof": ("relational", calls.ASSEMBLY),
-                    "modif_join_where": ("relational", calls.ASSEMBLY),
-                    "group_by_dynamic": ("aggregation", calls.T2ASM),
-                    "rolling": ("aggregation", calls.T2ASM)})
+calls.PICKER.update({"rank": "analytical", "join_asof": "relational",
+                    "modif_join_where": "relational",
+                    "group_by_dynamic": "aggregation",
+                    "rolling": "aggregation"})
 # the tie rule changes the result, so it is written in the step (DEC34)
 calls.REQUIRED.update({"polars_rank": {"method"}, "polars_join_asof": {"strategy"}, "modif_join_where": {"predicates"},
                        "polars_group_by_dynamic": {"closed"}, "polars_rolling": {"closed"}})

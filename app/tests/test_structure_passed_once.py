@@ -1,25 +1,32 @@
-"""The navigator reads a recipe once when the caller passes the structure it built (export lineage, Blueprint refresh).
+"""The lineage trace reads a recipe once when the caller passes the structure it built (the export lineage).
 
 Held here:
-- with a passed structure every navigator function returns exactly what it returns without one, on every shipped recipe;
+- with a passed structure the plot lineage is exactly what it is without one, on every shipped recipe;
 - tracing every plot of a recipe with one passed structure loads the recipe once (the structure build); without it, once per plot;
 - nothing is cached by file name: the structure is an object the caller passes (no test needed: there is no cache to go stale).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_structure_passed_once.py -q
 
 # @deps
-# consumes: libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py, libs/utils/src/utils/recipe_structure.py
+# consumes: libs/utils/src/utils/recipe_structure.py
 # doc: .claude/knowledge/decision_ledger.md (D-0031)
 # @end_deps
 """
+import glob
+from pathlib import Path
+
 import pytest
 
 from utils import recipe_structure as navigator
-from blueprint_arch.data_analysis_recipe_navigator import (
-    build_schema_registry, build_sibling_map)
 from utils.recipe_structure import build_plot_lineage, recipe_structure_of_file
 
-from test_shipped_navigator_on_graph import SHIPPED
+ROOT = Path(__file__).resolve().parents[2]
+
+SHIPPED = sorted(
+    glob.glob(str(ROOT / "testing" / "recipes" / "*.yaml")) + glob.glob(str(ROOT / "testing" / "recipes" / "retest" / "*.yaml"))
+    + glob.glob(str(ROOT / "assets" / "gallery_data" / "*" / "data_analysis_recipe.yaml"))
+    + glob.glob(str(ROOT / "app" / "tests" / "equality" / "recipes" / "*.yaml")))
+SHIPPED = [p for p in SHIPPED if "analysis_groups" in Path(p).read_text(encoding="utf-8", errors="replace")]
 
 
 def plot_ids(path):
@@ -42,8 +49,6 @@ def plot_ids(path):
 @pytest.mark.parametrize("path", SHIPPED)
 def test_same_output_with_passed_structure(path):
     structure = recipe_structure_of_file(path)
-    assert build_sibling_map(path) == build_sibling_map(path, structure)
-    assert build_schema_registry(path, {}) == build_schema_registry(path, {}, structure)
     for pid in plot_ids(path):
         assert build_plot_lineage(pid, path) == build_plot_lineage(pid, path, structure)
 
@@ -58,8 +63,6 @@ def test_the_loader_runs_once_for_all_plots(monkeypatch):
     structure = recipe_structure_of_file(path)
     for pid in ids:
         assert build_plot_lineage(pid, path, structure)
-    build_sibling_map(path, structure)
-    build_schema_registry(path, {}, structure)
     assert len(calls) == 1
     calls.clear()
     for pid in ids:

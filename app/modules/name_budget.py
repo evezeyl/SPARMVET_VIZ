@@ -19,14 +19,14 @@ below is about the stored files of the app, and the bundle is extracted wherever
 A plot with no tier-3 steps stores nothing, but the build still asks for the name of its Tier 3 file and removes it if found (`orchestrator.materialize_tier3`), so that name is judged in bytes for EVERY plot
 (`plot_stored_names`); only the path budget keeps counting what is stored. Found by the names study 2026-12-15, section 12.6: a plot id of 243 characters made the export fail with Errno 36 at that removal.
 
-Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
+Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/session_import.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
 """
 from __future__ import annotations
 
 # @deps
 # provides: function:name_problem, function:longest_paths
-# consumed_by: app/src/bootloader.py, app/modules/session_import.py, app/handlers/blueprint_handlers.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
+# consumed_by: app/src/bootloader.py, app/modules/session_import.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
 # consumes: app/modules/export_names.py (plot_member_names: the files an export writes from a plot id), libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps

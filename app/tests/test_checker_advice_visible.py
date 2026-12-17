@@ -98,11 +98,6 @@ def test_home_recipe_choice_renders_the_advice_entries():
     assert 'ui.output_ui("recipe_gate_notes_ui")' in source
 
 
-def test_blueprint_validate_renders_the_advice_entries():
-    source = (REPO / "app" / "handlers" / "blueprint_handlers.py").read_text()
-    assert "validate_advice_entries(result.get(\"advice_problems\"" in source and "*advice_rows," in source
-
-
 def test_st12_the_order_advice_is_one_of_the_advices_shown_to_the_author_and_never_refuses(tmp_path):
     """DECIDED 4 (Eve, 2026-11-15): a position step after a step that does not fix the row order is advised, not refused."""
     from app.shared.gate import SHOWN_ADVICES

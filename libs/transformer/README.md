@@ -159,7 +159,6 @@ from transformer.actions.base import register_action
 @register_action("my_action", ui_schema={
     "label": "Human-readable label",          # shown in action picker
     "category": "cleaning",                    # groups actions in the picker
-    "context": ["t1", "t2"],                   # which tiers allow this action
     "tags": ["null", "cleaning"],              # free-text search terms
     "params": {
         "columns": {

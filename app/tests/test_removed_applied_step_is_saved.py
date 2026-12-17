@@ -56,7 +56,7 @@ class Screen:
         for node in self.steps + [_node("m1", "T1:ResFinder"), _node("m1", "T2:ResFinder")]:
             self.input.set(f"t3_delete_{node['id']}_{node['place'].replace(':', '_')}", 0)      # the bin of a card is per (decision, place): D-0780, D-0782 point 6
         bootloader = SimpleNamespace(get_automation_setting=lambda *a: ghost_save, get_location=lambda key: tmp_path / "user")
-        audit_stack.define_server(self.input, lambda fn: fn, SimpleNamespace(), wrangle_studio=SimpleNamespace(logic_stack=reactive.Value([]), apply_logic=0),
+        audit_stack.define_server(self.input, lambda fn: fn, SimpleNamespace(),
                                   active_cfg=lambda: SimpleNamespace(raw_config={}),
                                   active_collection_id=lambda: "x", home_mode=reactive.Value("audit"), home_state=self.state, session_manager=self.manager,
                                   notification_log=reactive.Value([]), bootloader=bootloader)

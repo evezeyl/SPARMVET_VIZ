@@ -2,7 +2,7 @@
 trigger: always_on
 deps:
   provides: [rule:ui_orchestration, rule:theatre_layout, rule:sidebar_law]
-  documents: [app/handlers/home_theater.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py, libs/blueprint_arch/src/blueprint_arch/blueprint_mapper.py]
+  documents: [app/handlers/home_theater.py, app/handlers/session_handlers.py, app/handlers/export_handlers.py, app/handlers/filter_and_audit_handlers.py]
   consumed_by: [.claude/knowledge/dependency_index.md]
 ---
 
@@ -133,4 +133,4 @@ DOM state. See `config/app_features/qa.yaml`.
 
 ## 7. The Blueprint Architect Invariants (ADR-039, ADR-075, ADR-082)
 Design: the BLUEPRINT screen, its layers, branching, the Joint Designer, forms from `ui_schema`, the action picker, the apply gate, the escape hatch: `.claude/design/spaces/BLUEPRINT.md` (sections 0 to 4, 8, 13, 16); the wording "development deferred" is replaced by D-1166.
-- **A BLUEPRINT output reads HOME state only while BLUEPRINT is open** (as built, 2026-11-22; a defect fix, not a design decision of the owner). A BLUEPRINT output, calc or effect that reads HOME state (the active recipe's data, `active_cfg`) computes only while BLUEPRINT is the open user space, through `blueprint_is_open` (`app/modules/orchestrator_helpers.py`). Why: a hidden output that recomputes after a HOME recipe change and errors leaves a stale error in the outbound queue, and the browser then discards the whole update that carries HOME's new screen (found 2026-11-22, report of the gate-gap test). Guarded by `app/tests/test_blueprint_computes_only_when_open.py`.
+- The old rule "a BLUEPRINT output reads HOME state only while BLUEPRINT is open" (`blueprint_is_open`) went with the old screen (BP-S21): the new screen reads no HOME state (`app/tests/test_import_boundary.py`).

@@ -15,16 +15,9 @@ Every `@register_plot_component` decorator in the viz_factory can carry a `ui_sc
 ```python
 import viz_factory   # triggers all @register_plot_component decorators
 
-from blueprint_arch.schema_registry import (
-    get_component_catalog,         # all annotated components
-    get_components_for_context,    # filter by "plot"
-)
+from app.shared.catalogues import component_schemas
 
-# All annotated plot components
-catalog = get_component_catalog()
-
-# Same — all geoms/stats/themes/scales are "plot" context
-plot_comps = get_components_for_context("plot")
+catalog = component_schemas()    # every annotated component: name -> its ui_schema
 ```
 
 ### Schema field reference

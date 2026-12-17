@@ -1,8 +1,7 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.catalogues (action_schemas, component_schemas: the old BLUEPRINT's form catalogue), app.shared.notices (make_notifier), app.modules.wrangle_studio (gated: blueprint_enabled or t3_sandbox_enabled), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.blueprint_handlers, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
-# provides: reactive.Value:_selected_lineage_rel (shared between wrangle_studio and blueprint_handlers — BP-LINEAGE-NAV-1)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
@@ -23,9 +22,7 @@ from app.modules.recipe_copy import CopyOpener
 from app.modules.session_data import remove_intake
 from utils.table_keys import load_data_analysis_recipe
 from app.handlers.recipe_gate_handlers import usable_config, define_server as _define_recipe_gate_server
-from app.shared.catalogues import action_schemas, component_schemas
 from app.shared.engines import PlotEngines
-from app.modules.wrangle_studio import WrangleStudio
 from app.modules.test_lab_studio import TestLabStudio
 from app.modules.gallery_viewer import gallery_viewer
 from app.modules.app_features_validator import AppFeaturesValidator
@@ -35,17 +32,6 @@ from app.modules.orchestrator_helpers import (
     safe_input as _safe_input,
     DEFAULT_HOME_STATE,
 )
-
-# Flags that need the WrangleStudio state object (see server()).
-_WRANGLE_STUDIO_FLAGS = ("blueprint_enabled", "t3_sandbox_enabled")
-
-# The old BLUEPRINT's form catalogue (blueprint_arch.schema_registry, ADR-075) is filled from the one place that reads the
-# registries (app/shared/catalogues.py, D-1137); the injection goes with the old BLUEPRINT (slice S21).
-try:
-    from blueprint_arch.schema_registry import register as _register_schema_catalogs
-    _register_schema_catalogs(action_schemas(), component_schemas())
-except ImportError:
-    pass
 
 
 
@@ -117,14 +103,6 @@ def server(input, output, session):
     viz_factory = PlotEngines(palette_registry=bootloader.get_palettes())
 
     # Module Initialization (Phase 11-F / ADR-039 / ADR-071 positive inclusion)
-    # WrangleStudio holds the Blueprint Architect state (logic stack, active component) that the
-    # BLUEPRINT handlers and the Pipeline Audit panel read. It is created when any of them is on:
-    # blueprint_enabled or t3_sandbox_enabled. (Until 2026-11-07 a separate developer_mode_enabled flag
-    # created it, so app features with the audit panel but without it, standalone and
-    # pipeline-exploration-advanced, ended on a blank page. That flag and wrangle_studio_enabled are retired:
-    # blueprint_enabled alone controls the Blueprint Architect.)
-    wrangle_studio = (WrangleStudio(session.id)
-                      if any(bootloader.is_enabled(f) for f in _WRANGLE_STUDIO_FLAGS) else None)
     dev_studio = TestLabStudio() if bootloader.is_enabled("test_lab_enabled") else None
 
     # State Management
@@ -166,16 +144,6 @@ def server(input, output, session):
                 make_notifier(notification_log)(_start_warning, type="warning", duration=15)
             _warn_user_folder_not_writable.destroy()
 
-    # Per-session Blueprint Architect state (declared here so wrangle_studio.define_server
-    # can reference them via lambda before blueprint_handlers registers them)
-    _includes_map: reactive.Value = reactive.Value({})      # rel_path → abs_path for !include files
-    _component_ctx_map: reactive.Value = reactive.Value({}) # rel_path → {role, schema_id, ...}
-    _schema_registry: reactive.Value = reactive.Value({})   # schema_id → structural entry
-    # BP-LINEAGE-NAV-1: shared signal — both lineage rail clicks and btn_import_data_analysis_recipe write
-    # here; a single @reactive.Effect in blueprint_handlers calls _do_load_component() directly,
-    # eliminating the js_eval → DOM click → input race condition.
-    _selected_lineage_rel: reactive.Value = reactive.Value(None)
-
     print(f"DEBUG: Initializing Server with App features: {bootloader.app_features_label_with_id}")
     current_app_features = reactive.Value(bootloader.app_features_label_with_id)
 
@@ -198,14 +166,6 @@ def server(input, output, session):
 
 
     # Module Server Definitions
-    if wrangle_studio is not None and bootloader.is_enabled("blueprint_enabled"):
-        wrangle_studio.define_server(
-            input, output, session, lambda: tier1_anchor().collect_schema().names(), tier1_anchor, viz_factory,
-            get_schema_registry=lambda: _schema_registry.get(),
-            get_includes_map=lambda: _includes_map.get(),
-            bootloader=bootloader,
-            selected_lineage_rel=_selected_lineage_rel,
-        )
     if bootloader.is_enabled("test_lab_enabled"):
         from app.handlers.test_lab_handlers import define_server as _define_testlab_server
         _define_testlab_server(input, output, session, dev_studio=dev_studio, bootloader=bootloader)
@@ -247,7 +207,6 @@ def server(input, output, session):
     _define_home_theater_server(
         input, output, session,
         bootloader=bootloader,
-        wrangle_studio=wrangle_studio,
         dev_studio=dev_studio,
         orchestrator=orchestrator,
         viz_factory=viz_factory,
@@ -279,7 +238,6 @@ def server(input, output, session):
         from app.handlers.audit_stack import define_server as _define_audit_server
         _define_audit_server(
             input, output, session,
-            wrangle_studio=wrangle_studio,
             active_cfg=active_cfg,
             active_collection_id=active_collection_id,
             home_mode=home_mode,
@@ -289,22 +247,6 @@ def server(input, output, session):
             bootloader=bootloader,
             session_processing_issues=session_processing_issues,
             audit_initials=audit_initials,
-        )
-
-    # Blueprint Architect: data analysis recipe import, TubeMap, Lineage Rail, upload/save/download
-    if bootloader.is_enabled("blueprint_enabled"):
-        from app.handlers.blueprint_handlers import define_server as _define_blueprint_server
-        _define_blueprint_server(
-            input, output, session,
-            bootloader=bootloader,
-            wrangle_studio=wrangle_studio,
-            orchestrator=_new_orchestrator(),      # W2: BLUEPRINT edits TEMPLATES (D-0847, D-0848): its own orchestrator, with no session copy, reads the template it edits
-            safe_input=_safe_input,
-            includes_map=_includes_map,
-            component_ctx_map=_component_ctx_map,
-            schema_registry=_schema_registry,
-            selected_lineage_rel=_selected_lineage_rel,
-            active_cfg=active_cfg,
         )
 
     def _blueprint_alert(text: str, kind: str = "warning") -> None:
