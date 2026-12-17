@@ -203,7 +203,6 @@ def build_export_provenance(
     dpi: int,
     plot_width: float = 8.0,
     plot_height: float = 5.0,
-    screen_view: str,
     all_plots: list,
     tiers_exported: list,
     data_analysis_recipe_sha: str,
@@ -342,7 +341,6 @@ def build_export_provenance(
         "data_analysis_recipe_path": data_analysis_recipe_path_str,
         "recipe_run": recipe_run_info,
         "app_features": app_features,
-        "screen_view": screen_view,
         "bundle_label": safe_name,
         "preset": preset,
         "dpi": dpi,
@@ -734,7 +732,6 @@ def define_export_server(input, output, session, *,
                          bootloader, orchestrator, viz_factory,
                          current_app_features, active_cfg,
                          tier1_anchor,
-                         screen_view,
                          home_state, safe_input,
                          notification_log=None,
                          session_processing_issues=None,
@@ -752,8 +749,6 @@ def define_export_server(input, output, session, *,
       current_app_features    : reactive.Value[str]
       active_cfg         : reactive.Calc[ConfigManager]
       tier1_anchor       : reactive.Calc[LazyFrame]
-      screen_view        : callable() -> str   the mode and the data choice on screen, in words (slice B, P-B6): recorded in README.txt only;
-                           the content of the bundle does not depend on it
       home_state         : reactive.Value[dict] | None
       safe_input         : helper (input, key, default) → value
       view_keys          : reactive.Calc[DataAnalysisRecipeKeys]  the keys the open view was built on
@@ -1184,9 +1179,7 @@ def define_export_server(input, output, session, *,
         # The export is the Result (T2) plus the AUDITED T3 steps (committed with a reason, e.g.
         # removing poor quality data): the user's decision for the publication, always applied.
         # Exploration (filters tried on any table of the view, not sent to audit) is a sandbox and is never
-        # exported, from any view (Eve, 2026-11-06). What was on screen (the mode and the data choice) is recorded in README.txt
-        # and decides nothing in the bundle: the content below never reads it.
-        screen_view_text = screen_view()
+        # exported, from any view (Eve, 2026-11-06). What was on screen is not recorded in the bundle (Eve, 2026-12-17).
 
         # The plots an audit step reaches (at their own tier 3 or at a table above them). The plots whose table is not their target's Tier 2 as it is: the user
         # audited them, or the recipe writes tier-3 steps for them. Each has its own T3 data file in the bundle (the plot is drawn from it).
@@ -1284,7 +1277,6 @@ def define_export_server(input, output, session, *,
                 dpi=dpi,
                 plot_width=plot_width,
                 plot_height=plot_height,
-                screen_view=screen_view_text,
                 all_plots=all_plots,
                 tiers_exported=tiers_exported,
                 data_analysis_recipe_sha=data_analysis_recipe_sha,
@@ -2354,7 +2346,6 @@ def define_export_server(input, output, session, *,
                 f"User             : {prov['bundle_label']}",
                 f"App features     : {prov['app_features']}",
                 f"Preset           : {prov['preset']} (DPI={prov['dpi']}, {prov['plot_width']}×{prov['plot_height']} in)",
-                f"Screen view      : {prov['screen_view']}",
                 f"Plot format      : {plot_fmt}",
                 f"Session part     : {_session_part_record['folder']}/ ("
                 + ("built at export: no session was saved for these audit steps" if _session_part_record["built_at_export"] else "the saved session, copied as it is") + ")",

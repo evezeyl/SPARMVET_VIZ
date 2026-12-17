@@ -5,9 +5,9 @@ an audit step changes (here the only step is written at the tier 3 of a plot, wh
 cases with a step at a table), and (until ES-6) the folder `audit_recipe/`. No audit recipe is written any more (D-1311, ADR-108): the comparison below also holds for it.
 
 The real export generator (run as `test_export_download_path.py` runs it) is called three times on the same recipe, data and audited steps with a
-different record of the screen (`screen_view`): "Exploration mode, data view T3", "Audit mode, data view Source (table 'T')", "Audit mode, data
-view T1". Every data file, the audit trail files and the pictures are the same; only the README line "Screen view" differs, and it says the
-mode and the data choice. Exploration is never exported: nothing of the view is part of the content.
+different screen (`view`): "Exploration mode, data view T3", "Audit mode, data view Source (table 'T')", "Audit mode, data
+view T1". Every data file, the audit trail files, the pictures and the README are the same: the README does not name what was on screen
+(Eve, 2026-12-17). Exploration is never exported: nothing of the view is part of the content.
 
 MUTATION E1 (the export reads the view: no audited T3 file when the view is Exploration): `test_the_content_does_not_depend_on_the_view` fails.
 
@@ -34,13 +34,13 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
-def _export(tmp_path, monkeypatch, screen_view: str) -> zipfile.ZipFile:
+def _export(tmp_path, monkeypatch, view_text: str) -> zipfile.ZipFile:
     world = Tier3World(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     nodes = [{**n, "place": "T3:p_steps", "created_at": "t"} for n in filter_nodes(
         [{"column": "score", "op": "le", "value": 4, "dtype": "Int64", "na": "remove"}])]
-    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, screen_view=lambda: screen_view,
-                                      **audit_kwargs(world, nodes, in_audit=screen_view.startswith("Audit"))))
+    yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS,
+                                      **audit_kwargs(world, nodes, in_audit=view_text.startswith("Audit"))))
     return zipfile.ZipFile(io.BytesIO(yielded[0]))
 
 
@@ -74,20 +74,20 @@ def test_the_content_does_not_depend_on_the_view(tmp_path, monkeypatch):
     assert holds == [False, False, False], "no export writes an audit recipe any more (D-1311)"
 
 
-def test_the_readme_records_the_mode_and_the_data_choice(tmp_path, monkeypatch):
+def test_the_readme_does_not_name_what_was_on_screen(tmp_path, monkeypatch):
     for i, text in enumerate(VIEWS):
         bundle = _export(tmp_path / f"r{i}", monkeypatch, text)
         readme = bundle.read(next(n for n in bundle.namelist() if n.endswith("/README.txt"))).decode()
-        assert f"Screen view      : {text}" in readme
+        assert "Screen view" not in readme and "data view" not in readme
         assert "Active tier" not in readme
 
 
-def test_the_readme_differs_only_in_the_timestamp_and_the_screen_view_line(tmp_path, monkeypatch):
+def test_the_readme_differs_only_in_the_timestamp_whatever_the_view(tmp_path, monkeypatch):
     lines = []
-    for i, text in enumerate(VIEWS[:2]):
+    for i, text in enumerate(VIEWS):
         bundle = _export(tmp_path, monkeypatch, text)   # the same folder: the keys hold the path of the data file
         readme = bundle.read(next(n for n in bundle.namelist() if n.endswith("/README.txt"))).decode().splitlines()
         # the one sentence about the table files names the mode (the Audit mode writes audited table files where a step changes a table: here none does)
-        lines.append([l for l in readme if not l.startswith(("Timestamp", "Screen view", "Session part")) and "table files" not in l and "audited table" not in l and "Exploration mode" not in l
+        lines.append([l for l in readme if not l.startswith(("Timestamp", "Session part")) and "table files" not in l and "audited table" not in l and "Exploration mode" not in l
                       and "no audit step changes a table" not in l and "audit_recipe" not in l and "audit recipe" not in l])
-    assert lines[0] == lines[1]
+    assert lines[0] == lines[1] == lines[2]
