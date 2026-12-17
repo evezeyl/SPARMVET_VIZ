@@ -575,3 +575,20 @@ def test_a_copied_join_step_outside_tier_1_is_the_checkers_to_judge_not_the_copy
 
 def _steps(raw: dict, place: str):
     return raw["joins"][place.split(":")[1]]["tier1"]["steps"]
+
+
+GROUP_IDS = ["Quality Control", "Cat \U0001f431", "yes", "no", "null", "on", "#tag", "- dash", "&anchor", "123", "it's", "!bang", "a  b"]
+
+
+@pytest.mark.parametrize("gid", GROUP_IDS)
+def test_a_free_text_group_id_is_made_filled_and_read_back_with_the_same_id(tmp_path, gid):
+    """D-1305 (carried from the test of the retired group manager of the old BLUEPRINT, BP-S21): a group id that YAML must quote is written quoted,
+    a second plot is added to that group by its key, and the file reads back with the same id and both plots; another group beside it stays empty of them."""
+    path = small_recipe(tmp_path, groups=False)
+    _apply(path, rb.new_plot(_raw(path), "T1:C", "p1", gid, group_label="Label", mapping={"x": "year"}))
+    assert list(_raw(path)["analysis_groups"]) == [gid]
+    _apply(path, rb.new_plot(_raw(path), "T1:C", "p_other", "Other", group_label="Other", mapping={"x": "year"}))
+    _apply(path, rb.new_plot(_raw(path), "T1:C", "p2", gid, mapping={"x": "year"}))
+    groups = _raw(path)["analysis_groups"]
+    assert list(groups) == [gid, "Other"]
+    assert sorted(groups[gid]["plots"]) == ["p1", "p2"] and list(groups["Other"]["plots"]) == ["p_other"]

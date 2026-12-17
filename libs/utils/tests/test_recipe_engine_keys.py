@@ -19,10 +19,10 @@ from utils.recipe_loader import check_recipe_file, load_recipe
 
 TOOL = "assets/scripts/migrate_recipe_engine_keys.py"
 ACTIONS = {
-    "polars_filter_demo": {"context": ["t1", "t2"], "params": {
+    "polars_filter_demo": {"params": {
         "columns": {"widget": "column_selector", "multi": True, "required": True},
         "na": {"widget": "enum", "options": ["keep", "remove"], "required": True}}},
-    "polars_join": {"context": ["assembly"], "params": {
+    "polars_join": {"params": {
         "right_ingredient": {"widget": "string", "required": True},
         "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
         "on": {"widget": "string", "required": False}}},

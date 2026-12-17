@@ -80,7 +80,7 @@ class Home:
         self.log = reactive.Value([])
         home_theater.define_server(
             input_object or mock.MagicMock(), lambda *a, **k: (lambda fn: fn) if not (a and callable(a[0])) else a[0], mock.MagicMock(),
-            bootloader=self.bootloader, wrangle_studio=mock.MagicMock(), dev_studio=mock.MagicMock(),
+            bootloader=self.bootloader, dev_studio=mock.MagicMock(),
             orchestrator=self.orchestrator, viz_factory=mock.MagicMock(), gallery_viewer=mock.MagicMock(),
             current_app_features=mock.MagicMock(), anchor_path=mock.MagicMock(), tier1_anchor=mock.MagicMock(),
             active_cfg=lambda: SimpleNamespace(raw_config={}), active_collection_id=mock.MagicMock(),

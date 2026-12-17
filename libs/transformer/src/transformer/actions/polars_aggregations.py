@@ -33,7 +33,7 @@ from polars._typing import QuantileMethod
 from transformer.actions.base import ACTION_SCHEMAS
 from polars.exceptions import PanicException
 
-from transformer.actions.polars_calls import FRAME, PICKER, T2ASM, _define, _kwargs
+from transformer.actions.polars_calls import FRAME, PICKER, _define, _kwargs
 from utils.errors import TransformationError
 
 # @deps
@@ -72,7 +72,7 @@ def _frame(action, method, description, example):
 AGGREGATIONS = ["sum", "min", "max", "mean", "median", "std", "var", "quantile", "count", "null_count", "first", "last"]
 
 # the Blueprint picker: the same place as `polars_group_by` (a whole-table aggregation is not a shared trunk step)
-PICKER.update({name: ("aggregation", T2ASM) for name in AGGREGATIONS})
+PICKER.update({name: "aggregation" for name in AGGREGATIONS})
 
 _frame("polars_sum", "sum",
        "Sum of each column, one row (Polars LazyFrame.sum). A null is skipped (a column with only nulls gives 0), a NaN makes the sum NaN, "

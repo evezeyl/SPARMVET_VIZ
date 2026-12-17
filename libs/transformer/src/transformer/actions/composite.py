@@ -31,7 +31,7 @@ LIST = {"widget": "column_selector", "multi": True}
 
 
 def _schema(label, category, description, example, params, rules=None, calls=None):
-    schema = {"label": label, "category": category, "context": ["t1", "t2", "assembly"], "tags": ["step", "composite"],
+    schema = {"label": label, "category": category, "tags": ["step", "composite"],
               "polars": "composite", "params": params, "description": description, "yaml_example": example}
     if rules:
         schema["rules"] = rules

@@ -97,21 +97,20 @@ HINTS: Dict[str, dict] = {
 JOIN_ORDER = {"widget": "enum", "options": ["none", "left", "right", "left_right", "right_left"]}
 
 
-# Where the Blueprint picker lists an action and where in a recipe it may stand (kept from the old registry: the same
-# category and context as the action it replaces).
-ALL3, T12, ASSEMBLY, T2ASM, T2ONLY = ["t1", "t2", "assembly"], ["t1", "t2"], ["assembly"], ["t2", "assembly"], ["t2"]
+# The category under which the BLUEPRINT picker lists an action. Where an action may stand is judged by the recipe checker only
+# (`utils.recipe_check.actions_at`, D-1140): the registry keeps no hint of it.
 PICKER = {
-    "select": ("selection", ALL3), "drop": ("selection", ALL3), "rename": ("renaming", ALL3), "unique": ("cleaning", ALL3),
-    "sort": ("ordering", ALL3), "drop_nulls": ("cleaning", T12), "drop_nans": ("cleaning", T12), "explode": ("reshaping", T2ASM),
-    "unnest": ("reshaping", ALL3), "unpivot": ("reshaping", T2ASM), "pivot": ("reshaping", T2ASM), "join": ("relational", ASSEMBLY),
-    "sample": ("filtering", T12), "describe": ("analytical", T2ONLY), "group_by": ("aggregation", T2ASM), "with_columns": ("derivation", ALL3),
-    "cast": ("typing", ALL3), "fill_null": ("cleaning", T12), "fill_nan": ("cleaning", T12), "interpolate": ("cleaning", T12),
-    "shift": ("analytical", T12), "cum_sum": ("analytical", T12), "cum_count": ("analytical", T12), "round": ("numeric", ALL3),
-    "str_replace_all": ("string", ALL3), "str_extract": ("string", ALL3), "str_strip_chars": ("string", ALL3),
-    "str_split": ("reshaping", T12), "str_splitn": ("reshaping", T12), "list_join": ("list", T12), "list_slice": ("list", T12),
-    "dt_truncate": ("temporal", T12), "coalesce": ("cleaning", ALL3), "sum_horizontal": ("analytical", T12),
-    "mean_horizontal": ("analytical", T12), "min_horizontal": ("analytical", T12), "max_horizontal": ("analytical", T12),
-    "all_horizontal": ("analytical", T12), "any_horizontal": ("analytical", T12),
+    "select": "selection", "drop": "selection", "rename": "renaming", "unique": "cleaning",
+    "sort": "ordering", "drop_nulls": "cleaning", "drop_nans": "cleaning", "explode": "reshaping",
+    "unnest": "reshaping", "unpivot": "reshaping", "pivot": "reshaping", "join": "relational",
+    "sample": "filtering", "describe": "analytical", "group_by": "aggregation", "with_columns": "derivation",
+    "cast": "typing", "fill_null": "cleaning", "fill_nan": "cleaning", "interpolate": "cleaning",
+    "shift": "analytical", "cum_sum": "analytical", "cum_count": "analytical", "round": "numeric",
+    "str_replace_all": "string", "str_extract": "string", "str_strip_chars": "string",
+    "str_split": "reshaping", "str_splitn": "reshaping", "list_join": "list", "list_slice": "list",
+    "dt_truncate": "temporal", "coalesce": "cleaning", "sum_horizontal": "analytical",
+    "mean_horizontal": "analytical", "min_horizontal": "analytical", "max_horizontal": "analytical",
+    "all_horizontal": "analytical", "any_horizontal": "analytical",
 }
 
 # (action, kind, Polars object path, class of the method, description, yaml_example, extra schema keys)
@@ -214,7 +213,7 @@ def _checked(action: str, spec: dict) -> dict:
 def _schema(action: str, kind: str, target, path, description: str, example: str, rules=None, category="polars") -> dict:
     schema = {
         "label": action.removeprefix("polars_").replace("_", " "),
-        "category": PICKER[action.removeprefix("polars_")][0], "context": list(PICKER[action.removeprefix("polars_")][1]),
+        "category": PICKER[action.removeprefix("polars_")],
         "tags": ["polars", action.removeprefix("polars_")],
         "polars": "exact" if kind in (FRAME, EAGER) else "wrapper",
         "wraps": [_wraps(path)],

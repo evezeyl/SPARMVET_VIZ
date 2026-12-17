@@ -24,10 +24,10 @@ CURATED = "# Recipe agent\n\nYou help one person.\n"
 def catalogs(**extra):
     found = {
         "actions": {
-            "polars_join": {"summary": "Add the columns of a second table.", "category": "relational", "context": ["t1"],
+            "polars_join": {"summary": "Add the columns of a second table.", "category": "relational",
                          "description": "Join two tables on a key.", "params": {"on": {"widget": "string", "label": "on", "required": True}},
                          "yaml_example": "- action: polars_join\n  on: id"},
-            "act_any": {"summary": "Do a thing to a column.", "category": "typing", "context": ["t1", "t2", "assembly"],
+            "act_any": {"summary": "Do a thing to a column.", "category": "typing",
                         "description": "Do a thing (Polars Expr.thing). A float stays a float (Eve, Q1).",
                         "params": {"col": {"widget": "string", "label": "Column", "required": True, "help": "The column to change."},
                                    "kind": {"widget": "enum", "label": "kind", "required": False, "options": [f"type{i}" for i in range(30)]}},
@@ -92,14 +92,6 @@ def test_the_index_of_a_place_is_the_checkers_list():
         shown = {line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- ")}
         assert shown == set(actions_at(tier, DATA, cat)), tier
     assert "polars_join" in action_index(cat, "tier1", DATA) and "polars_join" not in action_index(cat, "tier2", DATA)
-
-
-def test_the_index_does_not_read_the_registrys_context():
-    plain = action_index(catalogs(), "tier2", DATA)
-    cat = catalogs()
-    cat["actions"]["polars_join"]["context"] = ["t2"]
-    cat["actions"]["act_any"]["context"] = []
-    assert action_index(cat, "tier2", DATA) == plain
 
 
 def test_the_file_of_every_place_marks_what_is_not_everywhere():

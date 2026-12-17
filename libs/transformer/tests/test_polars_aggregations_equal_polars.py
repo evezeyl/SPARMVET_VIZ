@@ -147,7 +147,6 @@ def test_the_interpolation_options_are_all_the_polars_ones():
 def test_the_picker_places_them_with_the_other_aggregation():
     for name in AGGREGATIONS:
         assert ACTION_SCHEMAS[f"polars_{name}"]["category"] == "aggregation"
-        assert ACTION_SCHEMAS[f"polars_{name}"]["context"] == ACTION_SCHEMAS["polars_group_by"]["context"]
 
 
 # -- the sentence of each description about null, NaN and text is true ---------------------------------------------

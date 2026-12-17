@@ -10,18 +10,15 @@ from utils.recipe_check import Problem, check_recipe, spec
 
 ACTIONS = {
     "polars_filter_demo": {
-        "context": ["t1", "t2"],
         "params": {
             "columns": {"widget": "column_selector", "multi": True, "required": True},
             "na": {"widget": "enum", "options": ["keep", "remove"], "required": True},
         },
     },
     "polars_with_columns": {
-        "context": ["t1", "t2"],
         "params": {"exprs": {"widget": "mapping", "value_widget": "expression", "required": True}},
     },
     "polars_join": {
-        "context": ["assembly"],
         "params": {
             "right_ingredient": {"widget": "string", "required": True},
             "how": {"widget": "enum", "options": ["left", "inner"], "required": True},

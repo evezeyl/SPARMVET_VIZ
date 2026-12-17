@@ -15,27 +15,13 @@ Every `@register_action` decorator in the transformer carries an optional `ui_sc
 ```python
 import transformer.actions   # triggers all @register_action decorators
 
-from blueprint_arch.schema_registry import (
-    get_action_catalog,         # all annotated actions
-    get_actions_for_context,    # filter by "t1" | "t2" | "assembly"
-    get_actions_by_category,    # filter by "cleaning" | "derivation" | ...
-    search_actions,             # case-insensitive full-text search on name + tags
-)
+from app.shared.catalogues import action_schemas
 
-# All actions valid in Tier-1 wrangling
-t1_actions = get_actions_for_context("t1")
-
-# Find null-handling actions by keyword
-null_actions = search_actions("null")  # returns polars_fill_null, polars_drop_nulls, ...
+catalog = action_schemas()                       # every annotated action: name -> its ui_schema
+cleaning = {name: schema for name, schema in catalog.items() if schema["category"] == "cleaning"}
 ```
 
-### Context tags
-
-| Tag | Valid in | Typical use |
-|---|---|---|
-| `t1` | Tier-1 wrangling block | Cleaning, renaming, filtering, casting |
-| `t2` | Tier-2 wrangling block | Reshaping, aggregation, long-format transforms |
-| `assembly` | Assembly steps | Joins, cross-source derivation |
+The tiers an action may be used in are not part of the schema: the recipe checker (`utils.recipe_check`) is the only judge of where a step may go.
 
 ### Widget type vocabulary
 
@@ -75,7 +61,6 @@ from transformer.actions.base import register_action
 @register_action("my_action", ui_schema={
     "label": "Human-readable label",
     "category": "cleaning",           # groups actions in the picker
-    "context": ["t1", "t2"],          # which tiers allow this action
     "tags": ["null", "cleaning"],     # free-text search terms
     "params": {
         "columns": {
@@ -104,7 +89,7 @@ def action_my_action(lf, spec):
 
 ## 1. Actions by category
 
-The text below was written from the registry on 2026-11-14 (`description` and `yaml_example` of each `ui_schema`); the test `libs/transformer/tests/test_docs_action_page.py` fails when the page and the registry differ. The tiers an action may be used in are given as `context` (`t1`, `t2`, `assembly`). The order rule of every action that can change the order of rows is written in the step.
+The text below was written from the registry on 2026-11-14 (`description` and `yaml_example` of each `ui_schema`); the test `libs/transformer/tests/test_docs_action_page.py` fails when the page and the registry differ. The order rule of every action that can change the order of rows is written in the step.
 
 ### 1.1 Cleaning
 
@@ -112,7 +97,7 @@ The text below was written from the registry on 2026-11-14 (`description` and `y
 
 The first non-null value across the listed columns, written to `target_column` (Polars coalesce). Write the first column as the target to overwrite it.
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_coalesce
@@ -124,7 +109,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Drop the rows that have a NaN in `subset` (a NaN is a number, not a null) (Polars LazyFrame.drop_nans).
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_drop_nans
@@ -135,7 +120,7 @@ Kind: exact. Context: t1, t2.
 
 Drop the rows that have a null in `subset` (all columns when absent) (Polars LazyFrame.drop_nulls).
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_drop_nulls
@@ -146,7 +131,7 @@ Kind: exact. Context: t1, t2.
 
 Replace NaN values (not nulls) by a value (Polars Expr.fill_nan).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_fill_nan
@@ -158,7 +143,7 @@ Kind: wrapper. Context: t1, t2.
 
 Replace nulls by a value or by a strategy (Polars Expr.fill_null); give `value` or `strategy`, not both.
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_fill_null
@@ -170,7 +155,7 @@ Kind: wrapper. Context: t1, t2.
 
 Fill nulls between values by interpolation (Polars Expr.interpolate).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_interpolate
@@ -182,7 +167,7 @@ Kind: wrapper. Context: t1, t2.
 
 Keep one row of each group of equal rows in `subset` (Polars LazyFrame.unique); the order rule is written in the step.
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_unique
@@ -197,7 +182,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Keep the rows where `column` <op> `value` (eq, ne, gt, ge, lt, le, in, not_in, between). Unlike Polars filter, which takes a formula, it takes the words of the filter panel. `na` says what happens to a missing value (null) of the column: `remove` drops those rows (what a comparison does in Polars), `keep` keeps them. A NaN is a number, not a missing value, and `na` does not touch it.
 
-Kind: modified. Context: t1, t2.
+Kind: modified.
 
 ```yaml
 - action: modif_filter
@@ -211,7 +196,7 @@ Kind: modified. Context: t1, t2.
 
 A random sample of rows (Polars DataFrame.sample); `seed` is written in the step so that the same data analysis recipe gives the same table.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_sample
@@ -225,7 +210,7 @@ Kind: exact. Context: t1, t2.
 
 Remove the listed columns; a missing column fails (Polars LazyFrame.drop).
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_drop
@@ -237,7 +222,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Keep the listed columns, in the order written (Polars LazyFrame.select; names only).
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_select
@@ -250,7 +235,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Rename columns by a mapping old name to new name (Polars LazyFrame.rename).
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_rename
@@ -263,7 +248,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1).
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_cast
@@ -278,7 +263,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Extract a group of a regular expression (Polars str.extract).
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_str_extract
@@ -291,7 +276,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Replace every match of a pattern in a text column (Polars str.replace_all).
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_str_replace_all
@@ -305,7 +290,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Strip characters from both ends of a text column; without `characters` Polars strips whitespace (Polars str.strip_chars).
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_str_strip_chars
@@ -318,7 +303,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Add or replace columns; every column is named in `named_exprs` with its formula (Polars LazyFrame.with_columns). All formulas see the table as it was before the step.
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_with_columns
@@ -332,7 +317,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Round numbers to `decimals` places (Polars Expr.round); `decimals` is written in the step.
 
-Kind: wrapper. Context: t1, t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_round
@@ -346,7 +331,7 @@ Kind: wrapper. Context: t1, t2, assembly.
 
 Truncate dates to a period (Polars dt.truncate).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_dt_truncate
@@ -360,7 +345,7 @@ Kind: wrapper. Context: t1, t2.
 
 Join the elements of a list column into text (Polars list.join).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_list_join
@@ -372,7 +357,7 @@ Kind: wrapper. Context: t1, t2.
 
 A slice of each list (Polars list.slice).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_list_slice
@@ -387,7 +372,7 @@ Kind: wrapper. Context: t1, t2.
 
 One row per element of a list column (Polars LazyFrame.explode).
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_explode
@@ -398,7 +383,7 @@ Kind: exact. Context: t2, assembly.
 
 Long table to wide table (Polars DataFrame.pivot; the table is collected first).
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_pivot
@@ -412,7 +397,7 @@ Kind: exact. Context: t2, assembly.
 
 Split a text column into a list at `by` (Polars str.split).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_str_split
@@ -424,7 +409,7 @@ Kind: wrapper. Context: t1, t2.
 
 Split a text column at `by` into at most `n` parts; the last part keeps the remainder (Polars str.splitn). The result is a struct column: write `target_column` to keep the source, then polars_unnest it and polars_rename the fields (field_0, field_1, ...).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_str_splitn
@@ -438,7 +423,7 @@ Kind: wrapper. Context: t1, t2.
 
 Turn the fields of a struct column into columns (Polars LazyFrame.unnest).
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_unnest
@@ -449,7 +434,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Wide table to long table (Polars LazyFrame.unpivot).
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_unpivot
@@ -465,7 +450,7 @@ Kind: exact. Context: t2, assembly.
 
 Sort the table by columns (Polars LazyFrame.sort); `maintain_order` is written in the step so that ties never change.
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_sort
@@ -479,7 +464,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 True where every listed boolean column is true (Polars all_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_all_horizontal
@@ -491,7 +476,7 @@ Kind: wrapper. Context: t1, t2.
 
 True where any listed boolean column is true (Polars any_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_any_horizontal
@@ -503,7 +488,7 @@ Kind: wrapper. Context: t1, t2.
 
 Running count of non-null values (Polars Expr.cum_count).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_cum_count
@@ -515,7 +500,7 @@ Kind: wrapper. Context: t1, t2.
 
 Running sum (Polars Expr.cum_sum). The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first.
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_cum_sum
@@ -527,7 +512,7 @@ Kind: wrapper. Context: t1, t2.
 
 Summary statistics of every column as a table (Polars DataFrame.describe; the table is collected first).
 
-Kind: exact. Context: t2.
+Kind: exact.
 
 ```yaml
 - action: polars_describe
@@ -537,7 +522,7 @@ Kind: exact. Context: t2.
 
 Row-wise maximum (Polars max_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_max_horizontal
@@ -549,7 +534,7 @@ Kind: wrapper. Context: t1, t2.
 
 Row-wise mean of the listed columns (Polars mean_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_mean_horizontal
@@ -561,7 +546,7 @@ Kind: wrapper. Context: t1, t2.
 
 Row-wise minimum (Polars min_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_min_horizontal
@@ -573,7 +558,7 @@ Kind: wrapper. Context: t1, t2.
 
 Shift the values down by `n` rows (Polars Expr.shift).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_shift
@@ -585,7 +570,7 @@ Kind: wrapper. Context: t1, t2.
 
 Row-wise sum of the listed columns (Polars sum_horizontal).
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_sum_horizontal
@@ -599,7 +584,7 @@ Kind: wrapper. Context: t1, t2.
 
 Group the table and aggregate with named formulas (Polars LazyFrame.group_by(...).agg(...)); `maintain_order` is written in the step so that the groups come out in a fixed order.
 
-Kind: wrapper. Context: t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_group_by
@@ -613,7 +598,7 @@ Kind: wrapper. Context: t2, assembly.
 
 Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study.
 
-Kind: composite. Context: t1, t2, assembly.
+Kind: composite.
 
 ```yaml
 - action: step_top_n_other
@@ -629,7 +614,7 @@ Kind: composite. Context: t1, t2, assembly.
 
 Join the table of the step with a second table named by `right_ingredient` (Polars LazyFrame.join); `how` and `maintain_order` are written in the step.
 
-Kind: exact. Context: assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_join
@@ -647,7 +632,7 @@ Pick, cut, number and drop rows. Every one works on the order of the table at it
 
 Keep the first `n` rows (Polars LazyFrame.head). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_head
@@ -658,7 +643,7 @@ Kind: exact. Context: t1, t2.
 
 Keep the last `n` rows, in the table order (Polars LazyFrame.tail). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_tail
@@ -669,7 +654,7 @@ Kind: exact. Context: t1, t2.
 
 Keep the first `n` rows (Polars LazyFrame.limit, the same as head). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `n` is written in the step.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_limit
@@ -680,7 +665,7 @@ Kind: exact. Context: t1, t2.
 
 Keep `length` rows from row `offset` on, to the end when `length` is absent (Polars LazyFrame.slice; the first row is 0, a negative offset counts from the end). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_slice
@@ -692,7 +677,7 @@ Kind: exact. Context: t1, t2.
 
 Keep every `n`-th row, starting at row `offset` (Polars LazyFrame.gather_every; the first row is 0). It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_gather_every
@@ -704,7 +689,7 @@ Kind: exact. Context: t1, t2.
 
 Keep the `k` rows with the largest values of `by`, largest first (Polars LazyFrame.top_k). The order of the result is the order of the values. It keeps at most `k` rows: exactly `k` when the table has `k` rows or more. If several rows have the same value as the `k`-th row, only some of them fit, and Polars does not promise which ones. Suggestion: to always keep the same rows, write a polars_with_row_index step first and use its column as the last column of `by`. Suggestion: to keep every row that ties with the `k` best, write polars_rank (method min), then a modif_filter on the rank; this can return more than `k` rows. A NaN (a failed calculation) comes first, and last if `reverse` is true for that column. Rows with no value come after the real values: they fill the `k` rows only when the real values run out. The steps of both suggestions are written in the example.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_top_k
@@ -731,7 +716,7 @@ Kind: exact. Context: t1, t2.
 
 Keep the `k` rows with the smallest values of `by`, smallest first (Polars LazyFrame.bottom_k). The order of the result is the order of the values. It keeps at most `k` rows: exactly `k` when the table has `k` rows or more. If several rows have the same value as the `k`-th row, only some of them fit, and Polars does not promise which ones. Suggestion: to always keep the same rows, write a polars_with_row_index step first and use its column as the last column of `by`. Suggestion: to keep every row that ties with the `k` best, write polars_rank (method min), then a modif_filter on the rank; this can return more than `k` rows. A NaN (a failed calculation) comes last, and first if `reverse` is true for that column. Rows with no value come after the real values: they fill the `k` rows only when the real values run out. The steps of both suggestions are written in the example.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_bottom_k
@@ -758,7 +743,7 @@ Kind: exact. Context: t1, t2.
 
 Turn the row order around: the last row becomes the first (Polars LazyFrame.reverse). The result is exactly the table of the step read from the end; it does not sort.
 
-Kind: exact. Context: t1, t2.
+Kind: exact.
 
 ```yaml
 - action: polars_reverse
@@ -768,7 +753,7 @@ Kind: exact. Context: t1, t2.
 
 Add a column that numbers the rows 0, 1, 2, ... as the first column (Polars LazyFrame.with_row_index; UInt32). The number is the position in the order of the table at this step. It works on the order of the table at this step: after an unsorted or reshaping step, write a polars_sort with maintain_order: true first. `name` is written in the step; a column of that name must not exist.
 
-Kind: exact. Context: t1, t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_with_row_index
@@ -780,7 +765,7 @@ Kind: exact. Context: t1, t2, assembly.
 
 Drop the rows where every predicate is true, keep all others (Polars LazyFrame.remove, the opposite of filter). A row for which the predicate is null is KEPT (a filter would drop it), so `remove` of `pl.col('x') > 1` keeps the rows where x is missing. Several predicates are combined with AND. Rows keep their order.
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_remove
@@ -826,7 +811,7 @@ Suggestion: declare the column as 64-bit (`Int64`, whole numbers) or as a decima
 
 Number of values that are not null in each column, one row (Polars LazyFrame.count). A null is not counted, a NaN is counted (it is a value), every type of column can be counted.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_count
@@ -836,7 +821,7 @@ Kind: exact. Context: t2, assembly.
 
 The first row of the table, one row (Polars LazyFrame.first). It takes the row the previous steps left first: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_first
@@ -846,7 +831,7 @@ Kind: exact. Context: t2, assembly.
 
 The last row of the table, one row (Polars LazyFrame.last). It takes the row the previous steps left last: the order of the rows decides the result (ADR-090), so write a polars_sort with `maintain_order` before it when the row matters. A null in that row stays null (it is not skipped); an empty table gives no row.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_last
@@ -856,7 +841,7 @@ Kind: exact. Context: t2, assembly.
 
 Largest value of each column, one row (Polars LazyFrame.max). A null is skipped (only nulls gives null), a NaN is ignored (only NaN gives NaN), a text column gives its largest value by byte order, not alphabetical order (capital letters come first: "B" is smaller than "a"), a list column gives null.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_max
@@ -866,7 +851,7 @@ Kind: exact. Context: t2, assembly.
 
 Mean of each column, one row (Polars LazyFrame.mean). A null is skipped, a NaN makes the mean NaN, a text, categorical or list column gives null. The mean of integers is a float, the mean of a Boolean column is the fraction of true values, the mean of a Date column is a Datetime (the mean of 2020-01-01 and 2020-01-02 is 2020-01-01 12:00).
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_mean
@@ -876,7 +861,7 @@ Kind: exact. Context: t2, assembly.
 
 Median of each column, one row (Polars LazyFrame.median). A null is skipped; a NaN is not skipped, it counts as a value larger than every number (it does not make the median NaN unless it is the middle value); a text, categorical or list column gives null. The median of a Boolean column is 0, 0.5 or 1, and the median of a Date column is a Datetime.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_median
@@ -886,7 +871,7 @@ Kind: exact. Context: t2, assembly.
 
 Smallest value of each column, one row (Polars LazyFrame.min). A null is skipped (only nulls gives null), a NaN is ignored (only NaN gives NaN), a text column gives its smallest value by byte order, not alphabetical order (capital letters come first: "B" is smaller than "a"), a list column gives null.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_min
@@ -896,7 +881,7 @@ Kind: exact. Context: t2, assembly.
 
 Number of nulls in each column, one row (Polars LazyFrame.null_count). Only a null is counted, a NaN is not a null, every type of column can be counted.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_null_count
@@ -906,7 +891,7 @@ Kind: exact. Context: t2, assembly.
 
 The quantile (0 to 1) of each column, one row (Polars LazyFrame.quantile); `interpolation` is `nearest` in Polars, not linear: write it in the step. A null is skipped; a NaN is not skipped, it counts as a value larger than every number; a text, Boolean, categorical or list column gives null. The quantile of a Date column is a Datetime; Polars stops on a Date column of a table without rows, and the step says so.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_quantile
@@ -918,7 +903,7 @@ Kind: exact. Context: t2, assembly.
 
 Standard deviation of each column, one row (Polars LazyFrame.std); `ddof` is the delta degrees of freedom, 1 in Polars (the sample standard deviation). A null is skipped, a NaN makes the result NaN, fewer than `ddof` + 1 values give null, a text, categorical or list column gives null, and a Date, Datetime or Duration column gives null; a negative `ddof` is refused.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_std
@@ -929,7 +914,7 @@ Kind: exact. Context: t2, assembly.
 
 Sum of each column, one row (Polars LazyFrame.sum). A null is skipped (a column with only nulls gives 0), a NaN makes the sum NaN, a text, Date, Datetime, categorical or list column gives null, a Boolean column gives the number of its true values (an unsigned integer). A sum of an integer column larger than the 64-bit range gives a wrong value without an error: convert the column to a float type first. The sum of an Int32 or UInt32 column wraps around above about 2 thousand million (4 for UInt32) with no error: cast to Int64 first. In plain words: a whole-number sum adds numbers that have no decimals. A 32-bit whole-number column holds numbers only up to about 2 thousand million; a larger total does not stop with an error, it wraps around to a wrong, possibly negative, number (2000000000 + 2000000000 in an Int32 column gives -294967296; in an Int64 column it gives 4000000000). A decimal (Float64) sum has limited precision: the last digits of a total can differ from the exact one (0.1 added ten times gives 0.9999999999999999), and at very large sizes a small number can be lost (9007199254740992.0 + 1.0 gives 9007199254740992.0). The last digits of a sum of decimal numbers can also differ between computers, because the order in which the numbers are added depends on how many processor threads are used (a sum of 5 million decimal values gave 2499919154.4883113 with 1 thread and 2499919154.488312 with 2 or 8 threads). For most recipes this does not matter. Suggestion: declare the column as 64-bit (Int64) or as a decimal type (Float64). The same note is in the page of the transformer actions, in the section "A whole-number sum: what to know".
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_sum
@@ -939,7 +924,7 @@ Kind: exact. Context: t2, assembly.
 
 Variance of each column, one row (Polars LazyFrame.var); `ddof` is the delta degrees of freedom, 1 in Polars (the sample variance). A null is skipped, a NaN makes the result NaN, fewer than `ddof` + 1 values give null, a text, categorical or list column gives null, and a Date, Datetime or Duration column gives null; a negative `ddof` is refused.
 
-Kind: exact. Context: t2, assembly.
+Kind: exact.
 
 ```yaml
 - action: polars_var
@@ -954,7 +939,7 @@ These actions depend on row order or on sorted keys. Each one states its precond
 
 Rank the values of the listed columns, 1 for the smallest (Polars Expr.rank). `method` says how tied values rank and is written in the step; `ordinal` numbers ties in row order, so sort first; `random` needs a `seed` and every other method refuses one. A null stays null and is not counted; a NaN ranks above every number and NaNs tie with each other.
 
-Kind: wrapper. Context: t1, t2.
+Kind: wrapper.
 
 ```yaml
 - action: polars_rank
@@ -968,7 +953,7 @@ Kind: wrapper. Context: t1, t2.
 
 Join each row of the table of the step with one row of the second table `right_ingredient`: the nearest one before it (backward), after it (forward) or closest (nearest) on a sorted key (Polars LazyFrame.join_asof); `strategy` is written in the step. Both tables must be sorted ascending on the key, within each `by` group too, or the step fails (Polars checks only without `by`, and with `by` it returns a wrong result without a word). The result keeps the rows and the order of the first table; a row without a match gets nulls. A null key never matches and a null in `by` never matches; a NaN key sorts last and matches a NaN. Without `tolerance` a match can be as far away as the data goes; a negative `tolerance` and an empty `by` are refused.
 
-Kind: wrapper. Context: assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_join_asof
@@ -983,7 +968,7 @@ Kind: wrapper. Context: assembly.
 
 Join each row of the table of the step with every row of the second table `right_ingredient` for which all `predicates` are true: a join on conditions, not on equal keys (Polars LazyFrame.join_where). **What it changes against Polars: only the order of the rows.** Polars returns the matching pairs in another order on every run; this action returns the same pairs (the same rows as a set, none added, none dropped) in a fixed order: by the row of the first table, then by the row of the second table, so the same input gives the same table (DEC31, DEC32, ADR-090). A predicate is a formula such as "pl.col('v') >= pl.col('lo')"; a column that has the same name in both tables is written with the suffix for the second table (`lo_right`). It is an inner join: a row can match several rows or none, and a row without a match is dropped. A predicate that is null for a pair (a null in a compared column) does not match; a NaN is larger than every number; columns of different types (Int64 against Float64, Date against Datetime) cannot be compared and the step fails.
 
-Kind: modified. Context: assembly.
+Kind: modified.
 
 ```yaml
 - action: modif_join_where
@@ -997,7 +982,7 @@ Kind: modified. Context: assembly.
 
 Cut a sorted index column (dates, times or whole numbers) into windows of the length `every` and aggregate each window with named formulas (Polars LazyFrame.group_by_dynamic(...).agg(...)). `closed`, which edges belong to a window, is written in the step because group_by_dynamic and rolling do not share a default. The index column must be sorted ascending, within each group when `group_by` is given, and must hold no null: the step fails otherwise. `every` and `period` are above zero (`offset` may be zero or negative), and on a Date index no duration is finer than a day. The result has one row per non-empty window, in the order of the groups (ascending, nulls last), then of the windows. In a window a null is skipped by sum, mean and count, a NaN makes a sum NaN, and the sum of a window that holds only nulls is 0.
 
-Kind: wrapper. Context: t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_group_by_dynamic
@@ -1013,7 +998,7 @@ Kind: wrapper. Context: t2, assembly.
 
 For each row, aggregate the rows of the window that ends at the index of that row and reaches back `period` (Polars LazyFrame.rolling(...).agg(...)): a moving sum, count or mean over days or over rows. `closed`, which edges belong to the window, is written in the step because rolling and group_by_dynamic do not share a default. The index column must be sorted ascending, within each group when `group_by` is given, and must hold no null: the step fails otherwise. `period` is above zero (`offset` may be zero or negative), and on a Date index no duration is finer than a day. The result has one row per row of the table, with only the index, the group columns and the aggregations; without `group_by` the rows keep their order, with it they come in the order of the groups (ascending, nulls last), then of the index. In a window a null is skipped by sum, mean and count, a NaN makes a sum NaN, and the sum of a window that holds only nulls is 0.
 
-Kind: wrapper. Context: t2, assembly.
+Kind: wrapper.
 
 ```yaml
 - action: polars_rolling

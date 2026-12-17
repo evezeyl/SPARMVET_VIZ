@@ -28,10 +28,14 @@ from utils.ui_schema import WIDGETS as _WIDGETS  # noqa: E402  (one vocabulary f
 
 VALID_WIDGETS = set(_WIDGETS)
 
-VALID_CONTEXTS = {"t1", "t2", "assembly"}
 
 
 # ── Registration ───────────────────────────────────────────────────────────────
+
+def test_no_registered_action_has_a_context_hint():
+    """D-1140 (ii): every entry of the registry, not only the annotated list below, is without `context`; a plot component may keep its hint."""
+    assert [name for name, schema in ACTION_SCHEMAS.items() if "context" in schema] == []
+
 
 class TestRegistration:
 
@@ -61,17 +65,9 @@ class TestSchemaStructure:
         assert "category" in schema and isinstance(schema["category"], str)
 
     @pytest.mark.parametrize("action_name", ANNOTATED_ACTIONS)
-    def test_has_context_list(self, action_name):
-        schema = ACTION_SCHEMAS[action_name]
-        ctx = schema.get("context")
-        assert isinstance(ctx, list) and len(ctx) > 0, \
-            f"'{action_name}' must have a non-empty context list"
-
-    @pytest.mark.parametrize("action_name", ANNOTATED_ACTIONS)
-    def test_context_values_are_valid(self, action_name):
-        for ctx in ACTION_SCHEMAS[action_name]["context"]:
-            assert ctx in VALID_CONTEXTS, \
-                f"'{action_name}' has unrecognised context tag '{ctx}'"
+    def test_has_no_context_hint(self, action_name):
+        """D-1140 (ii): where an action may stand is judged by the recipe checker only; the registry keeps no hint of it."""
+        assert "context" not in ACTION_SCHEMAS[action_name]
 
     @pytest.mark.parametrize("action_name", ANNOTATED_ACTIONS)
     def test_has_params_dict(self, action_name):
@@ -105,17 +101,6 @@ class TestParamSignatureAlignment:
             assert name in params
         assert params["how"]["required"] and params["maintain_order"]["required"]
 
-    def test_join_is_assembly_context_only(self):
-        assert ACTION_SCHEMAS["polars_join"]["context"] == ["assembly"]
-
-    def test_unpivot_in_t2_and_assembly(self):
-        ctx = ACTION_SCHEMAS["polars_unpivot"]["context"]
-        assert "t2" in ctx and "assembly" in ctx
-
-    def test_explode_in_t2_not_t1(self):
-        ctx = ACTION_SCHEMAS["polars_explode"]["context"]
-        assert "t2" in ctx and "t1" not in ctx
-
     def test_cast_dtype_picker_options(self):
         dtype_param = ACTION_SCHEMAS["polars_cast"]["params"]["dtype"]
         assert dtype_param["widget"] == "dtype_picker"
@@ -130,11 +115,12 @@ class TestParamSignatureAlignment:
     def test_with_columns_has_named_exprs_and_no_column_alias(self):
         params = ACTION_SCHEMAS["polars_with_columns"]["params"]
         assert "named_exprs" in params and "column" not in params and "target_column" not in params
+        assert params["named_exprs"]["widget"] == "mapping"
 
     def test_filter_has_one_vocabulary(self):
         params = ACTION_SCHEMAS["modif_filter"]["params"]
         assert {"column", "op", "value", "na", "closed"} <= set(params) and "columns" not in params
-        assert params["na"]["required"]
+        assert params["na"]["required"] and params["na"]["options"] == ["keep", "remove"]
 
     def test_coalesce_writes_its_target(self):
         params = ACTION_SCHEMAS["polars_coalesce"]["params"]

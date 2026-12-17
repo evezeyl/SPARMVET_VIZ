@@ -3,8 +3,8 @@ Pipeline Audit Shiny wiring (ADR-044 / ADR-045, Phase 22-C).
 
 Entry point:
     define_server(input, output, session, *,
-                  wrangle_studio, active_cfg, active_collection_id, home_mode,
-                  home_state=None, session_manager=None, notification_log=None,
+                  active_cfg, active_collection_id, home_mode,
+                  home_state, session_manager=None, notification_log=None,
                   bootloader=None, session_processing_issues=None)
 
 Concern: the recipe's own tier 2 steps (violet), the audit steps that were ADDED to the audit pipeline (the cards of "My Adjustments": the place line, "User verified", the
@@ -169,9 +169,8 @@ def _tier_accordion(raw: dict, table, plot_id: str, tiers, cards_by_tier: dict, 
 
 
 def define_server(input, output, session, *,
-                  wrangle_studio,
                   active_cfg, active_collection_id, home_mode,
-                  home_state=None, session_manager=None,
+                  home_state, session_manager=None,
                   notification_log=None, bootloader=None,
                   session_processing_issues=None, audit_initials=None):
     """Register all Pipeline Audit reactive handlers."""
@@ -218,21 +217,20 @@ def define_server(input, output, session, *,
         """Return the target_dataset for the currently active plot.
 
         Falls back to active_collection_id() (first data analysis recipe collection) when
-        home_state is absent or the active plot has no target_dataset — so the
+        the active plot has no target_dataset — so the
         audit panel always shows something rather than going blank.
         """
-        if home_state is not None:
-            state = home_state.get()
-            table_place = table_shown_in_panel(state.get("audit_shown_place"))
-            if table_place:
-                # Audit mode, a TABLE is shown (slice 3b): the panel is about that table, and no plot is open
-                return table_place.partition(":")[2]
-            subtab = state.get("active_plot_subtab") or ""
-            p_id = subtab.removeprefix("subtab_") if subtab else None
-            if p_id:
-                ds = plot_target_dataset(active_cfg().raw_config, p_id)
-                if ds:
-                    return ds
+        state = home_state.get()
+        table_place = table_shown_in_panel(state.get("audit_shown_place"))
+        if table_place:
+            # Audit mode, a TABLE is shown (slice 3b): the panel is about that table, and no plot is open
+            return table_place.partition(":")[2]
+        subtab = state.get("active_plot_subtab") or ""
+        p_id = subtab.removeprefix("subtab_") if subtab else None
+        if p_id:
+            ds = plot_target_dataset(active_cfg().raw_config, p_id)
+            if ds:
+                return ds
         return active_collection_id()
 
     # ------------------------------------------------------------------
@@ -259,25 +257,6 @@ def define_server(input, output, session, *,
     @output
     @render.ui
     def audit_nodes_tier3():
-        if home_state is None:
-            # Legacy fallback
-            active_nodes = wrangle_studio.logic_stack.get()
-            if not active_nodes:
-                return ui.div()
-            nodes = [ui.h6("Session Transformations (Tier 3)")]
-            for i, node in enumerate(active_nodes):
-                action = node.get("action", "unknown")
-                comment = node.get("comment", "No comment")
-                nodes.append(ui.tooltip(
-                    ui.div(
-                        ui.div(f"⚡ {action}", class_="fw-bold"),
-                        ui.div(f"💬 {comment}", class_="spv-text-sm"),
-                        class_="audit-node-tier3",
-                    ),
-                    f"Action: {action}", placement="left", id=f"node_tt_{i}"
-                ))
-            return ui.div(*nodes)
-
         if not active_cfg().raw_config:
             return ui.div()      # no usable recipe on data (the session was deleted, or a file is missing): the plot kept in the state is not open, so no steps are listed for it
         # The cards are drawn again each time the panel comes back (the mode returns to Audit, the user space returns to HOME). These two reads are the only reason for the dependency.
@@ -435,8 +414,6 @@ def define_server(input, output, session, *,
     def _handle_delete():
         """Permanent removal of an added step AT ONE PLACE (D-0780, D-0782 point 6: one place removed at a time; the other places of the decision keep it until the user removes it there; D-0314 and
         D-0817: no reason is asked, the session is saved)."""
-        if home_state is None:
-            return
         state = home_state.get()
         steps: list[dict] = list(state.get("audit_pipeline", []) or [])
 

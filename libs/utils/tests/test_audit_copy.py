@@ -33,7 +33,6 @@ from utils.recipe_tiers import OLD_AUDIT_LIST, OLD_AUDIT_REASON, audit_steps_of,
 
 ACTIONS = {
     "modif_filter": {
-        "context": ["t1", "t2", "t3"],
         "params": {
             "column": {"widget": "column_selector", "required": True},
             "op": {"widget": "enum", "options": ["eq", "ne", "gt", "ge", "lt", "le"], "required": True},
@@ -42,11 +41,9 @@ ACTIONS = {
         },
     },
     "polars_drop": {
-        "context": ["t1", "t2", "t3"],
         "params": {"columns": {"widget": "column_selector", "multi": True, "required": True}},
     },
     "polars_join": {
-        "context": ["assembly"],
         "params": {
             "right_ingredient": {"widget": "string", "required": True},
             "how": {"widget": "enum", "options": ["left", "inner"], "required": True},

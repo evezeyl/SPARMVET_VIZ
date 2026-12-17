@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 # @deps
 # provides: decorator:register_action, registry:AVAILABLE_WRANGLING_ACTIONS, registry:ACTION_SCHEMAS, registry:ACTION_ENGINES
 # consumes: libs/utils/src/utils/engines.py (DATA_ENGINE, engine_problem)
-# consumed_by: libs/transformer/src/transformer/actions/composite.py, libs/transformer/src/transformer/actions/modified.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py, libs/blueprint_arch/src/blueprint_arch/schema_registry.py
+# consumed_by: libs/transformer/src/transformer/actions/composite.py, libs/transformer/src/transformer/actions/modified.py, libs/transformer/src/transformer/actions/polars_calls.py, libs/transformer/src/transformer/data_wrangler.py, libs/transformer/src/transformer/data_assembler.py
 # doc: .claude/rules/rules_data_engine.md, .claude/knowledge/architecture_decisions.md (ADR-075)
 # @end_deps
 
@@ -34,7 +34,7 @@ def register_action(name: str, ui_schema: Optional[Dict[str, Any]] = None, *, en
     will automatically become available to the YAML data analysis recipe executor.
 
     Optional `ui_schema` kwarg populates ACTION_SCHEMAS for BLUEPRINT IDE form generation
-    (ADR-075). Schema format: {label, category, context, tags, params: {param: {widget, ...}}}.
+    (ADR-075). Schema format: {label, category, tags, params: {param: {widget, ...}}}.
 
     `engine` is the field of the entry (D-0238): the engine that runs this action. The library holds one engine, so it is
     that engine unless written; an entry whose engine the app has no library for cannot be registered, so no entry lacks the field.

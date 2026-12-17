@@ -13,13 +13,11 @@ from utils.recipe_check import check_recipe
 from test_recipe_check import CATALOGS, valid
 
 ASOF = {
-    "context": ["assembly"],
     "params": {**{name: {"widget": "string", "required": name in ("right_ingredient", "strategy")}
                   for name in ("right_ingredient", "strategy", "on", "left_on", "right_on")},
                **{name: {"widget": "column_selector", "multi": True, "required": False} for name in ("by", "by_left", "by_right")}},
 }
 WHERE = {
-    "context": ["assembly"],
     "params": {"right_ingredient": {"widget": "string", "required": True},
                "predicates": {"widget": "list", "required": True}, "suffix": {"widget": "string", "required": False}},
 }
