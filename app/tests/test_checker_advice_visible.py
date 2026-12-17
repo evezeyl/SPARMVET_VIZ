@@ -63,11 +63,12 @@ def test_a_recipe_with_an_advice_stays_available_and_its_advice_is_listed_for_ho
 
 
 def test_no_shipped_recipe_gets_a_join_advice():
-    """The shipped recipes are written so that J12 and J13 do not fire on them."""
+    """The shipped recipes are written so that J12 and J13 do not fire on them. S12 (D-1380) is information about a table's own tier 2 that a join does not see, not a fault of
+    the recipe: it may fire on a shipped recipe and is left out here."""
     files = [*(REPO / "testing" / "recipes").glob("*.yaml"),
              *(REPO / "assets" / "gallery_data").rglob("data_analysis_recipe.yaml")]
     assert files, "no shipped recipe found"
-    found = {f.name: [a.problem[:6] for a in checker_advices(f)] for f in files}
+    found = {f.name: [a.problem[:6] for a in checker_advices(f) if not a.problem.startswith("[S12]")] for f in files}
     assert {name: codes for name, codes in found.items() if codes} == {}
 
 

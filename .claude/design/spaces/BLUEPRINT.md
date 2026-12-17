@@ -689,7 +689,7 @@ The left panel holds the tree of the recipe parts (foldable) and HOME's Alerts p
 | New recipe | "New recipe. Give it a short id (letters, digits, _ or -). The file will be <id>.yaml in this BLUEPRINT session. Nothing in HOME changes. Next: add your data files." |
 | Import | "Imported amr_study.yaml into a new session. The original file is not changed. 4 included files and 3 data files were copied. Check: 0 errors, 2 warnings." |
 | Shared file | "Table Summary_quality shares these steps with Summary, so your new step would change both. This step goes into wrangling/Summary_wrangling.yaml. [Add to both] [Give Summary its own copy first] [Cancel]" |
-| Tier 2 | "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." (shown only when table A also feeds a join; M809 point 4, the Tier 2 moment is row 4; D-1365: tier 2 runs for any table, the row's old sentence is withdrawn) |
+| Tier 2 | "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." (shown only when table A also feeds a join; M809 point 4, the Tier 2 moment is row 4; D-1365: tier 2 runs for any table, the row's old sentence is withdrawn; built 2026-12-17, D-1380: the words are `utils.recipe_tiers.tier2_unseen_words`, shared with HOME's check, advice S12, `recipe_format_spec.md`) |
 | Tier 3 | "Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2." |
 | Step counts | "Step 2 (modif_filter): 412 rows before, 380 after (32 removed)." |
 | Step fails | "Table Summary stops at step 3 (modif_filter): the column 'scor' does not exist. Did you mean 'score'? Shown: the table after step 2." |

@@ -357,3 +357,28 @@ def test_a_table_no_plot_reads_with_tier2_steps_gets_its_tier2_file(tmp_path, mo
     assert lines[0].startswith("sample_id\tweight") and [l.split("\t")[0] for l in lines[1:]] == ["u2", "u3"], lines
     assert "U/T1_data.tsv" in members and "T/T2_data.tsv" not in members and "V/T2_data.tsv" not in members
     assert "U/T2_data.tsv" in members["README.txt"].decode()
+
+
+class JoinReadTier2(Wide):
+    """V is read only by the join D and by no plot; V has a tier 2 that the join does not see (D-1379: it is a leaf of the lineage, so a result)."""
+
+    def write_data_analysis_recipe(self, **_ignored) -> None:
+        super().write_data_analysis_recipe()
+        entry = self.data_analysis_recipes_dir / "tiny.yaml"
+        text = entry.read_text()
+        at = text.index("  V:\n")
+        old = "    tier1: {steps: []}\n"
+        i = text.index(old, at)
+        step = "{action: modif_filter, column: color, op: eq, value: red, na: remove}"
+        entry.write_text(text[:i] + old + f"    tier2: {{steps: [{step}]}}\n" + text[i + len(old):])
+        bump(entry)
+
+
+def test_the_tier2_of_a_table_that_only_a_join_reads_is_a_result_and_is_exported(tmp_path, monkeypatch):
+    """D-1379 (every leaf is a result). The join D reads the tier 1 of V (two rows), the result V at its tier 2 has one."""
+    world = JoinReadTier2(tmp_path)
+    members = _members(_zip(_export(world, monkeypatch)[0]))
+    lines = members["V/T2_data.tsv"].decode().splitlines()
+    assert [l.split("\t")[:2] for l in lines[1:]] == [["v1", "red"]], lines
+    assert "v2\tblue" in members["V/T1_data.tsv"].decode(), "tier 1 keeps the row the tier 2 removes: the join reads tier 1"
+    assert "D/T2_data.tsv" not in members

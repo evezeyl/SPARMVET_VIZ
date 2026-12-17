@@ -102,6 +102,8 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 
 **Choosing a template loads nothing by itself** (D-1057, D-1058; built). When sessions of the template exist, HOME lists them ("Sessions of this template"): continue a session on its data, or start a new session with data the user chooses. It never opens one by itself. A session is one template content plus one set of main data (D-1062). The session rules are in `session_register.md` sections 5.2 and 9.
 
+**Information line for a tier 2 that a join does not see** (D-1367, D-1380; built 2026-12-17; PROVISIONAL words). Among the advice lines of the recipe choice, a table that has tier-2 steps and that a join reads gets one line (advice S12, once per table): "This step changes table A's own result. Joins that use table A read its T1, so they will not see it." The recipe opens as before; BLUEPRINT's Validate and tier 2 form say the same words (`utils.recipe_tiers.tier2_unseen_words`).
+
 **The data is checked when the user chooses** (D-0760, D-0763, D-0764, D-0768, D-0184; built). There is no check of the data at start and no periodic check. A template is never removed from the list because of its data.
 
 | Case | What HOME shows |

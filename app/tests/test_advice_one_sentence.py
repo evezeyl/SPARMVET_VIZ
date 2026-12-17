@@ -6,7 +6,7 @@ and the upload reports. Before, each built the sentence itself: HOME joined prob
 checker wrote without a final period read "...the result is empty Suggestion: remove the step", and J13 (which wrote its own
 period) read ".. Suggestion:". The one function is `utils.fix_text.with_fix`; no reader builds the sentence.
 
-This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15, E06),
+This file tests the string each reader shows, for every advice code the app shows (`SHOWN_ADVICES`: J12, J13, ST13, ST14, ST15, E06, S12),
 on real recipes with the real catalogs: one period, then a space, then "Suggestion:"; never ".." and never no period. The
 command line is tested for every code of the checker in `libs/utils/tests/test_with_fix_one_period.py`.
 
@@ -50,6 +50,8 @@ RECIPES = {
     "ST14": tiny(steps=[{"action": "polars_top_k", "k": 2, "by": ["a"]}]),
     "ST15": tiny(steps=[{"action": "polars_sum"}], fields={"n": {"type": "Int32"}}),
 }
+RECIPES["S12"] = tiny(joins=JOIN_ANTI)
+RECIPES["S12"]["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_head", "n": 2}]}
 RECIPES["E06"] = tiny()
 RECIPES["E06"]["data_schemas"]["A"]["input_fields"]["a"]["is_entity_id"] = True
 RECIPES["E06"]["entity"] = {"noun": "sample", "plural": "samples", "population": "A"}

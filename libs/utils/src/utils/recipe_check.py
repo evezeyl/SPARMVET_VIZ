@@ -22,7 +22,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 # provides: function:check_recipe, function:spec, function:plot_keys, function:actions_at, function:step_place_problems, function:engine_problems, class:Problem, class:Result, constant:RECIPE_ID_FORM, constant:AU05_TEXT, constant:AU05_FIX
 # consumes: libs/utils/src/utils/portable_names.py (id_problem, is_snake, collision_groups, IdForm: N01, N02, P03, I04), libs/utils/src/utils/id_completion.py (completion_problems: E04 to E07), libs/utils/src/utils/recipe_spec.yaml, libs/utils/src/utils/engines.py, libs/utils/src/utils/action_names.py, libs/utils/src/utils/ui_schema.py, libs/utils/src/utils/formula_check.py, libs/utils/src/utils/plot_text_check.py, libs/utils/src/utils/polars_types.py, libs/utils/src/utils/filter_values.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/fix_text.py (split_fix, with_fix), libs/utils/src/utils/key_drop.py (DropGate: the key-drop rule of an audit step, ST08)
 # consumed_by: libs/blueprint_arch/src/blueprint_arch/draft_session.py (RECIPE_ID_FORM), libs/utils/src/utils/recipe_loader.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_factory.py, libs/utils/src/utils/recipe_migration.py, libs/utils/src/utils/strict_form_migration.py, libs/ingestion/src/ingestion/declared.py, libs/viz_gallery/src/viz_gallery/gallery_manager.py, libs/viz_gallery/src/viz_gallery/example_recipe.py, libs/viz_gallery/src/viz_gallery/taxonomy.py, assets/scripts/convert_gallery_examples.py, assets/scripts/create_data_analysis_recipe.py, libs/utils/tests/test_recipe_check.py
-# doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14)
+# doc: .claude/design/recipe_format_spec.md (sections 3 to 11, 14; S12)
 # @end_deps
 """
 import difflib
@@ -282,6 +282,7 @@ class _Check:
         self.schemas(raw)
         self.completion(raw)
         self.joins(raw)
+        self.tier2_unseen_by_joins(raw)
         if self.home_gate:
             self.metadata_unused_rule(raw)
         self.groups(raw)
@@ -893,6 +894,15 @@ class _Check:
             if labels is not None and not (isinstance(labels, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in labels.items())):
                 self.add("J06", f"{path}.labels", "labels maps a column to a display text", "write labels: {column: text}")
             self.join_columns(join, path, ingredient_ids)
+
+    def tier2_unseen_by_joins(self, raw: dict) -> None:
+        """S12 (advice, never blocks; D-1367, D-1380): a table has tier-2 steps and a join reads the table. A join reads the tier 1 of its ingredients, so the
+        steps change the table's own result only. One advice per table, however many joins read it. The words are `recipe_tiers.tier2_unseen_words` (BLUEPRINT's form shows the same)."""
+        for table_id in recipe_tiers.tables_hidden_from_joins(raw):
+            section = next((s for s in (*recipe_tiers.SCHEMA_SECTIONS, "metadata_schema") if isinstance(raw.get(s), dict) and (s == "metadata_schema" or table_id in raw[s])), "")
+            where = "metadata_schema" if table_id == recipe_tiers.METADATA_SCHEMA else f"{section}.{table_id}"
+            self.add("S12", f"{where}.tier2", recipe_tiers.tier2_unseen_words(table_id),
+                     "Suggestion: write the step in tier 1 of this table if the joins should see it", "A")
 
     def metadata_unused_rule(self, raw: dict) -> None:
         """S11 (D-0773): a recipe that declares the metadata table when no joined table lists it among its ingredients is refused: the metadata adds nothing to any table.
