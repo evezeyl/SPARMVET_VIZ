@@ -66,9 +66,177 @@ Questions:
 248.6 Is the file of a named T3 always exported? Recommendation: yes.
    Your answer: ______
 
+### 249. Task-cleaning 2026-12-17: 52 small points on open tasks
+
+The task list was checked against the code and the later decisions (pass 1 08f77250, pass 2 f9542a03). These are the points only you can settle; a short answer per item is enough, and an item left blank keeps the recommendation as PROVISIONAL.
+
+Items 249.29 and 249.34 of the list were dropped because the ledger already answers them (D-0946 for the id script, D-1140 for the old BLUEPRINT lines); the numbers are kept so that the list matches the task file.
+
+#### HOME and the audit
+
+249.1 **HOME-FILTER-T1-T2-SAME-TABLE, HOME-FILTER-APPLIED-MARKER, HOME-PREVIEW-FALLBACK-FIRST-PLOT, UNREAD-TABLES-EXPORTED-AND-VIEWABLE** (yes/no): the new pick model (D-1413 to D-1420) overtakes parts of these four. Park them until the pilot-user HOME design is written, then ask only what is left? Recommend: yes.
+   Your answer: ______
+
+249.2 **LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING** (yes/no): D-1416, D-1419, D-1420 (tables and plots are separate places; the empty-plot area lists the plots of a table) seem to cover it. Close? Recommend: yes.
+   Your answer: ______
+
+249.3 **LINEAGE-NAMING-SPACING-1** (absorbed LINEAGE-TIER-COLUMNS and LINEAGE-SHOWN-STAR-PLACE) (yes/no): D-1281 and D-1282 already name the column heads. Do you still want columns by tier (Source files, T1, T2, T3, Plot) as well? Recommend: no.
+   Your answer: ______
+
+249.4 **LINEAGE-COLOURS-AND-MARKS-IDEA** (yes/no): an idea only; D-1171 and rule 9g fixed colours and marks. Drop it? Recommend: yes.
+   Your answer: ______
+
+249.5 **HOME-MODE-SWITCH-SCROLL, HOME-3B-SHOWN-TABLE-STEPS-PROVISIONAL, HOME-STEP-BAR-FORM-IN-BAR (options a, b, c), STEP-BAR-VISUAL-READING, SLICE-B-POINTS-FOR-THE-OWNER**: your own readings of the screen, no decision exists. Options: read them together after the pilot-user HOME / one by one now. Recommend: together, later; a scribe first drops the points already answered (D-1397, D-1398).
+   Your answer: ______
+
+249.6 **OPENING-BLOCKS-THE-SERVER** (yes/no): opening a recipe runs in one reactive effect with no thread offload. Must other sessions stay responsive? Recommend: yes, before any multi-user deployment (D-1301).
+   Your answer: ______
+
+249.7 **DATA-FILE-CUT-ACCEPTED**: a data file that is cut or ragged can be accepted silently (no truncation check in `libs/ingestion/src`; a result can change silently). Options: build a check that refuses and names the line / warn only / leave. Recommend: build the refusal (silent wrong plot).
+   Your answer: ______
+
+249.8 **RESTORE-TWICE-AUDIT** (yes/no): a second Restore does not reopen Audit mode; the test says this is as built. Close as not a bug? Recommend: yes.
+   Your answer: ______
+
+249.9 **DATA-CHANGED-LINE** (yes/no): drop the second line of the data-changed notice (the first says the same)? Recommend: yes.
+   Your answer: ______
+
+249.10 **DATA-PATHS-FULL-IN-EXPORT-AND-SESSION**: a) absolute, b) relative to the bundle or session, c) keep as built (`str(v)`). Recommend: b.
+   Your answer: ______
+
+249.11 **IMPORT-UNDECLARED-COLUMN-ONLY-IN-CONSOLE, BLUEPRINT-UNDECLARED-COLUMNS, PLOT-ROWS-NOT-DRAWN** (D-0050, no silent error): three places where something is dropped and not shown. One answer for all three: a line in HOME's Alerts (and BLUEPRINT's own Alerts, D-1412)? Recommend: yes.
+   Your answer: ______
+
+249.12 **RESULT-ENTRY-TABLE and RECIPE-OF-TABLES-ONLY-REFUSED** (yes/no): the decided design (D-0485, D-0487) is not built; a recipe with tables only is still refused (T09). Do both still come, after the pilot-user HOME? Recommend: yes, after it; check the design against D-1420 first.
+   Your answer: ______
+
+249.13 **AUDIT-OLD-STEP-DECIMAL, FIGSHARE-ROW-ORDER-CONFIRM**: two small confirmations (a saved step with a decimal on an integer column, D-0376; the row order of the figshare table). Say confirm or change for each.
+   Your answer: ______
+
+249.14 **AUDIT-UNCERTAINTY-CATALOGUE and AUDIT-LIMITS-DOCUMENTED**: the study table is gone and `current_limits.md` exists. Options: close both / ask for the catalogue again. Recommend: close both.
+   Your answer: ______
+
+249.15 **CLEAN-SAVED-1, CHECK-ON-SELECT, SESSIONS-MANY-DATASETS, STAT-FUNCTION-NONFINITE-WARN-1, RULE-SECTION-8-BROWSER-FILES**: probably overtaken by the session register (D-1034), ADR-107, the refusal of function curves as text, and D-0798. For each: close or keep. Recommend: close all except CHECK-ON-SELECT (keep until you re-read its eight questions).
+   Your answer: ______
+
+249.16 **QUESTIONS-PARKED-UNTIL-REFACTOR-STEP** (yes/no): split the line: row (i) can be asked now; row (ii) is the old tier-3 button of the old screen (moot). Recommend: yes.
+   Your answer: ______
+
+249.17 **DEMO-USERS-1** (yes/no): the demo is past. Close as moot? Recommend: yes.
+   Your answer: ______
+
+249.18 **EXPORT-CHECK-1** (yes/no): the manual export retest by a person is due now the export is rebuilt. Do it yourself, or ask for a scripted walk? Recommend: a scripted walk first, then your look.
+   Your answer: ______
+
+#### Export and sessions
+
+249.19 **EXPORT-BUILT-DIFFERS-C5**: the `# Results` and `# Technical` structure (D-0491) and tables by name: does it stand after D-1320 (the report as a reminder of changes)? Options: keep / replace by the D-1320 form. Recommend: replace; the design-page owner confirms.
+   Your answer: ______
+
+249.20 **BUNDLE-IMPORT-WITHOUT-RECIPE**: where should "Import bundle" live now? Options: Export panel (as built) / Session panel next to "Import session (.zip)". Recommend: the Session panel.
+   Your answer: ______
+
+249.21 **HASH-REC-BUILD** (yes/no): the wait for the export design is gone (ES-7 built). May it start? Recommend: yes.
+   Your answer: ______
+
+249.22 **TEMPLATE-VERSIONING-V3** (yes/no): after D-1062 (content decides the session) is the version label of D-1029 still wanted? Recommend: no, drop it (the content hash does the job).
+   Your answer: ______
+
+249.23 **SESSION-NEW-WITHOUT-DELETE** (yes/no): the main part is done by D-1061. Keep only "convert a session later" and "log of template changes" as one small deferred task? Recommend: yes.
+   Your answer: ______
+
+249.24 **AUDIT-FOLDER-WARNING-AND-DOCS** (yes/no): no audit recipe file exists any more (D-1292). Keep only the warning text in the Session docs? Recommend: yes.
+   Your answer: ______
+
+249.25 **STUDY-RECIPE-VERSIONS** (yes/no): sessions keep their own copy (D-1034) and the export holds the original (D-1292). Close the study? Recommend: yes.
+   Your answer: ______
+
+249.26 **STUDY-RECIPE-PLACES** (yes/no): still wanted after the BLUEPRINT rebuild (D-1144)? Recommend: close; re-ask if a need appears.
+   Your answer: ______
+
+#### BLUEPRINT and TEST_LAB
+
+249.27 **RECIPE-UPLOAD-HANDLER-OVERWRITES and INGESTION-DISPLAY-NAME-AS-LAUNCH-VALUE**: the dead upload handler (`btn_ingest` is in no UI file). Options: delete it / give it a button with the D-0390 refusal / leave it guarded by the test. Recommend: delete.
+   Your answer: ______
+
+249.28 **TESTLAB-REVIEW-1**: TEST_LAB is rebuilt (D-1187, TL1 to TL10). Close the 15 fixes the rebuild covers and list the rest as new TL tasks? (yes/no) Recommend: yes.
+   Your answer: ______
+
+249.30 **BLUEPRINT-GLOBAL-PICTURE-1** (yes/no): maybe moot (the design is now `spaces/BLUEPRINT.md`). Close? Recommend: yes.
+   Your answer: ______
+
+249.31 **BP-FORM-THEME-FIELDS**: it depended on the old form line. Rewrite on the new BLUEPRINT forms, or keep until you see the theme snippet? Recommend: rewrite on the new forms.
+   Your answer: ______
+
+249.32 **AGENT-PROBE-1** (yes/no): no start probe is in the code; the helper was redesigned (D-1157, D-1300). Close as moot? Recommend: yes.
+   Your answer: ______
+
+249.33 **TB-W**: read the "Stack batches" words in `TEST_LAB.md`; they block TB3. Say when you can.
+   Your answer: ______
+
+249.35 **RECIPE-NAME-RULE and WRITE-TEST-AT-START**: still wanted? Recommend: narrow RECIPE-NAME-RULE to a check in the upload and the BLUEPRINT save only (the writers it names are gone); keep WRITE-TEST-AT-START as it is.
+   Your answer: ______
+
+249.36 **RECIPE-SIMPLE-LINEAGES**: a rule of thumb only. Options: move to the recipe-maker guide and close / drop. Recommend: move to the guide.
+   Your answer: ______
+
+249.37 **DATA-ENGINE-STEP-COMPILER** (yes/no): still wanted after the one-form audit recipe (D-1280, D-1292)? Recommend: no, drop.
+   Your answer: ______
+
+#### Gallery
+
+249.38 **GALLERY-CHART-TYPE-AXIS and GALLERY-TAXONOMY-REVIEW** (yes/no): they overlap and D-0892 gave the axis choice to the data-science and statistician panels. Merge into one panel task? Recommend: yes.
+   Your answer: ______
+
+249.39 **GALLERY-VERIFY-ALL-34** (yes/no): do D-0900 to D-0919 count as the critical pass? Recommend: no; a short statistician pass on tags only (GALLERY-TAG-CHECKS).
+   Your answer: ______
+
+249.40 **HELP-BESIDE-THE-SCREEN-STUDY** (yes/no): a study only; the help is a modal today. Still wanted? Recommend: no.
+   Your answer: ______
+
+#### Release and deployment
+
+249.41 **Three branches built, not merged**: `task/bp-after-s21` (retires cytoscape and dagre), `task/release-anthropic-zip` (Windows long paths), `task/alerts-per-space`. Merge order? Recommend: bp-after-s21, then alerts-per-space, then release-anthropic-zip with its tests.
+   Your answer: ______
+
+249.42 **V1-B-RENAME and VIZ-PARITY-30-1** (yes/no): 43 plotnine names are still not registered; the impact list waits for your yes. Read it and say yes or no.
+   Your answer: ______
+
+249.43 **INTERPRETER-ONE-PYTHON-1, ONE-PYTHON-TOMBSTONE-1, ONE-PYTHON-RULE-WORDING-1**: the branch `task/one-python` is gone and the code still needs `runtime.python_interpreter`. Options: rebuild now / drop / keep waiting. Recommend: rebuild after the release work; the rule wording needs your word.
+   Your answer: ______
+
+249.44 **VIZ-RENAME-BUILD-ORDER** (yes/no): the condition "before BLUEPRINT writes recipes" is overtaken. Drop the condition and wait only for your yes on the impact list? Recommend: yes.
+   Your answer: ______
+
+249.45 **Studies that waited for "demo condition lifted" (D-1293)**: RECIPE-PRODUCTION-TESTING-STUDY, SESSION-DEFAULT-DATA-RESTORABLE-STUDY (now closed as moot), RECIPE-SWITCH-AUDIT-RECIPE (closed), DEPLOYMENT-MODEL-REVIEW, DOC-HOUSEKEEPING-2026-12, PIPELINE-PATHS-GALAXY: go now / later / drop for the rest. Recommend: go for DOC-HOUSEKEEPING-2026-12 and RECIPE-PRODUCTION-TESTING-STUDY; later for DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY.
+   Your answer: ______
+
+249.46 **DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY, DEPLOYMENT-STANDARD, RECIPE-PLACES-SAFE-STEPS**: later work (D-1225, W6, `deploy_simple`, D-0767) may have closed them. Recommend: a scout lists what each still lacks, then you close them. For DEPLOYMENT-STANDARD you also confirm or strike the statements added by D-0417, D-0429, D-0431.
+   Your answer: ______
+
+249.47 **PROTOTYPE-SAFE-SHARING-STUDY and PANEL-SECURITY-AGENT**: the portable release and the container exist. Recommend: close the study, keep the security agent. (yes/no for each)
+   Your answer: ______
+
+249.48 **PYPI-INVESTIGATE** (yes/no): drop from the list (D-0441 keeps it in the ledger)? Recommend: yes.
+   Your answer: ______
+
+#### Branches, records and clean-up
+
+249.49 **PLOT-ID-BRANCH-VERIFY and PARKED-BRANCHES-KEEP-OR-DELETE** (yes/no): there is no check across recipes (D-0771, D-1168). Delete the branch `task/plot-id-across-recipes`? Recommend: yes. (D-1047 already deleted the other parked branches and says Eve expects this one deleted after a check.)
+   Your answer: ______
+
+249.50 **PERMANENT-DOCUMENTS-OUT-OF-TMP, LEDGER-ADD-COMMAND (an `add` command for the ledger script), HANDOFF-ARCHIVE-TRACKED-OR-NOT (track the handoff archive?), SCRATCH-TRASH-EMPTY (what to keep from `.claude/logs/scratch_sort_2026-11-25/KEEP_LIST.md`)**: four small choices, none blocks work. Answer each in a word.
+   Your answer: ______
+
+249.51 **Rule and ADR sentences needing your double confirmation** (yes/no): DOC-JOIN-CAST-1, TEXTS-OUT-OF-DATE-AFTER-SLICE-A/-B, ONE-PYTHON-RULE-WORDING-1. Approve the corrections in one batch? Recommend: yes.
+   Your answer: ______
+
+249.52 **TEXTS-FOLLOW-UP and ADRS-FOR-DECISIONS-WITHOUT-ONE**: the owner-left texts of 2026-11-20 (probably closed) and your choice between history and ADRs. Recommend: a scribe re-checks the first; you choose for the second (ADR per decision / the ledger as the only record, as D-1260 says for the ledger).
+   Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 1 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
