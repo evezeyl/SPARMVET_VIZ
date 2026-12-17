@@ -32,19 +32,21 @@ Step 3: analysis_groups  →  define plots from the joined table
 
 ## Working in BLUEPRINT
 
-The BLUEPRINT workspace is your data analysis recipe editor. To open it, click **Wrangle Studio / Blueprint Architect** in the top navigation.
+BLUEPRINT is the user space where you write and check a recipe. It writes the text of the recipe files and nothing else. HOME runs the recipe. Your work lives in BLUEPRINT's own sessions, so nothing in HOME changes until you move a recipe there yourself.
 
-### The main panels
+To open it, click **Blueprint Architect** in the top navigation. The start page offers **New recipe from data files** (you choose your data files, the id of each table and how they join), **Import a recipe file** (the original is not changed; the import makes a new session) and the list of your sessions.
 
-| Panel | What it does |
+### The screen
+
+| Where | What it shows |
 |---|---|
-| **TubeMap** | Visual map of your data analysis recipe — nodes are data schemas, joins, and plots |
-| **1. Focus (Logic)** | Logic stack for the selected node — add, reorder, and edit wrangling steps |
-| **2. Interface (Fields)** | Input/output field definitions for the selected schema |
-| **3. YAML (Raw Source)** | Raw YAML fragment for the selected node. Editable only when `data_analysis_recipe_edit_enabled` is true (developer app features) |
-| **4. Joint Designer** | Side-by-side key-match preview for authoring `join` steps |
+| **Top bar** | The session, **Undo** and **Redo**, **Add a table from a data file**, **New recipe**, **Import recipe**, **Sessions**, **Export for HOME**, **Export session**, and the check line ("2 errors, 3 warnings. You can keep building. HOME would refuse this recipe.") with **See why** |
+| **Left panel** | The tree of the recipe parts (info, tables, fields, tier 1, tier 2, joins, groups and plots, plot defaults), and HOME's **Alerts** panel, where the problems of the check are listed |
+| **Centre, top** | The map of the data, a block you can fold. Click a node to choose its place; the bar under the map offers **Branch from here**, **Add a step here** and **Show in the recipe text** |
+| **Centre, tabs** | **Table** (the table after the step you pick, with the rows before and after each step), **Plot**, **Recipe text** and **Claude** (the helper, when your setup allows it) |
+| **Right panel** | The form of the part you chose: its steps, **+ Add a step here**, and the fields of the step |
 
-Select any node in the TubeMap to open its editing form in the center panel. Fill the form, click **Apply**, then use **Save** to write back to disk.
+Everything is added through forms, so nothing has to be typed freehand. Each change is one edit that you can undo and redo. BLUEPRINT tells you about problems and never stops you from building; only **Export for HOME** is refused when HOME would refuse the recipe.
 
 ---
 
@@ -264,15 +266,9 @@ Add computed columns after the join (columns from the right ingredient are avail
 **All formulas of one `polars_with_columns` step see the table as it was before the step**, as in Polars. A column that needs another new column goes in a later step. Add a `labels:` entry on the join (`labels: {Multiresistant: Multi-resistant}`) to give a computed column its display name.
 :::
 
-### Using the Joint Designer
+### Writing a join in BLUEPRINT
 
-In BLUEPRINT, instead of writing the join by hand, select a join node in the TubeMap and click the **Joint Designer** tab. It shows:
-
-- The left and right schema side-by-side
-- Which key columns exist in both (overlap preview)
-- A dtype warning if the key types do not match
-
-Click **Apply** to emit the canonical join step into your data analysis recipe.
+A join is a step like the others. Choose the table on the map, click **Branch from here**, choose **New join**, give the join an id and the tables it joins. The form of the join step then sets the key columns and how the tables are joined. If the two key columns have different types, the check says so; nothing is cast for you.
 
 ---
 
@@ -341,66 +337,42 @@ layers:
 
 ---
 
-## Using the form UI vs YAML escape hatch
+## The forms and the recipe text
 
-In BLUEPRINT you can work two ways:
+The forms are generated from the recipe specification, so they only offer what a recipe may hold at that place. The **Recipe text** tab shows the files of the recipe as they are written. It is read-only unless your setup switches on `data_analysis_recipe_edit_enabled`; then a change you type there is one edit that can be undone, and it is refused if it no longer reads as a recipe.
 
-**Form UI (recommended for most users)**
-
-1. Select a node in the TubeMap
-2. Use the form fields to set parameters
-3. Click **Apply** to preview
-4. Click **Save** to write to disk
-
-**YAML escape hatch**
-
-The **3. YAML (Raw Source)** panel shows the raw YAML fragment for the selected node. Developer app features files can edit this directly (YAML escape hatch, `data_analysis_recipe_edit_enabled`). For most bioscientists, the form UI is safer — it prevents invalid YAML and catches type errors before writing.
+When a step is stored in a file that other places read too, BLUEPRINT asks before it changes it: **Add to both**, **Give this place its own copy first**, or **Cancel**.
 
 ---
 
 ## Branching — when to split a dataset
 
-BLUEPRINT lets you **branch** any node to create two independent downstream paths from the same source.
+A branch is made at the END of a tier: a new join, a new plot, or a copy of a plot (**New join**, **New plot**, **Copy plot**). Choose the node on the map, then **Branch from here**. A split in the middle of a tier is written as copied steps.
 
 ::: {.callout-tip}
-**Branch at the join or plot level for most variations.** If you want to produce a different visualization, a different aggregation, or apply different filters — branch at the `joins` or `analysis_groups` level. Those branches share the already-assembled data at runtime with no extra processing.
+**Branch at the join or plot level for most variations.** If you want a different visualization, aggregation or filter, branch at a join or a plot. Those branches share the already-assembled data.
 :::
 
 ::: {.callout-warning}
-**Only branch a `data_schema` when the raw processing genuinely diverges.** Examples where you should branch at `data_schema` level:
-
-- Two independent QC thresholds on the same raw file (identity > 90% vs identity > 95%)
-- Splitting results by instrument type (Illumina vs Nanopore reads), each needing different wrangling
-- Applying different reference databases to the same raw sequences
-
-When in doubt, branch at the join or plot level — it is faster and simpler.
+**Only split a `data_schema` when the raw processing genuinely diverges.** For example, two QC thresholds on the same raw file (identity > 90% vs identity > 95%), or Illumina and Nanopore reads that need different wrangling. When in doubt, branch at a join or a plot.
 :::
-
-To create a branch, select a branchable node in the TubeMap (a data schema, assembly/join,
-or plot). The right sidebar's **Branch** panel appears with a **New branch ID** field and two
-buttons: **Preview branch** (shows the planned fragment before anything is written) and
-**Create branch** (writes it and wires it in). There is no single "Branch Node" button — the
-form only appears once a branchable node is selected. The new fragment will be pre-filled with
-shared source information (same TSV, same `input_fields`) but an empty wrangling block — ready
-for your new processing logic.
 
 ---
 
 ## Validation — checking your data analysis recipe
 
-After making changes, click the **Run validation** button in the BLUEPRINT sidebar. You will see:
+BLUEPRINT checks the recipe after each change. The check line at the top gives the count, and **See why** shows **What HOME would say**: HOME's own message for the recipe. The problems are listed in the **Alerts** panel on the left.
 
-- **PASS** — the data analysis recipe is structurally sound
-- **FAIL** — specific violations listed with the relevant section
+Common problems and how to fix them:
 
-Common validation failures and how to fix them:
-
-| Error | Likely cause | Fix |
+| Message | Likely cause | Fix |
 |---|---|---|
-| "Unknown action" | Typo in an `action:` key | Check the action list in the BLUEPRINT picker |
-| "Column not found" | A `polars_select` (or another step) names a column that was never created | Check that the column is produced earlier in the step list |
+| "Table X stops at step 3: the column 'scor' does not exist. Did you mean 'score'?" | A step names a column that was never created | Fix the name, or add the step that creates it earlier |
+| "Not built: plot P reads table X, which stops at step 3" | A step above the plot fails | Fix the step named; the plot is drawn again |
 | "Join key mismatch" | Join key dtype differs between datasets | Declare the same type in `input_fields` of both tables. A `polars_cast` step before the join changes only the left table. Nothing is cast automatically |
-| "`on` is not a valid key" | Unquoted `on:` parsed as boolean | Change to `'on':` (quoted single tick) |
+| "`on` is not a valid key" | Unquoted `on:` parsed as boolean (recipe text) | Change to `'on':` (quoted single tick) |
+
+**Export for HOME** writes a folder with the recipe and its example data only when HOME would open the recipe. Move the folder into HOME's recipe folder yourself; BLUEPRINT does not copy into HOME. **Export session** keeps or shares your work as it is, problems included.
 
 ---
 
@@ -419,38 +391,22 @@ Do **not** modify any `.py` files yourself — pipeline logic changes go through
 
 ## Example: adding a new plot to an existing data analysis recipe
 
-Suppose you have a working data analysis recipe and want to add a bar chart of resistance counts by country.
+Suppose you have a working recipe and want to add a bar chart of resistance counts by country.
 
-1. In BLUEPRINT, open your data analysis recipe
-2. In the **Groups & Plots** panel, click **+ Plot** under the relevant analysis group
-3. Enter a plot ID that is unique in this recipe (e.g. `resistance_by_country`) and a label
-4. Select the new plot node in the TubeMap
-5. In the form, set:
-   - `target_dataset` → your joined table ID
-   - `mapping.x` → `Country`
-   - `mapping.fill` → `Multiresistant`
-   - Add layer `geom_bar`
-6. Click **Apply**, then **Save**
-7. Click **Run validation** to confirm no errors
-8. Switch to HOME and reload the data analysis recipe — your new tab appears
+1. In BLUEPRINT, import the recipe (**Import recipe**); it opens as a new session.
+2. On the map, choose the joined table, then **Branch from here** and **New plot**.
+3. Give the plot an id that is unique in this recipe (for example `resistance_by_country`) and a name.
+4. In the form, set `target_dataset` to your joined table, `mapping.x` to `Country`, `mapping.fill` to `Multiresistant`, and add the layer `geom_bar`.
+5. Open the **Plot** tab to see the figure, and read the check line.
+6. Click **Export for HOME**, move the folder into HOME's recipe folder, and choose the recipe in HOME: your new tab appears.
 
 ---
 
-## Example: adding a data schema from scratch
+## Example: adding a table to a recipe
 
-There is no toolbar button for this today — the TubeMap toolbar's buttons (**+ Plot**, **Del**,
-**Move**, **Go**, **Del grp**) are for plots and groups only. Adding a new `data_schema` node
-goes through the YAML escape hatch panel:
-
-1. In BLUEPRINT, open your data analysis recipe
-2. Open the **3. YAML (Raw Source)** panel and add a new entry under `data_schemas:`
-   (this panel is editable only under `data_analysis_recipe_edit_enabled` app features files —
-   `developer` and `qa`; otherwise it is read-only and you'll need a developer to make the edit)
-3. Set `source: {type: local_tsv}` and list your TSV file in the example-data file of the recipe (`<recipe id>.data.yaml`: `recipe_id` and, under `tables`, the table with its `path` relative to the folder of the recipe; it may go up with `..`, for example `../data/a.tsv`, and may also be an absolute path or start with `~`; nothing checks where the file is, but a web address is refused)
-4. Add `input_fields` matching your TSV column headers exactly
-5. Add any `tier1` cleaning steps needed
-6. Click **Save**
-7. Go to Step 2 and add this schema as an ingredient in your join steps
+1. Click **Add a table from a data file** in the top bar and choose the file. It is checked like the files of a new recipe, and you choose the table id and the column that holds the id of each row.
+2. The table is added as a data table with an empty tier 1. The file is copied into the session and is not part of undo.
+3. Join it to the other tables with **Branch from here** (see Step 2), then add the steps it needs.
 
 ---
 
@@ -468,4 +424,4 @@ goes through the YAML escape hatch panel:
 | `target_dataset` | The joined table a plot reads from |
 | `mapping` | Column-to-aesthetic assignments (`x`, `y`, `fill`, `facet_by`) |
 | `layers` | Plot components in grammar-of-graphics order (geom first) |
-| `branch` | A divergent downstream copy sharing the same upstream source |
+| branch | A split of the lineage made at the end of a tier (a new join or plot) |

@@ -1,400 +1,76 @@
 # The BLUEPRINT Architect
 
-BLUEPRINT is the visual IDE for **building and editing SPARMVET pipeline data analysis recipes without
-writing YAML by hand**. Its output is an ordinary data analysis recipe file that loads directly into HOME.
+BLUEPRINT is the user space where you **build and check a data analysis recipe without writing the YAML by hand**. Its output is an ordinary recipe file (with its included files and its example data) that loads into HOME.
 
 The whole design rests on one split:
 
-> **HOME users produce science from a pipeline. BLUEPRINT users produce and document pipelines.**
+> **HOME users produce science from a recipe. BLUEPRINT users write and check recipes.**
 
-That sentence (ADR-082) is the spine of every decision in this document. It explains why
-BLUEPRINT writes Tiers 1 and 2 but never Tier 3, why branching shares an upstream trunk, and
-why the AI agent advises rather than edits. Keep it in mind as you read.
+BLUEPRINT writes the text of the recipe files and nothing else. HOME runs the recipe. A recipe travels from BLUEPRINT to HOME as a folder that you move by hand; the two user spaces never share a state in the app (ADR-093).
 
-This page is the developer/architecture reference — it explains *how* each surface works and
-*why* it was built that way. For the step-by-step "I am a scientist authoring my first
-data analysis recipe" guide, see the user guide chapter on data analysis recipe authoring.
+This page is the architecture reference: how the screen is built and why. For the step-by-step guide for a scientist, see the user guide chapter on recipe authoring. The design page is `.claude/design/spaces/BLUEPRINT.md`; the decision is ADR-109.
 
 ---
 
-## 1. The Four-Layer Feature Lock
+## 1. The rules that hold everywhere
 
-BLUEPRINT is locked into four composable layers (ADR-082 §1). Each layer has an owning ADR;
-the value of naming them together is that a new contributor can read one model end-to-end.
-
-| Layer | What it gives you | Owning ADR(s) |
-|---|---|---|
-| **L1 — Navigation** | TubeMap DAG (the primary surface) + Lineage Rail + 3-column contract viewer | ADR-039, ADR-040, ADR-074 |
-| **L2 — Forms** | Action/component picker + an 8-widget form renderer driven by `ui_schema` | ADR-075 |
-| **L3 — Data view** | Live Data Glimpse (recomputed on Apply) | ADR-082 |
-| **L4 — Helpers** | AI agent + YAML escape hatch + 20-step undo + node-level branching | ADR-075, ADR-076 |
-
-The capability set is gated by the `blueprint_enabled` app features flag. Two advanced helpers
-carry their own flags: the **editable** YAML escape hatch and any data analysis recipe-mutating action
-require `data_analysis_recipe_edit_enabled`; the AI agent requires `blueprint_agent_enabled`. Both child
-flags are *fatal-cascade* gated — if `blueprint_enabled` is false but a child flag is true, the
-app refuses to start rather than silently disabling the child (ADR-077). See the app features
-chapter for the full flag matrix.
-
----
-
-## 2. The Workspace Surfaces
-
-BLUEPRINT implements the "Flight Deck" layout (`rules_ui_dashboard.md §7`): a central vertical
-stack flanked by a navigation sidebar (left) and a logic sidebar (right).
-
-::: {.lightbox}
-![UI-BLUEPRINT: the screen, panel by panel, in plain language — redrawn 2026-11-08 to describe
-what a user actually sees, not the code or flag behind each panel (those are in the prose
-below). Source: `docs/UML/app.mdj`, package `BLUEPRINT` (ADR-096 — StarUML trial mode watermarks
-this image; a clean re-export follows once licensed,
-`.claude/design/uml_model_plan.md`).](../UML/diagrams/UI-BLUEPRINT_The_screen.png)
-:::
-
-- **TubeMap (L1):** the data analysis recipe rendered as a directed graph — data schemas feed joins, joins
-  feed plots. It is the primary navigation surface and is collapsible to reclaim vertical space.
-  Rendered from `BlueprintMapper (blueprint_mapper.py)` via `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)`.
-- **Central stack:** TubeMap on top, the live plot in the middle, the live Data Glimpse at the
-  bottom. The plot and glimpse recompute **on Apply** (not continuously — see §4).
-- **Right sidebar (L2/L4):** when you select a node in the TubeMap, the right sidebar shows that
-  node's logic stack and opens the form for the active step. The AI agent chat lives here too
-  when enabled.
-
----
-
-## 3. Authoring Workflow — Open to Save
-
-The end-to-end flow for editing an existing pipeline:
-
-1. **Open** a data analysis recipe (picker) or **create** a new one.
-2. The **TubeMap** renders the DAG.
-3. **Select a node** — the logic stack and its form open on the right.
-4. **Add or edit a step** via the 8-widget form.
-5. **Apply** — the schema propagates, the plot and glimpse recompute.
-6. **Save** to disk, or download the bundle.
-
-::: {.lightbox}
-![UC-BLUEPRINT: what a user can do, and under which flag — updated 2026-11-08 to add branching
-(ADR-082 §Q3), which the screen diagram above already showed but this one was missing. Source:
-`docs/UML/app.mdj`, package `BLUEPRINT` (ADR-096 — StarUML trial mode watermarks this image; a
-clean re-export follows once licensed).](../UML/diagrams/UC-BLUEPRINT_What_a_user_does.png)
-:::
-
-### Open or create
-
-- **Open existing:** pick a data analysis recipe from the Master data analysis recipe selector; the TubeMap renders the
-  full DAG. (Functionality #1, DONE.)
-- **Create new:** the "New data analysis recipe" button opens a modal (slug / name / description / author),
-  validates the slug is snake_case, and writes a minimal YAML stub
-  (`info:` / `data_schemas` / `joins` / `analysis_groups`) to
-  `testing/recipes/{slug}.yaml`, then selects it. (BP-NEW-1.)
-
-### Select a node and fill its form
-
-The form layer is driven entirely by `ui_schema` dicts embedded in each `@register_action`
-and `@register_plot_component` decorator. At startup, `server.py` injects those schemas into
-`schema_registry (schema_registry.py)`, which builds the picker catalog. There are **no
-hardcoded form layouts** — the form is generated from the schema (ADR-075 §1).
-
-The 8-widget vocabulary (ADR-075 §2):
-
-| Widget | Used for |
+| Rule | What it means |
 |---|---|
-| `column_selector` | Pick one or more columns from the upstream schema (`dtype_filter` narrows by type) |
-| `expression` | A Polars expression string (schema-aware code editor — used by `mutate.expression`) |
-| `enum` | A fixed option list (`preview: true` renders a visual sample, e.g. linetype) |
-| `dtype_picker` | A Polars dtype |
-| `number` | A numeric scalar |
-| `string` | Free text |
-| `color` | A colour aesthetic binding (map-to-column vs literal) |
-| `column_or_literal` | Map to a column OR set a literal value — the ggplot/plotnine distinction |
-| `list` | A list, typed as one line of YAML (`[a, b]`); saved as a list, not as text |
-| `mapping` | A mapping, typed as one line of YAML (`{old: new}`); saved as a mapping, not as text |
+| One judge | The recipe checker is the only judge of what a recipe may hold. The forms are generated from the recipe specification and the registries, so BLUEPRINT adds no rule of its own |
+| Information, never a block | A recipe with problems is shown with its problems and you can keep building. Only **Export for HOME** is refused, and only when HOME would refuse the recipe |
+| Nothing you wrote is erased | An import never writes the original file. Your work lives in BLUEPRINT's own sessions, never in HOME's recipe folder |
+| The recipe is text | Each change is one edit of the recipe files. It is re-read and compared with the expected recipe, and refused if it no longer reads. The comments of the files are kept. Undo and redo put back the texts before and after |
+| You decide | The Claude helper proposes, you apply or discard. The person who writes the recipe is responsible for it |
 
-The **Add node** picker is searchable by tags/label and filtered by `context` so it only offers
-actions valid at the selected insertion point. The `context` tag enforces DAG validity at
-authoring time:
+---
 
-| `context` | Valid position |
+## 2. The screen
+
+| Where | What |
 |---|---|
-| `t1` | Before any join (Tier 1 wrangling) |
-| `t2` | After a join, before a plot (Tier 2 wrangling) |
-| `assembly` | Join nodes connecting data sources |
-| `plot` | Leaf positions — viz_factory layers |
+| Top bar | Session, Undo, Redo, add a table, new recipe, import, sessions, export for HOME, export session, and the check line |
+| Left panel | The tree of the recipe parts, and HOME's Alerts panel for the problems of the check |
+| Centre, top | The lineage map, a foldable block. The same picture HOME draws for its lineage; a click selects the place in the map and the tree |
+| Centre, tabs | Table, Plot, Recipe text (editable only with `data_analysis_recipe_edit_enabled`), and Claude (with `blueprint_agent_enabled`) |
+| Right panel | The form of the chosen part: its steps and the fields of a step |
 
-**Add == Edit** (ADR-082 §5): adding a node creates a stub with empty params and immediately
-opens it in the same rich form you use to edit an existing node. There is no separate
-primitive add-UI.
+**Tiers.** BLUEPRINT may write a plot's own tier 3 steps (data steps for that plot only). Steps that several plots need belong in tier 1 or tier 2. HOME's audit steps are HOME's and are not written here.
 
-### Apply, then save
-
-**Apply is the commit point inside a session.** Editing a node marks it pending; pressing
-Apply propagates the schema through the DAG and recomputes the live plot and Data Glimpse.
-This "on-Apply, not live" model (ADR-082 Q1) mirrors HOME's T3 Apply gate so the two
-workspaces share one mental model.
-
-Apply does **not** touch disk. Two separate actions persist:
-
-- **Save** (`btn_save_internal`) writes the currently-loaded component file in its native shape:
-  a plot entry serialises to its own keys (`mapping:`, `layers:` and the others; there is no `spec:` key); step nodes route back to their source
-  tier file (`tier1` / `tier2`, each a mapping with `steps`). Save requires the component to have been loaded **from a file** —
-  inline components must be edited via the YAML escape hatch (BP-PLOT-COMMIT-1).
-- **Download** (`btn_download_data_analysis_recipe`) emits the full multi-file data analysis recipe as a zip bundle —
-  the master plus its mirrored `basename/` fragment tree.
-
-::: {.callout-important}
-### BLUEPRINT never writes Tier 3
-BLUEPRINT authors `input_fields`, `tier1`, `tier2`, `joins`,
-`analysis_groups`, and plot entries (there is no `output_fields` / `final_contract` any more:
-the published columns are the last step of a join's `tier1`). It **never** writes T3
-audit nodes (filters, exclusions, column drops, aesthetic overrides) — those are authored
-exclusively in HOME by the analyst (ADR-082 §4). An earlier bug dumped the logic stack into
-`wrangling.tier3` and wiped tier1/tier2; it was fixed in BP-PLOT-COMMIT-1. This boundary is a
-hard invariant — surfacing T3 in BLUEPRINT would require a superseding ADR.
-:::
+**Branching.** A branch is made at the end of a tier: a new join, a new plot, or a copy of a plot.
 
 ---
 
-## 4. Lineage Bifurcation (Branching) — the part people get wrong
+## 3. How it is built
 
-Branching is the most misunderstood BLUEPRINT feature, so it gets the most detail.
+The screen draws and routes clicks only. The work is done by parts that have no Shiny in them, so they can be tested headless and reused.
 
-### What a branch *is*
-
-A "branch" in the data analysis recipe sense is a **lineage bifurcation at a chosen node** (ADR-082 Q3,
-LOCKED). You pick a node; everything **upstream of it stays shared**, and a new **divergent
-downstream** is created. This is the *Bifurcation Point Rule* from `rules_data_engine.md` made
-interactive.
-
-| Stage | What happens |
+| Part | Role |
 |---|---|
-| Raw source + `input_fields` | **Shared** by every branch |
-| Tier 1 anchor | Materialised **once** (`sink_parquet`) |
-| `Summary` (original downstream) | Reads the anchor via `scan_parquet` — no recompute |
-| `Summary_quality` (new divergent downstream) | Also reads the anchor via `scan_parquet` — no recompute |
+| `ScreenModel (screen_model.py)` | One open draft: the tree, the steps, the forms, and the edit list with undo and redo |
+| `DraftSession (draft_session.py)` | The draft on disk: the files, the journal of the changes, the session export and import |
+| `CheckService (check_service.py)` | The check after each change and "What HOME would say", which is HOME's own gate run on the draft |
+| `PreviewService (preview_service.py)` | The table and the plot of a half-built recipe, made by the build code that HOME also uses (`app/shared/`), in a folder of BLUEPRINT's own; a failing step is named in plain words |
+| `ExportService (export_service.py)` | Export for HOME: only when HOME would open the recipe |
+| `MapPanel (map_panel.py)` | The map block; it uses the lineage layout of `libs/utils` and the browser script `lineage_view.js` shared with HOME |
+| `HelperPanel (helper_tab.py)` | The Claude tab |
+| `new_recipe_flow.py`, `scaffold.py` | A new recipe from data files: the choice of the id and the joins, and the first draft |
 
-The canonical example is the `Summary` / `Summary_quality` pattern: both share the same
-`source` and `input_fields`, then diverge in their tiers. Physically,
-the branch is a new `!include` fragment wired into the master data analysis recipe — the same
-fragment-per-component structure the data analysis recipe already uses.
-
-The runtime payoff: the shared upstream Tier 1 anchor is materialised **once** via
-`sink_parquet`; both branches read it via `scan_parquet`. **No recompute** for the shared
-trunk — only the divergent tail re-runs.
-
-### When to branch a `data_schema` — and when not to
-
-This is the guidance surfaced directly in the Branch panel for `data_schema` nodes
-(BP-BRANCH-UX-1):
-
-::: {.callout-tip}
-### Branch a data schema only for genuinely different processing paths
-Branch a `data_schema` only when you need two **distinct processing units** from the same raw
-data — different QC thresholds, different reference databases, splitting by instrument type —
-cases where the two halves diverge *from the raw input* and follow entirely different paths.
-
-For analytical variations — different plots, different aggregations or filters of the *same*
-processed data — **branch at the assembly (join) or plot level instead**. Those branches share
-the materialised Tier 1 anchor at runtime with zero recompute, whereas each `data_schema`
-branch triggers a full independent assembly.
-:::
-
-The rule of thumb: **branch as late as possible.** The later the bifurcation point, the more of
-the trunk is shared and the cheaper the branch.
-
-### Why the divergent fragment seeds *empty*
-
-When you branch a `data_schema` or a `join`, the new fragment is created **empty**, not
-prefilled from the original:
-
-| Branch role | Shared (by reference / inline copy) | Divergent (new, empty) |
-|---|---|---|
-| `data_schema` | `source`, `null_values`, `strip` (copied inline), `input_fields` (`!include` reused) | a new tier 1 file (`steps: []`) |
-| `join` (assembly) | `ingredients` (copied inline) | a new tier 1 file (`steps: []`) |
-| `plot` (leaf) | `target_dataset` (carried inside the copied entry) | a **copy** of the original entry in its own file, with the branch name as `ui_label` (see below) |
-
-The empty seed is deliberate and matches the Tier-1-shared / Tier-2-diverges mental model: the
-shared trunk is what you keep; the divergent tail is what you are about to author differently.
-A prefilled copy would imply "tweak from here," which is the wrong frame — if you wanted a tweak
-you would edit the original, not branch it. The canonical `Summary_quality` fragment is itself
-an empty tier 1, so the seed matches the established pattern.
-
-**Plots are the exception.** A plot is a leaf — the whole entry *is* the branch unit, and an
-empty plot cannot render. So a plot branch seeds a **copy** of the original entry under the new
-ID. (See `generate_branch_plan` in `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)`.)
-
-### Why text-level insertion (not a YAML round-trip)
-
-`generate_branch_plan` reads the master with a **non-resolving loader** so every existing
-`!include` survives as a string, then inserts the new master block by **text-level insertion**.
-This is the crucial safety property: a normal `yaml.load` → mutate → `yaml.dump` round-trip
-would *expand* every `!include` into its resolved content and lose the modular fragment
-structure on write. Text insertion leaves all existing `!include` directives untouched and adds
-only the new branch block.
-
-The write path (`_write_branch_plan` in `blueprint_handlers.py`) is defensive:
-
-1. It **refuses to clobber** any existing fragment file — if a fragment with the branch's path
-   already exists, it aborts and asks for a different ID.
-2. It **validates** that the new master text parses (with `!include` tolerated) *before*
-   touching the master on disk.
-3. It **rolls back** any fragment files it created if the master write then fails.
-
-So a failed branch never leaves the data analysis recipe half-written.
-
-> **Not branching:** duplicating an *entire* data analysis recipe is a separate, rare path — used only when
-> adding genuinely new data, where you usually start from a boilerplate template instead. That is
-> tracked separately (BP-DUPLICATE-1, deferred) and is not what the Branch panel does.
+BLUEPRINT imports the libraries and `app/shared/` only, never HOME's modules. A test checks it (`app/tests/test_import_boundary.py`).
 
 ---
 
-## 5. The Plot Authoring Model (canonical grammar-of-graphics)
+## 4. The Claude helper
 
-Plots in BLUEPRINT follow one canonical model (ADR-083): a `mapping:` block (the plotnine
-`aes()`) plus an ordered `layers:` list where `layers[0]` is the primary geom, plus plot-level
-scalars (`theme`, `facet_by`, `palette`, `target_dataset`), `labels`, `guides`, and a `_meta`
-passthrough for gallery taxonomy / author notes.
-
-```yaml
-{{< include ../../testing/recipes/1_test_data_ST22_dummy/plots/multi_resistance_by_country.yaml >}}
-```
-
-### Why `factory_id` was removed cleanly
-
-Older specs hid the primary geom behind a `factory_id:` shorthand (e.g. `factory_id: bar_logic`)
-and put aesthetics as flat top-level keys (`x:`, `fill:`). That mixed abstraction levels: the
-geom and the mapping were *not* layers, which made incremental layer authoring and lossless
-load/save impossible — exactly the ambiguity that breeds bugs.
-
-ADR-083 removed `factory_id` and flat aesthetics rather than keeping them as a second accepted
-format. One format, one code path. The decision rests on a single seam:
-`normalise_plot_spec(raw)` and its inverse `serialise_plot_spec(canonical)` in
-`PlotConfigResolver (plot_config_resolver.py)`. The renderer and BLUEPRINT both use this seam,
-so they cannot drift — BLUEPRINT serialises the very model the renderer normalises to. The
-"pick a chart type" UX survives only as a BLUEPRINT authoring **template** that seeds a geom
-layer, never as a stored key.
-
-Encountering a removed key is now a **loud, actionable failure**, not silent sugar:
-`normalise_plot_spec` raises `VisualizationError` that says what to write instead: an
-explicit `geom_*` layer in `layers:` and the aesthetics under `mapping:`, by hand (no script converts it).
-
-::: {.callout-note}
-### The render cascade
-At render time, plot configuration resolves through a five-tier priority cascade
-(`plot_config_cascade.md`): L1 built-ins < L2 data analysis recipe `plot_defaults` < L3 optimisation < L4
-the plot spec (BLUEPRINT's output) < L5 HOME's seed pin of a plot (the Reshuffle; colours and themes are only the recipe's). BLUEPRINT
-owns L4; HOME owns L5. Both work because they meet at the same canonical model.
-:::
+The helper is a specialised recipe agent with short instructions: a fixed part and the detail of the place being edited. It runs through the Claude command line (with the settings of your own Claude Code left out) or through the API, as your deployment allows. It reads the whole recipe text. Rows of your data are sent only after the app asks, each time. It changes only the recipe you are working on. When the deployment cannot offer it, the Claude tab says why.
 
 ---
 
-## 6. The Joint Designer
+## 5. Flags
 
-Authoring a join is not a generic action form — joins get a **dedicated Joint Designer pane**
-(ADR-082 Q5, BP-JOINT-1). It shows the left and right ingredient schemas side-by-side, with a
-**live key-match preview** computed against real data.
-
-The pure logic lives in `JoinDesigner (join_designer.py)` (no Shiny, no polars — the handler
-materialises each ingredient via the orchestrator and passes plain Python rows in):
-
-- **`check_join_keys`** gives the same verdict as the build (the check of `DataAssembler (data_assembler.py)`):
-  keys keep the types the tables declare, nothing is cast. It refuses unequal key lists, a missing key
-  column and keys of different types, and returns the problem and the fix in plain words.
-- **`compute_key_match`** runs only when the verdict is ok. It computes real key-overlap statistics (matched /
-  left-only / right-only counts, match rate, and a sample of unmatched keys) on the keys as they are.
-  A type difference is therefore a refusal, never an advisory: the fix is to declare the same type in
-  `input_fields` of both tables.
-- **`build_join_step`** emits a canonical `join` step. Symmetric keys (left == right)
-  emit `on`; differing keys emit `left_on` / `right_on`. A single key emits a scalar; composite
-  keys emit a list. Join strategies offered: `inner`, `left`, `outer`, `semi`, `anti`, `cross`.
-
-Applying a join is audit-gated on a justification comment, like every other node.
-
-::: {.callout-warning}
-### The YAML boolean trap
-The symmetric join key is the string `"on"`, which is a YAML reserved word — unquoted `on:`
-reloads as the boolean `True`. The save path must quote it (`'on':`). `parse_join_step` defends
-against the trap by looking up both `"on"` and `True`, and `DataAssembler` has a matching
-fallback (`rules_data_analysis_recipe_structure.md §7`). Always quote `on` in hand-authored data analysis recipes.
-:::
-
----
-
-## 7. The AI Agent (MVP-1 — advise-only)
-
-The BLUEPRINT right sidebar can host a conversational AI helper to lower the expertise floor for
-first-time data analysis recipe authors (ADR-076). It is gated by `blueprint_agent_enabled` and currently
-enabled for the `developer` and `qa` app features files only — a deliberate first rollout before exposing
-it to scientist app features files.
-
-::: {.callout-important}
-### MVP-1 is read-only and advises only
-The shipped MVP-1 (`adr076_mvp.md`) is a **single read-only conversational loop**. It does
-**not** modify the data analysis recipe. The `propose_data_analysis_recipe_diff` tool, the diff preview, and the
-Apply/Reject gate described in the full ADR-076 are **deferred to MVP-2**. The agent's role today
-is to interview, inspect, and advise — never to edit. On an ill-advised choice it opens a
-Socratic discussion ("is there a better solution? why do you want this?") rather than refusing
-(ADR-082 §2a).
-:::
-
-What MVP-1 actually ships:
-
-- **Adapters:** an `AgentAdapter` protocol with `ClaudeCliAdapter` (calls the local `claude`
-  CLI as a subprocess in an isolated working directory) and a `DisabledAdapter` fallback. If the
-  CLI is missing or logged out, the bootloader falls back to `DisabledAdapter` and the panel
-  shows an "agent unavailable" banner — startup is never blocked by agent misconfiguration. The
-  `claude_api` and `local` backends are designed but deferred.
-- **Three read-only tools** (`agent_tools.py`): `get_available_actions`,
-  `get_available_components`, `get_field_contract`. Each wraps an existing registry or
-  `DataAnalysisRecipeNavigator` call and returns `{"status": "ok"/"error", ...}` — they never raise.
-- **Tool-call protocol** (`agent_tool_parser.py`): the agent emits structured calls inside HTML
-  comment markers (`<!-- AGENT_TOOL_CALL -->` … `<!-- /AGENT_TOOL_CALL -->`); the parser extracts
-  and validates them. The handler runs a bounded tool-call loop (**max 3 rounds**) per turn to
-  prevent runaway.
-- **System prompt:** `config/ui/agents/recipe_agent.md` (the curated rules: what to return, good
-  practice, data science and statistics), resolved via `bootloader.get_agent_config()` (no hardcoded
-  path). The structure of the recipe and the index of the actions and plot components are generated
-  from the specification and the registries into `config/ui/agents/recipe_agent.generated.md` by
-  `assets/scripts/build_recipe_agent_instructions.py` and checked by a test (BP-S16a).
-- **Chat UI:** conversation log, submit input, cold-start greeting, adapter-status banner, and a
-  single-flight gate (one in-flight turn at a time). No decision accordion, no diff preview, no
-  data-visibility toggle in MVP-1.
-
----
-
-## 8. Other Authoring Surfaces
-
-| Surface | What it does | Task |
-|---|---|---|
-| **Groups & Plots inventory** | Sidebar list with create / delete / assign for `analysis_groups` and their plots. CRUD lives in `GroupPlotManager (group_plot_manager.py)`, decoupled from the sidebar so a future TubeMap context menu is purely additive. | BP-GROUPS-1 |
-| **Data analysis recipe Info** | Form for the data analysis recipe `info:` block (description / author / version / tags) — read-only for non-developer app features files, editable when `data_analysis_recipe_edit_enabled`. Writes back preserving `!include` directives. | BP-META-1 |
-| **Validate** | Two checks merged into one PASS/FAIL badge with per-check rows (issue #53, D-1222): (1) `validate_data_analysis_recipe()`, the shared gate (`app/shared/gate.py`): the recipe check (unknown keys, action and component names, join keys, the removed `factory_id`) and then the real engine load, the same verdict as HOME's gate; (2) `validate_data_analysis_recipe_data` — data vs. declared contract. Advices are listed and never change PASS or FAIL. | BP-VALIDATE-1 |
-| **Intent comments** | Every node / step / group / plot carries a free-text `comment:` field with a hover tooltip nudging "write your intent — *why*, not what." Stored as a data key, preserved through the form round-trip. | BP-COMMENTS-1 |
-| **YAML escape hatch** | Raw YAML view of the loaded fragment. Read-only for any `blueprint_enabled` app features; editable only when `data_analysis_recipe_edit_enabled`. | BP-ESCAPE-1 |
-| **Undo** | 20-step session undo deque for the DAG/logic-stack state. Session-only. | BP-UNDO-1 |
-| **Help** | Resolves an action's documentation from the installed library at runtime via Python `__doc__` (air-gap safe, always matches the installed version). | BP-HELP-1 |
-| **Draft autosave** | Persists the in-progress data analysis recipe draft + undo history to disk and restores it on reload/crash, modelled on HOME's ghost-save. SHA256-guarded — a draft is discarded if the data analysis recipe changed underneath it. Gated on `automation.ghost_save.enabled`. | BP-AUTOSAVE-1 |
-
-
-### Which ids become file names, and which do not
-
-A table, join, plot or recipe id names files and folders, so it may hold only Latin letters (with accents, such as the Nordic ones), digits, `_` and `-`; a plot id also starts with a letter and has small letters only (a hyphen is allowed, a space is not). The recipe check refuses anything else (N01, P03), and BLUEPRINT's forms refuse it with the same words. A **group id is the exception**: it is free text as you write it (`Quality Control`, `Cat 🐱`, any language), because the app writes no file with the group id; only a character that no file name can hold (`/ \ : * ? " < > |` and control characters), a space or dot at the end, a name Windows reserves and a very long name are refused. Two group ids that differ only by capitals or by the Unicode form of a letter are one id and are refused (N02). Every `ui_label` (the name shown for a recipe, group, plot or table) is free text.
-
----
-
-## 9. Where the Code Lives
-
-| Concern | Module |
+| Flag | Effect |
 |---|---|
-| Pure data analysis recipe introspection (sibling map, schema registry, lineage, **branch plan**) | `DataAnalysisRecipeNavigator (data_analysis_recipe_navigator.py)` in `libs/blueprint_arch/` |
-| TubeMap DAG generation | `BlueprintMapper (blueprint_mapper.py)` |
-| Form catalog from `ui_schema` | `schema_registry.py` |
-| Join key-match logic + canonical step (de)serialisation | `JoinDesigner (join_designer.py)` |
-| Group/plot CRUD | `GroupPlotManager (group_plot_manager.py)` |
-| Plot model seam (`normalise_plot_spec` / `serialise_plot_spec`) | `PlotConfigResolver (plot_config_resolver.py)` in `libs/viz_factory/` |
-| Agent adapter / tools / parser | `agent_adapter.py`, `agent_tools.py`, `agent_tool_parser.py` |
-| All Shiny wiring (forms, TubeMap events, branch write, save/download, agent chat) | `app/handlers/blueprint_handlers.py` |
+| `blueprint_enabled` | The BLUEPRINT user space and everything in it exist, or none of it does |
+| `data_analysis_recipe_edit_enabled` | The Recipe text tab can be edited (needs `blueprint_enabled`) |
+| `blueprint_agent_enabled` | The Claude tab (needs `blueprint_enabled`) |
 
-The split is the Two-Category Law (ADR-045): everything in `libs/blueprint_arch/` is pure and
-headless-safe (zero Shiny imports), so it is importable from tests, CLI tools, and the agent
-without side-effects. Only `blueprint_handlers.py` carries the Shiny reactive wiring.
+The known limits of the screen are listed in `.claude/design/current_limits.md`, section "BLUEPRINT".

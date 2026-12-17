@@ -660,21 +660,20 @@ What these tests do not catch: a key copied by the person into a recipe comment 
 | [Import recipe] [New recipe] [Sessions] [Export for HOME] [Export session]                       |
 +----------------------+-------------------------------------------------+-------------------------+
 | < LEFT (foldable)    |  CENTRE                                         | RIGHT (foldable) >      |
-| v Map of the data    |  [Table] [Plot] [Recipe text] [Problems]        | Tier 1 of table Summary |
-|   o Summary -- o j1  |  Table Summary, after step 2 of 3 (tier 1)      | file: wrangling/Sum...  |
-|   o Quality --/  \   |  412 rows -> 380 rows at step 2                 | Built from here:        |
-|               o plot |  +------------------------------------------+   |  1 table, 2 plots       |
-| v Recipe parts       |  | sample_id | score | ...                  |   | Steps:                  |
-|   Info card          |  +------------------------------------------+   |  1 polars_with_columns  |
-|   Tables             |  Step 3 stopped: the column 'scor' does not     |  2 modif_filter         |
-|    Summary           |  exist. Did you mean 'score'?                   |  3 modif_filter  (!)    |
-|     Fields           |                                                 | [+ Add a step here]     |
-|     Tier 1  (!)      |                                                 | --- form of step 3 ---  |
-|     Tier 2 (empty)   | ---------------- Claude (foldable) ------------ | Column [scor     v]     |
-|   Joins              | You: add a filter keeping score >= 90           | Operator [ge v]         |
-|   Groups and plots   | Claude proposes 1 change (diff). After: 1 error | Missing values [keep v] |
-|   Plot defaults      | [Apply] [Discard]   Sent: recipe text, 2        | Comment [            ]  |
-|                      | problems, column names. No data rows. [Show]    |                         |
+| Recipe parts (tree)  |  v Map of the data (foldable block)             | Tier 1 of table Summary |
+|   Info card          |    o Summary -- o j1                            | file: wrangling/Sum...  |
+|   Tables             |    o Quality --/  \                             | Built from here:        |
+|    Summary           |                    o plot                       |  1 table, 2 plots       |
+|     Fields           |    [action bar of the chosen node]              | Steps:                  |
+|     Tier 1  (!)      |  [Table] [Plot] [Recipe text] [Claude]          |  1 polars_with_columns  |
+|     Tier 2 (empty)   |  Table Summary, after step 2 of 3 (tier 1)      |  2 modif_filter         |
+|   Joins              |  412 rows -> 380 rows at step 2                 |  3 modif_filter  (!)    |
+|   Groups and plots   |  +------------------------------------------+   | [+ Add a step here]     |
+|   Plot defaults      |  | sample_id | score | ...                  |   | --- form of step 3 ---  |
+|                      |  +------------------------------------------+   | Column [scor     v]     |
+| Alerts (HOME's own   |  Step 3 stopped: the column 'scor' does not     | Operator [ge v]         |
+| panel; the problems  |  exist. Did you mean 'score'?                   | Missing values [keep v] |
+| of BLUEPRINT too)    |                                                 | Comment [            ]  |
 +----------------------+-------------------------------------------------+-------------------------+
 ```
 
@@ -722,6 +721,8 @@ Tests: for every action and component the help resolves (no "No description prov
 ## 9. Retiring the old code
 
 DECIDED: BLUEPRINT is rebuilt as a whole (D-0885), its navigator rebuilt on the recipe graph with no shim (D-0031); a removal leaves a tombstone (rules_legacy_management, agent principle 4).
+
+**DONE at BP-S21 (merged 2026-12-17, commit 74d4059c; ADR-109):** every file of the table below is removed except `new_recipe.py` (still in `libs/blueprint_arch`, to be checked in BLUEPRINT-AFTER-S21); HOME no longer mounts `WrangleStudio`; the `context` field is out of the action entries. The names of the retired modules stay in this page, the ADR log and `.claude/outdated/` only; the table is their tombstone. **Tombstone expires:** 2026-12-24 (D-1038: delete this paragraph and the column of line counts then).
 
 | Goes | Lines (wc) | Condition before removal (HOME first, F5) |
 |---|---|---|
@@ -946,7 +947,7 @@ GALLERY has no handoff (ADR-093: a user copies YAML by hand). BLUEPRINT's Galler
 | 9 | The start test over every shipped deployment | BP-S12C-DEPLOY-TEST (`tasks.md:77`) | open |
 | 10 | `DataOrchestrator(example_base=...)` is only the base of a pipeline's data file after D-1225; rename it | BP-S15a-RENAME-EXAMPLE-BASE (`tasks.md:84`) | open |
 | 11 | A test for the tier-3 path when `still_valid` is None | TIER3-STILL-VALID-TEST (`tasks.md:73`) | open |
-| 12 | The shared lineage script has no decided location | LINEAGE-JS-LOCATION (`tasks.md:97`), decide at S19 | open |
+| 12 | The shared lineage script's location: decided, `app/src/www/` (D-1396); it is at `app/src/www/shared/` until BP-ALERTS-ONLY moves it | LINEAGE-JS-LOCATION, BP-ALERTS-ONLY | decided, being built |
 | 13 | Does the helper keep a memory of the conversation for one recipe session? A study, NOT decided (raised by Eve with question 148) | BP-AGENT-SESSION-MEMORY-STUDY (`tasks.md:91`) | study |
 | 14 | The configuration review: which sets carry BLUEPRINT, its edit flag and its helper flag; the release set has all four off | CONFIG-REVIEW-1 (`tasks.md:297, 939`), D-0303, D-1288 | waiting |
 | 15 | Three recipe ideas of a parked-wishes line | `tasks.md:79` (NOT DECIDED, no build path) | parked |
@@ -1010,26 +1011,26 @@ Where the nearest points stand (each is a design choice inside decisions of Eve,
 
 ## 18. Built differs
 
-Read on `dev` 2026-12-12 (worktree of `task/consol-blueprint`).
+Read on `dev` 2026-12-12; rows 1 to 5, 8, 9, 11 and 16 brought up to date on 2026-12-17 (after BP-S21, task BP-D2, ADR-109); the other rows are as of 2026-12-12 and are checked again when their task is done.
 
 | # | Where | Decided or documented | Built |
 |---|---|---|---|
-| 1 | The screen | one screen in `app/blueprint` (section 8.1) | the old screen stands: `app/modules/wrangle_studio.py` (2337 lines), `app/handlers/blueprint_handlers.py` (2892 lines); `app/blueprint/` holds only `check_service.py`, `draft_reader.py`, `problem_form.py` (no preview service, handlers or screen) |
-| 2 | HOME mounts the old studio | S21 removes them | `app/handlers/home_theater.py:1530` (`wrangle_studio.render_ui()`) and `:2901` (`build_sidebar_ui()`); `app/handlers/audit_stack.py:6, 170, 262` (`wrangle_studio.logic_stack.get()`); `app/src/server.py:28, 39-40, 125, 200, 294` |
-| 3 | The `context` field | removed for actions (D-1140 ii), at S21 | still in the registry entries: `libs/transformer/src/transformer/actions/modified.py:32`, `composite.py:34`; `libs/viz_factory/src/viz_factory/facets/core.py:58, 81, 126`; `actions_at` is built (`libs/utils/src/utils/recipe_check.py:151`) |
-| 4 | Old library code | retired at S21 | `libs/blueprint_arch/src/blueprint_arch/`: `agent_adapter.py`, `agent_context.py`, `agent_tool_parser.py`, `agent_tools.py`, `blueprint_mapper.py`, `data_analysis_recipe_navigator.py` (767 lines), `group_plot_manager.py`, `join_designer.py`, `new_recipe.py`, `schema_registry.py`, `widget_text.py`; `app/modules/blueprint_plot_view.py`, `blueprint_tier_refusal.py`, `plot_defaults_form.py` |
-| 5 | The import boundary | an empty allow-list at S21 | `app/tests/test_import_boundary.py` lists `server.py` to `wrangle_studio`, `server.py` to `blueprint_arch.schema_registry`, `server.py` to `blueprint_handlers` and `bootloader.py` to `blueprint_arch.agent_adapter`; the old BLUEPRINT files are excluded by name |
-| 6 | The new helper | the adapters (CLI with `--setting-sources ""`, API) and the panel (S16, S20) | `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py` (instructions and the edit form) and `config/ui/agents/recipe_agent.md`, `recipe_agent.generated.md` are built; `keyring` and `anthropic` are in the app `pyproject.toml` and `uv.lock` only (D-1152; S16b); the old adapter passes `--system` (`agent_adapter.py:277`) |
+| 1 | The screen | one screen in `app/blueprint` (section 8.1) | CLOSED at BP-S21 (merged 2026-12-17): the screen is `app/blueprint/screen.py` with `screen_model.py`, `map_panel.py`, `helper_tab.py`, `check_service.py`, `preview_service.py`, `export_service.py`, `new_recipe_flow.py`, `scaffold.py`; the old screen is removed. The Problems tab is removed and Alerts is the one problem list (D-1394, D-1395; built, BP-ALERTS-ONLY) |
+| 2 | HOME mounts the old studio | S21 removes them | CLOSED at BP-S21: HOME no longer mounts the old screen; `app/tests/test_import_boundary.py` (rule 5) finds no name of it in HOME's tree |
+| 3 | The `context` field | removed for actions (D-1140 ii), at S21 | CLOSED for the action entries (commit cc713209, merged with BP-S21); the plot component entries still carry it (`libs/viz_factory/src/viz_factory/facets/core.py:58, 81, 126`): D-1140 (ii) names actions only, so this is not a defect of the closed point; whether components lose it too is not decided |
+| 4 | Old library code | retired at S21 | CLOSED at BP-S21 except `libs/blueprint_arch/src/blueprint_arch/new_recipe.py`, which is still there (section 9); `blueprint_arch` holds `draft_session.py`, `recipe_agent.py`, `new_recipe.py`. The READMEs of `libs/transformer` and `libs/viz_factory` still show the import of the retired registry (task BLUEPRINT-AFTER-S21) |
+| 5 | The import boundary | an empty allow-list at S21 | CLOSED at BP-S21: the old names are refused by a grep test of HOME's tree (rule 5); the allow-list no longer names the old screen |
+| 6 | The new helper | the adapters (CLI with `--setting-sources ""`, API) and the panel (S16, S20) | `libs/blueprint_arch/src/blueprint_arch/recipe_agent.py` (instructions and the edit form) and `config/ui/agents/recipe_agent.md`, `recipe_agent.generated.md` are built; `keyring` and `anthropic` are in the app `pyproject.toml` and `uv.lock` only (D-1152; S16b); the old adapter is retired (BP-S21); the adapters are `app/blueprint/helper_adapters.py` and the panel `app/blueprint/helper_tab.py` |
 | 7 | Field suggestions | no role from a name (D-1181), the type rule of D-1188 | built (BP-S12d): `libs/utils/src/utils/field_suggest.py` reads every row as text and marks no id by name; `app/blueprint/scaffold.py` is the scaffold (section 14.2, Built state); the old TEST_LAB scaffold keeps its own name guess (`bootstrapper.py:22`) until TL10 |
-| 8 | The export | S15 | built as a headless service, `app/blueprint/export_service.py` (6.2, Built state); no screen yet (S18); the session export is in `libs/blueprint_arch/src/blueprint_arch/draft_session.py` (BP-S12) |
-| 9 | The preview | S13 | built as a headless service on branch `task/bp-s13`, awaiting review: `app/blueprint/preview_service.py` (section 4, Built state); no screen yet (S18) |
+| 8 | The export | S15 | CLOSED: `app/blueprint/export_service.py` is built and the screen calls it (BP-S18); the session export is in `libs/blueprint_arch/src/blueprint_arch/draft_session.py` (BP-S12) |
+| 9 | The preview | S13 | CLOSED: `app/blueprint/preview_service.py` is built and merged; the screen shows the table and the plot (BP-S18) |
 | 10 | The release | a first BLUEPRINT in the app (D-1166) | `release/app_features_release.yaml:10` has `blueprint_enabled: false` and the agent flag false (`:12`); `release/profile.toml` excludes the sidebars; the demo deployment locks it off (D-0884) |
-| 11 | The records | the page is the design; the rules and the user book follow it (D-1260) | `.claude/rules/rules_ui_dashboard.md` section 7, `app_features_scoping_guide.md` sections 2 to 4 (old 11d) and `rules_app_structure.md` still describe the old screen and the 20-step undo of the old code; `docs/workflows/blueprint_architect.qmd` and `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd` describe the old screen; ADR-039, ADR-040, ADR-075, ADR-076 section 3 and ADR-082 are not marked as replaced (task BP-D2) |
+| 11 | The records | the page is the design; the rules and the user book follow it (D-1260) | BP-D2 (2026-12-17) did: ADR-109 with the marks on ADR-039, 040, 075, 076 (section 3) and 082; the UML (`docs/UML/app.mdj`); this page; `current_limits.md`; `docs/workflows/blueprint_architect.qmd`, `docs/user_guide/blueprint_data_analysis_recipe_authoring.qmd` and the pages named in `tasks.md`. STILL OLD: `.claude/rules/rules_ui_dashboard.md` section 7, `.claude/rules/rules_app_structure.md` (directory map and ownership matrix), `.claude/design/app_features_scoping_guide.md` and `CLAUDE.md` name the retired modules and the old sidebar panels; ADR-074 is an open question for Eve (item 243) |
 | 12 | Flags | the helper only where the deployment allows | `config/app_features/developer.yaml:14` and `qa.yaml:28` have `blueprint_agent_enabled: true`; the `blueprint_agent:` block is at `developer.yaml:50` and `qa.yaml:60`; `instructions_file` at `:56` and `:66` can point away from the curated file (BP-INSTRUCTIONS-FILE-KEY) |
 | 13 | Code pointers | `@deps` and docstrings of the new code name this study | 24 files under `libs/`, `app/` and `assets/scripts/` (for example `libs/utils/src/utils/recipe_edit.py`, `libs/blueprint_arch/src/blueprint_arch/draft_session.py`, `app/blueprint/check_service.py`, `assets/scripts/build_recipe_agent_instructions.py`) and 4 tests name `studies/blueprint_2026-12/round2/design.md` sections; they follow this page when the study is deleted (D-1255) |
 | 14 | The old page's header | 18 functions | the table of 15 rows in the old text; replaced by this page |
 | 15 | The developer journey | stage 3 builds in BLUEPRINT; the scaffold is BLUEPRINT's (D-1163); BLUEPRINT's recipe reaches HOME only by the user's hand (D-0847, D-1144) | `.claude/design/developer_workflow.md:89` still says `final_contract` is the developer's job in BLUEPRINT (removed, D-0034); `:180` says the TEST_LAB scaffold ZIP is opened in BLUEPRINT; `:181` says HOME's selector picks up a recipe saved to disk (BLUEPRINT's folder is never HOME's) |
-| 16 | The UML | the use case and the screen of BLUEPRINT follow this page | `docs/UML/app.mdj` carries UC-BLUEPRINT and UI-BLUEPRINT of 2026-11-08 (`uml_model_plan.md:78-79`), drawn for the old screen (task BP-D2) |
+| 16 | The UML | the use case and the screen of BLUEPRINT follow this page | CLOSED 2026-12-17 (BP-D2): UC-BLUEPRINT, UI-BLUEPRINT and C4-COMP-BLUEPRINT are redrawn for the new screen (map block in the centre, Alerts on the left, no Problems tab); COM-REACTIVE-BLUEPRINT is deleted with the old handlers; `lineage_view.js` is tagged `app/src/www/lineage_view.js` (D-1396, built); `audit_uml_model.py` passes |
 
 ## 19. Proposed ledger marks (not made here)
 

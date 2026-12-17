@@ -13,7 +13,7 @@ Polars promises no row order unless it is asked for. The actions that can reorde
 This layer allows: 
     - **Staged Pipeline Architecture (ADR-013):** Data analysis recipes are structured in distinct parts: `input_fields` -> tier 1, tier 2 (`tier1:` and `tier2:`, each with its `steps`); the published columns of a join are its last tier-1 step.
     - **Identity Transformation (ADR-014):** Supports datasets requiring no cleaning (`tier1: []`).
-    - **Wide-to-Long Guard (Phase 12-B):** Automated defensive check in the `WrangleStudio` collection logic. If a transformation results in an empty dataset, the system triggers a "Null State" UI notification instead of a silent failure.
+    - **Wide-to-Long Guard (Phase 12-B):** Automated defensive check in the collection logic of the old BLUEPRINT screen (retired at BP-S21). If a transformation results in an empty dataset, the system triggers a "Null State" UI notification instead of a silent failure.
 
 ### The 5-Phase Data Pipeline: The "Prepped Chef" Analogy
 To ensure performance on large datasets, SPARMVET_VIZ uses a tiered transformation strategy. Think of it like a professional kitchen:

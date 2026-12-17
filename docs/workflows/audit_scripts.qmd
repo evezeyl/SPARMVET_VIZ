@@ -65,7 +65,7 @@ Detects peer-to-peer imports between domain libraries in `libs/` using Python AS
 - New violations (blockers): 1
 - Known tech-debt violations: 5
 
-### libs/blueprint_arch/src/blueprint_arch/schema_registry.py:40
+### libs/blueprint_arch/src/blueprint_arch/<module>.py:40 (an example from 2026-05)
 - **From:** `blueprint_arch`
 - **Imports:** `transformer` via `transformer.actions.base`
 - **Fix:** Remove or reroute this import...

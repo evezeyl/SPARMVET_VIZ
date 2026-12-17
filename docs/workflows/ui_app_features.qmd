@@ -181,8 +181,8 @@ blueprint_enabled: true/false   ← the one gate for the Blueprint Architect: it
   ├─ data_analysis_recipe_edit_enabled      → YAML escape hatch in Blueprint IDE (editable mode)
   │                                When false: YAML panel is read-only; always visible.
   │                                FATAL cascade (ADR-077): true requires blueprint_enabled: true.
-  └─ blueprint_agent_enabled    → Conversational AI agent for data analysis recipe design (ADR-076)
-                                   When false: agent chat panel absent from Blueprint sidebar.
+  └─ blueprint_agent_enabled    → the Claude helper, a tab of the BLUEPRINT centre panel (ADR-109)
+                                   When false: the Claude tab is absent.
                                    FATAL cascade (ADR-077): true requires blueprint_enabled: true.
 ```
 
@@ -483,9 +483,6 @@ Changing a shared sidebar file propagates to all app features files that `!inclu
 | `session_management` | `session_management_enabled` | home | Session save/restore/import |
 | `data_import` | `metadata_ingestion_enabled` | home | Metadata upload + optional multi-file ingestion |
 | `audit_stack` | `t3_sandbox_enabled` | home (right) | T3 audit trail panel |
-| `blueprint_nav` | `blueprint_enabled` | blueprint | Pipeline selector + TubeMap node selector |
-| `blueprint_logic` | `blueprint_enabled` | blueprint (right) | Active component logic stack |
-| `blueprint_agent_chat` | `blueprint_agent_enabled` | blueprint (right) | Conversational AI agent for data analysis recipe design — asks questions, suggests steps, validates YAML fragments (ADR-076) |
 | `gallery_search` | `gallery_enabled` | gallery | Focus mode: search and filter |
 | `notification_log` | — | any (right) | Alert log (ADR-060) |
 

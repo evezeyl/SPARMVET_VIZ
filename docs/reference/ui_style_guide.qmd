@@ -162,47 +162,19 @@ RIGHT SIDEBAR (#audit_sidebar)
 
 ## VIEW 2 — Blueprint Architect
 
+The BLUEPRINT screen (`app/blueprint/screen.py`) has its own styles in `config/ui/theme.css`, section 37 (the classes start with `.spv-bp-`). The rules for its colours, sizes and buttons are in the CSS style specification (section 18); they use the existing palette only.
+
 ```
 LEFT SIDEBAR (#nav_sidebar)
 │  Nav Pills Strip
-│  ├── Master data analysis recipe       (#wrangle_sidebar_accordion)
-│  └── Recipe File Exchange
+│  └── Alerts (HOME's own panel; the problems of the check go here)
 │
-CENTRAL THEATER (.wrangle-studio-container)
-│  View Title Banner         (.view-title-banner)
-│  TubeMap                   (.spv-panel.mb-3 > #blueprint_tubemap_accordion)
-│  Tri-tab Work Area         (#architect_internal_tabs, navset_card_pill)
-│  │  1. Focus  2. Interface  3. YAML
-│  Live Data Glimpse         (.card.shadow-sm.mb-2)
-│  │  Bootstrap collapse toggle → #glimpse_body
-│
-RIGHT SIDEBAR (#audit_sidebar)
-│  Blueprint Surgeon card
-│  ├── card-header           "Blueprint Surgeon"
-│  ├── Focused node info
-│  └── Active Logic Stack   (h6 + .audit-node-tier3 repeats)
+CENTRAL THEATER
+│  Left panel of the screen: the tree of the recipe parts   (.spv-bp-left)
+│  Centre: the map (foldable block), then the tabs Table, Plot, Recipe text, Claude   (.spv-bp-centre)
+│  Right panel of the screen: the form of the chosen part   (.spv-bp-right)
+│  Top bar: session, undo, check line, export               (.spv-bp-bar)
 ```
-
-### Blueprint Architect — element selectors and style notes
-
-| Element | CSS selector | Default | Modifiable? |
-|---|---|---|---|
-| View title banner | `.view-title-banner` | white bg, rounded 10px | Yes — §12 / §14-banner |
-| Banner title text | `.view-title-banner .banner-title` | `#345beb`, 1.1rem/700 | Yes — §12 |
-| TubeMap outer wrapper | `.wrangle-studio-container .spv-panel.mb-3` | card shadow, rounded | Yes — §2 |
-| TubeMap accordion header | `#blueprint_tubemap_accordion .accordion-button` | bg `#f8f9fa`, text `#345beb` | Yes — §9 |
-| TubeMap accordion header (expanded) | `#blueprint_tubemap_accordion .accordion-button:not(.collapsed)` | same as collapsed | Yes — §9 |
-| TubeMap viewport | `#tubemap_viewport` | height 320px, bg `#fafafa` | Yes — §9 |
-| Tri-tab card (whole) | `#architect_internal_tabs` | `navset_card_pill` default | Yes — §9 |
-| Tri-tab pill links | `#architect_internal_tabs .nav-pills .nav-link` | inherited `#345beb` | Yes — §9 / §6 |
-| Live Data Glimpse card | `.wrangle-studio-container .card.shadow-sm` | shadow, rounded | Yes — §18 |
-| Glimpse header bg | Python inline `background: #e9ecef` on `<button>` | `#e9ecef` | **Python only** — CSS cannot safely override |
-| Glimpse header button text | `.wrangle-studio-container .card-header .btn` | `#345beb`, 0.85rem/700 | Yes — §18 |
-| Glimpse collapse body | `#glimpse_body` | max-h 280px, scrollable | Yes — §9 |
-| Left sidebar accordion | `#wrangle_sidebar_accordion .accordion-button` | inherits `#nav_sidebar` rules | Yes — §3 |
-| Blueprint Surgeon card | `#audit_sidebar .card` | `border-radius: 8px` | Yes — §5 |
-| Blueprint Surgeon card-header | `#audit_sidebar .card-header` | white bg, `#345beb` text | Yes — §5 |
-| Active Logic Stack h6 | `#audit_sidebar h6` | `#345beb`, 0.85rem/700 | Yes — §16 |
 
 ---
 
@@ -328,7 +300,7 @@ RIGHT SIDEBAR (#audit_sidebar)
 | 6 | 154 | Button Harmonization | `.btn-primary`, teal export buttons, amber reset, session delete |
 | 7 | 237 | Ingest & Upload UI | `.upload-row`, `#nav_sidebar .input-group` |
 | 8 | 300 | Header Controls | `.active-view-btn`, `.control-btn`, `.ultra-small` |
-| 9 | 309 | Wrangle Studio | `#architect_internal_tabs`, `#blueprint_tubemap_accordion`, `#glimpse_body` |
+| 9 | 309 | Left over from the old BLUEPRINT screen (retired at BP-S21; to be removed from `theme.css` in task BLUEPRINT-AFTER-S21) | `#architect_internal_tabs`, `#blueprint_tubemap_accordion`, `#glimpse_body` |
 | 10 | 333 | Compare in Audit mode (the original and the audited plot) | `.reference-pane`, `.active-pane` |
 | 11 | 339 | Column Picker | `.column-picker-container`, `#acc_home_data .accordion-body` |
 | 12 | 362 | Structural Gaps & Layout | `.bslib-sidebar-layout`, `.theater-header-strip`, `.view-title-banner` |
