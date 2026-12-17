@@ -324,3 +324,13 @@ def test_the_two_levels_still_make_an_adapter_only_when_both_are_on_on_many_with
     deployment = deployment_helper(True, dict(GOOD, backends=[BACKEND_API]), users="many")
     adapter = make_adapter(deployment, HelperPreferences(on=True), key_holder(deployment, environ={}), client_factory=lambda **k: object())
     assert adapter is not None
+
+
+def test_the_sentence_of_the_helper_off_for_the_run_does_not_point_to_a_right_panel():
+    """D-1390: the helper is the tab Claude of BLUEPRINT's centre; no sentence of the app sends the person to a 'right panel' for it."""
+    from app.shared.helper_deployment import helper_off_reason
+    reason = helper_off_reason({"backends": [BACKEND_CLI]}, None, True)
+    assert reason and "right panel" not in reason.lower() and "right-hand" not in reason.lower()
+    for name in ("app/blueprint/helper_tab.py", "app/shared/helper_deployment.py"):
+        text = (REPO / name).read_text(encoding="utf-8").lower()
+        assert "right panel" not in text and "right-hand panel" not in text, name

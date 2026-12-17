@@ -16,11 +16,11 @@ flag on but the helper not usable (the command line on a deployment for several 
 
 PROVISIONAL (the builder's; the owner has not seen them): every sentence that design 8.2 does not give; the file of the person's choices (`helper_preferences.json` in BLUEPRINT's
 own folder: there is no per-user settings store in the app); the question goes to the helper in a background thread so that the server stays free; a proposal that would change a
-fragment other places read is shown as not applicable (the shared-file choice of the forms is not offered here); the place being edited is not sent as "This place" of the
+fragment other places read goes into this recipe's own copy of the file, never into the shared file (D-1388); the place being edited is not sent as "This place" of the
 instructions (part 6 of 7.1) - the draft's text is sent whole.
 
 # @deps
-# provides: class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence
+# provides: class:HelperPanel, function:files_summary, function:before_sending_sentence, function:diff_of, function:check_after, function:proposal_sentence, function:own_copy_sentence
 # consumes: app/blueprint/helper_access.py, helper_request.py, helper_proposal.py, helper_adapters.py (AskFailed), app/blueprint/check_service.py (CheckService), app/blueprint/settings.py (ScreenHooks), libs/utils/src/utils/recipe_edit.py (Change, EditRefused)
 # consumed_by: app/src/ui.py, app/src/server.py, app/tests/test_blueprint_helper_tab.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_browser.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7.2, 7.3, 8.1, 8.2), config/ui/theme.css (section 39)
@@ -68,6 +68,12 @@ def before_sending_sentence(session: Any, backend: Optional[str], problems: int)
     way = _BACKEND_WORDS.get(backend or "", "Claude")
     return (f"Claude (through {way}) will receive: the recipe text ({files} file{'' if files == 1 else 's'}, {lines} lines), "
             f"the {problems} problem{'' if problems == 1 else 's'} of the check. No data rows.")
+
+
+def own_copy_sentence(shared_file: str, new_file: str) -> str:
+    """The words when a change falls in a file other places read (D-1388, PROVISIONAL words): the helper changes only this recipe, so the change goes into an own copy."""
+    return (f"The file {shared_file} is read at other places too. Claude changes only the recipe you are working on, so this recipe gets its own copy ({new_file}) "
+            f"and the change goes there. The other places keep reading {shared_file}, unchanged.")
 
 
 def proposal_sentence(changes: int, after_line: str, before_line: str) -> str:
@@ -160,7 +166,8 @@ class HelperPanel:
         holder: Optional[ApiKeyHolder] = key_holder(deployment) if deployment.enabled else None
         key_rev = reactive.Value(0)
         convo: reactive.Value[Tuple[Turn, ...]] = reactive.Value(())
-        consents: reactive.Value[Tuple[DataConsent, ...]] = reactive.Value(())
+        consents: reactive.Value[Tuple[DataConsent, ...]] = reactive.Value(())     # the Yes of the question just answered: used by ONE request, then dropped (D-1391)
+        sent_log: reactive.Value[Tuple[DataConsent, ...]] = reactive.Value(())     # what was sent earlier in this conversation: only for the wording of the next question
         offer: reactive.Value[Optional[Any]] = reactive.Value(None)           # a DataOffer waiting for the person's Yes or No
         pending: reactive.Value[Optional[dict]] = reactive.Value(None)        # the proposal shown, waiting for Apply or Discard
         last_sent: reactive.Value[str] = reactive.Value("")                   # exactly what the last question sent (design 7.3: "Show exactly what is sent")
@@ -182,6 +189,7 @@ class HelperPanel:
                 owner.set(m.session)
                 convo.set(())
                 consents.set(())
+                sent_log.set(())
                 offer.set(None)
                 pending.set(None)
                 last_sent.set("")
@@ -308,11 +316,14 @@ class HelperPanel:
             except HelperOff as error:
                 note(str(error))
                 return
+            granted = consents.get()
+            consents.set(())                                  # a Yes is for this one request only; the next time rows would be sent the app asks again (D-1391)
             try:
-                request = build_request(m.session, message, conversation=convo.get(), consents=consents.get())
+                request = build_request(m.session, message, conversation=convo.get(), consents=granted)
             except HelperUnavailable as error:
                 note(str(error))
                 return
+            sent_log.set(sent_log.get() + granted)
             note("")
             pending.set(None)
             inflight.set({"message": message, "request": request, "session": m.session})
@@ -357,7 +368,7 @@ class HelperPanel:
             convo.set(convo.get() + (Turn("person", job["message"]), Turn("helper", words.strip())))
             if answer.data_request is not None:
                 try:
-                    offer.set(offer_data(m.session, answer.data_request, sent=consents.get()))
+                    offer.set(offer_data(m.session, answer.data_request, sent=sent_log.get()))
                 except DataNotSent as error:
                     note(str(error))
                 return
@@ -470,7 +481,8 @@ class HelperPanel:
                     rows.append("\n")
                 files.append(ui.div(ui.span(name, class_="spv-bp-h"), ui.tags.pre(*rows, class_="spv-bp-pre spv-bp-diff")))
             whys = ui.tags.ul(*[ui.tags.li(item.why) for item in proposal.edits])
+            copies = [ui.div(own_copy_sentence(shared, new), class_="spv-bp-note", id=hooks_id("helper_own_copy")) for shared, new in p["reviewed"].own_copies]
             return ui.div(ui.div(proposal_sentence(len(proposal.edits), p["after"], p["before"]), class_="spv-bp-h", id=hooks_id("helper_proposal_text")),
-                          whys, *files,
+                          whys, *copies, *files,
                           ui.input_action_button("helper_apply", "Apply", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("helper_discard", "Discard", class_="spv-bp-btn"), class_="spv-bp-shared", id=hooks_id("helper_proposal"))
