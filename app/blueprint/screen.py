@@ -16,7 +16,7 @@ Imports only libraries and `app/shared` and `app/blueprint` (test_import_boundar
 # provides: function:blueprint_ui, function:blueprint_server
 # consumes: app/blueprint/screen_model.py, app/blueprint/settings.py (BlueprintSettings.helper, ScreenHooks: the Claude helper's tab is given by the composition root and only mounted here, BP-S20), app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/blueprint/scaffold.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py
 # consumed_by: app/tests/test_blueprint_add_table_browser.py, app/tests/blueprint_screen_app.py, app/tests/blueprint_map_app.py, app/tests/test_blueprint_screen_browser.py, app/tests/test_blueprint_map_browser.py, app/tests/blueprint_helper_app.py, app/tests/test_blueprint_helper_tab.py
-# doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (section 37)
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 8.1, 8.2, 14.2), config/ui/theme.css (sections 37, 41); the tree shows TreeNode.problems with "!" and TreeNode.infos with "i" (D-1405)
 # @end_deps
 """
 from __future__ import annotations

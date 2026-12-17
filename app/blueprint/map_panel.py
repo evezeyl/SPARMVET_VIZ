@@ -18,10 +18,10 @@ list of the HOME panel is hidden here (the tree is the list).
 Two-Category Law: `map_view`, `place_of_key`, `key_of_place`, `file_of_selection` are pure (no Shiny); `map_ui`, `map_server` only draw and route.
 
 # @deps
-# provides: function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places, class:MapView
+# provides: function:map_ui, function:map_server, function:map_view, function:place_of_key, function:key_of_place, function:file_of_selection, function:problem_places (returns {place: {errors, advices}}), class:MapView
 # consumes: app/blueprint/screen_model.py, libs/utils/src/utils/lineage_data.py, libs/utils/src/utils/lineage_layout.py, libs/utils/src/utils/declared_plans.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_edit.py, app/src/www/lineage_view.js
 # consumed_by: app/blueprint/screen.py, app/tests/test_blueprint_map_panel.py, app/tests/test_blueprint_map_browser.py
-# doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1), config/ui/theme.css (section 38), .claude/knowledge/decision_ledger.md (D-1145, D-1149)
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 3, 8.1), config/ui/theme.css (sections 38, 41), .claude/knowledge/decision_ledger.md (D-1145, D-1149)
 # @end_deps
 """
 from __future__ import annotations

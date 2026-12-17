@@ -17,7 +17,8 @@ Rules kept here, none of them new:
 # provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
 # consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py
-# doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2)
+# doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
+# note: TreeNode.problems counts errors (severity E), TreeNode.infos the advices (severity A); consumed by map_panel.problem_places and screen.tree_view
 # @end_deps
 """
 from __future__ import annotations

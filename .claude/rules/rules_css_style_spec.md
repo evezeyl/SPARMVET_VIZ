@@ -481,3 +481,7 @@ Existing tokens only. The top bar, the start card and the export box (`.spv-bp-b
 ## 20. The BLUEPRINT Claude helper tab (slice BP-S20, 2026-12-16; PROVISIONAL, `theme.css` section 39)
 
 Existing tokens only. The tab is the last tab of the centre panel. A line that says why the helper is off or that something was not done (`.spv-bp-helper-off`, `.spv-bp-helper-note`) is the amber tint of section 1e (`#fff3cd`) with a 3px `#ffc107` left bar, 0.8rem. A proposal is the "Shared file" box of section 18 (`.spv-bp-shared`) with its diff in the `.spv-bp-pre` box of section 18: an added line is `#0b6358` on `#e6f7f5`, a removed line `#d62828` on `#ffe0e0` (the sign `+` or `-` at the start of the line says it too, so colour is not the only signal), a line of context `#6c757d`. Apply is the primary button, Discard the plain one (section 4). No new colour, no new size.
+
+## 21. The BLUEPRINT marks "!" and "i" (BP-INFO-MARK, D-1405, 2026-12-17; PROVISIONAL, `theme.css` section 41)
+
+Existing tokens only. On the map and in the tree of BLUEPRINT, an error (severity E) is marked "!" in error red `#d62828` (section 1c) and information (severity A, the advices) is marked "i" in the muted grey `#6c757d` (section 1d, 0.75rem / 700 in the tree). The letter carries the meaning, not the colour alone. Where a place has both, "!" is shown (PROVISIONAL). No new colour, no new size.
