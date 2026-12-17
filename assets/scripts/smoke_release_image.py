@@ -352,7 +352,7 @@ class Setup:
 def run_1_mounted(c: Setup) -> None:
     url = c.start(c.mounts, "1 mounted", hostile=True)
     check_vendor_files(url)
-    print("[1 mounted] Cytoscape and the other vendored scripts are served by the app")
+    print("[1 mounted] The vendored icons are served by the app")
     check_process_maps(c.engine)
     print("[1 mounted] the running app has loaded nothing from the hostile computer")
     check_banner(c.output(), "kept outside the container", "were missing in your recipes folder were added", "0.0.0.0:8000")
@@ -523,7 +523,7 @@ def check_licence_files_in_image(engine: str, image: str) -> None:
     Python and the copyright files of its Debian packages (read in a throw-away container, nothing mounted)."""
     script = ("set -e; cd /sparmvet/app; test -s LICENSE; grep -q 'Norwegian Veterinary Institute' NOTICE; test -s DATA_SOURCES.md; test -s THIRD_PARTY_LICENSES/README.md; "
               "ls THIRD_PARTY_LICENSES/python-packages/linux | head -1 | grep -q .; test -s THIRD_PARTY_LICENSES/texts/pandoc-3.6.3-COPYING-GPL-2.0.txt; "
-              "test -s app/src/www/vendor/licenses/dagre-0.8.5-LICENSE-MIT.txt; test -s /usr/local/lib/python3.14/LICENSE.txt; ls /usr/share/doc/*/copyright | head -3 | grep -q .; echo LICENCES-OK")
+              "test -s app/src/www/vendor/licenses/bootstrap-icons-1.11.1-LICENSE-MIT.txt; test -s /usr/local/lib/python3.14/LICENSE.txt; ls /usr/share/doc/*/copyright | head -3 | grep -q .; echo LICENCES-OK")
     out = subprocess.run([engine, "run", "--rm", "--entrypoint", "sh", image, "-c", script], capture_output=True, text=True, encoding="utf-8")
     if "LICENCES-OK" not in out.stdout:
         raise SmokeError(f"The image lacks licence files (LICENSE, NOTICE, DATA_SOURCES.md, THIRD_PARTY_LICENSES, the Python licence or the Debian copyright files): {out.stdout[-300:]}{out.stderr[-300:]}")

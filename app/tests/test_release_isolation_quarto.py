@@ -217,16 +217,16 @@ def test_a_decoy_quarto_is_first_on_the_path_and_leaves_its_mark_when_run(tmp_pa
 
 def test_the_page_may_talk_to_this_computer_only():
     assert smoke.is_local("http://127.0.0.1:8000/x") and smoke.is_local("http://localhost:9/") and smoke.is_local("data:text/plain,x")
-    assert not smoke.is_local("https://cdn.jsdelivr.net/npm/cytoscape") and not smoke.is_local("https://fonts.googleapis.com/css")
+    assert not smoke.is_local("https://cdn.jsdelivr.net/npm/bootstrap-icons") and not smoke.is_local("https://fonts.googleapis.com/css")
 
 
 def test_the_vendored_scripts_are_checked_by_the_smoke_test(monkeypatch):
     seen = []
     monkeypatch.setattr(smoke, "get", lambda url, timeout=5: (seen.append(url), 200)[1])
     smoke.check_vendor_files("http://x")
-    assert any(u.endswith("/vendor/cytoscape.min.js") for u in seen)
-    monkeypatch.setattr(smoke, "get", lambda url, timeout=5: 404 if "cytoscape.min" in url else 200)
-    with pytest.raises(smoke.SmokeError, match="cytoscape.min.js"):
+    assert any(u.endswith("/vendor/bootstrap-icons.css") for u in seen)
+    monkeypatch.setattr(smoke, "get", lambda url, timeout=5: 404 if "bootstrap-icons.css" in url else 200)
+    with pytest.raises(smoke.SmokeError, match="bootstrap-icons.css"):
         smoke.check_vendor_files("http://x")
 
 
@@ -463,12 +463,12 @@ def test_the_zip_and_the_image_do_not_ship_the_other_platform_programs(profile):
     assert "add_quarto(stage, target, " in text and 'args.flavour in ("full", "container")' in text
 
 
-# ---- Cytoscape and the other vendored scripts: in every build, served by the app, no CDN -------------------------------------------------------------------------
+# ---- The vendored icons: in every build, served by the app, no CDN -------------------------------------------------------------------------
 
 def test_the_vendored_scripts_are_in_every_build_and_the_page_names_no_cdn(stage):
     ui = (ROOT / "app" / "src" / "ui.py").read_text(encoding="utf-8")
     vendored = set(re.findall(r'/vendor/([\w.\-]+)', ui))
-    assert {"cytoscape.min.js", "dagre.min.js", "cytoscape-dagre.js", "bootstrap-icons.css"} <= vendored
+    assert {"bootstrap-icons.css"} <= vendored
     for name in vendored:
         assert (stage / "app" / "src" / "www" / "vendor" / name).is_file(), name
     assert (stage / "app" / "src" / "www" / "vendor" / "fonts").is_dir()

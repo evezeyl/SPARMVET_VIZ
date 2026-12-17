@@ -80,7 +80,7 @@ def test_every_flavour_carries_the_licence_files(profile, tmp_path, flavour):
     for name in ("LICENSE", "NOTICE", "DATA_SOURCES.md"):
         assert (stage / name).is_file(), f"{name} is not in the {flavour} build"
     licences = {p.name for p in (stage / "app" / "src" / "www" / "vendor" / "licenses").iterdir()}
-    assert {"cytoscape-3.29.2-LICENSE-MIT.txt", "dagre-0.8.5-LICENSE-MIT.txt", "cytoscape-dagre-2.5.0-LICENSE-MIT.txt", "bootstrap-icons-1.11.1-LICENSE-MIT.txt"} <= licences
+    assert {"bootstrap-icons-1.11.1-LICENSE-MIT.txt"} <= licences
     assert (stage / "app" / "src" / "www" / "vendor" / "VENDOR_MANIFEST.md").is_file()
 
 
@@ -101,7 +101,7 @@ def test_vendored_files_are_listed_with_a_licence_text():
     for text in re.findall(r"`licenses/([^`]+)`", manifest):
         content = (vendor / "licenses" / text).read_text(encoding="utf-8")
         assert "Permission is hereby granted" in content and "MIT" in content.upper(), text
-    assert len(set(re.findall(r"`licenses/([^`]+)`", manifest))) == 4
+    assert len(set(re.findall(r"`licenses/([^`]+)`", manifest))) == 1
 
 
 # ---- the Python packages (uv.lock) ----------------------------------------------------------------------------------------------------------------------
