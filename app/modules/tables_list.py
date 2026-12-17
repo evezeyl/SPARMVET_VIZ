@@ -9,12 +9,12 @@ THE RULES (decided; read the ledger):
 THE PICK. `pick` is None while the screen follows the open plot (the table the plot reads is shown, as before this section existed) and a table id after the user chose a table that is not the one the open
 plot reads. Choosing the table the open plot reads is following (pick None), so there is one way to say it.
 
-PROVISIONAL (the builder's closest reading of the decisions; Eve confirms): with a table picked, the data choice T3 is greyed and a T3 that was chosen reads as T2 (T3 is the Result data of a plot; a table has
-no plot of its own); the Source choice then names the source tables that feed the picked table; a picked table that some plot reads (directly or through a join) keeps the open plot in the plot area (only an
-unread table gives the empty holder, because "No plot for this table" would be false otherwise); the words below.
+FOLLOW-UP (D-1410, D-1413 to D-1416, D-1420): with a table picked the plot area draws NO plot: it lists the plots built from the table (its whole lineage, also after joins) as buttons, a click opens the plot's tab
+with its own table, and with none it says "No plot for this table". A click on the tab of the open plot ends the pick. T3 is not greyed: a table has a T3 only where steps are written there, and
+none can be written yet, so T3 equals T2 and the table shown is T2's (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
 
 # @deps
-# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, constant:T3_OFF_WORDS
+# provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS, constant:T3_SAME_WORDS
 # consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/display_names.py (shown_names, shown_name)
 # consumed_by: app/handlers/home_theater.py, app/tests/test_tables_list.py
 # doc: .claude/design/spaces/HOME.md (the Tables section), .claude/knowledge/decision_ledger.md (D-1397, D-1398, D-1399, D-1400)
@@ -30,7 +30,8 @@ from utils.recipe_graph import RecipeGraph
 
 NO_PLOT_WORDS = "No plot for this table"     # D-0808, D-0867: her words, exact
 METADATA_LABEL = "Metadata"                   # PROVISIONAL words
-T3_OFF_WORDS = "T3 is the Result data of a plot: a table of the list has none."      # PROVISIONAL words
+PICK_PLOTS_WORDS = "Plots built from this table (click one to open it):"               # PROVISIONAL words
+T3_SAME_WORDS = "no steps of its own: T3 shows T2"                                      # PROVISIONAL words
 AUDIT_NOTE = "In Audit mode a table is chosen in Path of the data."                    # PROVISIONAL words
 
 
@@ -80,6 +81,24 @@ def pick_from_choice(choice: Optional[str], open_plot_target: Optional[str], tab
 def no_plot_reads(graph: RecipeGraph, table: str) -> bool:
     """True when no plot reads `table`, directly or through a join (the plot area then gives the empty holder)."""
     return not graph.plots_reading(f"T1:{table}")
+
+
+def plots_of_table(graph: RecipeGraph, table: str) -> Tuple[str, ...]:
+    """The plots built from `table`, directly or through a join, in recipe order (D-1416). Empty when no plot reads it."""
+    return tuple(graph.plots_reading(f"T1:{table}"))
+
+
+def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
+    """For each plot of `plots`: (plot id, group id, the name of the plot tab), in the order given. The group id is the key in `analysis_groups`; a plot that is in no group is left out (it has no tab to open)."""
+    out = []
+    groups = (raw or {}).get("analysis_groups", {}) or {}
+    for plot in plots:
+        for group_id, spec in groups.items():
+            entry = ((spec or {}).get("plots") or {}).get(plot)
+            if entry is not None:
+                out.append((plot, group_id, (entry or {}).get("ui_label") or plot))
+                break
+    return out
 
 
 def exploration_view(view: str, picked: bool) -> str:

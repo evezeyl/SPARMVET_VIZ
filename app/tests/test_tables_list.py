@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.tables_list import (METADATA_LABEL, exploration_view, marked_table, no_plot_reads, pick_from_choice, tables_listed, valid_pick)
+from app.modules.tables_list import (METADATA_LABEL, exploration_view, marked_table, no_plot_reads, pick_from_choice, plot_buttons, plots_of_table, tables_listed, valid_pick)
 from utils.recipe_graph import build_graph
 from utils.table_keys import load_data_analysis_recipe
 
@@ -83,3 +83,28 @@ def test_a_pick_that_is_no_table_of_the_recipe_falls_back(recipe):
 @pytest.mark.parametrize("view,picked,expected", [("T3", True, "T2"), ("T3", False, "T3"), ("T1", True, "T1"), ("T2", True, "T2"), ("SRC", True, "SRC")])
 def test_t3_reads_as_t2_only_while_a_table_is_picked(view, picked, expected):
     assert exploration_view(view, picked) == expected
+
+
+def test_the_plots_of_a_table_are_its_whole_lineage_also_after_joins(recipe):
+    raw, graph = recipe
+    assert plots_of_table(graph, "QC_Reads_Anchor") == ("qc_reads_horizontal_barplot",)
+    assert plots_of_table(graph, "Quality_metrics") == ()
+    assert len(plots_of_table(graph, "ResFinder")) > 1, "a source table is read through the joins by several plots"
+    assert "mlst_bar" in plots_of_table(graph, "MLST_with_metadata")
+    assert plots_of_table(graph, "metadata_schema"), "the metadata is read through the joins"
+
+
+def test_each_plot_button_names_the_plot_tab_and_its_group(recipe):
+    raw, graph = recipe
+    found = plot_buttons(raw, ["mlst_bar", "qc_reads_horizontal_barplot"])
+    assert [f[0] for f in found] == ["mlst_bar", "qc_reads_horizontal_barplot"]
+    groups = raw["analysis_groups"]
+    for plot, group, label in found:
+        assert groups[group]["plots"][plot]["ui_label"] == label
+
+
+def test_a_plot_that_is_in_no_group_has_no_button_and_nothing_gives_no_button(recipe):
+    raw, _graph = recipe
+    assert plot_buttons(raw, ["no_such_plot"]) == []
+    assert plot_buttons(raw, []) == []
+    assert plot_buttons({}, ["mlst_bar"]) == []
