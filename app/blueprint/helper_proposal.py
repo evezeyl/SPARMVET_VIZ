@@ -13,12 +13,15 @@ plain sentence and gives no edit (`ProposalRefused`).
 Consumed by: `app/blueprint/helper_adapters.py` (it reads the answers of both backends with `parse_proposal`); the Claude panel (slice S20).
 If deleted: the helper has no way to turn an answer into edits.
 
+STANDING RULE (D-1388): the helper changes only the recipe being worked on. `review` never changes a file that other places read: it gives this recipe's place its own copy of
+the file first and puts the edit in the copy (`Reviewed.own_copies`).
+
 PROVISIONAL (the builder's; the owner has not seen them): the JSON form below (names of the fields, a value written as JSON text in `value_json`, list
 positions from 0), every sentence, the journal sentence "Claude's proposal: <first line of the explanation>".
 
 # @deps
 # provides: constant:PROPOSAL_SCHEMA, class:Proposal, class:ProposedEdit, class:DataRequest, class:ProposalRefused, class:Reviewed, class:NotApplicable, function:parse_proposal, function:review, function:apply_reviewed
-# consumes: libs/utils/src/utils/recipe_edit.py (SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, Compound, Change, EditRefused, SharedFragment), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession.change, DraftSession.commit)
+# consumes: libs/utils/src/utils/recipe_edit.py (SetValue, AddKey, RemoveKey, InsertItem, RemoveItem, MoveItem, Compound, SplitInclude, Change, EditRefused, SharedFragment), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession.change, DraftSession.commit)
 # consumed_by: app/blueprint/helper_request.py, app/blueprint/helper_adapters.py, app/blueprint/helper_tab.py, app/tests/test_blueprint_helper.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 7, 7.2), .claude/knowledge/decision_ledger.md (D-1143, D-1150, D-1139)
 # @end_deps
@@ -27,9 +30,10 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Optional, Tuple, Union
 
-from utils.recipe_edit import (AddKey, Change, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, SetValue, SharedFragment)
+from utils.recipe_edit import (AddKey, Change, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, SetValue, SharedFragment, SplitInclude)
 
 OPERATIONS = ("set_value", "add_key", "remove_key", "insert_item", "remove_item", "move_item")
 
@@ -233,15 +237,17 @@ def parse_proposal(data: Any) -> Proposal:
 
 @dataclass(frozen=True)
 class Reviewed:
-    """The change the proposal makes, computed and checked, NOT written: to be shown (the files before and after) and written only on Apply."""
+    """The change the proposal makes, computed and checked, NOT written: to be shown (the files before and after) and written only on Apply.
+    `own_copies` lists `(shared file, the copy this recipe gets)` for each file other places read: the helper changes only the recipe being worked on (D-1388),
+    so a change to a shared file goes into this recipe's own copy and the other places keep reading the old file."""
     proposal: Proposal
     change: Change
+    own_copies: Tuple[Tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
 class NotApplicable:
-    """The proposal cannot be applied to the draft as it is; nothing was written. `shared` is True when it would change a fragment that other places read
-    (the person may then choose to change all of them, `review(..., change_shared=True)`, or to give the place its own copy first)."""
+    """The proposal cannot be applied to the draft as it is; nothing was written. `shared` is True only when a fragment other places read could not be given an own copy."""
     proposal: Proposal
     reason: str
     shared: bool = False
@@ -252,18 +258,53 @@ def _what(proposal: Proposal) -> str:
     return f"Claude's proposal: {first}"
 
 
-def review(session: Any, proposal: Proposal, *, change_shared: bool = False) -> Union[Reviewed, NotApplicable]:
+def _own_place(proposal: Proposal, places: Tuple[Tuple[Any, ...], ...]) -> Optional[Tuple[Any, ...]]:
+    """The place (an `!include` path) that gets the own copy: the longest place that a path of the proposal runs through; else the first place."""
+    best: Optional[Tuple[Any, ...]] = None
+    for item in proposal.edits:
+        path = tuple(getattr(item.edit, "path", ()))
+        for place in places:
+            if path[:len(place)] == tuple(place) and (best is None or len(place) > len(best)):
+                best = tuple(place)
+    return best if best is not None else (tuple(places[0]) if places else None)
+
+
+def _free_copy_name(folder: Path, taken: Tuple[str, ...], place: Tuple[Any, ...]) -> str:
+    stem = "_".join(str(p) for p in place if isinstance(p, str)) or "copy"
+    name, n = f"wrangling/{stem}.yaml", 1
+    while (folder / name).exists() or name in taken:
+        n += 1
+        name = f"wrangling/{stem}_{n}.yaml"
+    return name
+
+
+def review(session: Any, proposal: Proposal) -> Union[Reviewed, NotApplicable]:
     """Compute the change of all the edits of `proposal` on the draft of `session` (a `DraftSession`) as ONE change, through the same edit path as a form;
-    nothing is written. A proposal with no edit, or an edit that cannot be placed so that the recipe reads as intended, is not applicable, with the reason."""
+    nothing is written. A proposal with no edit, or an edit that cannot be placed so that the recipe reads as intended, is not applicable, with the reason.
+
+    STANDING RULE (D-1388): the helper changes only the recipe being worked on. An edit that falls in a file other places read does not change those places:
+    this recipe's place gets its own copy of the file first (`SplitInclude`, one change, one undo), and the edit lands in the copy."""
     if not proposal.edits:
         return NotApplicable(proposal, "the proposal holds no edit")
-    compound = Compound(tuple(item.edit for item in proposal.edits), _what(proposal), tuple(item.why for item in proposal.edits))
-    try:
-        return Reviewed(proposal, session.change(compound, change_shared=change_shared))
-    except SharedFragment as error:
-        return NotApplicable(proposal, str(error), shared=True)
-    except EditRefused as error:
-        return NotApplicable(proposal, str(error))
+    what = _what(proposal)
+    whys = tuple(item.why for item in proposal.edits)
+    splits: list = []
+    copies: list = []
+    folder = Path(session.recipe_folder)
+    for _ in range(len(proposal.edits) + 8):                 # each round gives one more place its own copy; a recipe has a finite number of places
+        compound = Compound(tuple(splits) + tuple(item.edit for item in proposal.edits), what, whys)
+        try:
+            return Reviewed(proposal, session.change(compound, change_shared=False), tuple(copies))
+        except SharedFragment as error:
+            place = _own_place(proposal, error.places)
+            if place is None:
+                return NotApplicable(proposal, str(error), shared=True)
+            new_file = _free_copy_name(folder, tuple(split.new_file for split in splits), place)
+            splits.append(SplitInclude(place, new_file))
+            copies.append((error.file.name, new_file))
+        except EditRefused as error:
+            return NotApplicable(proposal, str(error))
+    return NotApplicable(proposal, "the file the edits fall in could not be given its own copy", shared=True)
 
 
 def apply_reviewed(session: Any, reviewed: Reviewed) -> dict:

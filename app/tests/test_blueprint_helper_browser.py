@@ -217,6 +217,26 @@ def test_data_is_sent_only_after_a_yes(helper: Page):
     _wait(page)
 
 
+def test_a_yes_is_not_kept_the_next_time_rows_would_be_sent(helper: Page):
+    """D-1391: each time data rows would be sent the app asks again; the Yes of the question before is not kept for the rest of the conversation."""
+    page = helper
+    _claude(page)
+    _ask(page, "look at the data")
+    expect(page.locator("#bp-helper_offer")).to_be_visible(timeout=20000)
+    page.click("#bp-helper_data_yes")
+    expect(page.locator("#bp-helper_proposal_text")).to_be_visible(timeout=20000)
+    page.click("#bp-helper_discard")
+    _wait(page)
+    before = len(_requests(page.folder))
+    _ask(page, "look at the data once more")                                      # the same conversation: the earlier Yes does not carry over
+    expect(page.locator("#bp-helper_offer")).to_be_visible(timeout=20000)
+    expect(page.locator("#bp-helper_offer")).to_contain_text("Already sent in this conversation")
+    asked = _requests(page.folder)
+    assert len(asked) == before + 1 and "2024-01-02" not in asked[-1]["user_text"]   # no rows went with the second question
+    page.click("#bp-helper_data_no")
+    _wait(page)
+
+
 def test_switching_the_helper_off_again_hides_the_ask_box(helper: Page):
     page = helper
     _claude(page)

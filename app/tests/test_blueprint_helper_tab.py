@@ -14,7 +14,7 @@ import pytest
 
 from app.blueprint.check_service import CheckService
 from app.blueprint.helper_access import BACKEND_API, BACKEND_CLI
-from app.blueprint.helper_proposal import NotApplicable, Reviewed, parse_proposal, review
+from app.blueprint.helper_proposal import NotApplicable, Reviewed, apply_reviewed, parse_proposal, review
 from app.blueprint.helper_request import recipe_files_text
 from app.blueprint.helper_tab import HelperPanel, before_sending_sentence, check_after, diff_of, files_summary, proposal_sentence
 from app.blueprint.screen import blueprint_ui
@@ -122,3 +122,60 @@ def test_the_screen_draws_the_tab_only_when_it_is_given_one():
     assert "helper_tab" not in plain and "Claude" not in plain
     assert "bp-helper_controls" in given and "bp-helper_view" in given and "data-value=\"Claude\"" in given
     assert given.index("data-value=\"Problems\"") < given.index("data-value=\"Claude\"")            # the last tab of the centre
+
+
+# -- the standing rule: the helper changes only the recipe being worked on (D-1388) ------------------------------------------------------------------------------
+
+DEMO = Path("testing/recipes/1_test_data_ST22_dummy.yaml")
+SHARED = {"op": "set_value", "path": ["data_schemas", "Summary", "input_fields", "sample_id", "type"], "value_json": "\"Categorical\"", "why": "the id is a text"}
+
+
+@pytest.fixture
+def demo(tmp_path):
+    return quiet(DraftStore(tmp_path / "bp").import_recipe, DEMO, name="Demo", copy_outside=True).session
+
+
+def test_a_change_in_a_shared_file_goes_into_an_own_copy_and_the_shared_file_is_not_touched(demo):
+    from utils.recipe_edit import include_places
+    shared_places = {f: p for f, p in include_places(demo.recipe_file).items() if len(p) > 1}
+    shared = next(f for f in shared_places if f.name == "Summary_input_fields.yaml")
+    before = _files(demo)
+    result = review(demo, parse_proposal({"explanation": "x", "edits": [SHARED]}))
+    assert isinstance(result, Reviewed) and result.own_copies and result.own_copies[0][0] == "Summary_input_fields.yaml"
+    assert _files(demo) == before                                           # reviewing writes nothing
+    new_name = result.own_copies[0][1]
+    assert shared not in {fc.file for fc in result.change.files}            # the shared file is not in the change
+    assert new_name in {fc.file.relative_to(demo.recipe_folder).as_posix() for fc in result.change.files}
+    apply_reviewed(demo, result)
+    after = _files(demo)
+    changed = {k for k in after if k not in before or after[k] != before[k] if not k.startswith("journal/")}
+    shared_key = next(k for k in before if k.endswith("/" + shared.relative_to(demo.recipe_folder).as_posix()) or k == shared.relative_to(demo.recipe_folder).as_posix())
+    assert shared_key not in changed and after[shared_key] == before[shared_key]       # the file the other places read: unchanged byte for byte
+    assert any(k.endswith("/" + new_name) or k == new_name for k in changed)
+    places = include_places(demo.recipe_file)
+    own = next(f for f in places if f.as_posix().endswith(new_name))
+    assert places[own] == [("data_schemas", "Summary", "input_fields")]               # this recipe's place reads its own copy
+    assert len(places[shared]) == len(shared_places[shared]) - 1                      # the other places still read the shared file
+    assert demo.recipe()[0]["data_schemas"]["Summary"]["input_fields"]["sample_id"]["type"] == "Categorical"
+    demo.undo()
+    assert {k: v for k, v in _files(demo).items() if not k.startswith("journal/")} == {k: v for k, v in before.items() if not k.startswith("journal/")}
+
+
+def test_the_other_place_of_a_shared_file_keeps_its_value(demo):
+    resolved = demo.recipe()[0]["data_schemas"]
+    other = next(n for n in resolved if n != "Summary" and resolved[n].get("input_fields") == resolved["Summary"]["input_fields"])
+    old = resolved[other]["input_fields"]["sample_id"]["type"]
+    apply_reviewed(demo, review(demo, parse_proposal({"explanation": "x", "edits": [SHARED]})))
+    now = demo.recipe()[0]["data_schemas"]
+    assert now["Summary"]["input_fields"]["sample_id"]["type"] == "Categorical" and now[other]["input_fields"]["sample_id"]["type"] == old
+
+
+def test_the_own_copy_sentence_names_both_files():
+    from app.blueprint.helper_tab import own_copy_sentence
+    text = own_copy_sentence("a.yaml", "wrangling/b.yaml")
+    assert "a.yaml" in text and "wrangling/b.yaml" in text and "only the recipe you are working on" in text
+
+
+def test_review_has_no_way_to_change_a_shared_file():
+    import inspect
+    assert "change_shared" not in inspect.signature(review).parameters
