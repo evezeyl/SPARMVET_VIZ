@@ -16,7 +16,7 @@ Rules kept here, none of them new:
 # @deps
 # provides: class:ScreenModel, class:Selection, class:TreeNode, class:Shared, class:Refused, class:Done, function:coerce_param, function:build_step, method:ScreenModel.alert_lines (the Alerts lines with the key of their place, D-1407)
 # consumes: app/blueprint/scaffold.py, app/blueprint/settings.py, app/blueprint/export_service.py, app/blueprint/check_service.py, app/blueprint/preview_service.py, app/blueprint/draft_reader.py, app/shared/catalogues.py, libs/blueprint_arch/src/blueprint_arch/draft_session.py, libs/utils/src/utils/recipe_edit.py, libs/utils/src/utils/recipe_forms.py, libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_branch.py, libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/example_data.py
-# consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py
+# consumed_by: app/blueprint/screen.py, app/blueprint/map_panel.py, app/blueprint/new_recipe_flow.py, app/tests/test_blueprint_screen_model.py, app/tests/test_blueprint_add_table.py, app/tests/test_blueprint_one_table_branch.py
 # doc: .claude/design/spaces/BLUEPRINT.md (sections 2, 2.5, 3, 5, 8, 14.2; the marks of D-1405)
 # note: TreeNode.problems counts errors (severity E), TreeNode.infos the advices (severity A); consumed by map_panel.problem_places and screen.tree_view
 # @end_deps
@@ -197,6 +197,16 @@ def _sha(data: bytes) -> str:
 # -- the model ----------------------------------------------------------------------------------------------------------------------------------------------
 
 _KIND_WORDS = {KIND_DATA: "a data table", KIND_ADDITIONAL: "additional data", KIND_METADATA: "the metadata"}
+
+
+# the order of the sections of a recipe as the scaffold writes them: data_schemas, metadata_schema, additional_datasets_schemas, joins, analysis_groups
+_AFTER_ADDITIONAL = ("joins", "analysis_groups")
+_AFTER_METADATA = ("additional_datasets_schemas",) + _AFTER_ADDITIONAL
+
+
+def _section_before(raw: dict, followers: tuple) -> Optional[str]:
+    """The first key of the recipe that comes after the new section in the scaffold's order (the new section is written just before it), None when the recipe has none."""
+    return next((k for k in raw if k in followers), None)
 
 
 class ScreenModel:
@@ -729,10 +739,10 @@ class ScreenModel:
         listing = self.session.example_data_file
         text = self._listing_text(table_id, f"{DATA_DIR}/{target.name}")
         if kind == KIND_METADATA:
-            edits: List[Any] = [AddKey((), recipe_tiers.METADATA_SCHEMA, schema)]
+            edits: List[Any] = [AddKey((), recipe_tiers.METADATA_SCHEMA, schema, before=_section_before(raw, _AFTER_METADATA))]
         elif kind == KIND_ADDITIONAL:
             edits = [AddKey(("additional_datasets_schemas",), table_id, schema)] if isinstance(raw.get("additional_datasets_schemas"), dict) \
-                else [AddKey((), "additional_datasets_schemas", {table_id: schema})]
+                else [AddKey((), "additional_datasets_schemas", {table_id: schema}, before=_section_before(raw, _AFTER_ADDITIONAL))]
         else:
             edits = [AddKey(("data_schemas",), table_id, schema)]
         edits.append(ReplaceFile(listing.name, text) if listing.is_file() else AddFile(listing.name, text))

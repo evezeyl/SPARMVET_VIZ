@@ -1184,7 +1184,8 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             out.append(ui.input_select("br_group", "Group", choices={g: label for g, label in groups} | {"__new__": "A new group"}, width="100%") if groups
                        else ui.input_text("br_group_new", "Id of the first group", value="plots", width="100%"))
         elif action == "new_join":
-            out += [ui.input_text("br_id", "Join id (letters, digits, _ or -)", width="100%"),
+            out += [ui.div("A join with no other table is a branch of this table: its own tier 2 and plots.", class_="spv-bp-nodenote"),
+                    ui.input_text("br_id", "Join id (letters, digits, _ or -)", width="100%"),
                     ui.input_selectize("br_with", "Join with these tables", choices=[t for t in m.tables()], multiple=True, width="100%")]
         out.append(ui.div(ui.input_action_button("branch_do", "Add the branch", class_="spv-bp-btn spv-bp-primary"),
                           ui.input_action_button("branch_cancel", "Cancel", class_="spv-bp-btn"), class_="spv-bp-row"))

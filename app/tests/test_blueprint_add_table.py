@@ -227,3 +227,49 @@ def test_an_unknown_kind_is_refused(tmp_path):
     before = _snapshot(m)
     assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="x"), "nonsense"), Refused)
     assert _snapshot(m) == before
+
+
+def _keys(m):
+    return list(m.raw())
+
+
+def test_the_new_sections_are_written_in_the_scaffolds_order_and_the_file_stays_valid(tmp_path):
+    m2 = _model_of(tmp_path, NO_META)
+    assert isinstance(m2.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup"), "additional"), Done)
+    assert isinstance(m2.add_table(TableChoice(_tsv(tmp_path, name="meta.tsv"), "code"), "metadata"), Done)
+    keys = _keys(m2)
+    assert keys.index("data_schemas") < keys.index("metadata_schema") < keys.index("additional_datasets_schemas")
+    for later in ("joins", "analysis_groups"):
+        if later in keys:
+            assert keys.index("additional_datasets_schemas") < keys.index(later)
+    text = m2.session.recipe_file.read_text(encoding="utf-8")
+    assert list(yaml.safe_load(text)) == keys                               # the text on disk has the same order
+
+
+def test_a_comment_above_the_next_section_stays_with_it(tmp_path):
+    m = _model_of(tmp_path, NO_META)
+    path = m.session.recipe_file
+    text = path.read_text(encoding="utf-8")
+    assert "\nanalysis_groups:" in text
+    path.write_text(text.replace("\nanalysis_groups:", "\n# the plots of this recipe\nanalysis_groups:", 1), encoding="utf-8")
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path), "code", table_id="lookup"), "additional"), Done)
+    new = path.read_text(encoding="utf-8")
+    assert new.index("additional_datasets_schemas:") < new.index("# the plots of this recipe") < new.index("analysis_groups:")
+
+
+def test_after_the_metadata_is_added_and_joined_with_a_left_join_homes_gate_has_no_error(tmp_path):
+    from app.shared.gate import validate_data_analysis_recipe
+    m = _model_of(tmp_path, NO_META)
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path, name="meta.tsv"), "code"), "metadata"), Done)
+    data_table = m.tables()[0]
+    sel = next(m.selection(n.key) for n in m.tree() if n.kind == "tier" and m.selection(n.key).holder == "schema"
+               and m.selection(n.key).tier == "tier1" and m.selection(n.key).ident == data_table)
+    made = m.branch(sel, "new_join", new_id="with_meta", others=["metadata_schema"], label="With metadata")
+    assert isinstance(made, Done), getattr(made, "text", made)
+    step = {"action": "polars_join", "right_ingredient": "metadata_schema", "on": ["code"], "how": "left", "maintain_order": "left_right"}
+    ingredients = m.raw()["joins"]["with_meta"]["ingredients"]
+    assert [i["dataset_id"] for i in ingredients] == [data_table, "metadata_schema"]      # the data table first (J16)
+    joins_sel = next(m.selection(n.key) for n in m.tree() if n.kind == "tier" and m.selection(n.key).holder == "join" and m.selection(n.key).ident == "with_meta")
+    assert isinstance(m.add_step(joins_sel, step), Done)
+    problems = validate_data_analysis_recipe(m.session.recipe_file, "run", home_gate=True, name_check=name_problem)
+    assert problems == []
