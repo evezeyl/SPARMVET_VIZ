@@ -84,10 +84,10 @@ def test_every_tier_form_is_accepted_with_and_without_data_engine():
     on_join = mutated(lambda r: (r["data_schemas"]["A"].update(tier1={"data_engine": "python-polars", "steps": [FILTER]}),
                                  r["joins"]["AB"].update(tier2={"data_engine": "python-polars", "steps": []}),
                                  plot(r).update(tier3={"data_engine": "python-polars", "steps": []})))
-    assert check(on_join).problems == []
+    assert check(on_join).errors == []                  # accepted = no error; an advice does not refuse a recipe
     # tier2 of a table applies when a plot reads the table directly
     on_table = mutated(lambda r: (r["data_schemas"]["A"].update(tier2={"steps": [FILTER]}), plot(r).update(target_dataset="A")))
-    assert check(on_table).problems == []
+    assert check(on_table).errors == []
 
 
 # -- the old shapes are refused, naming the key, where to write it now and the tool ---------------------------------------------

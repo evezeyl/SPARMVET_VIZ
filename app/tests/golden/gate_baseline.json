@@ -2008,7 +2008,18 @@
    "validate_home": []
   },
   "testing/recipes/1_test_data_ST22_dummy.yaml": {
-   "checker_advices": [],
+   "checker_advices": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.ResFinder.tier2",
+     "problem": "[S12] This step changes table ResFinder's own result. Joins that use table ResFinder read its T1, so they will not see it.",
+     "recipe": "1_test_data_ST22_dummy.yaml",
+     "table": null,
+     "tip": "Suggestion: write the step in tier 1 of this table if the joins should see it"
+    }
+   ],
    "checker_problems_build": [],
    "checker_problems_run": [],
    "checker_problems_run_home": [],
@@ -3552,7 +3563,18 @@
    ]
   },
   "variant/v_missing_include": {
-   "checker_advices": [],
+   "checker_advices": [
+    {
+     "file": null,
+     "in_session": false,
+     "kind": null,
+     "location": "data_schemas.ResFinder.tier2",
+     "problem": "[S12] This step changes table ResFinder's own result. Joins that use table ResFinder read its T1, so they will not see it.",
+     "recipe": "v_missing_include.yaml",
+     "table": null,
+     "tip": "Suggestion: write the step in tier 1 of this table if the joins should see it"
+    }
+   ],
    "checker_problems_build": [
     {
      "file": null,

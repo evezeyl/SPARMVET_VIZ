@@ -60,7 +60,7 @@ MUST_USE_THE_HELPER = {
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
     "app/handlers/export_handlers.py": {"tier2_steps": 5, "tier3_steps": 2},   # 5: the T2 file and the two stage keys, `_reads_tier` (which table a plot with no step of its own reads, for the T3 file of every plot, D-1269), and the T2 of a table no plot reads (D-1365)
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 4},
-    "libs/utils/src/utils/recipe_tiers.py": {"step_list": 3},   # 3 since D-1365: the two unapplied_* readers (checks S07, J14) are removed
+    "libs/utils/src/utils/recipe_tiers.py": {"step_list": 4},   # 4 since D-1380: `tables_hidden_from_joins` (check S12) reads the tier 2 steps; was 3 after D-1365 removed the two unapplied_* readers (S07, J14)
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
     "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 1},
 }

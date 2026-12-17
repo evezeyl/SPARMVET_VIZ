@@ -83,7 +83,8 @@ def read(path):
 
 
 def errors(path):
-    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems]
+    # errors only (severity E): an advice, such as S12 (D-1380), does not refuse a recipe
+    return [(p.code, p.path, p.message) for p in check_recipe_file(path).problems if p.severity == "E"]
 
 
 def load(path):
