@@ -152,7 +152,14 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 
 > Reading of D-0019 ("Exploration has ONE plot"): one plot VERSION, the Result (D-0180: no button to select a plot version). Exploration keeps its own tabs (D-0802). The "tabs stay in Exploration" part of D-0657 is PROVISIONAL, not Eve's (D-0668); D-0657's own part is "no tabs in Audit mode". The lines agree; the mark "D-0019 refined by D-0180, D-0802" is in the list for the ledger batch (Open for Eve, end).
 
-**"Table to view"** (D-0310, D-0311; built). The data choice of the open plot: Source, T1, T2 or T3.
+**"Table to view"** (D-0310, D-0311; built). The data choice of the open plot: Source, T1, T2 or T3. With a table picked in the Tables section (below), the choice applies to that table.
+
+**The Tables section** (D-1397 to D-1400; built 2026-12-17, branch `task/exploration-tables`; words PROVISIONAL). A panel "Tables" in the LEFT panel (panel type `tables` in `config/ui/sidebars/home_standard_left.yaml`, shown under the flag `interactivity_enabled`, the gate of the data choice; `tables_list_ui`, `app/modules/tables_list.py`) lists every table of the recipe: the data tables, the additional tables, the joins and the metadata (D-1399). Tables only: no plot is listed, and the plot tabs stay. Under each name a line says "read by <plots>" or "no plot reads it". The radio marks the table the open plot reads; a plot tab click shows that plot's own table and the list marks it again (D-1398). A table picked from the list does not stay under another plot: a click on a plot tab (the tab changes) ends the pick. Choosing the table the open plot reads is following, not a pick.
+- A picked table that no plot reads: the plot area is the empty holder "No plot for this table" (D-1397, D-0808, D-0867; not an error), the data preview is that table and its title names it; T3 is greyed (a table has no Result data).
+- Source, T1 and T2 apply to the picked table with the same readers as for the table of a plot (`_resolve_active_lf` with the table in place of the plot's `target_dataset`). Source names the source tables that feed the picked table. A pick, like the data choice, clears the exploration filters with the notice of D-0311 (the key of the view holds the table).
+- Viewing is exploration (D-0327): nothing changes a plot, a stored table or the export (D-1402: the README gets no new line).
+- Audit mode: the panel only says that tables are chosen in "Path of the data" (the metadata is not a place there, D-1400, decided again with the lineage review). Exploration keeps the pick while Audit mode is open, as it keeps the data choice (HOM-08); it is not saved in a session.
+- PROVISIONAL readings, the closest rule where no decision speaks (Eve confirms): a picked table that some plot reads (directly or through a join, the metadata included) keeps the open plot in the plot area, and the title of the preview names the table; T3 chosen before the pick reads as T2 while a table is picked, and the strip draws T2 then; the list and the strip are on the return list of `home_return.py`.
 
 | Choice | The data preview shows |
 |---|---|
@@ -226,7 +233,7 @@ The same preview serves both modes. In Exploration it shows the table of "Table 
 
 **The column chooser** (built). Hides columns in the preview only. In Audit mode the columns not selected are the candidate of a column drop (section 11); its label reads "Columns (deselect to drop: use the bar above)" (D-0878, PROVISIONAL).
 
-**Tables no plot reads** must be viewable in the preview (D-0457). In Audit mode they are places like any other (section 8). How Exploration reaches them is not decided.
+**Tables no plot reads** must be viewable in the preview (D-0457). In Audit mode they are places like any other (section 8). Exploration reaches them through the Tables section of the left panel (D-1397; section 4).
 
 ## 8. Audit mode: the model
 
@@ -570,7 +577,7 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 | Plot as a lineage place | After the demo (D-0853) |
 | Several chosen places shown together | After the demo (D-0804) |
 | Navigation between templates when the selector is hidden | Not decided |
-| How Exploration reaches a table no plot reads | Not decided (D-0457) |
+| How Exploration reaches a table no plot reads | Decided and built: the Tables section of the left panel (D-1378, D-1397 to D-1400) |
 | A recipe of tables only | Refused before HOME for now (D-0655 point 6) |
 | Making "User verified" required | Not needed: "Confirm and add" records the verification itself (D-0782 point 2, D-0815) |
 | A way for several people (beyond initials) | Later (D-0677) |

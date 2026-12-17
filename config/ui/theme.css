@@ -39,6 +39,7 @@
  *  38. BLUEPRINT screen: the map of the data in the central panel (BP-S19, BP-MAP-CENTRE)
  *  39. BLUEPRINT Claude helper tab (BP-S20): the proposal as a diff, the notes
  *  40. BLUEPRINT: "Add a table from a data file" box on an open recipe (BP-ADD-TABLE, D-1381)
+ *  42. HOME Exploration: the Tables section of the left panel and the greyed T3 (D-1397 to D-1400)
  */
 
 /* ── 1. Layout & Backgrounds ────────────────────────────────────────────── */
@@ -1499,3 +1500,14 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 
 /* ── 40. BLUEPRINT: "Add a table from a data file" box (BP-ADD-TABLE, D-1381; design 8.2; PROVISIONAL; existing tokens only: the white card of section 9a) ──── */
 .spv-bp-addtable { background: #ffffff; border: 1px solid #e9ecef; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); padding: 8px 14px; margin-bottom: 10px; }
+
+/* ── 42. HOME Exploration: the Tables section of the left panel and the greyed T3 (D-1397 to D-1400; PROVISIONAL; existing tokens only: rules_css_style_spec.md sections 1d, 2, 3) ──── */
+/* The list is a radio list of the tables; it scrolls inside 40% of the window so that a recipe with many tables does not push the other panels away. The name is the Secondary size (0.8rem / 600),
+   the line under it the Micro size (0.65rem) in the muted text colour. The state is the radio and its words (the checked radio), not colour. A greyed T3 (a table is picked: it has no Result data)
+   is the muted colour with the not-allowed cursor; the input itself is disabled. The empty plot holder of section 34 is reused for a picked table that no plot reads. */
+.spv-tables-list { max-height: 40vh; overflow: auto; }
+.spv-tables-list .radio { margin: 0 0 4px 0; }
+.spv-table-name { display: block; font-size: 0.8rem; font-weight: 600; color: #1a1a1a; }
+.spv-table-note { display: block; font-size: 0.65rem; font-weight: 400; color: #6c757d; }
+.spv-tables-note { font-size: 0.75rem; color: #6c757d; margin: 0; padding: 4px 2px; }
+.spv-tier-off { color: #6c757d; cursor: not-allowed; }
