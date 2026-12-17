@@ -71,7 +71,13 @@ app/
 ├── blueprint/             # BLUEPRINT's new code (design round 2; slice BP-S14). Imports the libraries and `app/shared` only, never `app.modules`, `app.handlers` or `app.src` (test_import_boundary rule 1).
 │   ├── check_service.py        # CheckService: the build check after each change, "What HOME would say" (the shared gate and data check), the Gallery check, the data check of Validate.
 │   ├── problem_form.py         # From a problem path of the checker to the form node that fixes it.
-│   └── draft_reader.py         # The tables of a draft recipe read from its own example data, for the shared data check (app/shared/gate.py TableReader).
+│   ├── draft_reader.py         # The tables of a draft recipe read from its own example data, for the shared data check (app/shared/gate.py TableReader).
+│   ├── screen.py               # The BLUEPRINT screen as a Shiny module (blueprint_ui, blueprint_server): top bar, left tree and map panel, centre work tabs with Claude last, right forms (BP-S18); draws and routes clicks only, no rule of its own.
+│   ├── screen_model.py         # ScreenModel: the headless controller of one open draft session (tree, steps, forms, check line, each change as ONE undoable edit; no Shiny).
+│   ├── settings.py             # BlueprintSettings and ScreenHooks: what the screen needs from the deployment, built by server.py and handed in (the screen imports no bootloader).
+│   ├── new_recipe_flow.py      # "New recipe from data files": the uploaded files, the id and join choices, and create_session, which scaffolds the draft into a new BLUEPRINT session (no Shiny).
+│   ├── map_panel.py            # The "Map of the data" in the left panel (BP-S19): the shared lineage picture; one selection with the tree; pure parts plus map_ui and map_server.
+│   └── helper_tab.py           # The Claude helper as the last tab of the centre panel (BP-S20, D-1364): HelperPanel is made by ui.py and server.py and mounted by the screen; the screen imports no helper module.
 │
 ├── shared/                # What HOME and BLUEPRINT both use (D-1137; slice BP-S7). Imports the libraries (and Shiny for the notices) only,
 │   │                      # never app.modules, app.handlers or app.src (rule 2 of app/tests/test_import_boundary.py).
@@ -97,7 +103,7 @@ app/
 │   ├── session_handlers.py     # Session panel: import, restore, delete.
 │   ├── export_handlers.py      # Export panel and bundle; the key check (ADR-089).
 │   ├── data_import_handlers.py # Data Import panel: upload, assign, replace metadata.
-│   ├── blueprint_handlers.py   # Blueprint Architect: data analysis recipe import, lineage, TubeMap (~2800 lines).
+│   ├── blueprint_handlers.py   # Blueprint Architect: data analysis recipe import, lineage, TubeMap (~2800 lines). RETIRED at BP-S21; the screen is app/blueprint/screen.py (BP-S18).
 │   ├── gallery_handlers.py     # Gallery: filtering, preview, clone, submission.
 │   ├── ingestion_handlers.py   # Data analysis recipe file ingestion (btn_ingest).
 │   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
