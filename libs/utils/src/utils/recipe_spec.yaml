@@ -95,7 +95,7 @@ elements:
       description: {kind: long_text, help: "The grain of the joined table (what one row is) and the kind of each join"}
       comment: {kind: long_text, help: "A note of the recipe maker; it changes nothing"}
       labels: {kind: mapping, help: "Display names of columns: column name to the text shown"}
-      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run only when a plot reads this table"}
+      tier2: {kind: element, element: tier, help: "The steps of tier 2: they run for this join, also when no plot reads it"}
   group:
     required: [ui_label, plots]
     optional: [description, comment]
