@@ -81,7 +81,7 @@ def test_audit_t3_without_audited_steps_is_the_plain_t3():
 
 @pytest.mark.parametrize("view", ["SRC", "T1", "T2"])
 def test_audit_mode_shows_the_original_tables_for_the_other_views(view):
-    """Audit steps apply to T3 only (slice B); T1, T2 and Source stay the original tables even with audited steps."""
+    """The badge of Source, T1 and T2 does not change with the count of T3 audit steps (a column drop may be tried at T1 and T2 too, D-0878; this badge only counts the T3 steps)."""
     exploration = view_badge(view, True, False, mode="exploration", source_table="t")
     audit = view_badge(view, True, False, mode="audit", audited_steps=3, source_table="t")
     assert audit == exploration
