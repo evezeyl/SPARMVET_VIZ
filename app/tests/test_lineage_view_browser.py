@@ -471,12 +471,17 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
 
 
 def _settled_map_box(page: Page) -> dict:
-    """The box of the map once the page has stopped scrolling (a plain wheel scrolls the page, smoothly, and slower under load): wait for the page state, the same top for 5 frames, never for a time."""
-    page.evaluate("""() => new Promise(res => {
+    """The box of the map once the page has stopped scrolling (a plain wheel scrolls the page, smoothly, and slower under load): wait for the page state, the same top for 5 frames, at most about 2 s."""
+    settled = page.evaluate("""() => new Promise(res => {
         const el = document.querySelector('#lineage_root .spv-lin-map'); let last = null, same = 0;
+        const started = Date.now();
         const tick = () => { const t = el.getBoundingClientRect().top; const y = window.scrollY + ',' + t;
-            same = (y === last) ? same + 1 : 0; last = y; if (same >= 5) res(true); else requestAnimationFrame(tick); };
+            same = (y === last) ? same + 1 : 0; last = y;
+            if (same >= 5) res(true);
+            else if (Date.now() - started > 2000) res(false);
+            else requestAnimationFrame(tick); };
         tick(); })""")
+    assert settled, "the page kept scrolling for 2 s: the map box may be stale, so the wheel test cannot aim at it"
     return page.locator("#lineage_root .spv-lin-map").bounding_box()
 
 
