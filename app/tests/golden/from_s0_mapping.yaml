@@ -4,6 +4,7 @@ names_status: 'PLACEHOLDER: the place ids are the PROVISIONAL placeholders of st
 rules:
 - 'kind by rule 5.1 (D-1450): own steps and the read table has a tier 2 -> named_t3; own steps and only a T1 -> named_t2; no own steps -> none'
 - 'move of D-1469: the two ST22 multi-resistance plots -> named T3 on the shared named T2 samples_one_row'
+- 'named T2 (Eve answer 264): writes `from: <table>`, the T1 of its own table; a named T3 reads a named T2 of its own table (D-1470)'
 join_merges:
 - recipe: testing/recipes::cgmlst_hamming
   joins:
@@ -18,42 +19,42 @@ recipes:
         kind: named_t2
         table: MLST_with_metadata
         origin: tier2 of the table today
-        from: null
+        from: MLST_with_metadata
       QA_AMR_per_sample_prepared:
         kind: named_t2
         table: QA_AMR_per_sample
         origin: tier2 of the table today
-        from: null
+        from: QA_AMR_per_sample
       QA_aggregated_no_key_prepared:
         kind: named_t2
         table: QA_aggregated_no_key
         origin: tier2 of the table today
-        from: null
+        from: QA_aggregated_no_key
       QA_fanout_exhibit_prepared:
         kind: named_t2
         table: QA_fanout_exhibit
         origin: tier2 of the table today
-        from: null
+        from: QA_fanout_exhibit
       QA_population_zscore_prepared:
         kind: named_t2
         table: QA_population_zscore
         origin: tier2 of the table today
-        from: null
+        from: QA_population_zscore
       ResFinder_prepared:
         kind: named_t2
         table: ResFinder
         origin: tier2 of the table today
-        from: null
+        from: ResFinder
       ST22_Anchor_prepared:
         kind: named_t2
         table: ST22_Anchor
         origin: tier2 of the table today
-        from: null
+        from: ST22_Anchor
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
         origin: shared step 2 of both multi-resistance tier 3 (D-1469)
-        from: null
+        from: ResFinder_with_metadata
       resfinder_hits_status_filled:
         kind: named_t3
         table: ResFinder
@@ -73,7 +74,7 @@ recipes:
         kind: named_t2
         table: PlasmidFinder_with_metadata
         origin: tier 3 of plot plasmid_by_country
-        from: null
+        from: PlasmidFinder_with_metadata
       virulence_gene_counts:
         kind: named_t3
         table: ST22_Anchor
@@ -136,7 +137,7 @@ recipes:
         reads_today: T3 own
         kind: named_t2
         place: plasmids_per_country
-        place_from: null
+        place_from: PlasmidFinder_with_metadata
         from: plasmids_per_country
       qa_aggregated_no_key:
         table: QA_aggregated_no_key
@@ -238,12 +239,12 @@ recipes:
         kind: named_t2
         table: pairs
         origin: tier2 of the table today
-        from: null
+        from: pairs
       isolate_typing:
         kind: named_t2
         table: typing_qc
         origin: tier2 of the table today
-        from: null
+        from: typing_qc
       pairs_per_distance_and_missing:
         kind: named_t3
         table: pairs
@@ -287,7 +288,7 @@ recipes:
         kind: named_t2
         table: figshare_triple_join
         origin: tier2 of the table today
-        from: null
+        from: figshare_triple_join
     plots:
       plot_a_phenotype_bar:
         table: figshare_triple_join
@@ -346,7 +347,7 @@ recipes:
         kind: named_t2
         table: Result
         origin: tier2 of the table today
-        from: null
+        from: Result
     plots:
       samples_per_year:
         table: All_samples
@@ -374,11 +375,16 @@ recipes:
         from: Variants_joined
   app/tests/equality/recipes::1_test_data_ST22_dummy_dirty:
     places:
+      ResFinder_prepared:
+        kind: named_t2
+        table: ResFinder
+        origin: tier2 of the table today
+        from: ResFinder
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
         origin: shared step 2 of both multi-resistance tier 3 (D-1469)
-        from: null
+        from: ResFinder_with_metadata
       multiresistant_per_country:
         kind: named_t3
         table: ResFinder_with_metadata
@@ -393,7 +399,7 @@ recipes:
         kind: named_t2
         table: PlasmidFinder_with_metadata
         origin: tier 3 of plot plasmid_by_country
-        from: null
+        from: PlasmidFinder_with_metadata
     plots:
       multi_resistance_by_country:
         table: ResFinder_with_metadata
@@ -416,15 +422,20 @@ recipes:
         reads_today: T3 own
         kind: named_t2
         place: plasmids_per_country
-        place_from: null
+        place_from: PlasmidFinder_with_metadata
         from: plasmids_per_country
   app/tests/equality/recipes::1_test_data_ST22_dummy_dirty_no_null_text:
     places:
+      ResFinder_prepared:
+        kind: named_t2
+        table: ResFinder
+        origin: tier2 of the table today
+        from: ResFinder
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
         origin: shared step 2 of both multi-resistance tier 3 (D-1469)
-        from: null
+        from: ResFinder_with_metadata
       multiresistant_per_country:
         kind: named_t3
         table: ResFinder_with_metadata
@@ -439,7 +450,7 @@ recipes:
         kind: named_t2
         table: PlasmidFinder_with_metadata
         origin: tier 3 of plot plasmid_by_country
-        from: null
+        from: PlasmidFinder_with_metadata
     plots:
       multi_resistance_by_country:
         table: ResFinder_with_metadata
@@ -462,15 +473,20 @@ recipes:
         reads_today: T3 own
         kind: named_t2
         place: plasmids_per_country
-        place_from: null
+        place_from: PlasmidFinder_with_metadata
         from: plasmids_per_country
   app/tests/equality/recipes::1_test_data_ST22_dummy_emptied:
     places:
+      ResFinder_prepared:
+        kind: named_t2
+        table: ResFinder
+        origin: tier2 of the table today
+        from: ResFinder
       samples_one_row:
         kind: named_t2
         table: ResFinder_with_metadata
         origin: shared step 2 of both multi-resistance tier 3 (D-1469)
-        from: null
+        from: ResFinder_with_metadata
       multiresistant_per_country:
         kind: named_t3
         table: ResFinder_with_metadata
@@ -485,7 +501,7 @@ recipes:
         kind: named_t2
         table: PlasmidFinder_with_metadata
         origin: tier 3 of plot plasmid_by_country
-        from: null
+        from: PlasmidFinder_with_metadata
     plots:
       multi_resistance_by_country:
         table: ResFinder_with_metadata
@@ -508,7 +524,7 @@ recipes:
         reads_today: T3 own
         kind: named_t2
         place: plasmids_per_country
-        place_from: null
+        place_from: PlasmidFinder_with_metadata
         from: plasmids_per_country
   app/tests/fixtures::simple_recipe:
     places: {}

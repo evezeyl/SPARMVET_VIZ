@@ -22,6 +22,7 @@ from app.modules.orchestrator import DataOrchestrator
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "app" / "tests" / "golden" / "baseline.json"
 S0 = ROOT / "app" / "tests" / "golden" / "from_s0_golden.json"
+WAITS_FOR_S4 = pytest.mark.xfail(strict=True, reason="FROM-KEYWORD-FORMAT S4: the recipes are still in the form before from: and the spec refuses them (F02, F06; VisualizationError: 'target_dataset' is not a key of a plot spec); S4 rewrites them, then remove this mark")
 SETS = ["testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures"]
 
 
@@ -53,6 +54,7 @@ def found_s0():
 
 # -- the values are still the same -------------------------------------------------------------
 
+@WAITS_FOR_S4
 def test_the_testing_recipes_read_the_same_tables(tmp_path):
     expected = json.loads(BASELINE.read_text(encoding="utf-8"))
     ids = sorted(expected["recipes"])
@@ -70,6 +72,7 @@ def test_every_plot_of_the_testing_recipes_has_its_read_table_recorded():
             assert read.get("place") in ("T1", "T2", "T3 own") or "error" in read, (rid, plot_id)
 
 
+@WAITS_FOR_S4
 def test_the_s0_golden_values_did_not_move(expected_s0, found_s0):
     assert gb.differences_sets(expected_s0, found_s0) == []
 

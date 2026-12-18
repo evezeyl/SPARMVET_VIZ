@@ -68,7 +68,12 @@ def _plots(raw: dict) -> list[tuple[str, str]]:
 
 
 def _collections(raw: dict) -> set:
+    """Every table of the recipe: data tables, look-up tables, the metadata, the joins, and what a plot targets."""
     found = set((raw.get("joins") or {}).keys())
+    found |= set((raw.get("data_schemas") or {}).keys())
+    found |= set((raw.get("additional_datasets_schemas") or {}).keys())
+    if raw.get("metadata_schema"):
+        found.add("metadata_schema")
     found |= {t for _, t in _plots(raw)}
     return found
 
@@ -116,8 +121,8 @@ def problems(mapping: dict) -> list[str]:
                 parent = places.get(place["from"])
                 if not parent or parent["kind"] != "named_t2" or parent["table"] != place["table"]:
                     out.append(f"{key}: named T3 {place_id} must read a named T2 of its own table (D-1470), it reads {place['from']!r}")
-            elif place["from"] is not None:
-                out.append(f"{key}: named T2 {place_id} writes no from (D-1455)")
+            elif place["from"] != place["table"]:
+                out.append(f"{key}: named T2 {place_id} must write from: {place['table']} (the T1 of its table, Eve answer 264), it has {place['from']!r}")
         # every table that has tier-2 steps today has exactly one named T2 for them (study 11.1)
         for table in sorted(_collections(raw)):
             if tier2_steps(raw, table):
@@ -205,7 +210,7 @@ def test_every_plot_is_present_once(mapping):
 
 
 def test_the_counts_of_the_places(mapping):
-    """The recount of study 11.1: shipped recipes 13 named T2 and 7 named T3; equality copies 6 and 6 (they have no tier 2 of a table today)."""
+    """The recount of study 11.1: shipped recipes 13 named T2 and 7 named T3; equality copies 9 and 6 (3 per copy: ResFinder's table tier 2, plus the 2 from the plots)."""
     def count(folder_prefix):
         t2 = t3 = 0
         for key, entry in mapping["recipes"].items():
@@ -215,7 +220,7 @@ def test_the_counts_of_the_places(mapping):
         return t2, t3
     shipped = [count("testing/recipes"), count("testing/recipes/retest")]
     assert (sum(c[0] for c in shipped), sum(c[1] for c in shipped)) == (13, 7)
-    assert count("app/tests/equality/recipes") == (6, 6)
+    assert count("app/tests/equality/recipes") == (9, 6)
     assert count("app/tests/fixtures") == (0, 0) and count(GALLERY) == (0, 0)
 
 
@@ -243,6 +248,18 @@ def _mutated(mapping, change):
     other = copy.deepcopy(mapping)
     change(other)
     return problems(other)
+
+
+def test_a_missing_table_tier_two_place_in_a_copy_is_seen(mapping):
+    def change(m):
+        del m["recipes"]["app/tests/equality/recipes::1_test_data_ST22_dummy_dirty"]["places"]["ResFinder_prepared"]
+    assert any("ResFinder has tier-2 steps today" in line for line in _mutated(mapping, change))
+
+
+def test_a_named_t2_without_its_table_as_from_is_seen(mapping):
+    def change(m):
+        m["recipes"]["testing/recipes::1_test_data_ST22_dummy"]["places"]["ResFinder_prepared"]["from"] = None
+    assert any("ResFinder_prepared" in line and "from:" in line for line in _mutated(mapping, change))
 
 
 def test_a_wrong_kind_is_seen(mapping):
