@@ -133,21 +133,21 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-18): as recommended. Close CLEAN-SAVED-1, SESSIONS-MANY-DATASETS, STAT-FUNCTION-NONFINITE-WARN-1 and RULE-SECTION-8-BROWSER-FILES only after the coordinator lists, for each, the decision that covers it; keep CHECK-ON-SELECT until she re-reads its eight questions.
 
 249.16 **QUESTIONS-PARKED-UNTIL-REFACTOR-STEP** (yes/no): split the line: row (i) can be asked now; row (ii) is the old tier-3 button of the old screen (moot). Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): split it. Close row (ii) (the old tier-3 button, moot); write row (i) as its own question for Eve.
 
 249.17 **DEMO-USERS-1** (yes/no): the demo is past. Close as moot? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): remove the task DEMO-USERS-1 (the user demo of three configurations is no longer wanted).
 
 249.18 **EXPORT-CHECK-1** (yes/no): the manual export retest by a person is due now the export is rebuilt. Do it yourself, or ask for a scripted walk? Recommend: a scripted walk first, then your look.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): close EXPORT-CHECK-1 for now. She tests the export herself, not systematically. The automated test `app/tests/test_export_download.py` stays. (Reading of her words, flagged.)
 
 #### Export and sessions
 
 249.19 **EXPORT-BUILT-DIFFERS-C5**: the `# Results` and `# Technical` structure (D-0491) and tables by name: does it stand after D-1320 (the report as a reminder of changes)? Options: keep / replace by the D-1320 form. Recommend: replace; the design-page owner confirms.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): keep `# Results` then `# Technical` (D-0491). Results is for the user (groups, plots, table results, the table of changes of D-1320). Technical is a guide to the bundle: pointers that say where each thing is (recipe names, audit steps file, data files, the named T3 files, the session); it holds no copy of the recipe and no "recipe as run" listing (D-1320). (Reading of her words, flagged.)
 
 249.20 **BUNDLE-IMPORT-WITHOUT-RECIPE**: where should "Import bundle" live now? Options: Export panel (as built) / Session panel next to "Import session (.zip)". Recommend: the Session panel.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): this is already decided (D-1317 four buttons, D-1340 field "Import bundle" in the Reproducibility bundle panel, D-1342 each import takes only its own zip). No change of place. Only note for the `from:` work: the panel is shown only when a recipe is chosen, while the import needs none; not asked now.
 
 249.21 **HASH-REC-BUILD** (yes/no): the wait for the export design is gone (ES-7 built). May it start? Recommend: yes.
    Your answer: ______
