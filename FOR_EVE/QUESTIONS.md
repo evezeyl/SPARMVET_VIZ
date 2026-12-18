@@ -247,9 +247,69 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 249.52 **TEXTS-FOLLOW-UP and ADRS-FOR-DECISIONS-WITHOUT-ONE**: the owner-left texts of 2026-11-20 (probably closed) and your choice between history and ADRs. Recommend: a scribe re-checks the first; you choose for the second (ADR per decision / the ledger as the only record, as D-1260 says for the ledger).
    Your answer: ______
 
+### 250. The New join form and the metadata (asked 2026-12-18)
+
+When a recipe has a metadata table, should the "New join" form say that the metadata must also be chosen under "Join with these tables"?
+- a. Yes: the form says it, so the user is not surprised by a missing join. Recommended.
+- b. No: the form stays as it is; the check reports a missing metadata join.
+
+Your answer: ______
+
+### 251. A picked table that a plot reads directly, with no buttons (asked 2026-12-18)
+
+A table that the open plot reads directly still draws that plot, with no buttons. D-1413 speaks of "another tab". Is that right?
+- a. Yes, as built: the plot draws when its own table is picked. Recommended.
+- b. No: show the empty-area sentence even for the plot's own table.
+
+Your answer: ______
+
+### 252. A double click outside the held plot's lineage (asked 2026-12-18)
+
+After a double click on a table outside the lineage of the held plot, HOME forgets the held plot. "Show" now takes the double-click path. Is that right?
+- a. Yes: the double click is the new choice, and the old plot is forgotten. Recommended.
+- b. No: keep the held plot, and show the table below it, as for a click inside its lineage.
+
+Your answer: ______
+
+### 253. The slow test SLOW-EXPLORATION-APPLY (asked 2026-12-18)
+
+The test takes 992 s. 57 % of it is the deliberate idle check over four setups.
+- a. One setup per change; all four in the full run. Recommended: the full run keeps the whole check, the short tests stay fast. About 57 % moves out of the short runs.
+- b. Share the app for the short tests: about 7 % saved, with a risk that state carries over between tests.
+- c. A shorter settle window: weakens the check.
+
+Your answer: ______
+
+### 254. An indented trailing comment in BLUEPRINT (asked 2026-12-18)
+
+A minor edge: an indented trailing comment of the previous section moves with the next section when a section is added (`add_key`). Fix it, or accept it?
+- a. Fix it: the comment stays with its section. Recommended.
+- b. Accept it: write it down as a known limit.
+
+Your answer: ______
+
+### 255. The second line of the data-changed notice (asked 2026-12-18)
+
+After an upload, two lines show. The first is the upload's own line: "N file(s) imported and kept by the app; your own files were not changed. Plots are refreshing now. <file -> tables>. This data is a session of its own". The second line says: "A source data file of this project changed. The tables and plots are rebuilt from the new files. Suggestion: check the new values in the data table." The two lines differ: the second adds the suggestion. The second line also appears after a Restore, after loading the example data and after a session import.
+- A. Drop the second line only after an upload. This needs a new signal from Data Import to HOME.
+- B. Drop the second line for every cause, and make each action's own line say that the data changed, with the suggestion. This follows the rule "one action, one line". Recommended.
+- C. Drop it after an upload and put the suggestion into the upload line; keep it for the other causes.
+- D. Keep both lines as they are.
+
+Your answer: ______
+
+### 256. A data file that ends with two blank lines (asked 2026-12-18)
+
+A data file that ends with two blank lines gets an extra row in which every value is missing. One trailing newline is fine. The cut-or-ragged file tests found this (`libs/ingestion/tests/test_cut_and_ragged_files.py`, marked as a known failure for now).
+- A. Refuse the file and name the line. Nothing changes a result silently. Recommended.
+- B. Drop the blank lines at the end silently.
+- C. Leave it as it is.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.52 are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
