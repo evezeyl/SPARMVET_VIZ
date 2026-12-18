@@ -1,0 +1,862 @@
+format: from-keyword S0 mapping, one entry per recipe; old plot id -> new place and kind (study 11.1, 12 row S0)
+names_status: 'PLACEHOLDER: the place ids are the PROVISIONAL placeholders of study 11.1; the real names come from the data scientist agent and are fixed by Eve (D-1465) and measured against the name budget
+  (study 7.6)'
+rules:
+- 'kind by rule 5.1 (D-1450): own steps and the read table has a tier 2 -> named_t3; own steps and only a T1 -> named_t2; no own steps -> none'
+- 'move of D-1469: the two ST22 multi-resistance plots -> named T3 on the shared named T2 samples_one_row'
+join_merges:
+- recipe: testing/recipes::cgmlst_hamming
+  joins:
+  - typing_qc
+  - pairs
+  into: pairs_with_information
+  named_by: study 11.3 (D-1462, D-1464); the name is a placeholder
+recipes:
+  testing/recipes::1_test_data_ST22_dummy:
+    places:
+      MLST_with_metadata_prepared:
+        kind: named_t2
+        table: MLST_with_metadata
+        origin: tier2 of the table today
+        from: null
+      QA_AMR_per_sample_prepared:
+        kind: named_t2
+        table: QA_AMR_per_sample
+        origin: tier2 of the table today
+        from: null
+      QA_aggregated_no_key_prepared:
+        kind: named_t2
+        table: QA_aggregated_no_key
+        origin: tier2 of the table today
+        from: null
+      QA_fanout_exhibit_prepared:
+        kind: named_t2
+        table: QA_fanout_exhibit
+        origin: tier2 of the table today
+        from: null
+      QA_population_zscore_prepared:
+        kind: named_t2
+        table: QA_population_zscore
+        origin: tier2 of the table today
+        from: null
+      ResFinder_prepared:
+        kind: named_t2
+        table: ResFinder
+        origin: tier2 of the table today
+        from: null
+      ST22_Anchor_prepared:
+        kind: named_t2
+        table: ST22_Anchor
+        origin: tier2 of the table today
+        from: null
+      samples_one_row:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        origin: shared step 2 of both multi-resistance tier 3 (D-1469)
+        from: null
+      resfinder_hits_status_filled:
+        kind: named_t3
+        table: ResFinder
+        origin: tier 3 of plot amr_heatmap
+        from: ResFinder_prepared
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_country without its step 2 (D-1469)
+        from: samples_one_row
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_source without its step 2 (D-1469)
+        from: samples_one_row
+      plasmids_per_country:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        origin: tier 3 of plot plasmid_by_country
+        from: null
+      virulence_gene_counts:
+        kind: named_t3
+        table: ST22_Anchor
+        origin: tier 3 of plot virulence_bar
+        from: ST22_Anchor_prepared
+    plots:
+      amr_heatmap:
+        table: ResFinder
+        reads_today: T3 own
+        kind: named_t3
+        place: resfinder_hits_status_filled
+        place_from: ResFinder_prepared
+        from: resfinder_hits_status_filled
+      assembly_quality_dotplot:
+        table: Quast_with_metadata
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Quast_with_metadata
+      miaou:
+        table: Quast_with_metadata
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Quast_with_metadata
+      mlst_bar:
+        table: MLST_with_metadata
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: MLST_with_metadata_prepared
+      multi_resistance_by_country:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_country
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_source
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_source
+      phenotype_genome_length_fragmentation:
+        table: Summary_phenotype_length_fragmentation
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Summary_phenotype_length_fragmentation
+      plasmid_by_country:
+        table: PlasmidFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t2
+        place: plasmids_per_country
+        place_from: null
+        from: plasmids_per_country
+      qa_aggregated_no_key:
+        table: QA_aggregated_no_key
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: QA_aggregated_no_key_prepared
+      qa_amr_genes_per_sample:
+        table: QA_AMR_per_sample
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: QA_AMR_per_sample_prepared
+      qa_facet_by_mapping:
+        table: QA_year_types
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: QA_year_types
+      qa_fanout_rows_per_sample:
+        table: QA_fanout_exhibit
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: QA_fanout_exhibit_prepared
+      qa_l50_integer:
+        table: QA_L50_integer
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: QA_L50_integer
+      qa_population_zscore:
+        table: QA_population_zscore
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: QA_population_zscore_prepared
+      qa_sequence_type_missing:
+        table: QA_ST_with_NA
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: QA_ST_with_NA
+      qa_year_label:
+        table: QA_year_types
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: QA_year_types
+      qc_reads_horizontal_barplot:
+        table: QC_Reads_Anchor
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: QC_Reads_Anchor
+      virulence_bar:
+        table: ST22_Anchor
+        reads_today: T3 own
+        kind: named_t3
+        place: virulence_gene_counts
+        place_from: ST22_Anchor_prepared
+        from: virulence_gene_counts
+      virulence_variants:
+        table: ST22_Anchor
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: ST22_Anchor_prepared
+      year_distribution:
+        table: MLST_with_metadata
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: MLST_with_metadata_prepared
+  testing/recipes::3_test_no_joins:
+    places: {}
+    plots:
+      sequence_type_counts:
+        table: MLST
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: MLST
+  testing/recipes::cgmlst_hamming:
+    places:
+      pair_distances:
+        kind: named_t2
+        table: pairs
+        origin: tier2 of the table today
+        from: null
+      isolate_typing:
+        kind: named_t2
+        table: typing_qc
+        origin: tier2 of the table today
+        from: null
+      pairs_per_distance_and_missing:
+        kind: named_t3
+        table: pairs
+        origin: tier 3 of plot hamming_scatter
+        from: pair_distances
+      isolates_per_missing_category:
+        kind: named_t3
+        table: typing_qc
+        origin: tier 3 of plot missing_alleles_categories
+        from: isolate_typing
+      isolate_percent_typed:
+        kind: named_t3
+        table: typing_qc
+        origin: tier 3 of plot pct_typed
+        from: isolate_typing
+    plots:
+      hamming_scatter:
+        table: pairs
+        reads_today: T3 own
+        kind: named_t3
+        place: pairs_per_distance_and_missing
+        place_from: pair_distances
+        from: pairs_per_distance_and_missing
+      missing_alleles_categories:
+        table: typing_qc
+        reads_today: T3 own
+        kind: named_t3
+        place: isolates_per_missing_category
+        place_from: isolate_typing
+        from: isolates_per_missing_category
+      pct_typed:
+        table: typing_qc
+        reads_today: T3 own
+        kind: named_t3
+        place: isolate_percent_typed
+        place_from: isolate_typing
+        from: isolate_percent_typed
+  testing/recipes::figshare_integration:
+    places:
+      figshare_triple_join_prepared:
+        kind: named_t2
+        table: figshare_triple_join
+        origin: tier2 of the table today
+        from: null
+    plots:
+      plot_a_phenotype_bar:
+        table: figshare_triple_join
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: figshare_triple_join_prepared
+      plot_b_genotype_bar:
+        table: figshare_triple_join
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: figshare_triple_join_prepared
+      plot_c_resistance_class:
+        table: figshare_triple_join
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: figshare_triple_join_prepared
+  testing/recipes::stress_test_master:
+    places: {}
+    plots:
+      stress_species_amr:
+        table: Master_Collection
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Master_Collection
+  testing/recipes/retest::retest_bad_select_column:
+    places: {}
+    plots:
+      bad_select_genes_bar:
+        table: Genes_joined
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Genes_joined
+  testing/recipes/retest::retest_broken_header:
+    places: {}
+    plots:
+      broken_header_genes_bar:
+        table: Genes_joined
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Genes_joined
+  testing/recipes/retest::retest_tier2:
+    places:
+      Result_prepared:
+        kind: named_t2
+        table: Result
+        origin: tier2 of the table today
+        from: null
+    plots:
+      samples_per_year:
+        table: All_samples
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: All_samples
+      value_by_group:
+        table: Result
+        reads_today: T2
+        kind: none
+        place: null
+        place_from: null
+        from: Result_prepared
+  testing/recipes/retest::retest_top_n_other:
+    places: {}
+    plots:
+      variants_bar:
+        table: Variants_joined
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: Variants_joined
+  app/tests/equality/recipes::1_test_data_ST22_dummy_dirty:
+    places:
+      samples_one_row:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        origin: shared step 2 of both multi-resistance tier 3 (D-1469)
+        from: null
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_country without its step 2 (D-1469)
+        from: samples_one_row
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_source without its step 2 (D-1469)
+        from: samples_one_row
+      plasmids_per_country:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        origin: tier 3 of plot plasmid_by_country
+        from: null
+    plots:
+      multi_resistance_by_country:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_country
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_source
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_source
+      plasmid_by_country:
+        table: PlasmidFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t2
+        place: plasmids_per_country
+        place_from: null
+        from: plasmids_per_country
+  app/tests/equality/recipes::1_test_data_ST22_dummy_dirty_no_null_text:
+    places:
+      samples_one_row:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        origin: shared step 2 of both multi-resistance tier 3 (D-1469)
+        from: null
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_country without its step 2 (D-1469)
+        from: samples_one_row
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_source without its step 2 (D-1469)
+        from: samples_one_row
+      plasmids_per_country:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        origin: tier 3 of plot plasmid_by_country
+        from: null
+    plots:
+      multi_resistance_by_country:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_country
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_source
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_source
+      plasmid_by_country:
+        table: PlasmidFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t2
+        place: plasmids_per_country
+        place_from: null
+        from: plasmids_per_country
+  app/tests/equality/recipes::1_test_data_ST22_dummy_emptied:
+    places:
+      samples_one_row:
+        kind: named_t2
+        table: ResFinder_with_metadata
+        origin: shared step 2 of both multi-resistance tier 3 (D-1469)
+        from: null
+      multiresistant_per_country:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_country without its step 2 (D-1469)
+        from: samples_one_row
+      multiresistant_per_source:
+        kind: named_t3
+        table: ResFinder_with_metadata
+        origin: tier 3 of plot multi_resistance_by_source without its step 2 (D-1469)
+        from: samples_one_row
+      plasmids_per_country:
+        kind: named_t2
+        table: PlasmidFinder_with_metadata
+        origin: tier 3 of plot plasmid_by_country
+        from: null
+    plots:
+      multi_resistance_by_country:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_country
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_country
+      multi_resistance_by_source:
+        table: ResFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t3
+        place: multiresistant_per_source
+        place_from: samples_one_row
+        moved_by: D-1469
+        from: multiresistant_per_source
+      plasmid_by_country:
+        table: PlasmidFinder_with_metadata
+        reads_today: T3 own
+        kind: named_t2
+        place: plasmids_per_country
+        place_from: null
+        from: plasmids_per_country
+  app/tests/fixtures::simple_recipe:
+    places: {}
+    plots:
+      simple_value_by_group:
+        table: main_collection
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: main_collection
+  assets/gallery_data::area_simple:
+    places: {}
+    plots:
+      area_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::bar_grouped:
+    places: {}
+    plots:
+      bar_grouped:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::bar_horizontal:
+    places: {}
+    plots:
+      bar_horizontal:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::bar_simple:
+    places: {}
+    plots:
+      bar_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::beeswarm_sina:
+    places: {}
+    plots:
+      beeswarm_sina:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::boxplot_faceted:
+    places: {}
+    plots:
+      boxplot_faceted:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::boxplot_simple:
+    places: {}
+    plots:
+      boxplot_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::bubble:
+    places: {}
+    plots:
+      bubble:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::connected_scatter:
+    places: {}
+    plots:
+      connected_scatter:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::density_2d_bin:
+    places: {}
+    plots:
+      density_2d_bin:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::density_simple:
+    places: {}
+    plots:
+      density_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::dumbbell:
+    places: {}
+    plots:
+      dumbbell:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::ecdf:
+    places: {}
+    plots:
+      ecdf:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::error_bar:
+    places: {}
+    plots:
+      error_bar:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::freqpoly:
+    places: {}
+    plots:
+      freqpoly:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::heatmap_correlation:
+    places: {}
+    plots:
+      heatmap_correlation:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::histogram_simple:
+    places: {}
+    plots:
+      histogram_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::jitter_strip:
+    places: {}
+    plots:
+      jitter_strip:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::line_grouped:
+    places: {}
+    plots:
+      line_grouped:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::line_simple:
+    places: {}
+    plots:
+      line_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::lollipop_advanced:
+    places: {}
+    plots:
+      lollipop_advanced:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::point_faceted:
+    places: {}
+    plots:
+      point_faceted:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::point_simple:
+    places: {}
+    plots:
+      point_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::proportion_bar:
+    places: {}
+    plots:
+      proportion_bar:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::qq_plot:
+    places: {}
+    plots:
+      qq_plot:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::ridgeline_advanced:
+    places: {}
+    plots:
+      ridgeline_advanced:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::scatter_smooth:
+    places: {}
+    plots:
+      scatter_smooth:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::stacked_area:
+    places: {}
+    plots:
+      stacked_area:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::stacked_bar:
+    places: {}
+    plots:
+      stacked_bar:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::step_chart:
+    places: {}
+    plots:
+      step_chart:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::tile_simple:
+    places: {}
+    plots:
+      tile_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::violin_boxplot:
+    places: {}
+    plots:
+      violin_boxplot:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::violin_faceted:
+    places: {}
+    plots:
+      violin_faceted:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
+  assets/gallery_data::violin_simple:
+    places: {}
+    plots:
+      violin_simple:
+        table: example
+        reads_today: T1
+        kind: none
+        place: null
+        place_from: null
+        from: example
