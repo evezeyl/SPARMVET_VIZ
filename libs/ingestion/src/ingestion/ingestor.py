@@ -193,7 +193,8 @@ def ingest_file(path: Path, dataset_name: str, dataset_schema: Dict[str, Any], k
 
 def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
     """Refuse a tab-separated file that has a row with FEWER fields than the header (D-0965). Polars pads such a row with missing values, so nothing else
-    would tell the user; a row with more fields is refused by the reader itself (`validate_read`). A blank line (the one at the end of a file) is not a row,
+    would tell the user. A row with MORE fields is refused too, with its line number: `validate_read` calls this first when the reader fails, because
+    the reader's own words do not name the line. A blank line (the one at the end of a file) is not a row,
     a quoted field may hold a tab or a newline (the line number is the line the row starts on, the header is line 1), and a row with empty last fields
     keeps its tabs and so has the full number of fields. A Parquet file has no rows of text and is not checked."""
     if file_kind(path) != "tsv":
@@ -210,6 +211,12 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
             if width is None:
                 width = len(row)
                 continue
+            if row and len(row) > width:
+                raise IngestionError(
+                    f"The file '{file_name}' (table '{dataset_name}') cannot be read in full: found more fields than the header, on line {start} ({len(row)} "
+                    f"field(s), the header has {width}).",
+                    tip="Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved "
+                        "as UTF-8 text.")
             if row and len(row) < width:
                 raise IngestionError(
                     f"The file '{file_name}' (table '{dataset_name}') has a row with fewer fields than the header: line {start} has {len(row)} "
@@ -231,6 +238,8 @@ def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Opt
     try:
         lf.null_count().collect(engine="streaming")
     except CONTENT_ERRORS as exc:
+        if path is not None:
+            check_row_widths(Path(path), dataset_name, file_name)    # raises with the line number when the cause is a row of the wrong width
         raise _unreadable(file_name, exc, dataset_name) from exc
     if path is not None:
         check_row_widths(Path(path), dataset_name, file_name)
