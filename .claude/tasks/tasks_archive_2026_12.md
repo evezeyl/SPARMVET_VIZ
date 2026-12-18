@@ -500,6 +500,9 @@ Moved from `.claude/tasks/tasks.md` by the task-cleaning pass of 2026-12-17 (don
 
 ## Closed 2026-12-18 (records pass; ledger D-1431, D-1438, D-1440, D-1441; Eve's answers 249.2, 249.11, 249.13)
 
+- [x] **BLUEPRINT-SCAFFOLD-LONG-ROW-WORDING** `[sonnet/low]`: the BLUEPRINT scaffold reader calls the shared `check_row_widths`, so it names the line as HOME does; BLUEPRINT also refuses a short row (D-0965, D-1434). Merged 5e0fb03e (builder commits e62aaf7e, 352b7e01). Reviewed by the coordinator.
+- [x] **STALE-LONG-ROW-WORDING-CHECK** `[haiku/low]`: old Polars wording of a long row fixed in `test_quality_register.md`. Merged 5e0fb03e.
+
 - [x] **LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING** `[sonnet/medium]`: a step at a result table no plot reads is listed in every plot's audit panel; alternative: a removal control in the lineage panel. Waits for the owner.
   - **Waits for (wave 2):** is a step at a table no plot reads listed on every plot's audit panel, or removed from a control in the lineage panel. CLOSED 2026-12-18: covered by D-1416, D-1419, D-1420 (Eve, 249.2).
 - [x] **AUDIT-OLD-STEP-DECIMAL** `[sonnet/medium]` — an OLD saved audit step, or a recipe's own filter step, with a decimal on an integer column: keep comparing as a number (as built) or refuse everywhere. Waits for the owner. CLOSED 2026-12-18: kept as built (D-1440, Eve, 249.13).

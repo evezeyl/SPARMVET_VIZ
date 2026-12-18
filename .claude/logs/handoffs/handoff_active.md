@@ -2,17 +2,12 @@
 
 ## OPEN STATE 2026-12-18 (coordinator b536ea45; read first, supersedes every block below)
 
-- **dev head:** dev = 68d21905 (merge: task/ingest-cut-ragged), pushed to origin.
-- **Merged today:** records 8cc74053 (ledger D-1424 to D-1443, tasks, questions 248 to 256); design study 9d83963f (`.claude/design/studies/from_keyword_2026-12/DESIGN.md`); S0 of FROM-KEYWORD-FORMAT b3096d44 (golden values, `tmpAI/reports/from_s0_golden_*`); INGEST-CUT-RAGGED-CHECK (task/ingest-cut-ragged; review `tmpAI/reports/ingest_cut_ragged_review.md`). INGEST-CUT-RAGGED-CHECK 68d21905 (a row with more fields refused naming the line; review headless 18414 passed, 0 failed).
-- **Waiting for Eve:**
-  - Question 257: the `from:` design points 257.1 to 257.15. S1 to S9 of FROM-KEYWORD-FORMAT wait for it.
-  - Questions 250 to 256 (250 New join form, 251 open plot with a picked table, 252 double click outside the lineage, 253 slow test, 254 BLUEPRINT comment edge, 255 second line of the data-changed notice, 256 two blank lines at the end of a data file).
-  - Questions 249.16 to 249.52: not answered; nothing recorded or deleted for them.
-  - Reports she asked for: 249.1, 249.5 and 249.15 (`tmpAI/reports/q249_task_review_scout.md`): a short summary for her is needed.
-  - 249.11b (PLOT-ROWS-NOT-DRAWN): the options need a run first (what "stated" means).
-- **Nothing running. Timer off.**
-- **Next step:** on 257, S1 (opus/high) alone, on the integration branch. S2 with S3, S4, S5 with S7, S6, S8, S9 in the architect's order. Merge only after S9.
-- **Open small tasks:** BLUEPRINT-SCAFFOLD-LONG-ROW-WORDING, FLAKY-SOURCE-VIEW-SESSION (act only if it recurs), STALE-LONG-ROW-WORDING-CHECK.
+- **dev head:** dev = 5e0fb03e (merge: task/long-row-wording). Push state not checked by this scribe.
+- **Merged today (2026-12-18):** b4ee472a and fb390e72 (answers 249.16 to 249.20 and 257.1 recorded, D-1444 to D-1450; questions 258 to 262); 2d92b4b7 (study follows D-1450); c34f6ca6 (questions 257.16 to 257.21); 5e0fb03e (BLUEPRINT scaffold uses the shared row check, same line-naming message as HOME; BLUEPRINT also refuses a short row; stale wording fixed). Earlier today: records 8cc74053 (D-1424 to D-1443), design study 9d83963f, S0 of FROM-KEYWORD-FORMAT b3096d44, INGEST-CUT-RAGGED-CHECK 68d21905.
+- **Running:** the full browser run on dev 5e0fb03e (report to come: `tmpAI/reports/full_browser_run_2026-12-18.md`).
+- **Waiting for Eve:** 257.2 to 257.21 (the `from:` design points; S1 to S9 wait for them); questions 250 to 256; questions 258 to 262; questions 249.21 to 249.52 (249.16 to 249.20 are recorded). Reports asked for earlier: 249.1, 249.5 and 249.15 (`tmpAI/reports/q249_task_review_scout.md`); 249.11b (PLOT-ROWS-NOT-DRAWN) needs a run first.
+- **Next step:** on 257, S1 (opus/high) alone on the integration branch; then S2 with S3, S4, S5 with S7, S6, S8, S9 in the architect's order. Merge only after S9.
+- **Open small tasks:** BLUEPRINT-RAGGED-UPLOAD-BROWSER (no browser test of a ragged upload in BLUEPRINT), FLAKY-SOURCE-VIEW-SESSION (act only if it recurs).
 
 ## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 
