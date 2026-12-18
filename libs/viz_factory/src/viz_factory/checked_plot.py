@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from plotnine import aes, ggplot
+from utils.component_names import is_family
 from utils.errors import VisualizationError
 
 from viz_factory.errors import CannotAct, layer_label, plot_failure
@@ -154,7 +155,7 @@ def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], pa
             example = 3 if default > 1 else 0.5
             return f"the value {value!r} for '{key}' is not a number", f"write a number, for example {key}: {example}"
         fix = f"check the allowed values of '{key}' for {name} in the plotnine documentation, or remove '{key}' to use its default"
-        if (name.startswith("theme_") and name != "theme_custom" and isinstance(value, dict)
+        if (is_family(name, "theme") and name != "theme_custom" and isinstance(value, dict)
                 and str(value.get("name", "")).startswith("element_")):
             fix += (f". Suggestion: a named theme does not take an element; write the element in a theme_custom layer "
                     f"(for axis text, an element_text layer with target: {key})")
@@ -363,8 +364,8 @@ def applied_theme(plot) -> Optional[dict]:
     context = getattr(plot, "_sparmvet", None)
     if context is None:
         return None
-    steps = [s for s in context.steps if s.name.startswith("theme") or s.name.startswith("element_")]
-    complete = any(s.name.startswith("theme_") and not is_partial_theme(s.name) for s in steps)
+    steps = [s for s in context.steps if is_family(s.name, "theme", "element")]
+    complete = any(is_family(s.name, "theme") and not is_partial_theme(s.name) for s in steps)
     return {
         "components": [{"component": s.name, "params": json.loads(json.dumps(s.params, default=str)),
                         "from": _TIER_WORDS.get(s.tier, "the plot")} for s in steps],

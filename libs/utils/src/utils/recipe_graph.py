@@ -77,6 +77,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from utils import action_names, join_keys, recipe_tiers, step_effects, ui_schema
+from utils.component_names import is_family
 from utils.plot_text_check import FACET_PARAMETERS, facet_variable_problems, facet_variables
 
 ColumnsProvider = Callable[[str], Optional[Sequence[str]]]
@@ -159,7 +160,7 @@ def _facet_layer_columns(layer: dict) -> List[str]:
     component = layer.get("name") if isinstance(layer.get("name"), str) else ""
     params = layer.get("params") if isinstance(layer.get("params"), dict) else {}
     names: List[str] = []
-    if component.startswith("facet_"):
+    if is_family(component, "facet"):
         for key in FACET_PARAMETERS:
             if key in params:
                 refused = set(facet_variable_problems(params[key]))

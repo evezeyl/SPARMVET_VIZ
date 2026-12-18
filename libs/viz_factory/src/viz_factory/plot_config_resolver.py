@@ -36,6 +36,7 @@ from __future__ import annotations
 import copy
 from typing import Any, NamedTuple
 
+from utils.component_names import component_family, is_family, scale_aesthetic
 from utils.errors import VisualizationError
 from utils.random_layers import ALWAYS_RANDOM, is_random_layer
 from utils.recipe_check import plot_defaults_keys, plot_keys
@@ -134,38 +135,29 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
     name = layer.get("name", "")
     if not name:
         return None
+    family = component_family(name)
     # Geoms and stats accumulate
-    if name.startswith("geom_") or name.startswith("stat_"):
+    if family in ("geom", "stat"):
         return None
     # element_text deduplicates per target axis
     if name == "element_text":
         target = layer.get("params", {}).get("target", "")
         return ("element_text", target)
     # Named layer families (single instance per plot)
-    if name.startswith("theme_"):
+    if family == "theme":
         # A complete theme replaces a complete theme (one slot, the later wins). A partial theme setting is added to the theme
         # (no slot): `theme_legend_position` after `theme_minimal` used to replace it, and the picture lost the minimal theme.
         return None if is_partial_theme(name) else ("theme", None)
-    if name.startswith("coord_"):
+    if family == "coord":
         return ("coord", None)
     if name in FACET_SETTINGS:
         # These change a setting of the facet written before them; they are not a facet, so they must not replace it.
         return (name, None)
-    if name.startswith("facet_"):
+    if family == "facet":
         return ("facet", None)
-    if name.startswith("scale_fill_"):
-        return ("scale_fill", None)
-    if name.startswith("scale_color_") or name.startswith("scale_colour_"):
-        return ("scale_color", None)
-    if name.startswith("scale_x_"):
-        return ("scale_x", None)
-    if name.startswith("scale_y_"):
-        return ("scale_y", None)
-    if name.startswith("scale_"):
-        # Remaining scale families deduplicate by their second token
-        parts = name.split("_", 2)
-        family = parts[1] if len(parts) > 1 else name
-        return ("scale_" + family, None)
+    if family == "scale":
+        # one scale per aesthetic: the later one replaces the earlier (`color` and `colour` are one aesthetic)
+        return ("scale_" + scale_aesthetic(name), None)
     # Everything else deduplicates by exact name
     return (name, None)
 
@@ -318,7 +310,7 @@ def _dedupe_layers(layers: list[dict]) -> list[dict]:
     # the complete theme goes before the first partial one.
     complete = next((i for i, layer in enumerate(kept) if _layer_dedup_key(layer) == ("theme", None)), None)
     first_partial = next((i for i, layer in enumerate(kept)
-                          if layer.get("name", "").startswith("theme_") and is_partial_theme(layer["name"])), None)
+                          if is_family(layer.get("name", ""), "theme") and is_partial_theme(layer["name"])), None)
     if complete is not None and first_partial is not None and complete > first_partial:
         kept.insert(first_partial, kept.pop(complete))
     return kept
@@ -691,7 +683,7 @@ def resolve_plot_config(
 
     # facet_by flat key → inject facet_wrap if no explicit facet_ layer in spec
     if spec.get("facet_by") and not any(
-        l.get("name", "").startswith("facet_") for l in spec.get("layers", [])
+        is_family(l.get("name", ""), "facet") for l in spec.get("layers", [])
     ):
         all_layers.append({
             "name": "facet_wrap",
@@ -717,7 +709,7 @@ def resolve_plot_config(
     # theme: name of the surviving complete theme_* layer, or plotnine's own default when the recipe writes none
     resolved_theme = PLOTNINE_DEFAULT_THEME
     for layer in reversed(seed["layers"]):
-        if layer.get("name", "").startswith("theme_") and not is_partial_theme(layer["name"]):
+        if is_family(layer.get("name", ""), "theme") and not is_partial_theme(layer["name"]):
             resolved_theme = layer["name"]
             break
     seed["theme"] = resolved_theme
@@ -730,12 +722,10 @@ def resolve_plot_config(
         scope.add("color")
     # Check if any surviving scale_fill_* blocks palette injection for fill
     has_scale_fill = any(
-        l.get("name", "").startswith("scale_fill_") for l in seed["layers"]
+        is_family(l.get("name", ""), "scale") and scale_aesthetic(l["name"]) == "fill" for l in seed["layers"]
     )
     has_scale_color = any(
-        l.get("name", "").startswith("scale_color_") or
-        l.get("name", "").startswith("scale_colour_")
-        for l in seed["layers"]
+        is_family(l.get("name", ""), "scale") and scale_aesthetic(l["name"]) == "color" for l in seed["layers"]
     )
     # Scope excludes axes already covered by an explicit scale layer
     if has_scale_fill:

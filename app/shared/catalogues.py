@@ -19,6 +19,7 @@ If deleted: no recipe is checked (HOME lists no recipe).
 # doc: .claude/knowledge/decision_ledger.md (D-1137, D-0238), .claude/design/studies/blueprint_2026-12/round2/design.md (sections 1.1, 1.5)
 # @end_deps
 """
+from utils.component_names import is_family
 from utils.step_migration import removed_action_catalog
 
 
@@ -69,7 +70,7 @@ def checker_catalogs() -> dict:
         "component_arguments": {name: (None if arguments.get(name) is None else set(arguments[name])) for name in components},
         "component_kinds": {name: schemas[name]["plotnine"] for name in components},
         "component_schemas": {name: schemas[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
-        "themes": {name for name in components if name.startswith("theme_")},
+        "themes": {name for name in components if is_family(name, "theme")},
         "old_action_names": removed_action_catalog(),
         **engine_tables(),
     }

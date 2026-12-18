@@ -17,6 +17,7 @@ A component that cannot act raises `CannotAct`, with what and how to fix; the fa
 """
 from typing import Optional
 
+from utils.component_names import is_family
 from utils.errors import VisualizationError
 from utils.fix_text import fix_label
 from utils.pipeline_error import PipelineError
@@ -43,7 +44,7 @@ def layer_label(tier: Optional[str], layer_no: Optional[int], name: str) -> str:
     if tier == "L4" and layer_no:
         return f"layer {layer_no} ({name})"
     if tier == "L4":
-        kind = "theme" if name.startswith("theme_") else "facet_by"
+        kind = "theme" if is_family(name, "theme") else "facet_by"
         return f"the spec's {kind} ({name})"
     if tier == "L2" and layer_no:
         return f"plot_defaults layer {layer_no} ({name})"

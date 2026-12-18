@@ -42,6 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
+from utils.component_names import is_family
 from utils.random_layers import is_random_layer, is_seed_value
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -1567,7 +1568,7 @@ class _Check:
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
             name = layer["name"]
             self.check_engine_of("component", name, plot_engine, where, "layer")
-            has_geom = has_geom or (isinstance(name, str) and name.startswith(("geom_", "stat_")))
+            has_geom = has_geom or (isinstance(name, str) and is_family(name, "geom", "stat"))
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):
