@@ -28,6 +28,8 @@ The following paths in the project root are the **ONLY Authorized** core operati
 
 **Standing permit for `USER_DIRECTORY/` (Eve, 2026-11-30, D-0882):** every agent and the coordinator may READ `USER_DIRECTORY/` (for example the demo data in `USER_DIRECTORY/demo_data/`), from the main checkout or from a worktree by its absolute path. Read only: agents do not write, move or delete there (the app's own folder `USER_DIRECTORY/SPARMVET-VIZ_APP/` is written by the app when it runs, not by an agent). Nothing read there is copied into git, a commit, a public report or a test fixture without Eve's yes: the data may come from colleagues and may not be public. Scratch copies go under `tmpAI/` (git-ignored) only.
 
+**Standing permit to remove old-format sessions (Eve, 2026-12-18, D-1499; the exception to "agents do not delete there" above):** an agent may remove the sessions of the app's own folder `USER_DIRECTORY/SPARMVET-VIZ_APP/` that are in the OLD format, and only those. Never source data, recipes, gallery assets or tracked files. Conditions: the recipes are adapted to the new specs, the app is retested, and the tests are adapted and checked to run correctly. [Coordinator's flag, not her words: the golden values of the per-plot comparison are saved outside git first, and Eve is told in one line what was removed.]
+
 - **`./.claude/plans/`**: `implementation_plan_master.md` (Sole authoritative roadmap).
 - **`./.claude/tasks/`**: `tasks.md` (Sole execution status authority).
 - **`./.claude/knowledge/`**: Persistent codebase intelligence logs and KIs.
