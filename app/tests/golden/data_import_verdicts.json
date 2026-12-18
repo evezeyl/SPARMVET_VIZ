@@ -140,14 +140,14 @@
   "warnings": []
  },
  "fixture:long_row#0|test_lab=False": {
-  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than the header, on line 2 (5 field(s), the header has 3). — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:long_row#0|test_lab=True": {
-  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "error": "The file 'T.tsv' (table 'T') cannot be read in full: found more fields than the header, on line 2 (5 field(s), the header has 3). — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
@@ -634,14 +634,14 @@
   "warnings": []
  },
  "fixture:w_short#0|test_lab=False": {
-  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than the header, on line 3 (2 field(s), the header has 1). — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
   "warnings": []
  },
  "fixture:w_short#0|test_lab=True": {
-  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than defined in 'Schema'. — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
+  "error": "The file 'W.tsv' (table 'W') cannot be read in full: found more fields than the header, on line 3 (2 field(s), the header has 1). — Check that every row has as many tab-separated fields as the header line, that every quote is closed, and that the file is saved as UTF-8 text.",
   "kind": "tsv",
   "ok": false,
   "shared": [],
