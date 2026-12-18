@@ -9,12 +9,14 @@ What a person does and sees, on the demo `1_test_data_ST22_dummy`:
 - the Tables section lists every table, the metadata included, and no plot; the table the open plot reads is marked;
 - she picks `Quality_metrics` (no plot reads it): the plot area says "No plot for this table", the data preview names the table and shows its rows, T3 is greyed and cannot be chosen;
 - she clicks a plot tab: the plot's own table is marked and the plot is drawn again (the pick does not stay under another plot); she can pick the same table again afterwards;
-- she picks the metadata: its rows are shown; she picks a table that a plot reads: the open plot stays and the data below is that table;
-- Source with a table picked names the source tables that feed it;
+- she picks the metadata: its rows are shown; she picks a table that a plot reads (another plot's tab open): the plot area draws no plot, it lists the plots built from the table as buttons, a click opens that
+  plot's tab with its own table (D-1413, D-1416); a click on the tab of the plot already open ends the pick (D-1415);
+- T3 is not greyed for a table (D-1410, D-1420): T3 shows T2;
+- Source with a table picked names the source tables that feed it (D-1414);
 - in Audit mode the section only says where tables are chosen, and the metadata is not a place of the lineage (D-1400); back in Exploration the pick is still there until a plot tab is clicked.
 
 Run: PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/test_tables_section_browser.py -q
-MUTATION (seen failing, then restored): `_clear_pick_on_tab` does nothing (the pick stays under the other plot); `_unread_pick` returns False (no holder).
+MUTATION (seen failing, then restored): `_clear_pick_on_tab` does nothing (the pick stays under the other plot); `_pick_holder` returns None (no holder, no buttons); `_open_plot_from_pick` does nothing (a click opens no plot); `tab_reclick.js` does not send (the pick stays).
 """
 import os
 
@@ -79,14 +81,14 @@ def test_the_list_holds_every_table_and_the_metadata_and_no_plot(ready: Page):
 
 
 @NEEDS_AUDIT
-def test_picking_an_unread_table_shows_the_empty_plot_area_its_data_and_a_greyed_t3(ready: Page):
+def test_picking_an_unread_table_shows_the_empty_plot_area_its_data_and_an_open_t3(ready: Page):
     page = ready
     _pick(page, UNREAD)
     expect(page.locator(".spv-no-plot-holder:visible")).to_contain_text("No plot for this table", timeout=30_000)
     expect(page.locator("#home_data_preview_title, .accordion-title:has-text('Data Preview')").first).to_contain_text(UNREAD.replace("_", " "), timeout=30_000)
     wait_shiny(page)
     assert _preview_headers(page), "the data of the picked table is shown below"
-    expect(page.locator("#data_view input[value='T3']")).to_be_disabled()
+    expect(page.locator("#data_view input[value='T3']")).to_be_enabled()      # D-1410, D-1420: not greyed; T3 shows T2 while the table has no T3 steps
     expect(page.locator("#data_view input[value='T1']")).to_be_enabled()
     set_view(page, "T1")
     set_view(page, "T2")
@@ -116,22 +118,55 @@ def test_the_metadata_can_be_viewed_in_exploration(ready: Page):
     _pick(page, "metadata_schema")
     wait_shiny(page)
     assert _preview_headers(page), "the metadata rows are shown"
-    # the metadata is read by plots through the joins: the open plot stays (the empty holder says "no plot" only for a table nothing reads)
-    expect(page.locator(".spv-no-plot-holder:visible")).to_have_count(0)
+    # the metadata is read by plots through the joins: the plot area lists them (it says "no plot" only for a table nothing reads)
+    expect(page.locator(".spv-pick-plots:visible")).to_be_visible(timeout=30_000)
+    expect(page.locator(".spv-no-plot-holder:visible", has_text="No plot for this table")).to_have_count(0)
     open_plot(page, "qc_reads_horizontal_barplot")
 
 
 @NEEDS_AUDIT
-def test_a_table_a_plot_reads_keeps_the_open_plot_and_source_names_its_source_tables(ready: Page):
+def test_a_table_a_plot_reads_lists_its_plots_as_buttons_and_a_click_opens_the_plot(ready: Page):
     page = ready
+    open_plot(page, "qc_reads_horizontal_barplot")
     _pick(page, READ_BY_OTHER)
-    expect(page.locator(".spv-no-plot-holder:visible")).to_have_count(0)
+    holder = page.locator(".spv-pick-plots:visible")
+    expect(holder).to_be_visible(timeout=30_000)
+    buttons = holder.get_by_role("button")
+    assert buttons.count() >= 2, "ResFinder is read by several plots, also through joins"
+    names = [t.strip() for t in buttons.all_inner_texts()]
+    assert all(names), "every button has a name"
+    expect(page.locator(".spv-no-plot-holder:visible", has_text="No plot for this table")).to_have_count(0)
+    # no plot opened without a click: the open tab is still the one that was open, and no figure is drawn in the area
+    assert page.locator("a.nav-link.active[data-value='subtab_qc_reads_horizontal_barplot']").count() == 1
+    holder.get_by_role("button", name=names[0], exact=True).click()
+    wait_shiny(page)
+    expect(page.locator(".spv-pick-plots:visible")).to_have_count(0, timeout=30_000)
+    expect(page.locator("#tables_pick input:checked")).not_to_have_attribute("value", READ_BY_OTHER, timeout=30_000)
+    open_plot(page, "qc_reads_horizontal_barplot")
+
+
+@NEEDS_AUDIT
+def test_a_click_on_the_open_plot_tab_ends_the_pick(ready: Page):
+    page = ready
+    open_plot(page, "mlst_bar")
+    _pick(page, UNREAD)
+    expect(page.locator(".spv-no-plot-holder:visible")).to_be_visible(timeout=30_000)
+    page.locator("a.nav-link.active[data-value='subtab_mlst_bar']").click()
+    wait_shiny(page)
+    expect(page.locator(".spv-no-plot-holder:visible")).to_have_count(0, timeout=30_000)
+    expect(page.locator("#tables_pick input[value='MLST_with_metadata']")).to_be_checked(timeout=30_000)
+    open_plot(page, "qc_reads_horizontal_barplot")
+
+
+@NEEDS_AUDIT
+def test_source_lists_the_source_files_that_feed_a_picked_join(ready: Page):
+    page = ready
+    _pick(page, "MLST_with_metadata")
     set_view(page, "SRC")
     expect(page.locator("#source_table")).to_be_attached(timeout=30_000)
     options = page.locator("#source_table option").evaluate_all("els => els.map(e => e.value)")
-    assert options == ["ResFinder"], options
+    assert len(options) >= 2 and "MLST_with_metadata" not in options, options
     set_view(page, "T2")
-    open_plot(page, "mlst_bar")
     open_plot(page, "qc_reads_horizontal_barplot")
 
 
