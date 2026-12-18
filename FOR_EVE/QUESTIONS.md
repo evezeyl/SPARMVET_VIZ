@@ -357,12 +357,54 @@ Recommendation: read the list when the migration is ready.
 257.15 May two plots read the same named T3? Already decided by D-1419 (a T3 may be shared by several plots): no answer needed unless you want to change it.
 Recommendation: keep D-1419.
 
+Your answer 257.1 (D-1450) changed the study; these points come from that update.
+
+257.16 Shared steps on a table that already has a T2 (study section 5.5 i). A shared step that is needed by several plots, when the table already has a named T2, has no lower place that serves all of them.
+Decided lines: D-1428 (there is no T4; a repeat is allowed only when no lower place serves every reader, and each kept repeat is listed with its reason); D-1450 (the sharing rule, your answer 257.1).
+Options: (1) repeat the shared steps in each plot's named T3 and list each repeat with its reason. (2) Add the shared steps at the end of the existing named T2, but only when no other reader sees that T2; repeat otherwise. (3) Allow a T4 (not decided; D-1428 says there is none).
+Proposal of the study: (1) as the default, and (2) only when the T2 has one reader, because moving steps into a T2 changes what every other reader of that T2 sees. No shipped recipe is affected.
+Your answer: ______
+
+257.17 The ST22 plots multi_resistance_by_country and multi_resistance_by_source (study section 5.5 ii).
+Facts: both read ResFinder_with_metadata. They are the same 9 steps, except the column named in step 1 (polars_fill_null on country or source). Step 2 (polars_unique on sample_id, keep: first, maintain_order: true) is the same in both, but it stands after the step that differs.
+Decided lines: D-1428 (shared steps are regrouped and written once), D-1450.
+Options: (a) Keep two named T2s, and list the repeated step with its reason. (b) Move step 2 before step 1, so that it becomes one shared named T2. Counts with (b): 2 named T2s and 7 named T3s, instead of 3 named T2s and 5 named T3s.
+Status of (b): a reorder of steps. Reasoned to give the same rows, not run. The proof would be the golden values of S0 (the sha256 of both plot tables must stay equal).
+Proposal of the study: none is given as a default. The move needs your yes; nothing is moved silently. Without your yes, option (a) stays.
+Your answer: ______
+
+257.18 A named T3 that reads the T1 directly (study section 5.5 iv).
+Decided lines: D-1429 allows a named T3 from the T1 when there is no T2. The rule of D-1450 never produces it: a step unique to one plot goes into the next available tier, which is a named T2 when the table has only T1.
+Options: (a) BLUEPRINT does not offer it; the check still accepts it when it is written by hand. (b) The check refuses it.
+Proposal of the study: (a). You may prefer (b).
+Your answer: ______
+
+257.19 CONFIRM: "T2: <name>" in HOME's data choice (study section 9.1).
+Decided lines: D-1427 names only "T3: <name>" for HOME's data choice. D-1429 says HOME shows the ui_label wherever the user picks a place.
+Reading to confirm: the study extends D-1427 to named T2s, because under D-1450 a named T2 can hold the data of one plot.
+Options: (a) One entry "T2: <ui_label>" per named T2 of the table, with the id on hover. (b) Named T2s appear only in the lineage, not in the data choice.
+Proposal of the study: (a).
+Your answer (confirm or change): ______
+
+257.20 CONFIRM: the stored label changes from s3 to s2, with one rebuild (study section 7.5).
+Decided lines: D-1450 moves the steps of a plot into a named T2, so the stored key of that table changes its label from s3 to s2. The hashes do not change: the same steps and the same engine give the same values.
+Reading to confirm: the relay says you accepted "s3 to s2" and the one rebuild when you chose a (channel M-eve-257.1). Line D-1450 does not record those two points; the study states them here as a consequence for you to confirm.
+Consequence: the engine's cache version rebuilds every stored table once; the label change adds no extra rebuild.
+Your answer (confirm or change): ______
+
+257.21 CONFIRM: a data file per named T2 in the export, named `<table>/T2_data_<id>.tsv`, as D-1430 does for a named T3 (study section 8.1).
+Decided lines: D-1430 (the file of every named T3 is always exported, named from its id).
+Reading to confirm: the study extends D-1430 to named T2s.
+Options: (a) Every named T2 is exported too, as a file of its own. (b) Only named T3s are exported.
+Proposal of the study: (a).
+Your answer (confirm or change): ______
+
 Flags for you to see before you answer:
 (a) A step at a shared T3 changes every plot that reads it, so the screen must list its readers before an edit.
 (b) A plot that has no steps today reads its table's T2 without saying so: its new `from:` must name that T2, or its data changes. The per-plot comparison guards this, and it also runs on your own demo recipes (their values are kept outside git).
 (c) Relative paths (257.10) keep the sha256 of each file but drop its original folder path.
 (d) Your 4 saved sessions are of the old format and would be refused after the change. You delete them yourself; agents never write in USER_DIRECTORY.
-(e) 257.1 reopens your own reading of the fallback rule (D-1443 is OPEN), and 257.4 reads D-1424 narrowly. Please confirm both.
+(e) 257.1 is answered (D-1450, option a with the sharing rule; it closes the open point of D-1443). 257.4 reads D-1424 narrowly. Please confirm 257.4.
 
 Your answer: ______
 
