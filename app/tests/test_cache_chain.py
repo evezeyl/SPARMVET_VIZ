@@ -56,7 +56,10 @@ class World:
         # a tier is its own key; an include holds the content of the tier, `steps` (D-0250)
         (frag / "T_tier1.yaml").write_text(json.dumps({"steps": list(wrangling_tier1)}))
         (frag / "C_tier1.yaml").write_text(json.dumps({"steps": list(steps_tier1)}))
-        (frag / "C_tier2.yaml").write_text(json.dumps({"steps": list(steps_tier2)}))
+        (frag / "C_tier2.yaml").write_text(json.dumps({"ui_label": "C two", "steps": list(steps_tier2)}))
+        # a named place is written only with steps (F08): a table with no tier 2 steps is read by its plot directly (`from: C`)
+        tier2_block = "    tier2:\n      C_t2: !include 'tiny/wrangling/C_tier2.yaml'\n" if steps_tier2 else ""
+        plot_from = "C_t2" if steps_tier2 else "C"
         entry = self.data_analysis_recipes_dir / "tiny.yaml"
         entry.write_text(f"""id: tiny
 spec_version: 1
@@ -77,17 +80,15 @@ data_schemas:
 joins:
   C:
     ui_label: C
-    ingredients:
-      - dataset_id: T
+    from: [T]
     tier1: !include 'tiny/wrangling/C_tier1.yaml'
-    tier2: !include 'tiny/wrangling/C_tier2.yaml'
-analysis_groups:
+{tier2_block}analysis_groups:
   g:
     ui_label: G
     plots:
       p:
         ui_label: {plot_label}
-        target_dataset: C
+        from: {plot_from}
         mapping: {{x: group}}
         layers:
           - name: geom_bar

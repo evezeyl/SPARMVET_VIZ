@@ -24,7 +24,7 @@ EXPORT_LIMIT = portable_names.MAX_NAME_BYTES - name_budget._EXPORT_ADDS      # 2
 
 
 def _raw(plot_id: str) -> dict:
-    return {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {plot_id: {"target_dataset": "T"}}}}}
+    return {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {plot_id: {"from": "T"}}}}}
 
 
 def _largest_accepted(recipe_id: str) -> int:
@@ -32,7 +32,7 @@ def _largest_accepted(recipe_id: str) -> int:
     return max(n for n in range(1, 300) if name_budget.name_problem(_raw("p" * n), recipe_id) is None)
 
 
-LIMIT = _largest_accepted("tiny")          # the stored name `tiny_audit@C__T3_<id>.parquet` is longer than every export member, so it is the one that decides today
+LIMIT = _largest_accepted("tiny")          # a plot has no stored file any more (S2): the longest export member decides
 
 
 @pytest.fixture(autouse=True)
@@ -111,8 +111,9 @@ def test_the_export_members_alone_are_counted_at_237_bytes():
     assert problem is not None and f"{EXPORT_LIMIT} bytes" in problem[1] and "T3_data_" in problem[0]
 
 
-def test_the_stored_name_of_a_plot_with_no_steps_is_judged_too():
-    assert LIMIT < EXPORT_LIMIT
+def test_a_plot_holds_no_stored_table_so_only_the_export_members_judge_its_id():
+    """FROM-KEYWORD-FORMAT S2: a plot holds no steps and no stored file (D-1426), so the plot id is limited by the export members alone (237 bytes)."""
+    assert LIMIT == EXPORT_LIMIT
     assert name_budget.name_problem(_raw("p" * (LIMIT + 1)), "tiny") is not None
 
 
@@ -126,14 +127,14 @@ def test_an_accented_plot_id_is_counted_in_bytes():
 
 
 def test_an_over_long_id_that_has_no_tier3_steps_is_still_refused():
-    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {"p" * 250: {"target_dataset": "T"}}}}}
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {"p" * 250: {"from": "T"}}}}}
     assert name_budget.name_problem(raw, "r") is not None
 
 
 def test_the_check_can_fail_when_the_export_members_are_not_counted(monkeypatch):
-    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {"p" * 250: {"target_dataset": "T"}}}}}
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}}, "analysis_groups": {"g": {"plots": {"p" * 250: {"from": "T"}}}}}
     monkeypatch.setattr(name_budget, "export_problem", lambda raw: None)
-    monkeypatch.setattr(name_budget, "plot_stored_names", lambda raw, recipe_id: [])
+    monkeypatch.setattr(name_budget, "place_stored_names", lambda raw, recipe_id: [])
     assert name_budget.name_problem(raw, "r") is None            # the old gap: this is what let the long id through
     monkeypatch.undo()
     assert name_budget.name_problem(raw, "r") is not None

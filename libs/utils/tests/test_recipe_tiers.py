@@ -2,7 +2,7 @@
 
 Every table has T1, T2 and T3. A collection is a join or a schema that a plot reads directly; its tier-2 list is its
 T2. Before issue #77 the tier-2 list of a schema plotted directly was ignored by the engine (only joins were read).
-The readers of the form before `from:` (`tier2_steps`, `tier3_steps`, `plot_targets`, `without_tier2`; DEPRECATED, removal FROM-KEYWORD-FORMAT S2, S5,
+The readers of the form before `from:` (`tier2_steps`, `tier3_steps`, `plot_targets`; DEPRECATED, removal FROM-KEYWORD-FORMAT S2, S5,
 S6) are tested on that form until they go; the readers of named places and `from:` are tested at the end of this file.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tiers.py -q
@@ -10,7 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tier
 from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_before_own, audit_step_places, audit_steps_of, author_steps,
                                collection_bodies, collection_bodies_in_order, is_audit_step, is_old_tier_form, join_from, joins_reading, named_place_index, named_places,
                                old_form_places, place_parts, place_steps, plot_from, tables_hidden_from_joins, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
-                               tier3_steps, without_audit_steps, without_data_engines, without_tier2)
+                               tier3_steps, without_audit_steps, without_data_engines, without_named_places)
 
 STEP_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}
 STEP_B = {"action": "polars_sort", "by": ["group"], "descending": [False], "maintain_order": True}
@@ -86,22 +86,34 @@ def test_plot_targets_lists_what_the_plots_read():
     assert plot_targets({}) == set()
 
 
-# -- without_tier2: what Tier 1 depends on ---------------------------------------------------
+# -- without_named_places: what Tier 1 depends on ---------------------------------------------------
 
-def test_without_tier2_removes_every_collection_tier2_and_nothing_else():
-    raw = _recipe(t_tier2=[STEP_A], j_tier2=[STEP_B])
-    stripped = without_tier2(raw)
-    assert "tier2" not in stripped["data_schemas"]["T"]
-    assert "tier2" not in stripped["joins"]["J"]
+def _with_places(t2_steps=(), t3_steps=(), label="One"):
+    raw = _recipe()
+    body = raw["data_schemas"]["T"]
+    body["tier2"] = {"t2a": {"ui_label": label, "why": label, "steps": list(t2_steps)}}
+    body["tier3"] = {"t3a": {"ui_label": label, "from": "t2a", "steps": list(t3_steps)}}
+    raw["joins"]["J"]["tier2"] = {"j2": {"ui_label": label, "steps": list(t2_steps)}}
+    return raw
+
+
+def test_without_named_places_removes_every_tier2_and_tier3_of_every_collection_and_nothing_else():
+    raw = _with_places([STEP_A], [STEP_B])
+    stripped = without_named_places(raw)
+    for body in (stripped["data_schemas"]["T"], stripped["joins"]["J"]):
+        assert "tier2" not in body and "tier3" not in body
     assert stripped["data_schemas"]["T"]["tier1"] == {"steps": []}
     assert stripped["analysis_groups"] == raw["analysis_groups"]
     # the recipe itself is not changed
-    assert raw["data_schemas"]["T"]["tier2"] == {"steps": [STEP_A]}
-    assert raw["joins"]["J"]["tier2"] == {"steps": [STEP_B]}
+    assert raw["data_schemas"]["T"]["tier2"]["t2a"]["steps"] == [STEP_A]
+    assert raw["data_schemas"]["T"]["tier3"]["t3a"]["steps"] == [STEP_B]
+    assert raw["joins"]["J"]["tier2"]["j2"]["steps"] == [STEP_A]
 
 
-def test_without_tier2_gives_the_same_material_whatever_the_tier2_lists_hold():
-    assert without_tier2(_recipe(t_tier2=[STEP_A])) == without_tier2(_recipe(t_tier2=[STEP_B])) == without_tier2(_recipe())
+def test_without_named_places_gives_the_same_material_whatever_the_places_hold():
+    """Steps, label and why of a place are not Tier 1 material (D-1473: a change of a place moves no table key)."""
+    assert (without_named_places(_with_places([STEP_A], [STEP_B], "One")) == without_named_places(_with_places([STEP_B], [], "Two"))
+            == without_named_places(_recipe()))
 
 
 # --- the written data engines leave the Tier 1 material; the effective engine is a key argument (D-0240) ---------------------
@@ -224,7 +236,7 @@ def test_the_guard_still_finds_an_audit_step_in_a_form_before_named_places():
 
 
 def test_the_recipe_without_tier_2_loses_the_audit_steps_of_tier_2_with_it_and_keeps_those_of_tier_1():
-    material = without_tier2(_audit_recipe())
+    material = without_named_places(_audit_recipe())
     assert step_list(material["data_schemas"]["T"], "tier1") == [STEP_B, AUDIT_1] and "tier2" not in material["data_schemas"]["T"]
 
 

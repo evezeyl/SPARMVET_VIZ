@@ -72,7 +72,7 @@ def test_a_table_stored_under_version_5_is_not_served_and_is_rebuilt_with_the_ma
     rows = w.build()
     assert len(rows) == 3
     assert w.stored_key() != old_key, "the table of version 5 was served"
-    assert get_parquet_metadata_hash(str(w.anchor), CACHE_VERSION_META) == "6"
+    assert get_parquet_metadata_hash(str(w.anchor), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 
 def test_a_table_written_by_version_5_with_no_version_mark_is_rebuilt_not_served(tmp_path, monkeypatch):
@@ -87,7 +87,7 @@ def test_a_table_written_by_version_5_with_no_version_mark_is_rebuilt_not_served
     assert keys.tier1_key_of("C") != key_4
     lf = w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)
     assert sorted(lf.collect()["sample_id"].to_list()) == ["s1", "s2", "s3"], "the table of version 5 was served"
-    assert get_parquet_metadata_hash(str(w.anchor), CACHE_VERSION_META) == "6"
+    assert get_parquet_metadata_hash(str(w.anchor), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 
 def test_a_table_of_another_version_is_removed_at_the_moment_it_is_found_even_when_the_rebuild_fails(tmp_path, monkeypatch):
@@ -103,13 +103,13 @@ def test_a_table_of_another_version_is_removed_at_the_moment_it_is_found_even_wh
 def test_a_tier2_of_another_version_is_removed_when_it_is_found_and_rebuilt(tmp_path):
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
-    t2 = tier2_path_for(w.anchor)
+    t2 = tier2_path_for(w.anchor, "C_t2")
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
     w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)
     _store(t2, "a-key-of-version-4", TIER2_KEY_META, None)
-    lf = w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)
+    lf = w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=keys)
     assert sorted(lf.collect()["sample_id"].to_list()) == ["s1", "s2"], "the Tier 2 of version 5 was served"
-    assert get_parquet_metadata_hash(str(t2), CACHE_VERSION_META) == "6"
+    assert get_parquet_metadata_hash(str(t2), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 
 def test_a_tier2_of_another_version_is_removed_at_the_moment_it_is_found_even_when_its_rebuild_fails(tmp_path):
@@ -117,12 +117,12 @@ def test_a_tier2_of_another_version_is_removed_at_the_moment_it_is_found_even_wh
     from transformer.data_wrangler import DataWrangler
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
-    t2 = tier2_path_for(w.anchor)
+    t2 = tier2_path_for(w.anchor, "C_t2")
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
     w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)
     _store(t2, "a-key-of-version-4", TIER2_KEY_META, None)
     with mock.patch.object(DataWrangler, "run", side_effect=RuntimeError("the step fails")), pytest.raises(RuntimeError):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=keys)
     assert not t2.exists(), "MUTATION 'no removal at detection (Tier 2)': the table that cannot be served is still on disk"
 
 
@@ -132,8 +132,8 @@ def test_a_tier2_is_not_stored_when_its_engine_changes_during_its_build(tmp_path
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     first = w.orch.compute_data_analysis_recipe_keys("tiny")
-    w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first)
-    tier2_path_for(w.anchor).unlink()
+    w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first)
+    tier2_path_for(w.anchor, "C_t2").unlink()
 
     def the_author_names_another_engine_on_tier2():
         file = w.data_analysis_recipes_dir / "tiny" / "wrangling" / "C_tier2.yaml"
@@ -142,9 +142,9 @@ def test_a_tier2_is_not_stored_when_its_engine_changes_during_its_build(tmp_path
 
     told = []
     with change_when_the_tier2_file_is_about_to_be_written(w, the_author_names_another_engine_on_tier2):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first, on_inputs_changed=told.append)
-    assert not tier2_path_for(w.anchor).exists()
-    assert [c.text for c in told] == ["the tier-2 steps of this table changed"]
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first, on_inputs_changed=told.append)
+    assert not tier2_path_for(w.anchor, "C_t2").exists()
+    assert [c.text for c in told] == ["the steps of the tier 2 'C_t2' changed"]
 
 
 def test_a_table_of_the_current_version_and_key_is_still_served_not_rebuilt(tmp_path):
@@ -159,8 +159,8 @@ def test_the_stored_tables_carry_the_mark_of_the_version_that_wrote_them(tmp_pat
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
-    w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)
-    for table in (w.anchor, tier2_path_for(w.anchor)):
+    w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=keys)
+    for table in (w.anchor, tier2_path_for(w.anchor, "C_t2")):
         assert get_parquet_metadata_hash(str(table), CACHE_VERSION_META) == table_keys.ENGINE_CACHE_VERSION
 
 
@@ -170,8 +170,8 @@ def test_the_stored_tables_carry_the_mark_of_the_version_that_wrote_them(tmp_pat
 def test_the_sweep_removes_every_stored_table_that_is_not_of_this_version_and_names_them(tmp_path):
     _store(tmp_path / "old.parquet", "k", TIER1_KEY_META, None)
     _store(tmp_path / "older_T2.parquet", "k", TIER2_KEY_META, "5")
-    _store(tmp_path / "current.parquet", "k", TIER1_KEY_META, "6")
-    removed = remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, "6")
+    _store(tmp_path / "current.parquet", "k", TIER1_KEY_META, table_keys.ENGINE_CACHE_VERSION)
+    removed = remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION)
     assert sorted(removed) == ["old.parquet", "older_T2.parquet"]
     assert sorted(p.name for p in tmp_path.iterdir()) == ["current.parquet"]
 
@@ -181,19 +181,19 @@ def test_the_sweep_leaves_a_file_that_is_not_a_stored_table_and_a_file_it_cannot
     (tmp_path / "broken.parquet").write_bytes(b"not a parquet file")
     (tmp_path / ".C.parquet.abc.tmp").write_bytes(b"temporary")                      # the temporary file of a writer
     (tmp_path / "notes.txt").write_text("keep")
-    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, "6") == []
+    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION) == []
     assert sorted(p.name for p in tmp_path.iterdir()) == [".C.parquet.abc.tmp", "broken.parquet", "not_ours.parquet", "notes.txt"]
 
 
 def test_the_sweep_of_an_empty_or_missing_folder_does_nothing(tmp_path):
-    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, "6") == []
-    assert remove_tables_of_other_version(tmp_path / "nowhere", CACHE_VERSION_META, "6") == []
+    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION) == []
+    assert remove_tables_of_other_version(tmp_path / "nowhere", CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION) == []
 
 
 def test_a_second_sweep_finds_nothing_so_the_notice_cannot_come_twice(tmp_path):
     _store(tmp_path / "old.parquet", "k", TIER1_KEY_META, None)
-    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, "6") == ["old.parquet"]
-    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, "6") == []
+    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION) == ["old.parquet"]
+    assert remove_tables_of_other_version(tmp_path, CACHE_VERSION_META, table_keys.ENGINE_CACHE_VERSION) == []
 
 
 # --- the start of the app: the notice, once ------------------------------------------------------------------------------------

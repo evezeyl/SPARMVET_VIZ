@@ -102,9 +102,10 @@ def test_an_id_the_stored_name_rule_refuses_is_not_judged_here(on_windows):
     assert name_budget.name_problem(raw, "r") is None
 
 
-def test_a_long_plot_id_with_its_own_steps_is_the_name_that_is_reported(on_windows):
-    raw = {"data_schemas": {"T": {"tier1": {"steps": []}}},
-           "analysis_groups": {"g": {"plots": {"p" * 90: {"target_dataset": "T", "tier3": {"steps": [{"action": "polars_head", "n": 3}]}}}}}}
+def test_a_long_named_t3_id_is_the_name_that_is_reported(on_windows):
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"a": {"ui_label": "A", "steps": [{"action": "polars_head", "n": 3}]}},
+                                  "tier3": {"q" * 90: {"ui_label": "Q", "from": "a", "steps": [{"action": "polars_head", "n": 2}]}}}},
+           "analysis_groups": {"g": {"plots": {"p": {"from": "T"}}}}}
     problem = name_budget.name_problem(raw, "r")
     assert problem is not None and "__T3_" in problem[0]
 
