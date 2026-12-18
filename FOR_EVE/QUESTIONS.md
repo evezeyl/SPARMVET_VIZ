@@ -410,6 +410,7 @@ Proposal of the study: (a). You may prefer (b).
 Your answer: ______
 
 257.19 CONFIRM: "T2: <name>" in HOME's data choice (study section 9.1).
+Covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
 Decided lines: D-1427 names only "T3: <name>" for HOME's data choice. D-1429 says HOME shows the ui_label wherever the user picks a place.
 Reading to confirm: the study extends D-1427 to named T2s, because under D-1450 a named T2 can hold the data of one plot.
 Options: (a) One entry "T2: <ui_label>" per named T2 of the table, with the id on hover. (b) Named T2s appear only in the lineage, not in the data choice.
@@ -422,7 +423,8 @@ Reading to confirm: the relay says you accepted "s3 to s2" and the one rebuild w
 Consequence: the engine's cache version rebuilds every stored table once; the label change adds no extra rebuild.
 Your answer (confirm or change): ______
 
-257.21 CONFIRM: a data file per named T2 in the export, named `<table>/T2_data_<id>.tsv`, as D-1430 does for a named T3 (study section 8.1).
+257.21 CONFIRM: a data file per named T2 in the export, named `<table>/T2_<name>.tsv`, as D-1430 does for a named T3 (study section 8.1).
+Covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
 Decided lines: D-1430 (the file of every named T3 is always exported, named from its id).
 Reading to confirm: the study extends D-1430 to named T2s.
 Options: (a) Every named T2 is exported too, as a file of its own. (b) Only named T3s are exported.
@@ -555,7 +557,71 @@ Sub-questions:
 
 Your answer: ______
 
+### 263. Audit step for a plot that reads a shared named T3 (task FROM-KEYWORD-FORMAT) (asked 2026-12-18)
+
+The task: a user adds an audit step to a plot. The plot reads a named T3 that another plot also reads.
+
+DECIDED lines that bear on it:
+- D-1428 and D-1429: no T4.
+- D-1456: an audit step is written at a place, after the steps of that place. If the place has no steps of its own, the audit makes an empty place, so that a shared place is not changed.
+- D-1419 and D-1467: two plots may read one named T3.
+
+The gap: such a plot has no empty tier after the shared T3. So the audit cannot make a private place by the rule of D-1456.
+
+Options:
+a. No private place. The step goes into the shared T3. The screen lists every plot that reads it. (The study proposes this.)
+b. A T4, made only by the audit. Both panel viewpoints reject it, because of no-T4.
+c. A new place before the T3. The steps of the T3 would then run on changed data, and every other plot that reads it would change. This is a silent change. Rejected.
+d. The audit makes a private copy of the shared T3: its steps in the same order, then the user's step. Only this plot's `from:` points to the copy. No T4. The other plots do not change. The copied steps are repeated and listed with the reason. The audit says which T3 it copied.
+
+Panel: the scientist and the architect both recommend d (`tmpAI/panel/audit_place_n1/scientist.md` and `architect.md`). The architect adds: option a leaves the rule of isolation without effect in this case, so a line would be needed in `current_limits.md`. The study proposes a, the panel recommends d.
+
+Flag first: option c changes the data of other plots. Option a, without your confirmation, changes a second plot without a word.
+
+Recommendation: d. The screen shows which plots read the T3, that a copy is made, the copied steps, and the row counts before and after.
+
+Your answer: ______
+
+### 264. A `from:` written on a source table or on a named T2 (study section 6, point F10, PROPOSAL) (asked 2026-12-18)
+
+DECIDED lines:
+- D-1453: a source table writes no `from:`.
+- D-1455: a named T2 writes no `from:`.
+
+Options:
+a. Refuse it, with one plain line that says why. (The study's proposal: one way to write a recipe.)
+b. Accept it when it names the table itself.
+
+Recommendation: a (refuse).
+
+Your answer: ______
+
+### 265. Rename the other export file names the same way as 257.8? (asked 2026-12-18)
+
+DECIDED lines:
+- D-1458: named places are written `<table>/T3_<name>.tsv` and `<table>/T2_<name>.tsv`, without `_data`.
+- D-0619: the names of audited files are PROVISIONAL; the final names are not decided.
+- D-1269: today there is one T3 file per plot.
+
+The survey (`tmpAI/reports/export_names_survey.md`):
+- Names written today: `<table>/T1_data.tsv`, `<table>/T2_data.tsv`, `<table>/T1_data_audited.tsv`, `<table>/T2_data_audited.tsv`, and `*_ERROR.txt`.
+- The import reads none of these names. Old bundles still import.
+- A rename touches about 24 test files, the links in the report, and one user-guide page.
+
+Options:
+a. Rename all of them the same way, in the same `from:` change. One scheme for every bundle.
+b. Rename only the named-place files, as decided, and keep the other names.
+c. Keep all the names.
+
+Either way, a bundle made before the change keeps its old names.
+
+Recommendation: a. A bundle then has one scheme.
+
+Your answer: ______
+
 ## Counts
+
+Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
 
 Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (257.2 on) is open. 2026-12-18, latest: open questions 13 (250 to 262; 258 to 262 were asked the same day: 258 the lost column pick, 259 the five HOME and audit points, 260 the four tasks covered by decisions, 261 the two parts of the export report). Before that: 2026-12-18, latest: open questions 8 (250 to 257; 257 is the `from:` design study with 15 points and flags (a) to (e)). Before that: 2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.20 and 257.1 are answered (D-1444 to D-1450); 249.21 to 249.52 and 257.2 on are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
