@@ -3,7 +3,7 @@
 THE PLACES (the `from:` form, study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 2 and 3). A table (an entry of `data_schemas`,
 `additional_datasets_schemas`, `metadata_schema`) or a joined table (an entry of `joins`) writes its tier 1 as `tier1: {data_engine?, steps}`. Its
 `tier2` and `tier3` hold NAMED places, written inside the table (D-1452): `tier2: {<id>: {ui_label, why?, description?, data_engine?, steps}}` (a named T2
-reads the tier 1 of its table and writes no `from:`, D-1455) and `tier3: {<id>: {ui_label, from: <named T2 of the same table>, ...}}` (D-1470). A joined
+reads the tier 1 of its table and writes `from: <its table>`, D-1515) and `tier3: {<id>: {ui_label, from: <named T2 of the same table>, ...}}` (D-1470). A joined
 table reads the tier 1 of the tables of its `from: [A, B]`, the first is the base (D-1454). A plot reads the place its `from:` names (a table, a named T2 or a
 named T3, D-1425) and holds no steps (D-1426). Tables, joined tables, named T2s and named T3s share ONE name space (D-1463). `named_places`, `join_from`,
 `plot_from`, `named_place_index`, `place_steps` and `place_parts` read this form.

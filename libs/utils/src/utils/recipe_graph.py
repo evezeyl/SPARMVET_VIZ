@@ -10,7 +10,7 @@ built, no registry is asked. Output: a `RecipeGraph`.
 Nodes (the `from:` form, FROM-KEYWORD-FORMAT; study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` section 7.1):
 - `DS:<schema>`      the source table of a data schema, as declared (`input_fields`);
 - `T1:<table>`       the table after its tier 1; a table is a schema or a joined table;
-- `T2:<named T2 id>` a named T2 of a table (D-1452): its parent is the `T1:` of the table it is written in (D-1455: it writes no `from:`);
+- `T2:<named T2 id>` a named T2 of a table (D-1452): its parent is the `T1:` of the table it is written in (D-1515: its `from:` names that table);
 - `T3:<named T3 id>` a named T3 of a table: its parent is the `T2:` its `from:` names, always a named T2 of the same table (D-1470);
 - `P:<plot id>`      a figure (PROVISIONAL prefix): its parent is the node its `from:` names (a table's `T1:`, a `T2:` or a `T3:`, D-1425).
 Edges: `DS:S` to `T1:S`; `T1:I` to `T1:J` for every table `I` of the `from:` of a joined table `J` (a join reads the tier 1 of the tables it
@@ -815,6 +815,9 @@ def _named_places(schemas: Dict[str, Tuple[str, Any]], joins: Dict[str, Tuple[st
                 problems.append(GraphProblem(path, f"the id {name!r} also names {taken[name]}; tables, joined tables and named places share one name space (D-1463)"))
                 continue
             taken[name] = path
+            if place.get("from") != table:
+                problems.append(GraphProblem(f"{path}.from", f"a named T2 reads the table it sits in, {table!r} (D-1515); its from: is {place.get('from')!r}"))
+                continue
             found[name] = ("T2", table, path, place, f"T1:{table}")
         for name, place in recipe_tiers.named_places(body, "tier3").items():
             path = f"{table_path}.tier3.{name}"

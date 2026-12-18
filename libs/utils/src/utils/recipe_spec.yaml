@@ -104,13 +104,14 @@ elements:
       labels: {kind: mapping, help: "Display names of columns: column name to the text shown"}
       tier2: {kind: elements, element: named_t2, help: "The named places of tier 2, by id: each reads the tier 1 of this joined table"}
       tier3: {kind: elements, element: named_t3, help: "The named places of tier 3, by id: each reads a named place of tier 2 of this joined table"}
-  # A named place of tier 2 (D-1452, D-1455): written inside its table, under `tier2:`; it reads the tier 1 of that table and writes no `from:`.
+  # A named place of tier 2 (D-1452, D-1515): written inside its table, under `tier2:`; its `from:` names the table it sits in (it reads the tier 1 of that table).
   # `ui_label` is required (F07, D-1451), `steps` hold at least one step (F08, D-1419). `why` is PROVISIONAL as a key name (D-1424).
   named_t2:
-    required: [ui_label, steps]
+    required: [ui_label, from, steps]
     optional: [why, description, data_engine]
     keys:
       ui_label: {kind: text, help: "The readable name of the place, shown wherever a place is picked"}
+      from: {kind: choice, choices_from: recipe.tables_and_joins, help: "The table this place sits in: it reads the tier 1 of that table"}
       steps: {kind: steps, help: "The steps of the place, in the order they run (at least one)"}
       why: {kind: text, help: "One line: why this place exists; the lineage shows it"}
       description: {kind: long_text, help: "What one row of this place is"}

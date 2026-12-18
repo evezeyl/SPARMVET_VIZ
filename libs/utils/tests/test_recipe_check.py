@@ -190,7 +190,7 @@ CASES = [
     ("ST02", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "nope"}), "run"),
     ("ST03", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "keep", "column": "v"}), "run"),
     ("ST04", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"]}), "run"),
-    ("ST05", "E", lambda r: (r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [{"action": "polars_join", "right_ingredient": "B", "how": "left", "on": "id"}]}}),
+    ("ST05", "E", lambda r: (r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "from": "A", "steps": [{"action": "polars_join", "right_ingredient": "B", "how": "left", "on": "id"}]}}),
                              r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})), "run"),
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "__import__('os')"}}), "run"),
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "pl.col('v').shuffle(seed=1)"}}), "run"),
@@ -236,7 +236,7 @@ CASES = [
     ("F06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(steps={"tier3": {"steps": []}}), "run"),
     ("P06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(filters=[{"column": "v"}]), "run"),
     ("P07", "E", lambda r: r["analysis_groups"].update(h=copy.deepcopy(r["analysis_groups"]["g"])), "run"),
-    ("ST04", "E", lambda r: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}}), "run"),
+    ("ST04", "E", lambda r: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "from": "AB", "steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}}), "run"),
     ("P01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(family="Ranking"), "run"),
     ("P01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(labs={}), "run"),
     ("F03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update({"from": "Ghost"}), "run"),
@@ -308,7 +308,7 @@ def test_the_new_name_is_accepted_and_the_specification_lists_it():
 
 
 def test_a_join_tier2_that_a_plot_reads_is_not_refused():
-    raw = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
+    raw = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "from": "AB", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
                              r["analysis_groups"]["g"]["plots"]["p"].update({"from": "ab_t2"})))
     assert check(raw, file_stem="r").codes() == []
 
@@ -439,7 +439,7 @@ def test_a_plot_tier3_even_empty_is_f06_because_a_plot_only_draws():
 
 
 def test_a_step_of_a_named_place_is_judged_like_any_step_and_filters_of_a_plot_are_p06():
-    good = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
+    good = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "from": "AB", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
                               r["analysis_groups"]["g"]["plots"]["p"].update({"from": "ab_t2"})))
     assert check(good).problems == []
     bad = copy.deepcopy(good)
@@ -979,8 +979,8 @@ def test_a_join_id_with_a_leading_hyphen_is_N01_D_1346():
 def test_tier2_on_a_table_no_plot_reads_is_allowed_s07_and_j14_are_removed():
     """D-1365: every table may have a tier 2; the checks S07 (schema) and J14 (join) that refused it are gone."""
     step = {"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}
-    schema = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [step]}}))
-    join = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [step]}}), r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})))
+    schema = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "from": "A", "steps": [step]}}))
+    join = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "from": "AB", "steps": [step]}}), r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})))
     for raw in (schema, join):
         codes = check(raw, "run", file_stem="r").codes()
         assert "S07" not in codes and "J14" not in codes, codes

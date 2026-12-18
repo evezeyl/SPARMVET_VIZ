@@ -98,7 +98,7 @@ def test_a_recipe_with_no_metadata_is_not_affected():
 
 def test_a_metadata_join_in_tier2_is_refused_by_st05_and_not_by_j15():
     raw = base()
-    raw["joins"]["AM"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [dict(LEFT, how="inner")]}}
+    raw["joins"]["AM"]["tier2"] = {"t2": {"ui_label": "T2", "from": "AM", "steps": [dict(LEFT, how="inner")]}}
     codes = [p.code for p in check_recipe(raw, "run", catalogs=CATALOGS).problems]
     assert "ST05" in codes and "J16" not in codes
 

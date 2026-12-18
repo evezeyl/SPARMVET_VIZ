@@ -38,6 +38,7 @@ data_schemas:
     tier2:
       a_two:
         ui_label: A two
+        from: A
         steps: !include r/a_two_steps.yaml
     tier3:
       a_three:

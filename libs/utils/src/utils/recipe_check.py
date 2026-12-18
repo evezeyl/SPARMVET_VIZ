@@ -529,7 +529,10 @@ class _Check:
         if not isinstance(schema, dict):
             self.add("S01", path, "a schema is a mapping", "write ui_label, source, null_values, strip, input_fields, tier1")
             return
-        self.unknown_keys("schema", schema, path, "S01", {"wrangling": "S06"})
+        if "from" in schema:
+            self.add("F10", f"{path}.from", f"{path.rsplit('.', 1)[-1]} is a source table: it reads its file (`source:`), so it writes no from: (D-1515)",
+                     "remove from: (a source table keeps source:; a named T2 or T3 sits inside the table it reads)")
+        self.unknown_keys("schema", schema, path, "S01", {"wrangling": "S06"}, skip={"from"})
         if "ui_label" not in schema and "label" not in schema:   # an old `label` is told as renamed (above), not also as missing
             self.add("S03", path, "the schema has no ui_label", "add ui_label")
         self.why(schema, path, "S01")
@@ -702,11 +705,11 @@ class _Check:
         """The named places of one tier (`tier2` or `tier3`) of a table (D-1452): F02 (the old single-tier form, or not a mapping), F09 (a reserved word as
         a name), F07 (no `ui_label`, D-1451), F08 (no steps, D-1419), and for a named T3 its `from:` (F01, F03, F05). The words are PROVISIONAL."""
         named_t3 = tier == "tier3"
-        example = f"{tier}: {{<name>: {{ui_label: ..., " + ("from: <a named T2 of this table>, " if named_t3 else "") + "steps: [...]}}"
+        example = f"{tier}: {{<name>: {{ui_label: ..., from: " + ("<a named T2 of this table>" if named_t3 else "<this table>") + ", steps: [...]}}"
         if recipe_tiers.is_old_tier_form(held) or not isinstance(held, dict):
             what = "a list" if isinstance(held, list) else ("one list of steps" if isinstance(held, dict) else "not a mapping")
             self.add("F02", path, f"`{tier}` now holds named places, each with its id, its ui_label and its steps (D-1452); here it is {what}",
-                     f"write {example}" + ("" if named_t3 else " (a named T3, under tier3, also writes from:)"))
+                     f"write {example}")
             return
         element = self.spec["named_places"][tier]
         for name, place in held.items():
@@ -738,7 +741,22 @@ class _Check:
                 self.steps(steps, f"{where}.steps", tier, self.effective_engine("data_engine", place))
             if named_t3:
                 self.named_t3_from(place, where, name, table_id)
+            else:
+                self.named_t2_from(place, where, name, table_id)
             found.named[name] = (tier, steps, place.get("from") if named_t3 else None)
+
+    def named_t2_from(self, place: dict, where: str, name: str, table_id: Any) -> None:
+        """The `from:` of a named T2 (D-1515): required (F01); it names a place of the recipe (F03); that place is the table the named T2 sits in, never another
+        table, a named place or the place itself (F05). The words are PROVISIONAL."""
+        if "from" not in place:
+            self.add("F01", where, f"{name} (a named T2 of {table_id}) does not say what it reads", f"add from: {table_id}")
+            return
+        source = place["from"]
+        if not self.from_names_a_place(source, f"{where}.from", name):
+            return
+        if source != table_id:
+            self.add("F05", f"{where}.from", f"{name} is a named T2 of {table_id}: it reads the tier 1 of {table_id}, and {source!r} is {self.kind_words(source)}",
+                     f"write from: {table_id}")
 
     def named_t3_from(self, place: dict, where: str, name: str, table_id: Any) -> None:
         """The `from:` of a named T3 (D-1424, D-1470): required (F01); it names a place of the recipe (F03); that place is a named T2 of the same table, and a

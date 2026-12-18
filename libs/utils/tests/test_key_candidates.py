@@ -30,7 +30,7 @@ def recipe(entry_steps=None, tier2=None, ingredients=("Samples",), schema_key=("
     """One joined table J; `tier2` (steps) is written as its named T2 `j_two` (D-1452), which the plot then reads."""
     raw = {"id": "r", "data_schemas": {"Samples": schema(*schema_key), "Other": schema()},
            "joins": {"J": {"from": list(ingredients), "tier1": {"steps": entry_steps or []},
-                           **({"tier2": {"j_two": {"ui_label": "J2", "steps": tier2}}} if tier2 else {})}},
+                           **({"tier2": {"j_two": {"ui_label": "J2", "from": "J", "steps": tier2}}} if tier2 else {})}},
            "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "from": "j_two" if tier2 else "J"}}}}}
     return raw
 

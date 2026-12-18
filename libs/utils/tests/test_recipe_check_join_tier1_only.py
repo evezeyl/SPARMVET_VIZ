@@ -23,19 +23,19 @@ def codes(raw):
 
 def test_a_join_with_validate_in_tier2_of_a_join_is_refused():
     raw = copy.deepcopy(valid())
-    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [dict(JOIN)]}}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "from": "AB", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 
 
 def test_a_join_with_validate_in_tier2_of_a_schema_is_refused():
     raw = copy.deepcopy(valid())
-    raw["data_schemas"]["A"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [dict(JOIN)]}}
+    raw["data_schemas"]["A"]["tier2"] = {"t2": {"ui_label": "T2", "from": "A", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 
 
 def test_a_join_with_validate_in_a_named_t3_is_refused():
     raw = copy.deepcopy(valid())
-    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "from": "AB", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}
     raw["joins"]["AB"]["tier3"] = {"t3": {"ui_label": "T3", "from": "t2", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 

@@ -22,7 +22,7 @@ JOIN = {"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "le
 
 
 def t2(steps):
-    """A named T2 (D-1452): it writes no `from:` (D-1455)."""
+    """A named T2 (D-1452): its `from:` (its table) is filled in by recipe() (D-1515)."""
     return {"ui_label": "T2", "steps": list(steps)}
 
 
@@ -61,6 +61,11 @@ def recipe(schemas=None, joins=None, plots=None, **extra):
     if plots is not None:
         raw["analysis_groups"] = {"g": {"ui_label": "G", "plots": plots}}
     raw.update(extra)
+    tables = {**raw["data_schemas"], **(joins or {}), **({"metadata_schema": extra["metadata_schema"]} if "metadata_schema" in extra else {})}
+    for table_id, body in tables.items():
+        for place in body["tier2"].values() if isinstance(body.get("tier2"), dict) else ():
+            if isinstance(place, dict) and "ui_label" in place:
+                place.setdefault("from", table_id)
     return raw
 
 
@@ -249,6 +254,14 @@ def test_a_named_t3_that_does_not_read_a_named_t2_of_its_table_is_named():   # D
     assert error.problems[0].path == "data_schemas.A.tier3.a_three.from"
     other = recipe({"A": schema(["id"], tier2={"a_two": t2([SORT])}), "B": schema(["id"], tier2={"b_two": t2([SORT])}, tier3={"b_three": t3("a_two", [SORT])})})
     assert problems_of(other).problems[0].path == "data_schemas.B.tier3.b_three.from"
+
+
+def test_a_named_t2_that_does_not_read_its_own_table_is_named():   # D-1515
+    wrong = {**t2([SORT]), "from": "B"}
+    assert problems_of(recipe({"A": schema(["id"], tier2={"a_two": wrong}), "B": schema(["id"])})).problems[0].path == "data_schemas.A.tier2.a_two.from"
+    raw = recipe({"A": schema(["id"], tier2={"a_two": t2([SORT])})})
+    del raw["data_schemas"]["A"]["tier2"]["a_two"]["from"]   # recipe() filled it in
+    assert problems_of(raw).problems[0].path == "data_schemas.A.tier2.a_two.from"
 
 
 def test_one_id_for_two_places_is_refused():   # D-1463
