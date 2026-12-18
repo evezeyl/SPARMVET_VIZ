@@ -132,7 +132,7 @@ Notes on the matches:
 
 | File:line | Question for Eve |
 |---|---|
-| `app/tests/test_data_import_check.py:436` | The same bytes raise a polars `ComputeError` for some parametrized inputs and an `IngestionError` for others, with different messages (read: "Source table 'T' could not be read ..." versus "invalid utf-8 sequence", "found more fields than defined"). A `match=` would pin one of the two families. Does the test promise one engine error type, or both? |
+| `app/tests/test_data_import_check.py:436` | The same bytes raise a polars `ComputeError` for some parametrized inputs and an `IngestionError` for others, with different messages (read: "Source table 'T' could not be read ..." versus "invalid utf-8 sequence"; a row with more fields is now an `IngestionError` that names the line, "found more fields than the header, on line N", since D-1434). A `match=` would pin one of the two families. Does the test promise one engine error type, or both? |
 
 ### 6b. Weak messages (the code was not changed; the test matches the stable part only)
 
@@ -145,7 +145,7 @@ Notes on the matches:
 | `libs/blueprint_arch/tests/test_widget_text.py:61` | `this is not valid YAML` | does not say the expected form (the test name says it should) and gives no position |
 | `libs/id_reconciliation/tests/test_mutate_formula.py:28` (third case) | `map_elements runs a Python function and is not allowed. Fix: ... the name 'str' is not allowed; only pl is known.` | one attack gives two refusals joined in one text |
 | `app/tests/test_orchestrator_fails_loudly.py:144` | `column 'sample_id' (left) and 'Gene_name' (right) is String in the left table and Categorical in 'R'.` | names two columns but gives one type pair (reasoned, not checked in the code: it may read as if the two columns had the same type) |
-| `app/tests/test_data_import_check.py:436` | polars `ComputeError` texts (`CSV malformed: expected 0 rows, actual 1 rows, in chunk starting at row_offset 0`, `found more fields than defined in 'Schema'`) | Polars internal text; the importer wraps it (`IngestionError`), the engine read in this test does not |
+| `app/tests/test_data_import_check.py:436` | polars `ComputeError` texts (`CSV malformed: expected 0 rows, actual 1 rows, in chunk starting at row_offset 0`) ; a row with more fields no longer shows Polars text: `check_row_widths` raises an `IngestionError` naming the line (D-1434) | Polars internal text; the importer wraps it (`IngestionError`), the engine read in this test does not |
 
 ### 6c. Browser sites (for a builder with a browser; not edited)
 
