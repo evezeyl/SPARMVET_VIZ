@@ -36,6 +36,11 @@ into one named T3 after the named T2, no repeat, no T4 (D-1467); points 257.19 a
 257.11 and 257.8 (D-1468). Still OPEN at that update: 257.17, 257.18, 257.20 (all answered since, see the next
 update), and three points found while correcting (now questions 263 to 265). Every choice of the study that is not her word is marked PROPOSAL.
 
+**Update 2026-12-18 (second round), the data-science review.** The review `tmpAI/panel/from_graph/scientist.md` of the main checkout (with its runs `scientist_commute.py` and `scientist_keys.py`) finds the directional reading sound and adds three pitfalls (P1 a row step after counts, OPEN for Eve; P2 the completion of the ids is a data edge; P3 a deduplicated place), two reader facts (joins read T1; the order of a join's `from:`), a required gate for the move of D-1469, and more key gaps for S2. Written in sections 0, A, 3.2, 6, 7.3, 7.4, 8.1, 8.2, 9.2, 9.3, 12 and 14. None contradicts a decision.
+The same round follows Eve's answer 259.5a, `FOR_EVE/QUESTIONS.md` question 259; no ledger line yet: every table has T1, T2 and T3, then the plot; a tier
+with no steps equals the one before it, so T3 always exists and is the data the plot uses; HOME's data choice
+starts on T3, as built. The study is corrected where it said or implied otherwise (A.2, 5, 6 F08, 7.3, 9.1, S5).
+
 **Update 2026-12-18, answers 257.17 to 257.21 and the flags (ledger D-1469 to D-1479, committed on `dev`
 da2e6a8e; this file was branched from `dev` a57f927d).** Every point of question 257 is now answered. What
 changes in this file: the GRAPH RULE (D-1469, answer 257.17): a change that must reach all descendants of a node
@@ -71,20 +76,50 @@ that reads it; there is no cycle (D-1469, D-1473; check F04).
 | Named T3 | T3 | one named T2 of the same table (D-1470) | inside `tier3:` of its table, `from: <named T2>` |
 | Plot | leaf | one table, named T2 or named T3 (D-1425) | `from:`; it only draws, it holds no step (D-1426) |
 
+Three facts of reading that the table does not show at a glance (data-science review, verified in the code):
+- **A join reads the T1 of its tables, never a named T2** (D-0344). A source table has two data sets a user can
+  see: its named T2s (read by plots, for example `amr_heatmap`) and its T1 (read by every join, for example
+  `ResFinder_with_metadata`). A step added at a table's named T2 never reaches a joined table that reads that
+  table. The screen that lists the readers of a place must say it ("joins read T1, not this place"; 8.2, 9.3).
+- **The order of a join's `from:` changes the rows**: the first is the base, the others are joined onto it, and
+  the row order and the left join follow (D-1454, D-0115). A reorder must not be silent (PROPOSAL: a check or a
+  screen line, section 3.2; `[A, A]` needs a rule, PROPOSAL: refused).
+- **The completion of the ids is an edge between tables** (D-0613, `id_completion.py`). When tables take part in
+  the completion, the ROWS of each (the added lines with the marker) depend on the ids of every other table that
+  takes part. It is a data edge, not only a key edge, and `from:` does not show it. So "no place reads a sibling"
+  holds for the arrows of `from:`, not for the completion: the lineage and the README of the export must show
+  this edge (9.2, 8.1; the form of the line is PROPOSAL).
+
 **2. The levels.** T1, T2, T3, and nothing beyond (no T4, D-1428). A level is never skipped: a named T3 exists
-only on a table that has a named T2 (D-1470). A level with no steps is not a place: it equals the level before it
-(T2 = T1, T3 = T2; D-1470, D-1419). A table may hold several named T2s and several named T3s (D-1429).
+only on a table that has a named T2 (D-1470). Every table has T1, T2 and T3, then the plot; a level with no steps
+is not WRITTEN (no named place, no stored file, no key of its own), but it exists as data: it equals the level
+before it (T2 = T1, T3 = T2), so T3 always exists and is the data the plot uses (Eve's answer 259.5a, `FOR_EVE/QUESTIONS.md` question 259; no ledger line yet; D-1470,
+D-1419). A table with no named T3 has a T3 equal to its T2, which equals its T1 when there is no named T2; a plot
+whose `from:` names a named T2 (or a table) draws from a T3 equal to that place. In this study "a table with only
+a T1" means a table whose only written steps are in T1: its T2 and T3 exist and equal its T1. A table may hold
+several named T2s and several named T3s (D-1429).
 
 **3. Where a step goes.**
 - The graph rule (D-1469): a step that must reach every descendant of a place is added at that place; a step that
   must reach only some descendants is added at a place of those descendants only.
 - A step for one plot only goes into the next empty level before the plot (D-1450). A step needed by several
   readers goes, written once, into the lowest place they all read (D-1428, D-1450, D-1467).
-- A step is moved earlier only when the move gives the same values. PROPOSAL check for the build (the coordinator's
-  safety beside D-1469, not her words): the sha256 of every plot table stays equal (S0 golden values), else the
-  move is reverted and the repeat is kept and listed with its reason (D-1428). A repeat may also be voluntary
+- A step is moved earlier only when the move gives the same values. A REQUIRED gate of the build (the
+  coordinator's safety beside D-1469 and the data-science review, not her words; D-1476 already makes the per-plot
+  comparison the guard of the migration): the sha256 of every plot table stays equal (S0 golden values), else the
+  move is reverted and the repeat is kept and listed with its reason (D-1428). The move of ST22 is result-neutral
+  (run, worked example below), but a move is not neutral in general: it fails, for example, when the filled column
+  is in the `subset` of the unique step, or when `keep` or `maintain_order` differ. A repeat may also be voluntary
   (D-1462).
 - Every new step, an audit step too, is added after the steps the place already holds (D-1456).
+- **Pitfall P1 (OPEN for Eve; section 8.2).** At a place whose steps aggregate (group_by, a count, the Wilson
+  interval, a label), an audit step runs on the aggregated table, after the counts. A row removal there leaves the
+  counts, the interval and the label as they were: the figure then disagrees with its bars without saying so. Not
+  new (today the tier 3 of a plot is also appended last), but the graph rule makes such a step look targeted.
+- **Pitfall P2 (section A.1).** The completion of the ids links tables that `from:` does not link.
+- **Pitfall P3.** A place that removes duplicate rows keeping the first (`samples_one_row`) holds one row per
+  sample; a later filter on a hit-level column (a gene, a category) acts on an arbitrary first hit. The screen must
+  say that the place is already deduplicated before a step is added there (8.2).
 - Not covered by the rule: a step meant for one plot that reads a shared named T3, where no level is left below
   (question 263, OPEN; section 8.2).
 
@@ -94,13 +129,16 @@ data files it reads (+ its audit steps); named T2 = the T1 key + `s2` (its own s
 key of its named T2 + `s3`; a plot has no key. So a change at a place moves its own key and its descendants'
 keys, and no sibling's. Exceptions, all on the side of an extra rebuild and never of a stale table: the global
 parts (cache version, engine versions, the recipe's shared top-level parts) move every key; the completion of
-the ids ties the tables that take part to each other (D-0613); the coarse fallback (ADR-101 point 3). Two places
-of today's code must change for the rule to hold once named T3s sit inside a table (7.3, OPEN for S2).
+the ids ties the tables that take part to each other (D-0613): their keys AND their rows, a data edge (A.1); the
+coarse fallback (ADR-101 point 3). Several places of today's code must change for the rule to hold once named
+places exist (7.3, OPEN for S2).
 
 **5. What HOME shows.** The data choice: Source, T1, `T2: <ui_label>`, `T3: <ui_label>`, the id on hover (D-1461,
-D-1471). With a plot open: the places on its path, starting on the place its `from:` names (D-1450). The lineage
+D-1471). With a plot open: the places on its path; the choice starts on T3, the data the plot uses (259.5a, as
+built): the named T3 its `from:` names, or a T3 equal to the named T2 or table it names. The lineage
 shows nodes by `ui_label` and `why`; a plot's figure hangs on its `from:` place (9.2). Before a step is added at
-a place, the screen lists every plot that reads it (D-1456, D-1475).
+a place, the screen lists every plot that reads it (D-1456, D-1475), says when joins read the T1 and not this
+place (A.1), and says what P1 and P3 need (PROPOSAL wording; P1's answer is OPEN).
 
 **6. Worked example: ST22, the two multi-resistance plots** (verified in the recipe files; place names
 PROVISIONAL, the real ones come from the data scientist agent, D-1465). Today both plots read the joined table
@@ -147,17 +185,28 @@ Why the move keeps the values (reasoned as a proof, and run): `polars_fill_null`
 `sample_id` and no row position, and `polars_unique` with `keep: first` and `maintain_order: true` picks rows by
 `sample_id` and position only, so both orders give the same rows with the same values. A scratch run of 2000
 random frames with missing values in both columns (polars 1.40.1; `tmpAI/from_graph/commute.py` of the worktree,
-not in git) found no difference. The build still makes the S0 comparison (PROPOSAL check above). An audit step
+not in git) found no difference. The data-science review ran the REAL 9 steps of both plots through the
+transformer's actions, in the written order and with step 2 first, on 3 x 300 random frames per plot (1800 in
+all; ids that differ by case or a trailing space, missing ids, empty and missing countries, NaN and missing
+numbers, Categorical columns, all-missing columns, zero rows): no difference in values, types or row order, no
+error (`tmpAI/panel/from_graph/scientist_commute.py` of the main checkout). The build still makes the S0
+comparison (the REQUIRED gate above). Two things the user must be told, unchanged by the move: `keep: first`
+assumes that the flag `multiresistant` is the same on every line of a sample (the comment of step 2 says so;
+nothing checks it; otherwise the result depends on the row order of the join), and `samples_one_row` is
+deduplicated (P3). An audit step
 for the country plot only goes into `multiresistant_per_country` (one reader); a step for both plots goes into
 `samples_one_row`, and the screen lists both plots first. With the country plot open, HOME offers Source, T1,
 `T2: One row per sample` and `T3: Multi-resistant samples per country`, and starts on the T3.
 
-**CONFIRM-light, a word of D-1469.** The ledger line says "each plot keeps its own named T2 for its own steps".
+**CONFIRM for Eve, one line: a word of D-1469.** The ledger line says "each plot keeps its own named T2 for its own steps".
 A named T2 reads only the T1 of its table (D-1455), and nothing is placed under a named T2 except a named T3
 (D-1470). A plot-own named T2 beside the shared one would therefore read the T1, not the shared step, and the
 shared T2 would have no reader. The only reading that keeps the shared step for both plots is the one above: a
 named T3 per plot, reading the shared named T2. It is also the count her question gave for option b (2 named
-T2s and 7 named T3s). The study builds on that reading; she confirms it.
+T2s and 7 named T3s, `FOR_EVE/QUESTIONS.md` near line 402). The data-science review finds it the only reading
+consistent with D-1455, D-1470 and that count. The study builds on that reading; she confirms it. Then HOME
+labels the per-plot place "T3: Multi-resistant samples per country", which she may have expected as "T2": the
+screen and the documentation say why (levels, D-1470).
 
 ---
 
@@ -185,7 +234,7 @@ given). Every row is now DECIDED; what is still open for the design is listed un
 | 14 (257.14) | Names of the new places | DECIDED: the data scientist agent (`panel-scientist`) proposes the names and `ui_label`s of the demo places, Eve fixes them afterwards (section 11) | D-1465 |
 | 15 (257.15) | Two plots read one named T3 | DECIDED: no change, a named T3 may be read by several plots (section 3.4) | D-1466, D-1419 kept |
 | 16 (257.16) | Shared step when the table already has a named T2 | DECIDED: one named T3 after the named T2, read by both plots, no repeat, no T4 (section 5.5 i). A flag of the relay stays PROPOSAL: if each plot also needs its own further steps, those are repeated and listed (section 5.5 i) | D-1467 |
-| 17 (257.17) | The ST22 plots `multi_resistance_by_country` and `multi_resistance_by_source` | DECIDED: option b, by the graph rule: a change for all descendants of a node goes at the node, a change for only some goes at those descendants; the shared step moves first into one shared named T2, each plot gets its own place after it (sections A, 5.5 ii). The sha256 check of both plot tables is a PROPOSAL check for the build (the coordinator's safety, not her words). CONFIRM-light: her words "its own named T2" are read as "a named T3 reading the shared named T2" (section A, end) | D-1469 |
+| 17 (257.17) | The ST22 plots `multi_resistance_by_country` and `multi_resistance_by_source` | DECIDED: option b, by the graph rule: a change for all descendants of a node goes at the node, a change for only some goes at those descendants; the shared step moves first into one shared named T2, each plot gets its own place after it (sections A, 5.5 ii). The sha256 check of both plot tables is a REQUIRED gate of the build (the coordinator's safety and the data-science review, not her words; D-1476 makes the per-plot comparison the guard). CONFIRM (one line for Eve): her words "its own named T2" are read as "a named T3 reading the shared named T2" (section A, end) | D-1469 |
 | 18 (257.18) | A named T3 that reads the T1 directly | DECIDED: option b, the check refuses a named T3 on a table with no named T2; levels are never skipped; a tier with no steps equals the tier before it; it replaces D-1429 on that point (sections A, 3.4, 5.5 iv, 6 F05) | D-1470 |
 | 19 (257.19) | `T2: <name>` in HOME's data choice | DECIDED, confirmed: `T2: <ui_label>` and `T3: <ui_label>`, the id on hover (section 9.1) | D-1471 (D-1468, D-1461) |
 | 20 (257.20) | The stored label changes from `s3` to `s2`, with one rebuild | DECIDED, confirmed (section 7.5); her note: a stored key is the hash of a place and of its parents, so a change at a node changes the keys of its descendants only (section 7.3) | D-1472, D-1473 |
@@ -220,6 +269,17 @@ correcting the study are now questions of `FOR_EVE/QUESTIONS.md`:
   PROVISIONAL since D-0619; the survey `tmpAI/reports/export_names_survey.md` gives the options. Until she answers,
   the study keeps today's names for everything D-1458 does not name.
 - **Question 250** (the New join form and the metadata) concerns the `from:` list of a join form (3.2, 10).
+- **P1, NEW (data-science review), not yet a numbered question: an audit row step at a place that aggregates.**
+  D-1456 adds an audit step after the place's steps. At a place that counts (group_by, the Wilson interval, the
+  label), a row removal leaves the counts, the interval and the label stale, and the figure disagrees with its
+  bars without saying so. Options to show her (the study decides none): (a) the screen says the step runs after
+  the counts and that they are not computed again; (b) offer the place before the aggregation (for the ST22 pair:
+  the shared `samples_one_row`, which reaches both plots, or a private place before the counts); (c) refuse a row
+  step after an aggregation step at the same place; (d) a sample filter at that place fails loudly already
+  (`sample_id` is gone after the group_by), so only removals on aggregated columns are silent: refuse those only.
+  Section 8.2.
+- **CONFIRM, one line:** the reading of D-1469's "each plot keeps its own named T2" as a named T3 per plot on the
+  shared named T2 (section A, end).
 
 Contradictions found with the records (also in the report):
 
@@ -234,8 +294,8 @@ Contradictions found with the records (also in the report):
   plan keeps this order: slice S3 makes the trial on cgmlst_hamming alone with its golden values, before S4.
 - D-1469 says "each plot keeps its own named T2 for its own steps"; D-1455 (a named T2 reads only its table's
   T1) and D-1470 (only a named T3 comes after a named T2) make that literal reading leave the shared step with
-  no reader. The study reads it as a named T3 per plot (section A, end; CONFIRM-light). Reported, not resolved
-  silently.
+  no reader. The study reads it as a named T3 per plot (section A, end; CONFIRM for Eve in one line; the
+  data-science review finds no other consistent reading). Reported, not resolved silently.
 - D-1429 allowed a named T3 from the T1 when the table has no T2; D-1470 replaces that point and says so in its
   relation column, so no contradiction is left.
 - Code against D-1473 (the key follows the graph): `table_definition_for_key` (`table_keys.py:195-211`) and the
@@ -267,11 +327,11 @@ Contradictions found with the records (also in the report):
 | D-1451 to D-1458 | Named place without `ui_label` is an error; named places inside their table; a source table writes no `from:`; a joined table writes `from: [A, B]`; a named T2 writes no `from:`; the audit step rule; one export file per non-empty named place | sections 2, 3, 6, 8, 9 |
 | D-1459, D-1460 | Old sessions and bundles refused with one plain line; relative data paths in the same change | sections 8.3, 8.4 |
 | D-1461 to D-1468 | HOME's choice shows tier plus `ui_label`; merge of repeated steps where possible and not forced, fine in the demo apps; one name space per recipe; the data scientist agent proposes the demo names; a named T3 may be read by several plots (D-1419 kept); a shared step goes into one named T3 after the named T2; 257.19 and 257.21 are covered | sections 3, 5, 8, 9, 11 |
-| D-1469 (257.17) | The graph rule: a change that must reach all descendants of a node is added at the node; a change that must reach only some descendants is added at those descendants. In ST22 the shared step moves into one shared named T2 (the reading of "its own named T2" is CONFIRM-light, section A) | sections A, 5, 8.2, 11 |
+| D-1469 (257.17) | The graph rule: a change that must reach all descendants of a node is added at the node; a change that must reach only some descendants is added at those descendants. In ST22 the shared step moves into one shared named T2 (the reading of "its own named T2" is CONFIRM for Eve in one line, section A) | sections A, 5, 8.2, 11 |
 | D-1470 (257.18) | No named T3 on a table with no named T2; tiers are successive levels; a tier with no steps equals the tier before it; the refusal tells the maker to write the steps as a named T2. Replaces D-1429 on that one point | sections A, 3.4, 6 (F05), 10 |
 | D-1471 to D-1474 | Confirmations: `T2:`/`T3: <ui_label>` with the id on hover; the stored label `s3` to `s2` with one rebuild; a stored key is the hash of a place and of its parents, a change at a node changes the keys of its descendants only; one export file per non-empty named place without `_data` | sections 7.3, 7.5, 8.1, 9.1 |
 | D-1475 to D-1479 | The flags of 257: a step at a node reaches its descendants and the screen lists the readers; the per-plot comparison guards the plots with no steps; relative paths accepted; Eve deletes her old sessions; 257.1 and 257.4 answered | sections 0, 7.4, 8.3, 8.4, 9.3 |
-| D-1417 to D-1420 | What the tiers are for (T1 per table, T2 shared preparation, T3 the format of one plot; a tier exists only when steps are written) | sections 5, 6 (empty tier) |
+| D-1417 to D-1420 | What the tiers are for (T1 per table, T2 shared preparation, T3 the format of one plot; a tier is written only when it has steps; as data every table has T1, T2 and T3, an empty tier equals the one before it, 259.5a) | sections A.2, 5, 6 (empty tier) |
 | D-0250 | A tier is a key with an optional `data_engine` and `steps` | section 2 |
 | D-0344 | A join reads only source tables | section 3.2 (unchanged) |
 
@@ -468,6 +528,13 @@ answer 257.4. A `from:` written on a source table is refused (F10, PROPOSAL, que
 
 - `from:` is a list of source table ids; the first is the table the others are joined onto (today's first
   ingredient, D-0115). It replaces `ingredients: [{dataset_id: ...}]`.
+- The order is part of the meaning: another order gives other rows (the base, the row order, the left joins).
+  PROPOSAL (data-science review): a change of the order is never silent. Either the check gives an advice when a
+  recipe's `from:` order differs from the recipe it was copied from (BLUEPRINT knows the original), or the screen
+  that edits the list says "the first table is the base; changing the order changes the rows". A name written
+  twice (`[A, A]`) is refused (PROPOSAL, with F05). The graph keeps the written order (`recipe_graph.py` `parents`,
+  lines 204-207) and the join identity uses it (lines 281-282): the migration must keep the order of
+  `ingredients` exactly (7.3).
 - A join still reads only source tables (D-0344, unchanged): a name of a joined table, a named T2 or a
   named T3 in that list is refused (check F05). A join of a joined table stays not built (D-1302 form 3
   "continue from a joined table" is covered when no new join is needed: a named T2 of the joined table).
@@ -549,6 +616,9 @@ plot id it replaces can break the stored-name budget of the ST22 demo (7.6).
 
 ## 5. Where the steps go when a table has only some tiers (257.1, D-1450: DECIDED, option a with the sharing rule)
 
+"Only some tiers" means only some tiers WRITTEN (with steps). As data every table has T1, T2 and T3; an unwritten
+tier equals the one before it (259.5a, section A.2).
+
 ### 5.1 The rule as decided (D-1450, her answer of 2026-12-18)
 
 1. Steps that belong to ONE plot go in the tier that is empty before the plot: the next available one.
@@ -623,11 +693,12 @@ ii. **ST22 `multi_resistance_by_country` and `multi_resistance_by_source`: ANSWE
    Her rule decides it: the recipe is a directed graph of places; a change that must reach all descendants is added
    at the node, a change that must reach only some descendants is added at those descendants. So step 2 moves
    first, into ONE shared named T2 of `ResFinder_with_metadata`, and each plot's other 8 steps go into its own named
-   T3 that reads it (section A, worked example; the reading of her words "its own named T2" is CONFIRM-light,
+   T3 that reads it (section A, worked example; the reading of her words "its own named T2" is CONFIRM for Eve in one line,
    section A end). Evidence that the move keeps the values: a proof by reasoning (the fill changes no `sample_id`
    and no row position; the unique step picks rows by `sample_id` and position only) and a scratch run of 2000
-   random frames with missing values that found no difference (section A). The build check (PROPOSAL, the
-   coordinator's safety, not her words): the sha256 of both plot tables stays equal to the S0 golden values (7.4,
+   random frames with missing values that found no difference, and the data-science review's 1800 frames through
+   the real actions (section A). The build check (REQUIRED gate, the coordinator's safety and the data-science
+   review, not her words): the sha256 of both plot tables stays equal to the S0 golden values (7.4,
    7.5); if not, the move is reverted and the repeat is kept and listed with its reason (D-1428). The same move
    applies to the three equality copies (5.4).
 iii. **A named T3 on a table with several named T2s: which one it reads.** The author writes `from:` (a named
@@ -659,9 +730,10 @@ New codes in a new family `F` (for `from`), in the catalogue of `recipe_format_s
 | F05 | a kind not allowed (section 3): a join from a non-source table; a named T3 that reads anything but a named T2 of its own table: the table itself (its T1), another table's place, another named T3; a named T3 on a table that has no named T2 (D-1470). A named T2 has no `from:`, so no kind rule for it | "<place> is a named T3 of <table>: it reads a named T2 of <table>." When <table> has no named T2: "<place> is a third-level place, and <table> has no second level: write these steps as a named T2 of <table> (under `tier2:`, without `from:`)." (D-1470: the refusal says how; wording PROVISIONAL) |
 | F06 | a plot with `tier3:` or `steps:` | "Plot <id> holds data steps: move them into a named T3 of <table> and set `from:` to it. A plot only draws." |
 | F07 | a named T2 or T3 without `ui_label` (an ERROR, D-1451, as for a group and a plot) | "<place> has no `ui_label`: add the readable name that HOME shows where a place is picked." (PROVISIONAL) |
-| F08 | an empty named place (`steps: []`) | "<place> has no steps: a tier exists only when steps are written (D-1419). Remove it, or add its steps." (CONFIRM-light: D-1419 read as a refusal) |
+| F08 | an empty named place (`steps: []`) | "<place> has no steps: a named place is written only with steps (D-1419); without steps the tier equals the one before it. Remove it, or add its steps." (CONFIRM-light: D-1419 read as a refusal; wording corrected for 259.5a: the tier itself always exists as data) |
 | F09 | a named place whose name is `steps` or `data_engine` | "`steps` is a reserved word and cannot name a place." |
 | F10 (PROPOSAL, question 264, OPEN) | a `from:` on a source table or on a named T2 | "<place> reads its own table: remove `from:` (a source table keeps `source:`, a named T2 sits inside the table it reads)." |
+| F11 (PROPOSAL, data-science review) | a name written twice in a join's `from:` | "<join> names <table> twice in `from:`: write each table once." |
 | N02 (extended, D-1463) | two ids equal after capitals and Unicode form among tables, joins, named T2s and named T3s (one name space per recipe); a plot id may equal one of them | as today |
 | P03-like | the form of a named place id | as table ids (D-1286) |
 | ST05 (extended) | a join step in a named T2 or T3 | as today for tier 2 |
@@ -705,7 +777,7 @@ so the codes apply in all three (no separate rule per user space).
 `recipe_graph.py:243,523-525,680-681`, `recipe_structure.py:64`, `app/blueprint/map_panel.py`,
 `audit_stack.py`, `audit_shown.py`, `audit_run.py`, `audit_places.py`.
 
-### 7.2 Stored file names (`app/shared/build.py:235-260`)
+### 7.2 Stored file names (`app/shared/build.py`, about lines 235-261)
 
 | Today | After (PROVISIONAL) |
 |---|---|
@@ -734,7 +806,8 @@ change at a node changes the keys of its descendants only. Below: what each key 
 | Named T3 | `<key of its named T2>.s3[.a3]` (`tier3_key`, lines 345-348; today `plot_tier3_key`, lines 351-362, for a plot) | `s3`: its own steps and engine; `a3`: its audit operations and engine | the whole key of the named T2 its `from:` names (D-1470: always a named T2) |
 | Plot | none | a picture is not stored; its seed pin is in the session hash (`audit_steps_hash`, line 112), not in a table key | - |
 
-A level with no steps is no place and has no key of its own: today `collection_tier2_key` returns the T1 key when
+A level with no steps is no named place and has no key of its own, but it exists as data, equal to the level
+before it (259.5a: T3 always exists): today `collection_tier2_key` returns the T1 key when
 a table has no tier-2 step (lines 337-338), and `plot_tier3_key` the T2 key when a plot has no tier-3 step (lines
 356-357): "T2 = T1, T3 = T2" of D-1470 is already how the keys work.
 
@@ -745,8 +818,8 @@ not run):
   descendant; the plots that read it are redrawn). Siblings (another named T3 of the same named T2) keep their key.
 - A step of a named T2: its `s2`, so that T2 and every named T3 that reads it (their key starts with it). A sibling
   named T2 of the same table keeps its key: its `s2` hashes only its own steps. **S2:** today one tier-2 list per
-  table (`tier2_parts`, `recipe_tiers.py:203-206`; `data_analysis_recipe_keys` keeps one `tier2_keys` entry per
-  table, line 522); it must become one key per named T2, each from its own steps.
+  table (`tier2_parts`, `recipe_tiers.py:203-206`; the function `data_analysis_recipe_keys`, `table_keys.py:512`,
+  keeps one `tier2_keys` entry per table, the entry at line 522); it must become one key per named T2, each from its own steps.
 - A step of a T1, or the body of a table: its `rC`/`a1`, so the table, all its named places, every joined table
   that reads it (through `upstream`) and their places. Not the other source tables, not their places.
 - A data file: its `dC`, so the tables that read it and everything below them.
@@ -757,7 +830,23 @@ not run):
   that table: the T1, every named T2 and every other named T3 of the table, and the joins, would get new keys,
   though they are not descendants of the T3. Today no table holds a `tier3`, so no key is wrong now. S2 leaves
   `tier3` out in both places (and the `ui_label`, `why` and `description` of named places go with the mappings),
-  and a test shows that adding or changing a named T3 does not move its table's T1 key or a join's key.
+  and a test shows that adding or changing a named T3 does not move its table's T1 key or a join's key. The
+  data-science review ran it (`tmpAI/panel/from_graph/scientist_keys.py` of the main checkout):
+  `table_definition_for_key` gives an equal result for a changed `tier2` and a different one for a changed
+  `tier3`, so the gap is real.
+- **More places that read the old form (S2, OPEN; found by the data-science review, read in the code):**
+  - the plot keys are built from the plot's `target_dataset` and one `tier2_keys` entry per table
+    (`table_keys.py:525-526`, in `data_analysis_recipe_keys`, line 512); with `from:` a plot's key must be the key
+    of the place its `from:` names, and a plot has no key of its own;
+  - `tier3_engine(raw, plot_id)` (`table_keys.py:190-192`) looks up the engine of a plot's tier 3; it must look up
+    a named T3;
+  - `recipe_graph.py` reads `ingredients` as the parent order (`parents`, lines 204-207) and as the identity of a
+    join (`("join", ingredients, tier1)`, lines 281-282). `from:` must give the same order and the same identity,
+    or every join key changes silently (the cache version 7 rebuilds once, but the equality of two joins, D-1462,
+    must not change);
+  - the session hash (`audit_steps_hash`, `table_keys.py:112`) and any session part that names `T3:<plot id>`
+    (the place of an audit step, the seed pin): they move to the named place (session format 11, S6).
+  Each needs a test that can fail (S2).
 
 **Exceptions, told plainly (all give an extra rebuild, never a stale table):**
 
@@ -769,8 +858,9 @@ not run):
    declarations (id column, type, `strip`, `null_values`, `source`, `completion` block; not the steps) of EVERY
    table that takes part. This is a real data dependency (the completion adds the ids of all of them) that `from:`
    does not show: a change of one participant's file or id declaration moves the keys of tables that read
-   another participant. It is an edge of the data, not a leak to a sibling; the lineage should say it (PROPOSAL:
-   a line in the README of the export and in the lineage, no new rule).
+   another participant. It is an edge of the DATA, not only of the keys: the added lines of a table (its rows)
+   depend on the ids of every other table that takes part (data-science review). The lineage and the README of the
+   export must show this edge (A.1, 8.1, 9.2; the form of the line is PROPOSAL; no new rule of the recipe).
 3. **The coarse fallback** (ADR-101 point 3, lines 253-256, 268-269, 281-283): when the graph cannot be drawn, or
    a table reads no source table, its key holds the whole recipe minus the downstream parts and every data file,
    so any change moves it.
@@ -802,7 +892,11 @@ not run):
   pixels must not).
 - **figshare row order (D-1441):** a test of the row order of the figshare tables against the baseline
   (row by row, not only the sha of a sorted frame).
-- **Can fail:** break one migrated step on purpose (drop one step) and see the comparison fail; restore.
+- **The move of D-1469 (REQUIRED gate):** the sha256 of both ST22 multi-resistance plot tables, and of the same
+  plots in the equality copies, equal their S0 values after the shared step is moved; else the move is reverted
+  and the repeat is listed with its reason (section A.3).
+- **Can fail:** break one migrated step on purpose (drop one step) and see the comparison fail; restore. For the
+  move: put the filled column into the `subset` of the unique step on purpose and see the comparison fail.
 
 ### 7.5 Stored keys, file names and the S0 golden values (257.1; s3 to s2 DECIDED, D-1472; the move of D-1469)
 
@@ -830,7 +924,7 @@ steps are split into a shared named T2 (`polars_unique`, 1 step) and one named T
 are therefore NEW in their parts, not only in their label: the shared T2 key is `T1key.s2<hash of the 1 step>.
 <engine>`, and each T3 key is `<that T2 key>.s3<hash of its 8 steps>.<engine>`; no hash of today's key is kept.
 That is expected and costs nothing more (the cache version bump rebuilds every table once anyway). The VALUES must
-not change: the sha256 of each plot table is compared with the S0 golden value (the PROPOSAL check of section A);
+not change: the sha256 of each plot table is compared with the S0 golden value (the REQUIRED gate of section A and 7.4);
 a difference reverts the move, and the repeat is kept and listed (D-1428).
 
 For the 5 plots of case B (named T3s on a table that already has a T2) the key does not change in form: the named T3 reads a named T2 whose
@@ -840,7 +934,7 @@ key is today's T2 key, and `s3` stays `s3`; only the file name changes (`__T3_<p
 ### 7.6 What the name budget must learn (scout report `tmpAI/reports/name_budget_from_names.md` in the main checkout; PROPOSAL for the build, reasoned from the report)
 
 Today (verified by the report): the stored name is `<recipe id>@<table id>.parquet`, the T2 `...__T2.parquet`,
-the T3 `<recipe>@<target>__T3_<plot id>.parquet` (`build.py:232-260`); the path budget is 120 characters after
+the T3 `<recipe>@<target>__T3_<plot id>.parquet` (`build.py`, about lines 235-261); the path budget is 120 characters after
 the user data folder (`path_length.py:27`, the shipped longest is 116, so 4 characters of room, comment
 `path_length.py:25-26`, test `test_runtime_paths.py:126`); the byte limit of a name is 255
 (`portable_names.py:31`); `name_problem` (`name_budget.py:102-131`) checks the export names, then the stored
@@ -909,7 +1003,7 @@ replaces the per-plot file of D-1269. It covers named T2s as well (257.21 is cov
 | `T3_data_<plot>.tsv` for every plot (D-1269) | `<table>/T3_<named T3 id>.tsv` for each non-empty named T3 (DECIDED); a plot that reads a named T2 has its data in that T2 file, so no plot has a file of its own; the audited form: question 265 (N3) |
 | `<plot>.png/svg/pdf`, `_ERROR.txt` | unchanged |
 | `T1_data_ERROR.txt`, `T2_data_ERROR.txt`, `T3_data_<plot>_ERROR.txt` | question 265 (N3, OPEN): the error file of a place needs a name, and D-1458 does not give it |
-| README | a table "plot -> the place it reads and its file", and per place: id, `ui_label`, `why` (DECIDED for the first part; the second is PROPOSAL, from D-1430 "the `ui_label` is readable in the bundle") |
+| README | a table "plot -> the place it reads and its file", and per place: id, `ui_label`, `why` (DECIDED for the first part; the second is PROPOSAL, from D-1430 "the `ui_label` is readable in the bundle"); the tables that take part in the completion of the ids together, and that the added lines of each depend on the ids of the others (A.1; the edge must be shown, the form is PROPOSAL) |
 
 "Non-empty" in a recipe: the check refuses a named place with no steps (F08), so the case arises for a place
 the audit creates and leaves without steps; the rule is the same there: no steps, no file (PROPOSAL for the
@@ -961,6 +1055,24 @@ named from the id (portable on every system); the `ui_label` is in the README an
 - **A step at a place that several plots read** is allowed (a named T3 may be shared, D-1466): the user adds it
   after the steps already there and sees the list of plots that will change before the step is added
   (D-1456; flag (a) of question 257).
+- **What the reader list must also say (data-science review).** Joins read the T1 of a table, never its named
+  T2 (D-0344): a step at a table's named T2 changes the plots that read that place and never a joined table that
+  reads the table. The list of readers says "joins read T1, not this place" (PROPOSAL wording), so that a user who
+  wants every table built from the table affected knows to add the step at T1.
+- **Pitfall P1, OPEN for Eve (data-science review; not decided, the study decides nothing).** The step runs after
+  the place's steps (D-1456). At a place that aggregates (for the ST22 pair the named T3s end with group_by, the
+  Wilson interval, the label and a sort, `multi_resistance_by_country.yaml`, about lines 15-47), a row removal on an aggregated
+  column (`multiresistant`, `n_samples`) leaves the counts, the interval and the bar label as they were computed
+  before it: the figure disagrees with its bars without saying so. A filter on `sample_id` there fails loudly
+  (the column is gone). The graph rule does not help: the only place that reaches one plot only is this tail.
+  Options to show her: (a) the screen says "this step runs after the counts; the counts and labels are not
+  computed again"; (b) offer the place before the aggregation (the shared named T2, which reaches every reader,
+  or a private place before the counts); (c) refuse a row step after an aggregation step at the same place;
+  (d) refuse only a row removal on a column that an aggregation made. Section 0 lists it.
+- **Pitfall P3 (data-science review).** A place that keeps one row per sample by removing duplicates keeping
+  the first (`samples_one_row`) holds an arbitrary first hit of each sample. A later filter on a hit-level column
+  (a gene, a category) acts on that hit only. The screen says that the place is already deduplicated before a step
+  is added there (PROPOSAL wording); the row counts before and after a step are shown (as the trial does today).
 - **Question 263 (N1), OPEN:** a plot that reads a SHARED named T3 has no empty level after it (no T4, D-1428),
   so the audit cannot create the private place of D-1456 there. By the graph rule a step for that plot only
   belongs at a place of that plot only; option (a) of question 263 puts it where it reaches every reader, option
@@ -1019,8 +1131,13 @@ Today: Source, T1, T2, T3 ("the Result data", `home_theater.py:1980-2010`). Afte
 tier plus `ui_label`; named T2s included; D-1427 and D-1429 are reconciled this way). With a plot open, only the
 places on its path. D-1450: under option a the entries "T2: <ui_label>" are not only shared preparation: a
 named T2 can hold the data of one plot, so the choice can show "T2: <ui_label>" for data that one plot uses.
-D-1450 says the last table before a plot shows the data the plot uses: when a plot is open, HOME's data choice
-starts on the place its `from:` names. Question 251 (a picked table that the open plot reads directly still
+D-1450 says the last table before a plot shows the data the plot uses, and Eve's answer 259.5a keeps the start
+as built: when a plot is open, HOME's data choice starts on T3. Every table has T1, T2 and T3, and T3 always
+exists (an empty tier equals the one before it): when the plot's `from:` names a named T3, the start is that
+"T3: <ui_label>"; when it names a named T2 or a table, the start is a T3 equal to that place (PROPOSAL wording,
+with the existing badges of `app/modules/view_badge.py`, `T3=T2` and `T3=T2=T1`, lines 15-17, which then name
+the place by its `ui_label`). This corrects the earlier text of this section, which made the start the place `from:` names. Point 5f of
+question 259 (a static setup shows T3 where it showed T2; D-1420) reads the same way: T3 is always there. Question 251 (a picked table that the open plot reads directly still
 draws the plot) reads the same with `from:`: "reads directly" = the place its `from:` names.
 
 ### 9.2 Lineage list and map
@@ -1028,6 +1145,8 @@ draws the plot) reads the same with `from:`: "reads directly" = the place its `f
 Nodes labelled by `ui_label`, `why` as a second line or hover text; no tier columns (D-1432). The figure of
 a plot is a circle attached to the place its `from:` names. The shown mark and the chosen places
 (`rules_css_style_spec.md` 9g, 14) are unchanged. Several plot figures may hang on one named T3 (D-1466).
+The completion of the ids is shown as an edge between the tables that take part (their rows depend on each
+other's ids, D-0613; A.1): the edge must be shown, the form (a dashed line, a note on the nodes) is PROPOSAL.
 
 ### 9.3 Audit places (D-1456)
 
@@ -1035,7 +1154,9 @@ Audit places stay `T1:`, `T2:`, `T3:` (`audit_place_view.py:156`), now with the 
 `P:` is not a place for a step (a step never lives on a plot, D-1456). A trial "for this plot only" writes
 into the place that the plot reads when one plot reads it, or into the audit-made place of 8.2 when several
 read it and the user wants the others unchanged; when the user adds a step at a place that several plots read,
-the screen lists those plots first. For a plot that reads a shared named T3 see question 263 (N1 of section 0, OPEN).
+the screen lists those plots first, says that joins read the T1 and not this place, says when the place is
+already deduplicated (P3), and, for a place that aggregates, what P1 needs (OPEN). For a plot that reads a
+shared named T3 see question 263 (N1 of section 0, OPEN).
 
 ---
 
@@ -1215,9 +1336,9 @@ metadata: S7). The table below is corrected for D-1451 to D-1479.
 | S0 | Record the golden values of every shipped recipe and the Gallery pixels; the mapping file of 11.1 | golden baseline committed; a test that loads the mapping. 257.1: the golden files (`baseline.json`, `from_s0_golden.json`, test `test_golden_s0.py`) are DONE (commits 9dcad841, 23bc44b4); the mapping file (old plot id to new place id and kind, named T2 or named T3, per 11.1, with the move of D-1469: the two ST22 multi-resistance plots map to their named T3s on the shared named T2) is still to write; it can be written beside S1 | `[sonnet/medium]` | beside S1 |
 | S1 (RELEASED) | `recipe_spec.yaml`, `recipe_check.py` (F01 to F09; F10 after question 264; F02 refusals of the old form), `recipe_graph.py` (nodes of 7.1), `recipe_tiers.py`, `recipe_structure.py` | check tests per code (each refusal and each accepted case; a test that fails when a code is disabled). D-1450, D-1469: no code for the placement rule or the graph rule (section 6); a test per case A to F of 5.2 that the check accepts a recipe written by the rule. D-1470: F05 refuses a named T3 whose `from:` is the table, and a named T3 on a table with no named T2, with the message that says to write the steps as a named T2 (a test for each, and a test that fails when the refusal is disabled); F05 accepts a named T3 from a named T2 of its table. D-1451: a named T2 or T3 without `ui_label` is refused (F07, an error). D-1452, D-1455: a named T2 written without `from:` is accepted, a flat list of named places is the old form; D-1453: a source table without `from:` is accepted. D-1454: a joined table with `from: [A, B]` accepted, with `ingredients:` refused (F02), J16 and J17 read the first name of `from:`. D-1463: a test that two ids equal across a table, a joined table, a named T2 and a named T3 are refused (N02), and that a plot id equal to one of them is accepted. D-1466: a test that two plots on one named T3 are accepted | `[opus/high]` | alone |
 | S2 | Keys and stored names: `table_keys.py` (7.3, version 7), `app/shared/build.py` (`tier2_parts`, `tier3_parts`, paths), `orchestrator.py`, `name_budget.py` (what it must learn: 7.6: the named ids in `__T2_<id>` and `__T3_<id>`, the new export members, a test at the exact limit of 120, the ST22 demo with 4 characters of room) | key tests; budget tests (7.6: the longest path with a named T2 and a named T3 id at the limit passes, one character more fails; an id 5 characters longer than the plot id it replaces fails on the ST22 demo; the check runs on every system). D-1450 (replaces "named T3 from T1 key equals the old plot T3 key"): a named T2 written from a plot's old tier-3 steps has the key `T1key.s2<same hashes>` (the old plot T3 key with `s3` read as `s2`, 7.5); a named T3 from a named T2 keeps `s3`; adding a named place does not change the T1 key; rename changes the file name only; an old stored table of label `s3` is not served for the new `s2` key (D-1472). D-1473 (the key follows the graph, 7.3): one key per named T2 and per named T3, each from its own steps and the key of what it reads; `table_definition_for_key` and the coarse material leave out `tier3` (and the named places' `ui_label`, `why`, `description`); tests that a change of a named T3 moves only its key, a change of a named T2 moves it and its named T3s and not a sibling named T2, a change of a source table's named T2 does not move a joined table that reads that table, and a change at a T1 moves the table, its places and the joins that read it; each test fails when the code is broken on purpose | `[sonnet/high]` | after S1 |
-| S3 | Migration tool (11.4) and its tests; trial on cgmlst_hamming alone with the S0 comparison (D-1302 order) | values equal; a broken step fails the comparison. D-1462, D-1464: the tool lists repeats and merges only what the mapping names; a test that a repeat the mapping does not name stays two tables. D-1455: the tool writes no `from:` on a named T2. D-1450: the tool applies rule 5.1 (the read table has a `tier2`: named T3; else named T2; no steps: no new place). D-1469: the tool applies the move of 5.5 ii only from the mapping file (never a reorder it finds by itself), and the S0 comparison of both plot tables is part of the run: a different sha256 reverts the move and lists the repeat with its reason (PROPOSAL check). cgmlst_hamming has only named T3s, so the trial does not exercise a named T2 from a plot or the move of D-1469: a second trial on one ST22 equality copy (2 named T2s, one of them shared, and 2 named T3s) is added | `[sonnet/high]` | with S2 |
+| S3 | Migration tool (11.4) and its tests; trial on cgmlst_hamming alone with the S0 comparison (D-1302 order) | values equal; a broken step fails the comparison. D-1462, D-1464: the tool lists repeats and merges only what the mapping names; a test that a repeat the mapping does not name stays two tables. D-1455: the tool writes no `from:` on a named T2. D-1450: the tool applies rule 5.1 (the read table has a `tier2`: named T3; else named T2; no steps: no new place). D-1469: the tool applies the move of 5.5 ii only from the mapping file (never a reorder it finds by itself), and the S0 comparison of both plot tables is part of the run: a different sha256 reverts the move and lists the repeat with its reason (REQUIRED gate, 7.4); the tool keeps the order of `ingredients` in `from:` exactly (3.2). cgmlst_hamming has only named T3s, so the trial does not exercise a named T2 from a plot or the move of D-1469: a second trial on one ST22 equality copy (2 named T2s, one of them shared, and 2 named T3s) is added | `[sonnet/high]` | with S2 |
 | S4 | Rewrite every shipped recipe, the equality copies, the Gallery (pictures, index), docs appendix; Eve reviews the demo recipes before the merge (D-0373, D-1426); the new place names come from the data scientist agent (D-1465) and are measured against the name budget (7.6) | golden comparison for all; Gallery pixels; figshare row order (D-1441). 257.1: the golden `reads.place` and `.table` of the plots of case A are regenerated with the reason "257.1: plot steps now a named T2" in the commit, every sha256 stays equal (7.5); D-1469: the golden `reads.place` of `plasmid_by_country` (shipped and 3 copies) becomes `"T2"`; the two multi-resistance plots keep `"T3 own"` with their named T3 as table. Counts to check after the rewrite (11.1): places from plot steps 2 named T2s and 7 named T3s in the shipped recipes, 6 and 6 in the equality copies; all named places 13 named T2s and 7 named T3s in the shipped recipes, 9 and 6 in the equality copies | `[sonnet/medium]` | after S2, S3 |
-| S5 | HOME: data choice, lineage, audit places, `P:` figure node, readers of 7.1 | headless tests of the readers; browser tests selected. D-1461: the data choice holds "T2: <ui_label>" as well as "T3: <ui_label>", the id on hover (9.1); a plot that reads a named T2 starts on it; audit places `T2:<named id>` for steps at a named T2 of a plot; D-1456: a step at a place that several plots read lists those plots before it is added (a test with two plots on one named T3) | `[sonnet/high]` | with S6, S7 |
+| S5 | HOME: data choice, lineage, audit places, `P:` figure node, readers of 7.1 | headless tests of the readers; browser tests selected. D-1461: the data choice holds "T2: <ui_label>" as well as "T3: <ui_label>", the id on hover (9.1); a plot starts on T3 (259.5a), equal to its named T2 when its `from:` names one; audit places `T2:<named id>` for steps at a named T2 of a plot; D-1456: a step at a place that several plots read lists those plots before it is added (a test with two plots on one named T3) | `[sonnet/high]` | with S6, S7 |
 | S6 | Export, report, audit copy (D-1456), relative paths (D-1460), session format 11, seed pin rename, refusal of old sessions and bundles (D-1459) | export names, audit copy invariant, refusal line, an old-format fixture refused. D-1458: `<table>/T2_<id>.tsv` per non-empty named T2 and `<table>/T3_<id>.tsv` per non-empty named T3 (no `_data`), no file for a place with no steps (test of the empty case), the README lists per plot the place it reads and its file (8.1); the names that D-1458 does not give (N3) stay as today until she answers. D-1456: the audit step is always written at a place; a test that the audit copy creates the empty place (named T2 or named T3 by what the plot read, id unique in the one name space, `ui_label` set), repoints the plot's `from:`, and that the audit recipe minus the made places equals the original; D-1469: an audit step for all readers of a place goes at the place, for only some readers at a place of those readers (8.2), with a test that a step "for this plot only" on a plot that is the only reader of its place goes into that place, and on a plot that shares its place goes into the empty place D-1456 makes; question 263 (a plot that reads a SHARED named T3) is not built until she decides. D-1460: a test that no written path is absolute (the sha256 and the name are kept) | `[sonnet/high]` | with S5, S7 |
 | S7 | BLUEPRINT: spec-driven forms, factory, branch offers, tree, map, check paths | BLUEPRINT headless tests; browser tests selected. D-1450: the offers of section 10 (named T2 at the end of a T1, named T3 at the end of a named T2); a test that no "new named T3" is offered at the end of a T1 and that "Add T3" is not offered on a table with no named T2 (D-1470). D-1451, D-1455, D-1463: the forms ask for `ui_label` (error when missing), the named T2 form has no `from` field, the id is refused when it clashes in the one name space | `[sonnet/high]` | with S5, S6 |
 | S8 | Propagation (section 13): rules, design, ADR, docs, READMEs, UML, agent instructions, templates, tasks, ledger marks; `audit_old_words.py` gets `target_dataset`, `ingredients`, plot `tier3` | `audit_old_words.py --check`, `check_doc_links.py`, `audit_uml_model.py`. 257.1: the placement rule (5.1, 5.2) goes into the recipe rules and the agent instructions (`recipe_agent.md`) so that an author, and the Claude helper, writes a plot's own steps in the next available tier; the meaning of the tiers in `rules_data_engine.md` section 1 and the notes of D-1417/D-1418 say that a named T2 may serve one plot (5.3); the rules of section 3 (which place writes `from:`), the level rule (D-1470), the graph rule (D-1469) and the audit step rule (D-1456) go into the same files; the key rule of D-1473 goes into `docs/foundations/reproducibility_hash_schema.qmd` and the docstring of `table_keys.py` | `[sonnet/medium]` (UML `[sonnet/high]`) | after S5 to S7 |
@@ -1294,8 +1415,8 @@ is marked after her answer.
   263, 264 and 265 (N1 to N3 of section 0) and gives no proposal for 263. Every choice that is not her word (the
   code F10, the id and `ui_label` of an audit-made place, the details of relative paths, the reading of
   "non-empty", the shape of a repeat when plots also have own steps after a shared one, the placeholder names, the
-  sha256 check of the move of D-1469, the line on the completion of the ids in 7.3) is marked PROPOSAL or
-  PROVISIONAL. The reading of "its own named T2" in D-1469 is marked CONFIRM-light (section A).
+  the line on the completion of the ids in 7.3) is marked PROPOSAL or
+  PROVISIONAL. The reading of "its own named T2" in D-1469 is marked CONFIRM for Eve in one line (section A).
 - What was run (scratch, under `tmpAI/from_graph/` of the worktree, not in git): a count of tables with tier-2
   steps and plots with tier-3 steps per resolved recipe; a comparison of step 1 and step 2 of the two
   multi-resistance plots in the shipped recipe and the three equality copies; 2000 random frames that compare the
@@ -1303,6 +1424,10 @@ is marked after her answer.
   the key functions on a recipe with named places (they do not exist yet). The key statements of 7.3 are read in
   `table_keys.py` and reasoned, not run. The name-budget figures of 7.6 are the scout's report (reasoned; the pair
   that gives the 116 of the ST22 demo is not verified) and character counts of the placeholder names.
+- (Second round) The data-science review (`tmpAI/panel/from_graph/scientist.md` of the main checkout) is written in;
+  its runs are its own (1800 frames through the real actions; the key definition with a changed `tier2` and
+  `tier3`). P1 is OPEN for Eve with options; P2 and P3 are pitfalls the screen and the README must state (form
+  PROPOSAL); F11 and the order line of 3.2 are PROPOSAL; the sha256 gate of the move is REQUIRED.
 - No code, recipe, golden file, rule or design file outside this folder was changed.
 - The private recipe was read, in earlier rounds, for counts, whether its tables have a `tier2`, action kinds and
   whether two filter values differ; nothing of its content is in this file beyond its plot and table counts and
