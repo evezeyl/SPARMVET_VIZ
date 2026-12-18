@@ -1313,6 +1313,28 @@
     }
    }
   },
+  "app/tests/fixtures": {
+   "recipes": {
+    "simple_recipe": {
+     "plots": {
+      "simple_value_by_group": {
+       "error": "no table for collection 'main_collection'"
+      }
+     },
+     "reads": {
+      "simple_value_by_group": {
+       "error": "no table for collection 'main_collection'"
+      }
+     },
+     "t1": {
+      "main_collection": {
+       "error": "IngestionError: Dataset 'primary_data' could not be loaded for 'main_collection' (and 1 more: metadata_schema): Column(s) ['group', 'sample_id', 'value'] declared in input_fiel"
+      }
+     },
+     "t2": {}
+    }
+   }
+  },
   "testing/recipes/retest": {
    "recipes": {
     "retest_bad_select_column": {

@@ -22,7 +22,7 @@ from app.modules.orchestrator import DataOrchestrator
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = ROOT / "app" / "tests" / "golden" / "baseline.json"
 S0 = ROOT / "app" / "tests" / "golden" / "from_s0_golden.json"
-SETS = ["testing/recipes/retest", "app/tests/equality/recipes"]
+SETS = ["testing/recipes/retest", "app/tests/equality/recipes", "app/tests/fixtures"]
 
 
 def _load_script():
