@@ -15,7 +15,7 @@ from viz_factory.errors import CannotAct
 from viz_factory.registry import register_plot_component
 
 
-@register_plot_component("guides", ui_schema={
+@register_plot_component("modif_guides", renamed_from="guides", ui_schema={
     "label": "Guides container",
     "category": "guide",
     "context": ["plot"],
@@ -38,7 +38,7 @@ from viz_factory.registry import register_plot_component
                   "options": ["legend", "none"]},
     },
     "description": "Control the guide (legend) for multiple aesthetics at once; use instead of individual scale guide= params when you need to configure several guides together. Differs from plotnine: the values `legend` and `colorbar` build that guide, `none` or `false` hides the guide, and any other value is passed on to plotnine as it is.",
-    "yaml_example": "layers:\n  - name: guides\n    params:\n      color: legend\n      fill: colorbar",
+    "yaml_example": "layers:\n  - name: modif_guides\n    params:\n      color: legend\n      fill: colorbar",
 })
 def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -62,7 +62,7 @@ def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**guide_specs)
 
 
-@register_plot_component("guide_legend", ui_schema={
+@register_plot_component("modif_guide_legend", renamed_from="guide_legend", ui_schema={
     "label": "Legend guide",
     "category": "guide",
     "context": ["plot"],
@@ -80,7 +80,7 @@ def handle_guides_group(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                            "default": "right", "options": ["top", "bottom", "left", "right"]},
     },
     "description": "Render a discrete guide as a key-legend; the default for categorical fill/colour \u2014 configure nrow, ncol, or key size here. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_legend\n    params:\n      mapping: fill\n      nrow: 2",
+    "yaml_example": "layers:\n  - name: modif_guide_legend\n    params:\n      mapping: fill\n      nrow: 2",
 })
 def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -94,7 +94,7 @@ def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_legend(**spec)})
 
 
-@register_plot_component("guide_colorbar", ui_schema={
+@register_plot_component("modif_guide_colorbar", renamed_from="guide_colorbar", ui_schema={
     "label": "Colorbar guide",
     "category": "guide",
     "context": ["plot"],
@@ -111,7 +111,7 @@ def handle_guide_legend(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "reverse": {"widget": "bool", "label": "Reverse colorbar direction", "required": False, "default": False},
     },
     "description": "Render a continuous guide as a gradient colour bar; use with continuous fill/colour scales to show the value range. Differs from plotnine: `mapping` names the aesthetic (color, fill, ...) the guide is set for, and without it the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_colorbar\n    params:\n      mapping: fill",
+    "yaml_example": "layers:\n  - name: modif_guide_colorbar\n    params:\n      mapping: fill",
 })
 def handle_guide_colorbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -125,7 +125,7 @@ def handle_guide_colorbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_colorbar(**spec)})
 
 
-@register_plot_component("guide_colourbar", ui_schema={
+@register_plot_component("modif_guide_colourbar", renamed_from="guide_colourbar", ui_schema={
     "label": "Colourbar guide (alias)",
     "category": "guide",
     "context": ["plot"],
@@ -140,14 +140,14 @@ def handle_guide_colorbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "barheight": {"widget": "number", "label": "Bar height (grid units)", "required": False},
     },
     "description": "British spelling alias for guide_colorbar; identical behaviour \u2014 use whichever spelling is consistent with the rest of your data analysis recipe. Differs from plotnine: the same call as guide_colorbar of this registry, written with the other spelling.",
-    "yaml_example": "layers:\n  - name: guide_colourbar\n    params:\n      mapping: fill",
+    "yaml_example": "layers:\n  - name: modif_guide_colourbar\n    params:\n      mapping: fill",
 })
 def handle_guide_colourbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Alias for guide_colorbar."""
     return handle_guide_colorbar(p, spec)
 
 
-@register_plot_component("guide_none", ui_schema={
+@register_plot_component("step_guide_none", renamed_from="guide_none", ui_schema={
     "label": "Remove guide (hide legend)",
     "category": "guide",
     "context": ["plot"],
@@ -159,7 +159,7 @@ def handle_guide_colourbar(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "mapping": {"widget": "string", "label": "Aesthetic to hide guide for (e.g. color, fill)", "required": True},
     },
     "description": "Suppress a guide entirely; use when the legend adds no information (e.g. fill is redundant with a text label or facet strip). Not in plotnine: hides the guide of the aesthetic named by `mapping`, the same as `guides` with false; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_none\n    params:\n      mapping: fill",
+    "yaml_example": "layers:\n  - name: step_guide_none\n    params:\n      mapping: fill",
 })
 def handle_guide_none(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -173,7 +173,7 @@ def handle_guide_none(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: False})
 
 
-@register_plot_component("guide_nrow", ui_schema={
+@register_plot_component("step_guide_nrow", renamed_from="guide_nrow", ui_schema={
     "label": "Legend rows count",
     "category": "guide",
     "context": ["plot"],
@@ -186,7 +186,7 @@ def handle_guide_none(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "nrow": {"widget": "number", "label": "Number of rows in legend", "required": True},
     },
     "description": "Set the number of rows in a legend; use to control legend layout when many categories would produce an overly tall legend. Not in plotnine: guide_legend with only the number of rows set, written as `nrow` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_nrow\n    params:\n      mapping: fill\n      nrow: 2",
+    "yaml_example": "layers:\n  - name: step_guide_nrow\n    params:\n      mapping: fill\n      nrow: 2",
 })
 def handle_guide_nrow(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -204,7 +204,7 @@ def handle_guide_nrow(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_legend(nrow=nrow, **spec)})
 
 
-@register_plot_component("guide_ncol", ui_schema={
+@register_plot_component("step_guide_ncol", renamed_from="guide_ncol", ui_schema={
     "label": "Legend columns count",
     "category": "guide",
     "context": ["plot"],
@@ -217,7 +217,7 @@ def handle_guide_nrow(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "ncol": {"widget": "number", "label": "Number of columns in legend", "required": True},
     },
     "description": "Set the number of columns in a legend; use to arrange legend keys horizontally when legend width is constrained. Not in plotnine: guide_legend with only the number of columns set, written as `ncol` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_ncol\n    params:\n      mapping: fill\n      ncol: 3",
+    "yaml_example": "layers:\n  - name: step_guide_ncol\n    params:\n      mapping: fill\n      ncol: 3",
 })
 def handle_guide_ncol(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -235,7 +235,7 @@ def handle_guide_ncol(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_legend(ncol=ncol, **spec)})
 
 
-@register_plot_component("guide_title", ui_schema={
+@register_plot_component("step_guide_title", renamed_from="guide_title", ui_schema={
     "label": "Legend title",
     "category": "guide",
     "context": ["plot"],
@@ -248,7 +248,7 @@ def handle_guide_ncol(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "title": {"widget": "string", "label": "Legend title text", "required": True},
     },
     "description": "Override the title of a specific guide; use when the default column name would be unclear to report readers. Not in plotnine: guide_legend with only the title set, written as `title` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_title\n    params:\n      mapping: fill\n      title: Resistance class",
+    "yaml_example": "layers:\n  - name: step_guide_title\n    params:\n      mapping: fill\n      title: Resistance class",
 })
 def handle_guide_title(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to set title for a guide."""
@@ -264,7 +264,7 @@ def handle_guide_title(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_legend(title=title, **spec)})
 
 
-@register_plot_component("guide_label", ui_schema={
+@register_plot_component("step_guide_label", renamed_from="guide_label", ui_schema={
     "label": "Legend labels toggle",
     "category": "guide",
     "context": ["plot"],
@@ -277,7 +277,7 @@ def handle_guide_title(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "labels": {"widget": "bool", "label": "Show labels", "required": False, "default": True},
     },
     "description": "Not in plotnine: meant to set the legend labels through guide_legend, which has no `labels` argument, so it CANNOT WORK today and fails on every use with a message (the label text is set with `labels` on the scale, the look with element_text on legend_text_legend). Kept until it is decided whether to rebuild or remove it.",
-    "yaml_example": "layers:\n  - name: guide_label\n    params:\n      mapping: fill\n      labels: [Susceptible, Resistant]",
+    "yaml_example": "layers:\n  - name: step_guide_label\n    params:\n      mapping: fill\n      labels: [Susceptible, Resistant]",
 })
 def handle_guide_label(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Cannot work today: plotnine's guide_legend has no `labels` argument. Fails with a message that says so.
@@ -291,7 +291,7 @@ def handle_guide_label(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "labels with element_text and target legend_text_legend (element_blank hides them); guide_label waits for a decision")
 
 
-@register_plot_component("guide_direction", ui_schema={
+@register_plot_component("step_guide_direction", renamed_from="guide_direction", ui_schema={
     "label": "Legend direction",
     "category": "guide",
     "context": ["plot"],
@@ -305,7 +305,7 @@ def handle_guide_label(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                       "default": "horizontal", "options": ["horizontal", "vertical"]},
     },
     "description": "Set the guide layout direction to horizontal or vertical; use horizontal for a legend placed below or above the plot. Not in plotnine: guide_legend with only the direction (horizontal when absent) set, written as `direction` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_direction\n    params:\n      mapping: fill\n      direction: horizontal",
+    "yaml_example": "layers:\n  - name: step_guide_direction\n    params:\n      mapping: fill\n      direction: horizontal",
 })
 def handle_guide_direction(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to set direction for a guide."""
@@ -317,7 +317,7 @@ def handle_guide_direction(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + guides(**{mapping: guide_legend(direction=direction, **spec)})
 
 
-@register_plot_component("guide_reverse", ui_schema={
+@register_plot_component("step_guide_reverse", renamed_from="guide_reverse", ui_schema={
     "label": "Reverse legend",
     "category": "guide",
     "context": ["plot"],
@@ -330,7 +330,7 @@ def handle_guide_direction(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "reverse": {"widget": "bool", "label": "Reverse legend key order", "required": False, "default": True},
     },
     "description": "Reverse the order of legend keys; use when the natural ordering of a factor places the most important category at the bottom of the legend. Not in plotnine: guide_legend with only whether the order is reversed (true when absent) set, written as `reverse` (or `value`) for the aesthetic named by `mapping`; without `mapping` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: guide_reverse\n    params:\n      mapping: fill\n      reverse: true",
+    "yaml_example": "layers:\n  - name: step_guide_reverse\n    params:\n      mapping: fill\n      reverse: true",
 })
 def handle_guide_reverse(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to reverse a guide."""

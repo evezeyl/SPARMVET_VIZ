@@ -3,6 +3,7 @@ import functools
 import logging
 from typing import Callable, Dict, Any, Optional
 
+from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
 from utils.engines import PLOT_ENGINE, engine_problem
 from utils.plot_text_check import FacetTextError, facet_wrap_spec, layer_text_problems
 
@@ -11,7 +12,7 @@ from viz_factory.parameters import ComponentParameterError, exact_parameters
 logger = logging.getLogger(__name__)
 
 # @deps
-# provides: decorator:register_plot_component, function:refuse_unsafe_texts, registry:PLOT_COMPONENTS, registry:COMPONENT_SCHEMAS, registry:COMPONENT_ENGINES, function:get_component
+# provides: decorator:register_plot_component, function:refuse_unsafe_texts, registry:PLOT_COMPONENTS, registry:COMPONENT_SCHEMAS, registry:COMPONENT_ENGINES, registry:COMPONENT_OLD_NAMES, function:get_component
 # consumes: libs/utils/src/utils/engines.py (PLOT_ENGINE, engine_problem), libs/viz_factory/src/viz_factory/parameters.py (exact_parameters), libs/utils/src/utils/plot_text_check.py (layer_text_problems, facet_wrap_spec, FacetTextError), libs/viz_factory/src/viz_factory/errors.py (CannotAct)
 # consumed_by: libs/viz_factory/tests/test_component_plotnine_field.py, libs/viz_factory/src/viz_factory/geoms/core.py, libs/viz_factory/src/viz_factory/themes/core.py, libs/viz_factory/src/viz_factory/scales/core.py, libs/viz_factory/src/viz_factory/positions/core.py, libs/viz_factory/src/viz_factory/guides/core.py, libs/viz_factory/src/viz_factory/facets/core.py, libs/viz_factory/src/viz_factory/coords/core.py, libs/viz_factory/src/viz_factory/viz_factory.py
 # doc: .claude/rules/rules_viz_factory.md, .claude/knowledge/architecture_decisions.md (ADR-075)
@@ -28,6 +29,11 @@ COMPONENT_SCHEMAS: Dict[str, Dict[str, Any]] = {}
 # Parallel registry: component_name -> the engine that draws it (D-0238). Every registered component has an entry, whatever its
 # prefix: `plotnine_` names will say it, `modif_` and `step_` names do not, so the checker reads this field and not the name.
 COMPONENT_ENGINES: Dict[str, str] = {}
+
+# Parallel registry: component_name -> the name it had before the rename of FROM-KEYWORD-FORMAT (D-0091, D-1517). Written by the decorator
+# argument `renamed_from`; `viz_factory.old_names.OLD_COMPONENT_NAMES` (old -> new) is generated from it, so a recipe that still writes an old
+# name is refused with the new name.
+COMPONENT_OLD_NAMES: Dict[str, str] = {}
 
 
 def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
@@ -47,7 +53,7 @@ def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
                         " ".join(s if s[-1:] in ".!?" else s + "." for s in dict.fromkeys(suggestion for _param, _what, suggestion in problems)))
 
 
-def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = None, *, engine: Any = PLOT_ENGINE):
+def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = None, *, engine: Any = PLOT_ENGINE, renamed_from: Optional[str] = None):
     """
     Standard Plugin Decorator for Plotting Components.
     Any function decorated with `@register_plot_component("name")`
@@ -66,6 +72,10 @@ def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = Non
     and `params` is filled in from plotnine. A `modified` or `own` component writes its own `params`. A schema that
     mixes the two, or a list that cannot be read, is an error that names the component.
 
+    The NAME carries what the component is to plotnine (D-0091, D-0092): `plotnine_<name>` for `exact`, `modif_<name>` for `modified`,
+    `step_<name>` for `own`. A name whose prefix and `plotnine` field disagree cannot be registered. `renamed_from` is the name the
+    component had before the prefixes; none for a component that is new.
+
     `engine` is the field of the entry (D-0238): the engine that draws this component. The library holds one engine, so it is
     that engine unless written; an entry whose engine the app has no library for cannot be registered, so no entry lacks the field.
     """
@@ -75,16 +85,28 @@ def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = Non
 
     def decorator(func: Callable):
         if ui_schema is not None:
+            _prefix_agrees_with_field(name, ui_schema)
             _read_exact_parameters(name, ui_schema)  # a refused schema leaves both registries as they were
         if name in PLOT_COMPONENTS:
             logger.warning(f"Overwriting plotting component: {name}")
         PLOT_COMPONENTS[name] = func
         COMPONENT_ENGINES[name] = engine
+        if renamed_from is not None:
+            COMPONENT_OLD_NAMES[name] = renamed_from
         _CHECKED.pop(name, None)
         if ui_schema is not None:
             COMPONENT_SCHEMAS[name] = ui_schema
         return func
     return decorator
+
+
+def _prefix_agrees_with_field(name: str, schema: Dict[str, Any]) -> None:
+    """The prefix of the name says what the component is to plotnine (D-0092); a disagreement is refused at registration."""
+    kind = schema.get("plotnine")
+    expected = PREFIX_OF_FIELD.get(kind)
+    if expected is None or not name.startswith(expected):
+        raise ValueError(f"Plot component '{name}' cannot be registered: its field `plotnine` is {kind!r}, so its name must start with "
+                         f"{expected!r}. Write {expected}{plotnine_name_of(name)}.")
 
 
 def _read_exact_parameters(name: str, schema: Dict[str, Any]) -> None:
@@ -100,7 +122,7 @@ def _read_exact_parameters(name: str, schema: Dict[str, Any]) -> None:
 
 def _exact_facets(name: str, p: Any, spec: Any) -> Any:
     """`facet_wrap` gets its variables as a list of exact column names (`facet_grid`, `facet_rows`, `facet_cols` do the same in their own handlers)."""
-    if name != "facet_wrap" or not isinstance(spec, dict):
+    if name != "plotnine_facet_wrap" or not isinstance(spec, dict):
         return spec
     from viz_factory.errors import CannotAct
 
@@ -119,6 +141,10 @@ _CHECKED: Dict[str, Callable] = {}
 def get_component(name: str) -> Callable:
     """Returns the function for a given plotting component, inside the text check (PS06), or raises error."""
     if name not in PLOT_COMPONENTS:
+        renamed = {old: new for new, old in COMPONENT_OLD_NAMES.items()}.get(name)
+        if renamed is not None:
+            raise ValueError(f"Plot component '{name}' is the old name of '{renamed}': every plot component now starts with "
+                             f"plotnine_, modif_ or step_. Write {renamed}.")
         available = ", ".join(PLOT_COMPONENTS.keys())
         raise ValueError(
             f"Plot component '{name}' not found. Available: {available}")

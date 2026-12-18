@@ -28,6 +28,10 @@ position (`libs/viz_factory/tests/test_every_component_randomness.py`).
 """
 from __future__ import annotations
 
+from utils.component_names import plotnine_name_of
+
+# The names of the plotnine objects that draw random numbers; a component built on one (`modif_geom_jitter`, `plotnine_stat_summary`)
+# and the value of a `position` or `stat` parameter (plotnine's own text) are both compared with these.
 ALWAYS_RANDOM = ("geom_jitter", "position_jitter", "position_jitterdodge", "geom_sina", "stat_sina")
 JITTER_POSITIONS = ("position_jitter", "position_jitterdodge")
 RANDOM_STATS = ("stat_sina",)
@@ -60,11 +64,12 @@ def is_random_layer(name: str | None, params: dict | None) -> bool:
     """True when drawing this layer uses random numbers, so it needs a seed to be reproducible."""
     params = params or {}
     stat = stat_of(params)
-    if name in ALWAYS_RANDOM or position_of(params) in JITTER_POSITIONS or stat in RANDOM_STATS:
+    plotnine_object = plotnine_name_of(name) if isinstance(name, str) else None
+    if plotnine_object in ALWAYS_RANDOM or position_of(params) in JITTER_POSITIONS or stat in RANDOM_STATS:
         return True
-    if name not in SUMMARY_STATS and stat not in SUMMARY_STATS:
+    if plotnine_object not in SUMMARY_STATS and stat not in SUMMARY_STATS:
         return False
-    binned = name == "stat_summary_bin" or stat == "stat_summary_bin"
+    binned = plotnine_object == "stat_summary_bin" or stat == "stat_summary_bin"
     default = None if binned else DEFAULT_SUMMARY_FUNCTION
     return (params.get("fun_data") or default) in BOOTSTRAP_FUNCTIONS
 

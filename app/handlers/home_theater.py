@@ -943,8 +943,8 @@ def define_server(input, output, session, *,
         y_col = mapping.get("y")
         layers = spec.get("layers", [])
         layer_names = {l.get("name", "") for l in layers}
-        disc_x = {x_col} if x_col and "scale_x_discrete" in layer_names else set()
-        disc_y = {y_col} if y_col and "scale_y_discrete" in layer_names else set()
+        disc_x = {x_col} if x_col and "plotnine_scale_x_discrete" in layer_names else set()
+        disc_y = {y_col} if y_col and "plotnine_scale_y_discrete" in layer_names else set()
         return disc_x, disc_y
 
     def _save_pins_of_session() -> None:

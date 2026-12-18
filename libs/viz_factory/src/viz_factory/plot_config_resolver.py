@@ -38,7 +38,7 @@ from typing import Any, NamedTuple
 
 from utils.component_names import component_family, is_family, scale_aesthetic
 from utils.errors import VisualizationError
-from utils.random_layers import ALWAYS_RANDOM, is_random_layer
+from utils.random_layers import is_random_layer
 from utils.recipe_check import plot_defaults_keys, plot_keys
 
 # ---------------------------------------------------------------------------
@@ -48,13 +48,13 @@ from utils.recipe_check import plot_defaults_keys, plot_keys
 # Layer lists injected at L1 when no higher tier provides the same kind.
 # No theme is injected (D-0258): a plot with no theme written is drawn with plotnine's own default.
 _L1_LAYERS: list[dict] = [
-    {"name": "coord_cartesian",  "params": {}, "_tier": "L1"},
-    {"name": "facet_null",       "params": {}, "_tier": "L1"},
+    {"name": "plotnine_coord_cartesian",  "params": {}, "_tier": "L1"},
+    {"name": "plotnine_facet_null",       "params": {}, "_tier": "L1"},
 ]
 
 # The theme plotnine draws when none is added (`ggplot` with no theme). Only the NAME the resolved config reports for
 # a plot that writes no theme; nothing is added to the plot for it.
-PLOTNINE_DEFAULT_THEME = "theme_gray"
+PLOTNINE_DEFAULT_THEME = "plotnine_theme_gray"
 
 # Scalar defaults used as the seed before tier merging.
 _BUILTIN_DEFAULTS: dict = {
@@ -123,7 +123,7 @@ def is_partial_theme(name: str) -> bool:
     return bool(wraps) and wraps[0].get("lib") == "plotnine" and list(wraps[0].get("attr_path") or []) == ["theme"]
 
 
-FACET_SETTINGS = ("facet_scales", "facet_space", "facet_margins", "facet_labeller")
+FACET_SETTINGS = ("step_facet_scales", "step_facet_space", "step_facet_margins", "step_facet_labeller")
 
 
 def _layer_dedup_key(layer: dict) -> tuple | None:
@@ -140,7 +140,7 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
     if family in ("geom", "stat"):
         return None
     # element_text deduplicates per target axis
-    if name == "element_text":
+    if name == "modif_element_text":
         target = layer.get("params", {}).get("target", "")
         return ("element_text", target)
     # Named layer families (single instance per plot)
@@ -169,8 +169,10 @@ def _layer_dedup_key(layer: dict) -> tuple | None:
 # Components the factory treats by NAME, outside their own handler: it seeds the random ones and batches element_text
 # into one theme() call. The registry field `plotnine` of these is therefore never `exact`
 # (libs/viz_factory/tests/test_component_plotnine_field.py derives it from this set).
-BATCHED_COMPONENTS = ("element_text",)
-FACTORY_NAMED_COMPONENTS = frozenset(ALWAYS_RANDOM + BATCHED_COMPONENTS)
+BATCHED_COMPONENTS = ("modif_element_text",)
+# the components the factory handles by name outside their handler (they are `modified`; a test proves each is registered and is not `exact`)
+FACTORY_NAMED_COMPONENTS = frozenset(("modif_geom_jitter", "modif_position_jitter", "modif_position_jitterdodge",
+                                      "modif_geom_sina", "modif_stat_sina") + BATCHED_COMPONENTS)
 
 
 def _is_random_layer(layer: dict) -> bool:
@@ -531,12 +533,12 @@ def compute_optimisation_layer(
 
     if x_kwargs:
         layers.append({
-            "name": "element_text",
+            "name": "modif_element_text",
             "params": {"target": "axis_text_x", **x_kwargs},
         })
     if y_kwargs:
         layers.append({
-            "name": "element_text",
+            "name": "modif_element_text",
             "params": {"target": "axis_text_y", **y_kwargs},
         })
 
@@ -686,7 +688,7 @@ def resolve_plot_config(
         is_family(l.get("name", ""), "facet") for l in spec.get("layers", [])
     ):
         all_layers.append({
-            "name": "facet_wrap",
+            "name": "plotnine_facet_wrap",
             "params": {"facets": f"~{spec['facet_by']}"},
             "_tier": "L4",
         })
@@ -738,7 +740,7 @@ def resolve_plot_config(
     # need the values directly without walking the layers list)
     element_text_map: dict = {}
     for layer in seed["layers"]:
-        if layer.get("name") == "element_text":
+        if layer.get("name") == "modif_element_text":
             target = layer.get("params", {}).get("target")
             if target:
                 element_text_map[target] = {

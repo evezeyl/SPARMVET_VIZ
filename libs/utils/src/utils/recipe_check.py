@@ -1561,7 +1561,7 @@ class _Check:
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
             if not isinstance(layer, dict) or "name" not in layer:
-                self.add("PS04", where, "a layer is {name: <component>, params: {...}}", "write - {name: geom_point}")
+                self.add("PS04", where, "a layer is {name: <component>, params: {...}}", "write - {name: plotnine_geom_point}")
                 continue
             self.unknown_keys("layer", layer, where, "PS04")
             if "comment" in layer and not isinstance(layer["comment"], str):
@@ -1576,10 +1576,14 @@ class _Check:
             if components is None:
                 continue
             if not isinstance(name, str):
-                self.add("PS04", f"{where}.name", "the name of a layer is a component name (text)", "write - {name: geom_point}")
+                self.add("PS04", f"{where}.name", "the name of a layer is a component name (text)", "write - {name: plotnine_geom_point}")
                 continue
             if name not in components:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
+                renamed = (self.catalogs or {}).get("old_components", {}).get(name)
+                if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
+                    self.add("PS04", f"{where}.name", f"{name!r} is the old name of the plot component {renamed!r}: every plot component now starts with plotnine_, modif_ or step_", f"write {renamed}")
+                    continue
                 self.add("PS04", f"{where}.name", f"{name!r} is not a registered plot component", f"write {close[0]}" if close else "choose a registered component")
                 continue
             allowed = arguments.get(name)

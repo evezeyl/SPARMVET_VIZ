@@ -59,6 +59,7 @@ def checker_catalogs() -> dict:
     arguments each accepts, what each is to plotnine (exact, modified, own), the forms of the layers, the themes, the old
     action names and the engine of every action and component."""
     from viz_factory.arguments import argument_catalog
+    from viz_factory.old_names import old_component_names
 
     _, components_registry = _registries()
     arguments = argument_catalog()
@@ -72,5 +73,6 @@ def checker_catalogs() -> dict:
         "component_schemas": {name: schemas[name] for name in components},   # the forms of the layers (utils.recipe_forms, D-1198); the checker does not read it
         "themes": {name for name in components if is_family(name, "theme")},
         "old_action_names": removed_action_catalog(),
+        "old_components": dict(old_component_names()),
         **engine_tables(),
     }

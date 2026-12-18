@@ -168,7 +168,7 @@ def layer_text_problems(component: str, params: Any, columns: Optional[Iterable[
                               + "; to facet by a computed value, add a recipe step that makes the column first")
                 problems.append((key, what, suggestion))
     # The component itself, or any layer that names the stat (plotnine takes `stat_function` and `function`).
-    names_stat = component == "stat_function" or (isinstance(params.get("stat"), str)
+    names_stat = component == "modif_stat_function" or (isinstance(params.get("stat"), str)
                                                   and params["stat"].strip() in ("stat_function", "function"))
     if names_stat and isinstance(params.get("fun"), str):
         problems.append(("fun", STAT_FUNCTION_TEXT_BLOCKED, STAT_FUNCTION_TEXT_SUGGESTION))
