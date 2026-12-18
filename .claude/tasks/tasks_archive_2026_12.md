@@ -500,6 +500,8 @@ Moved from `.claude/tasks/tasks.md` by the task-cleaning pass of 2026-12-17 (don
 
 ## Closed 2026-12-18 (records pass; ledger D-1431, D-1438, D-1440, D-1441; Eve's answers 249.2, 249.11, 249.13)
 
+- [x] **DATA-CHANGED-LINE** `[haiku/low]`: Eve to decide whether the second line "A source data file of this project changed" after an upload is dropped. Closed 2026-12-18: question 255, answer D, both lines stay (ledger D-1485, which replaces D-1436 on this point). Still to check: the notice after Restore and session import (`app/handlers/session_handlers.py`, `example_data_handlers.py`).
+
 - [x] **BLUEPRINT-SCAFFOLD-LONG-ROW-WORDING** `[sonnet/low]`: the BLUEPRINT scaffold reader calls the shared `check_row_widths`, so it names the line as HOME does; BLUEPRINT also refuses a short row (D-0965, D-1434). Merged 5e0fb03e (builder commits e62aaf7e, 352b7e01). Reviewed by the coordinator.
 - [x] **STALE-LONG-ROW-WORDING-CHECK** `[haiku/low]`: old Polars wording of a long row fixed in `test_quality_register.md`. Merged 5e0fb03e.
 
