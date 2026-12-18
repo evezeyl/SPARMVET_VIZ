@@ -1,6 +1,38 @@
-# Handoff: active state (last update 2026-12-14)
+# Handoff: active state (last update 2026-12-18)
 
-## OPEN STATE 2026-12-14, latest (read first; supersedes the block below)
+## OPEN STATE 2026-12-18 (coordinator c610056c; read first, supersedes every block below)
+
+**State.** Everything that is decided is built and merged. dev = d2389036 (pushed to origin). No agent runs, no test runs, the 30-minute check-in timer is OFF. Disk: /tmp about 20 %, /home 47 %. Coordinator note: `tmpAI/coordinator/progress_2026-12-16.md` (last line: queue empty, rest waits for Eve).
+
+**Merged since 2026-12-14 (all reviewed READY):**
+- ALERTS-PER-SPACE (ee3464d2), BLUEPRINT-AFTER-S21 (0a43406d); CYTOSCAPE-LAZY-1 marked moot.
+- BLUEPRINT: add a table as data table, additional data or metadata (8ccea6e3); the "New join" form says a join with no other table is a branch of that table, and an added section keeps the comments above the next section (238a364b); test of the refusal of a branch from tier 2 of a joined table (c676a99b).
+- HOME (D-1421 to D-1423): a double click on a map node shows it (Shift+Enter by keyboard), green "shown" mark with a tick (`#1e7e34`, PROVISIONAL), the plot stays above a table of its own lineage (5cc59973).
+- HOME Exploration (D-1410, D-1413 to D-1416, D-1420): a picked table lists the plots of its lineage as buttons or says "No plot for this table"; a re-click on the open tab ends the pick; T3 not greyed and shows T2 when it has no T3 steps (1f6f35ae).
+- Test reliability: FLAKY-OPEN-WAIT (2153696c), FLAKY-ZOOM-IMPORT (82d25d2d; the data-import session test now saves `failure_page.png` and `.html` on failure), CSS-UNUSED-TIER-OFF (dcce2cd9), FLAKY-FILTER-TEMPLATE (9628e87e).
+- Full end-of-build run on dev 1f6f35ae: headless 18409 passed, full recipe-edit gate 193 passed, 104 browser files passed (2 load flakes, both fixed since). Report `tmpAI/reports/full_run_2026-12-18.md`; coverage map `tmpAI/test_selection/browser_map.json` (fresh, usable by `select_browser_tests.py`).
+
+**Waiting for Eve (nothing to build before her answers):**
+1. Question 248, points 248.2 to 248.6 (named T3s, option E). 248.1 is answered "E" in an UNCOMMITTED edit of `FOR_EVE/QUESTIONS.md` made by another session (with a plain-words block for 248). Do not commit or overwrite that file; wait until that session or Eve commits it. When 248 is answered: a builder records the answers as ledger lines (next free number, D-1424 or later), then build named T3s, RECIPE-TABLES-NO-PLOT and SHARED-STEPS-WORDS-AFTER-248 (`recipe_spec.yaml:132`, `BLUEPRINT.md:369,905`, `docs/workflows/blueprint_architect.qmd:37`).
+2. Question 249 (50 points from the task cleaning).
+3. Six new questions to ADD to `FOR_EVE/QUESTIONS.md` once the other session's edit there is committed (not yet written anywhere else):
+   (a) should BLUEPRINT keep refusing a branch from a joined table (D-0344) and a branch from the end of a tier 2 that has steps (`recipe_branch.py:141`)?
+   (b) should the "New join" form say that the metadata must also be chosen under "Join with these tables" when the recipe has one?
+   (c) a pick of the table the open plot reads directly still draws that plot, with no buttons (D-1413 says "another tab"): is that right?
+   (d) after a double click on a table outside the held plot's lineage, HOME forgets the held plot, and "Show" now takes the double-click path: is that right?
+   (e) SLOW-EXPLORATION-APPLY (992 s; 57 % is `test_the_app_goes_idle_after_apply_and_after_export`, deliberate settle windows over 4 setups): (a) 1 setup per change and all 4 in the full run, (b) share the app for the short tests (about 7 % saved), (c) a shorter window (weakens the check).
+   (f) minor BLUEPRINT edge: an indented trailing comment of the previous section moves with the next section in `add_key`.
+4. `.claude/settings.json` lines 229 to 231 (curl of the removed cytoscape and dagre libraries): delete only with Eve's yes.
+
+**Still open, no action until they recur:** FLAKY-TABLES-SECTION (3 of 8 failed once under load, then 8 of 8 passed); FLAKY-DATA-IMPORT-SESSION (the failure capture is in place; read the saved page when it fails again).
+
+**Held tasks (not to start without Eve):** RELEASE-NAME-AND-UV-FOLDER, RELEASE-VENDOR-DEEP-LIBS, BP-AGENT-SESSION-MEMORY-STUDY, TAG-TESTLAB-BLUEPRINT, PILOT-HOME, BP-FROM-REWORK, BP-BROWSER-REBUILD.
+
+**Worktrees:** `.claude/worktrees/nightly` (detached at 1f6f35ae, for the full run; keep); `.claude/worktrees/release-anthropic-zip` (not this coordinator's; leave it).
+
+**For the next session:** read this block, `tmpAI/agent_channel.md` and `FOR_EVE/QUESTIONS.md` (Eve's answers may be there); start the check-in timer again only when agents or tests run.
+
+## OPEN STATE 2026-12-14 (superseded by the block of 2026-12-18 above)
 
 - **Merged on dev:** FULL-RUN-FLAKY-FOUR 7be7c792 (the four flaky browser tests now wait for a named state; proof in the next full run); CONTAINER-TEST-OFFLINE 8f750f97 (no downloads in the container test).
 - **Running:** a second full browser run on dev 7be7c792 in .claude/worktrees/nightly; reports in tmpAI/reports/full_run_2026-12-16/.
