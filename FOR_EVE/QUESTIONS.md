@@ -213,13 +213,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.42 **V1-B-RENAME and VIZ-PARITY-30-1** (yes/no): 43 plotnine names are still not registered; the impact list waits for your yes. Read it and say yes or no.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): yes. She accepts the impact list (`.claude/design/viz_rename_impact_2026-11-15.md`: 191 components, 123 `plotnine_`, 46 `modif_`, 22 `step_`; about 3,284 lines to change) and the rename is built TOGETHER with the `from:` change, in one migration of the recipes (a). Pictures must stay identical (a test proves it); old names refused with 'did you mean'.
 
 249.43 **INTERPRETER-ONE-PYTHON-1, ONE-PYTHON-TOMBSTONE-1, ONE-PYTHON-RULE-WORDING-1**: the branch `task/one-python` is gone and the code still needs `runtime.python_interpreter`. Options: rebuild now / drop / keep waiting. Recommend: rebuild after the release work; the rule wording needs your word.
    Your answer: ______
 
 249.44 **VIZ-RENAME-BUILD-ORDER** (yes/no): the condition "before BLUEPRINT writes recipes" is overtaken. Drop the condition and wait only for your yes on the impact list? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): yes. The condition 'before BLUEPRINT writes recipes' is dropped; the rename is built together with the `from:` change (see 249.42).
 
 249.45 **Studies that waited for "demo condition lifted" (D-1293)**: RECIPE-PRODUCTION-TESTING-STUDY, SESSION-DEFAULT-DATA-RESTORABLE-STUDY (now closed as moot), RECIPE-SWITCH-AUDIT-RECIPE (closed), DEPLOYMENT-MODEL-REVIEW, DOC-HOUSEKEEPING-2026-12, PIPELINE-PATHS-GALAXY: go now / later / drop for the rest. Recommend: go for DOC-HOUSEKEEPING-2026-12 and RECIPE-PRODUCTION-TESTING-STUDY; later for DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY.
    Your answer: ______
@@ -253,7 +253,7 @@ When a recipe has a metadata table, should the "New join" form say that the meta
 - a. Yes: the form says it, so the user is not surprised by a missing join. Recommended.
 - b. No: the form stays as it is; the check reports a missing metadata join.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. When the recipe has metadata, the New join form says under the field that the metadata is chosen there (the field becomes the `from:` list, 257.5).
 
 ### 251. A picked table that a plot reads directly, with no buttons (asked 2026-12-18)
 
@@ -261,7 +261,7 @@ A table that the open plot reads directly still draws that plot, with no buttons
 - a. Yes, as built: the plot draws when its own table is picked. Recommended.
 - b. No: show the empty-area sentence even for the plot's own table.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a, as built. A table that the open plot reads directly draws that plot; D-1413 is about another plot's tab.
 
 ### 252. A double click outside the held plot's lineage (asked 2026-12-18)
 
@@ -269,7 +269,7 @@ After a double click on a table outside the lineage of the held plot, HOME forge
 - a. Yes: the double click is the new choice, and the old plot is forgotten. Recommended.
 - b. No: keep the held plot, and show the table below it, as for a click inside its lineage.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a, as built. A double click on a table outside the held plot's lineage is a new choice; the held plot is forgotten. The Show button takes the same path.
 
 ### 253. The slow test SLOW-EXPLORATION-APPLY (asked 2026-12-18)
 
@@ -278,7 +278,7 @@ The test takes 992 s. 57 % of it is the deliberate idle check over four setups.
 - b. Share the app for the short tests: about 7 % saved, with a risk that state carries over between tests.
 - c. A shorter settle window: weakens the check.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. One setup per change in the short runs; all four setups in the full run.
 
 ### 254. An indented trailing comment in BLUEPRINT (asked 2026-12-18)
 
@@ -286,7 +286,7 @@ A minor edge: an indented trailing comment of the previous section moves with th
 - a. Fix it: the comment stays with its section. Recommended.
 - b. Accept it: write it down as a known limit.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. Fix it: an indented trailing comment stays with its own section when a section is added.
 
 ### 255. The second line of the data-changed notice (asked 2026-12-18)
 
@@ -296,7 +296,7 @@ After an upload, two lines show. The first is the upload's own line: "N file(s) 
 - C. Drop it after an upload and put the suggestion into the upload line; keep it for the other causes.
 - D. Keep both lines as they are.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): D, keep both lines as they are. Her 249.9 answer ('drop the second') rested on the two lines being identical; they differ (the second adds the suggestion), so 249.9 no longer applies.
 
 ### 256. A data file that ends with two blank lines (asked 2026-12-18)
 
@@ -305,7 +305,7 @@ A data file that ends with two blank lines gets an extra row in which every valu
 - B. Drop the blank lines at the end silently.
 - C. Leave it as it is.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): A. Refuse the file and name the line (consistent with 249.7).
 
 ### 257. The `from:` recipe format: the open design points (asked 2026-12-18)
 
@@ -456,7 +456,7 @@ D. A small piece in the browser that keeps the last pick across the redraw. It r
 
 Recommendation (the builder's reasoning): A now, with B as a task. D only if you accept a client-side piece.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): A now: accept and document it (choose the column after the plot has loaded). She first asked how the app could be made less busy, 'if possible do it otherwise A'; the coordinator's worker then measures what runs after a plot tab switch and fixes the biggest part only if a cheap fix exists (B as a later task, reading flagged). No client-side piece (D).
 
 ### 259. The points of the five HOME and audit tasks (249.5) (asked 2026-12-18)
 
@@ -478,7 +478,20 @@ For each point: the DECIDED line that already answers it (checked in the ledger)
    i, j, l. Sessions (a warning for a recipe edited since a save; the session list with cards of other recipes; the script `migrate_config_vocabulary.py --sessions`): these change with the `from:` change. Not asked now; to rewrite after it.
    k. A setup file with interactivity off and comparison on is refused: no ledger line found, code not read. Open: is the refusal wanted? (The check is not verified.)
 
-Your answer: ______
+Your answer (Eve, 2026-12-18), point by point:
+1. Keep the scroll position when switching Exploration and Audit (HOME-MODE-SWITCH-SCROLL).
+2. The right panel for a shown table lists the steps that correspond to that table (option a, as built); a new step is added after the table's own steps, so she modifies the table she looks at (for example adds a filter). READING, flagged: 'at that table or above it' stays as built; steps below it are not listed.
+3. HOME-STEP-BAR-FORM-IN-BAR: the form stays in the left Filters panel (D-0893), and the button Try moves into that panel, to the right of '+ Add', on the same row and aligned. This changes D-0663 (a step bar above the data carrying Try): she says she never wanted the bar above the data to carry Try. The column drop keeps its own Try next to the table. READING, flagged (she did not say): the reason and 'Add to audit pipeline' stay in the bar. Not built.
+4. STEP-BAR-VISUAL-READING: she asked whether the bar should go to the right panel or be information to save space; she chose option a: the reason and 'Add to audit pipeline' go to the right panel (the audit stack, next to the list of added steps); the centre keeps one information line (the step in words, the place, the reach); the trial result stays in the centre. She wants the information line to have its own light background colour from the palette, easy to read, so that it does not get lost in the middle. The colour is asked next. Her reading of the bar on screen is taken after this change. This also replaces the assumption of point 3 that the reason and Add stay in the bar.
+4b. Colour of the information line: light teal `#d5efec` with text `#0b6358` (palette 1e), quiet: pastel and discreet, not intense (her words: 'pastel and discret not intense'): no bold, no strong border.
+5a. The data choice starts on T3: keep as built. Every table has T1, T2 and T3 and then the plot; a tier without steps equals the one before it, so T3 always exists and is the last table before the plot (the data the plot uses). The coordinator's wording 'T3 is no longer always there' was wrong.
+5b. A change of plot tab or source table removes the exploration filters, as built (as for a change of tier, D-0311): a filter belongs to the view it was built on.
+5c. In Audit mode Try is the preview (so there is no separate preview Apply). The column drop works at any place she views (T1, T2 or T3) as an audit step at that place, not only while T3 is viewed; the old 'Send to Audit' button is removed (D-0663). READING, flagged: the coordinator's wording 'only while T3 is viewed' described slice B as built; it is checked against the code when the slice is built.
+5e. No 'Screen view' line in the export record, as built (a test checks it is absent: `app/tests/test_export_unchanged_by_the_view.py`); the export does not depend on the view that was open.
+5f. A static setup shows T3 where it showed T2: a, keep (T3 is always the data the plot uses). She also asks whether a setup could show no data table at all, only a plot: it can be done (a new app features flag, positive inclusion ADR-071; today the data panel is always created and only collapsible by hand). This is a REQUEST, not a decision: the coordinator proposes the flag name and which setups use it, and asks her.
+5g. The right panel lists audit steps only; the exploration filters stay in the left Filters panel (not under 'Active Filters' in the right panel).
+5h. The texts of the strip, the badges and the notices: no reading now. She asks for changes when she tests the UI after the build; no separate word list is needed.
+5i, 5j, 5l: dropped as questions (they change with the `from:` format and are rewritten after it; nothing to decide). 5d: answered by D-1435. 5k (a setup with interactivity off and comparison on is refused): PARKED. She wants a study of ONE MODE (no Exploration/Audit toggle): see the channel block M-eve-interactivity-study. She wants to review the interactivity problem as a design discussion (see the channel block M-eve-interactivity); the refusal rule is not confirmed or changed until then.
 
 ### 260. The points of four tasks that may be covered by decisions (249.15) (asked 2026-12-18)
 
@@ -489,7 +502,11 @@ Only a list. Nothing is closed. CHECK-ON-SELECT stays open as it is (your answer
 3. STAT-FUNCTION-NONFINITE-WARN-1 (warn on infinite or NaN values in a function curve): covered by D-0275 (DECIDED: deferred until a recipe needs a function curve). Question: keep it deferred? Recommendation: yes.
 4. RULE-SECTION-8-BROWSER-FILES (the browser command in the rules gives 4 of the 26 browser files): partly covered by D-0798 (the rule text now selects files by script). The rest of the section was not checked. A change of the rule needs your yes. Question: is the rule to be corrected to the script's list? Recommendation: yes; the builder checks the section first.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18), point by point:
+1. CLEAN-SAVED-1: close as covered by D-0090. Its purpose (hers): no old file and no test may read an old session or old stored result and make a test fail because of it (this happened before). She GIVES PERMISSION to remove her old sessions in the app (the old-format ones under the app folder; never source data, recipes, gallery assets or tracked files). Conditions from her: the recipes are adapted to the new specs, the app is retested, the tests are adapted where needed and checked that they run correctly. Coordinator's flag (not her words): do it only when the golden values that the per-plot comparison needs are saved outside git, and tell her in one line what was removed.
+2. SESSIONS-MANY-DATASETS: close as superseded by the session register (D-1034, D-1062, D-1325); the same recipe on other data is a separate session. A real gap, if one remains after `from:`, returns as a new clear question.
+3. STAT-FUNCTION-NONFINITE-WARN-1: keep deferred (D-0275) until a recipe needs a function curve.
+4. RULE-SECTION-8-BROWSER-FILES: close as done by D-0798 (a script selects the browser tests before a merge, with a fixed smoke set; the full list runs on dev). A worker rechecks the rest of section 8 once during a records pass. Her memory: a selection before the merge for speed, everything on dev; it is a selection by what the change touches, not random.
 
 ### 261. Export report: the two parts `# Results` and `# Technical` (your answer 249.19, ledger D-1447) (asked 2026-12-18)
 
@@ -513,7 +530,13 @@ The points of the draft that are still open, (a) to (i). "Waits 257" means the p
 - (h) The file name in the bundle comes from the named T3 id, not from the plot. Recommendation of the draft: yes. Waits 257 (question 257.8); the T3-file part of the task waits for item 166 in `tasks.md`.
 - (i) Data paths relative to the bundle (D-1437): not decided that they change now. Waits 257 (question 257.10).
 
-Your answer: ______
+Your answer (Eve, 2026-12-18), point by point:
+Answered by 257: (e) error (257.2); (f) 257.1; (h) file names come from the place id, e.g. `T3_<name>.tsv` (257.8); (i) relative paths in the same change (257.10).
+(a) Option 1: every named T3 is shown under Results as a table result, next to the plot that reads it; tables with no plot are shown too. She adds: 'all existing tables are to be added'; the scope of 'all' (source, joined, named T2?) is settled in (b).
+(b) Option 1: Results holds what a user reads (plots, named T3 table results, tables with no plot); EVERY table (source, joined, named T2, named T3) appears under Technical as a pointer with its file name, in order of lineage. Her principle: the report helps the user find their way among the files; it does not include the data (it gives the file name), and the lineage shows how things link.
+(c) The audit steps are part of the Methods (what was removed or filtered and why): one section in Results holds the Methods with the audit steps (grouped by place, READING flagged: 'the rest is ok'); Processing Issues go under Technical. Results, for her, are the plots as they show with their groups; it is not perfect (for a user, QC plots are part of the method); the report is a TEMPLATE for the user for now, which can be rearranged.
+(d) The user sees BOTH the file name (to find the plot) and the label in plain text (to know what the plot is): the label together with the file name, option b (READING, flagged: in Results and in Technical). She notes that the report is a default template now and that a way to adapt the report to each recipe must be PLANNED in the refactor (A50 of the renewal workbench list, a proposal).
+(g) Option a: the 'why' line of a place is shown under its plot in Results, when it exists. She can remove it later after seeing how it works.
 
 ### 262. Rows a plot does not draw: what counts as "specified" (task PLOT-ROWS-NOT-DRAWN, your answer 249.11b, D-1439) (asked 2026-12-18)
 
@@ -555,7 +578,13 @@ Sub-questions:
 (4) Where does the line show: HOME, the export report and the Gallery picture? Recommendation: all three, with the same sentence. The Gallery picture would have to carry the line, and the export must hold what the user sees.
 (5) Is the proposed wording right, or do you want other words? Options: accept it, or choose other words; the panel's examples are the starting point.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18), so far:
+(1) The missing-value drop must not be silent and must force a decision. Her points: the recipe already handles missing values with earlier steps (then the count at the plot is 0 and no line shows); a plain 'no value in y' does not say WHY, so the missing values may not have been considered adequately. Chosen (option a of the last question): under the plot a line with the number of rows not drawn, the cause split where the app can tell (lines added to complete the ids, by the marker column of D-0586; empty in the data; other, e.g. a calculation), a button 'Show these rows' (look before deciding) and a button that prefills an audit step that removes them explicitly (Try, then reason, then add). The plot is still drawn; the line stays as a visible reminder and is in the export. Not decided yet: whether `na_rm: true` on a layer silences the line.
+(1b) Yes: `na_rm: true` on a layer silences the line, and it is written in the Methods of the report ('missing values were ignored on layer X', READING flagged: this was my proposal, she said yes). She adds: the documentation (and the help text of `na_rm`) must say that this must be a CONSCIOUS choice, explain why, and say that the author is sure that in this case there is a good reason to remove those rows.
+(2) Yes: rows cut off by the axis limits are counted as 'not drawn', as a separate number. Her point: that is perhaps a recipe error, or a reason to adjust the recipe so the axes are chosen correctly. So the line says to check the axis limits in the recipe; there is no button to remove those rows (an audit step does not change a plot's axes, plot aesthetic steps are not built).
+(3) Yes: a line or smooth with a missing value gets its own sentence ('2 rows have no value in 'y': the line is broken there'), with the same 'Show these rows' button.
+(4) All three: HOME (with the buttons), the export report and the Gallery picture (sentence only, no buttons: the Gallery has no audit), the same sentence. Her words: 'all three, it must be visible'.
+(5) Accepted as a PROVISIONAL start (she asks for changes when she tests the UI). Words: missing values: '5 of 20 rows not drawn: no value in column y. 3 are lines added to complete the ids (table B has no such sample). 2 are empty in the data.'; outside the limits: '3 of 20 rows not drawn: outside the axis limits you set. Check the limits in the recipe.'; both: '5 of 20 rows not drawn: 2 have no value in y; 3 are outside the axis limits you set.'; a line or smooth: '2 rows have no value in y: the line is broken there.'; buttons: 'Show these rows' and 'Remove them as an audit step'; help text of na_rm: 'Ignore rows with missing values without any message. This also hides rows cut off by axis limits. Use it only when you are sure that removing them is right for this plot, and say why.'
 
 ### 263. Audit step for a plot that reads a shared named T3 (task FROM-KEYWORD-FORMAT) (asked 2026-12-18)
 
@@ -580,7 +609,7 @@ Flag first: option c changes the data of other plots. Option a, without your con
 
 Recommendation: d. The screen shows which plots read the T3, that a copy is made, the copied steps, and the row counts before and after.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): not d (the private copy is a half fix: the lineage would not be correct). Instead: a plot may hold its own steps before the plot, created ONLY by the audit (a recipe's plots still only draw), shown as a named node 'steps for this plot' between the shared named T3 and the plot, so the lineage stays correct; used as little as possible (her words: 'we must try not to use it as much as possible'): the audit offers the regular places first (an empty tier, or the place itself when the change must reach all plots) and makes this node only for 'this plot only' when no empty tier is left. This narrowly reopens D-1426 (a plot only draws) and D-1428 (no T4) for audit-made nodes only (coordinator's flag, not her words).
 
 ### 264. A `from:` written on a source table or on a named T2 (study section 6, point F10, PROPOSAL) (asked 2026-12-18)
 
@@ -594,7 +623,7 @@ b. Accept it when it names the table itself.
 
 Recommendation: a (refuse).
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): the model is 'every node says its previous node': a source table writes `source:` (no `from:`, refused if written); a named T2 writes `from: <table>` meaning the T1 of that table, required (it never reads itself); a joined table writes `from: [A, B]`; a named T3 writes `from:` a named T2 of its table (it cannot skip T2); a plot writes `from:`. This REVERSES her answer 257.6 (named T2 without `from:`): her reason, that the model is much clearer and a recipe may hold several tables. `from:` on a source table is refused with one plain line.
 
 ### 265. Rename the other export file names the same way as 257.8? (asked 2026-12-18)
 
@@ -617,7 +646,7 @@ Either way, a bundle made before the change keeps its old names.
 
 Recommendation: a. A bundle then has one scheme.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. Rename all the export file names the same way as the named places, in the same `from:` change: no `_data` in any name (for example `<table>/T1.tsv`, `T2_<name>.tsv`, `T3_<name>.tsv`, audited files `T1_audited.tsv` and so on, exact form to be settled by the builder with the tests); a bundle made before the change keeps its old names.
 
 ## Counts
 

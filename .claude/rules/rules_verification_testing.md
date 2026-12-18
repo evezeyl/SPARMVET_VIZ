@@ -98,14 +98,14 @@ Playwright tests are slower (~35 s for the full smoke suite) and require a runni
 ### Infrastructure
 
 - **conftest.py**: `app/tests/conftest.py` uses `shiny.pytest.create_app_fixture(app_path, scope="module")` to start the app once per test module. Import this fixture in any new test file.
-- **Playwright packages**: `playwright==1.59.0`, `pytest-playwright==0.7.2` installed in `.venv`. Chromium headless shell at `~/.cache/ms-playwright/`.
+- **Playwright packages**: the versions come from `uv.lock` (playwright 1.65.3, pytest-playwright 0.10.0 at the time of writing); the minimums in `pyproject.toml` are `>=1.50.0` and `>=0.7.0`. Chromium is installed with `playwright install chromium` (it is where that command puts it).
 - **pyproject.toml** (root): test extras declared under `[project.optional-dependencies] test`.
 
 ### How to add new smoke tests
 
-1. Import the module-scoped app fixture from conftest:
+1. Import the module-scoped app fixture `shiny_app` as `app/tests/test_shiny_smoke.py:29` does:
    ```python
-   from .conftest import app  # re-export or use pytest plugin auto-discovery
+   from app.tests.conftest import shiny_app
    ```
 2. Always call `_wait_shiny(page)` after any navigation or reactive trigger before asserting on rendered output. It waits for `document.documentElement.classList.contains('shiny-busy')` to clear.
 3. Set app features via env var at test-collection time, NOT via a UI selector — no `#app_features_selector` element exists in the rendered app. Use `SPARMVET_APP_FEATURES=qa` (see below).
@@ -113,7 +113,7 @@ Playwright tests are slower (~35 s for the full smoke suite) and require a runni
 
 ### App features requirement for deterministic tests
 
-All Playwright smoke tests MUST run under `SPARMVET_APP_FEATURES=qa`.
+All Playwright smoke tests MUST run under `SPARMVET_APP_FEATURES=qa`. The smoke file itself defaults to `developer` when the variable is unset (`app/tests/test_shiny_smoke.py:31`), so the command must set `SPARMVET_APP_FEATURES=qa`.
 
 - `qa` app features: all feature flags ON, `ghost_save` OFF — prevents session persistence side-effects between test runs.
 - Tests that require Gallery (`developer` or `qa` only) are automatically skipped for other app features files; this is expected and tracked as 2 app features skipped in the baseline.
@@ -132,11 +132,11 @@ PYTHONPATH=. SPARMVET_APP_FEATURES=qa ./.venv/bin/python -m pytest app/tests/tes
 ### Test baseline (checked 2026-11-06)
 
 There are no known broken tests or libs. Removed on 2026-11-06 because they were broken and superseded:
-`app/tests/test_reactive_shell.py` (app features switching is gone, ADR-053; the Apply gate logic is covered by
-`test_session_manager.py::test_gatekeeper_blocked`; a UI-level test is open as AUDIT-GATE-UI-1), the app features
+`app/tests/test_reactive_shell.py` (app features switching is gone, ADR-053), the app features
 benchmark scripts, and the `libs/test_lab/tests` demos that imported the old `test_lab.reconciler` and the
-old `AquaSynthesizer` API (covered by `libs/id_reconciliation/tests`, `test_synthesizer.py`,
-`test_bootstrapper.py` and the new `test_extractor.py`).
+old `AquaSynthesizer` API (the current tests are `libs/test_lab/tests/test_synthesizer.py`,
+`test_bootstrapper.py` and `test_extractor.py`). The UI-level Apply gate test, AUDIT-GATE-UI-1, exists
+(`app/tests/test_shiny_smoke.py:326-333`, class `TestAuditGate`).
 
 **The list of browser test files is decided by one script, never by hand** (2026-11-26: three builders guessed it differently and their headless totals differed by dozens of tests). `assets/scripts/list_browser_tests.py` reads every `test_*.py` with `ast` and calls a file a browser file when a test or fixture of it takes `page`, `shiny_app`, `browser` or `context`, when it imports `playwright` or calls `create_app_fixture`, or when it uses a helper (one level: `browser_view`, `gate_stage`, `conftest`, another test file) that does. `--browser` prints the browser files, `--headless-ignores` prints the `--ignore=` arguments; the counts go to standard error. `app/tests/test_list_browser_tests.py` tests the rules.
 
@@ -162,7 +162,7 @@ The full browser list (`list_browser_tests.py --browser`, about 2 hours) may run
 
 - **How it selects** (`assets/scripts/select_browser_tests.py`; the rules are its module docstring and `app/tests/test_select_browser_tests.py`). A coverage MAP, made by the full browser run (`assets/scripts/build_browser_map.py`), says for each browser test file which lines of each source file its test process and the app process it started executed, and which data files they opened. The script reads the old side of the diff `BASE..HEAD`: a change inside a function body (or in the signature of an undecorated function) selects the tests that ran that function; a changed module-level constant selects the tests that ran a function that names it; a new function, constant or import selects nothing by itself; a change in a class body, at a decorator or elsewhere at module level, or a deleted file, selects the tests that ran the file at all; a comment-only change selects nothing; a file the map does not know selects the tests that ran its folder; a data file selects the tests that opened it or that name it, and the WHOLE list when nothing is known about it; documents select nothing.
 - **Always the whole list:** no map, a map made from a dirty checkout, a map older than 7 days, a map whose commit is not an ancestor of `BASE`; and a change of `app/tests/conftest.py`, `app/tests/subprocess_env.py`, `pyproject.toml`, `config/ui/theme.css`, a file of `app/src/www/`, or `app/src/ui.py`, `server.py`, `bootloader.py` outside a function body. Always selected: a browser test file that changed, one that is not in the map, one that was not clean in the map run. The smoke set is always run: `test_shiny_smoke.py`, `test_every_app_features_starts.py`, `test_demo_walk_audit.py` (named by Eve) and `test_export_download.py`, `test_opening_browser.py` (proposed).
-- **The full browser run and the map** (any time of day, D-1011; on `dev`, in a clean checkout, nothing else heavy running; it needs the `coverage` package, a test extra of `pyproject.toml`: `uv pip install -e ".[test]"`). The main checkout is rarely clean, so the run uses a detached worktree of `dev`: `git worktree add --detach .claude/worktrees/nightly dev` (later: `git -C .claude/worktrees/nightly checkout --detach dev`), then, from that folder, `PYTHONPATH=. ../../../.venv/bin/python assets/scripts/build_browser_map.py`. Who starts it (a timer on the machine, or the coordinator) and how often is not decided. It runs every browser file in a process of its own, writes the map to `tmpAI/test_selection/browser_map.json` of the main checkout (git-ignored; a worktree finds it there), prints the failed files and exits with 1 when any failed. What the script cannot see (code no browser test runs, an effect through a file it does not know) is caught by the full browser run, not by the selection.bash
+- **The full browser run and the map** (any time of day, D-1011; on `dev`, in a clean checkout, nothing else heavy running; it needs the `coverage` package, a test extra of `pyproject.toml`: `uv pip install -e ".[test]"`). The main checkout is rarely clean, so the run uses a detached worktree of `dev`: `git worktree add --detach .claude/worktrees/nightly dev` (later: `git -C .claude/worktrees/nightly checkout --detach dev`), then, from that folder, `PYTHONPATH=. ../../../.venv/bin/python assets/scripts/build_browser_map.py`. Who starts it (a timer on the machine, or the coordinator) and how often is not decided. It runs every browser file in a process of its own, writes the map to `tmpAI/test_selection/browser_map.json` of the main checkout (git-ignored; a worktree finds it there), prints the failed files and exits with 1 when any failed. What the script cannot see (code no browser test runs, an effect through a file it does not know) is caught by the full browser run, not by the selection.
 - **The full browser run also runs the full recipe-edit gate** (D-1197): `SPARMVET_FULL_RECIPE_EDIT_GATE=1 ... pytest libs/utils/tests/test_recipe_edit_property.py -n 4` (about 2.5 minutes of work); every other run uses its fixed sample. Required in full too, before a merge that changes `utils/recipe_edit.py`, `utils/recipe_factory.py`, `utils/recipe_spec*` or a recipe file.
 
 ## 9. Edge Cases and Clean-up (added 2026-11-06, Eve)
