@@ -318,20 +318,32 @@ Your answer (Eve, 2026-12-18): option a, with the sharing rule. Steps unique to 
 257.2 A named place without `ui_label`: an error or only an advice?
 Recommendation: an error, as for a group and a plot.
 
+Your answer (Eve, 2026-12-18): error. A named T2 or T3 without `ui_label` is refused, as for a group and a plot.
+
 257.3 Where are the named T2s and T3s written in the YAML? Inside their table, under `tier2:` and `tier3:`, or in a separate flat list with `from:`?
 Recommendation: inside their table, so the table and everything made from it stay together.
+
+Your answer (Eve, 2026-12-18): inside their table, under `tier2:` and `tier3:`.
 
 257.4 Does a source table write `from:`? Its `source:` block already says what it reads. Your word "every place" (D-1424) would say yes.
 Recommendation: no, the `source:` block is enough. Please confirm, because this reads D-1424 narrowly.
 
+Your answer (Eve, 2026-12-18): A, keep `source:`. A source table writes no `from:`. `source:` marks where the lineage starts; `from:` always names another place of the recipe. (She asked first whether to harmonize; the recipe names no file, D-0967, so a `from:` there could only be the fixed word `file`.)
+
 257.5 A joined table: does it write `from: [A, B]` instead of `ingredients:`? The first name is the table the others are joined onto.
 Recommendation: yes, one word for "what this place reads" everywhere, as D-1424 asks. The same form field is used by your question 250.
+
+Your answer (Eve, 2026-12-18): yes. A joined table writes `from: [A, B]` and replaces `ingredients:`. The first name is the table the others are joined onto.
 
 257.6 Must a named T2 write `from: <its table>`, although it can only read its own table?
 Recommendation: yes, required and checked, so that the file can be read alone.
 
+Your answer (Eve, 2026-12-18): no. A named T2 does not write `from:`: it sits inside its table and can only read that table, and a place does not read itself. The question was badly formed (the coordinator's recommendation 'required' is NOT taken). `from:` is written only where a place could read something else: a joined table, a named T3, a plot.
+
 257.7 Where does an audit step for one plot go? Today it goes on the plot's own tier 3, and a plot holds no data steps any more (D-1426). Option a: the user writes it at the T3 the plot reads, which then changes every plot that reads that T3. Option b: the audit copy adds its own named T3 for that plot and points the plot's `from:` to it. Option c: the audit recipe keeps steps on the plot.
 Recommendation: option b. Option a removes a capability; option c breaks D-1426.
+
+Your answer (Eve, 2026-12-18), in her words rephrased: option b, with this rule. An audit step always lives at a PLACE, never on a plot. It is added after the steps the place already holds (already decided). To avoid changing a shared place, the user can add the step in an EMPTY place, which the audit creates when it does not exist, only to hold the steps: for a plot it is the tier empty before the plot (e.g. a T3 before the plot), reading the place the plot read, and the plot's `from:` then points to it. A step added at a shared place changes every plot that reads it (the screen lists them). Steps on a plot itself (for example aesthetic changes) are NOT built and are not part of this answer. The `Reading` that she called 'right' was the coordinator's restatement; she added the words above.
 
 257.8 Which files does the export write for the data of a plot? Option a: one file per named place (`<table>/T3_data_<name>.tsv`), and the README says which file each plot reads. Option b: both the place files and a copy per plot.
 Recommendation: option a (D-1430). It replaces the per-plot file of D-1269; please confirm.
