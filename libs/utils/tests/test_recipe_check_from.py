@@ -2,7 +2,7 @@
 and the six cases A to F of the study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md` section 5.2).
 
 Each code has a refusal and an accepted case. Every code was broken once in its source line and a test here failed (report of slice S1).
-Not built here: F10 (question 264 is open) and F11 (a proposal of the data-science review).
+F10 is built (D-1515: a named T2 writes `from: <its table>`). Not built here: F11 (a proposal of the data-science review).
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_check_from.py -q
 """

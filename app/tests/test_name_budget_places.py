@@ -18,7 +18,7 @@ STEP = {"action": "polars_head", "n": 3}
 
 
 def _raw(t2: str = "a", t3: str | None = None, table: str = "T") -> dict:
-    body = {"tier1": {"steps": []}, "tier2": {t2: {"ui_label": "A", "steps": [STEP]}}}
+    body = {"tier1": {"steps": []}, "tier2": {t2: {"ui_label": "A", "from": table, "steps": [STEP]}}}
     if t3:
         body["tier3"] = {t3: {"ui_label": "Q", "from": t2, "steps": [STEP]}}
     return {"data_schemas": {table: body}, "analysis_groups": {"g": {"plots": {"p": {"from": t3 or t2}}}}}
@@ -103,12 +103,12 @@ def test_the_export_member_of_a_place_id_is_counted():
 
 
 def test_a_named_place_with_no_steps_is_judged_too():
-    raw = {"data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"x" * 260: {"ui_label": "A", "steps": []}}}}, "analysis_groups": {}}
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"x" * 260: {"ui_label": "A", "from": "T", "steps": []}}}}, "analysis_groups": {}}
     assert name_budget.name_problem(raw, "r") is not None
 
 
 def test_the_stored_names_of_every_place_are_listed_with_or_without_steps():
-    raw = {"data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"a": {"ui_label": "A", "steps": [STEP]}},
+    raw = {"data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"a": {"ui_label": "A", "from": "T", "steps": [STEP]}},
                                   "tier3": {"b": {"ui_label": "B", "from": "a", "steps": []}}}}, "analysis_groups": {}}
     assert sorted(name_budget.place_stored_names(raw, "r")) == ["r@T__T2_a.parquet", "r@T__T3_b.parquet"]
 

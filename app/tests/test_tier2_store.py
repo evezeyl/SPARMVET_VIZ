@@ -117,7 +117,7 @@ def test_the_file_of_a_renamed_named_t2_is_removed_and_the_file_of_a_table_that_
     from app.modules.orchestrator import DataOrchestrator
     from app.shared.build import tier1_path_for, tier3_path_for
     t1 = tier1_path_for(tmp_path, "r", "C")
-    raw = {"data_schemas": {"C": {"tier2": {"now": {"ui_label": "N", "steps": [{"action": "polars_head", "n": 1}]}}}, "C__T2_x": {}}, "analysis_groups": {}}
+    raw = {"data_schemas": {"C": {"tier2": {"now": {"ui_label": "N", "from": "C", "steps": [{"action": "polars_head", "n": 1}]}}}, "C__T2_x": {}}, "analysis_groups": {}}
     stale_t2 = tier2_path_for(t1, "old_name")
     stale_t3 = tier3_path_for(tmp_path, "r", "C", "old_t3")
     kept_place = tier2_path_for(t1, "now")

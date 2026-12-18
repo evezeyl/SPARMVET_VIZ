@@ -29,7 +29,7 @@ def _raw() -> dict:
     return {
         "id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine",
         "data_schemas": {
-            "T": _table(tier2={"t2a": {"ui_label": "A", "steps": [STEP_A]}, "t2b": {"ui_label": "B", "steps": [STEP_B]}},
+            "T": _table(tier2={"t2a": {"ui_label": "A", "from": "T", "steps": [STEP_A]}, "t2b": {"ui_label": "B", "from": "T", "steps": [STEP_B]}},
                         tier3={"t3a": {"ui_label": "3A", "from": "t2a", "steps": [STEP_C]}, "t3b": {"ui_label": "3B", "from": "t2b", "steps": [STEP_C]}}),
             "U": _table(),
         },
@@ -84,7 +84,7 @@ def test_steps_moved_from_a_plots_old_tier3_into_a_named_t2_have_the_key_with_s2
 def test_adding_a_named_place_does_not_change_the_t1_key_or_the_table_definition():
     raw = _raw()
     more = copy.deepcopy(raw)
-    more["data_schemas"]["T"]["tier2"]["t2c"] = {"ui_label": "C", "steps": [STEP_C]}
+    more["data_schemas"]["T"]["tier2"]["t2c"] = {"ui_label": "C", "from": "T", "steps": [STEP_C]}
     more["data_schemas"]["T"]["tier3"]["t3c"] = {"ui_label": "3C", "from": "t2c", "steps": [STEP_A]}
     a, b = _keys(raw), _keys(more)
     assert a.tier1_key_of("T") == b.tier1_key_of("T") and a.tier1_key_of("J") == b.tier1_key_of("J") and a.coarse_tier1_key == b.coarse_tier1_key
@@ -181,10 +181,20 @@ def test_a_plot_takes_the_key_of_the_place_its_from_names():
 
 
 def test_a_t2_from_is_ignored_by_the_key():
-    """Question 264: a named T2 writes `from: <its table>`; the key reads the T1 of its table either way."""
+    """D-1515: a named T2 writes `from: <its table>` (the fixture does); writing it again changes nothing in the key."""
     raw = _raw()
-    with_from = _edit(raw, ["data_schemas", "T", "tier2", "t2a", "from"], "T")
-    assert _keys(raw).place_key_of("t2a") == _keys(with_from).place_key_of("t2a")
+    assert raw["data_schemas"]["T"]["tier2"]["t2a"]["from"] == "T"
+    again = _edit(raw, ["data_schemas", "T", "tier2", "t2a", "from"], "T")
+    assert _keys(raw).place_key_of("t2a") == _keys(again).place_key_of("t2a")
+
+
+def test_a_change_of_the_data_engine_of_a_named_place_moves_it_and_the_keys_that_read_it():
+    raw = _raw()
+    changed = _edit(raw, ["data_schemas", "T", "tier2", "t2a", "data_engine"], "other-engine")
+    a, b = _keys(raw), _keys(changed)
+    assert a.place_key_of("t2a") != b.place_key_of("t2a") and a.place_key_of("t3a") != b.place_key_of("t3a")
+    assert a.place_key_of("t2b") == b.place_key_of("t2b") and a.place_key_of("t3b") == b.place_key_of("t3b")
+    assert a.tier1_key_of("T") == b.tier1_key_of("T")
 
 
 def test_place_key_refuses_a_name_that_is_not_a_place():

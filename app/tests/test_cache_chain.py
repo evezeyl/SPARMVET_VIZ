@@ -56,7 +56,7 @@ class World:
         # a tier is its own key; an include holds the content of the tier, `steps` (D-0250)
         (frag / "T_tier1.yaml").write_text(json.dumps({"steps": list(wrangling_tier1)}))
         (frag / "C_tier1.yaml").write_text(json.dumps({"steps": list(steps_tier1)}))
-        (frag / "C_tier2.yaml").write_text(json.dumps({"ui_label": "C two", "steps": list(steps_tier2)}))
+        (frag / "C_tier2.yaml").write_text(json.dumps({"ui_label": "C two", "from": "C", "steps": list(steps_tier2)}))
         # a named place is written only with steps (F08): a table with no tier 2 steps is read by its plot directly (`from: C`)
         tier2_block = "    tier2:\n      C_t2: !include 'tiny/wrangling/C_tier2.yaml'\n" if steps_tier2 else ""
         plot_from = "C_t2" if steps_tier2 else "C"
