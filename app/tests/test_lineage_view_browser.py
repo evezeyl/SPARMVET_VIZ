@@ -470,6 +470,16 @@ def test_the_columns_have_true_headings_and_every_graph_its_number(ready: Page):
     _clear_choice(page)
 
 
+def _settled_map_box(page: Page) -> dict:
+    """The box of the map once the page has stopped scrolling (a plain wheel scrolls the page, smoothly, and slower under load): wait for the page state, the same top for 5 frames, never for a time."""
+    page.evaluate("""() => new Promise(res => {
+        const el = document.querySelector('#lineage_root .spv-lin-map'); let last = null, same = 0;
+        const tick = () => { const t = el.getBoundingClientRect().top; const y = window.scrollY + ',' + t;
+            same = (y === last) ? same + 1 : 0; last = y; if (same >= 5) res(true); else requestAnimationFrame(tick); };
+        tick(); })""")
+    return page.locator("#lineage_root .spv-lin-map").bounding_box()
+
+
 @NEEDS_AUDIT
 def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page = ready
@@ -487,7 +497,7 @@ def test_the_map_can_be_zoomed_and_moved_and_the_wheel_needs_ctrl(ready: Page):
     page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)      # the top right of the map: the toast of a step sits at the bottom right
     page.mouse.wheel(0, -300)                                     # no Ctrl: the page scrolls, the map does not zoom
     assert _view_scale(page) == 1.0
-    box = page.locator("#lineage_root .spv-lin-map").bounding_box()                         # the plain wheel scrolled the page: find the map again
+    box = _settled_map_box(page)                                  # the plain wheel scrolled the page: find the map again, when the page has stopped
     page.mouse.move(box["x"] + box["width"] - 12, box["y"] + 8)
     page.keyboard.down("Control"); page.mouse.wheel(0, -300); page.keyboard.up("Control")
     assert _view_scale(page) > 1.0
