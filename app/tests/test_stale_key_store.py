@@ -19,7 +19,7 @@ from unittest import mock
 
 import pytest
 
-from utils.table_keys import clear_data_analysis_recipe_cache, tier2_key
+from utils.table_keys import clear_data_analysis_recipe_cache
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier2_path_for
 from app.tests.test_cache_chain import FILTER_A, FILTER_B, World
 from utils.hashing import get_parquet_metadata_hash
@@ -78,12 +78,12 @@ def test_tier2_built_on_a_new_tier1_is_stored_under_the_chain_of_the_new_tier1(t
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     held = w.orch.compute_data_analysis_recipe_keys("tiny")
     w.write_data_analysis_recipe(steps_tier1=[FILTER_B], steps_tier2=[FILTER_A])    # tier 1 AND tier 2 changed
-    rows = ids(w.orch.materialize_tier2("tiny", "C", w.anchor, keys=held))
+    rows = ids(w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=held))
     now = w.orch.compute_data_analysis_recipe_keys("tiny")
     assert rows == []                                                   # B rows then kept A only: nothing
-    t2 = tier2_path_for(w.anchor)
+    t2 = tier2_path_for(w.anchor, "C_t2")
     assert stored(w.anchor, TIER1_KEY_META) == now.tier1_key_of("C")
-    assert stored(t2, TIER2_KEY_META) == tier2_key(now.tier1_key_of("C"), [FILTER_A], "python-polars")
+    assert stored(t2, TIER2_KEY_META) == now.place_key_of("C_t2")
 
 
 def test_matching_keys_still_reuse_the_stored_table(tmp_path):
@@ -140,8 +140,8 @@ def test_a_tier2_whose_tier1_was_built_just_now_is_not_stored_when_the_data_chan
     told = []
     # Tier 1 is not stored yet, so it is built in this very call: its inputs are checked again before Tier 2 is stored
     with change_when_the_tier2_file_is_about_to_be_written(w, lambda: w.write_data(NEW_DATA)):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=held, on_inputs_changed=told.append)
-    assert not tier2_path_for(w.anchor).exists(), "a Tier 2 built on data that changed meanwhile must not be stored"
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=held, on_inputs_changed=told.append)
+    assert not tier2_path_for(w.anchor, "C_t2").exists(), "a Tier 2 built on data that changed meanwhile must not be stored"
     assert [c.text for c in told] == ["the data files changed"]
 
 
@@ -150,14 +150,14 @@ def test_a_tier2_is_not_stored_when_its_own_steps_change_during_its_build(tmp_pa
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     first = w.orch.compute_data_analysis_recipe_keys("tiny")
-    w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first)
-    tier2_path_for(w.anchor).unlink()                                     # only Tier 2 is missing
+    w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first)
+    tier2_path_for(w.anchor, "C_t2").unlink()                                     # only Tier 2 is missing
     told = []
     with change_when_the_tier2_file_is_about_to_be_written(w, lambda: w.write_data_analysis_recipe(steps_tier2=[FILTER_B])):
-        rows = ids(w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first, on_inputs_changed=told.append))
-    assert not tier2_path_for(w.anchor).exists()
+        rows = ids(w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first, on_inputs_changed=told.append))
+    assert not tier2_path_for(w.anchor, "C_t2").exists()
     assert rows == ["s1", "s2"]                                           # the table is still returned
-    assert [c.text for c in told] == ["the tier-2 steps of this table changed"]
+    assert [c.text for c in told] == ["the steps of the tier 2 'C_t2' changed"]
 
 
 def test_a_tier1_built_from_changed_inputs_makes_its_tier2_unstorable_too(tmp_path):
@@ -173,8 +173,8 @@ def test_a_tier1_built_from_changed_inputs_makes_its_tier2_unstorable_too(tmp_pa
 
     told = []
     with mock.patch.object(w.orch, "prepare_ingredient", side_effect=ingest_then_the_file_changes):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=held, on_inputs_changed=told.append)
-    assert not w.anchor.exists() and not tier2_path_for(w.anchor).exists()
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=held, on_inputs_changed=told.append)
+    assert not w.anchor.exists() and not tier2_path_for(w.anchor, "C_t2").exists()
     assert len(told) == 1, "one notice, not one per tier"
 
 
@@ -254,8 +254,8 @@ def test_a_tier1_built_from_a_mix_makes_its_tier2_unstorable_even_if_the_data_is
     told = []
     with mock.patch.object(w.orch, "prepare_ingredient", side_effect=ingest_then_the_file_changes), \
             change_when_the_tier2_file_is_about_to_be_written(w, lambda: w.write_data(original)):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=held, on_inputs_changed=told.append)
-    assert not tier2_path_for(w.anchor).exists()
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=held, on_inputs_changed=told.append)
+    assert not tier2_path_for(w.anchor, "C_t2").exists()
     assert [c.text for c in told] == ["the data files changed"]
 
 
@@ -264,13 +264,13 @@ def test_a_recipe_that_cannot_be_read_when_tier2_is_about_to_be_stored_is_told_a
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     first = w.orch.compute_data_analysis_recipe_keys("tiny")
-    w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first)
-    tier2_path_for(w.anchor).unlink()
+    w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first)
+    tier2_path_for(w.anchor, "C_t2").unlink()
     told = []
     breaker = lambda: (w.data_analysis_recipes_dir / "tiny.yaml").write_text("id: tiny\ndata_schemas: [unclosed\n")  # noqa: E731
     with change_when_the_tier2_file_is_about_to_be_written(w, breaker):
-        w.orch.materialize_tier2("tiny", "C", w.anchor, keys=first, on_inputs_changed=told.append)
-    assert not tier2_path_for(w.anchor).exists()
+        w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=first, on_inputs_changed=told.append)
+    assert not tier2_path_for(w.anchor, "C_t2").exists()
     assert len(told) == 1 and told[0].text.startswith("the data analysis recipe can no longer be read")
 
 
@@ -280,9 +280,9 @@ def test_a_stored_table_is_served_through_the_one_read_that_pairs_its_key_with_i
     w = World(tmp_path)
     w.write_data_analysis_recipe(steps_tier2=[FILTER_A])
     keys = w.orch.compute_data_analysis_recipe_keys("tiny")
-    w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)
+    w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=keys)
     with mock.patch.object(orchestrator_module, "read_anchor_if_key", wraps=orchestrator_module.read_anchor_if_key) as read:
         assert ids(w.orch.materialize_tier1("tiny", "C", w.anchor, keys=keys)) == ["s1", "s2", "s3"]
-        assert ids(w.orch.materialize_tier2("tiny", "C", w.anchor, keys=keys)) == ["s1", "s2"]
+        assert ids(w.orch.materialize_tier2("tiny", "C_t2", w.anchor, keys=keys)) == ["s1", "s2"]
     assert [c.args[1] for c in read.call_args_list] == [TIER1_KEY_META, TIER2_KEY_META]
     assert all(c.args[2] for c in read.call_args_list)

@@ -8,9 +8,9 @@ table reads the tier 1 of the tables of its `from: [A, B]`, the first is the bas
 named T3, D-1425) and holds no steps (D-1426). Tables, joined tables, named T2s and named T3s share ONE name space (D-1463). `named_places`, `join_from`,
 `plot_from`, `named_place_index`, `place_steps` and `place_parts` read this form.
 
-DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): `tier2_steps`, `tier2_parts`, `tier3_steps`, `tier3_parts`, `plot_targets` and `without_tier2` read the form
+DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): `tier2_steps`, `tier2_parts`, `tier3_steps`, `tier3_parts` and `plot_targets` read the form
 before `from:` (a single `tier2.steps` per table, a plot's own `tier3`, `target_dataset`), which the checker refuses (F02, F06). They stay only until their
-callers in `app/` and `table_keys` move to the readers of the places. Removal task: FROM-KEYWORD-FORMAT slices S2 (keys) and S5, S6 (HOME, export).
+callers in `app/` move to the readers of the places (the keys of `table_keys` and the build of `app/shared/build.py` already read the places, S2). Removal task: FROM-KEYWORD-FORMAT slices S5, S6 (HOME, export).
 
 Pure functions on the resolved recipe (a dictionary); no engine, no disk. The engine (`DataOrchestrator`), the cache
 keys, the export, HOME's badge, the checker and the Blueprint lineage all read the tiers through this module, so the
@@ -24,7 +24,7 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
 # doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2, 3), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
@@ -333,27 +333,29 @@ def plot_targets(raw: dict) -> Set[str]:
     return targets
 
 
-# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
-def without_tier2(raw: dict) -> dict:
-    """A shallow copy of the recipe without the tier-2 list of any collection (what Tier 1 depends on, ADR-089 point 3).
+def without_named_places(raw: dict) -> dict:
+    """A shallow copy of the recipe without the named places of any collection: no `tier2` and no `tier3` of a table, a metadata or a joined table
+    (what Tier 1 depends on, ADR-089 point 3, D-1473).
 
-    The recipe itself is not changed. Every other part stays, so an unknown part is part of Tier 1 (fail-safe rule)."""
+    A named place is downstream of the tier 1 of its table: it is the part `s2` or `s3` of its own key, and its `ui_label`, `why`, `description` and `data_engine`
+    leave with it. A change of a place therefore never enters the definition of its table or of a joined table that reads it. The recipe itself is not changed.
+    Every other part stays, so an unknown part is part of Tier 1 (fail-safe rule)."""
     material = dict(raw)
     joins = material.get("joins")
     if isinstance(joins, dict):
-        material["joins"] = {jid: _drop_tier2(join) for jid, join in joins.items()}
+        material["joins"] = {jid: _drop_named_places(join) for jid, join in joins.items()}
     for section in SCHEMA_SECTIONS:
         if isinstance(material.get(section), dict):
-            material[section] = {sid: _drop_tier2(schema) for sid, schema in material[section].items()}
+            material[section] = {sid: _drop_named_places(schema) for sid, schema in material[section].items()}
     if METADATA_SCHEMA in material:
-        material[METADATA_SCHEMA] = _drop_tier2(material[METADATA_SCHEMA])
+        material[METADATA_SCHEMA] = _drop_named_places(material[METADATA_SCHEMA])
     return material
 
 
-def _drop_tier2(body: Any) -> Any:
-    if not (isinstance(body, dict) and "tier2" in body):
+def _drop_named_places(body: Any) -> Any:
+    if not (isinstance(body, dict) and any(tier in body for tier in NAMED_TIERS)):
         return body
-    return {k: v for k, v in body.items() if k != "tier2"}
+    return {k: v for k, v in body.items() if k not in NAMED_TIERS}
 
 
 def collection_bodies(raw: dict) -> Dict[str, Any]:
@@ -371,7 +373,7 @@ def without_data_engines(raw: dict) -> dict:
 
     The cache key holds the EFFECTIVE tier-1 engine of each table as its own argument (`table_keys.tier1_engines`, D-0240), so the
     text is left out of the material: a table whose tier 1 writes the engine it would inherit anyway has the same key as one
-    that writes nothing. The `data_engine` of a tier 2 leaves with the tier-2 list (`without_tier2`). The recipe itself is not changed."""
+    that writes nothing. The `data_engine` of a tier 2 leaves with the tier-2 list (`without_named_places`). The recipe itself is not changed."""
     material = {k: v for k, v in raw.items() if k != "data_engine"}
     joins = material.get("joins")
     if isinstance(joins, dict):

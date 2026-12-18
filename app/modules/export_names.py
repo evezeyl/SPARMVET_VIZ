@@ -14,7 +14,7 @@ Pure: no Shiny. Consumed by: app/handlers/export_handlers.py, app/tests/test_exp
 from __future__ import annotations
 
 # @deps
-# provides: function:plot_member_names, function:plot_table_member, function:plot_table_error_member, function:plot_picture_member, function:plot_picture_error_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
+# provides: function:plot_member_names, function:place_member_names, constant:PLACE_FILE_SUFFIXES, function:plot_table_member, function:plot_table_error_member, function:plot_picture_member, function:plot_picture_error_member, function:bundle_label, function:folder_names, function:plot_file, function:figure_id, function:render_name, constant:LABEL_LIMIT
 # consumes: libs/utils/src/utils/portable_names.py (file_stem, unique_name, nfc, ascii_token)
 # consumed_by: app/handlers/export_handlers.py, app/modules/name_budget.py, app/tests/test_export_names.py
 # doc: .claude/knowledge/decision_ledger.md (D-1279, D-1283, D-1286)
@@ -71,6 +71,17 @@ def plot_picture_member(plot_id: str, extension: str) -> str:
 def plot_picture_error_member(plot_id: str) -> str:
     """The file name that replaces the picture of a plot when it could not be drawn: `<plot>_ERROR.txt`."""
     return f"{plot_file(plot_id)}{ERROR_FILE_SUFFIX}"
+
+
+# N3 (question 265) is OPEN for the audited and error forms of a place file. The length rule counts the longest suffix of today's two forms for every place file, so that
+# whichever name is chosen fits; replace this when the question is answered (FROM-KEYWORD-FORMAT S6).
+PLACE_FILE_SUFFIXES = (".tsv", "_ERROR.txt", "_audited.tsv")
+
+
+def place_member_names(kind: str, place_id: str) -> list[str]:
+    """Every file name (one path component, below the folder of a table) that an export writes from the id of a named place: `T2_<id>.tsv` or `T3_<id>.tsv` (D-1458, no `_data`)
+    and the forms N3 leaves open (`PLACE_FILE_SUFFIXES`). `kind` is `T2` or `T3`."""
+    return [f"{kind}_{portable_names.nfc(str(place_id))}{suffix}" for suffix in PLACE_FILE_SUFFIXES]
 
 
 def plot_member_names(plot_id: str) -> list[str]:
