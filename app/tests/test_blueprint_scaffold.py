@@ -383,6 +383,7 @@ def test_the_draft_enters_a_blueprint_session_and_checks_there_as_written(tmp_pa
     (b"a\tb\n1\t2\t3\n", 2, "more fields than the header, on line 2 \\(3 field"),          # long last row
     (b"a\tb\n1\t2\n3\t4\t5\n6\t7\n", 3, "more fields than the header, on line 3"),       # long row in the middle
     (b"a\tb\n1\t2\n3\n", 3, "fewer fields than the header: line 3 has 1 field"),         # short row (Polars would pad it)
+    (b"a\tb\n1\t2\n3\t4\n\n", 4, "ends with a blank line that is not part of the table: line 4 is empty"),   # two blank lines at the end (D-1486)
 ])
 def test_a_ragged_file_is_refused_with_the_line_as_home_says_it(tmp_path, content, line, words):
     """INGEST-CUT-RAGGED-CHECK (D-1434): BLUEPRINT calls the ingestion's own check_row_widths, so HOME and BLUEPRINT give one text for the same file."""

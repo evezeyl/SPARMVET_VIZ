@@ -69,16 +69,22 @@ def test_a_short_row_after_a_quoted_field_with_a_newline_names_the_line_it_start
     assert "line 4" in raised.value.message
 
 
+def test_a_second_blank_line_at_the_end_is_refused_with_its_line(tmp_path):
+    """D-1486: it was accepted before; Polars reads it as a row of missing values."""
+    with pytest.raises(IngestionError) as raised:
+        _check(tmp_path, b"a\tb\tc\n1\t2\t3\n\n")
+    assert "line 3" in raised.value.message
+
+
 @pytest.mark.parametrize("content", [
     b"a\tb\tc\n1\t2\t3\n",                        # plain
-    b"a\tb\tc\n1\t2\t3\n\n",                      # trailing empty line
     b"a\tb\tc\n1\t2\t3",                          # no final newline
     b"a\tb\tc\r\n1\t2\t3\r\n",                    # Windows line ends
     b"a\tb\tc\n1\t\t\n\t\t\n",                    # empty last columns, tabs kept: same number of fields
     b'a\tb\n"x\ty"\t2\n',                         # a quoted field holds the separator
     b'a\tb\n"x\ny"\t2\n',                         # a quoted field holds a newline
     b'a\tb\n"x ""q"" y"\t2\n',                    # doubled quotes
-], ids=["plain", "trailing blank line", "no final newline", "crlf", "empty last columns", "quoted tab", "quoted newline", "doubled quotes"])
+], ids=["plain", "no final newline", "crlf", "empty last columns", "quoted tab", "quoted newline", "doubled quotes"])
 def test_a_file_with_every_row_complete_is_accepted(tmp_path, content):
     _check(tmp_path, content)
 
