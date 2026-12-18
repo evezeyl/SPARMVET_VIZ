@@ -1,6 +1,20 @@
 # Handoff: active state (last update 2026-12-18)
 
-## OPEN STATE 2026-12-18 (coordinator c610056c; read first, supersedes every block below)
+## OPEN STATE 2026-12-18 (coordinator b536ea45; read first, supersedes every block below)
+
+- **dev head:** dev = 68d21905 (merge: task/ingest-cut-ragged), pushed to origin.
+- **Merged today:** records 8cc74053 (ledger D-1424 to D-1443, tasks, questions 248 to 256); design study 9d83963f (`.claude/design/studies/from_keyword_2026-12/DESIGN.md`); S0 of FROM-KEYWORD-FORMAT b3096d44 (golden values, `tmpAI/reports/from_s0_golden_*`); INGEST-CUT-RAGGED-CHECK (task/ingest-cut-ragged; review `tmpAI/reports/ingest_cut_ragged_review.md`). INGEST-CUT-RAGGED-CHECK 68d21905 (a row with more fields refused naming the line; review headless 18414 passed, 0 failed).
+- **Waiting for Eve:**
+  - Question 257: the `from:` design points 257.1 to 257.15. S1 to S9 of FROM-KEYWORD-FORMAT wait for it.
+  - Questions 250 to 256 (250 New join form, 251 open plot with a picked table, 252 double click outside the lineage, 253 slow test, 254 BLUEPRINT comment edge, 255 second line of the data-changed notice, 256 two blank lines at the end of a data file).
+  - Questions 249.16 to 249.52: not answered; nothing recorded or deleted for them.
+  - Reports she asked for: 249.1, 249.5 and 249.15 (`tmpAI/reports/q249_task_review_scout.md`): a short summary for her is needed.
+  - 249.11b (PLOT-ROWS-NOT-DRAWN): the options need a run first (what "stated" means).
+- **Nothing running. Timer off.**
+- **Next step:** on 257, S1 (opus/high) alone, on the integration branch. S2 with S3, S4, S5 with S7, S6, S8, S9 in the architect's order. Merge only after S9.
+- **Open small tasks:** BLUEPRINT-SCAFFOLD-LONG-ROW-WORDING, FLAKY-SOURCE-VIEW-SESSION (act only if it recurs), STALE-LONG-ROW-WORDING-CHECK.
+
+## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 
 **State.** Everything that is decided is built and merged. dev = d2389036 (pushed to origin). No agent runs, no test runs, the 30-minute check-in timer is OFF. Disk: /tmp about 20 %, /home 47 %. Coordinator note: `tmpAI/coordinator/progress_2026-12-16.md` (last line: queue empty, rest waits for Eve).
 
