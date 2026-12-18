@@ -98,7 +98,10 @@ def test_the_notice_and_keep_my_copy(page: Page, shiny_app: ShinyAppProc, tmp_pa
         expect(page.locator("#home_template_notice")).to_have_count(0, timeout=90_000)
         after = sm.read_register(sid)
         assert [e["kind"] for e in after["events"]][-1] == sr.EVENT_TEMPLATE_KEPT and len(after["events"]) == len(register_before["events"]) + 1
-        assert {k for k in set(after) | set(register_before) if after.get(k) != register_before.get(k)} == {"events", "revision", "last_used"}
+        changed = {k for k in set(after) | set(register_before) if after.get(k) != register_before.get(k)}
+        # `last_used` has a resolution of one second (utils.timestamps.now_iso): the write may fall in the same second as the one before, so it may be equal; it never goes back
+        assert changed in ({"events", "revision"}, {"events", "revision", "last_used"}), changed
+        assert after["last_used"] >= register_before["last_used"]
         set_mode(page, "exploration")      # a Restore with audit steps opens Audit mode, which has no group tabs
         _wait_for_group(page, COPY_GROUP)
         assert any(COPY_GROUP in t for t in _group_tabs(page)), "keeping changes what the session shows by nothing"
