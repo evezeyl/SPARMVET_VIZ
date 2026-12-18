@@ -110,7 +110,7 @@ def test_two_files_with_one_table_id_are_refused_not_renamed(tmp_path):
     assert [t.table_id for t in read_tables([tmp_path / "a" / "t.tsv", tmp_path / "b" / "t.tsv"], table_ids={str(tmp_path / "b" / "t.tsv"): "t2"})] == ["t", "t2"]
 
 
-@pytest.mark.parametrize("content, words", [(b"", "empty CSV"), (b"a\tb\n1\t2\t3\n", "more fields than defined")])
+@pytest.mark.parametrize("content, words", [(b"", "empty CSV")])
 def test_a_file_that_is_not_a_table_is_refused_in_plain_words(tmp_path, content, words):
     f = tmp_path / "bad.tsv"
     f.write_bytes(content)
@@ -377,3 +377,23 @@ def test_the_draft_enters_a_blueprint_session_and_checks_there_as_written(tmp_pa
     assert SERVICE.build_check(imported.session.recipe_file).errors == ()
     listing = read_example_data(imported.session.example_data_file, "draft")
     assert {t: e.usable for t, e in listing.entries.items()} == {"isolates": True, "genes": True, "metadata_schema": True}      # the data files came with it
+
+
+@pytest.mark.parametrize("content, line, words", [
+    (b"a\tb\n1\t2\t3\n", 2, "more fields than the header, on line 2 \\(3 field"),          # long last row
+    (b"a\tb\n1\t2\n3\t4\t5\n6\t7\n", 3, "more fields than the header, on line 3"),       # long row in the middle
+    (b"a\tb\n1\t2\n3\n", 3, "fewer fields than the header: line 3 has 1 field"),         # short row (Polars would pad it)
+])
+def test_a_ragged_file_is_refused_with_the_line_as_home_says_it(tmp_path, content, line, words):
+    """INGEST-CUT-RAGGED-CHECK (D-1434): BLUEPRINT calls the ingestion's own check_row_widths, so HOME and BLUEPRINT give one text for the same file."""
+    f = tmp_path / "bad.tsv"
+    f.write_bytes(content)
+    schema = {"source": {"type": "local_tsv"}, "null_values": [], "strip": False, "input_fields": {"a": {"type": "String"}, "b": {"type": "String"}}}
+    home = check_file(f, "bad.tsv", {"bad": schema})
+    assert not home.ok and f"line {line}" in home.error
+    with pytest.raises(ScaffoldRefused, match=words) as refused:
+        read_tables([f])
+    assert refused.value.reason == home.error
+    with pytest.raises(ScaffoldRefused) as at_scaffold:
+        scaffold("b", [TableChoice(f, None)], [], tmp_path / "o")
+    assert at_scaffold.value.reason == home.error and written(tmp_path / "o") == []

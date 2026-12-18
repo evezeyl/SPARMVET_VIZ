@@ -30,9 +30,9 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 from app.shared.file_check import reason as file_check_reason
-from ingestion.ingestor import check_text_encoding
+from ingestion.ingestor import check_row_widths, check_text_encoding
 from utils import action_names
-from utils.errors import NotUtf8Error
+from utils.errors import IngestionError, NotUtf8Error
 from utils.example_data import example_data_file_of
 from utils.field_suggest import ColumnSuggestion, read_text_table, sanitize_name, suggest_columns
 from utils.polars_types import text_dtype_names
@@ -151,6 +151,11 @@ def _read(file: Path, table_id: str, null_values: Sequence[str] = (), strip: boo
         # a file that is not UTF-8 is told in HOME's own words (the ingestion's check, shown as HOME's Data Import shows it): the text is not copied here (D-1177, D-1190)
         check_text_encoding(file, table_id, file.name, full=True, as_text=True)
     except NotUtf8Error as error:
+        raise ScaffoldRefused(file_check_reason(error))
+    try:
+        # a row with more or fewer fields than the header is told in HOME's own words, with its line, by the same check (the reader's own text names no line and pads a short row)
+        check_row_widths(file, table_id, file.name)
+    except IngestionError as error:
         raise ScaffoldRefused(file_check_reason(error))
     try:
         df = read_text_table(file)
