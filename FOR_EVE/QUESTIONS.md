@@ -253,7 +253,7 @@ When a recipe has a metadata table, should the "New join" form say that the meta
 - a. Yes: the form says it, so the user is not surprised by a missing join. Recommended.
 - b. No: the form stays as it is; the check reports a missing metadata join.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. When the recipe has metadata, the New join form says under the field that the metadata is chosen there (the field becomes the `from:` list, 257.5).
 
 ### 251. A picked table that a plot reads directly, with no buttons (asked 2026-12-18)
 
@@ -261,7 +261,7 @@ A table that the open plot reads directly still draws that plot, with no buttons
 - a. Yes, as built: the plot draws when its own table is picked. Recommended.
 - b. No: show the empty-area sentence even for the plot's own table.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a, as built. A table that the open plot reads directly draws that plot; D-1413 is about another plot's tab.
 
 ### 252. A double click outside the held plot's lineage (asked 2026-12-18)
 
@@ -269,7 +269,7 @@ After a double click on a table outside the lineage of the held plot, HOME forge
 - a. Yes: the double click is the new choice, and the old plot is forgotten. Recommended.
 - b. No: keep the held plot, and show the table below it, as for a click inside its lineage.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a, as built. A double click on a table outside the held plot's lineage is a new choice; the held plot is forgotten. The Show button takes the same path.
 
 ### 253. The slow test SLOW-EXPLORATION-APPLY (asked 2026-12-18)
 
@@ -278,7 +278,7 @@ The test takes 992 s. 57 % of it is the deliberate idle check over four setups.
 - b. Share the app for the short tests: about 7 % saved, with a risk that state carries over between tests.
 - c. A shorter settle window: weakens the check.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. One setup per change in the short runs; all four setups in the full run.
 
 ### 254. An indented trailing comment in BLUEPRINT (asked 2026-12-18)
 
@@ -286,7 +286,7 @@ A minor edge: an indented trailing comment of the previous section moves with th
 - a. Fix it: the comment stays with its section. Recommended.
 - b. Accept it: write it down as a known limit.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): a. Fix it: an indented trailing comment stays with its own section when a section is added.
 
 ### 255. The second line of the data-changed notice (asked 2026-12-18)
 
@@ -296,7 +296,7 @@ After an upload, two lines show. The first is the upload's own line: "N file(s) 
 - C. Drop it after an upload and put the suggestion into the upload line; keep it for the other causes.
 - D. Keep both lines as they are.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): D, keep both lines as they are. Her 249.9 answer ('drop the second') rested on the two lines being identical; they differ (the second adds the suggestion), so 249.9 no longer applies.
 
 ### 256. A data file that ends with two blank lines (asked 2026-12-18)
 
@@ -305,7 +305,7 @@ A data file that ends with two blank lines gets an extra row in which every valu
 - B. Drop the blank lines at the end silently.
 - C. Leave it as it is.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): A. Refuse the file and name the line (consistent with 249.7).
 
 ### 257. The `from:` recipe format: the open design points (asked 2026-12-18)
 
@@ -456,7 +456,7 @@ D. A small piece in the browser that keeps the last pick across the redraw. It r
 
 Recommendation (the builder's reasoning): A now, with B as a task. D only if you accept a client-side piece.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): A now: accept and document it (choose the column after the plot has loaded). She first asked how the app could be made less busy, 'if possible do it otherwise A'; the coordinator's worker then measures what runs after a plot tab switch and fixes the biggest part only if a cheap fix exists (B as a later task, reading flagged). No client-side piece (D).
 
 ### 259. The points of the five HOME and audit tasks (249.5) (asked 2026-12-18)
 
@@ -478,7 +478,20 @@ For each point: the DECIDED line that already answers it (checked in the ledger)
    i, j, l. Sessions (a warning for a recipe edited since a save; the session list with cards of other recipes; the script `migrate_config_vocabulary.py --sessions`): these change with the `from:` change. Not asked now; to rewrite after it.
    k. A setup file with interactivity off and comparison on is refused: no ledger line found, code not read. Open: is the refusal wanted? (The check is not verified.)
 
-Your answer: ______
+Your answer (Eve, 2026-12-18), point by point:
+1. Keep the scroll position when switching Exploration and Audit (HOME-MODE-SWITCH-SCROLL).
+2. The right panel for a shown table lists the steps that correspond to that table (option a, as built); a new step is added after the table's own steps, so she modifies the table she looks at (for example adds a filter). READING, flagged: 'at that table or above it' stays as built; steps below it are not listed.
+3. HOME-STEP-BAR-FORM-IN-BAR: the form stays in the left Filters panel (D-0893), and the button Try moves into that panel, to the right of '+ Add', on the same row and aligned. This changes D-0663 (a step bar above the data carrying Try): she says she never wanted the bar above the data to carry Try. The column drop keeps its own Try next to the table. READING, flagged (she did not say): the reason and 'Add to audit pipeline' stay in the bar. Not built.
+4. STEP-BAR-VISUAL-READING: she asked whether the bar should go to the right panel or be information to save space; she chose option a: the reason and 'Add to audit pipeline' go to the right panel (the audit stack, next to the list of added steps); the centre keeps one information line (the step in words, the place, the reach); the trial result stays in the centre. She wants the information line to have its own light background colour from the palette, easy to read, so that it does not get lost in the middle. The colour is asked next. Her reading of the bar on screen is taken after this change. This also replaces the assumption of point 3 that the reason and Add stay in the bar.
+4b. Colour of the information line: light teal `#d5efec` with text `#0b6358` (palette 1e), quiet: pastel and discreet, not intense (her words: 'pastel and discret not intense'): no bold, no strong border.
+5a. The data choice starts on T3: keep as built. Every table has T1, T2 and T3 and then the plot; a tier without steps equals the one before it, so T3 always exists and is the last table before the plot (the data the plot uses). The coordinator's wording 'T3 is no longer always there' was wrong.
+5b. A change of plot tab or source table removes the exploration filters, as built (as for a change of tier, D-0311): a filter belongs to the view it was built on.
+5c. In Audit mode Try is the preview (so there is no separate preview Apply). The column drop works at any place she views (T1, T2 or T3) as an audit step at that place, not only while T3 is viewed; the old 'Send to Audit' button is removed (D-0663). READING, flagged: the coordinator's wording 'only while T3 is viewed' described slice B as built; it is checked against the code when the slice is built.
+5e. No 'Screen view' line in the export record, as built (a test checks it is absent: `app/tests/test_export_unchanged_by_the_view.py`); the export does not depend on the view that was open.
+5f. A static setup shows T3 where it showed T2: a, keep (T3 is always the data the plot uses). She also asks whether a setup could show no data table at all, only a plot: it can be done (a new app features flag, positive inclusion ADR-071; today the data panel is always created and only collapsible by hand). This is a REQUEST, not a decision: the coordinator proposes the flag name and which setups use it, and asks her.
+5g. The right panel lists audit steps only; the exploration filters stay in the left Filters panel (not under 'Active Filters' in the right panel).
+5h. The texts of the strip, the badges and the notices: no reading now. She asks for changes when she tests the UI after the build; no separate word list is needed.
+5i, 5j, 5l: dropped as questions (they change with the `from:` format and are rewritten after it; nothing to decide). 5d: answered by D-1435. 5k (a setup with interactivity off and comparison on is refused): PARKED. She wants to review the interactivity problem as a design discussion (see the channel block M-eve-interactivity); the refusal rule is not confirmed or changed until then.
 
 ### 260. The points of four tasks that may be covered by decisions (249.15) (asked 2026-12-18)
 
