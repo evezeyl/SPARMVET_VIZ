@@ -24,6 +24,19 @@ Owner: the coordinator.
 
 ### 248. Where a recipe writes the tier 3 steps of a table that no plot reads (D-1410)
 
+**In plain words.** A table can have several last versions of itself (T3), each with a name. Each plot says which one it reads. Steps that several plots need are written once, in a named T3.
+```
+table "counts"
+  T3 "per_country_long" --+-- plot 1   (reads per_country_long)
+                          +-- plot 2   (reads per_country_long)
+  T3 "per_country_wide" ----- plot 3   (reads per_country_wide)
+  end of the table      ----- plot 4   (names nothing, as today)
+```
+- **E** (named T3 on the table): the table holds the T3s, a plot names one. No existing plot changes.
+- **F** (new table `from:` another): each variant is a whole new table; `from:` is not designed yet.
+- **B** (result entry in the tab group): the T3 sits beside the plots; plots cannot share it.
+- **Watch:** a step added to a shared T3 changes every plot that reads it, so HOME must show which plots are affected.
+
 The study now recommends option E (revised 2026-12-17, D-1417 to D-1420; `.claude/design/studies/t3_without_plot_2026-12/DESIGN.md`). A table carries named T3s, for example `per_country_long` and `per_country_wide`, and a plot names the one it reads with `reads: <name>`. A plot without `reads` reads the end of its table, as today. A plot keeps its own tier 3 steps, which run after what it reads.
 
 Nothing changes silently: none of the 67 shipped plots or their tables would change, and their stored keys stay the same.
@@ -49,22 +62,22 @@ Flags:
 Questions:
 
 248.1 Which form: E (named T3 on the table, each plot names what it reads), F (a derived table with `from:`) or B? Recommendation: E, and keep `from:` for tables that continue from a joined table.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): neither E, F nor B as written. Every place (table, named T3, plot) says what it reads with a required `from:`; it replaces `target_dataset` and `reads`. Each place has a readable name (to make the lineage understandable) and an optional line saying why it exists. PRIORITY: build as soon as possible, because it changes the recipe specification and affects all user spaces (HOME, BLUEPRINT, TEST_LAB most; GALLERY less). After the change: retest everything; adapt all recipes and find good names for their tables; adapt her demo recipes; remove old sessions (the format changes). (E was recorded by mistake on 2026-12-17, now replaced.)
 
 248.2 May a plot leave `reads` out (the end of its table, as today)? Recommendation: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): `from:` is required on every plot; nothing is implicit.
 
 248.3 Keep `tier3` on both the table and the plot, plus `reads`? Recommendation: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): NO steps on a plot. A plot only draws (mapping, layers). All data steps for plots are written in named T3s (the T3 gives the steps for the plots). The plot data steps that today sit with the plot in one block are rewritten as named T3s in the recipes, written more clearly.
 
 248.4 What does T3 show in HOME for a picked table with two named T3s? Recommendation: one choice per name.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): one choice per named T3 in HOME (for example "T3: per_country_long", "T3: per_country_wide"). The names are to be reviewed afterwards.
 
 248.5 Named T2s too? Recommendation: no, for now.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): B. A table may hold several named T2s, each from T1 (and named T3s from a T2), like named T3s. Every table and every T2 and T3 has a name. (Replaces the earlier wrong record "no named T2s".)
 
 248.6 Is the file of a named T3 always exported? Recommendation: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): yes, the file of every named T3 is always exported.
 
 ### 249. Task-cleaning 2026-12-17: 52 small points on open tasks
 
@@ -75,49 +88,49 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### HOME and the audit
 
 249.1 **HOME-FILTER-T1-T2-SAME-TABLE, HOME-FILTER-APPLIED-MARKER, HOME-PREVIEW-FALLBACK-FIRST-PLOT, UNREAD-TABLES-EXPORTED-AND-VIEWABLE** (yes/no): the new pick model (D-1413 to D-1420) overtakes parts of these four. Park them until the pilot-user HOME design is written, then ask only what is left? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): the coordinator reviews the four tasks and reports whether each is still needed after the new pick model and `from:`. Nothing is closed or deleted before Eve sees its report.
 
 249.2 **LINEAGE-STEP-AT-TABLE-NO-PLOT-LISTING** (yes/no): D-1416, D-1419, D-1420 (tables and plots are separate places; the empty-plot area lists the plots of a table) seem to cover it. Close? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): close it.
 
 249.3 **LINEAGE-NAMING-SPACING-1** (absorbed LINEAGE-TIER-COLUMNS and LINEAGE-SHOWN-STAR-PLACE) (yes/no): D-1281 and D-1282 already name the column heads. Do you still want columns by tier (Source files, T1, T2, T3, Plot) as well? Recommend: no.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): no columns by tier; we will see how the map works with `from:` and named places, then review.
 
 249.4 **LINEAGE-COLOURS-AND-MARKS-IDEA** (yes/no): an idea only; D-1171 and rule 9g fixed colours and marks. Drop it? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): keep it (a visual enhancement idea only; low priority).
 
 249.5 **HOME-MODE-SWITCH-SCROLL, HOME-3B-SHOWN-TABLE-STEPS-PROVISIONAL, HOME-STEP-BAR-FORM-IN-BAR (options a, b, c), STEP-BAR-VISUAL-READING, SLICE-B-POINTS-FOR-THE-OWNER**: your own readings of the screen, no decision exists. Options: read them together after the pilot-user HOME / one by one now. Recommend: together, later; a scribe first drops the points already answered (D-1397, D-1398).
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): a scribe (through the coordinator) first reviews the five tasks and lists what is already answered by a decision; then only what is still necessary comes to Eve to review.
 
 249.6 **OPENING-BLOCKS-THE-SERVER** (yes/no): opening a recipe runs in one reactive effect with no thread offload. Must other sessions stay responsive? Recommend: yes, before any multi-user deployment (D-1301).
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): defer; we are still single user. Keep the task open, to be done before any multi-user deployment (D-1301).
 
 249.7 **DATA-FILE-CUT-ACCEPTED**: a data file that is cut or ragged can be accepted silently (no truncation check in `libs/ingestion/src`; a result can change silently). Options: build a check that refuses and names the line / warn only / leave. Recommend: build the refusal (silent wrong plot).
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): build a check that refuses a cut or ragged data file and names the line.
 
 249.8 **RESTORE-TWICE-AUDIT** (yes/no): a second Restore does not reopen Audit mode; the test says this is as built. Close as not a bug? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): no change now. The first restore of a session that holds an audit must open Audit mode (built and tested); a second restore of an already open session needs no work now. She will review how restore works later. Task kept open for that review (reading of her words, not a choice among a, b, c).
 
 249.9 **DATA-CHANGED-LINE** (yes/no): drop the second line of the data-changed notice (the first says the same)? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): drop the second line of the data-changed notice.
 
 249.10 **DATA-PATHS-FULL-IN-EXPORT-AND-SESSION**: a) absolute, b) relative to the bundle or session, c) keep as built (`str(v)`). Recommend: b.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): b, data paths in the export and the session are written relative to the bundle or session.
 
 249.11 **IMPORT-UNDECLARED-COLUMN-ONLY-IN-CONSOLE, BLUEPRINT-UNDECLARED-COLUMNS, PLOT-ROWS-NOT-DRAWN** (D-0050, no silent error): three places where something is dropped and not shown. One answer for all three: a line in HOME's Alerts (and BLUEPRINT's own Alerts, D-1412)? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): IMPORT-UNDECLARED-COLUMN-ONLY-IN-CONSOLE and BLUEPRINT-UNDECLARED-COLUMNS: no alert and no message; not importing every column is the recipe maker's choice. Only a declared column that is NOT found is reported (as built, strict import). PLOT-ROWS-NOT-DRAWN (answered later the same day): a line under the plot saying how many rows are not drawn and why, ONLY when the recipe did not specify how missing values are treated; no line when the recipe clearly chooses to ignore them.
 
 249.12 **RESULT-ENTRY-TABLE and RECIPE-OF-TABLES-ONLY-REFUSED** (yes/no): the decided design (D-0485, D-0487) is not built; a recipe with tables only is still refused (T09). Do both still come, after the pilot-user HOME? Recommend: yes, after it; check the design against D-1420 first.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): yes, later, after the pilot-user HOME; check the old design (D-0485, D-0487) against D-1420 and `from:` first.
 
 249.13 **AUDIT-OLD-STEP-DECIMAL, FIGSHARE-ROW-ORDER-CONFIRM**: two small confirmations (a saved step with a decimal on an integer column, D-0376; the row order of the figshare table). Say confirm or change for each.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): 1. AUDIT-OLD-STEP-DECIMAL: keep as built (an old step or a recipe filter with a decimal on an integer column keeps comparing as a number). 2. FIGSHARE-ROW-ORDER-CONFIRM: confirm the new order.
 
 249.14 **AUDIT-UNCERTAINTY-CATALOGUE and AUDIT-LIMITS-DOCUMENTED**: the study table is gone and `current_limits.md` exists. Options: close both / ask for the catalogue again. Recommend: close both.
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): no new catalogue now, and nothing is closed as final. The limits (`current_limits.md`) must be re-evaluated after the `from:` and pick-model changes, because current limits may no longer be limits. Both tasks stay open as one review item for after those changes (reading of her words, flagged).
 
 249.15 **CLEAN-SAVED-1, CHECK-ON-SELECT, SESSIONS-MANY-DATASETS, STAT-FUNCTION-NONFINITE-WARN-1, RULE-SECTION-8-BROWSER-FILES**: probably overtaken by the session register (D-1034), ADR-107, the refusal of function curves as text, and D-0798. For each: close or keep. Recommend: close all except CHECK-ON-SELECT (keep until you re-read its eight questions).
-   Your answer: ______
+   Your answer (Eve, 2026-12-18): as recommended. Close CLEAN-SAVED-1, SESSIONS-MANY-DATASETS, STAT-FUNCTION-NONFINITE-WARN-1 and RULE-SECTION-8-BROWSER-FILES only after the coordinator lists, for each, the decision that covers it; keep CHECK-ON-SELECT until she re-reads its eight questions.
 
 249.16 **QUESTIONS-PARKED-UNTIL-REFACTOR-STEP** (yes/no): split the line: row (i) can be asked now; row (ii) is the old tier-3 button of the old screen (moot). Recommend: yes.
    Your answer: ______
