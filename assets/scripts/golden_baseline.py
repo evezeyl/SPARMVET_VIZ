@@ -16,7 +16,7 @@ S0 of the `from:` keyword study (`.claude/design/studies/from_keyword_2026-12/DE
 (`--gallery`: table read and decoded picture pixels). A table hash keeps the row order, so a changed row order (D-1441, figshare) is a difference.
 
 Usage:
-  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set testing/recipes/retest --set app/tests/equality/recipes --gallery --out app/tests/golden/from_s0_golden.json
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set testing/recipes/retest --set app/tests/equality/recipes --set app/tests/fixtures --gallery --out app/tests/golden/from_s0_golden.json
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set <folder> --out tmpAI/golden_private/x.json   (private recipes: never in git)
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --out tmpAI/golden_baseline.json
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --check app/tests/golden/baseline.json

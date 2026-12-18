@@ -5,7 +5,7 @@ bundles) hold, per plot, the table it reads today (own T3, else T2, else T1: pla
 and the decoded pixels of every Gallery picture. This test rebuilds them and fails when one value moves. When a value is meant to move (a decision of
 Eve), regenerate and say why in the commit:
   PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --out app/tests/golden/baseline.json
-  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set testing/recipes/retest --set app/tests/equality/recipes --gallery --out app/tests/golden/from_s0_golden.json
+  PYTHONPATH=. ./.venv/bin/python assets/scripts/golden_baseline.py --set testing/recipes/retest --set app/tests/equality/recipes --set app/tests/fixtures --gallery --out app/tests/golden/from_s0_golden.json
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_golden_s0.py -q
 """
@@ -41,7 +41,7 @@ def expected_s0():
 
 
 @pytest.fixture(scope="module")
-def found_s0(monkeypatch_module=None):
+def found_s0():
     import os
     old = os.getcwd()
     os.chdir(ROOT)          # the set folders are relative to the project root
