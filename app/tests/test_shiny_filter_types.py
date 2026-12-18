@@ -163,6 +163,7 @@ def test_between_offers_the_four_ends_and_each_gives_its_rows(page: Page, typed_
     _open_dialog(page, typed_app)
     page.locator("#fb_op").select_option("between")
     _wait_shiny(page)
+    expect(page.locator("input[name=fb_closed]")).to_have_count(4, timeout=10_000)      # the control is drawn again after the operator changes
     labels = page.locator("input[name=fb_closed]").evaluate_all("els => els.map(e => e.value)")
     assert labels == ["both", "left", "right", "none"]
     _set_number(page, "#fb_value_lo", 2000)
