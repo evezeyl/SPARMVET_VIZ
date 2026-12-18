@@ -307,9 +307,67 @@ A data file that ends with two blank lines gets an extra row in which every valu
 
 Your answer: ______
 
+### 257. The `from:` recipe format: the open design points (asked 2026-12-18)
+
+The design study is done: `.claude/design/studies/from_keyword_2026-12/DESIGN.md`, section 0 holds the 15 points with their options. Three viewpoints (scientist, architect, user) read it and agree with every recommendation (`tmpAI/panel/from_keyword/scientist.md`, `architect.md`, `user.md`). The build (10 slices) waits for these answers; only slice S0 (recording today's values, so that later slices prove that no value changed) runs now.
+
+257.1 Where do the steps go when a table has only some tiers? Steps that prepare one plot go in a named T3, and a named T2 is made only when several readers share the steps. Your reading (the next tier after the last one the table has) is the other option.
+Recommendation: the one-plot rule (option b). It keeps the meaning of the tiers, and the stored tables keep their values.
+
+257.2 A named place without `ui_label`: an error or only an advice?
+Recommendation: an error, as for a group and a plot.
+
+257.3 Where are the named T2s and T3s written in the YAML? Inside their table, under `tier2:` and `tier3:`, or in a separate flat list with `from:`?
+Recommendation: inside their table, so the table and everything made from it stay together.
+
+257.4 Does a source table write `from:`? Its `source:` block already says what it reads. Your word "every place" (D-1424) would say yes.
+Recommendation: no, the `source:` block is enough. Please confirm, because this reads D-1424 narrowly.
+
+257.5 A joined table: does it write `from: [A, B]` instead of `ingredients:`? The first name is the table the others are joined onto.
+Recommendation: yes, one word for "what this place reads" everywhere, as D-1424 asks. The same form field is used by your question 250.
+
+257.6 Must a named T2 write `from: <its table>`, although it can only read its own table?
+Recommendation: yes, required and checked, so that the file can be read alone.
+
+257.7 Where does an audit step for one plot go? Today it goes on the plot's own tier 3, and a plot holds no data steps any more (D-1426). Option a: the user writes it at the T3 the plot reads, which then changes every plot that reads that T3. Option b: the audit copy adds its own named T3 for that plot and points the plot's `from:` to it. Option c: the audit recipe keeps steps on the plot.
+Recommendation: option b. Option a removes a capability; option c breaks D-1426.
+
+257.8 Which files does the export write for the data of a plot? Option a: one file per named place (`<table>/T3_data_<name>.tsv`), and the README says which file each plot reads. Option b: both the place files and a copy per plot.
+Recommendation: option a (D-1430). It replaces the per-plot file of D-1269; please confirm.
+
+257.9 An old session or an old export bundle that the app still finds: refuse it with one plain line, hide it silently, or delete it at start?
+Recommendation: refuse it with one plain line ("saved by an older version of the app; it cannot be opened"). The line already exists for format 10.
+
+257.10 Are relative data paths changed in the same change? Sessions break anyway, so one break is better than two.
+Recommendation: yes, in the same change (D-1437 says "consider").
+
+257.11 What name does HOME's data choice show? "T3: <name>" (D-1427) or the `ui_label` (D-1429)?
+Recommendation: "T3: <ui_label>", with the id on hover. Please confirm.
+
+257.12 Two joins that repeat each other (the same first steps): merge them into one joined table with two named T2s, so that the steps are computed once, or keep them as two tables?
+Recommendation: merge for cgmlst_hamming, where the first steps are identical and no value changes. Your private recipe is yours to decide: its two tables differ in their last 5 steps.
+
+257.13 One name space per recipe for the ids of named places? A named T2 or T3 id is unique among all table, join and named-place ids of the recipe, so `from:` never needs a table prefix. Plot ids stay in their own name space.
+Recommendation: yes, one name space.
+
+257.14 The names of the new places: the migration proposes a name for every new named T2 and T3. Names are reviewed later with you (D-1427); this is a list to read, not a choice to make now.
+Recommendation: read the list when the migration is ready.
+
+257.15 May two plots read the same named T3? Already decided by D-1419 (a T3 may be shared by several plots): no answer needed unless you want to change it.
+Recommendation: keep D-1419.
+
+Flags for you to see before you answer:
+(a) A step at a shared T3 changes every plot that reads it, so the screen must list its readers before an edit.
+(b) A plot that has no steps today reads its table's T2 without saying so: its new `from:` must name that T2, or its data changes. The per-plot comparison guards this, and it also runs on your own demo recipes (their values are kept outside git).
+(c) Relative paths (257.10) keep the sha256 of each file but drop its original folder path.
+(d) Your 4 saved sessions are of the old format and would be refused after the change. You delete them yourself; agents never write in USER_DIRECTORY.
+(e) 257.1 reopens your own reading of the fallback rule (D-1443 is OPEN), and 257.4 reads D-1424 narrowly. Please confirm both.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.52 are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+2026-12-18, latest: open questions 8 (250 to 257; 257 is the `from:` design study with 15 points and flags (a) to (e)). Before that: 2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.52 are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
