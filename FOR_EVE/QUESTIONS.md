@@ -401,13 +401,13 @@ Decided lines: D-1428 (shared steps are regrouped and written once), D-1450.
 Options: (a) Keep two named T2s, and list the repeated step with its reason. (b) Move step 2 before step 1, so that it becomes one shared named T2. Counts with (b): 2 named T2s and 7 named T3s, instead of 3 named T2s and 5 named T3s.
 Status of (b): a reorder of steps. Reasoned to give the same rows, not run. The proof would be the golden values of S0 (the sha256 of both plot tables must stay equal).
 Proposal of the study: none is given as a default. The move needs your yes; nothing is moved silently. Without your yes, option (a) stays.
-Your answer: ______
+Your answer (Eve, 2026-12-18): b, the logic of the directed graph decides. The rule: a change that must reach all descendants is added at the node; a change that must reach only some descendants is added at those descendants. So the shared step (step 2) moves into one shared named T2 and each plot keeps its own named T2 for its own steps. Safety (coordinator's addition, not her words): the sha256 of both plot tables must stay equal; if not, the move is reverted and the repeat is kept with its reason.
 
 257.18 A named T3 that reads the T1 directly (study section 5.5 iv).
 Decided lines: D-1429 allows a named T3 from the T1 when there is no T2. The rule of D-1450 never produces it: a step unique to one plot goes into the next available tier, which is a named T2 when the table has only T1.
 Options: (a) BLUEPRINT does not offer it; the check still accepts it when it is written by hand. (b) The check refuses it.
 Proposal of the study: (a). You may prefer (b).
-Your answer: ______
+Your answer (Eve, 2026-12-18): b, the check refuses it. The tiers are successive levels of nodes: there is no third-level node without a second-level node. A tier with no steps equals the tier before it (T2 = T1, T3 = T2). A named T3 reads a named T2 and cannot skip a level; a table with no named T2 gets a named T2 for the steps (257.1). The refusal message tells the recipe maker to write the steps as a named T2.
 
 257.19 CONFIRM: "T2: <name>" in HOME's data choice (study section 9.1).
 Covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
@@ -415,13 +415,13 @@ Decided lines: D-1427 names only "T3: <name>" for HOME's data choice. D-1429 say
 Reading to confirm: the study extends D-1427 to named T2s, because under D-1450 a named T2 can hold the data of one plot.
 Options: (a) One entry "T2: <ui_label>" per named T2 of the table, with the id on hover. (b) Named T2s appear only in the lineage, not in the data choice.
 Proposal of the study: (a).
-Your answer (confirm or change): ______
+Your answer (Eve, 2026-12-18): confirmed, covered by 257.11: `T2: <ui_label>` and `T3: <ui_label>`, id on hover.
 
 257.20 CONFIRM: the stored label changes from s3 to s2, with one rebuild (study section 7.5).
 Decided lines: D-1450 moves the steps of a plot into a named T2, so the stored key of that table changes its label from s3 to s2. The hashes do not change: the same steps and the same engine give the same values.
 Reading to confirm: the relay says you accepted "s3 to s2" and the one rebuild when you chose a (channel M-eve-257.1). Line D-1450 does not record those two points; the study states them here as a consequence for you to confirm.
 Consequence: the engine's cache version rebuilds every stored table once; the label change adds no extra rebuild.
-Your answer (confirm or change): ______
+Your answer (Eve, 2026-12-18): confirmed. The stored label changes from s3 to s2 with one rebuild. She notes that the hashes to calculate follow the directed graph of the places (a stored key is the hash of a place and its parents).
 
 257.21 CONFIRM: a data file per named T2 in the export, named `<table>/T2_<name>.tsv`, as D-1430 does for a named T3 (study section 8.1).
 Covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
@@ -429,7 +429,7 @@ Decided lines: D-1430 (the file of every named T3 is always exported, named from
 Reading to confirm: the study extends D-1430 to named T2s.
 Options: (a) Every named T2 is exported too, as a file of its own. (b) Only named T3s are exported.
 Proposal of the study: (a).
-Your answer (confirm or change): ______
+Your answer (Eve, 2026-12-18): confirmed, covered by 257.8: one file per non-empty named place, named without `_data`: `<table>/T2_<name>.tsv`, `<table>/T3_<name>.tsv`.
 
 Flags for you to see before you answer:
 (a) A step at a shared T3 changes every plot that reads it, so the screen must list its readers before an edit.
@@ -438,7 +438,7 @@ Flags for you to see before you answer:
 (d) Your 4 saved sessions are of the old format and would be refused after the change. You delete them yourself; agents never write in USER_DIRECTORY.
 (e) 257.1 is answered (D-1450, option a with the sharing rule; it closes the open point of D-1443). 257.4 reads D-1424 narrowly. Please confirm 257.4.
 
-Your answer: ______
+Your answer (Eve, 2026-12-18): all 257 points answered above. Flags: (a) answered by the graph rule (257.7, 257.17): a step at a node reaches its descendants, the screen lists the readers; (b) the per-plot comparison guards it, as proposed; (c) accepted with 257.10; (d) she deletes her old sessions herself; (e) 257.1 and 257.4 answered.
 
 ### 258. The lost column pick in the filter form, after a plot change (asked 2026-12-18)
 
