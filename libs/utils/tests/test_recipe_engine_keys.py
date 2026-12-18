@@ -1,7 +1,8 @@
 """The recipe shape of the engine-keys change (D-0250, D-0237, D-0252, D-0253, D-0242, D-0220, D-0251).
 
-New shape: a tier is written as its own key (`tier1`, `tier2` in a table and in a join, `tier3` in a plot entry), holding a mapping
-with an optional `data_engine` and `steps`; a plot entry has no `spec:` (its content is written in the entry, or the whole entry is in
+New shape: a tier is written as its own key (`tier1` in a table and in a join, holding a mapping with an optional `data_engine` and
+`steps`; `tier2` and `tier3` of a table hold named places, each with its `ui_label` and the same keys, FROM-KEYWORD-FORMAT D-1452; a plot entry
+holds no tier, D-1426); a plot entry has no `spec:` (its content is written in the entry, or the whole entry is in
 an included file); `ui_label` names a group or a plot; the four dead `plot_defaults` keys are refused. Every old
 shape is refused with the key, where to write it now, and the rewrite tool by name.
 
@@ -51,10 +52,10 @@ def valid():
                   "tier1": {"steps": []}},
         },
         "joins": {"AB": {"ui_label": "AB", "description": "One row per sample, A with B.",
-                         "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+                         "from": ["A", "B"],
                          "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
         "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": {
-            "p": {"ui_label": "P", "description": "Drawn.", "target_dataset": "AB", "mapping": {"x": "id", "y": "v"},
+            "p": {"ui_label": "P", "description": "Drawn.", "from": "AB", "mapping": {"x": "id", "y": "v"},
                   "layers": [{"name": "geom_col"}]}}}},
     }
 
@@ -82,11 +83,12 @@ def test_the_new_shape_is_accepted_without_any_problem():
 def test_every_tier_form_is_accepted_with_and_without_data_engine():
     plot = lambda r: r["analysis_groups"]["g"]["plots"]["p"]
     on_join = mutated(lambda r: (r["data_schemas"]["A"].update(tier1={"data_engine": "python-polars", "steps": [FILTER]}),
-                                 r["joins"]["AB"].update(tier2={"data_engine": "python-polars", "steps": []}),
-                                 plot(r).update(tier3={"data_engine": "python-polars", "steps": []})))
+                                 r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "data_engine": "python-polars", "steps": [FILTER]}},
+                                                         tier3={"ab_t3": {"ui_label": "T3", "from": "ab_t2", "data_engine": "python-polars", "steps": [FILTER]}}),
+                                 plot(r).update({"from": "ab_t3"})))
     assert check(on_join).errors == []                  # accepted = no error; an advice does not refuse a recipe
-    # tier2 of a table applies when a plot reads the table directly
-    on_table = mutated(lambda r: (r["data_schemas"]["A"].update(tier2={"steps": [FILTER]}), plot(r).update(target_dataset="A")))
+    # a named T2 of a table, without data_engine, read by a plot
+    on_table = mutated(lambda r: (r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [FILTER]}}), plot(r).update({"from": "a_t2"})))
     assert check(on_table).errors == []
 
 
@@ -95,15 +97,18 @@ def test_every_tier_form_is_accepted_with_and_without_data_engine():
 OLD_SHAPES = [
     ("wrangling in a table", lambda r: r["data_schemas"]["A"].update(wrangling={"tier1": {"steps": []}}), "S06", "data_schemas.A.wrangling", "wrangling"),
     ("steps container in a join", lambda r: r["joins"]["AB"].update(steps={"tier1": {"steps": []}}), "J07", "joins.AB.steps", "steps"),
-    ("steps container in a plot", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(steps={"tier3": {"steps": []}}), "P04",
-     "analysis_groups.g.plots.p.steps", "tier3"),
     ("spec in a plot", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(spec={"target_dataset": "AB"}), "P01",
      "analysis_groups.g.plots.p.spec", "directly in the plot entry"),
     ("a tier written as a list in a table", lambda r: r["data_schemas"]["A"].update(tier1=[]), "S06", "data_schemas.A.tier1", "steps"),
     ("a tier written as a list in a join", lambda r: r["joins"]["AB"].update(tier1=[FILTER]), "J07", "joins.AB.tier1", "steps"),
-    ("tier3 written as a list in a plot", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3=[]), "P04",
-     "analysis_groups.g.plots.p.tier3", "steps"),
 ]
+
+
+@pytest.mark.parametrize("key, value", [("steps", {"tier3": {"steps": []}}), ("tier3", [])])
+def test_steps_in_a_plot_are_f06_a_plot_only_draws(key, value):
+    """D-1426: a plot holds no steps; the old containers are refused with F06, which says where the steps go now (a named place, `from:`)."""
+    problems = found(mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update({key: value})), "F06")
+    assert problems and problems[0].path == f"analysis_groups.g.plots.p.{key}" and "from:" in problems[0].fix
 
 
 @pytest.mark.parametrize("name, change, code, path, words", OLD_SHAPES, ids=[o[0] for o in OLD_SHAPES])
@@ -124,7 +129,7 @@ def test_a_recipe_in_the_old_shape_is_refused_as_a_whole_with_the_tool_named_eac
     old["joins"]["AB"]["steps"] = {"tier1": []}
     del old["joins"]["AB"]["tier1"]
     plot = old["analysis_groups"]["g"]["plots"]["p"]
-    old["analysis_groups"]["g"]["plots"]["p"] = {"ui_label": "P", "description": "d", "spec": {k: plot[k] for k in ("target_dataset", "mapping", "layers")}}
+    old["analysis_groups"]["g"]["plots"]["p"] = {"ui_label": "P", "description": "d", "spec": {k: plot[k] for k in ("from", "mapping", "layers")}}
     result = check(old)
     assert not result.ok
     assert all(TOOL in p.text() for p in result.errors if p.code in ("S06", "J07", "P01", "P04"))
@@ -140,7 +145,7 @@ TIER_CASES = [
     ("table, no tier1", lambda r: r["data_schemas"]["A"].pop("tier1"), "S06", "tier1"),
     ("join, no tier1", lambda r: r["joins"]["AB"].pop("tier1"), "J07", "tier1"),
     ("join, a tier inside a tier (an old fragment)", lambda r: r["joins"]["AB"].update(tier1={"tier1": {"steps": []}}), "J07", "tier1"),
-    ("plot, tier3 without steps", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={}), "P04", "steps"),
+    ("plot, tier3 without steps", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={}), "F06", "steps"),
 ]
 
 
@@ -151,9 +156,9 @@ def test_a_wrong_tier_mapping_is_refused(name, change, code, words):
 
 
 def test_tier2_of_a_table_and_of_a_join_is_optional_but_a_step_in_it_is_judged():
-    raw = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}))
-    assert "ST04" in check(raw).codes()  # the step "na" is required: judged in tier2 steps too, with the path of the new shape
-    assert [p.path for p in found(raw, "ST04")] == ["data_schemas.A.tier2.steps[1].na"]
+    raw = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}}))
+    assert "ST04" in check(raw).codes()  # the step "na" is required: judged in a named T2 too, with the path of the new shape
+    assert [p.path for p in found(raw, "ST04")] == ["data_schemas.A.tier2.a_t2.steps[1].na"]
 
 
 def test_the_path_of_a_step_follows_the_new_shape():
@@ -163,8 +168,8 @@ def test_the_path_of_a_step_follows_the_new_shape():
 
 def test_tier_one_only_actions_are_refused_in_tier2_and_tier3(monkeypatch):
     catalogs = dict(CATALOGS, tier1_only={"polars_filter_demo"})
-    raw = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"steps": [FILTER]}))
-    assert [p.path for p in found(raw, "ST05", catalogs=catalogs)] == ["data_schemas.A.tier2.steps[1]"]
+    raw = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [FILTER]}}))
+    assert [p.path for p in found(raw, "ST05", catalogs=catalogs)] == ["data_schemas.A.tier2.a_t2.steps[1]"]
 
 
 def test_an_empty_tier_and_empty_steps_are_refused_not_read_as_nothing():
@@ -178,9 +183,9 @@ def test_an_empty_tier_and_empty_steps_are_refused_not_read_as_nothing():
 def test_the_steps_of_one_tier_and_of_another_stay_separate():
     """An error in tier1 does not hide one in tier2, and each is reported at its own path."""
     bad = {"action": "polars_filter_demo", "columns": ["v"]}
-    raw = mutated(lambda r: (r["data_schemas"]["A"]["tier1"].update(steps=[bad]), r["data_schemas"]["A"].update(tier2={"steps": [bad]}),
-                             r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")))
-    assert [p.path for p in found(raw, "ST04")] == ["data_schemas.A.tier1.steps[1].na", "data_schemas.A.tier2.steps[1].na"]
+    raw = mutated(lambda r: (r["data_schemas"]["A"]["tier1"].update(steps=[bad]), r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [bad]}}),
+                             r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})))
+    assert [p.path for p in found(raw, "ST04")] == ["data_schemas.A.tier1.steps[1].na", "data_schemas.A.tier2.a_t2.steps[1].na"]
 
 
 # -- engines at every level ---------------------------------------------------------------------------------------------------
@@ -189,11 +194,14 @@ ENGINE_PLACES = [
     ("top data_engine", lambda r, v: r.update(data_engine=v), "data_engine"),
     ("top plot_engine", lambda r, v: r.update(plot_engine=v), "plot_engine"),
     ("tier1 of a table", lambda r, v: r["data_schemas"]["A"]["tier1"].update(data_engine=v), "data_schemas.A.tier1.data_engine"),
-    ("tier2 of a table", lambda r, v: r["data_schemas"]["A"].update(tier2={"data_engine": v, "steps": []}), "data_schemas.A.tier2.data_engine"),
+    ("named T2 of a table", lambda r, v: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "data_engine": v, "steps": [FILTER]}}),
+     "data_schemas.A.tier2.a_t2.data_engine"),
     ("tier1 of a join", lambda r, v: r["joins"]["AB"]["tier1"].update(data_engine=v), "joins.AB.tier1.data_engine"),
-    ("tier2 of a join", lambda r, v: r["joins"]["AB"].update(tier2={"data_engine": v, "steps": []}), "joins.AB.tier2.data_engine"),
-    ("tier3 of a plot", lambda r, v: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={"data_engine": v, "steps": []}),
-     "analysis_groups.g.plots.p.tier3.data_engine"),
+    ("named T2 of a join", lambda r, v: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "data_engine": v, "steps": [FILTER]}}),
+     "joins.AB.tier2.ab_t2.data_engine"),
+    ("named T3 of a join", lambda r, v: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [FILTER]}},
+                                                                 tier3={"ab_t3": {"ui_label": "T3", "from": "ab_t2", "data_engine": v, "steps": [FILTER]}}),
+     "joins.AB.tier3.ab_t3.data_engine"),
     ("a plot", lambda r, v: r["analysis_groups"]["g"]["plots"]["p"].update(plot_engine=v), "analysis_groups.g.plots.p.plot_engine"),
 ]
 
@@ -209,17 +217,17 @@ def test_an_unknown_engine_value_is_refused_at_each_level(name, put, path):
 def test_the_engine_values_the_app_builds_are_accepted_at_each_level():
     right = {"data_engine": "python-polars", "plot_engine": "python-plotnine"}
     for name, put, path in ENGINE_PLACES:
-        key = "plot_engine" if "plot" in name and "tier3" not in name else "data_engine"
+        key = "plot_engine" if "plot" in name else "data_engine"
         assert found(mutated(lambda r: put(r, right[key])), "T06") == [], name  # noqa: B023 -- called in the same loop iteration, no late binding
 
 
 def test_the_engine_written_in_one_tier_does_not_reach_the_next_tier():
     engines = {**ENGINE_OF, "action_engines": {**ENGINE_OF["action_engines"], "polars_filter_demo": "python-other"}}
     raw = mutated(lambda r: (r["data_schemas"]["A"]["tier1"].update(data_engine="python-other", steps=[FILTER]),
-                             r["data_schemas"]["A"].update(tier2={"steps": [FILTER]}),
-                             r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")))
+                             r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [FILTER]}}),
+                             r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})))
     problems = found(raw, "EN02", catalogs={**CATALOGS, **engines})
-    assert [p.path for p in problems] == ["data_schemas.A.tier2.steps[1]"]
+    assert [p.path for p in problems] == ["data_schemas.A.tier2.a_t2.steps[1]"]
 
 
 def test_a_data_engine_is_not_a_plot_engine():
@@ -273,10 +281,11 @@ def test_a_layer_of_another_plot_engine_is_refused_and_the_plot_engine_of_the_en
     assert found(raw, "EN02", catalogs=catalogs) == []
 
 
-def test_tier3_steps_are_judged_against_the_data_engine():
+def test_named_t2_and_t3_steps_are_judged_against_the_data_engine():
     engines = {**ENGINE_OF, "action_engines": {**ENGINE_OF["action_engines"], "polars_filter_demo": "python-other"}}
-    raw = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={"steps": [FILTER]}))
-    assert [p.path for p in found(raw, "EN02", catalogs={**CATALOGS, **engines})] == ["analysis_groups.g.plots.p.tier3.steps[1]"]
+    raw = mutated(lambda r: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [FILTER]}},
+                                                    tier3={"ab_t3": {"ui_label": "T3", "from": "ab_t2", "steps": [FILTER]}}))
+    assert [p.path for p in found(raw, "EN02", catalogs={**CATALOGS, **engines})] == ["joins.AB.tier2.ab_t2.steps[1]", "joins.AB.tier3.ab_t3.steps[1]"]
 
 
 def test_a_registered_name_without_an_engine_in_the_registry_is_a_fault_not_a_silent_pass():
@@ -290,7 +299,7 @@ def test_a_registered_name_without_an_engine_in_the_registry_is_a_fault_not_a_si
 
 def test_the_plot_content_is_judged_where_it_is_now_with_the_old_codes():
     p = lambda r: r["analysis_groups"]["g"]["plots"]["p"]
-    assert found(mutated(lambda r: p(r).update(target_dataset="nope")), "PS02")
+    assert found(mutated(lambda r: p(r).update({"from": "nope"})), "F03")   # PS02 is retired: what a plot reads is its from: (FROM-KEYWORD-FORMAT)
     assert found(mutated(lambda r: p(r).pop("layers")), "PS03")
     assert found(mutated(lambda r: p(r).update(layers=[{"name": "geom_nope"}])), "PS04")
     assert found(mutated(lambda r: p(r).update(theme="theme_nope")), "PS05")
@@ -352,8 +361,8 @@ def test_the_entry_keys_and_the_content_keys_split_the_keys_the_checker_accepts(
     plot = spec()["elements"]["plot"]
     assert set(entry) | set(content) == set(plot["required"]) | set(plot["optional"])
     assert not set(entry) & set(content)
-    assert set(entry) == {"plot_engine", "ui_label", "description", "comment", "taxonomy", "tier3"}
-    assert {"target_dataset", "mapping", "layers", "theme", "palette", "facet_by", "labels", "guides", "filters"} == set(content)
+    assert set(entry) == {"plot_engine", "ui_label", "description", "why", "comment", "taxonomy", "from"}
+    assert {"mapping", "layers", "theme", "palette", "facet_by", "labels", "guides", "filters"} == set(content)
 
 
 def test_title_is_in_neither_list_of_a_plot_entry():

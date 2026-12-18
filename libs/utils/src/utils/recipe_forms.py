@@ -12,7 +12,7 @@ widget of a parameter to one of `utils.ui_schema.WIDGETS`.
 
 # @deps
 # provides: function:form_of, function:step_form, function:layer_form, function:place_actions, function:place_engine, function:choices, function:value_fits, function:sources_of, class:Field, class:Form
-# consumes: libs/utils/src/utils/recipe_spec.yaml (keys, key_kinds, choice_sources, step_keys), libs/utils/src/utils/recipe_check.py (spec, actions_at), libs/utils/src/utils/recipe_tiers.py (schema_bodies, plot_entries), libs/utils/src/utils/polars_types.py (text_dtype_names, PARAMETER_KEYS), libs/utils/src/utils/ui_schema.py (WIDGETS)
+# consumes: libs/utils/src/utils/recipe_spec.yaml (keys, key_kinds, choice_sources, step_keys), libs/utils/src/utils/recipe_check.py (spec, actions_at), libs/utils/src/utils/recipe_tiers.py (schema_bodies, plot_entries, named_place_index: the source recipe.places), libs/utils/src/utils/polars_types.py (text_dtype_names, PARAMETER_KEYS), libs/utils/src/utils/ui_schema.py (WIDGETS)
 # consumed_by: libs/utils/tests/test_recipe_forms.py, app/tests/test_recipe_forms_registries.py
 # doc: .claude/design/studies/blueprint_2026-12/round2/design.md (sections 2.1 to 2.4)
 # @end_deps
@@ -88,6 +88,7 @@ def sources_of(recipe: Any = None, catalogs: Optional[Mapping[str, Any]] = None)
         joins = recipe.get("joins")
         found["recipe.tables"] = tables
         found["recipe.tables_and_joins"] = tables + tuple(joins if isinstance(joins, dict) else ())
+        found["recipe.places"] = found["recipe.tables_and_joins"] + tuple(recipe_tiers.named_place_index(recipe))   # one name space (D-1463)
     if catalogs:
         if catalogs.get("themes") is not None:
             found["catalogs.themes"] = tuple(sorted(catalogs["themes"]))
@@ -260,8 +261,8 @@ def value_fits(kind: str, value: Any) -> bool:
         return isinstance(value, dict)
     if kind == "element_list":
         return isinstance(value, list) and all(isinstance(item, dict) for item in value)
-    if kind == "ingredients":
-        return isinstance(value, list) and all(isinstance(item, dict) and set(item) == {"dataset_id"} for item in value)
+    if kind == "table_list":
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
     if kind == "steps":
         return isinstance(value, list) and all(isinstance(item, dict) for item in value)
     raise ValueError(f"no form rule for the kind {kind!r}")   # a kind added to the specification without its rule here

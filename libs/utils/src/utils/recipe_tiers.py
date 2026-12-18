@@ -1,12 +1,16 @@
-"""The one reading of which steps are the Tier 2 of a collection (RECIPE-DATASET-TIER2-1, issue #77, DEC16).
+"""The one reading of the tiers and the places of a recipe (RECIPE-DATASET-TIER2-1, issue #77, DEC16; the `from:` form, D-1424 to D-1426, D-1452 to D-1455).
 
-Every table has T1, T2 and T3, with or without a join; T2 and T3 can be empty (Eve, 2026-11-12). A *collection* is a
-join, or a schema that a plot reads directly (`target_dataset`). Its Tier 2 is:
-- for a join: `joins.<id>.tier2.steps`;
-- for a schema plotted directly: its own `tier2.steps`.
-A join reads the Tier 1 of its ingredients. Every table, plotted or not, may have a tier-2 list: a table at the end of a chain that no
-plot reads is a result and is viewed at its tier 2 (D-1365; the checks S07 and J14 that refused such a list are removed).
-An empty or absent list means T2 equals T1 (ADR-089: nothing is stored).
+THE PLACES (the `from:` form, study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 2 and 3). A table (an entry of `data_schemas`,
+`additional_datasets_schemas`, `metadata_schema`) or a joined table (an entry of `joins`) writes its tier 1 as `tier1: {data_engine?, steps}`. Its
+`tier2` and `tier3` hold NAMED places, written inside the table (D-1452): `tier2: {<id>: {ui_label, why?, description?, data_engine?, steps}}` (a named T2
+reads the tier 1 of its table and writes no `from:`, D-1455) and `tier3: {<id>: {ui_label, from: <named T2 of the same table>, ...}}` (D-1470). A joined
+table reads the tier 1 of the tables of its `from: [A, B]`, the first is the base (D-1454). A plot reads the place its `from:` names (a table, a named T2 or a
+named T3, D-1425) and holds no steps (D-1426). Tables, joined tables, named T2s and named T3s share ONE name space (D-1463). `named_places`, `join_from`,
+`plot_from`, `named_place_index`, `place_steps` and `place_parts` read this form.
+
+DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): `tier2_steps`, `tier2_parts`, `tier3_steps`, `tier3_parts`, `plot_targets` and `without_tier2` read the form
+before `from:` (a single `tier2.steps` per table, a plot's own `tier3`, `target_dataset`), which the checker refuses (F02, F06). They stay only until their
+callers in `app/` and `table_keys` move to the readers of the places. Removal task: FROM-KEYWORD-FORMAT slices S2 (keys) and S5, S6 (HOME, export).
 
 Pure functions on the resolved recipe (a dictionary); no engine, no disk. The engine (`DataOrchestrator`), the cache
 keys, the export, HOME's badge, the checker and the Blueprint lineage all read the tiers through this module, so the
@@ -20,9 +24,9 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_tier2, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
-# doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/knowledge/architecture_decisions.md#adr-089
+# doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2, 3), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
 import copy
@@ -91,18 +95,16 @@ def step_list(body: Any, tier: str) -> list:
     return _list_of(body, tier, "steps")
 
 
-# Every tier name: `audit_step_places` looks in all of them, also where no tier is read (a tier 3 of a table, a tier 1 of a plot): the key is found wherever it is written.
-_ALL_TIERS = ("tier1", "tier2", "tier3")
-
-
 def audit_step_places(raw: Any) -> List[str]:
-    """Where a recipe holds an audit step at all (even where no tier reads it), as the path of each tier body, in the order of the recipe: tables, joins, then plots. Empty for a recipe
-    the audit has not touched."""
+    """Where a recipe holds an audit step, as the path of each tier 1 body and of each named place (`data_schemas.A.tier1`, `joins.J.tier2.<id>`), in the order of the recipe:
+    tables, the metadata, then joined tables. Empty for a recipe the audit has not touched. It is a guard, so it also finds an audit step written where nothing reads it any
+    more: a tier in the form before named places (`joins.J.tier2`, refused by the check, F02) and any tier of a plot entry (`plot p.tier3`; a plot holds no steps, D-1426, F06)."""
     return _places_where(raw, lambda body, tier: bool(audit_steps_of(body, tier)))
 
 
 def old_form_places(raw: Any) -> List[str]:
-    """Where a recipe holds the key of the removed two-list form (`audit_steps` in a tier body, even empty), as the path of each tier body (D-1280: refused, never read)."""
+    """Where a recipe holds the key of the removed two-list form (`audit_steps` in a tier 1 body, a named place, an old-form tier or a tier of a plot entry, even empty), as the path
+    of each body (D-1280: refused, never read)."""
     return _places_where(raw, lambda body, tier: isinstance(body.get(tier), dict) and OLD_AUDIT_LIST in body[tier])
 
 
@@ -118,11 +120,18 @@ def _places_where(raw: Any, held) -> List[str]:
         owners.append((METADATA_SCHEMA, raw[METADATA_SCHEMA]))
     for jid, body in (raw.get("joins") or {}).items() if isinstance(raw.get("joins"), dict) else []:
         owners.append((f"joins.{jid}", body))
-    for pid, entry in plot_entries(raw).items():
-        owners.append((f"plot {pid}", entry))
     for path, body in owners:
         if isinstance(body, dict):
-            found.extend(f"{path}.{tier}" for tier in _ALL_TIERS if held(body, tier))
+            if held(body, "tier1"):
+                found.append(f"{path}.tier1")
+            for tier in NAMED_TIERS:
+                if is_old_tier_form(body.get(tier)):   # found, never read: the check refuses the form (F02)
+                    if held(body, tier):
+                        found.append(f"{path}.{tier}")
+                    continue
+                found.extend(f"{path}.{tier}.{name}" for name, place in named_places(body, tier).items() if held({"place": place}, "place"))
+    for pid, entry in plot_entries(raw).items():   # found, never read: a plot holds no steps (D-1426, F06)
+        found.extend(f"plot {pid}.{tier}" for tier in ("tier1", "tier2", "tier3") if held(entry, tier))
     return found
 
 
@@ -132,14 +141,86 @@ def without_audit_steps(raw: Any) -> Any:
     stripped = copy.deepcopy(raw)
     if not isinstance(stripped, dict):
         return stripped
-    bodies: List[Any] = list(collection_bodies(stripped).values()) + list(plot_entries(stripped).values())
-    for body in bodies:
-        if isinstance(body, dict):
-            for tier in _ALL_TIERS:
-                held = body.get(tier)
-                if isinstance(held, dict) and isinstance(held.get("steps"), list):
-                    held["steps"] = [step for step in held["steps"] if not is_audit_step(step)]
+    for body in collection_bodies(stripped).values():
+        if not isinstance(body, dict):
+            continue
+        held_bodies = [body.get("tier1")] + [place for tier in NAMED_TIERS for place in named_places(body, tier).values()]
+        for held in held_bodies:
+            if isinstance(held, dict) and isinstance(held.get("steps"), list):
+                held["steps"] = [step for step in held["steps"] if not is_audit_step(step)]
     return stripped
+
+
+# The tiers of a table that hold named places, with the kind of place each holds (D-1452); `steps` and `data_engine` are not names of places (F09).
+NAMED_TIERS = ("tier2", "tier3")
+RESERVED_PLACE_NAMES = ("steps", "data_engine")
+
+
+def is_old_tier_form(held: Any) -> bool:
+    """True for a `tier2` or `tier3` written in the form before named places: a mapping that holds `steps` as a list or `data_engine` as a value that is
+    not a mapping (`tier2: {steps: [...]}`), or a list (F02). A mapping whose key `steps` holds a mapping is a place named `steps` (F09)."""
+    if isinstance(held, list):
+        return True
+    if not isinstance(held, dict):
+        return False
+    return ("steps" in held and not isinstance(held["steps"], dict)) or ("data_engine" in held and not isinstance(held["data_engine"], dict))
+
+
+def named_places(body: Any, tier: str) -> Dict[str, dict]:
+    """{place id: place} of the named places of one tier (`tier2` or `tier3`) of a table or a joined table, in the order written. Only the form of named
+    places is read: a tier in the old form, a reserved name and a place that is not a mapping give nothing (the checker refuses them: F02, F09)."""
+    held = body.get(tier) if isinstance(body, dict) else None
+    if not isinstance(held, dict) or is_old_tier_form(held):
+        return {}
+    return {name: place for name, place in held.items() if isinstance(name, str) and name not in RESERVED_PLACE_NAMES and isinstance(place, dict)}
+
+
+def join_from(body: Any) -> List[str]:
+    """The table ids of a joined table's `from:` that are text, in the order written (the first is the base, D-1454); empty when `from:` is not a list."""
+    listed = body.get("from") if isinstance(body, dict) else None
+    return [name for name in listed if isinstance(name, str)] if isinstance(listed, list) else []
+
+
+def plot_from(entry: Any) -> Any:
+    """The place a plot entry reads (`from:`, D-1425), or None when it writes none; a value that is not text is returned as written (the checker refuses it, F03)."""
+    return entry.get("from") if isinstance(entry, dict) else None
+
+
+def named_place_index(raw: Any) -> Dict[str, Tuple[str, str, dict]]:
+    """{place id: (tier, table id, place)} of every named place of the recipe (tier `tier2` or `tier3`), in the order of the recipe: tables, the metadata,
+    then joined tables, tier 2 before tier 3 within a table. An id written twice keeps its first place (the checker refuses the second, N02)."""
+    found: Dict[str, Tuple[str, str, dict]] = {}
+    for table_id, body in collection_bodies_in_order(raw).items():
+        for tier in NAMED_TIERS:
+            for name, place in named_places(body, tier).items():
+                found.setdefault(name, (tier, table_id, place))
+    return found
+
+
+def collection_bodies_in_order(raw: Any) -> Dict[str, Any]:
+    """{id: body} of every table and joined table in the order of the recipe: `data_schemas`, `additional_datasets_schemas`, the metadata, then `joins`."""
+    found: Dict[str, Any] = {}
+    if not isinstance(raw, dict):
+        return found
+    for table_id, body in schema_bodies(raw).items():
+        found.setdefault(table_id, body)
+    joins = raw.get("joins")
+    for join_id, body in (joins.items() if isinstance(joins, dict) else []):
+        found.setdefault(join_id, body)
+    return found
+
+
+def place_steps(raw: Any, place_id: str) -> list:
+    """The steps a named place RUNS (its own and its audit steps, in the order written); empty when the recipe has no such named place."""
+    held = named_place_index(raw).get(place_id)
+    steps = held[2].get("steps") if held else None
+    return list(steps) if isinstance(steps, list) else []
+
+
+def place_parts(raw: Any, place_id: str) -> Tuple[list, list]:
+    """(the recipe's own steps, the audit steps) of one named place, apart (the cache keys hold them in two parts)."""
+    steps = place_steps(raw, place_id)
+    return [step for step in steps if not is_audit_step(step)], [step for step in steps if is_audit_step(step)]
 
 
 def schema_bodies(raw: dict) -> Dict[str, Any]:
@@ -154,14 +235,9 @@ def schema_bodies(raw: dict) -> Dict[str, Any]:
 
 
 def joins_reading(raw: dict, table_id: str) -> List[str]:
-    """The ids of the joins that list the table among their ingredients (a join reads the TIER 1 of each ingredient)."""
+    """The ids of the joined tables whose `from:` names the table (a joined table reads the TIER 1 of each table of its `from:`, D-0344, D-1454)."""
     joins = raw.get("joins") if isinstance(raw, dict) else None
-    found: List[str] = []
-    for join_id, body in (joins.items() if isinstance(joins, dict) else []):
-        ingredients = body.get("ingredients") if isinstance(body, dict) else None
-        if any(isinstance(item, dict) and item.get("dataset_id") == table_id for item in (ingredients if isinstance(ingredients, list) else [])):
-            found.append(join_id)
-    return found
+    return [join_id for join_id, body in (joins.items() if isinstance(joins, dict) else []) if table_id in join_from(body)]
 
 
 def tier2_unseen_words(table_id: str) -> str:
@@ -170,11 +246,13 @@ def tier2_unseen_words(table_id: str) -> str:
 
 
 def tables_hidden_from_joins(raw: dict) -> List[str]:
-    """The ids of the tables that have tier-2 steps AND are read by at least one join: those steps change the table's own result only (once per table, however many joins read it)."""
+    """The ids of the tables that have a named place of tier 2 with steps AND are read by at least one joined table: those steps change the table's own places
+    only, a joined table reads the tier 1 (once per table, however many joins read it)."""
     if not isinstance(raw, dict):
         return []
     return [table_id for table_id, body in schema_bodies(raw).items()
-            if isinstance(body, dict) and step_list(body, "tier2") and joins_reading(raw, table_id)]
+            if isinstance(body, dict) and any(isinstance(place.get("steps"), list) and place["steps"] for place in named_places(body, "tier2").values())
+            and joins_reading(raw, table_id)]
 
 
 def collection_body(raw: dict, collection_id: str) -> Any:
@@ -185,6 +263,7 @@ def collection_body(raw: dict, collection_id: str) -> Any:
     return schema_bodies(raw).get(collection_id) if isinstance(raw, dict) else None
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def tier2_steps(raw: dict, collection_id: str) -> list:
     """The tier-2 steps of one collection that RUN (the recipe's own and the audit steps, in the order written); an empty list means T2 equals T1.
 
@@ -200,6 +279,7 @@ def tier2_steps(raw: dict, collection_id: str) -> list:
     return []
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def tier2_parts(raw: dict, collection_id: str) -> Tuple[list, list]:
     """(the recipe's own tier-2 steps, the audit tier-2 steps) of one collection, apart (the cache keys hold them in two parts)."""
     body = collection_body(raw, collection_id)
@@ -223,6 +303,7 @@ def plot_entry(raw: dict, plot_id: str) -> Any:
     return plot_entries(raw).get(plot_id)
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def tier3_steps(raw: dict, plot_id: str) -> list:
     """The tier-3 steps of one plot entry that RUN (`tier3.steps`, DEC17, D-0250, the audit steps among them); an empty list means the plot reads its table as it is.
 
@@ -230,12 +311,14 @@ def tier3_steps(raw: dict, plot_id: str) -> list:
     return step_list(plot_entry(raw, plot_id), "tier3")
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def tier3_parts(raw: dict, plot_id: str) -> Tuple[list, list]:
     """(the recipe's own tier-3 steps, the audit tier-3 steps) of one plot entry, apart."""
     entry = plot_entry(raw, plot_id)
     return author_steps(entry, "tier3"), audit_steps_of(entry, "tier3")
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def plot_targets(raw: dict) -> Set[str]:
     """The collections the plots read (`target_dataset` of every plot entry)."""
     targets: Set[str] = set()
@@ -250,6 +333,7 @@ def plot_targets(raw: dict) -> Set[str]:
     return targets
 
 
+# DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): reads the form before `from:`. Removal: FROM-KEYWORD-FORMAT S2, S5, S6
 def without_tier2(raw: dict) -> dict:
     """A shallow copy of the recipe without the tier-2 list of any collection (what Tier 1 depends on, ADR-089 point 3).
 

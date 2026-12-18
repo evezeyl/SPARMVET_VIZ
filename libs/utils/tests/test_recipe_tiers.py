@@ -2,11 +2,14 @@
 
 Every table has T1, T2 and T3. A collection is a join or a schema that a plot reads directly; its tier-2 list is its
 T2. Before issue #77 the tier-2 list of a schema plotted directly was ignored by the engine (only joins were read).
+The readers of the form before `from:` (`tier2_steps`, `tier3_steps`, `plot_targets`, `without_tier2`; DEPRECATED, removal FROM-KEYWORD-FORMAT S2, S5,
+S6) are tested on that form until they go; the readers of named places and `from:` are tested at the end of this file.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_tiers.py -q
 """
 from utils.recipe_tiers import (OLD_AUDIT_LIST, OLD_AUDIT_REASON, TWO_LIST_REMOVED, audit_before_own, audit_step_places, audit_steps_of, author_steps,
-                               collection_bodies, is_audit_step, old_form_places, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
+                               collection_bodies, collection_bodies_in_order, is_audit_step, is_old_tier_form, join_from, joins_reading, named_place_index, named_places,
+                               old_form_places, place_parts, place_steps, plot_from, tables_hidden_from_joins, plot_targets, step_list, tier2_parts, tier2_steps, tier3_parts,
                                tier3_steps, without_audit_steps, without_data_engines, without_tier2)
 
 STEP_A = {"action": "modif_filter", "column": "group", "op": "eq", "value": "A", "na": "remove"}
@@ -195,15 +198,29 @@ def test_a_tier_that_holds_only_audit_steps_is_a_tier_with_steps_to_run():
     assert tier2_steps(raw, "T") == [AUDIT_1] and tier2_parts(raw, "T") == ([], [AUDIT_1])
 
 
+def _named_audit_recipe():
+    """The `from:` form (FROM-KEYWORD-FORMAT): audit steps in a tier 1, a named T2 and a named T3."""
+    raw = _recipe()
+    raw["data_schemas"]["T"]["tier1"] = {"steps": [STEP_B, AUDIT_1]}
+    raw["data_schemas"]["T"]["tier2"] = {"t_two": {"ui_label": "T2", "steps": [STEP_A, AUDIT_2]}}
+    raw["data_schemas"]["T"]["tier3"] = {"t_three": {"ui_label": "T3", "from": "t_two", "steps": [STEP_A, AUDIT_1, AUDIT_2]}}
+    return raw
+
+
 def test_the_places_of_the_audit_steps_and_the_recipe_without_them():
-    raw = _audit_recipe()
-    assert audit_step_places(raw) == ["data_schemas.T.tier1", "data_schemas.T.tier2", "plot p_T.tier3"]
+    raw = _named_audit_recipe()
+    assert audit_step_places(raw) == ["data_schemas.T.tier1", "data_schemas.T.tier2.t_two", "data_schemas.T.tier3.t_three"]
     assert audit_step_places(_recipe()) == [] and audit_step_places("x") == []
     stripped = without_audit_steps(raw)
     assert audit_step_places(stripped) == [] and step_list(stripped["data_schemas"]["T"], "tier1") == [STEP_B]
-    assert stripped["data_schemas"]["T"]["tier2"] == {"steps": [STEP_A]} and stripped["analysis_groups"]["g"]["plots"]["p_T"]["tier3"] == {"steps": [STEP_A]}
+    assert stripped["data_schemas"]["T"]["tier2"]["t_two"]["steps"] == [STEP_A] and stripped["data_schemas"]["T"]["tier3"]["t_three"]["steps"] == [STEP_A]
     assert raw["data_schemas"]["T"]["tier1"]["steps"] == [STEP_B, AUDIT_1], "the recipe given is not changed"
     assert without_audit_steps(_recipe()) == _recipe(), "a recipe the audit has not touched is as it was"
+
+
+def test_the_guard_still_finds_an_audit_step_in_a_form_before_named_places():
+    """Found, never read: an old single-tier `tier2` (F02) and a plot's `tier3` (F06) are refused by the check, but an audit step there is still listed."""
+    assert audit_step_places(_audit_recipe()) == ["data_schemas.T.tier1", "data_schemas.T.tier2", "plot p_T.tier3"]
 
 
 def test_the_recipe_without_tier_2_loses_the_audit_steps_of_tier_2_with_it_and_keeps_those_of_tier_1():
@@ -235,3 +252,62 @@ def test_old_form_places_finds_the_old_key_wherever_it_is_written_even_empty_and
     assert old_form_places(_audit_recipe()) == [] and old_form_places("x") == []
     assert step_list(raw["data_schemas"]["T"], "tier1") == [STEP_B], "the old list is not run and not listed as audit steps"
     assert audit_step_places(raw) == []
+
+
+# -- the readers of the `from:` form (FROM-KEYWORD-FORMAT slice S1; D-1452, D-1454, D-1455, D-1425) ---------------------------------------------
+
+def _from_recipe():
+    return {
+        "data_schemas": {"T": {"tier1": {"steps": []}, "tier2": {"t_two": {"ui_label": "T2", "steps": [STEP_A, AUDIT_1]}, "t_empty": {"ui_label": "E", "steps": []}}},
+                         "U": {"tier1": {"steps": []}}},
+        "metadata_schema": {"tier1": {"steps": []}},
+        "joins": {"J": {"from": ["T", "U"], "tier1": {"steps": []},
+                        "tier2": {"j_two": {"ui_label": "J2", "steps": [STEP_B]}},
+                        "tier3": {"j_three": {"ui_label": "J3", "from": "j_two", "steps": [STEP_A]}}}},
+        "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "j_three"}}}},
+    }
+
+
+def test_is_old_tier_form_tells_the_single_tier_form_from_named_places():
+    assert is_old_tier_form({"steps": []}) and is_old_tier_form({"data_engine": "python-polars", "steps": [STEP_A]}) and is_old_tier_form([STEP_A])
+    assert not is_old_tier_form({"a": {"ui_label": "A", "steps": []}}) and not is_old_tier_form(None)
+    assert not is_old_tier_form({"steps": {"ui_label": "a place named steps", "steps": []}})   # a reserved name, refused by F09, not the old form
+
+
+def test_named_places_reads_only_the_named_form_in_the_order_written():
+    raw = _from_recipe()
+    assert list(named_places(raw["data_schemas"]["T"], "tier2")) == ["t_two", "t_empty"]
+    assert named_places({"tier2": {"steps": [STEP_A]}}, "tier2") == {}                      # the old form gives nothing
+    assert named_places({"tier2": {"steps": {"ui_label": "x", "steps": []}, "ok": {"steps": []}}}, "tier2") == {"ok": {"steps": []}}   # reserved name skipped
+    assert named_places({"tier2": {"bad": "not a mapping"}}, "tier2") == {} and named_places(None, "tier2") == {}
+
+
+def test_join_from_and_plot_from_read_the_written_order_and_value():
+    raw = _from_recipe()
+    assert join_from(raw["joins"]["J"]) == ["T", "U"]
+    assert join_from({"from": ["T", 3, "U"]}) == ["T", "U"] and join_from({"from": "T"}) == [] and join_from({}) == []
+    assert plot_from(raw["analysis_groups"]["g"]["plots"]["p"]) == "j_three" and plot_from({}) is None and plot_from({"from": 5}) == 5
+
+
+def test_named_place_index_and_the_steps_of_a_place():
+    raw = _from_recipe()
+    index = named_place_index(raw)
+    assert list(index) == ["t_two", "t_empty", "j_two", "j_three"]
+    assert index["j_three"][:2] == ("tier3", "J") and index["t_two"][:2] == ("tier2", "T")
+    assert place_steps(raw, "t_two") == [STEP_A, AUDIT_1] and place_parts(raw, "t_two") == ([STEP_A], [AUDIT_1])
+    assert place_steps(raw, "nothing") == [] and place_parts(raw, "nothing") == ([], [])
+    place_steps(raw, "t_two").append("x")
+    assert place_steps(raw, "t_two") == [STEP_A, AUDIT_1], "a copy is returned"
+
+
+def test_collection_bodies_in_order_lists_tables_then_the_metadata_then_joins():
+    assert list(collection_bodies_in_order(_from_recipe())) == ["T", "U", "metadata_schema", "J"]
+    assert collection_bodies_in_order("x") == {}
+
+
+def test_joins_reading_and_tables_hidden_from_joins_read_from():
+    raw = _from_recipe()
+    assert joins_reading(raw, "T") == ["J"] and joins_reading(raw, "metadata_schema") == []
+    assert tables_hidden_from_joins(raw) == ["T"]                          # T has a named T2 with steps and J reads T
+    raw["data_schemas"]["T"]["tier2"] = {"t_empty": {"ui_label": "E", "steps": []}}
+    assert tables_hidden_from_joins(raw) == []                             # a named T2 without steps hides nothing

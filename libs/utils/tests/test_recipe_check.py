@@ -62,7 +62,7 @@ def valid():
         "joins": {
             "AB": {
                 "ui_label": "AB", "description": "One row per sample, A with B.",
-                "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+                "from": ["A", "B"],
                 "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]},
                 "labels": {"v": "Value"},
             }
@@ -70,7 +70,7 @@ def valid():
         "analysis_groups": {
             "g": {"ui_label": "G", "description": "Question.", "plots": {
                 "p": {"ui_label": "P", "description": "Drawn.",
-                      "target_dataset": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}
+                      "from": "AB", "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}}}
         },
     }
 
@@ -190,8 +190,8 @@ CASES = [
     ("ST02", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "nope"}), "run"),
     ("ST03", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"], "na": "keep", "column": "v"}), "run"),
     ("ST04", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": ["v"]}), "run"),
-    ("ST05", "E", lambda r: (r["data_schemas"]["A"].update(tier2={"steps": [{"action": "polars_join", "right_ingredient": "B", "how": "left", "on": "id"}]}),
-                             r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")), "run"),
+    ("ST05", "E", lambda r: (r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [{"action": "polars_join", "right_ingredient": "B", "how": "left", "on": "id"}]}}),
+                             r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})), "run"),
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "__import__('os')"}}), "run"),
     ("ST06", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_with_columns", "exprs": {"x": "pl.col('v').shuffle(seed=1)"}}), "run"),
     ("ST07", "E", lambda r: r["data_schemas"]["A"]["tier1"]["steps"].append({"action": "polars_filter_demo", "columns": "v", "na": "keep"}), "run"),
@@ -206,10 +206,12 @@ CASES = [
     ("J02", "E", lambda r: r["joins"]["AB"].pop("ui_label"), "run"),
     ("J03", "A", lambda r: r["joins"]["AB"].pop("description"), "run"),
     ("D01", "A", lambda r: r["joins"]["AB"].update(description="One row per sample (issue"), "run"),
-    ("J04", "E", lambda r: r["joins"]["AB"].update(ingredients=["A", "B"]), "run"),
-    ("J04", "E", lambda r: r["joins"]["AB"].update(ingredients=[]), "run"),
-    ("J04", "E", lambda r: r["joins"]["AB"]["ingredients"].append({"dataset_id": "Ghost"}), "run"),
-    ("J04", "E", lambda r: r["joins"]["AB"]["ingredients"].append({"dataset_id": "A"}), "run"),
+    ("J04", "E", lambda r: r["joins"]["AB"].update({"from": "A"}), "run"),
+    ("J04", "E", lambda r: r["joins"]["AB"].update({"from": []}), "run"),
+    ("J04", "E", lambda r: r["joins"]["AB"].update({"from": [{"dataset_id": "A"}]}), "run"),
+    ("F03", "E", lambda r: r["joins"]["AB"]["from"].append("Ghost"), "run"),
+    ("J04", "E", lambda r: r["joins"]["AB"]["from"].append("A"), "run"),
+    ("F02", "E", lambda r: r["joins"]["AB"].update(ingredients=[{"dataset_id": "A"}, {"dataset_id": "B"}]), "run"),
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].update(right_ingredient="Ghost"), "run"),
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].pop("on"), "run"),
     ("J05", "E", lambda r: r["joins"]["AB"]["tier1"]["steps"][0].update(left_on="id", right_on="id"), "run"),
@@ -230,15 +232,16 @@ CASES = [
     ("P02", "A", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("description"), "run"),
     ("P03", "E", lambda r: r["analysis_groups"]["g"]["plots"].update({"Bad Id": copy.deepcopy(r["analysis_groups"]["g"]["plots"]["p"])}), "run"),
     ("P01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier1={"steps": []}), "run"),
-    ("P04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3=[]), "run"),
-    ("P04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(steps={"tier3": {"steps": []}}), "run"),
+    ("F06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3=[]), "run"),
+    ("F06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(steps={"tier3": {"steps": []}}), "run"),
     ("P06", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(filters=[{"column": "v"}]), "run"),
     ("P07", "E", lambda r: r["analysis_groups"].update(h=copy.deepcopy(r["analysis_groups"]["g"])), "run"),
-    ("ST04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={"steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}), "run"),
+    ("ST04", "E", lambda r: r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}}), "run"),
     ("P01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(family="Ranking"), "run"),
     ("P01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(labs={}), "run"),
-    ("PS02", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="Ghost"), "run"),
-    ("PS02", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("target_dataset"), "run"),
+    ("F03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update({"from": "Ghost"}), "run"),
+    ("F01", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("from"), "run"),
+    ("F02", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="AB"), "run"),
     ("PS03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].pop("layers"), "run"),
     ("PS03", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(layers=[{"name": "theme_bw"}]), "run"),
     ("PS04", "E", lambda r: r["analysis_groups"]["g"]["plots"]["p"]["layers"].append({"params": {}}), "run"),
@@ -305,8 +308,9 @@ def test_the_new_name_is_accepted_and_the_specification_lists_it():
 
 
 def test_a_join_tier2_that_a_plot_reads_is_not_refused():
-    raw = mutated(lambda r: r["joins"]["AB"].update(tier2={"steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}))
-    assert "J14" not in check(raw, file_stem="r").codes()
+    raw = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
+                             r["analysis_groups"]["g"]["plots"]["p"].update({"from": "ab_t2"})))
+    assert check(raw, file_stem="r").codes() == []
 
 
 def test_a_problem_reads_as_recipe_path_what_and_fix():
@@ -426,21 +430,20 @@ def test_the_formula_of_a_mapping_step_is_checked():
     assert check(ok).problems == []
 
 
-def test_an_empty_tier3_step_list_is_fine():
+def test_a_plot_tier3_even_empty_is_f06_because_a_plot_only_draws():
+    """D-1426: a plot holds no steps; its old `tier3` (empty or not) is F06, its steps are not judged as steps (they belong in a named place)."""
     raw = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={"steps": []}))
-    assert check(raw).problems == []
+    assert check(raw).codes() == ["F06"]
+    bad = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(tier3={"steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}))
+    assert check(bad).codes() == ["F06"]
 
 
-def test_a_tier3_step_is_judged_like_any_step_because_the_engine_reads_it():
-    """The engine reads `tier3` (DataOrchestrator.materialize_tier3): a non-empty list is no longer refused (P05 is retired), its steps
-    are judged like the steps of any tier, and `filters` of a plot entry are refused (P06): they are written as tier3 steps."""
-    assert "P05" not in {p.code for p in check(mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(
-        tier3={"steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}))).problems}
-    good = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(
-        tier3={"steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}))
+def test_a_step_of_a_named_place_is_judged_like_any_step_and_filters_of_a_plot_are_p06():
+    good = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}),
+                              r["analysis_groups"]["g"]["plots"]["p"].update({"from": "ab_t2"})))
     assert check(good).problems == []
-    bad = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(
-        tier3={"steps": [{"action": "polars_filter_demo", "columns": ["v"]}]}))
+    bad = copy.deepcopy(good)
+    bad["joins"]["AB"]["tier2"]["ab_t2"]["steps"][0].pop("na")
     assert "ST04" in check(bad).codes()
     with_filters = mutated(lambda r: r["analysis_groups"]["g"]["plots"]["p"].update(filters=[{"column": "v"}]))
     assert "P06" in check(with_filters).codes()
@@ -538,7 +541,7 @@ def gallery_recipe():
     raw["id"] = "bar_simple"
     raw["joins"] = {}
     del raw["data_schemas"]["B"]
-    raw["analysis_groups"]["g"]["plots"]["p"]["target_dataset"] = "A"
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "A"
     raw["info"].update(ui_label="Bar", description="A bar chart.", contact="https://github.com/evezeyl/SPARMVET_VIZ/issues",
                        submission_date="2026-04-10", source_url="https://r-graph-gallery.com/barplot.html")
     raw["analysis_groups"]["g"]["plots"]["p"]["taxonomy"] = {
@@ -910,10 +913,19 @@ def audit_n(number):
     return {**AUDIT_STEP, "id": f"audit_1a2b3c4d_{number}"}
 
 
+def _named_t2(r):
+    return r["joins"]["AB"].setdefault("tier2", {}).setdefault("ab_t2", {"ui_label": "T2", "steps": [dict(OWN_FILTER)]})
+
+
+def _named_t3(r):
+    _named_t2(r)
+    return r["joins"]["AB"].setdefault("tier3", {}).setdefault("ab_t3", {"ui_label": "T3", "from": "ab_t2"})
+
+
 TIER_LISTS = {
     "tier1": lambda r: r["data_schemas"]["A"].setdefault("tier1", {}),
-    "tier2": lambda r: r["joins"]["AB"].setdefault("tier2", {}),
-    "tier3": lambda r: r["analysis_groups"]["g"]["plots"]["p"].setdefault("tier3", {}),
+    "tier2": _named_t2,
+    "tier3": _named_t3,
 }
 
 
@@ -959,7 +971,7 @@ def test_a_table_id_with_a_digit_first_or_a_hyphen_inside_is_not_N01_D_1346(tabl
 
 def test_a_join_id_with_a_leading_hyphen_is_N01_D_1346():
     def change(r):
-        r["joins"] = {"-J": {"ui_label": "J", "description": "d", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}}
+        r["joins"] = {"-J": {"ui_label": "J", "description": "d", "from": ["A"], "tier1": {"steps": []}}}
     found = _n01(change)
     assert any("starts with a hyphen" in m for m in found), found
 
@@ -967,8 +979,8 @@ def test_a_join_id_with_a_leading_hyphen_is_N01_D_1346():
 def test_tier2_on_a_table_no_plot_reads_is_allowed_s07_and_j14_are_removed():
     """D-1365: every table may have a tier 2; the checks S07 (schema) and J14 (join) that refused it are gone."""
     step = {"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}
-    schema = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"steps": [step]}))
-    join = mutated(lambda r: (r["joins"]["AB"].update(tier2={"steps": [step]}), r["analysis_groups"]["g"]["plots"]["p"].update(target_dataset="A")))
+    schema = mutated(lambda r: r["data_schemas"]["A"].update(tier2={"a_t2": {"ui_label": "A T2", "steps": [step]}}))
+    join = mutated(lambda r: (r["joins"]["AB"].update(tier2={"ab_t2": {"ui_label": "T2", "steps": [step]}}), r["analysis_groups"]["g"]["plots"]["p"].update({"from": "A"})))
     for raw in (schema, join):
         codes = check(raw, "run", file_stem="r").codes()
         assert "S07" not in codes and "J14" not in codes, codes

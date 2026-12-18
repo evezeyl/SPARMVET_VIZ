@@ -21,26 +21,37 @@ SORT = {"action": "polars_sort", "by": ["a"], "maintain_order": True}
 JOIN = {"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}
 
 
-def schema(columns, tier1=None, tier2=None, **extra):
+def t2(steps):
+    """A named T2 (D-1452): it writes no `from:` (D-1455)."""
+    return {"ui_label": "T2", "steps": list(steps)}
+
+
+def t3(source, steps):
+    """A named T3: it reads a named T2 of its own table (D-1470)."""
+    return {"ui_label": "T3", "from": source, "steps": list(steps)}
+
+
+def schema(columns, tier1=None, tier2=None, tier3=None, **extra):
     body = {"source": {"type": "local_tsv"}, "input_fields": {c: {"type": "String"} for c in columns},
             "tier1": {"steps": list(tier1 or [])}, **extra}
     if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
-    return body
-
-
-def join(ingredients, steps=None, tier2=None):
-    body = {"ingredients": [{"dataset_id": i} for i in ingredients], "tier1": {"steps": list(steps or [])}}
-    if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
-    return body
-
-
-def plot(target, tier3=None, **extra):
-    entry = {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}], **extra}
+        body["tier2"] = tier2
     if tier3 is not None:
-        entry["tier3"] = {"steps": list(tier3)}
-    return entry
+        body["tier3"] = tier3
+    return body
+
+
+def join(tables, steps=None, tier2=None, tier3=None):
+    body = {"from": list(tables), "tier1": {"steps": list(steps or [])}}
+    if tier2 is not None:
+        body["tier2"] = tier2
+    if tier3 is not None:
+        body["tier3"] = tier3
+    return body
+
+
+def plot(source, **extra):
+    return {"from": source, "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}], **extra}
 
 
 def recipe(schemas=None, joins=None, plots=None, **extra):
@@ -57,16 +68,16 @@ def recipe(schemas=None, joins=None, plots=None, **extra):
 
 def test_no_join_one_table_one_plot():
     graph = build_graph(recipe(plots={"p": plot("A")}))
-    assert graph.nodes() == ["DS:A", "T1:A", "T2:A", "T3:p"]
-    assert graph.edges() == [("DS:A", "T1:A"), ("T1:A", "T2:A"), ("T2:A", "T3:p")]
-    assert graph.plots() == ["p"] and graph.plot_target("p") == "A"
+    assert graph.nodes() == ["DS:A", "T1:A", "P:p"]                 # an unwritten T2 is no node: it equals T1 (259.5a)
+    assert graph.edges() == [("DS:A", "T1:A"), ("T1:A", "P:p")]
+    assert graph.plots() == ["p"] and graph.plot_from("p") == "T1:A" and graph.plot_table("p") == "A"
     assert graph.collections() == ["A"]
 
 
 def test_a_recipe_with_no_plot_has_tables_only():
     graph = build_graph(recipe())
-    assert graph.nodes() == ["DS:A", "T1:A", "T2:A"] and graph.plots() == []
-    assert graph.node("T2:A").read_by_plot is False
+    assert graph.nodes() == ["DS:A", "T1:A"] and graph.plots() == []
+    assert graph.node("T1:A").read_by_plot is False
 
 
 def test_an_empty_recipe_gives_an_empty_graph():
@@ -80,24 +91,24 @@ def test_a_recipe_that_is_not_a_mapping_is_refused():
         build_graph(["not", "a", "recipe"])
 
 
-def test_one_join_reads_the_tier1_of_each_ingredient_in_the_written_order():
+def test_one_join_reads_the_tier1_of_each_table_of_its_from_in_the_written_order():
     raw = recipe({"A": schema(["id"]), "B": schema(["id", "b"])}, {"J": join(["B", "A"], [JOIN])}, {"p": plot("J")})
     graph = build_graph(raw)
-    assert graph.parents("T1:J") == ["T1:B", "T1:A"]            # the order of the ingredients: the first is the base
-    assert graph.parents("T3:p") == ["T2:J"] and graph.plot_target("p") == "J"
+    assert graph.parents("T1:J") == ["T1:B", "T1:A"]            # the order of from: the first is the base (D-1454)
+    assert graph.parents("P:p") == ["T1:J"] and graph.plot_table("p") == "J"
     assert graph.collections() == ["A", "B", "J"]
     assert graph.node("T1:J").collection_kind == "join" and graph.node("T1:A").collection_kind == "schema"
-    assert graph.source_tables("T3:p") == ["DS:A", "DS:B"]           # graph order, not ingredient order
+    assert graph.source_tables("P:p") == ["DS:A", "DS:B"]           # graph order, not the order of from:
 
 
 def test_a_join_of_joins_is_a_chain_of_tier1_nodes():
-    """The engine takes schema ingredients only (orchestrator.py, J04); the graph still draws an ingredient that names a join."""
+    """The checker refuses a joined table in from: (F05, D-0344); the graph still draws it."""
     raw = recipe({"A": schema(["id"]), "B": schema(["id"]), "C": schema(["id"])},
                  {"J1": join(["A", "B"]), "J2": join(["J1", "C"])}, {"p": plot("J2")})
     graph = build_graph(raw)
     assert graph.parents("T1:J2") == ["T1:J1", "T1:C"]
-    assert graph.lineage_back("T3:p") == ["DS:A", "T1:A", "DS:B", "T1:B", "DS:C", "T1:C", "T1:J1", "T1:J2", "T2:J2"]
-    assert graph.source_tables("T3:p") == ["DS:A", "DS:B", "DS:C"]
+    assert graph.lineage_back("P:p") == ["DS:A", "T1:A", "DS:B", "T1:B", "DS:C", "T1:C", "T1:J1", "T1:J2"]
+    assert graph.source_tables("P:p") == ["DS:A", "DS:B", "DS:C"]
 
 
 def test_a_table_used_in_two_joins_feeds_both_and_every_plot_downstream():
@@ -105,55 +116,54 @@ def test_a_table_used_in_two_joins_feeds_both_and_every_plot_downstream():
                  {"J1": join(["A", "B"]), "J2": join(["A", "C"])},
                  {"p1": plot("J1"), "p2": plot("J2")})
     graph = build_graph(raw)
-    assert graph.children("T1:A") == ["T2:A", "T1:J1", "T1:J2"]
+    assert graph.children("T1:A") == ["T1:J1", "T1:J2"]
     assert graph.plots_reading("T1:A") == ["p1", "p2"]
     assert graph.plots_reading("T1:B") == ["p1"] and graph.plots_reading("T1:C") == ["p2"]
     assert graph.plots_reading("DS:A") == ["p1", "p2"]
-    assert graph.lineage_forward("T1:B") == ["T2:B", "T1:J1", "T2:J1", "T3:p1"]
+    assert graph.lineage_forward("T1:B") == ["T1:J1", "P:p1"]
 
 
-def test_a_plot_on_a_table_reads_the_tier2_of_that_table_and_the_tier2_list_is_its_own():
-    raw = recipe({"A": schema(["id", "a"], tier2=[FILTER])}, plots={"p": plot("A")})
+def test_a_named_t2_reads_its_tables_tier1_and_a_plot_reads_it_by_from():
+    raw = recipe({"A": schema(["id", "a"], tier2={"a_two": t2([FILTER])})}, plots={"p": plot("a_two")})
     graph = build_graph(raw)
-    assert graph.node("T2:A").steps == (FILTER,) and graph.node("T2:A").read_by_plot is True
-    assert graph.plots_reading("T2:A") == ["p"]
+    node = graph.node("T2:a_two")
+    assert node.steps == (FILTER,) and node.read_by_plot is True and node.table == "A" and node.path == "data_schemas.A.tier2.a_two"
+    assert node.steps_path == "data_schemas.A.tier2.a_two.steps" and node.collection_kind == "schema"
+    assert graph.parents("T2:a_two") == ["T1:A"] and graph.plots_reading("T2:a_two") == ["p"]
+    assert graph.plot_from("p") == "T2:a_two" and graph.plot_table("p") == "A"
 
 
-def test_a_join_does_not_read_the_tier2_of_its_ingredient():
-    raw = recipe({"A": schema(["id", "a"], tier2=[FILTER]), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
+def test_a_named_t3_reads_its_named_t2_and_two_plots_may_read_it():   # D-1466, D-1470
+    raw = recipe({"A": schema(["id", "a"], tier2={"a_two": t2([SORT])}, tier3={"a_three": t3("a_two", [FILTER])})},
+                 plots={"p": plot("a_three"), "q": plot("a_three")})
     graph = build_graph(raw)
-    assert "T2:A" not in graph.lineage_back("T3:p")
-    assert graph.plots_reading("T2:A") == []                      # no plot reads T2:A; it is still a place (D-1365, next test)
-    assert graph.node("T2:A").read_by_plot is False
+    assert graph.parents("T3:a_three") == ["T2:a_two"] and graph.node("T3:a_three").table == "A"
+    assert graph.children("T3:a_three") == ["P:p", "P:q"] and graph.plots_reading("T2:a_two") == ["p", "q"]
+    assert graph.nodes() == ["DS:A", "T1:A", "T2:a_two", "T3:a_three", "P:p", "P:q"]
 
 
-def test_a_tier2_with_steps_on_a_table_no_plot_reads_is_a_place_and_an_empty_one_is_not():
-    """D-1365: tier 2 runs on any table. MUTATION: places() keeping only `read_by_plot` fails here."""
-    raw = recipe({"A": schema(["id", "a"], tier2=[FILTER]), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
+def test_several_named_t2s_of_one_table_are_siblings():   # D-1429
+    raw = recipe({"A": schema(["id", "a"], tier2={"one": t2([SORT]), "two": t2([FILTER])})}, plots={"p": plot("one")})
     graph = build_graph(raw)
-    assert "T2:A" in graph.places() and "T2:B" not in graph.places()
-    assert graph.chosen_places_problem(["T2:A"]) is None
+    assert graph.children("T1:A") == ["T2:one", "T2:two"]
+    assert graph.node("T2:one").read_by_plot is True and graph.node("T2:two").read_by_plot is False   # a place no plot reads is valid (D-1430)
 
 
-def test_two_plots_on_one_table_share_its_tier2_node():
-    graph = build_graph(recipe(plots={"p1": plot("A"), "p2": plot("A")}))
-    assert graph.parents("T3:p1") == graph.parents("T3:p2") == ["T2:A"]
-    assert graph.plots_reading("T2:A") == ["p1", "p2"]            # the order of the recipe
-    assert graph.children("T2:A") == ["T3:p1", "T3:p2"]
-
-
-def test_a_recipe_with_tier2_and_one_without_have_the_same_nodes():
-    with_tier2 = build_graph(recipe({"A": schema(["id"], tier2=[SORT])}, plots={"p": plot("A")}))
-    without = build_graph(recipe({"A": schema(["id"])}, plots={"p": plot("A")}))
-    assert with_tier2.nodes() == without.nodes() and with_tier2.edges() == without.edges()
-    assert with_tier2.node("T2:A").steps == (SORT,) and without.node("T2:A").steps == ()
-
-
-def test_a_plot_with_tier3_steps_and_without():
-    raw = recipe(plots={"p": plot("A", tier3=[FILTER]), "q": plot("A")})
+def test_a_join_does_not_read_the_named_t2_of_a_table_of_its_from():
+    raw = recipe({"A": schema(["id", "a"], tier2={"a_two": t2([FILTER])}), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
     graph = build_graph(raw)
-    assert graph.node("T3:p").steps == (FILTER,) and graph.node("T3:q").steps == ()
-    assert graph.node("T3:p").path == "analysis_groups.g.plots.p"
+    assert "T2:a_two" not in graph.lineage_back("P:p")
+    assert graph.plots_reading("T2:a_two") == [] and graph.node("T2:a_two").read_by_plot is False
+
+
+def test_every_named_place_is_a_place_and_a_plot_never_is():
+    """D-1456: an audit step lives at a place, never on a plot. MUTATION: places() that keeps P nodes, or that drops T2/T3, fails here."""
+    raw = recipe({"A": schema(["id", "a"], tier2={"a_two": t2([FILTER])}, tier3={"a_three": t3("a_two", [SORT])}), "B": schema(["id"])},
+                 {"J": join(["A", "B"])}, {"p": plot("J")})
+    graph = build_graph(raw)
+    assert graph.places() == ["T1:A", "T1:B", "T1:J", "T2:a_two", "T3:a_three"]
+    assert graph.chosen_places_problem(["T2:a_two"]) is None
+    assert "plot" in graph.chosen_places_problem(["P:p"])
 
 
 def test_the_metadata_and_additional_schemas_are_tables_too():
@@ -163,15 +173,22 @@ def test_the_metadata_and_additional_schemas_are_tables_too():
     assert "DS:metadata_schema" in graph.nodes() and graph.node("T1:X").collection_kind == "schema"
 
 
+def test_a_named_place_of_the_metadata_is_not_a_place():   # D-0632
+    raw = recipe({"A": schema(["id"])}, metadata_schema=schema(["id", "m"], tier2={"m_two": t2([FILTER])}))
+    graph = build_graph(raw)
+    assert graph.is_metadata_node("T2:m_two") and "T2:m_two" not in graph.places() and "T1:metadata_schema" not in graph.places()
+
+
 def test_plots_of_two_groups_keep_the_recipe_order():
     raw = recipe(plots={"p1": plot("A")})
     raw["analysis_groups"]["h"] = {"ui_label": "H", "plots": {"p0": plot("A")}}
     assert build_graph(raw).plots() == ["p1", "p0"]
-    assert build_graph(raw).node("T3:p0").path == "analysis_groups.h.plots.p0"
+    assert build_graph(raw).node("P:p0").path == "analysis_groups.h.plots.p0"
 
 
 def test_the_order_is_deterministic_and_parents_come_first():
-    raw = recipe({"A": schema(["id"]), "B": schema(["id"])}, {"J": join(["B", "A"])}, {"p": plot("J")})
+    raw = recipe({"A": schema(["id"], tier2={"a_two": t2([SORT])}, tier3={"a_three": t3("a_two", [SORT])}), "B": schema(["id"])},
+                 {"J": join(["B", "A"])}, {"p": plot("J"), "q": plot("a_three")})
     one, two = build_graph(raw), build_graph(raw)
     assert one.nodes() == two.nodes() and one.edges() == two.edges()
     position = {n: i for i, n in enumerate(one.nodes())}
@@ -186,10 +203,10 @@ def problems_of(raw):
     return caught.value
 
 
-def test_a_join_that_names_an_unknown_ingredient_is_named():
+def test_a_join_that_names_an_unknown_table_is_named():
     error = problems_of(recipe(joins={"J": join(["A", "Nope"])}))
-    assert [p.path for p in error.problems] == ["joins.J.ingredients[2]"]
-    assert "Nope" in str(error) and "joins.J.ingredients[2]" in str(error)
+    assert [p.path for p in error.problems] == ["joins.J.from[2]"]
+    assert "Nope" in str(error) and "joins.J.from[2]" in str(error)
 
 
 def test_a_cycle_of_joins_is_named():
@@ -203,17 +220,42 @@ def test_a_join_that_reads_itself_is_a_cycle():
     assert "cycle" in str(error) and "J" in str(error)
 
 
-def test_a_plot_whose_target_does_not_exist_is_named():
+def test_a_plot_whose_from_names_nothing_is_named():
     error = problems_of(recipe(plots={"p": plot("Nope")}))
-    assert error.problems[0].path == "analysis_groups.g.plots.p.target_dataset"
+    assert error.problems[0].path == "analysis_groups.g.plots.p.from"
     assert "Nope" in str(error)
 
 
-def test_a_plot_with_no_target_is_named():
+def test_a_plot_with_no_from_is_named():
     entry = plot("A")
-    del entry["target_dataset"]
+    del entry["from"]
     error = problems_of(recipe(plots={"p": entry}))
-    assert error.problems[0].path == "analysis_groups.g.plots.p" and "target_dataset" in str(error)
+    assert error.problems[0].path == "analysis_groups.g.plots.p" and "from" in str(error)
+
+
+def test_the_old_forms_make_no_graph():
+    """FROM-KEYWORD-FORMAT: `target_dataset`, `ingredients`, a plot's `tier3` and a single-tier `tier2` are the form before `from:` (the checker: F02, F06)."""
+    entry = plot("A")
+    entry["target_dataset"] = entry.pop("from")
+    assert "target_dataset" in problems_of(recipe(plots={"p": entry})).problems[0].path
+    assert problems_of(recipe(plots={"p": plot("A", tier3={"steps": [FILTER]})})).problems[0].path == "analysis_groups.g.plots.p.tier3"
+    assert problems_of(recipe({"A": schema(["id"], tier2={"steps": [FILTER]})})).problems[0].path == "data_schemas.A.tier2"
+    old_join = {"ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}}
+    assert problems_of(recipe(joins={"J": old_join})).problems[0].path == "joins.J.ingredients"
+
+
+def test_a_named_t3_that_does_not_read_a_named_t2_of_its_table_is_named():   # D-1470
+    error = problems_of(recipe({"A": schema(["id"], tier3={"a_three": t3("A", [SORT])})}))
+    assert error.problems[0].path == "data_schemas.A.tier3.a_three.from"
+    other = recipe({"A": schema(["id"], tier2={"a_two": t2([SORT])}), "B": schema(["id"], tier2={"b_two": t2([SORT])}, tier3={"b_three": t3("a_two", [SORT])})})
+    assert problems_of(other).problems[0].path == "data_schemas.B.tier3.b_three.from"
+
+
+def test_one_id_for_two_places_is_refused():   # D-1463
+    error = problems_of(recipe({"A": schema(["id"], tier2={"B": t2([SORT])}), "B": schema(["id"])}))
+    assert "D-1463" in str(error)
+    error = problems_of(recipe({"A": schema(["id"], tier2={"same": t2([SORT])}), "B": schema(["id"], tier2={"same": t2([SORT])})}))
+    assert error.problems[0].path == "data_schemas.B.tier2.same"
 
 
 def test_one_id_for_a_schema_and_a_join_is_refused():
@@ -227,10 +269,10 @@ def test_one_plot_id_in_two_groups_is_refused():
     assert "p" in str(problems_of(raw)) and "twice" in str(problems_of(raw))
 
 
-def test_an_ingredient_written_as_a_bare_id_is_refused():
-    raw = recipe({"A": schema(["id"])}, {"J": {"ingredients": ["A"], "tier1": {"steps": []}}})
+def test_a_from_item_that_is_not_text_is_refused():
+    raw = recipe({"A": schema(["id"])}, {"J": {"from": [{"dataset_id": "A"}], "tier1": {"steps": []}}})
     error = problems_of(raw)
-    assert error.problems[0].path == "joins.J.ingredients[1]" and "dataset_id" in str(error)
+    assert error.problems[0].path == "joins.J.from[1]" and "text" in str(error)
 
 
 def test_every_problem_is_reported_together():
@@ -241,19 +283,19 @@ def test_every_problem_is_reported_together():
 # ---------------------------------------------------------------- queries ---------------------------------------
 
 def three_tables():
-    raw = recipe({"A": schema(["id"]), "B": schema(["id"])}, {"J": join(["A", "B"])}, {"p": plot("J")})
+    raw = recipe({"A": schema(["id"]), "B": schema(["id"])}, {"J": join(["A", "B"], tier2={"j_two": t2([SORT])})}, {"p": plot("j_two")})
     return build_graph(raw)
 
 
 def test_lineage_back_and_forward_in_graph_order():
     graph = three_tables()
-    assert graph.lineage_back("T2:J") == ["DS:A", "T1:A", "DS:B", "T1:B", "T1:J"]
-    assert graph.lineage_forward("DS:A") == ["T1:A", "T2:A", "T1:J", "T2:J", "T3:p"]
-    assert graph.lineage_forward("T3:p") == [] and graph.lineage_back("DS:A") == []
+    assert graph.lineage_back("T2:j_two") == ["DS:A", "T1:A", "DS:B", "T1:B", "T1:J"]
+    assert graph.lineage_forward("DS:A") == ["T1:A", "T1:J", "T2:j_two", "P:p"]
+    assert graph.lineage_forward("P:p") == [] and graph.lineage_back("DS:A") == []
 
 
 def test_plots_reading_a_plot_node_is_the_plot_itself():
-    assert three_tables().plots_reading("T3:p") == ["p"]
+    assert three_tables().plots_reading("P:p") == ["p"]
 
 
 def test_an_unknown_node_is_a_plain_error():
@@ -273,7 +315,7 @@ def test_a_node_hands_out_its_recipe_place():
 
 def test_the_source_and_the_tier1_of_a_table_without_steps_have_the_declared_columns():
     graph = build_graph(recipe({"A": schema(["id", "a", "b"])}))
-    for node in ("DS:A", "T1:A", "T2:A"):
+    for node in ("DS:A", "T1:A"):
         assert graph.column_info(node).names == ("id", "a", "b")
     assert graph.column_info("DS:A").how == "declared"
     assert graph.columns_of("A") == ("id", "a", "b")              # a collection id means its tier 1 (the checker's call)
@@ -323,11 +365,13 @@ def test_a_table_without_declared_fields_has_unknown_columns():
     assert info.names is None and "input_fields" in info.reason
 
 
-def test_tier2_and_tier3_flow_on_from_the_node_before():
+def test_named_t2_and_t3_and_the_plot_flow_on_from_the_node_before():
     select = {"action": "polars_select", "exprs": ["id"]}
-    raw = recipe({"A": schema(["id", "a"], tier2=[select])}, plots={"p": plot("A", tier3=[{"action": "polars_drop", "columns": ["id"]}])})
+    raw = recipe({"A": schema(["id", "a"], tier2={"a_two": t2([select])}, tier3={"a_three": t3("a_two", [{"action": "polars_drop", "columns": ["id"]}])})},
+                 plots={"p": plot("a_three")})
     graph = build_graph(raw)
-    assert graph.columns_of("T1:A") == ("id", "a") and graph.columns_of("T2:A") == ("id",) and graph.columns_of("T3:p") == ()
+    assert graph.columns_of("T1:A") == ("id", "a") and graph.columns_of("T2:a_two") == ("id",) and graph.columns_of("T3:a_three") == ()
+    assert graph.columns_of("P:p") == ()
 
 
 def test_an_id_the_recipe_does_not_have_has_no_columns_and_has_node_tells_it_apart():
@@ -336,7 +380,7 @@ def test_an_id_the_recipe_does_not_have_has_no_columns_and_has_node_tells_it_apa
 
 
 def test_a_provider_fills_what_the_recipe_cannot_say_and_the_columns_flow_on():
-    raw = recipe({"A": schema(["id", "a"]), "B": schema(["id", "b"])}, {"J": join(["A", "B"], [JOIN], tier2=[FILTER])})
+    raw = recipe({"A": schema(["id", "a"]), "B": schema(["id", "b"])}, {"J": join(["A", "B"], [JOIN], tier2={"j_two": t2([FILTER])})})
     asked = []
 
     def provider(node_id):
@@ -346,7 +390,7 @@ def test_a_provider_fills_what_the_recipe_cannot_say_and_the_columns_flow_on():
     graph = build_graph(raw, columns_provider=provider)
     info = graph.column_info("T1:J")
     assert info.names == ("id", "a", "b") and info.how == "provider"
-    assert graph.columns_of("T2:J") == ("id", "a", "b")           # the filter keeps what the provider said
+    assert graph.columns_of("T2:j_two") == ("id", "a", "b")       # the filter keeps what the provider said
     assert set(asked) == {"T1:J"}                                 # the provider is asked where the recipe cannot say, never elsewhere
 
 
@@ -358,11 +402,10 @@ def test_a_provider_that_does_not_know_leaves_it_unknown():
 def test_nodes_with_column_lists_only_the_nodes_that_certainly_have_it():
     raw = recipe({"A": schema(["id", "a"]), "B": schema(["id", "b"])}, {"J": join(["A", "B"], [JOIN])}, {"p": plot("J")})
     graph = build_graph(raw)
-    assert graph.nodes_with_column("a") == ["DS:A", "T1:A", "T2:A"]
-    assert graph.nodes_with_column("id") == ["DS:A", "T1:A", "T2:A", "DS:B", "T1:B", "T2:B"]
-    assert graph.column_presence("b") == {"DS:A": "no", "T1:A": "no", "T2:A": "no", "DS:B": "yes", "T1:B": "yes", "T2:B": "yes",
-                                         "T1:J": "unknown", "T2:J": "unknown", "T3:p": "unknown"}
-    assert graph.nodes_with_unknown_columns() == ["T1:J", "T2:J", "T3:p"]
+    assert graph.nodes_with_column("a") == ["DS:A", "T1:A"]
+    assert graph.nodes_with_column("id") == ["DS:A", "T1:A", "DS:B", "T1:B"]
+    assert graph.column_presence("b") == {"DS:A": "no", "T1:A": "no", "DS:B": "yes", "T1:B": "yes", "T1:J": "unknown", "P:p": "unknown"}
+    assert graph.nodes_with_unknown_columns() == ["T1:J", "P:p"]
 
 
 def test_shared_columns_of_two_nodes_in_the_order_of_the_first():
@@ -478,10 +521,10 @@ def test_a_difference_in_null_values_alone_makes_two_tables_differ():
     assert graph.same_t1_definition("A", "C", SAME) is True
 
 
-def test_a_join_and_a_schema_never_share_a_definition_and_the_tier2_list_is_not_part_of_it():
-    raw = recipe({"A": schema(["id"], tier2=[SORT]), "B": schema(["id"])}, {"J": join(["A", "B"])})
+def test_a_join_and_a_schema_never_share_a_definition_and_the_named_places_are_not_part_of_it():
+    raw = recipe({"A": schema(["id"], tier2={"a_two": t2([SORT])}), "B": schema(["id"])}, {"J": join(["A", "B"])})
     graph = build_graph(raw)
-    assert graph.same_t1_definition("A", "B", SAME) is True        # only the tier 2 differs: T1 is the same (the same file, by content)
+    assert graph.same_t1_definition("A", "B", SAME) is True        # only a named T2 differs: T1 is the same (the same file, by content)
     assert graph.same_t1_definition("A", "J") is False
 
 
@@ -527,7 +570,7 @@ def test_a_plain_select_still_gives_the_names():
     assert build_graph(recipe({"A": schema(["id", "a_1"], tier1=[select])})).columns_of("T1:A") == ("id", "a_1")
 
 
-def test_a_join_step_that_names_a_table_that_is_not_an_ingredient_is_named():
+def test_a_join_step_that_names_a_table_that_is_not_in_from_is_named():
     step = {"action": "polars_join", "right_ingredient": "C", "on": "id", "how": "left"}
     raw = recipe({"A": schema(["id"]), "B": schema(["id"]), "C": schema(["id"])}, {"J": join(["A", "B"], [step])})
     with pytest.raises(RecipeGraphError) as error:
@@ -536,7 +579,7 @@ def test_a_join_step_that_names_a_table_that_is_not_an_ingredient_is_named():
     assert problem.path == "joins.J.tier1.steps[1]" and "'C'" in problem.message
 
 
-def test_a_join_step_on_a_listed_ingredient_is_fine():
+def test_a_join_step_on_a_table_listed_in_from_is_fine():
     step = {"action": "polars_join", "right_ingredient": "B", "on": "id"}
     build_graph(recipe({"A": schema(["id"]), "B": schema(["id"])}, {"J": join(["A", "B"], [step])}))
 
@@ -587,7 +630,7 @@ def test_an_audit_filter_keeps_the_columns_and_an_audit_drop_removes_a_named_col
     _add_audit(raw["data_schemas"]["A"]["tier1"], _audit({"action": "polars_drop", "columns": ["b"]}, 2))
     graph = build_graph(raw)
     assert graph.columns_of("T1:A") == ("id", "a")
-    assert graph.columns_of("T2:A") == ("id", "a") and graph.columns_of("T3:p") == ("id", "a")
+    assert graph.columns_of("P:p") == ("id", "a")
 
 
 def test_an_audit_drop_comes_after_the_authors_select_and_a_drop_of_an_absent_column_changes_nothing():
@@ -599,12 +642,12 @@ def test_an_audit_drop_comes_after_the_authors_select_and_a_drop_of_an_absent_co
     assert build_graph(raw).columns_of("T1:A") == ("id", "a")
 
 
-def test_an_audit_step_at_tier_2_and_tier_3_changes_the_columns_of_those_nodes_only():
-    raw = recipe(schemas={"A": schema(["id", "a"], tier2=[])}, plots={"p": plot("A", tier3=[])})
-    _add_audit(raw["data_schemas"]["A"]["tier2"], _audit({"action": "polars_drop", "columns": ["a"]}))
-    _add_audit(raw["analysis_groups"]["g"]["plots"]["p"]["tier3"], _audit({"action": "polars_drop", "columns": ["id"]}, 2))
+def test_an_audit_step_at_a_named_t2_and_t3_changes_the_columns_of_those_nodes_only():
+    raw = recipe(schemas={"A": schema(["id", "a"], tier2={"a_two": t2([SORT])}, tier3={"a_three": t3("a_two", [SORT])})}, plots={"p": plot("a_three")})
+    _add_audit(raw["data_schemas"]["A"]["tier2"]["a_two"], _audit({"action": "polars_drop", "columns": ["a"]}))
+    _add_audit(raw["data_schemas"]["A"]["tier3"]["a_three"], _audit({"action": "polars_drop", "columns": ["id"]}, 2))
     graph = build_graph(raw)
-    assert graph.columns_of("T1:A") == ("id", "a") and graph.columns_of("T2:A") == ("id",) and graph.columns_of("T3:p") == ()
+    assert graph.columns_of("T1:A") == ("id", "a") and graph.columns_of("T2:a_two") == ("id",) and graph.columns_of("T3:a_three") == ()
 
 
 def test_an_audit_step_the_recipe_cannot_describe_makes_the_columns_unknown_with_its_place_named():

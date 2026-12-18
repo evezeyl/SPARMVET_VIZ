@@ -19,7 +19,9 @@ from utils.ui_schema import STEP_KEYS, WIDGETS, schema_declaration_problems
 
 DATA, PLOT = spec()["engines"]["data_engine"][0], spec()["engines"]["plot_engine"][0]
 ELEMENTS = [name for name in spec()["elements"] if name != "tiers"]
-PLACES = {"schema": ["tier1", "tier2"], "join": ["tier1", "tier2"], "plot": ["tier3"]}
+PLACES = {"schema": ["tier1", "tier2", "tier3"], "join": ["tier1", "tier2", "tier3"]}
+# A named T2 or T3 (FROM-KEYWORD-FORMAT) is a place of its own, with its own optional data_engine; the forms API still addresses a place as
+# (element, table, tier), so the engine of ONE named place cannot be named there: slice S7 (BLUEPRINT forms) gives the named place its address.
 
 
 def catalogs(**extra):
@@ -44,10 +46,11 @@ def recipe(tier_engine=None):
     return {
         "id": "r", "spec_version": 1, "data_engine": DATA, "plot_engine": PLOT, "info": {"ui_label": "R", "extra_note": "free"},
         "data_schemas": {"A": {"ui_label": "A", "source": {"type": "local_tsv"}, "null_values": [], "strip": True,
-                               "input_fields": {"sample_id": {"type": "String"}}, "tier1": tier1, "tier2": {"steps": []}}},
-        "joins": {"J": {"ui_label": "J", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}, "tier2": {"steps": []}}},
-        "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "target_dataset": "A", "mapping": {"x": "sample_id"},
-                                                                   "layers": [{"name": "geom_bar"}], "tier3": {"steps": []}}}}},
+                               "input_fields": {"sample_id": {"type": "String"}}, "tier1": tier1,
+                               "tier2": {"a_two": {"ui_label": "A two", "steps": [{"action": "act_any", "col": "sample_id"}]}}}},
+        "joins": {"J": {"ui_label": "J", "from": ["A"], "tier1": {"steps": []}}},
+        "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "from": "A", "mapping": {"x": "sample_id"},
+                                                                   "layers": [{"name": "geom_bar"}]}}}},
     }
 
 
@@ -100,7 +103,8 @@ def test_form_of_holds_values_choices_and_problems():
     assert [p.code for p in form.field("input_fields").problems] == ["FD02"]
     assert [p.code for p in form.problems] == ["S01"]
     plot = form_of("plot", raw["analysis_groups"]["g"]["plots"]["p"], recipe=raw, catalogs=catalogs())
-    assert plot.field("target_dataset").choices == ("A", "J")
+    assert plot.field("from").choices == ("A", "J", "a_two")          # tables, joined tables and named places: one name space (D-1463)
+    assert form_of("join", raw["joins"]["J"], recipe=raw).field("from").choices == ("A",)
     assert plot.field("theme").choices == ("theme_bw",)
     assert plot.field("taxonomy").choices[0][0] == spec()["gallery"]["axes"][0]
     assert form_of("field", {"type": "String"}).field("categories").applies_to == ("Enum",)
@@ -118,8 +122,8 @@ def test_form_of_free_and_extra_keys():
 
 def test_facts_win_over_what_is_read():
     raw = recipe()
-    form = form_of("plot", {}, recipe=raw, facts={"recipe.tables_and_joins": ["X"]})
-    assert form.field("target_dataset").choices == ("X",)
+    form = form_of("plot", {}, recipe=raw, facts={"recipe.places": ["X"]})
+    assert form.field("from").choices == ("X",)
     with pytest.raises(ValueError):
         choices("no.such.source")
 
@@ -147,14 +151,19 @@ def test_the_form_offers_what_the_checker_accepts(element, tier):
     accepted = []
     for name in cat["actions"]:
         raw = recipe()
-        holder = {"schema": raw["data_schemas"]["A"], "join": raw["joins"]["J"], "plot": raw["analysis_groups"]["g"]["plots"]["p"]}[element]
+        holder = {"schema": raw["data_schemas"]["A"], "join": raw["joins"]["J"]}[element]
         step = {"action": name, **({"col": "sample_id"} if name == "act_any" else {})}
-        holder[tier]["steps"].append(step)
-        where = {"schema": "data_schemas.A", "join": "joins.J", "plot": "analysis_groups.g.plots.p"}[element] + f".{tier}.steps[1]"
+        if tier == "tier1":
+            holder[tier]["steps"].append(step)
+            where = {"schema": "data_schemas.A", "join": "joins.J"}[element] + ".tier1.steps[1]"
+        else:
+            holder[tier] = {"n": {"ui_label": "N", "steps": [step]}} if tier == "tier2" else {
+                "n": {"ui_label": "N", "from": "a_two", "steps": [step]}}
+            where = {"schema": "data_schemas.A", "join": "joins.J"}[element] + f".{tier}.n.steps[1]"
         result = check_recipe(raw, "build", catalogs=cat)
         if not [p for p in result.errors if p.path == where or p.path.startswith(where + ".")]:
             accepted.append(name)
-    ident = {"schema": "A", "join": "J", "plot": "p"}[element]
+    ident = {"schema": "A", "join": "J"}[element]
     assert list(place_actions(recipe(), (element, ident, tier), cat)) == accepted
 
 
@@ -165,6 +174,13 @@ def test_the_engine_of_the_block_is_read_as_the_checker_reads_it():
     assert place_actions(recipe(tier_engine=PLOT), ("schema", "A", "tier1"), cat) == ("act_plot",)
     with pytest.raises(ValueError):
         place_engine(recipe(), ("plot", "p", "tier1"))
+
+
+@pytest.mark.xfail(strict=True, reason="S7 (BLUEPRINT forms): a named T2 or T3 has no address of its own in place_engine and place_actions yet")
+def test_the_engine_of_a_named_place_is_its_own():
+    raw = recipe()
+    raw["data_schemas"]["A"]["tier2"]["a_two"]["data_engine"] = PLOT
+    assert place_engine(raw, ("schema", "A", "tier2")) == PLOT
 
 
 def test_step_place_problems_codes():
@@ -207,7 +223,7 @@ def test_layer_form_reads_the_registry_entry():
 
 SAMPLES = {"text": "a name", "long_text": "line one\nline two", "bool": False, "whole_number": 7, "choice": "A",
            "text_list": ["NA", "-"], "mapping": {"x": "col"}, "element": {"ui_label": "x"}, "elements": {"a": {"type": "String"}},
-           "element_list": [{"name": "geom_bar"}], "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+           "element_list": [{"name": "geom_bar"}], "table_list": ["A", "B"],
            "steps": [{"action": "act_any", "col": "x"}], "params": {"width": 0.5}, "taxonomy": {"family": "Ranking"},
            "completion": {"marker": "A_not_in_original_data", "meaning": "m"}, "fixed": 1, "free": ["a", {"b": 1}]}
 
@@ -227,7 +243,7 @@ def test_a_form_value_round_trips(kind):
 
 
 @pytest.mark.parametrize("kind,wrong", [("text", 3), ("bool", "yes"), ("whole_number", True), ("whole_number", 1.5), ("text_list", "NA"),
-                                        ("text_list", [1]), ("mapping", []), ("ingredients", [{"dataset_id": "A", "x": 1}]),
+                                        ("text_list", [1]), ("mapping", []), ("table_list", [{"dataset_id": "A"}]), ("table_list", "A"),
                                         ("element_list", [1]), ("steps", {}), ("params", [])])
 def test_a_value_of_another_form_does_not_fit(kind, wrong):
     assert not value_fits(kind, wrong)

@@ -1,9 +1,9 @@
 """A `polars_join` that writes `validate` can only stand in tier 1 (ST05), so the plain validate message needs no tier-2 or tier-3 path.
 
-The checker refuses a join action in any tier but tier1 (`recipe_check.py`, `steps()`:
-`if tier in ("tier2", "tier3") and step.get("action") in tier1_only: self.add("ST05", ...)`; `TIER1_ONLY` of `utils.action_names`
-holds JOIN, JOIN_ASOF and JOIN_WHERE). This pins the refusal for the three places a tier-2 or tier-3 list exists: the tier 2 of a join,
-the tier 2 of a schema plotted directly, and the tier 3 of a plot. The engine side: only the assembler runs joins, and it runs tier 1.
+The checker refuses a join action in any tier but tier1 (`recipe_check.py`, `named_tier()`:
+a step of a named place whose action is in `TIER1_ONLY` of `utils.action_names` gets ST05; it holds JOIN, JOIN_ASOF and JOIN_WHERE).
+This pins the refusal for the places a tier-2 or tier-3 list exists: a named T2 of a join, a named T2 of a schema, and a named T3 (D-1452; a plot
+holds no steps any more, D-1426). The engine side: only the assembler runs joins, and it runs tier 1.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_check_join_tier1_only.py -q
 """
@@ -23,19 +23,20 @@ def codes(raw):
 
 def test_a_join_with_validate_in_tier2_of_a_join_is_refused():
     raw = copy.deepcopy(valid())
-    raw["joins"]["AB"]["tier2"] = {"steps": [dict(JOIN)]}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 
 
 def test_a_join_with_validate_in_tier2_of_a_schema_is_refused():
     raw = copy.deepcopy(valid())
-    raw["data_schemas"]["A"]["tier2"] = {"steps": [dict(JOIN)]}
+    raw["data_schemas"]["A"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 
 
-def test_a_join_with_validate_in_tier3_of_a_plot_is_refused():
+def test_a_join_with_validate_in_a_named_t3_is_refused():
     raw = copy.deepcopy(valid())
-    raw["analysis_groups"]["g"]["plots"]["p"]["tier3"] = {"steps": [dict(JOIN)]}
+    raw["joins"]["AB"]["tier2"] = {"t2": {"ui_label": "T2", "steps": [{"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}]}}
+    raw["joins"]["AB"]["tier3"] = {"t3": {"ui_label": "T3", "from": "t2", "steps": [dict(JOIN)]}}
     assert "ST05" in codes(raw)
 
 

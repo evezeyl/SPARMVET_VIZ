@@ -11,7 +11,11 @@ recipe_structure(raw)  /  recipe_structure_of_file(path)
 sibling_map(path, structure)
     The file of each element (`!include` not resolved): rel_path -> {role, tier, schema_id, schema_type, siblings, ingredients}.
 build_plot_lineage(plot_id, path, structure=None)
-    Backward trace: data sources -> T1/T2 wrangling -> join -> plot (ADR-074, the export's lineage graph).
+    Backward trace: data sources -> T1 wrangling -> join -> the named places the plot reads -> plot (ADR-074, the export's lineage graph).
+
+The recipe is in the `from:` form (FROM-KEYWORD-FORMAT, `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 3 and 7.1):
+a joined table lists what it reads in `from:`, a named T2 or T3 is written under `tier2:` or `tier3:` of its table, and a plot reads
+a table or a named place by its `from:` (D-1425); the graph refuses the old form, so an old recipe has its refused places in `left_out`.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from __future__ import annotations
 # provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:sibling_map, function:build_plot_lineage
 # consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_loader.py
 # consumed_by: app/handlers/export_handlers.py
-# doc: .claude/knowledge/architecture_decisions.md#ADR-074
+# doc: .claude/knowledge/architecture_decisions.md#ADR-074, .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 7.1)
 # @end_deps
 
 import copy
@@ -32,7 +36,7 @@ import yaml
 
 from utils.recipe_graph import GraphProblem, RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
-from utils.recipe_tiers import METADATA_SCHEMA, SCHEMA_SECTIONS
+from utils.recipe_tiers import METADATA_SCHEMA, NAMED_TIERS, SCHEMA_SECTIONS
 
 # ── The structure of a recipe, from the recipe graph ──────────────────────────
 
@@ -53,16 +57,22 @@ class RecipeStructure:
     left_out: tuple
 
     def ingredients(self, join_id: str) -> list:
-        """The tables a join reads, in the order the recipe writes them (the first is the base); empty for a table, an unknown id or a join left out."""
+        """The tables a join reads (its `from:`), in the order the recipe writes them (the first is the base, D-1454); empty for a table, an unknown id or a join left out."""
         node = f"T1:{join_id}"
         if self.graph is None or not self.graph.has_node(node) or self.graph.node(node).collection_kind != "join":
             return []
         return [self.graph.node(parent).name for parent in self.graph.parents(node)]
 
-    def target_of(self, plot_id: str) -> Optional[str]:
-        """The table a plot reads, or None when the plot is not in the graph (it has no valid table: it is in `left_out`)."""
-        node = f"T3:{plot_id}"
-        return self.graph.plot_target(plot_id) if self.graph is not None and self.graph.has_node(node) else None
+    def from_of(self, plot_id: str) -> Optional[str]:
+        """The node a plot reads by its `from:` (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`, D-1425), or None when the plot is not in the graph
+        (it is in `left_out`)."""
+        node = f"P:{plot_id}"
+        return self.graph.plot_from(plot_id) if self.graph is not None and self.graph.has_node(node) else None
+
+    def table_of(self, plot_id: str) -> Optional[str]:
+        """The table whose place a plot reads (the table itself, or the table its named place is written in), or None when the plot is not in the graph."""
+        node = f"P:{plot_id}"
+        return self.graph.plot_table(plot_id) if self.graph is not None and self.graph.has_node(node) else None
 
 
 def recipe_structure(raw: Any) -> RecipeStructure:
@@ -78,7 +88,7 @@ def recipe_structure(raw: Any) -> RecipeStructure:
             if work is raw:
                 work = copy.deepcopy(raw)
             places = _places(work)
-            named = [(problem, places.get(_place_of(problem.path))) for problem in error.problems]
+            named = [(problem, places.get(problem.path)) for problem in error.problems]
             if not all(place is not None for _, place in named):
                 return RecipeStructure(None, tuple(left_out) + tuple(problem for problem, _ in named))
             left_out.extend(problem for problem, _ in named)
@@ -100,24 +110,40 @@ def recipe_structure_of_file(path: str) -> RecipeStructure:
     return recipe_structure(raw)
 
 
-def _place_of(path: str) -> str:
-    """The place to take out for a problem path: the plot itself when the problem names its `target_dataset`."""
-    return path[:-len(".target_dataset")] if path.endswith(".target_dataset") else path
+# A key of a plot entry that the graph names in a problem (a step list, the old `target_dataset`, its `from:`): the whole plot is left out.
+_PLOT_KEYS_LEFT_OUT_WHOLE = ("tier1", "tier2", "tier3", "steps", "target_dataset", "from")
 
 
 def _places(raw: dict) -> dict:
-    """{recipe path: (container, key or index)} for the places the graph names in its problems, with the same path words as the graph."""
+    """{recipe path: (container, key or index)} for the places the graph names in its problems, with the same path words as the graph.
+
+    What is taken out for a problem: the item of a join's `from:` it names, the join's `from:` (or old `ingredients`) as a whole, a tier written
+    in the old form, a named place (also for a problem at its `from:`), a tier-1 step of a join, and the whole plot for a problem at one of its keys."""
     places: dict = {}
 
     def mapping(path: str, container: dict) -> None:
         for key in container:
             places[f"{path}.{key}" if path else str(key)] = (container, key)
 
+    def named(path: str, body: Any) -> None:
+        if not isinstance(body, dict):
+            return
+        for tier in NAMED_TIERS:
+            places[f"{path}.{tier}"] = (body, tier)
+            held = body.get(tier)
+            if isinstance(held, dict):
+                for name in held:
+                    places[f"{path}.{tier}.{name}"] = (held, name)
+                    places[f"{path}.{tier}.{name}.from"] = (held, name)
+
     for section in SCHEMA_SECTIONS:
         places[section] = (raw, section)
         if isinstance(raw.get(section), dict):
             mapping(section, raw[section])
+            for sid, body in raw[section].items():
+                named(f"{section}.{sid}", body)
     places[METADATA_SCHEMA] = (raw, METADATA_SCHEMA)
+    named(METADATA_SCHEMA, raw.get(METADATA_SCHEMA))
     places["joins"] = (raw, "joins")
     joins = raw.get("joins")
     if isinstance(joins, dict):
@@ -125,10 +151,12 @@ def _places(raw: dict) -> dict:
         for jid, body in joins.items():
             if not isinstance(body, dict):
                 continue
-            places[f"joins.{jid}.ingredients"] = (body, "ingredients")
-            if isinstance(body.get("ingredients"), list):
-                for number in range(1, len(body["ingredients"]) + 1):
-                    places[f"joins.{jid}.ingredients[{number}]"] = (body["ingredients"], number - 1)
+            named(f"joins.{jid}", body)
+            for key in ("from", "ingredients"):
+                places[f"joins.{jid}.{key}"] = (body, key)
+            if isinstance(body.get("from"), list):
+                for number in range(1, len(body["from"]) + 1):
+                    places[f"joins.{jid}.from[{number}]"] = (body["from"], number - 1)
             tier1 = body.get("tier1")
             steps = tier1.get("steps") if isinstance(tier1, dict) else None
             if isinstance(steps, list):
@@ -140,7 +168,11 @@ def _places(raw: dict) -> dict:
         mapping("analysis_groups", groups)
         for gid, group in groups.items():
             if isinstance(group, dict) and isinstance(group.get("plots"), dict):
-                mapping(f"analysis_groups.{gid}.plots", group["plots"])
+                plots = group["plots"]
+                mapping(f"analysis_groups.{gid}.plots", plots)
+                for pid in plots:
+                    for key in _PLOT_KEYS_LEFT_OUT_WHOLE:
+                        places[f"analysis_groups.{gid}.plots.{pid}.{key}"] = (plots, pid)
     return places
 
 
@@ -161,9 +193,11 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
     """Parse a master data analysis recipe WITHOUT resolving !include, then build a map:
       rel_path → {role, tier, schema_id, schema_type, siblings: {input_fields, tier1, tier2}, ingredients}
 
-    A table or a join writes each tier as its own key (`tier1`, `tier2`, D-0250); a tier that is an !include has its file
-    registered (role "wrangling" for a table, "join" for a join, `tier` says which). A plot entry is the plot itself (D-0252):
-    written inline it is registered by its id, written as `!include` its file is registered too.
+    A table or a join writes its tier 1 as its own key (D-0250); a tier 1 that is an !include has its file registered (role "wrangling"
+    for a table, "join" for a join, `tier` "tier1"). A named T2 or T3 (under `tier2:` or `tier3:` of its table) is registered with role
+    "place", `tier` "tier2" or "tier3", `schema_id` its own id and `table` the id of its table: by the file of the whole place or of its
+    steps when it is an !include, else by its id. A plot entry is the plot itself (D-0252): written inline it is registered by its id,
+    written as `!include` its file is registered too.
 
     Uses a non-resolving subclass of SafeLoader so !include tags are captured
     as plain strings instead of being followed to disk: this is where the FILE of each element comes from. The ingredients of a join come
@@ -236,7 +270,6 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
 
         _reg_if_file(inp, "input_fields")
         _reg_if_file(tier1, wrn_role, "tier1")
-        _reg_if_file(tier2, wrn_role, "tier2")
 
         # For inline data analysis recipes (no !include files) register the schema_id itself as
         # a navigable key so TubeMap clicks can find this entry via ctx_map lookup.
@@ -245,6 +278,22 @@ def sibling_map(data_analysis_recipe_path_str: str, structure: RecipeStructure) 
             ctx[schema_id] = {"role": wrn_role, "schema_id": schema_id,
                               "schema_type": section_type, "siblings": sib,
                               "ingredients": ings}
+
+        # The named places of the table (D-1455, D-1470): the whole place, or its steps, may be an !include
+        for tier in NAMED_TIERS:
+            held = block.get(tier)
+            if not isinstance(held, dict):
+                continue
+            for place_id, place in held.items():
+                entry = {"role": "place", "tier": tier, "schema_id": place_id, "table": schema_id,
+                         "schema_type": section_type, "siblings": sib, "ingredients": []}
+                place_rel = _inc(place)
+                steps_rel = _inc(place.get("steps")) if isinstance(place, dict) else None
+                for rel in (place_rel, steps_rel):
+                    if rel:
+                        ctx[rel] = entry
+                if place_id not in ctx:
+                    ctx[place_id] = entry
 
     for section in ("data_schemas", "additional_datasets_schemas"):
         for sid, sdict in (tree.get(section) or {}).items():
@@ -288,15 +337,15 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
     str, str → list[dict]
 
     Returns an ordered list of step dicts representing the data pipeline
-    from raw sources through T1/T2 wrangling, assembly (join), to the
-    plot spec leaf.  T3 overlay nodes are appended by the caller
-    (export_handlers.py).
+    from raw sources through T1 wrangling, assembly (join), the named T2 and T3 the plot reads
+    by its `from:` (D-1425; each a "wrangling" step with the place id), to the plot spec leaf.
+    Audit overlay nodes are appended by the caller (export_handlers.py).
 
     Step dict shape:
         {
           "step":      int,   # 1-based position in the chain
           "type":      str,   # "data_source" | "wrangling" | "join" | "plot_spec"
-          "schema_id": str,   # ingredient / join / plot id
+          "schema_id": str,   # ingredient / join / named place / plot id
           "label":     str,   # human-readable label from data analysis recipe, else schema_id
           "rel":       str,   # include rel_path (empty if N/A; always empty for a data source: the recipe names no data file, D-0967)
         }
@@ -362,7 +411,8 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
     # ── Trace backward: the tables come from the recipe graph, the files from the sibling map ──────────────────
     if structure is None:
         structure = recipe_structure_of_file(data_analysis_recipe_path)
-    target_dataset = structure.target_of(plot_id)
+    target_dataset = structure.table_of(plot_id)
+    read_node = structure.from_of(plot_id)
     ctx_map = sibling_map(data_analysis_recipe_path, structure)
     steps: list[dict] = []
 
@@ -376,13 +426,26 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
         }
 
     def _wrangling_label(sid: str) -> str:
-        """`<id> / wrangling`, with a note when the schema has a tier-2 list (issue #77).
-
-        A schema's tier 2 runs only where a plot reads the schema directly; a join reads its tier 1. The note says so in
-        both places, so a node shared by both kinds of plot (the export deduplicates by id) is true for both."""
-        if structure.graph is not None and structure.graph.has_node(f"T2:{sid}") and structure.graph.node(f"T2:{sid}").steps:
-            return f"{sid} / wrangling (tier 1; tier 2 only where {sid} is plotted directly)"
+        """`<id> / wrangling`: the tier 1 of a table. A named T2 or T3 is a node of its own (D-1455), so no note of a tier 2 is needed here."""
         return f"{sid} / wrangling"
+
+    def _place_steps() -> list:
+        """The named places between the table and the plot, from the table down: [] when the plot reads the table itself."""
+        chain = []
+        node = read_node
+        while node is not None and structure.graph.node(node).kind in ("T2", "T3"):
+            chain.append(structure.graph.node(node))
+            parents = structure.graph.parents(node)
+            node = parents[0] if parents else None
+        return list(reversed(chain))
+
+    def _place_label(node) -> str:
+        """`<id> / T2: <ui_label>` (or T3), the place's readable name from the recipe (D-1451)."""
+        label = structure.graph.place_entry(node.id).get("ui_label")
+        return f"{node.name} / {node.kind}: {label}" if label else f"{node.name} / {node.kind}"
+
+    def _place_rel(place_id: str) -> str:
+        return next((r for r, e in ctx_map.items() if e.get("role") == "place" and e.get("schema_id") == place_id and r != place_id), "")
 
     def _tier1_node(sid: str, role: str):
         """The node of the tier 1 of a table (role "wrangling") or a join (role "join"): its include file, else the id
@@ -412,6 +475,9 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
             if wrn_rel:
                 steps.append(_step("wrangling", target_dataset,
                                    _wrangling_label(target_dataset), wrn_rel))
+
+        for node in _place_steps():
+            steps.append(_step("wrangling", node.name, _place_label(node), _place_rel(node.name)))
 
     steps.append(_step("plot_spec", plot_id, plot_label))
     return steps

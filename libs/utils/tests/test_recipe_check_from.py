@@ -1,0 +1,337 @@
+"""The `from:` form of a recipe (FROM-KEYWORD-FORMAT slice S1): the check codes F01 to F09, N02 over places, J16 and J17 on `from:`,
+and the six cases A to F of the study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md` section 5.2).
+
+Each code has a refusal and an accepted case. Every code was broken once in its source line and a test here failed (report of slice S1).
+Not built here: F10 (question 264 is open) and F11 (a proposal of the data-science review).
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_recipe_check_from.py -q
+"""
+import copy
+
+import pytest
+
+from utils import recipe_check
+from utils.recipe_check import check_recipe
+
+STEP = {"action": "polars_filter_demo", "columns": ["v"], "na": "keep"}
+CATALOGS = {
+    "actions": {
+        "polars_filter_demo": {"params": {"columns": {"widget": "column_selector", "multi": True, "required": True},
+                                          "na": {"widget": "enum", "options": ["keep", "remove"], "required": True}}},
+        "polars_join": {"params": {"right_ingredient": {"widget": "string", "required": True},
+                                   "how": {"widget": "enum", "options": ["left", "inner"], "required": True},
+                                   "on": {"widget": "string", "required": False}}},
+    },
+    "components": {"geom_col"}, "component_arguments": {"geom_col": None}, "themes": set(), "old_action_names": {},
+}
+
+
+def table(name: str) -> dict:
+    return {"ui_label": name, "description": "One row per sample.", "source": {"type": "local_tsv"},
+            "null_values": [], "strip": True,
+            "completion": {"marker": f"{name}_not_in_original_data", "meaning": "no result for this entity"},
+            "input_fields": {"id": {"type": "String", "is_entity_id": True}, "v": {"type": "Float64"}},
+            "tier1": {"steps": []}}
+
+
+def place(label: str, **extra) -> dict:
+    return {"ui_label": label, **extra, "steps": [dict(STEP)]}
+
+
+def plot(source: str) -> dict:
+    return {"ui_label": "P", "description": "Drawn.", "from": source, "mapping": {"x": "id", "y": "v"}, "layers": [{"name": "geom_col"}]}
+
+
+def recipe(**plots) -> dict:
+    """Two source tables A and B and the joined table AB from them; the plots given (default: one plot on AB)."""
+    return {
+        "id": "r", "spec_version": 1, "data_engine": "python-polars", "plot_engine": "python-plotnine",
+        "info": {"ui_label": "R", "description": "What it answers", "contact": "me"},
+        "data_schemas": {"A": table("A"), "B": table("B")},
+        "joins": {"AB": {"ui_label": "AB", "description": "A with B.", "from": ["A", "B"],
+                         "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
+        "analysis_groups": {"g": {"ui_label": "G", "description": "Question.", "plots": plots or {"p": plot("AB")}}},
+    }
+
+
+def check(raw, **kw):
+    return check_recipe(raw, "run", catalogs=CATALOGS, **kw)
+
+
+def codes(raw, **kw):
+    return [p.code for p in check(raw, **kw).errors]
+
+
+def test_the_base_recipe_passes():
+    result = check(recipe())
+    assert result.ok, [p.text() for p in result.errors]
+
+
+# ---- the cases A to F of the study, section 5.2: a recipe written by the rule is accepted ----
+
+def test_case_a_a_plot_on_a_named_t2_of_a_table_with_only_a_t1():
+    raw = recipe(p=plot("ab_counted"))
+    raw["joins"]["AB"]["tier2"] = {"ab_counted": place("Counted", why="One plot needs it.")}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_case_b_a_plot_on_a_named_t3_from_the_named_t2():
+    raw = recipe(p=plot("ab_per_plot"))
+    raw["joins"]["AB"]["tier2"] = {"ab_shared": place("Shared")}
+    raw["joins"]["AB"]["tier3"] = {"ab_per_plot": place("Per plot", **{"from": "ab_shared"})}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_case_c_plots_with_no_steps_read_a_table_or_its_named_t2():
+    raw = recipe(p=plot("AB"), q=plot("A"), s=plot("ab_t2"))
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_case_d_shared_steps_in_a_named_t2_and_each_plot_its_own_named_t3():
+    raw = recipe(p=plot("ab_country"), q=plot("ab_source"))
+    raw["joins"]["AB"]["tier2"] = {"ab_unique": place("One row per sample")}
+    raw["joins"]["AB"]["tier3"] = {"ab_country": place("By country", **{"from": "ab_unique"}),
+                                   "ab_source": place("By source", **{"from": "ab_unique"})}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_case_e_two_plots_read_one_shared_named_t3():   # D-1466, D-1467
+    raw = recipe(p=plot("ab_both"), q=plot("ab_both"))
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_both": place("Shared by two plots", **{"from": "ab_t2"})}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_case_f_one_named_t2_per_plot_on_one_table():   # D-1429: several named T2s from one T1
+    raw = recipe(p=plot("a_one"), q=plot("a_two"))
+    raw["data_schemas"]["A"]["tier2"] = {"a_one": place("One"), "a_two": place("Two")}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+# ---- D-lines named by the brief ----
+
+def test_d1453_a_source_table_writes_no_from():
+    raw = recipe()
+    assert "from" not in raw["data_schemas"]["A"]
+    assert check(raw).ok
+
+
+def test_d1454_a_join_from_a_list_is_accepted_and_ingredients_is_refused():
+    assert check(recipe()).ok
+    raw = recipe()
+    del raw["joins"]["AB"]["from"]
+    raw["joins"]["AB"]["ingredients"] = [{"dataset_id": "A"}, {"dataset_id": "B"}]
+    found = [p for p in check(raw).errors if p.code == "F02"]
+    assert found and "from" in found[0].message and "A, B" in found[0].fix
+    assert "F01" not in codes(raw)   # the old key is told once, not also as a missing from
+
+
+def test_d1455_a_named_t2_writes_no_from_and_a_flat_list_is_the_old_form():
+    raw = recipe(p=plot("ab_t2"))
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    assert check(raw).ok
+    raw["joins"]["AB"]["tier2"] = {"steps": [dict(STEP)]}
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "AB"
+    assert "F02" in codes(raw)
+    raw["joins"]["AB"]["tier2"] = [dict(STEP)]
+    assert "F02" in codes(raw)
+
+
+def test_d1451_f07_a_named_place_without_ui_label_is_refused():
+    for tier in ("tier2", "tier3"):
+        raw = recipe()
+        raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+        if tier == "tier3":
+            raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t2"})}
+        named = raw["joins"]["AB"][tier]
+        del next(iter(named.values()))["ui_label"]
+        assert "F07" in codes(raw), tier
+
+
+def test_d1470_f05_a_named_t3_reads_a_named_t2_of_its_own_table():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t2"})}
+    assert check(raw).ok
+    raw["joins"]["AB"]["tier3"]["ab_t3"]["from"] = "AB"   # its own T1
+    assert "F05" in codes(raw)
+
+
+def test_d1470_f05_no_named_t3_on_a_table_with_no_named_t2():
+    raw = recipe()
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "AB"})}
+    found = [p for p in check(raw).errors if p.code == "F05"]
+    assert found and "named T2" in found[0].text() and "tier2" in found[0].text()
+
+
+def test_f05_a_named_t3_that_reads_another_tables_t2_or_another_t3_is_refused():
+    raw = recipe()
+    raw["data_schemas"]["A"]["tier2"] = {"a_t2": place("A T2")}
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "a_t2"})}
+    assert "F05" in codes(raw)
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t2"}), "ab_t4": place("T4", **{"from": "ab_t3"})}
+    assert "F05" in codes(raw)
+
+
+def test_f05_a_join_reads_only_source_tables():   # D-0344
+    raw = recipe()
+    raw["joins"]["AC"] = copy.deepcopy(raw["joins"]["AB"])
+    raw["joins"]["AC"]["from"] = ["AB", "A"]
+    raw["joins"]["AC"]["tier1"] = {"steps": []}
+    assert "F05" in codes(raw)
+    raw["joins"]["AC"]["from"] = ["A"]
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+    raw["data_schemas"]["A"]["tier2"] = {"a_t2": place("A T2")}
+    raw["joins"]["AC"]["from"] = ["a_t2"]
+    assert "F05" in codes(raw)
+
+
+def test_d1463_n02_one_name_space_for_tables_joins_and_named_places():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"A": place("T2 named like a table")}
+    assert "N02" in codes(raw)
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab": place("T2 named like the join, other capitals")}
+    assert "N02" in codes(raw)
+    raw = recipe()
+    raw["data_schemas"]["A"]["tier2"] = {"same": place("A T2")}
+    raw["joins"]["AB"]["tier2"] = {"same": place("AB T2")}
+    assert "N02" in codes(raw)
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"x_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"X_T2": place("T3", **{"from": "x_t2"})}
+    assert "N02" in codes(raw)
+
+
+def test_d1463_a_plot_id_may_equal_a_place_id():
+    raw = recipe(ab_t2=plot("ab_t2"))
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+
+
+def test_d1454_j16_reads_the_first_name_of_from():
+    raw = recipe()
+    raw["metadata_schema"] = table("M")
+    raw["joins"]["AM"] = {"ui_label": "AM", "description": "A with the metadata.", "from": ["A", "metadata_schema"],
+                          "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "metadata_schema", "on": "id", "how": "left"}]}}
+    assert check(raw).ok, [p.text() for p in check(raw).errors]
+    raw["joins"]["AM"]["from"] = ["metadata_schema", "A"]
+    raw["joins"]["AM"]["tier1"]["steps"][0]["right_ingredient"] = "A"
+    found = [p for p in check(raw).errors if p.code == "J16"]
+    assert found and found[0].path.endswith(".from")
+
+
+def test_d1454_j17_the_metadata_in_from_must_be_joined():
+    raw = recipe()
+    raw["metadata_schema"] = table("M")
+    raw["joins"]["AM"] = {"ui_label": "AM", "description": "A with the metadata.", "from": ["A", "metadata_schema"],
+                          "tier1": {"steps": []}}
+    assert "J17" in codes(raw)
+
+
+# ---- the codes, each refused and accepted ----
+
+def test_f01_a_join_a_named_t3_or_a_plot_without_from():
+    raw = recipe()
+    del raw["joins"]["AB"]["from"]
+    assert "F01" in codes(raw)
+    raw = recipe()
+    del raw["analysis_groups"]["g"]["plots"]["p"]["from"]
+    assert "F01" in codes(raw)
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3")}
+    assert "F01" in codes(raw)
+
+
+def test_f02_the_old_forms_are_refused_with_the_new_text():
+    raw = recipe()
+    plot_entry = raw["analysis_groups"]["g"]["plots"]["p"]
+    del plot_entry["from"]
+    plot_entry["target_dataset"] = "AB"
+    found = [p for p in check(raw).errors if p.code == "F02"]
+    assert found and "from: AB" in found[0].fix
+    assert "F01" not in codes(raw)
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"data_engine": "python-polars", "steps": [dict(STEP)]}
+    assert "F02" in codes(raw)
+
+
+def test_f03_from_names_nothing():
+    raw = recipe(p=plot("AX"))
+    found = [p for p in check(raw).errors if p.code == "F03"]
+    assert found and "write A" in found[0].fix   # did you mean
+    raw = recipe()
+    raw["joins"]["AB"]["from"] = ["A", "C"]
+    assert "F03" in codes(raw)
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "nothing"})}
+    assert "F03" in codes(raw)
+
+
+def test_f04_a_cycle_is_refused():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t4"}), "ab_t4": place("T4", **{"from": "ab_t3"})}
+    assert "F04" in codes(raw)
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t2"})}
+    assert "F04" not in codes(raw)
+
+
+def test_f06_a_plot_holds_no_steps():
+    raw = recipe()
+    raw["analysis_groups"]["g"]["plots"]["p"]["tier3"] = {"steps": [dict(STEP)]}
+    found = [p for p in check(raw).errors if p.code == "F06"]
+    assert found and "named T2" in found[0].fix and "AB" in found[0].fix
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["analysis_groups"]["g"]["plots"]["p"]["steps"] = [dict(STEP)]
+    found = [p for p in check(raw).errors if p.code == "F06"]
+    assert found and "named T3" in found[0].fix
+
+
+def test_f08_an_empty_named_place_is_refused():   # D-1419
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": {"ui_label": "T2", "steps": []}}
+    assert "F08" in codes(raw)
+
+
+def test_f09_steps_and_data_engine_cannot_name_a_place():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"steps": place("Named steps")}
+    assert "F09" in codes(raw)
+    raw["joins"]["AB"]["tier2"] = {"data_engine": place("Named engine")}
+    assert "F09" in codes(raw)
+
+
+def test_st05_a_join_step_in_a_named_place_is_refused():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": {"ui_label": "T2", "steps": [
+        {"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}
+    assert "ST05" in codes(raw)
+
+
+def test_a_place_nobody_reads_is_allowed():   # D-1430
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_unread": place("Read by no plot")}
+    assert check(raw).ok
+
+
+def test_a_named_place_id_has_the_form_of_a_table_id():   # D-1286 through N01
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"bad/name": place("T2")}
+    assert "N01" in codes(raw)
+
+
+# ---- the break test of the cycle guard (the other codes were broken by hand in their source line, see the report of slice S1) ----
+
+def test_f04_can_fail(monkeypatch):
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2")}
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "ab_t4"}), "ab_t4": place("T4", **{"from": "ab_t3"})}
+    assert "F04" in codes(raw)
+    monkeypatch.setattr(recipe_check, "_cycles", lambda reads: [])
+    assert "F04" not in codes(raw)

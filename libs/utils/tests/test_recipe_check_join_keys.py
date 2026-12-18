@@ -87,7 +87,7 @@ def test_a_key_missing_from_the_left_declaration_is_j10():
 def test_a_left_key_brought_by_an_earlier_join_is_not_missing():
     raw = valid()
     raw["data_schemas"]["C"] = {**valid()["data_schemas"]["B"], "input_fields": {"id": {"type": "String"}, "c": {"type": "Int64"}}}
-    raw["joins"]["AB"]["ingredients"].append({"dataset_id": "C"})
+    raw["joins"]["AB"]["from"].append("C")
     raw["joins"]["AB"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "C", "on": "w", "how": "left"})
     raw["data_schemas"]["C"]["input_fields"]["w"] = {"type": "Int64"}
     assert codes(raw) == []
@@ -163,7 +163,7 @@ def test_an_empty_input_fields_is_unknown_the_ingestion_keeps_every_column():
 def test_a_table_with_unknown_fields_brought_by_an_earlier_join_makes_the_checker_silent():
     raw = valid()
     raw["data_schemas"]["C"] = {**valid()["data_schemas"]["B"], "input_fields": {}}
-    raw["joins"]["AB"]["ingredients"].append({"dataset_id": "C"})
+    raw["joins"]["AB"]["from"].append("C")
     raw["joins"]["AB"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "C", "on": "zzz", "how": "left"})
     assert codes(raw) == []
 
@@ -171,7 +171,7 @@ def test_a_table_with_unknown_fields_brought_by_an_earlier_join_makes_the_checke
 def test_a_suffixed_key_of_an_earlier_join_is_not_missing():
     raw = valid()
     raw["data_schemas"]["C"] = {**valid()["data_schemas"]["B"], "input_fields": {"id": {"type": "String"}, "w_right": {"type": "Int64"}}}
-    raw["joins"]["AB"]["ingredients"].append({"dataset_id": "C"})
+    raw["joins"]["AB"]["from"].append("C")
     raw["joins"]["AB"]["tier1"]["steps"].append({"action": "polars_join", "right_ingredient": "C", "left_on": "w_right", "right_on": "w_right", "how": "left"})
     assert "J10" not in codes(raw)
 
