@@ -115,7 +115,7 @@ def recipe_of(name):
     layers = layers_of(name)
     base, mapping = shape_of(name, layers)
     layers = ([{"name": base}] if base else []) + layers
-    return {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": layers}}}
+    return {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}
 
 
 def _draw(name):

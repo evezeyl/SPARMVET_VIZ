@@ -22,7 +22,7 @@ FORM = re.compile(r"^Plot 'p'(, layer (?P<n>\d+) \((?P<name>\w+)\))?: .+\. Fix: 
 
 
 def recipe(layers, mapping=None, **more):
-    return {"plots": {"p": {"target_dataset": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": layers, **more}},
+    return {"plots": {"p": {"from": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": layers, **more}},
             "plot_defaults": {}}
 
 

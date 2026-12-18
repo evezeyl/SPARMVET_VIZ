@@ -37,7 +37,7 @@ FAMILY = "DejaVu Serif"
 
 def recipe_plot(*layers):
     """The plot as a recipe draws it: a point layer, a facet, a title, and the layers of the case."""
-    spec = {"target_dataset": "d", "mapping": MAPPING, "facet_by": "f",
+    spec = {"from": "d", "mapping": MAPPING, "facet_by": "f",
             "layers": [{"name": "geom_point"}, {"name": "labs", "params": {"title": TITLE}}] + [dict(l) for l in layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}}, "p")
 
@@ -215,7 +215,7 @@ LONG = pl.DataFrame({"x": ["a long category name", "another long name", "third l
 
 
 def axis_plot(df, *layers, mapping=None):
-    spec = {"target_dataset": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}] + [dict(l) for l in layers]}
+    spec = {"from": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}] + [dict(l) for l in layers]}
     return VizFactory().render(df, {"plots": {"p": spec}}, "p")
 
 

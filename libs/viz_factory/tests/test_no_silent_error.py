@@ -27,7 +27,7 @@ FORM = re.compile(r"^Plot 'p', layer (?P<n>\d+) \((?P<name>\w+)\): .+\. Fix: .+\
 
 
 def spec(layers, **more):
-    return {"target_dataset": "d", "mapping": {"x": "x", "y": "y", "color": "g"}, "layers": layers, **more}
+    return {"from": "d", "mapping": {"x": "x", "y": "y", "color": "g"}, "layers": layers, **more}
 
 
 def recipe(layers, **more):
@@ -106,7 +106,7 @@ def test_a_position_with_no_layer_before_it_fails(name):
 def test_a_position_after_its_geom_still_works(name):
     geom = {"name": "geom_point" if name in ("position_jitter", "position_jitterdodge", "position_nudge") else "geom_bar"}
     mapping = {"x": "g", "fill": "g"} if geom["name"] == "geom_bar" else {"x": "x", "y": "y", "color": "g"}
-    plot = VizFactory().render(DF, {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": [geom, {"name": name}]}}}, "p")
+    plot = VizFactory().render(DF, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": [geom, {"name": name}]}}}, "p")
     plot.draw()
 
 
@@ -203,7 +203,7 @@ def test_the_yaml_example_of_the_component_renders_and_draws(name):
         mapping = {"x": "g", "fill": "g"}
     if only_geom_text:
         mapping["label"] = "g"
-    VizFactory().render(DF, {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": layers}}}, "p").draw()
+    VizFactory().render(DF, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}, "p").draw()
 
 
 # -- ggtitle, xlab, ylab: a missing key used to give an empty text ----------------------------------------------

@@ -52,7 +52,7 @@ NOT_COMPONENTS = {
     "stage": "an expression inside a mapping; a recipe maps columns only",
     "arrow": "an argument object of geom_segment and geom_path; a recipe holds data, not objects",
     "as_labeller": "turns a function into a labeller; a recipe holds no function",
-    "ggplot": "the plot itself, built by the factory from `target_dataset` and `mapping`",
+    "ggplot": "the plot itself, built by the factory from `from` and `mapping`",
     "ggsave": "saving a file; the export does it",
     "qplot": "a shortcut that builds a whole plot",
     "save_as_pdf_pages": "saving a file; the export does it",
@@ -466,7 +466,7 @@ def test_a_hidden_parameter_is_written_through_the_component_unless_it_is_one_of
 
 def run_layers(mapping, layers):
     from viz_factory.viz_factory import VizFactory, draw_checked
-    figure = draw_checked(VizFactory().render(TABLE, {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": layers}}}, "p"))
+    figure = draw_checked(VizFactory().render(TABLE, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}, "p"))
     return [t.get_text() for axis in figure.axes for t in axis.get_xticklabels()]
 
 

@@ -31,7 +31,7 @@ def themes_of(*names, **partial_params):
 
 
 def plot_of(*layers):
-    spec = {"target_dataset": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}] + [dict(l) for l in layers]}
+    spec = {"from": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}] + [dict(l) for l in layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}}, "p")
 
 
@@ -106,7 +106,7 @@ def test_the_resolved_config_of_a_plot_with_no_theme_names_plotnines_default_and
 
 def test_a_theme_in_plot_defaults_is_the_theme_of_a_plot_that_writes_none(tmp_path):
     from plotnine import theme_light
-    plot = VizFactory().render(DF, {"plots": {"p": {"target_dataset": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}]}},
+    plot = VizFactory().render(DF, {"plots": {"p": {"from": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}]}},
                                     "plot_defaults": {"theme": "theme_light"}}, "p")
     assert pixels(plot, tmp_path, "factory") == pixels(by_hand(theme_light()), tmp_path, "hand")
 
@@ -138,7 +138,7 @@ RECIPE_DEFAULT_THEME = {"layers": [{"name": "theme_bw", "params": {"base_family"
 
 
 def default_plot(*plot_layers):
-    spec = {"target_dataset": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}] + [dict(l) for l in plot_layers]}
+    spec = {"from": "d", "mapping": MAPPING, "layers": [{"name": "geom_point"}] + [dict(l) for l in plot_layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}, "plot_defaults": RECIPE_DEFAULT_THEME}, "p")
 
 

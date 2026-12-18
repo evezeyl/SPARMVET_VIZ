@@ -19,7 +19,7 @@ DF = pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [3.0, 1.0, 2.0], "g": ["a", "b", "
 
 
 def plot(layer, mapping=None):
-    spec = {"target_dataset": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, layer]}
+    spec = {"from": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, layer]}
     return VizFactory().render(DF, {"plots": {"p": spec}}, "p")
 
 

@@ -32,7 +32,7 @@ EXPECTED_FAILURES: dict = {}
 
 
 def draw(theme_name, params=None):
-    spec = {"target_dataset": "d", "mapping": {"x": "x", "y": "y", "color": "g"},
+    spec = {"from": "d", "mapping": {"x": "x", "y": "y", "color": "g"},
             "layers": [{"name": "geom_point"}, {"name": theme_name, "params": params or {}}]}
     plot = VizFactory().render(DF, {"plots": {"p": spec}}, "p")
     return plot, plot.draw()

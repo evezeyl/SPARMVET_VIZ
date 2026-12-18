@@ -21,7 +21,7 @@ MISSING = "NoSuchFontXyz"
 
 
 def render(*layers):
-    spec = {"target_dataset": "d", "mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, *layers]}
+    spec = {"from": "d", "mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, *layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}, "plot_defaults": {}}, "p")
 
 

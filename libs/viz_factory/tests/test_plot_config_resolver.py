@@ -247,7 +247,7 @@ class TestTitleIsNotSeededFromTheSpec:
     """D-0253: the plot content has no `title`; the figure title is the `title` argument of a `labs` layer."""
 
     def test_a_title_key_of_the_spec_is_refused_as_an_unknown_key(self):
-        assert unknown_spec_keys({"target_dataset": "d", "title": "T"}) == ["title"]
+        assert unknown_spec_keys({"from": "d", "title": "T"}) == ["title"]
 
     def test_the_labs_layer_keeps_its_title_and_the_flat_labels_stay_empty(self):
         spec = {"mapping": {"x": "a"}, "layers": [{"name": "geom_bar"}, {"name": "labs", "params": {"title": "From labs"}}]}
@@ -262,11 +262,11 @@ class TestEntryKeysAreIgnoredNotRefused:
 
     def test_the_decided_entry_keys_are_not_unknown(self):
         entry = {"plot_engine": "python-plotnine", "ui_label": "L", "description": "d", "comment": "c",
-                 "taxonomy": {"family": "Ranking"}, "tier3": {"steps": []}, "target_dataset": "d", "mapping": {}, "layers": []}
+                 "taxonomy": {"family": "Ranking"}, "tier3": {"steps": []}, "from": "d", "mapping": {}, "layers": []}
         assert unknown_spec_keys(entry) == []
 
     def test_a_key_that_is_on_no_list_is_still_unknown(self):
-        assert unknown_spec_keys({"target_dataset": "d", "theem": "theme_bw"}) == ["theem"]
+        assert unknown_spec_keys({"from": "d", "theem": "theme_bw"}) == ["theem"]
 
     def test_the_entry_keys_are_read_from_the_specification_not_from_a_second_list(self):
         from utils.recipe_check import spec
@@ -279,7 +279,7 @@ class TestEntryKeysAreIgnoredNotRefused:
         assert "title" not in entry_keys and "title" not in content_keys
 
     def test_the_entry_keys_survive_a_round_trip_through_the_normaliser(self):
-        entry = {"ui_label": "L", "taxonomy": {"family": "Ranking"}, "target_dataset": "d", "mapping": {"x": "a"}, "layers": []}
+        entry = {"ui_label": "L", "taxonomy": {"family": "Ranking"}, "from": "d", "mapping": {"x": "a"}, "layers": []}
         assert serialise_plot_spec(normalise_plot_spec(entry))["ui_label"] == "L"
         assert serialise_plot_spec(normalise_plot_spec(entry))["taxonomy"] == {"family": "Ranking"}
 
