@@ -175,7 +175,9 @@ def test_keep_my_copy_writes_one_event_and_changes_nothing_else(world):
     assert event is not None and after["events"][-1] == event and event["kind"] == sr.EVENT_TEMPLATE_KEPT
     assert after["events"][:-1] == before["events"] and len(after["events"]) == len(before["events"]) + 1
     changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
-    assert changed == {"events", "revision", "last_used"}, f"Keep changes the event list only (and the revision and time of every write): {changed}"        # MUTATION M2 fails here
+    # `last_used` has a resolution of one second (utils.timestamps.now_iso): the write may fall in the same second as the one before, so it may be equal; it never goes back
+    assert changed in ({"events", "revision"}, {"events", "revision", "last_used"}), f"Keep changes the event list only (and the revision and time of every write): {changed}"        # MUTATION M2 fails here
+    assert after["last_used"] >= before["last_used"]
     assert (world.manager.folder_of(world.sid) / copy_file).read_bytes() == copy_bytes, "the session's copy is untouched"
     clear_data_analysis_recipe_cache()
     again = world.view.materialize_tier1(DEMO, TABLE, world.tmp / "tables" / f"{DEMO}@{TABLE}.parquet").collect()
