@@ -313,6 +313,7 @@ The design study is done: `.claude/design/studies/from_keyword_2026-12/DESIGN.md
 
 257.1 Where do the steps go when a table has only some tiers? Steps that prepare one plot go in a named T3, and a named T2 is made only when several readers share the steps. Your reading (the next tier after the last one the table has) is the other option.
 Recommendation: the one-plot rule (option b). It keeps the meaning of the tiers, and the stored tables keep their values.
+Your answer (Eve, 2026-12-18): option a, with the sharing rule. Steps unique to one plot go in the tier that is empty before the plot (the next available: a named T2 when the table has only T1, a named T3 when it has a T2). Steps shared by several plots go in the lowest tier that still lets all of them work; repeated steps are regrouped there and written once. The order in the recipe is steps, more steps, plot; the plot comes last and only draws. The last table before a plot shows the data the plot uses.
 
 257.2 A named place without `ui_label`: an error or only an advice?
 Recommendation: an error, as for a group and a plot.
@@ -365,9 +366,126 @@ Flags for you to see before you answer:
 
 Your answer: ______
 
+### 258. The lost column pick in the filter form, after a plot change (asked 2026-12-18)
+
+Task text (FILTER-FORM-LOST-PICK-1, in tasks.md): a column picked right after a real change of columns, while the plots are being drawn, is lost. The builder's probe lost the pick 15 times out of 15 (switch plot tab, choose `year` 0 to 300 ms later). The cause is reasoned, not proven: the server cannot see a click that waits behind its running work.
+
+DECIDED lines that bear on it: D-0893 (the filter form stays in the left Filters panel; the column drop is next to the table). D-1420 (tables and plots are separate places). Nothing decided says how a pick made during a redraw should behave.
+
+Does it still make sense after the `from:` decision (D-1424 to D-1430)? Yes, most likely: the `from:` change moves which table a plot reads, not the filter form. Not verified by a run.
+
+Options:
+A. Accept it and document it: choose the column after the plot has loaded.
+B. Make the app less busy on a plot change (a performance task). It narrows the window; it does not remove it.
+C. Show a notice. The server would have to guess what was clicked.
+D. A small piece in the browser that keeps the last pick across the redraw. It removes the loss, but the present rule excludes a client-side piece unless you allow it.
+
+Recommendation (the builder's reasoning): A now, with B as a task. D only if you accept a client-side piece.
+
+Your answer: ______
+
+### 259. The points of the five HOME and audit tasks (249.5) (asked 2026-12-18)
+
+For each point: the DECIDED line that already answers it (checked in the ledger), then only what is still open. Nothing is closed before you have read this list.
+
+1. HOME-MODE-SWITCH-SCROLL (tasks.md): keep the scroll position when switching Exploration and Audit? No decision found. Options: keep it, or start at the top. Open.
+2. HOME-3B-SHOWN-TABLE-STEPS-PROVISIONAL (tasks.md): D-1420 makes a table a place. It does not say which steps the right panel lists for a shown table. Open: (a) only the steps at that table or above it; (b) also the steps below it.
+3. HOME-STEP-BAR-FORM-IN-BAR (tasks.md): option (a) is answered by D-0893 (the form stays in the left Filters panel). Open: options (b) one form in the bar in both modes and (c) a two-phase mount. Both go against D-0893, so they need your word.
+4. STEP-BAR-VISUAL-READING (tasks.md): no decision; it is your reading of the bar on screen (words, order, the fold-out, 1100 px wide). Open: your reading.
+5. SLICE-B-POINTS-FOR-THE-OWNER (tasks.md), point by point:
+   a. Data choice starts on T3: no decision. Open.
+   b. A change of plot tab or source table removes the exploration filters: D-0311 covers the change of tier only. Open: should the plot-tab and source-table change clear them too?
+   c. In Audit mode, "Send to Audit" and the column drop only while T3 is viewed: the column drop placement is covered by D-0893; the rest is not. Open.
+   d. A restored session with audit steps opens Audit mode: answered by D-1435 (your answer 249.8). Covered; no question.
+   e. The export record line "Screen view": no decision. Open.
+   f. A static setup shows T3 where it showed T2: no decision; D-1420 changes when a table has a T3. Open; to rewrite after the `from:` change.
+   g. The right sidebar lists exploration filters under "Active Filters": no decision. Open.
+   h. The texts of the strip, the badges and the notices: no decision. Open: your confirmation.
+   i, j, l. Sessions (a warning for a recipe edited since a save; the session list with cards of other recipes; the script `migrate_config_vocabulary.py --sessions`): these change with the `from:` change. Not asked now; to rewrite after it.
+   k. A setup file with interactivity off and comparison on is refused: no ledger line found, code not read. Open: is the refusal wanted? (The check is not verified.)
+
+Your answer: ______
+
+### 260. The points of four tasks that may be covered by decisions (249.15) (asked 2026-12-18)
+
+Only a list. Nothing is closed. CHECK-ON-SELECT stays open as it is (your answer 249.15).
+
+1. CLEAN-SAVED-1 (remove saved versions made before the new engine; never source data): covered as a rule by D-0090 (DECIDED 2026-11-15). The work is not done yet. The `from:` change adds the removal of old sessions (D-1443, your answer 248.1), so the task needs a re-run after it. Question: close it as covered by D-0090, and keep the re-run as a step of the `from:` change?
+2. SESSIONS-MANY-DATASETS (one recipe on many datasets; sessions with a comment; four questions): partly covered by D-0186 (changing data is not a failure; changing a recipe is). The four questions are not covered. The session format changes with `from:`. Question: rewrite the task after the `from:` change, or close it now?
+3. STAT-FUNCTION-NONFINITE-WARN-1 (warn on infinite or NaN values in a function curve): covered by D-0275 (DECIDED: deferred until a recipe needs a function curve). Question: keep it deferred? Recommendation: yes.
+4. RULE-SECTION-8-BROWSER-FILES (the browser command in the rules gives 4 of the 26 browser files): partly covered by D-0798 (the rule text now selects files by script). The rest of the section was not checked. A change of the rule needs your yes. Question: is the rule to be corrected to the script's list? Recommendation: yes; the builder checks the section first.
+
+Your answer: ______
+
+### 261. Export report: the two parts `# Results` and `# Technical` (your answer 249.19, ledger D-1447) (asked 2026-12-18)
+
+The task EXPORT-BUILT-DIFFERS-C5 (`.claude/tasks/tasks.md`, line 1422) changes the export report into two top parts. In plain words: `# Results` comes first, for the user: one section per group, one entry per plot or table result, and the table of changes. Then `# Technical`: a guide to the bundle that says where each file is (the recipe names, the audit steps file, the data files, each named T3 file, the session). Today the report has no top part and every section is at the same level. Neither part holds a copy of the recipe.
+
+The DECIDED lines:
+- D-0491 (`.claude/knowledge/decision_ledger.md`, line 525): two top parts, `# Results` first, then `# Technical`.
+- D-1320 (line 1475): no "recipe as run" listing and no full recipe in the report; the report is the reminder of what was changed and why.
+- D-1447 (line 1602): the two parts stay; Technical is a guide with pointers; Results is for the user, with the table of changes; the named T3 files and the `from:` names go in. The ledger marks the wording as my reading of your words, to confirm.
+
+A draft of the new text, with the outline and sample lines, is in `tmpAI/reports/export_report_parts_draft.md` (sections 2 and 3). Please read it.
+
+The points of the draft that are still open, (a) to (i). "Waits 257" means the point depends on the `from:` design of question 257.
+- (a) Are named T3s shown under Results as table results? Options: (1) every named T3 under Results; (2) only the named T3s that no plot reads; (3) none under Results, all under Technical. Recommendation of the draft: (1), so the T3 file a plot reads sits next to the plot. Waits 257.
+- (b) Do named T2s appear in the report at all? Recommendation of the draft: pointers under Technical only. Waits 257.
+- (c) Where do Methods, Processing Issues and the audit trail sit (Technical or Results), and is the audit trail grouped or flat? Not decided. Does not wait for 257. The draft gives no recommendation.
+- (d) The five places that show a plot id instead of its label: the label, the id, or both? Not decided. Does not wait for 257. The draft gives no recommendation.
+- (e) A named T2 or T3 without `ui_label`: an advice or an error? Waits 257 (question 257.2 recommends an error). The draft gives no recommendation.
+- (f) The rule for steps when a table has only some tiers (D-1443): it decides in which tier an audit step lands. Answered: question 257.1 (D-1450), option a with the sharing rule. The draft gives no recommendation.
+- (g) Show the "why" line of a place under its plot in Results? Recommendation of the draft: yes. Waits 257.
+- (h) The file name in the bundle comes from the named T3 id, not from the plot. Recommendation of the draft: yes. Waits 257 (question 257.8); the T3-file part of the task waits for item 166 in `tasks.md`.
+- (i) Data paths relative to the bundle (D-1437): not decided that they change now. Waits 257 (question 257.10).
+
+Your answer: ______
+
+### 262. Rows a plot does not draw: what counts as "specified" (task PLOT-ROWS-NOT-DRAWN, your answer 249.11b, D-1439) (asked 2026-12-18)
+
+In plain words: a plot leaves out rows whose number in x or y is empty or not a number. Today the only word about it is a console line: the user never sees it on screen and it is not in the export. The task would add a line under the plot ("N of M rows not drawn: reason").
+
+The DECIDED line: D-1439 (2026-12-18, ledger line 1594): a line says how many plot rows are not drawn, only when the recipe does not state the missing-value treatment (249.11b). What "stated" means is open: that is the question here.
+
+What the study found (`tmpAI/reports/plot_rows_not_drawn_study.md`, run with plotnine 0.15.4):
+- Today the drop is silent on screen. plotnine's "Removed N rows" goes to the console only; nothing in viz_factory catches it; the export does not hold it.
+- A recipe can state the treatment today in one way: the layer parameter `na_rm: true`. Upstream steps (`polars_drop_nulls`, `polars_drop_nans`, `polars_fill_null`, `polars_fill_nan`, a filter with `na`) also remove the rows before the plot; then the count at the plot is 0 and no line shows anyway.
+- A reliable count: the app counts the rows itself from the table and the mapped columns. Reading plotnine's warning text is possible but counts the same row twice when two layers draw it (2 rows, 2 + 2), and it mixes axis-limit removals with missing values.
+
+Silent pitfalls, first:
+1. `na_rm: true` also hides rows that the axis limits cut off. plotnine removes them and says nothing (verified).
+2. In a line or a smooth, a missing value breaks the line but removes no row, so no count can show it. The picture has a gap and no word.
+3. Today the warning reaches neither the screen nor the export. This is a silent loss now, whatever you choose.
+
+The options (each shows the line only when the count is above zero):
+- a. "Specified" = `na_rm: true` on the layer. Simplest: one visible switch per layer, already in the recipe. Con: it also hides axis-limit removals; two layers need it on each.
+- b. "Specified" = `na_rm: true`, or an upstream step on the mapped columns. Closest to what the recipe does, but the app must trace the steps back from the plot; a wrong match silences a real loss; large effort; when it works the count is 0 anyway.
+- c. A new recipe key on the plot (for example `missing_values: drop` or `show`). Clear for the author; a new format key to check, document and migrate; a second way beside `na_rm`.
+- d. Always show the line when the count is above zero. No judgment, but it nags a recipe that said "ignore", against D-1439.
+- e. Option a plus the reason split, for example "2 missing, 3 outside the limits you set". Most informative; more code and tests.
+
+The panel's view (`tmpAI/panel/plot_rows/scientist.md` and `user.md`): both recommend a. Their points: the app counts the rows itself from the table and the mapped columns and names the column; rows outside the axis limits are counted as not drawn, as a separate number; a line or smooth gap gets its own sentence; the same sentence in HOME, the export report and the Gallery picture. The scientist adds: never show the sum of the warning counts as rows.
+
+Coordinator's recommendation: option a, with the panel's points. Reason: it is the one visible place where the recipe says "ignore missing values" for the drawing; upstream steps already give a count of 0; b and c cost much for little gain; d goes against D-1439. Option e can follow later.
+
+Proposed wording (the user panel):
+- "2 of 6 rows not drawn: no value in column 'y'."
+- "5 of 6 rows not drawn: 2 have no value in 'y'; 3 are outside the axis limits you set."
+- Line plot: "2 rows have no value in 'y': the line is broken there."
+- Help text of `na_rm`: "Ignore rows with missing values without any message. This also hides rows cut off by axis limits."
+
+Sub-questions:
+(1) Which option: a, b, c, d or e? Recommendation: a.
+(2) Should rows cut off by the axis limits count as "not drawn", as a separate number? Recommendation: yes.
+(3) Should a line or smooth with a missing value get its own sentence ("2 rows have no value in 'y': the line is broken there")? Recommendation: yes.
+(4) Where does the line show: HOME, the export report and the Gallery picture? Recommendation: all three, with the same sentence. The Gallery picture would have to carry the line, and the export must hold what the user sees.
+(5) Is the proposed wording right, or do you want other words? Options: accept it, or choose other words; the panel's examples are the starting point.
+
+Your answer: ______
+
 ## Counts
 
-2026-12-18, latest: open questions 8 (250 to 257; 257 is the `from:` design study with 15 points and flags (a) to (e)). Before that: 2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.52 are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
+Answered since (D-1444 to D-1450): 249.16 to 249.20 and 257.1; the rest of 257 (257.2 on) is open. 2026-12-18, latest: open questions 13 (250 to 262; 258 to 262 were asked the same day: 258 the lost column pick, 259 the five HOME and audit points, 260 the four tasks covered by decisions, 261 the two parts of the export report). Before that: 2026-12-18, latest: open questions 8 (250 to 257; 257 is the `from:` design study with 15 points and flags (a) to (e)). Before that: 2026-12-18, latest: open questions 7 (250 to 256, asked by the coordinator from held points: 250 the New join form, 251 the open plot with a picked table, 252 a double click outside the lineage, 253 the slow test, 254 a BLUEPRINT comment edge, 255 the second line of the data-changed notice, 256 a data file that ends with two blank lines). Answers of 2026-12-18 to 248 and 249.1 to 249.15 are in the file and in the ledger lines D-1424 to D-1443; 249.16 to 249.20 and 257.1 are answered (D-1444 to D-1450); 249.21 to 249.52 and 257.2 on are not answered. Before that: 2026-12-17, latest: open questions 2 (248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410; 248.0 answered, D-1417 to D-1419; the study now recommends option E; 248.1 to 248.6 open; RECIPE-TABLES-NO-PLOT no longer waits for a 248 question; 249, task-cleaning 2026-12-17: 50 points, 249.1 to 249.52 with 249.29 and 249.34 dropped as answered by the ledger, D-0946 and D-1140; open). Answered and recorded: 245 to 247 (D-1408 to D-1416, D-1420). Before that: 2026-12-17, latest: open questions 2 (247, points b, c and e of the Tables list, D-1397 and D-1398; 248, where a recipe writes the tier 3 steps of a table no plot reads, D-1410, six sub-questions; RECIPE-TABLES-NO-PLOT waits for 248.4). Answered in the file, not yet in the ledger lines of this count: 245 and 246, and 247 point a. Before that: 2026-12-17, latest before: open questions 3 (245, a recipe with tables and no plot, D-1401: three details; 246, a click on a BLUEPRINT problem from HOME, D-1407; 247, the Tables list in HOME, D-1397 and D-1398). Before that: 2026-12-17, same day: open questions 1 (245, a recipe with tables and no plot, D-1401: three details). Before that: open questions 0. Answered and recorded: 240 to 244 (D-1397 to D-1407). Before that: open questions 5 (240, Exploration reaching a table no plot reads; 241, the kinds of table the BLUEPRINT add-table button adds; 242, whether an information line counts as a problem on the BLUEPRINT map and tree; 243, the function get_plot_ids_in_group retired with the old BLUEPRINT code; 244, going from a BLUEPRINT problem to the place that fixes it). Before that: open questions 4 (240, 241, 242, 243). Answered and recorded: 239 (D-1394 to D-1396). Before that: 2026-12-17, earlier: open questions 3 (239, 240, 241). Before that: 2026-12-17, later: open questions 1 (239, the BLUEPRINT map in the centre). Before that:
 2026-12-17: open questions 0. Answered and recorded: 234 to 238 (D-1372 to D-1393). Before that:
 2026-12-16, latest: open questions 5 (234, the Windows release long paths; 235, tier 2 on a table no plot reads; 236, adding a table to an open recipe in BLUEPRINT; 237, the dated export name too long; 238, the BLUEPRINT map and the Claude helper). Before that:
 2026-12-16, night (later): open questions 4 (234, 235, 236, 237; none blocks tonight's builds). Before that:
