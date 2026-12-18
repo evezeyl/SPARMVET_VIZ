@@ -348,26 +348,44 @@ Your answer (Eve, 2026-12-18), in her words rephrased: option b, with this rule.
 257.8 Which files does the export write for the data of a plot? Option a: one file per named place (`<table>/T3_data_<name>.tsv`), and the README says which file each plot reads. Option b: both the place files and a copy per plot.
 Recommendation: option a (D-1430). It replaces the per-plot file of D-1269; please confirm.
 
+Your answer (Eve, 2026-12-18): a, with two changes. One file per NON-EMPTY named place (a place with no steps writes no file). The file name has no `_data`: the tier says it is data, e.g. `<table>/T3_<name>.tsv` and `<table>/T2_<name>.tsv`. The README says which place each plot reads.
+
 257.9 An old session or an old export bundle that the app still finds: refuse it with one plain line, hide it silently, or delete it at start?
 Recommendation: refuse it with one plain line ("saved by an older version of the app; it cannot be opened"). The line already exists for format 10.
+
+Your answer (Eve, 2026-12-18): refuse with one plain line, as already decided for now. It does not matter much: the sessions can be reproduced, and the app is still in development; she will look again after. She notes that the shorter file names (257.8) also help against long names on Windows.
 
 257.10 Are relative data paths changed in the same change? Sessions break anyway, so one break is better than two.
 Recommendation: yes, in the same change (D-1437 says "consider").
 
+Your answer (Eve, 2026-12-18): yes, in the same change if possible (one break instead of two).
+
 257.11 What name does HOME's data choice show? "T3: <name>" (D-1427) or the `ui_label` (D-1429)?
 Recommendation: "T3: <ui_label>", with the id on hover. Please confirm.
+
+Your answer (Eve, 2026-12-18): tier plus `ui_label`, e.g. `T2: <ui_label>` and `T3: <ui_label>`, with the id on hover. This covers named T2s too (D-1427 and D-1429 are reconciled this way).
 
 257.12 Two joins that repeat each other (the same first steps): merge them into one joined table with two named T2s, so that the steps are computed once, or keep them as two tables?
 Recommendation: merge for cgmlst_hamming, where the first steps are identical and no value changes. Your private recipe is yours to decide: its two tables differ in their last 5 steps.
 
+Your answer (Eve, 2026-12-18): merge if possible, but a repeat can be voluntary for another reason, so it is not forced. READING, flagged (not her words): merge `cgmlst_hamming`; for her private recipe merge the identical first part where nothing else asks for two tables, and tell her each case before changing it; in general the migration lists the repeated steps it finds and merges only where nothing says the repeat is wanted.
+
+Added by Eve (2026-12-18), with 257.13: the merge is fine in the demo apps (her words: 'you can merge in our demo apps').
+
 257.13 One name space per recipe for the ids of named places? A named T2 or T3 id is unique among all table, join and named-place ids of the recipe, so `from:` never needs a table prefix. Plot ids stay in their own name space.
 Recommendation: yes, one name space.
+
+Your answer (Eve, 2026-12-18): one name space per recipe. A table, joined table, named T2 and named T3 have unique ids; plot ids stay separate.
 
 257.14 The names of the new places: the migration proposes a name for every new named T2 and T3. Names are reviewed later with you (D-1427); this is a list to read, not a choice to make now.
 Recommendation: read the list when the migration is ready.
 
+Your answer (Eve, 2026-12-18): the data scientist agent (`panel-scientist`) chooses good, readable names for the demo recipes' new places and for their `ui_label`; she fixes them afterwards.
+
 257.15 May two plots read the same named T3? Already decided by D-1419 (a T3 may be shared by several plots): no answer needed unless you want to change it.
 Recommendation: keep D-1419.
+
+Your answer (Eve, 2026-12-18): no change; keep D-1419 (a named T3 may be shared by several plots).
 
 Your answer 257.1 (D-1450) changed the study; these points come from that update.
 
@@ -375,7 +393,7 @@ Your answer 257.1 (D-1450) changed the study; these points come from that update
 Decided lines: D-1428 (there is no T4; a repeat is allowed only when no lower place serves every reader, and each kept repeat is listed with its reason); D-1450 (the sharing rule, your answer 257.1).
 Options: (1) repeat the shared steps in each plot's named T3 and list each repeat with its reason. (2) Add the shared steps at the end of the existing named T2, but only when no other reader sees that T2; repeat otherwise. (3) Allow a T4 (not decided; D-1428 says there is none).
 Proposal of the study: (1) as the default, and (2) only when the T2 has one reader, because moving steps into a T2 changes what every other reader of that T2 sees. No shipped recipe is affected.
-Your answer: ______
+Your answer (Eve, 2026-12-18): two plots can read the same named T3 (D-1419). The shared step goes into one named T3 after the existing named T2, read by both plots: no repeat, no T4. FLAG (coordinator's addition, not her words): if each plot also needs its own further steps after the shared step, no place is left; those steps are then repeated and listed with their reason (option 1), unless she decides otherwise.
 
 257.17 The ST22 plots multi_resistance_by_country and multi_resistance_by_source (study section 5.5 ii).
 Facts: both read ResFinder_with_metadata. They are the same 9 steps, except the column named in step 1 (polars_fill_null on country or source). Step 2 (polars_unique on sample_id, keep: first, maintain_order: true) is the same in both, but it stands after the step that differs.
