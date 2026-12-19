@@ -48,7 +48,7 @@ from viz_factory.old_names import old_component_names
 DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"
 PRIVATE_PREFIX = "app_surveillance"
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
-SKIP_DIRS = {".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules"}      # never searched for recipes (M-3)
+SKIP_DIRS = {".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules", "USER_DIRECTORY"}      # never searched for recipes (M-3, N-2)
 COMMAND = "PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py"
 
 
@@ -144,12 +144,19 @@ def search_roots(outcomes: dict, project: Path) -> list:
     return roots
 
 
+def private_folder(path: Path, root: Path) -> str:
+    """The first folder with a private name on the way to `path` (relative to `root`): what is said in a NOT CHECKED line instead of the name of a file."""
+    parts = path.relative_to(root).parts
+    first = next(i for i, part in enumerate(parts) if PRIVATE_PREFIX in part)
+    return Path(*parts[:first + 1]).as_posix()
+
+
 def shared_include_problems(outcomes: dict, project: Path = Path(".")) -> tuple:
     """({recipe: why it is refused}, notes). A file that a recipe of the run includes and that the run rewrites must be right for EVERY recipe that includes
-    it: every recipe under the project root (not `.git`, `.claude`, `tmpAI`, `tmp`, `.venv`, `node_modules`) is searched, BY BYTES, for other recipes that include
+    it: every recipe under the project root (not the folders of SKIP_DIRS: `.git`, `.claude`, `tmpAI`, `tmp`, `.venv`, `node_modules`, `USER_DIRECTORY`) is searched, BY BYTES, for other recipes that include
     it. One outside the run refuses the recipe (both must be named in one command); one inside the run must plan exactly the same new text for it, or both are
     refused. A private recipe is opened only when the person names it (--only FILE --include-private): one that is not named is listed in a NOT CHECKED line
-    instead (only a RECIPE: a fragment in a private folder is not listed). A recipe that cannot be read is listed in a NOT CHECKED line too. One line says which
+    instead; a fragment in a private folder is never named, but its number and the private folder are said in a NOT CHECKED line (N-1). A recipe that cannot be read is listed in a NOT CHECKED line too. One line says which
     folder was searched."""
     written = {}
     for path, out in outcomes.items():
@@ -160,7 +167,7 @@ def shared_include_problems(outcomes: dict, project: Path = Path(".")) -> tuple:
     if not written:
         return {}, []
     in_run = {Path(p).resolve(): p for p in outcomes}
-    others, not_opened, unreadable, fragments = [], [], [], 0
+    others, not_opened, unreadable, fragments, private_folders = [], [], [], 0, []
     roots = search_roots(outcomes, project)
     for root in roots:
         for candidate in walk_files(root, ".yaml"):
@@ -171,6 +178,9 @@ def shared_include_problems(outcomes: dict, project: Path = Path(".")) -> tuple:
                     not_opened.append(candidate)
                 else:
                     fragments += 1
+                    folder = private_folder(candidate, root)
+                    if folder not in private_folders:
+                        private_folders.append(folder)
                 continue
             if is_recipe_file(candidate, unreadable) and candidate not in others:
                 others.append(candidate)
@@ -196,12 +206,17 @@ def shared_include_problems(outcomes: dict, project: Path = Path(".")) -> tuple:
                     refused.setdefault(each, why)
     names = sorted(Path(t).name for t in written)
     listed = f"{len(names)} included file(s) this run rewrites ({', '.join(names[:3])}{', ...' if len(names) > 3 else ''})"
-    notes.append(f"SEARCHED for other recipes that include a rewritten file: {', '.join(str(r) for r in roots)} (everything below it, but not .git, .claude, tmpAI, "
-                 f"tmp, .venv, node_modules). A recipe outside it was NOT checked.")
+    notes.append(f"SEARCHED for other recipes that include a rewritten file: {', '.join(str(r) for r in roots)} (everything below it, but NOT these folders, which were left "
+                 f"out: {', '.join(sorted(SKIP_DIRS))}). A recipe outside it was NOT checked, and neither was one in a folder that was left out.")
+    where = ', '.join(private_folders)
     if not_opened:
         notes.append(f"NOT CHECKED: the private recipe(s) {', '.join(p.name for p in not_opened)} were not opened (a private recipe is opened only when you "
                      f"name it with --only FILE --include-private), so it was not checked whether they include one of the {listed}; if one does, name it with --only too"
-                     + (f" ({fragments} other file(s) in private folders were not opened either)" if fragments else ""))
+                     + (f" ({fragments} other file(s) in the private folder(s) {where} were not opened either: a recipe among them was NOT checked; if one includes "
+                        f"one of these files, name it with --only FILE --include-private)" if fragments else ""))
+    elif fragments:
+        notes.append(f"NOT CHECKED: {fragments} file(s) in the private folder(s) {where} were not opened, so it was not checked whether a recipe among them includes one "
+                     f"of the {listed}; if one does, name it with --only FILE --include-private")
     if unreadable:
         notes.append(f"NOT CHECKED: the recipe(s) {', '.join(p.name for p in unreadable)} cannot be read, so it was not checked whether they include one of the "
                      f"{listed}; make them readable and run again")
@@ -232,7 +247,7 @@ def command_tokens(args) -> list:
 
 def interrupted_runs(recipes, project: Path, private_ok: bool) -> list:
     """[(holder recipe, manifest, why it cannot be read or None)] of every interrupted run that holds a recipe named now, or a file such a recipe includes.
-    The whole project is searched (not `.git`, `.claude`, `tmpAI`, `tmp`, `.venv`, `node_modules`): the manifest of a run over several recipes lies beside the first."""
+    The whole project is searched (not the folders of SKIP_DIRS): the manifest of a run over several recipes lies beside the first."""
     named = {real(r) for r in recipes}
     wanted = set(named)
     for recipe in recipes:

@@ -857,7 +857,7 @@ class TestSearchWholeProject:
         line = next(line for line in done.stdout.splitlines() if line.startswith("NOT CHECKED"))
         assert "app_surveillance_n.yaml" in line and "Bracken" not in done.stdout and "Summary_input_fields" not in done.stdout
 
-    def test_l1_a_private_folder_with_only_fragments_gives_no_not_checked_line(self, tmp_path):
+    def test_l1_a_private_folder_with_only_fragments_names_no_recipe_and_no_fragment(self, tmp_path):
         mapping = TestThirdReviewCli().shared(tmp_path)
         (tmp_path / "recipes" / "r2.yaml").unlink()
         folder = tmp_path / "recipes" / "app_surveillance_n"
@@ -865,6 +865,56 @@ class TestSearchWholeProject:
         (folder / "Bracken_input_fields.yaml").write_text("fields: []\n", encoding="utf-8")
         done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--mapping", str(mapping))
         assert "Bracken" not in done.stdout and not any(line.startswith("NOT CHECKED: the private recipe") for line in done.stdout.splitlines())
+
+    @staticmethod
+    def opened_files(monkeypatch):
+        """Every file that is read through Path.read_text or Path.read_bytes (a list that grows)."""
+        opened = []
+
+        def spy(real):
+            def read(self, *a, **k):
+                opened.append(str(self))
+                return real(self, *a, **k)
+            return read
+        for name in ("read_text", "read_bytes"):
+            monkeypatch.setattr(Path, name, spy(getattr(Path, name)))
+        return opened
+
+    def private_folder_recipe(self, tmp_path):
+        """A recipe in a private-named folder whose own name is not private; it includes the file that the run rewrites."""
+        return self.above(tmp_path, other_dir="recipes/app_surveillance_dir")
+
+    def test_n1_a_recipe_in_a_private_folder_is_not_opened_and_is_named_as_not_checked_with_the_count(self, tmp_path, monkeypatch):
+        mapping = self.private_folder_recipe(tmp_path)
+        opened = self.opened_files(monkeypatch)
+        monkeypatch.chdir(tmp_path)
+        assert cli.main(["--project-root", str(tmp_path), "--only", "recipes/r.yaml", "--mapping", str(mapping)]) == 0
+        assert any(p.endswith("r.yaml") for p in opened) and not any("app_surveillance_dir" in p for p in opened)
+
+    def test_n1_the_not_checked_line_says_it_whenever_a_file_was_not_opened(self, tmp_path):
+        mapping = self.private_folder_recipe(tmp_path)
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
+        lines = [line for line in done.stdout.splitlines() if line.startswith("NOT CHECKED")]
+        assert len(lines) == 1, done.stdout
+        assert "1 file(s)" in lines[0] and "recipes/app_surveillance_dir" in lines[0] and "whether a recipe among them includes" in lines[0]
+        assert "other.yaml" not in done.stdout                         # the file is counted, never named
+
+    def test_n1_nothing_private_gives_no_not_checked_line(self, tmp_path):
+        mapping = self.above(tmp_path)
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
+        assert not any(line.startswith("NOT CHECKED") for line in done.stdout.splitlines()), done.stdout
+
+    def test_n2_user_directory_is_not_opened_and_the_searched_line_says_what_was_left_out(self, tmp_path, monkeypatch):
+        mapping = self.above(tmp_path, other_dir="USER_DIRECTORY/mine")
+        opened = self.opened_files(monkeypatch)
+        monkeypatch.chdir(tmp_path)
+        assert cli.main(["--project-root", str(tmp_path), "--only", "recipes/r.yaml", "--mapping", str(mapping)]) == 0
+        assert any(p.endswith("r.yaml") for p in opened) and not any("USER_DIRECTORY" in p for p in opened)
+        out = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping)).stdout
+        line = next(line for line in out.splitlines() if line.startswith("SEARCHED"))
+        for left_out in (".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules", "USER_DIRECTORY"):
+            assert left_out in line, left_out
+        assert "left out" in line and "other.yaml" not in out
 
     @pytest.mark.parametrize("where", ["recipe", "fragment"])
     def test_l2_a_file_that_is_not_utf8_gives_one_plain_line_never_a_traceback(self, tmp_path, where):
