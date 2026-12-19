@@ -4,9 +4,8 @@ Stated before the run: a file must end in the project folder, in a folder the ca
 and `~` are followed; a path that ends outside is refused for its table with one plain line that names it; the list cannot widen the allowed folders; Windows rules (other drive,
 network share, case, `\\`) are judged by the same function.
 
-Mutation index (each made once, the named test failed): M1 `judge_data_path` always True -> test_inside_outside_and_dotdot; M2 the realpath of the file is replaced by its lexical form ->
-test_a_link_that_leads_outside_is_refused; M3 `is_within` compares by string prefix (`/a/proj` and `/a/proj2`) -> test_a_folder_that_only_starts_with_the_same_letters_is_outside;
-M4 the drive is not compared on Windows -> test_windows_other_drive_and_share_and_case.
+Mutation index (each made once, the named tests failed): M1 `judge_data_path` always True -> 11 tests (test_inside_outside_and_dotdot, the link, tilde, locations, pipeline);
+M2 the realpath of the file replaced by its lexical form (`os.path.normpath`) -> test_a_link_that_leads_outside_is_refused.
 Not testable here: a real Windows `realpath` (junctions, drive letters of this machine); only the comparison of resolved texts runs on Linux (PureWindowsPath).
 """
 from __future__ import annotations

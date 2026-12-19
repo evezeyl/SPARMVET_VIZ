@@ -8,8 +8,8 @@ Stated before the run:
 - sessions, imported bundles and BLUEPRINT sessions read their own copies and still open when the original file lies in no allowed folder;
 - every example-data list that ships (except the private one of the maintainer's own recipe, which is not judged here) is accepted by the app's folders.
 
-Mutation index (each made once, the named test failed): A1 `folders_from` leaves out the pipeline folder -> test_the_pipeline_folder_counts_by_key_and_by_variable;
-A2 the orchestrator ignores `allowed_data_folders` -> test_home_reader_...; A3 `copy_listed` copies without asking the list reader (a listed outside file copied) -> test_a_session_copy_...
+Mutation index (made once, the named tests failed): A1 `folders_from` leaves out the folder of the pipeline data file -> test_the_pipeline_folder_counts_by_key_and_by_variable and
+test_the_pipeline_file_is_judged_by_the_same_folders is unaffected (it hands the folders itself); the judge always True (M1 of `libs/utils/tests/test_data_folders.py`) fails 11 tests there.
 Not testable on Linux: a real Windows drive or network path (`libs/utils/tests/test_data_folders.py` judges the texts with PureWindowsPath).
 """
 from __future__ import annotations
