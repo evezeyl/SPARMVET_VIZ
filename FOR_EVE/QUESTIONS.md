@@ -185,7 +185,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-19): yes, close AGENT-PROBE-1. Verified: no start probe in the code path; `available()` (`app/blueprint/helper_adapters.py:113-125`) has no caller outside tests; a missing `claude` command shows as "not installed" at "Ask Claude" (`helper_adapters.py:136`); the helper was redesigned (D-1157, D-1300).
 
 249.33 **TB-W**: read the "Stack batches" words in `TEST_LAB.md`; they block TB3. Say when you can.
-   Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design.
+   Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design. LATER (2026-12-19, in the coordinator chat): the pattern study asked two points and she answered: Q1 a (a pattern that matches two files in one batch: she picks one, the screen names both with their number of rows, nothing is stacked before she picks, the pick is logged); Q2 the files of a batch lie directly in the batch folder (no subfolders).
 
 249.35 **RECIPE-NAME-RULE and WRITE-TEST-AT-START**: still wanted? Recommend: narrow RECIPE-NAME-RULE to a check in the upload and the BLUEPRINT save only (the writers it names are gone); keep WRITE-TEST-AT-START as it is.
    Your answer (Eve, 2026-12-19) on RECIPE-NAME-RULE: b. Drop the rule: there is a better way now (the session keeps its own copy of the recipe, D-1034; the export holds the original, D-1292). Flag: this reverses the naming-convention part of D-0437 and D-0441 (b) and D-0390 (`name_date`, refusal of a same-name upload; the upload handler is deleted). READING, not asked: no `name_date` check is built and no shipped recipe is renamed. WRITE-TEST-AT-START: a. Split it: build now, as a small task, a plain error at every first write (sessions folder blank page `app/src/server.py:149`, `app/modules/session_manager.py:274`; export blaming Quarto `app/handlers/export_handlers.py:2070`; bootloader clean-up `app/src/bootloader.py:201-216`; bundle import), with no switch; the optional write test (D-0440, D-0441, off by default, with the conditions of the security check) stays a later task for when a deployment asks; the eight open choices wait.
@@ -677,6 +677,42 @@ Your answer (Eve, 2026-12-19): all five points answered above: (a) C, (b) after 
 - (e) The recipe format version stays 1 (D-0469), but the spec header says a change of keys changes the version. Keep 1 and correct the header sentence, or raise the version to 2?
 
 Your answer (Eve, 2026-12-19): 267 is answered point by point above: (a) a; (b) a only (inform, nothing refused); (c) merge, results totally identical; (d) a, keep two tables; (e) a: the recipe format version stays 1 (D-0469) and the sentence in the spec header is corrected (the old recipes are refused by F02 and F06 with the new form named).
+
+### 268. The name_date form of D-0435 at the import of a bundle (asked 2026-12-19; follow-up of 249.35)
+
+D-0435 says: at the import of a bundle the app asks for the recipe's name in the form name_date and refuses a name that exists. You dropped the name_date rule (249.35). In the code no recipe name is asked or refused at an import; only an existing session is refused (`app/modules/session_import.py:265`). The import makes a session with its own copy of the recipe, so no recipe file is written that could overwrite another.
+- a. Drop D-0435 as a whole (recommended).
+- b. Keep the rest of D-0435 and drop only the name_date form.
+
+Your answer: ______
+
+### 269. Keep the scroll position on a switch of Exploration and Audit? (asked 2026-12-19; from the 266 review)
+
+You decided (259.1) to keep the scroll position. HOME-AUDIT-ENTRY-MOVE includes it (D-1488). Option C (one mode, 266) removes the switch, so this part would be built and then removed. C comes after the `from:` slices and the entry move.
+- a. Leave the scroll fix out; the page keeps jumping until C is built (recommended by the coordinator).
+- b. Build it now and remove it with C.
+
+Your answer: ______
+
+### 270. Gallery taxonomy: five points of the merged panel (D-1559) (asked 2026-12-19; sources `.claude/design/studies/gallery_merged_2026-12/`)
+
+Nothing is decided. The corrections of pictures and texts are made in the one pass after the recipe migration, each changed picture shown to you first (decided).
+- (1) "Family" and "what it shows" become one search filter "Question" (compare groups, spread of values, over time, relate two measurements, parts of a whole). (a) the app derives it from the chart type (recommended: 23 of 34 examples say the same thing in both tags; con: an example cannot be an exception); (b) the author types it; (c) keep the two tags.
+- (2) Sample size: (a) bands of the smallest drawn group (under 10, 10 to 29, 30 to 99, 100 or more, "summary table, n not in the file") and a "needs at least" per chart type (recommended; the limits are conventions and the page must say so); (b) keep the words, rewrite the definitions.
+- (3) Difficulty: (a) show the number of layers on the card, no filter (recommended: with today's rule 17 of 34 examples have the wrong tag; reopens D-0402 for this tag); (b) keep the filter with a written rule.
+- (4) Data pattern: remove "(Faceted)" (a layout, not data) and add words for three numbers with a category and for counts only. Recommended yes.
+- (5) New filter "what a mark is": every observation, a summary made by the plot, a summary already in the file; derived by the app. Recommended yes.
+
+Your answer: ______
+
+### 271. Names of the 20 new places (D-1465) (asked 2026-12-19; `.claude/design/studies/from_keyword_2026-12/PLACE_NAMES.md`)
+
+It blocks nothing: the migration uses the proposed names as PROVISIONAL and you fix them when you review the demo recipes.
+- (1) The table of ids and labels per recipe: yes, or your corrections. The five least sure: one_row_per_sample (or sample_resistance), plasmid_counts (or plasmid_samples), samples_with_era (or samples_2023_2025), hits_by_virulence_count (or rows_by_virulence_count), percent_typed (or isolate_percent_typed).
+- (2) Some ids must be short (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one) because Windows limits the path length. (a) accept short ids, the label says the rest (recommended); (b) shorten the table ids (stored names change); (c) a longer limit (a smaller choice of folders on Windows).
+- (3) The place that keeps one row per sample takes the first gene hit of each sample, so its gene columns show one hit, not the whole sample. (a) the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)" (recommended, you read the label in Audit); (b) only a comment in the recipe.
+
+Your answer: ______
 
 ## Counts
 
