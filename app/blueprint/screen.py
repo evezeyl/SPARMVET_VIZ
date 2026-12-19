@@ -149,7 +149,7 @@ def blueprint_ui(helper=None):
 
 @module.server
 def blueprint_server(input, output, session, settings: BlueprintSettings):
-    store = DraftStore(settings.folder)
+    store = DraftStore(settings.folder, data_folders=settings.data_folders)
     model: reactive.Value[Optional[ScreenModel]] = reactive.Value(None)
     rev = reactive.Value(0)                         # goes up after every change of the draft or of the choice (a render reads it, never sets it)
     selected = reactive.Value("")                   # the key of the node chosen in the tree

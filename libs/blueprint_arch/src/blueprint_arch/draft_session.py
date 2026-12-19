@@ -54,6 +54,7 @@ import yaml
 
 from blueprint_arch.new_recipe import new_recipe_draft
 from utils.durable_io import fsync_dir, fsync_file
+from utils.data_folders import default_data_folders
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.path_length import path_problem
 from utils.recipe_check import RECIPE_ID_FORM, spec
@@ -168,7 +169,10 @@ class DraftSession:
     texts back byte for byte, also after the session was closed and opened again; a file changed outside BLUEPRINT is never
     overwritten by undo or redo (`utils.recipe_edit.Journal`)."""
 
-    def __init__(self, folder: Union[str, Path], *, clock: Callable[[], str] = now_iso) -> None:
+    def __init__(self, folder: Union[str, Path], *, clock: Callable[[], str] = now_iso, data_folders: Tuple[Path, ...] = ()) -> None:
+        # D-1596: the folders (besides the project folder) a data file named by the draft's example data may lie in, handed in by the app from the deployment; the draft's own folder is
+        # always one of them (its own copies, `data/`)
+        self.data_folders: Tuple[Path, ...] = (Path(folder).absolute(), *map(Path, data_folders))
         self.folder = Path(os.path.normpath(Path(folder).absolute()))
         self.card = _read_card(self.folder)
         self.recipe_folder = self.folder / RECIPE_DIR
@@ -320,11 +324,12 @@ class DraftStore:
 
     `windows`: judge the path lengths as on Windows (None: the system the app runs on; the tests pass True)."""
 
-    def __init__(self, root: Union[str, Path], *, clock: Callable[[], str] = now_iso, windows: Optional[bool] = None) -> None:
+    def __init__(self, root: Union[str, Path], *, clock: Callable[[], str] = now_iso, windows: Optional[bool] = None, data_folders: Tuple[Path, ...] = ()) -> None:
         self.root = Path(os.path.normpath(Path(root).absolute()))
         self.sessions = self.root / "sessions"
         self.clock = clock
         self.windows = windows
+        self.data_folders: Tuple[Path, ...] = tuple(Path(f) for f in data_folders)      # D-1596: what the deployment allows for data files (the app builds it); see DraftSession
 
     # ids and folders
     def _new_id(self) -> str:
@@ -356,7 +361,7 @@ class DraftStore:
         _write_atomic(tmp / CARD, _card_text(card))
         os.replace(tmp, self.sessions / sid)
         fsync_dir(self.sessions)
-        return DraftSession(self.sessions / sid, clock=self.clock)
+        return DraftSession(self.sessions / sid, clock=self.clock, data_folders=self.data_folders)
 
     def _card(self, sid: str, name: str, recipe_id: str) -> dict:
         return {"session_format": SESSION_FORMAT, "id": sid, "name": name, "created": self.clock(), "recipe_id": recipe_id,
@@ -388,7 +393,7 @@ class DraftStore:
     def open(self, session_id: str) -> DraftSession:
         """Restore a session where it was left (its files and its journal as they are on disk); the preview's tables are removed."""
         folder = self._folder(session_id)
-        session = DraftSession(folder, clock=self.clock)
+        session = DraftSession(folder, clock=self.clock, data_folders=self.data_folders)
         preview = folder / PREVIEW_DIR
         shutil.rmtree(preview, ignore_errors=True)
         preview.mkdir()
@@ -518,7 +523,7 @@ class DraftStore:
         listing = example_data_file_of(source)
         if not listing.is_file():
             return []
-        found = read_example_data(listing, recipe_id)
+        found = read_example_data(listing, recipe_id, allowed=(*default_data_folders(), source.parent, *self.data_folders))      # the original's list: the project, its own folder, what the deployment allows
         notes = [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}
@@ -624,7 +629,7 @@ class DraftStore:
                     if rel not in names:
                         notes.append(f"The file {rel} is listed by the session but is not in the session file.")
                 recipe_folder = tmp / RECIPE_DIR
-                found = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder)
+                found = read_example_data(example_data_file_of(recipe_folder / f"{recipe_id}.yaml"), recipe_id, base=recipe_folder, allowed=(recipe_folder,))      # the session file's own copies
                 missing = [t for t, e in found.entries.items() if not e.usable]
                 if missing:
                     notes.append(f"The example data of {', '.join(missing)} is not in the session file (it was exported without the data); give the data files again.")

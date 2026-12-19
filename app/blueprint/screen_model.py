@@ -43,6 +43,7 @@ from app.blueprint.settings import BlueprintSettings
 from app.shared.catalogues import checker_catalogs
 from blueprint_arch.draft_session import DATA_DIR, DraftSession
 from utils import recipe_branch, recipe_tiers
+from utils.data_folders import default_data_folders
 from utils.example_data import example_data_text, read_example_data
 from utils.field_suggest import columns_not_imported, not_imported_sentence, read_text_table
 from utils.polars_types import text_dtype_names
@@ -216,9 +217,9 @@ class ScreenModel:
     def __init__(self, session: DraftSession, settings: BlueprintSettings) -> None:
         self.session = session
         self.settings = settings
-        self.check = CheckService(name_check=settings.name_check)
+        self.check = CheckService(name_check=settings.name_check, data_folders=session.data_folders)
         self.preview_service = PreviewService(session, plot_engines=settings.plot_engines)
-        self.reader = DraftTableReader(session.recipe_file)
+        self.reader = DraftTableReader(session.recipe_file, session.data_folders)
         self.catalogs = checker_catalogs()
         self._cache: Dict[str, tuple] = {}
 
@@ -698,7 +699,7 @@ class ScreenModel:
         """The text of the example-data file with `table_id` listed at `path_text` (the other entries and their comments kept)."""
         listing = self.session.example_data_file
         recipe_id = self.session.recipe_id
-        found = read_example_data(listing, recipe_id) if listing.is_file() else None
+        found = read_example_data(listing, recipe_id, allowed=(*default_data_folders(), *self.session.data_folders)) if listing.is_file() else None
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}
         if found is not None:
