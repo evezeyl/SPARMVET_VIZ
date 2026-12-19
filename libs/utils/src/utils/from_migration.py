@@ -30,6 +30,7 @@ import json
 import os
 import re
 import shutil
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -55,6 +56,7 @@ class Outcome:
     refused: Optional[str] = None                             # why the recipe was not migrated
     unnamed: List[str] = field(default_factory=list)          # places that need a name the mapping does not give
     order: List[Path] = field(default_factory=list)           # the files to write, the included files first and the recipe file last
+    not_carried: List[str] = field(default_factory=list)      # texts of the old recipe that the new one does not hold: "file line N: text" (a merge replaced them)
 
 
 # -- the text of one file ------------------------------------------------------------------------------------------------
@@ -320,6 +322,7 @@ class Migration:
         self.merge_into: Dict[str, str] = {}                      # old join id -> merged id
         self.plot_from: Dict[str, str] = {}
         self.old_form_found = False
+        self.replaced_ranges: List[Tuple[Path, int, int]] = []     # old lines (0-based, first and last) whose texts a merge replaces on purpose
 
     # -- reading the recipe
     def run(self) -> None:
@@ -392,6 +395,9 @@ class Migration:
             if plots is None or not isinstance(plots[1], yaml.MappingNode):
                 continue
             for key, value in pairs(plots[1]):
+                if key.tag != "tag:yaml.org,2002:str":
+                    raise NotPlaced(f"the plot id {key.value} is read by YAML as a number or a word, not as text, so no id of the recipe can be matched to it (and the recipe check "
+                                    f"refuses an id that does not start with a letter): rename it, or write it in quotes ('{key.value}') if you want to keep it")
                 doc, node, _ = self.rec.follow(self.main, value)
                 if not isinstance(node, yaml.MappingNode):
                     raise NotPlaced(f"the plot {key.value} is not a mapping")
@@ -419,11 +425,54 @@ class Migration:
             for old in merge["tables"]:
                 self.merge_into[old] = merge["into"]
             self.merged_away.add(merge["tables"][1])
+        self.check_mapping_shape()
         for pid, entry in (self.mapping.get("places") or {}).items():
             if "why" in entry and (entry["why"] is None or not str(entry["why"]).strip()):
                 raise NotPlaced(f"place {pid}: `why:` is empty; write the reason or delete the line")
             self.places[pid] = Place(id=pid, kind=entry["kind"], table=entry["table"], source_from=entry["from"], ui_label=entry["ui_label"],
                                      why=entry.get("why"), take=entry.get("take") or {}, same_as=entry.get("same_as"))
+
+    def check_mapping_shape(self) -> None:
+        """What a mistyped mapping can be refused for before it is read as places: an unknown key, an id that YAML read as a number or a word, a missing key."""
+        for key in self.mapping:
+            if key not in ("join_merges", "places", "plots"):
+                raise NotPlaced(f"the mapping entry of this recipe holds `{key}`, which is none of join_merges, places, plots (a typing mistake?)")
+        def text(value: Any, what: str) -> None:
+            if not isinstance(value, str):
+                raise NotPlaced(f"{what} is read as {value!r} ({type(value).__name__}), not as text: write it in quotes, for example '{value}'")
+        places = self.mapping.get("places") or {}
+        plots = self.mapping.get("plots") or {}
+        if not isinstance(places, dict) or not isinstance(plots, dict):
+            raise NotPlaced("`places` and `plots` of the mapping must be mappings")
+        for pid, entry in places.items():
+            text(pid, "a place id of the mapping")
+            if not isinstance(entry, dict):
+                raise NotPlaced(f"place {pid}: the entry is not a mapping")
+            for need in ("kind", "table", "ui_label", "from"):
+                if need not in entry:
+                    raise NotPlaced(f"place {pid}: `{need}` is missing")
+            for field_name in ("kind", "table", "from", "ui_label"):
+                text(entry[field_name], f"place {pid}: `{field_name}`")
+            take = entry.get("take") or {}
+            if "plot" in take:
+                text(take["plot"], f"place {pid}: `take.plot`")
+            if "tier2_of" in take:
+                text(take["tier2_of"], f"place {pid}: `take.tier2_of`")
+                if take["tier2_of"] not in self.tables:
+                    raise NotPlaced(f"place {pid}: take.tier2_of {take['tier2_of']!r} is not a table of the recipe (tables: {sorted(self.tables)})")
+            same = entry.get("same_as")
+            for item in (same if isinstance(same, list) else [same] if same else []):
+                text(item.get("plot"), f"place {pid}: `same_as.plot`")
+        for pid, entry in plots.items():
+            text(pid, "a plot id under `plots` of the mapping")
+            if pid not in self.plots:
+                raise NotPlaced(f"the mapping names plot {pid!r}, which the recipe does not hold (plots: {sorted(self.plots)})")
+            if not isinstance(entry, dict) or "from" not in entry:
+                raise NotPlaced(f"plot {pid} of the mapping needs `from:`")
+            text(entry["from"], f"plot {pid}: `from`")
+        for merge in self.mapping.get("join_merges") or []:
+            for old in merge.get("tables", []):
+                text(old, "a table of join_merges")
 
     def check_places(self) -> None:
         """What the mapping alone can be refused for: a name that is also a table, a `from:` that breaks D-1450 or D-1470 (a named T3 reads a named T2 of
@@ -549,6 +598,12 @@ class Migration:
         if a is None or b is None or a.section != "joins" or b.section != "joins":
             raise NotPlaced(f"the mapping merges {a_id} and {b_id}, and they are not both joined tables of the recipe")
         doc = self.main
+        first_b, last_b = doc.pair_lines(b.key, b.node)
+        self.replaced_ranges.append((doc.path, first_b, last_b))                  # the merged-away table is removed with all its texts
+        for key_name in ("ui_label", "description", "why"):
+            pair_a = find(a.node, key_name)
+            if pair_a is not None and merge.get(key_name) is not None:
+                self.replaced_ranges.append((doc.path, *doc.pair_lines(*pair_a)))   # the text the mapping replaces
         for what in ("ingredients", "tier1"):
             pa, pb = find(a.node, what), find(b.node, what)
             if pa is None or pb is None:
@@ -854,6 +909,49 @@ def plot_nodes(data: dict) -> Dict[str, Tuple[str, dict]]:
     return found
 
 
+PROSE_KEYS = ("description", "why", "comment", "ui_label", "meaning", "label", "note", "notes", "title")
+PROSE_TREES = ("info", "labels")
+
+
+def prose_of(root: Optional[yaml.Node]) -> List[Tuple[int, str]]:
+    """Every text a recipe maker wrote as words: the value of a prose key (description, why, comment, ui_label, meaning, ...) and every value under `info` and
+    `labels`; (line, text), the line 0-based."""
+    found: List[Tuple[int, str]] = []
+    def walk(node, inside: bool) -> None:
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                name = key.value if isinstance(key, yaml.ScalarNode) else None
+                walk(value, inside or name in PROSE_TREES or False)
+                if name in PROSE_KEYS and isinstance(value, yaml.ScalarNode) and value.tag == "tag:yaml.org,2002:str" and value.value.strip():
+                    found.append((value.start_mark.line, value.value))
+        elif isinstance(node, yaml.SequenceNode):
+            for item in node.value:
+                walk(item, inside)
+        elif isinstance(node, yaml.ScalarNode) and inside and node.tag == "tag:yaml.org,2002:str" and node.value.strip():
+            found.append((node.start_mark.line, node.value))
+    walk(root, False)
+    return found
+
+
+def check_prose(rec: Recipe, mig: "Migration", new_texts: Dict[Path, str]) -> None:
+    """No text of the old recipe is dropped silently: every one is in the new text, or was replaced by the mapping on purpose and is listed (`Outcome.not_carried`),
+    or the recipe is refused naming file, line and text."""
+    new_set = set()
+    for text in new_texts.values():
+        new_set.update(t for _, t in prose_of(yaml.compose(text, Loader=yaml.SafeLoader)))
+    refused = []
+    for path, doc in rec.docs.items():
+        for line, text in prose_of(doc.root):
+            if text in new_set:
+                continue
+            if any(p == path and first <= line <= last for p, first, last in mig.replaced_ranges):
+                mig.out.not_carried.append(f"{path.name} line {line + 1}: {text[:100]}")
+            else:
+                refused.append(f"{path.name} line {line + 1}: {text[:60]}")
+    if refused:
+        raise NotPlaced("a text would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(refused[:5]))
+
+
 def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts: Dict[Path, str]) -> None:
     """The new text is read again and compared with the plan (D-1428: nothing dropped, nothing invented): the same tables (merged ones once), the same first
     level, the planned places with their `from:` and exactly their steps, every plot present once with its planned `from:`, and every comment still there."""
@@ -939,7 +1037,12 @@ def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts:
         for number, line in enumerate(text.split("\n"), 1):
             for comment in comment_lines([line]):
                 if comment not in new_comments:
-                    lost.append(f"{path.name} line {number}: {comment[:60]}")
+                    if any(p == path and first <= number - 1 <= last for p, first, last in mig.replaced_ranges):
+                        mig.out.not_carried.append(f"{path.name} line {number}: {comment[:100]}")          # in a table the merge removes: listed, not dropped silently
+                    else:
+                        lost.append(f"{path.name} line {number}: {comment[:60]}")
+    if not lost:
+        check_prose(rec, mig, new_texts)
     if lost:
         raise NotPlaced("a comment would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(lost[:5]))
 
@@ -1008,7 +1111,7 @@ def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
         blocks.append(starter_block(pid, kind, table, source, label, {"plot": plot_ids[0], "steps": list(range(1, count + 1))}, steps, plot_ids,
                                     [{"plot": o, "steps": list(range(1, count + 1))} for o in plot_ids[1:]] or None))
         for o in plot_ids:
-            plot_lines.append(f"      {o}:\n        from: {pid}")
+            plot_lines.append(f"      {quote(o)}:\n        from: {quote(pid)}")
     if not blocks:
         return None, []
     text = (f"# STARTER MAPPING for {key}, written by migrate_from_keyword.py --write-mapping.\n"
@@ -1023,16 +1126,16 @@ def starter_block(pid: str, kind: str, table: str, source: str, label: str, take
     lines = [f"      # PROPOSAL (id and ui_label). Steps in words:" if len(plots) < 2 else
              f"      # PROPOSAL (id and ui_label). Plots {', '.join(plots)} hold exactly these steps: proposed as one shared place, written once."]
     lines += [f"      #   {i}. {words_of(x)}" for i, x in enumerate(steps, 1)]
-    lines += [f"      {pid}:", f"        kind: {kind}", f"        table: {table}", f"        ui_label: {quote(label)}", f"        from: {source}"]
+    lines += [f"      {quote(pid)}:", f"        kind: {kind}", f"        table: {quote(table)}", f"        ui_label: {quote(label)}", f"        from: {quote(source)}"]
     if len(plots) > 1:
         lines.append("        why: ''")
     lines.append("        take:")
     for k, v in take.items():
-        lines.append(f"          {k}: {v}")
+        lines.append(f"          {k}: {quote(v) if isinstance(v, str) else v}")
     if same_as:
         lines.append("        same_as:")
         for item in same_as:
-            lines += [f"        - plot: {item['plot']}", f"          steps: {item['steps']}"]
+            lines += [f"        - plot: {quote(item['plot'])}", f"          steps: {item['steps']}"]
     return "\n".join(lines)
 
 
@@ -1045,6 +1148,8 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
     """
     out = Outcome()
     try:
+        if mapping is not None and not isinstance(mapping, dict):
+            raise NotPlaced("the mapping entry of this recipe is not a mapping (places, plots, join_merges)")
         recipe = Recipe(Path(path))
         mig = Migration(recipe, mapping, old_components or {}, replacements or {}, out)
         mig.run()
@@ -1081,12 +1186,24 @@ def pending_file(recipe: Path) -> Path:
 
 
 def backup_path(path: Path) -> Path:
-    candidate = path.with_name(path.name + BACKUP_SUFFIX)
-    n = 1
-    while candidate.exists():
-        candidate = path.with_name(f"{path.name}{BACKUP_SUFFIX}.{n}")
-        n += 1
-    return candidate
+    """The one place of the copy of an original: `<name>.before-from`. An earlier copy is never replaced and never renamed (see `write_problem`)."""
+    return path.with_name(path.name + BACKUP_SUFFIX)
+
+
+def write_problem(files: Dict[Path, str], backup: bool = True) -> Optional[str]:
+    """Why these files must not be written now, or None. Checked before the first byte, in the dry run and again in `write_outcome`: an earlier copy
+    `<name>.before-from` (it is the only copy of an older original; the page and the script tell Eve to restore THIS name, so it must be this run's), a
+    file or a folder that cannot be written (a read-only file is refused, not replaced by a new file with other rights)."""
+    for path in files:
+        path = Path(path)
+        if backup and backup_path(path).exists():
+            return (f"{backup_path(path).name} exists already (a copy of an earlier run, look at its date): move or delete it first, "
+                    f"then run again; nothing was written")
+        if path.exists() and not os.access(path, os.W_OK):
+            return f"{path.name} is read-only: make it writable (chmod u+w {path.name}) if you want it migrated; nothing was written"
+        if not os.access(path.parent, os.W_OK):
+            return f"the folder of {path.name} cannot be written; nothing was written"
+    return None
 
 
 def _write_flushed(path: Path, data: bytes) -> None:
@@ -1101,15 +1218,17 @@ def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backu
     recipe = Path(recipe)
     if pending_file(recipe).exists():
         raise NotPlaced(f"{pending_file(recipe).name} exists: an earlier run was interrupted; finish it first")
-    order = list(order)
-    for path in order:
-        _write_flushed(path.with_name(path.name + TEMP_SUFFIX), files[path].encode("utf-8"))
-    backups = {}
-    if backup:
-        for path in order:
-            if path.exists():
-                backups[str(path)] = str(backup_path(path))
-                shutil.copy2(path, backups[str(path)])
+    order = [p for p in order if not (p.exists() and p.read_bytes() == files[p].encode("utf-8"))]     # a file that already holds the new text (a shared include written by an earlier recipe) is left alone
+    problem = write_problem({p: files[p] for p in order}, backup)
+    if problem:
+        raise NotPlaced(problem)
+    for path in order:                                                    # no manifest: a temporary file here was never used, it is ours to replace
+        temp = path.with_name(path.name + TEMP_SUFFIX)
+        temp.unlink(missing_ok=True)
+        _write_flushed(temp, files[path].encode("utf-8"))
+        if path.exists():
+            os.chmod(temp, stat.S_IMODE(path.stat().st_mode))        # the rights of the original stay on the new file
+    backups = {str(path): str(backup_path(path)) for path in order if backup and path.exists()}
     manifest = pending_file(recipe)
     staged = manifest.with_name(manifest.name + ".new")
     _write_flushed(staged, json.dumps({"targets": [str(p) for p in order], "backups": backups}, indent=1).encode("utf-8"))
@@ -1123,10 +1242,14 @@ def finish_pending(recipe: Path) -> List[Path]:
     if not manifest.exists():
         return []
     done = []
-    for target in json.loads(manifest.read_text(encoding="utf-8"))["targets"]:
+    plan = json.loads(manifest.read_text(encoding="utf-8"))
+    for target in plan["targets"]:
         target = Path(target)
         temp = target.with_name(target.name + TEMP_SUFFIX)
         if temp.exists():
+            backup = plan.get("backups", {}).get(str(target))
+            if backup and not Path(backup).exists():                      # the copy of the original is made just before the file is replaced
+                shutil.copy2(target, backup)
             os.replace(temp, target)
         done.append(target)
     manifest.unlink()

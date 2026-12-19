@@ -6,6 +6,7 @@ viz_factory), so the tests that need the real one are in `app/tests/test_migrate
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_from_migration.py -q
 """
+import re
 import textwrap
 from pathlib import Path
 
@@ -610,3 +611,226 @@ analysis_groups:
         text, _ = fm.starter_mapping(path, "k::r")
         out = fm.migrate_recipe(path, yaml.safe_load(text)["recipes"]["k::r"])
         assert out.refused and "why" in out.refused and "shared_" in out.refused
+
+
+class TestSecondReview:
+    """Points 1, 4 and 5 of the second review: an earlier backup, file rights, an id that YAML reads as a number."""
+
+    def setup(self, tmp_path):
+        return TestWriting().setup(tmp_path)
+
+    def test_an_earlier_backup_refuses_the_whole_write_and_is_never_replaced_or_renamed(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        old = path.with_name(path.name + fm.BACKUP_SUFFIX)
+        old.write_text("an older original\n", encoding="utf-8")
+        before = {p: p.read_text(encoding="utf-8") for p in out.order}
+        with pytest.raises(fm.NotPlaced, match="exists already"):
+            fm.write_outcome(path, out.files, out.order)
+        assert old.read_text(encoding="utf-8") == "an older original\n"
+        assert {p: p.read_text(encoding="utf-8") for p in out.order} == before               # nothing written, across the included file too
+        assert not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob("*.pending"))
+        assert not list(tmp_path.glob("*.before-from.*"))                                      # no numbered copy: one name only
+
+    def test_an_earlier_backup_of_an_included_file_refuses_too(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        (tmp_path / ("t2.yaml" + fm.BACKUP_SUFFIX)).write_text("old\n", encoding="utf-8")
+        assert "t2.yaml.before-from exists" in fm.write_problem(out.files)
+
+    def test_the_rights_of_the_original_stay_on_the_new_file_and_the_copy(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        os.chmod(path, 0o600)
+        os.chmod(tmp_path / "t2.yaml", 0o640)
+        fm.write_outcome(path, out.files, out.order)
+        assert (path.stat().st_mode & 0o777) == 0o600 and (tmp_path / "t2.yaml").stat().st_mode & 0o777 == 0o640
+        assert (path.with_name(path.name + fm.BACKUP_SUFFIX).stat().st_mode & 0o777) == 0o600
+
+    def test_a_read_only_file_is_refused_plainly_and_nothing_is_written(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        before = {p: p.read_text(encoding="utf-8") for p in out.order}
+        os.chmod(tmp_path / "t2.yaml", 0o444)
+        try:
+            if os.access(tmp_path / "t2.yaml", os.W_OK):
+                pytest.skip("this account ignores file rights")
+            with pytest.raises(fm.NotPlaced, match="read-only"):
+                fm.write_outcome(path, out.files, out.order)
+            assert {p: p.read_text(encoding="utf-8") for p in out.order} == before and not list(tmp_path.glob("*.tmp"))
+        finally:
+            os.chmod(tmp_path / "t2.yaml", 0o644)
+
+    def test_a_stop_before_the_manifest_leaves_no_blocker_for_the_next_run(self, tmp_path, monkeypatch):
+        path, out = self.setup(tmp_path)
+        real = os.replace
+        monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("stop")))
+        with pytest.raises(OSError):
+            fm.write_outcome(path, out.files, out.order)
+        monkeypatch.setattr(os, "replace", real)
+        fm.write_outcome(path, out.files, out.order)
+        assert path.read_text(encoding="utf-8") == out.files[path]
+
+    NUMERIC = TestStarterMapping.RECIPE.replace("p1:", "'1':").replace("p2:", "'2':").replace("p3:", "'3':")
+    UNQUOTED = NUMERIC.replace("'", "")
+
+    def test_the_starter_for_a_numeric_plot_id_reads_back_as_the_same_ids(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.NUMERIC, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        mapping = yaml.safe_load(text.replace("why: ''", "why: 'x'"))["recipes"]["k::r"]
+        assert set(mapping["plots"]) == {"1", "2", "3"}
+        out = fm.migrate_recipe(path, mapping)
+        assert out.refused is None, out.refused
+        assert "'1':" in out.files[path] and "from: " in out.files[path]
+
+    def test_a_plot_id_that_yaml_reads_as_a_number_is_refused_with_the_right_message(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.UNQUOTED, encoding="utf-8")
+        out = fm.migrate_recipe(path, None)
+        assert out.refused and "plot id 1" in out.refused and "quotes" in out.refused
+        with pytest.raises(fm.NotPlaced, match="plot id 1"):
+            fm.starter_mapping(path, "k::r")
+
+    def test_a_number_written_without_quotes_in_the_mapping_is_refused_with_the_fix(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.NUMERIC, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        bad = yaml.safe_load(text.replace("why: ''", "why: 'x'").replace('"1":', "1:"))["recipes"]["k::r"]
+        out = fm.migrate_recipe(path, bad)
+        assert out.refused and "quotes" in out.refused and "1" in out.refused
+
+
+class TestMappingShape:
+    """Point 2: a mistyped id or key in the mapping is refused naming it, never ignored."""
+
+    def test_a_plot_the_recipe_does_not_hold_is_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        out = fm.migrate_recipe(path, {"plots": {"nope": {"from": "A"}}})
+        assert out.refused and "nope" in out.refused
+
+    def test_an_unknown_key_a_missing_field_and_an_unknown_table_are_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        assert "placs" in fm.migrate_recipe(path, {"placs": {}}).refused
+        assert "`kind` is missing" in fm.migrate_recipe(path, {"places": {"x": {"table": "J"}}}).refused
+        bad = {"places": {"x": {"kind": "named_t2", "table": "J", "ui_label": "u", "from": "J", "take": {"tier2_of": "Typo"}}}}
+        assert "Typo" in fm.migrate_recipe(path, bad).refused
+
+    def test_an_entry_that_is_not_a_mapping_is_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        assert "not a mapping" in fm.migrate_recipe(path, ["a list"]).refused
+
+
+class TestNoTextIsLost:
+    """Every text a recipe maker wrote (description, why, comment, ui_label, info, labels, meaning, # comments), in the main file and in an included file, on a table,
+    a join and a tier that is moved, is in the new text, or is listed as not carried over, or the recipe is refused: never dropped silently."""
+
+    def uniq(self, text: str) -> str:
+        return text
+
+    def recipe_text(self) -> str:
+        join = lambda name: f"""\
+  {name}:
+    ui_label: UQ-label-join-{name}
+    description: UQ-description-join-{name}
+    why: UQ-why-shared
+    # UQ-hash-join-{name}
+    ingredients:
+      - dataset_id: A   # UQ-hash-ingredient-{name}
+      - dataset_id: B
+    labels:
+      k{name}: UQ-labels-{name}
+    completion:
+      marker: m
+      meaning: UQ-meaning-shared
+    tier1:
+      steps: []
+    tier2: !include t2_{name}.yaml
+"""
+        text = HEAD.replace("a small recipe for the tests", "UQ-info-description") + "data_schemas:\n"
+        text += "".join(table(t).replace("one row per k", f"UQ-description-source-{t}").replace(f"ui_label: {t}", f"ui_label: UQ-label-source-{t}") for t in ("A", "B"))
+        text += "joins:\n" + join("J") + join("K")
+        text += """\
+analysis_groups:
+  g:
+    ui_label: UQ-label-group
+    description: UQ-description-group
+    plots:
+      p1:
+        ui_label: UQ-label-plot-p1
+        description: UQ-description-plot-p1
+        # UQ-hash-plot-p1
+        target_dataset: J
+        mapping: {x: k, y: v}
+        layers:
+          - name: geom_col
+      p2:
+        ui_label: UQ-label-plot-p2
+        target_dataset: K
+        tier3:
+          steps:
+            - action: polars_head
+              n: 3
+              comment: UQ-comment-step-p2
+        mapping: {x: k, y: v}
+        layers:
+          - name: geom_col
+"""
+        return text
+
+    def setup(self, tmp_path):
+        for name in ("J", "K"):
+            (tmp_path / f"t2_{name}.yaml").write_text(
+                f"# UQ-hash-tier-{name}\nsteps:\n  - action: polars_unique\n    subset: [k]\n    comment: UQ-comment-step-{name}\n", encoding="utf-8")
+        path = tmp_path / "t.yaml"
+        path.write_text(self.recipe_text(), encoding="utf-8")
+        return path
+
+    PLACES = {"places": {
+        "j_prepared": {"kind": "named_t2", "table": "J", "ui_label": "J prepared", "from": "J", "take": {"tier2_of": "J"}},
+        "k_prepared": {"kind": "named_t2", "table": "K", "ui_label": "K prepared", "from": "K", "take": {"tier2_of": "K"}},
+        "k_head": {"kind": "named_t3", "table": "K", "ui_label": "K head", "from": "k_prepared", "take": {"plot": "p2"}},
+    }, "plots": {"p2": {"from": "k_head"}}}
+
+    def every_text(self, path: Path):
+        found = []
+        for p in sorted(path.parent.glob("*.yaml")):
+            found += re.findall(r"UQ-[A-Za-z0-9-]+", p.read_text(encoding="utf-8"))
+        return set(found)
+
+    def test_when_nothing_is_merged_every_text_is_in_the_new_files(self, tmp_path):
+        path = self.setup(tmp_path)
+        before = self.every_text(path)
+        assert len(before) >= 20
+        out = migrate_recipe(path, self.PLACES, OLD_NAMES)
+        assert out.refused is None, out.refused
+        assert out.not_carried == []
+        for target, text in out.files.items():
+            target.write_text(text, encoding="utf-8")
+        assert self.every_text(path) == before
+
+    def test_when_two_joins_are_merged_what_is_dropped_is_listed_by_name_and_nothing_else_is(self, tmp_path):
+        path = self.setup(tmp_path)
+        before = self.every_text(path)
+        places = {"places": {
+            "j_prepared": {"kind": "named_t2", "table": "JK", "ui_label": "J prepared", "from": "JK", "take": {"tier2_of": "J"}},
+            "k_prepared": {"kind": "named_t2", "table": "JK", "ui_label": "K prepared", "from": "JK", "take": {"tier2_of": "K"}},
+            "k_head": {"kind": "named_t3", "table": "JK", "ui_label": "K head", "from": "k_prepared", "take": {"plot": "p2"}}},
+            "plots": {"p2": {"from": "k_head"}},
+            "join_merges": [{"tables": ["J", "K"], "into": "JK", "ui_label": "UQ-merged-label", "description": "UQ-merged-description"}]}
+        out = migrate_recipe(path, places, OLD_NAMES)
+        assert out.refused is None, out.refused
+        for target, text in out.files.items():
+            target.write_text(text, encoding="utf-8")
+        gone = before - self.every_text(path)
+        assert gone, "the merge replaces the label and description of both tables: they must be gone and listed"
+        for text in gone:
+            assert any(text in line for line in out.not_carried), f"{text} was dropped without being listed"
+        assert any("UQ-hash-join-K" in line for line in out.not_carried)                                  # a comment of the merged-away table is named too
+        assert not any("UQ-comment-step" in line or "UQ-hash-tier" in line for line in out.not_carried)    # the texts of the tiers are carried
+
+    def test_a_text_that_the_edit_drops_is_refused_naming_the_file_line_and_text(self, tmp_path, monkeypatch):
+        path = self.setup(tmp_path)
+        real = fm.Doc.result
+        monkeypatch.setattr(fm.Doc, "result", lambda self: real(self).replace("description: UQ-description-group", "") if self.edits else real(self))
+        out = migrate_recipe(path, self.PLACES, OLD_NAMES)
+        assert out.refused and "UQ-description-group" in out.refused and "line" in out.refused
