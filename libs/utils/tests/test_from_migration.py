@@ -6,7 +6,9 @@ viz_factory), so the tests that need the real one are in `app/tests/test_migrate
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_from_migration.py -q
 """
+import json
 import re
+import shutil
 import textwrap
 from pathlib import Path
 
@@ -504,6 +506,39 @@ class TestUnknownRecipes:
         assert out.refused and "comment would be lost" in out.refused and "KEEP-ME-TIER2" in out.refused and "line" in out.refused
 
 
+def snapshot(folder: Path) -> dict:
+    """Every file under a folder with its bytes, its rights and its time of change: "byte for byte as before"."""
+    return {str(p.relative_to(folder)): (p.read_bytes(), p.stat().st_mode, p.stat().st_mtime_ns) for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+class Crash(BaseException):
+    """The machine stops here: nothing after it runs (not an OSError, which the writer handles)."""
+
+
+# Where a run can stop, for a recipe with one included file (2 files): each rename (`os.replace`) is the 1st, 2nd, ... of the run, and each folder fsync comes
+# right after a rename. ("replace", 1): before the first copy is in place; ("fsync", 2): both copies made, no manifest yet; ("fsync", 3): the manifest is in
+# place, no file written; ("fsync", 4): between the two files; ("fsync", 5): after the last file, the manifest still there.
+STOPS = [("replace", 1), ("fsync", 1), ("replace", 2), ("fsync", 2), ("replace", 3), ("fsync", 3), ("replace", 4), ("fsync", 4), ("replace", 5), ("fsync", 5)]
+
+
+def stop_at(monkeypatch, what: str, n: int) -> None:
+    calls = {"n": 0}
+    real = os.replace if what == "replace" else fm._fsync_folder
+
+    def stopping(*args):
+        calls["n"] += 1
+        if what == "fsync":
+            real(*args)
+        if calls["n"] == n:
+            raise Crash(f"the machine stopped at {what} {n}")
+        if what == "replace":
+            return real(*args)
+    if what == "replace":
+        monkeypatch.setattr(os, "replace", stopping)
+    else:
+        monkeypatch.setattr(fm, "_fsync_folder", stopping)
+
+
 class TestWriting:
     """Every text is checked first; the files are written through temporary files and a manifest; an interrupted run is finished by the next."""
 
@@ -533,29 +568,26 @@ class TestWriting:
         fm.write_outcome(path, out.files, out.order, backup=False)
         assert not list(tmp_path.glob("*" + fm.BACKUP_SUFFIX + "*"))
 
-    @pytest.mark.parametrize("stop_at", [1, 2, 3])
-    def test_an_interrupted_write_is_finished_by_the_next_run(self, tmp_path, monkeypatch, stop_at):
+    @pytest.mark.parametrize("stop", STOPS)
+    def test_an_interrupted_write_is_finished_by_the_next_run(self, tmp_path, monkeypatch, stop):
         path, out = self.setup(tmp_path)
-        originals = {p: p.read_text(encoding="utf-8") for p in out.order}
-        real, calls = os.replace, {"n": 0}
-
-        def stopping(src, dst):
-            calls["n"] += 1
-            if calls["n"] == stop_at:
-                raise OSError("the machine stopped here")
-            return real(src, dst)
-        monkeypatch.setattr(os, "replace", stopping)
-        with pytest.raises(OSError):
-            fm.write_outcome(path, out.files, out.order)
+        originals = {p: p.read_bytes() for p in out.order}
+        stop_at(monkeypatch, *stop)
+        with pytest.raises(Crash):
+            fm.write_outcome(path, out.files, out.order, originals=out.originals)
         monkeypatch.undo()
-        for p in out.order:                                              # whatever happened, no file is half written
-            assert p.read_text(encoding="utf-8") in (out.files[p], originals[p])
-        again = fm.finish_pending(path)
-        if stop_at == 1:                                                  # stopped before the manifest was in place: nothing pending; a plain rerun writes
-            assert again == []
-            fm.write_outcome(path, out.files, out.order)
+        for p in out.order:                                              # wherever it stopped: no file and no copy is half written
+            assert p.read_bytes() in (out.files[p].encode("utf-8"), originals[p])
+            copy = fm.backup_path(p)
+            assert not copy.exists() or copy.read_bytes() == originals[p]
+        if fm.pending_file(path).exists():                               # the manifest is in place: the same command finishes the first run
+            assert len(fm.finish_pending(path)) == len(out.order)
+        else:                                                             # stopped before the manifest: no file changed, a plain rerun writes
+            assert all(p.read_bytes() == originals[p] for p in out.order)
+            fm.write_outcome(path, out.files, out.order, originals=out.originals)
         for p in out.order:
             assert p.read_text(encoding="utf-8") == out.files[p]
+            assert fm.backup_path(p).read_bytes() == originals[p]        # every copy is complete
         assert not fm.pending_file(path).exists() and not list(tmp_path.glob("*.tmp"))
         assert migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES).files == {}      # and the second run changes nothing
 
@@ -657,12 +689,14 @@ class TestSecondReview:
         finally:
             os.chmod(tmp_path / "t2.yaml", 0o644)
 
-    def test_a_stop_before_the_manifest_leaves_no_blocker_for_the_next_run(self, tmp_path, monkeypatch):
+    def test_a_disk_error_before_the_manifest_leaves_the_folder_as_it_was_and_no_blocker(self, tmp_path, monkeypatch):
         path, out = self.setup(tmp_path)
+        before = snapshot(tmp_path)
         real = os.replace
-        monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("stop")))
-        with pytest.raises(OSError):
+        monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+        with pytest.raises(fm.NotPlaced, match="No space left on device"):
             fm.write_outcome(path, out.files, out.order)
+        assert snapshot(tmp_path) == before                                                    # byte for byte, no copy, no temporary file, no manifest
         monkeypatch.setattr(os, "replace", real)
         fm.write_outcome(path, out.files, out.order)
         assert path.read_text(encoding="utf-8") == out.files[path]
@@ -834,3 +868,208 @@ analysis_groups:
         monkeypatch.setattr(fm.Doc, "result", lambda self: real(self).replace("description: UQ-description-group", "") if self.edits else real(self))
         out = migrate_recipe(path, self.PLACES, OLD_NAMES)
         assert out.refused and "UQ-description-group" in out.refused and "line" in out.refused
+
+
+class TestThirdReviewInterrupted:
+    """B1 and B2 of the third review: after an interrupted run a file changed since is never overwritten, and a copy is complete or absent. Every file is
+    checked by content (sha256); after every refusal the folder is byte for byte as before."""
+
+    def interrupted(self, tmp_path, monkeypatch, stop=("fsync", 4)):
+        """A run stopped between the two files (default): the included file is written, the recipe still holds its original."""
+        path, out = TestWriting().setup(tmp_path)
+        originals = {p: p.read_bytes() for p in out.order}
+        stop_at(monkeypatch, *stop)
+        with pytest.raises(Crash):
+            fm.write_outcome(path, out.files, out.order, originals=out.originals)
+        monkeypatch.undo()
+        return path, out, originals
+
+    @pytest.mark.parametrize("stop", [("fsync", 3), ("fsync", 4), ("fsync", 5)])
+    def test_a_restored_and_edited_file_is_never_overwritten_and_the_refusal_names_it(self, tmp_path, monkeypatch, stop):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch, stop)
+        assert fm.pending_file(path).exists()
+        for p in out.order:                                               # "Going back": every copy restored by hand, then one line added
+            shutil.copyfile(fm.backup_path(p), p)
+        path.write_bytes(originals[path] + b"# my own line\n")
+        before = snapshot(tmp_path)
+        problem = fm.pending_problem(path)
+        assert problem and path.name in problem and "changed after the interrupted run" in problem
+        with pytest.raises(fm.NotPlaced, match=re.escape(path.name)):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before                               # nothing written: the line is kept, nothing else touched either
+        assert b"# my own line" in path.read_bytes()
+
+    def test_an_edited_included_file_refuses_everything_even_the_file_that_could_be_written(self, tmp_path, monkeypatch):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))     # the manifest is in place, no file written yet
+        t2 = tmp_path / "t2.yaml"
+        t2.write_bytes(originals[t2] + b"# hand edit\n")
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match="t2.yaml"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before and path.read_bytes() == originals[path]      # the recipe, which was still its original, is not written either
+
+    def test_a_restored_file_that_is_the_original_again_is_written(self, tmp_path, monkeypatch):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch)
+        t2 = tmp_path / "t2.yaml"
+        shutil.copyfile(fm.backup_path(t2), t2)                           # restored, not edited: it is the original again
+        assert fm.pending_problem(path) is None
+        fm.finish_pending(path)
+        assert all(p.read_text(encoding="utf-8") == out.files[p] for p in out.order)
+
+    def test_a_missing_file_refuses(self, tmp_path, monkeypatch):
+        path, out, _ = self.interrupted(tmp_path, monkeypatch)
+        (tmp_path / "t2.yaml").unlink()
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match="t2.yaml is missing"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before
+
+    @pytest.mark.parametrize("damage", ["not json {", '{"targets": ["a.yaml"], "backups": {}}', ""])
+    def test_a_damaged_or_old_manifest_refuses_and_writes_nothing(self, tmp_path, monkeypatch, damage):
+        path, out, _ = self.interrupted(tmp_path, monkeypatch)
+        fm.pending_file(path).write_text(damage, encoding="utf-8")
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match="cannot be read"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before
+
+    def test_a_manifest_whose_new_text_was_changed_refuses(self, tmp_path, monkeypatch):
+        path, out, _ = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))
+        plan = json.loads(fm.pending_file(path).read_text(encoding="utf-8"))
+        plan["targets"][1]["new_text"] = plan["targets"][1]["new_text"].replace("from:", "from_:")
+        fm.pending_file(path).write_text(json.dumps(plan), encoding="utf-8")
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match="damaged"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before
+    def test_a_backup_cut_in_half_is_never_trusted(self, tmp_path, monkeypatch):
+        path, out, originals = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))     # both copies made, no file written
+        copy = fm.backup_path(path)
+        copy.write_bytes(originals[path][: len(originals[path]) // 2])                  # a copy cut short (the disk, a kill inside a plain copy)
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match=re.escape(copy.name) + ".*never trusted"):
+            fm.finish_pending(path)
+        assert snapshot(tmp_path) == before and path.read_bytes() == originals[path]     # the original is not replaced: it is the only full copy
+
+    def test_a_backup_is_made_under_a_temporary_name_checked_and_keeps_the_date_of_the_original(self, tmp_path, monkeypatch):
+        path, out = TestWriting().setup(tmp_path)
+        os.utime(path, (1_000_000_000, 1_000_000_000))
+        renamed = []
+        real = os.replace
+        monkeypatch.setattr(os, "replace", lambda a, b: (renamed.append((Path(a).name, Path(b).name)), real(a, b))[1])
+        fm.write_outcome(path, out.files, out.order, originals=out.originals)
+        step = ("t.yaml.before-from" + fm.TEMP_SUFFIX, "t.yaml.before-from")
+        assert step in renamed                                                                         # never written in place
+        assert renamed.index(step) < renamed.index(("t.yaml" + fm.TEMP_SUFFIX, "t.yaml"))              # the copy is in place before the file is replaced
+        assert int(fm.backup_path(path).stat().st_mtime) == 1_000_000_000                             # the copy keeps the date of the ORIGINAL
+
+    def test_a_copy_that_does_not_read_back_equal_stops_before_the_original_is_replaced(self, tmp_path, monkeypatch):
+        path, out = TestWriting().setup(tmp_path)
+        before = snapshot(tmp_path)
+        real = fm.sha_of
+        monkeypatch.setattr(fm, "sha_of", lambda p: "0" * 64 if str(p).endswith(fm.BACKUP_SUFFIX + fm.TEMP_SUFFIX) else real(p))
+        with pytest.raises(fm.NotPlaced, match="does not hold what was written"):
+            fm.write_outcome(path, out.files, out.order)
+        assert snapshot(tmp_path) == before                               # no copy, no manifest, no file changed
+
+    def test_an_existing_copy_that_is_the_original_is_kept_and_used(self, tmp_path):
+        path, out = TestWriting().setup(tmp_path)
+        shutil.copy2(path, fm.backup_path(path))
+        assert fm.write_problem(out.files, originals=out.originals) is None
+        fm.write_outcome(path, out.files, out.order, originals=out.originals)
+        assert path.read_text(encoding="utf-8") == out.files[path]
+
+    def test_a_file_changed_after_the_plan_is_refused_before_any_write(self, tmp_path):
+        path, out = TestWriting().setup(tmp_path)
+        (tmp_path / "t2.yaml").write_text("steps: []\n# changed meanwhile\n", encoding="utf-8")
+        before = snapshot(tmp_path)
+        assert "t2.yaml changed after the plan" in fm.write_problem(out.files, originals=out.originals)              # the dry run says it too
+        for backup in (True, False):                                      # also without a copy, where nothing else would notice
+            with pytest.raises(fm.NotPlaced, match="t2.yaml changed after the plan"):
+                fm.write_outcome(path, out.files, out.order, backup=backup, originals=out.originals)
+            assert snapshot(tmp_path) == before
+
+    def test_a_disk_error_while_finishing_says_how_many_are_written_and_the_next_run_finishes(self, tmp_path, monkeypatch):
+        path, out, _ = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))
+        real = fm._write_flushed
+        monkeypatch.setattr(fm, "_write_flushed", lambda p, d: (_ for _ in ()).throw(OSError(28, "No space left on device")) if p.name.startswith("t.yaml")
+                            else real(p, d))
+        with pytest.raises(fm.NotPlaced, match="1 of 2 file"):
+            fm.finish_pending(path)
+        assert fm.pending_file(path).exists() and not list(tmp_path.glob("*" + fm.TEMP_SUFFIX))
+        monkeypatch.undo()
+        fm.finish_pending(path)
+        assert all(p.read_text(encoding="utf-8") == out.files[p] for p in out.order)
+
+    def test_nothing_pending_is_nothing_to_do(self, tmp_path):
+        path, _ = TestWriting().setup(tmp_path)
+        assert fm.pending_problem(path) is None and fm.finish_pending(path) == []
+
+
+
+
+class TestThirdReviewIdsAndTexts:
+    """M3 and M4 of the third review: an id YAML reads as a number or a word gives one plain line; two plots with the same steps and different texts each
+    get their own place (D-1615)."""
+
+    @pytest.mark.parametrize("word", ["2024", "on", "yes", "1.5", "null"])
+    def test_a_table_id_that_yaml_reads_as_a_number_or_a_word_is_one_plain_line(self, tmp_path, word):
+        text = recipe(JOIN, PLOT).replace("  A:\n", f"  {word}:\n", 1).replace("dataset_id: A ", f"dataset_id: {word} ")
+        out, _, _ = run(tmp_path, text)
+        assert out.refused and f"the table id {word}" in out.refused and "letter" in out.refused and out.files == {}
+
+    @pytest.mark.parametrize("word", ["2024", "off"])
+    def test_a_join_id_that_yaml_reads_as_a_number_or_a_word_is_one_plain_line(self, tmp_path, word):
+        text = recipe(JOIN, PLOT.replace("target_dataset: J", f"target_dataset: {word}")).replace("  J:\n", f"  {word}:\n", 1)
+        out, _, _ = run(tmp_path, text)
+        assert out.refused and f"the join id {word}" in out.refused and out.files == {}
+
+    def test_a_quoted_number_id_is_migrated_and_written_back_in_quotes(self, tmp_path):
+        text = recipe(JOIN, PLOT.replace("target_dataset: J", "target_dataset: '2024'")).replace("  J:\n", "  '2024':\n", 1)
+        out, new, _ = run(tmp_path, text)
+        assert out.refused is None, out.refused
+        assert loaded(new)["analysis_groups"]["g"]["plots"]["p1"]["from"] == "2024"           # read back as the text '2024', not the number
+
+    def test_a_place_named_like_a_word_is_written_in_quotes(self, tmp_path):
+        mapping = {"places": {"on": {"kind": "named_t2", "table": "J", "ui_label": "u", "from": "J", "take": {"tier2_of": "J"}}}}
+        out, new, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), mapping)
+        assert out.refused is None, out.refused
+        data = loaded(new)
+        assert "on" in data["joins"]["J"]["tier2"] and data["analysis_groups"]["g"]["plots"]["p1"]["from"] == "on"
+
+    TWO = PLOT_T3 + PLOT_P2_T3.replace("              n: 3\n", "              n: 3\n              comment: p2 own reason\n")
+
+    def test_the_starter_gives_two_plots_with_the_same_steps_and_other_texts_each_its_own_place(self, tmp_path):
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN, self.TWO), encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::t")
+        mapping = yaml.safe_load(text)["recipes"]["k::t"]
+        assert len(mapping["places"]) == 2 and not any(p.get("same_as") for p in mapping["places"].values())
+        assert mapping["plots"]["p1"]["from"] != mapping["plots"]["p2"]["from"]
+        out = fm.migrate_recipe(path, mapping, OLD_NAMES)
+        assert out.refused is None, out.refused
+        assert "p2 own reason" in out.files[path]                         # its own text, in its own place
+        assert any("same step" in r for r in out.repeats)                 # the repeat is stated (D-1615)
+
+    def test_a_hash_comment_that_differs_also_gives_two_places(self, tmp_path):
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN, PLOT_T3 + PLOT_P2_T3.replace("            - action: polars_head", "            # why p2 needs the head\n"
+                                                                   "            - action: polars_head")), encoding="utf-8")
+        mapping = yaml.safe_load(fm.starter_mapping(path, "k::t")[0])["recipes"]["k::t"]
+        assert len(mapping["places"]) == 2
+        out = fm.migrate_recipe(path, mapping, OLD_NAMES)
+        assert out.refused is None and "# why p2 needs the head" in out.files[path]
+
+    def test_the_same_steps_and_the_same_texts_still_share_one_place(self, tmp_path):
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN, PLOT_T3 + PLOT_P2_T3), encoding="utf-8")
+        mapping = yaml.safe_load(fm.starter_mapping(path, "k::t")[0].replace("why: ''", "why: 'x'"))["recipes"]["k::t"]
+        assert len(mapping["places"]) == 1
+
+    def test_a_hand_mapping_that_shares_a_place_across_different_texts_is_refused_with_the_way_out(self, tmp_path):
+        mapping = {"places": {"shared": {"kind": "named_t2", "table": "J", "ui_label": "s", "from": "J", "why": "w", "take": {"plot": "p1"},
+                                         "same_as": {"plot": "p2", "steps": [1, 2]}}},
+                   "plots": {"p1": {"from": "shared"}, "p2": {"from": "shared"}}}
+        out, _, _ = run(tmp_path, recipe(JOIN, self.TWO), mapping)
+        assert out.refused and "texts" in out.refused and "own place" in out.refused and "a text would be lost" not in out.refused
+

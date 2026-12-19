@@ -303,12 +303,12 @@ class TestRecipesTogether:
 
         def stopping(src, dst):
             calls["n"] += 1
-            if calls["n"] == 2:
-                raise OSError("stop")
+            if calls["n"] == 3:                                           # 1: the copy, 2: the manifest, 3: the recipe; a crash, not a disk error
+                raise KeyboardInterrupt
             return real(src, dst)
         os.replace = stopping
         try:
-            with pytest.raises(OSError):
+            with pytest.raises(KeyboardInterrupt):
                 fm.write_outcome(recipe_path, out.files, out.order)
         finally:
             os.replace = real
@@ -492,3 +492,165 @@ class TestSecondReviewCli:
         assert "written: 2 file(s)" not in run_cli(tmp_path, "recipes", "--apply").stdout
         again = run_cli(tmp_path, "recipes", "--apply")
         assert "nothing to write" in again.stdout and "written: 0" not in again.stdout
+
+
+def snapshot(folder: Path) -> dict:
+    """Every file under a folder (links too) with its bytes, its rights and its time of change: "byte for byte as before"."""
+    return {str(p.relative_to(folder)): (os.readlink(p) if p.is_symlink() else p.read_bytes(), p.lstat().st_mode, p.lstat().st_mtime_ns)
+            for p in sorted(folder.rglob("*")) if p.is_symlink() or p.is_file()}
+
+
+class TestThirdReviewCli:
+    """B1, B3 and L1 of the third review through the script: the dry run says every refusal the real run gives, and after every refusal the folder is byte
+    for byte as before."""
+
+    def shared(self, tmp_path):
+        """Two recipes that include the same tier 2 file, and a mapping that writes it the same for both."""
+        TestRecipesTogether().shared(tmp_path)
+        return TestRecipesTogether().mapping(tmp_path, "same")
+
+    def test_a_shared_file_with_the_other_recipe_outside_the_run_is_refused_in_the_dry_run_and_with_apply(self, tmp_path):
+        mapping = self.shared(tmp_path)
+        before = snapshot(tmp_path / "recipes")
+        args = ["--only", "recipes/r1.yaml", "--mapping", str(mapping)]
+        dry = run_cli(tmp_path, *args)
+        assert "REFUSED" in dry.stdout and "t2.yaml" in dry.stdout and "r2.yaml" in dry.stdout and "in one command" in dry.stdout
+        done = run_cli(tmp_path, *args, "--apply")
+        assert done.returncode == 1 and "t2.yaml" in done.stdout and "r2.yaml" in done.stdout
+        assert snapshot(tmp_path / "recipes") == before
+
+    def test_named_together_in_one_command_both_recipes_are_right_afterwards(self, tmp_path):
+        mapping = self.shared(tmp_path)
+        done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--only", "recipes/r2.yaml", "--mapping", str(mapping), "--apply")
+        assert done.returncode == 0, done.stdout + done.stderr
+        from utils.recipe_loader import load_recipe
+        for name in ("r1", "r2"):
+            data, problems = load_recipe(tmp_path / "recipes" / f"{name}.yaml")
+            assert problems == [] and data["data_schemas"]["A"]["tier2"]["first_rows"]["from"] == "A", name
+            assert data["analysis_groups"]["g"]["plots"]["p"]["from"] == "first_rows"
+
+    def test_a_shared_file_in_a_subfolder_with_the_other_recipe_there_is_found(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "frag").mkdir()
+        (tmp_path / "recipes" / "frag" / "t2.yaml").write_text("steps:\n  - action: polars_head\n    n: 2\n", encoding="utf-8")
+        (tmp_path / "recipes" / "sub").mkdir()
+        tier = "    tier1:\n      steps: []\n    tier2: !include 'frag/t2.yaml'\n"
+        (tmp_path / "recipes" / "r.yaml").write_text(OLD_RECIPE.replace("    tier1:\n      steps: []\n", tier), encoding="utf-8")
+        (tmp_path / "recipes" / "sub" / "other.yaml").write_text(OLD_RECIPE.replace("id: r", "id: other").replace("    tier1:\n      steps: []\n",
+                                                                 tier.replace("'frag/", "'../frag/")), encoding="utf-8")
+        mapping = tmp_path / "m.yaml"
+        mapping.write_text(yaml.safe_dump({"recipes": {"recipes::r": {"places": {"first_rows": {"kind": "named_t2", "table": "A", "ui_label": "x", "from": "A",
+                                                                                                "take": {"tier2_of": "A"}}}}}}), encoding="utf-8")
+        before = snapshot(tmp_path / "recipes")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping), "--apply")
+        assert "REFUSED" in done.stdout and "other.yaml" in done.stdout and snapshot(tmp_path / "recipes") == before
+
+    def test_a_shared_file_that_one_recipe_of_the_run_cannot_migrate_refuses_both(self, tmp_path):
+        self.shared(tmp_path)
+        mapping = tmp_path / "half.yaml"                                  # r2 has no name for its tier 2: it is refused, so t2.yaml would be wrong for it
+        mapping.write_text(yaml.safe_dump({"recipes": {"recipes::r1": {"places": {"first_rows": {"kind": "named_t2", "table": "A", "ui_label": "same",
+                                                                                                  "from": "A", "take": {"tier2_of": "A"}}}},
+                                                       "recipes::r2": {}}}), encoding="utf-8")
+        before = snapshot(tmp_path / "recipes")
+        done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--only", "recipes/r2.yaml", "--mapping", str(mapping), "--apply")
+        assert done.stdout.count("REFUSED") >= 2 and "t2.yaml" in done.stdout and snapshot(tmp_path / "recipes") == before
+
+    def test_a_private_neighbour_is_never_opened_by_the_search_and_is_named_as_not_checked(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").rename(tmp_path / "recipes" / "app_surveillance_n.yaml")
+        opened = []
+        def spy(real):
+            def read(self, *a, **k):
+                opened.append(str(self))
+                return real(self, *a, **k)
+            return read
+        for name in ("read_text", "read_bytes"):
+            monkeypatch.setattr(Path, name, spy(getattr(Path, name)))
+        monkeypatch.chdir(tmp_path)
+        code = cli.main(["--project-root", str(tmp_path), "--only", "recipes/r1.yaml", "--mapping", str(mapping)])
+        assert code == 0 and any(p.endswith("r1.yaml") for p in opened)
+        assert not any("app_surveillance_n" in p for p in opened)
+
+    def test_the_not_checked_line_names_the_private_neighbour(self, tmp_path):
+        mapping = self.shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").rename(tmp_path / "recipes" / "app_surveillance_n.yaml")
+        dry = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--mapping", str(mapping))
+        assert "NOT CHECKED" in dry.stdout and "app_surveillance_n.yaml" in dry.stdout and "t2.yaml" in dry.stdout
+
+    def test_a_recipe_that_includes_nothing_rewritten_is_not_refused_for_a_neighbour(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "other.yaml").write_text(OLD_RECIPE.replace("id: r", "id: other"), encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--apply")
+        assert done.returncode == 0 and "REFUSED" not in done.stdout + done.stderr
+
+    def linked(self, tmp_path):
+        """A recipe whose included tier 2 file is a link to a file elsewhere."""
+        project(tmp_path)
+        (tmp_path / "elsewhere").mkdir()
+        (tmp_path / "elsewhere" / "t2.yaml").write_text("steps:\n  - action: polars_head\n    n: 2\n", encoding="utf-8")
+        os.symlink(tmp_path / "elsewhere" / "t2.yaml", tmp_path / "recipes" / "t2.yaml")
+        (tmp_path / "recipes" / "r.yaml").write_text(OLD_RECIPE.replace("    tier1:\n      steps: []\n", "    tier1:\n      steps: []\n    tier2: !include 't2.yaml'\n"),
+                                                     encoding="utf-8")
+        mapping = tmp_path / "m.yaml"
+        mapping.write_text(yaml.safe_dump({"recipes": {"recipes::r": {"places": {"first_rows": {"kind": "named_t2", "table": "A", "ui_label": "x", "from": "A",
+                                                                                                "take": {"tier2_of": "A"}}}}}}), encoding="utf-8")
+        return mapping
+
+    def test_a_linked_file_is_refused_by_the_dry_run_and_by_the_real_run_alike(self, tmp_path):
+        mapping = self.linked(tmp_path)
+        before = snapshot(tmp_path)
+        dry = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping))
+        assert "REFUSED" in dry.stdout and "t2.yaml is a link" in dry.stdout and "CHANGES" not in dry.stdout
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", str(mapping), "--apply")
+        assert done.returncode == 1 and "t2.yaml is a link" in done.stdout and "nothing was written" in done.stdout
+        assert snapshot(tmp_path) == before
+
+    def test_the_dry_run_says_when_apply_would_be_refused_for_the_branch(self, tmp_path):
+        project(tmp_path, "dev")
+        dry = run_cli(tmp_path, "recipes")
+        assert "WITH --apply: REFUSED" in dry.stdout and "'dev'" in dry.stdout
+
+    def interrupted(self, tmp_path):
+        """A run of the script stopped after the manifest, before the recipe was written."""
+        project(tmp_path)
+        from utils import from_migration as fm
+        recipe_path = tmp_path / "recipes" / "r.yaml"
+        out = migrate_recipe(recipe_path, None, old_component_names())
+        real = fm._fsync_folder
+        calls = {"n": 0}
+
+        def stopping(folder):
+            real(folder)
+            calls["n"] += 1
+            if calls["n"] == 2:                                           # 1: the copy is in place; 2: the manifest is in place
+                raise KeyboardInterrupt
+        fm._fsync_folder = stopping
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                fm.write_outcome(recipe_path, out.files, out.order, originals=out.originals)
+        finally:
+            fm._fsync_folder = real
+        assert fm.pending_file(recipe_path).exists() and recipe_path.read_text(encoding="utf-8") == OLD_RECIPE
+        return recipe_path
+
+    def test_after_going_back_and_editing_the_same_command_refuses_in_the_dry_run_and_with_apply(self, tmp_path):
+        recipe_path = self.interrupted(tmp_path)
+        shutil.copyfile(str(recipe_path) + ".before-from", recipe_path)  # "Going back", then her own line
+        with open(recipe_path, "a", encoding="utf-8") as handle:
+            handle.write("# a line I added\n")
+        before = snapshot(tmp_path / "recipes")
+        dry = run_cli(tmp_path, "recipes")
+        assert "REFUSED" in dry.stdout and "r.yaml was changed after the interrupted run" in dry.stdout and "PENDING" not in dry.stdout
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 1 and "r.yaml was changed" in done.stdout and "finished the interrupted write" not in done.stdout
+        assert snapshot(tmp_path / "recipes") == before and "# a line I added" in recipe_path.read_text(encoding="utf-8")
+
+    def test_the_same_command_again_finishes_an_untouched_interrupted_run(self, tmp_path):
+        recipe_path = self.interrupted(tmp_path)
+        dry = run_cli(tmp_path, "recipes")
+        assert "PENDING" in dry.stdout and "every file was checked" in dry.stdout
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 0 and "finished the interrupted write of r.yaml: 1 file(s)" in done.stdout
+        assert "from: A" in recipe_path.read_text(encoding="utf-8") and (tmp_path / "recipes" / "r.yaml.before-from").read_text(encoding="utf-8") == OLD_RECIPE
+        assert "nothing to write" in run_cli(tmp_path, "recipes", "--apply").stdout
+
