@@ -193,8 +193,6 @@ def _raw_dump_calls(path: Path) -> list:
 NOT_RECIPE_WRITERS = {
     "libs/utils/src/utils/strict_yaml.py",                   # the one writer itself
     "libs/utils/src/utils/example_data.py",                  # one path or comment text per line
-    "libs/utils/src/utils/id_log.py", "app/modules/id_check_run.py",                          # id logs and the id-check run record
-    "libs/id_reconciliation/src/id_reconciliation/data_structures.py", "libs/id_reconciliation/src/id_reconciliation/id_transformation.py",
     "libs/test_lab/src/test_lab/aqua_synthesizer.py", "libs/test_lab/src/test_lab/anonymiser.py", "libs/test_lab/src/test_lab/dummy.py",   # records of a tool, not recipes
     "assets/scripts/create_test_deployment.py",              # a deployment file
 }

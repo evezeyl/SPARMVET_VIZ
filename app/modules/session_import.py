@@ -48,6 +48,7 @@ from app.modules.session_manager import (
     shown_name, now_timestamp, not_a_mapping_line,
 )
 from utils import timestamps
+from utils.strict_yaml import load_no_shortcuts
 from utils.id_log import log_path as id_log_path
 from app.modules.audit_log import EVENT_IMPORTED, AuditLog, AuditLogError, check_chain_bytes, log_path as audit_log_path
 
@@ -166,7 +167,7 @@ def _run_record(zf: zipfile.ZipFile, layout: ZipLayout) -> tuple[dict | None, by
     except KeyError:
         return None, b""
     try:
-        record = yaml.safe_load(raw.decode("utf-8"))
+        record = load_no_shortcuts(raw.decode("utf-8"))
     except (UnicodeDecodeError, yaml.YAMLError) as exc:
         raise SessionImportRefused(f"{_REFUSED}: {RUN_FILE} of this export is not readable ({exc}).") from exc
     if not isinstance(record, dict):

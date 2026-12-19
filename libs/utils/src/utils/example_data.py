@@ -40,6 +40,7 @@ from typing import Iterable, Optional, Union
 import yaml
 
 from utils.recipe_paths import shape_problems
+from utils.strict_yaml import load_no_shortcuts
 
 EXAMPLE_DATA_SUFFIX = ".data.yaml"      # D-1022: `<template id>.data.yaml`, next to the template
 
@@ -108,7 +109,7 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         return ExampleData(recipe_id, file, False, unlisted=tuple(wanted or ()))
     name = file.name
     try:
-        raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+        raw = load_no_shortcuts(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         return ExampleData(recipe_id, file, True, unlisted=tuple(wanted or ()),
                            problems=(f"The {what} {name} cannot be read ({type(exc).__name__}: {exc}); {none_offered}.",))
@@ -198,7 +199,7 @@ def with_table_added(text: str, table: str, path_text: str, comment: Optional[st
     """The text of an example-data file with one more table listed (W5: a BLUEPRINT branch of a table reads the same file as its base, D-0967). The entry is appended
     under `tables` and every line of the file is kept as written (its comments too); when the text cannot be appended to (`tables` is not the last key), it is written
     again in the standard form. Raises ValueError when the table is already listed or the text is not an example-data file."""
-    raw = yaml.safe_load(text) or {}
+    raw = load_no_shortcuts(text) or {}
     if not isinstance(raw, dict) or not isinstance(raw.get("tables"), dict) or not raw.get("recipe_id"):
         raise ValueError("this is not an example-data file (it needs recipe_id and tables)")
     if table in raw["tables"]:
@@ -208,7 +209,7 @@ def with_table_added(text: str, table: str, path_text: str, comment: Optional[st
         entry.append("    " + yaml.safe_dump({"comment": str(comment)}, sort_keys=False, width=10_000).rstrip())
     appended = text.rstrip("\n") + "\n" + "\n".join(entry) + "\n"
     try:
-        parsed = yaml.safe_load(appended) or {}
+        parsed = load_no_shortcuts(appended) or {}
     except yaml.YAMLError:
         parsed = {}
     if isinstance(parsed, dict) and list((parsed.get("tables") or {})) == [*raw["tables"], table] and {k: v for k, v in parsed.items() if k != "tables"} == {k: v for k, v in raw.items() if k != "tables"}:

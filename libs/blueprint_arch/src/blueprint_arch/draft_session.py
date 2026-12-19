@@ -61,7 +61,7 @@ from utils import recipe_branch
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
 from utils.recipe_loader import RecipeReadCache, load_recipe
-from utils.strict_yaml import dump_plain
+from utils.strict_yaml import dump_plain, load_no_shortcuts
 from utils.timestamps import now_iso
 
 SESSION_FORMAT = 1
@@ -295,7 +295,7 @@ class DraftSession:
 
 def _read_card(folder: Path) -> dict:
     try:
-        card = yaml.safe_load((folder / CARD).read_text(encoding="utf-8"))
+        card = load_no_shortcuts((folder / CARD).read_text(encoding="utf-8"))
     except OSError:
         raise SessionRefused(f"The folder {folder.name} is not a BLUEPRINT session: it has no {CARD}.")
     except (UnicodeDecodeError, yaml.YAMLError) as error:
@@ -593,7 +593,7 @@ class DraftStore:
             if CARD not in names:
                 raise SessionRefused(f"{archive.name} is not a BLUEPRINT session file (it has no {CARD}). Nothing was written.")
             try:
-                card = yaml.safe_load(handle.read(CARD).decode("utf-8"))
+                card = load_no_shortcuts(handle.read(CARD).decode("utf-8"))
             except (UnicodeDecodeError, yaml.YAMLError) as error:
                 raise SessionRefused(f"The card in {archive.name} cannot be read ({type(error).__name__}). Nothing was written.")
             if not isinstance(card, dict):
