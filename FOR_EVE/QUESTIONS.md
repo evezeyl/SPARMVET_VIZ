@@ -692,7 +692,7 @@ You decided (259.1) to keep the scroll position. HOME-AUDIT-ENTRY-MOVE includes 
 - a. Leave the scroll fix out; the page keeps jumping until C is built (recommended by the coordinator).
 - b. Build it now and remove it with C.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a (after the correction of 266: the Exploration/Audit switch STAYS). Build the scroll-position fix now, as part of HOME-AUDIT-ENTRY-MOVE (D-1488); it is also needed for the trial that follows her into Audit.
 
 ### 270. Gallery taxonomy: five points of the merged panel (D-1559) (asked 2026-12-19; sources `.claude/design/studies/gallery_merged_2026-12/`)
 
