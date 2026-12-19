@@ -648,6 +648,28 @@ Recommendation: a. A bundle then has one scheme.
 
 Your answer (Eve, 2026-12-18): a. Rename all the export file names the same way as the named places, in the same `from:` change: no `_data` in any name (for example `<table>/T1.tsv`, `T2_<name>.tsv`, `T3_<name>.tsv`, audited files `T1_audited.tsv` and so on, exact form to be settled by the builder with the tests); a bundle made before the change keeps its old names.
 
+### 266. One mode, no Exploration/Audit toggle: the study's questions (asked 2026-12-19; study `tmpAI/panel/one_mode/STUDY.md`)
+
+The panel rejects B as worded (a plot that shows a change the export cannot reproduce). Scientist and user recommend C: one screen, no toggle; a trial acts live on the table and the plot, is marked TRIAL inside the figure and on a band with three states in words; it is lost when you leave; save, Restore, export, report and stored keys read only the added steps. The architect agrees C is reachable and says to build it AFTER the `from:` slices and the entry move. 5k of 259 stays parked until (a) and (c).
+- (a) May a plot on screen show a change that is not recorded, if it is marked TRIAL inside the figure and never saved or exported? (the real choice between A, the present two modes, and C)
+- (b) The order: C after `from:` and the entry move (recommended), or earlier.
+- (c) With the audit off (simple, web-demo), may the user still filter?
+- (d) By default, does the screen show the original tables or the audited ones?
+- (e) Does "User verified" (D-0670) stay?
+
+Your answer: ______
+
+### 267. The last `from:` points (asked 2026-12-19; the build waits for (a), (c), (d), (e))
+
+- (a) Confirm the reading of D-1469: ONE shared named T2 (`samples_one_row`, the shared `polars_unique`) and one named T3 per ST22 multi-resistance plot reading it. The data-science review found this the only consistent reading.
+  Your answer (Eve, 2026-12-19): a. D-1469 is read as: ONE shared named T2 (`samples_one_row`) and one named T3 per plot reading it (not two T2s).
+- (b) An audit row step placed after an aggregation leaves the counts stale (the counts are not recomputed). Options a to d are in the study, section 8.2.
+- (c) D-1462: the two cgmlst joins `typing_qc` and `pairs` have the same ingredients and an identical tier 1. The study merges them into one joined table `pairs_with_information`. Do you confirm the merge?
+- (d) The retest recipe `retest_tier2` has two joins `Result` and `All_samples` with the same ingredients and an empty tier 1. Merge or keep two tables?
+- (e) The recipe format version stays 1 (D-0469), but the spec header says a change of keys changes the version. Keep 1 and correct the header sentence, or raise the version to 2?
+
+Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
