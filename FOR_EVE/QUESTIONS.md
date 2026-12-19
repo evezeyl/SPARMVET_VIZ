@@ -736,8 +736,15 @@ Your answer (Eve, 2026-12-19): (1) a, (2) a, (3) refuse outside the allowed fold
 The page is `tmpAI/reports/rules_texts_for_eve.md`; branch `task/rules-texts-pass1` (de6c8ab4c), checked by a reviewer. Nothing is merged before your yes.
 - (1) May the corrected texts be merged as they stand, or which rows not?
 - (2) The five small questions at the end of the page, each with options and a recommendation: the size rule of `server.py` (a); the folder name `join/` or `assembly/` (wait for the `from:` change); which editor the rules should name; dead lines in `theme.css` (remove); a small test for the unquoted `on` (add).
+  Your answer (Eve, 2026-12-19) to (1): a. Merge the corrected texts as they stand (branch `task/rules-texts-pass1`, de6c8ab4c; 19 files; the three rules that go because their fault is gone are accepted: the Bootstrapper bug rule, the serializer-must-quote-`on` rule, the "Path C should never be reached" warning). The coordinator merges after the last check.
+  Your answer (Eve, 2026-12-19) to (2), size rule of `server.py`: a. Change the text to what is true (282 lines, 11 handler calls) and drop the number; keep the principle "wiring only, no logic".
+  NOTE FOR THE REFACTORING REVIEW (Eve, 2026-12-19, with this answer): in the review of the app for the refactoring, find ways to make the code more STRUCTURED, more FUNCTIONAL and more EFFICIENT (for example `server.py` at 282 lines and 11 handler calls). Not a task yet; the coordinator puts it in the refactoring plan.
+  Your answer (Eve, 2026-12-19) to the folder name of the join files (`join/` or `assembly/`): b. Wait for the `from:` change and decide once on the final layout.
+  Your answer (Eve, 2026-12-19) to the IDE line: a. Antigravity is very old and no longer used. Remove the version line ("Antigravity v1.19.6, pinned") from `rules_runtime_environment.md` and rename the title of `workspace_standard.md`; the rules name no editor. Search for other mentions of Antigravity in rules, design and docs.
+  Your answer (Eve, 2026-12-19) to the dead rules in `config/ui/theme.css`: a. Remove them in a code task (the eight names: `btn_revert_sync`, `btn_save_internal`, `btn_generate_data`, `btn_export`, `btn_upload_replace`, `btn_upload_append`, `btn_import_data_analysis_recipe`, `central_theater_tabs`), checked with the browser smoke tests.
+  Your answer (Eve, 2026-12-19) to the test for the unquoted `on`: a. Add a small test task for `_normalise_yaml_boolean_keys` in `config_loader.py` (the rule relies on it and no test covers it; the test must be able to fail).
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): (1) a, merge as they stand. (2) size rule of `server.py`: a (true text, no number); folder name `join/` or `assembly/`: b, wait for the `from:` change; editor: a, no editor named (Antigravity is old); dead CSS rules: a, remove; test for the unquoted `on`: a, add.
 
 ### 274. The difficulty tag: the definition and the table of the 34 examples (task GALLERY-TAXONOMY-2; D-1587; asked 2026-12-19)
 
