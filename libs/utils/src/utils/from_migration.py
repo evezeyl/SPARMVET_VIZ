@@ -746,7 +746,8 @@ class Migration:
 
 def include_text(doc: Doc, tier: OldTier) -> str:
     """The include path as the file wrote it (with its quotes)."""
-    return doc.text[tier.value.start_mark.index:tier.value.end_mark.index]
+    text = doc.text[tier.value.start_mark.index:tier.value.end_mark.index].strip()
+    return text[len("!include"):].strip() if text.startswith("!include") else text
 
 
 def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optional[Dict[str, str]] = None,
