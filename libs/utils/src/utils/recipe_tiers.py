@@ -28,7 +28,7 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, constant:PLOT_STEPS, constant:NAMED_KINDS, constant:PLACE_KINDS, constant:TIER_OF_KIND, constant:TIER_OF_HOLDER, function:plot_steps_places, function:place_kind, function:place_node, function:tier_number, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, constant:RESERVED_PLACE_ENDINGS, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, constant:PLOT_STEPS, constant:NAMED_KINDS, constant:PLACE_KINDS, constant:TIER_OF_KIND, constant:TIER_OF_HOLDER, function:plot_steps_places, function:place_kind, function:place_node, function:tier_number, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
 # doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2, 3), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
@@ -160,6 +160,10 @@ def without_audit_steps(raw: Any) -> Any:
 # The tiers of a table that hold named places, with the kind of place each holds (D-1452); `steps` and `data_engine` are not names of places (F09).
 NAMED_TIERS = ("tier2", "tier3")
 RESERVED_PLACE_NAMES = ("steps", "data_engine")
+# The export writes the audited file of a place as `<file of the place>_audited.tsv` and its error file as `..._audited_ERROR.txt`: a place whose id ends so would get the same file as the audited
+# file of another place (`c_t2` and `c_t2_audited`). Compared in small letters (a Windows file system does not tell capitals apart). PROVISIONAL (the one small choice of S6; `_ERROR` needs no reserving:
+# its extension differs from the original file's).
+RESERVED_PLACE_ENDINGS = ("_audited",)
 
 
 def is_old_tier_form(held: Any) -> bool:

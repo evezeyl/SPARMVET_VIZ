@@ -720,6 +720,10 @@ class _Check:
             if name in recipe_tiers.RESERVED_PLACE_NAMES:
                 self.add("F09", where, f"`{name}` is a reserved word and cannot name a place", "choose another id for the place")
                 continue
+            if isinstance(name, str) and name.lower().endswith(recipe_tiers.RESERVED_PLACE_ENDINGS):
+                self.add("F09", where, f"`{name}` ends with a word the export adds to the file of an audited table, so the file of this place and the audited file of another place could be one",
+                         f"choose another id for the place (it may not end with {', '.join(recipe_tiers.RESERVED_PLACE_ENDINGS)})")
+                continue
             if audit_place_id.is_audit_place_id(name) and not self.is_audit_recipe():
                 self.add("AU05", where, AU05_TEXT.format(what=f"{name} is the id of a place the audit makes for one plot (steps for this plot)"), AU05_FIX)
                 continue
