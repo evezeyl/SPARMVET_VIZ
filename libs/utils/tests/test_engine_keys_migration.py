@@ -8,6 +8,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_engine_keys
 """
 import copy
 import os
+import re
 import textwrap
 from pathlib import Path
 
@@ -84,9 +85,19 @@ def read(path):
 
 def _is_next_formats_refusal(problem) -> bool:
     """F02 and F06 are the refusals of the form that came AFTER the one this tool writes (`from:`, D-1452, D-1426): the tool writes `target_dataset`, `ingredients`, a `tier2` list of steps (F02) and
-    a `tier3` on a plot (F06), and the checker now names exactly these four. Nothing else is let through: any other code, or F02 or F06 for another key, still fails the test that calls `errors`."""
-    return ((problem.code == "F02" and problem.path.endswith((".target_dataset", ".ingredients", ".tier2")))
-            or (problem.code == "F06" and problem.path.startswith("analysis_groups.") and problem.path.endswith(".tier3")))
+    a `tier3` on a plot (F06), and the checker now names exactly these keys at exactly these places. Nothing else is let through: any other code, or F02 or F06 for another key, still fails the test that calls `errors`."""
+    # Exactly the paths the tool writes, nothing wider (a suffix match would also hide the same key at another place: measured on this file, the refusals hidden are exactly these five shapes).
+    return (problem.code, _SHAPE.sub("<id>", problem.path)) in _NEXT_FORM_REFUSALS
+
+
+_SHAPE = re.compile(r"(?<=^analysis_groups\.)[^.]+|(?<=\.plots\.)[^.]+|(?<=^data_schemas\.)[^.]+|(?<=^joins\.)[^.]+")
+_NEXT_FORM_REFUSALS = {
+    ("F02", "analysis_groups.<id>.plots.<id>.target_dataset"),
+    ("F06", "analysis_groups.<id>.plots.<id>.tier3"),
+    ("F02", "data_schemas.<id>.tier2"),
+    ("F02", "joins.<id>.ingredients"),
+    ("F02", "joins.<id>.tier2"),
+}
 
 
 def errors(path):
