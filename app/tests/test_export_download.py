@@ -43,11 +43,17 @@ def _open_export_panel(page: Page) -> None:
         _wait_shiny(page)
 
 
+def _data_copy_folder(user_data) -> Path:
+    """Where the test's copy of the example data lies: in the user data folder of the deployment, a folder it names in `locations` (D-1596)."""
+    return Path(user_data) / "test_data_copy" / DATA_DIR.name
+
+
 def _point_dummy_listing_at_a_data_copy(recipes: Path, data_copy: Path) -> None:
     """TEST-DATA-IN-PLACE-1: the example data of the dummy recipe is copied under the tmp folder and the copied listing names the copy, so that a test that edits the
     data files of the template (below) never writes the shipped `testing/data`."""
     import os
     import shutil
+    shutil.rmtree(data_copy, ignore_errors=True)    # the user data folder outlives a run
     shutil.copytree(DATA_DIR, data_copy)
     listing = recipes / "1_test_data_ST22_dummy.data.yaml"
     lines = []
@@ -75,7 +81,8 @@ def _app_has_its_own_recipes_folder(tmp_path_factory):
     work = tmp_path_factory.mktemp("export_download_recipes")
     recipes = work / "recipes"
     copy_recipes(REPO / config["locations"]["data_analysis_recipes"], recipes)
-    _point_dummy_listing_at_a_data_copy(recipes, work / "data" / DATA_DIR.name)
+    # the app reads data only in the project folder and the folders of `locations` (D-1596): the copy lies in the user data folder of the deployment
+    _point_dummy_listing_at_a_data_copy(recipes, _data_copy_folder(config["locations"]["user_data"]))
     config["locations"]["data_analysis_recipes"] = str(recipes)
     deployment = work / "deployment.yaml"
     deployment.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
@@ -340,7 +347,8 @@ def _session_copies() -> list[Path]:
 
 def test_an_edit_of_the_template_data_after_the_session_was_made_does_not_block_the_export(loaded, _app_has_its_own_recipes_folder):
     """W4b (D-0966): the session reads its own copies of the example data, so an edit of the template's data files changes nothing of the session: the export is made."""
-    data_copy = Path(_app_has_its_own_recipes_folder).parent / "data" / DATA_DIR.name      # the listing of the app names this copy, never the shipped folder
+    from app.src.bootloader import bootloader
+    data_copy = _data_copy_folder(bootloader.get_location("user_data"))      # the listing of the app names this copy, never the shipped folder
     assert data_copy.is_dir() and data_copy != DATA_DIR.resolve()
     files = {f: f.read_bytes() for f in data_copy.rglob("*.tsv")}
     assert files and _session_copies(), "the session holds its copies of the example data"

@@ -132,7 +132,16 @@ def _load_data_analysis_recipe(page: Page, base_url: str, data_analysis_recipe_i
     # Wait for dynamic_tabs group nav pills — the first group in 1_test_data_ST22_dummy
     # is "Quality Control". This is the slowest step
     # (tier1 materialization + dynamic_tabs render). 60s covers cold-start scenarios.
-    page.wait_for_selector(".nav-link:has-text('Quality Control')", timeout=60_000)
+    # The app says in plain text when the recipe or its data is refused (HOME shows the example-data question with "nothing would be imported: ..."
+    # or a refused file): the wait ends at once on that text and fails with it, instead of a blind 60 s timeout.
+    handle = page.wait_for_function(
+        r"""() => {
+            if (Array.from(document.querySelectorAll('.nav-link')).some(e => e.textContent.includes('Quality Control'))) return 'tabs';
+            const m = document.body.innerText.match(/[^\n]*(nothing would be imported|lies outside the folders)[^\n]*/);
+            return m ? m[0] : null;
+        }""", timeout=60_000)
+    outcome = handle.json_value()
+    assert outcome == "tabs", f"the app refused the recipe or its data: {outcome}"
     _wait_shiny(page)
 
 
