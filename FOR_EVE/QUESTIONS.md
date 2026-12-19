@@ -236,7 +236,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### Branches, records and clean-up
 
 249.49 **PLOT-ID-BRANCH-VERIFY and PARKED-BRANCHES-KEEP-OR-DELETE** (yes/no): there is no check across recipes (D-0771, D-1168). Delete the branch `task/plot-id-across-recipes`? Recommend: yes. (D-1047 already deleted the other parked branches and says Eve expects this one deleted after a check.)
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): yes. Delete the branch `task/plot-id-across-recipes` and close PLOT-ID-BRANCH-VERIFY and PARKED-BRANCHES-KEEP-OR-DELETE. DONE by the questions session after her yes (branch checked first with git: 2 commits ahead of dev, implementing D-0534, replaced by D-0771 and D-1168; no remote copy; no worktree): branch deleted, tip fdc6380f, restore line added to `.claude/logs/branches_deleted.md` (uncommitted). The other three parked branches were already gone.
 
 249.50 **PERMANENT-DOCUMENTS-OUT-OF-TMP, LEDGER-ADD-COMMAND (an `add` command for the ledger script), HANDOFF-ARCHIVE-TRACKED-OR-NOT (track the handoff archive?), SCRATCH-TRASH-EMPTY (what to keep from `.claude/logs/scratch_sort_2026-11-25/KEEP_LIST.md`)**: four small choices, none blocks work. Answer each in a word.
    Your answer: ______
