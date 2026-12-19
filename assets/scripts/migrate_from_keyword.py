@@ -284,6 +284,8 @@ def main(argv=None) -> int:
                     lines.extend(side_by_side(old, out.files[target].replace("\r\n", "\n"), target.name))
         else:
             unchanged += 1
+        for lost in out.not_carried:
+            lines.append(f"NOT CARRIED OVER {path.name}: {lost} (the mapping replaced this text; copy it by hand if you want it kept)")
         for repeat in out.repeats:
             lines.append(f"REPEAT  {path}: {repeat}")
         for need in out.unnamed:

@@ -56,6 +56,7 @@ class Outcome:
     refused: Optional[str] = None                             # why the recipe was not migrated
     unnamed: List[str] = field(default_factory=list)          # places that need a name the mapping does not give
     order: List[Path] = field(default_factory=list)           # the files to write, the included files first and the recipe file last
+    not_carried: List[str] = field(default_factory=list)      # texts of the old recipe that the new one does not hold: "file line N: text" (a merge replaced them)
 
 
 # -- the text of one file ------------------------------------------------------------------------------------------------
@@ -321,6 +322,7 @@ class Migration:
         self.merge_into: Dict[str, str] = {}                      # old join id -> merged id
         self.plot_from: Dict[str, str] = {}
         self.old_form_found = False
+        self.replaced_ranges: List[Tuple[Path, int, int]] = []     # old lines (0-based, first and last) whose texts a merge replaces on purpose
 
     # -- reading the recipe
     def run(self) -> None:
@@ -596,6 +598,12 @@ class Migration:
         if a is None or b is None or a.section != "joins" or b.section != "joins":
             raise NotPlaced(f"the mapping merges {a_id} and {b_id}, and they are not both joined tables of the recipe")
         doc = self.main
+        first_b, last_b = doc.pair_lines(b.key, b.node)
+        self.replaced_ranges.append((doc.path, first_b, last_b))                  # the merged-away table is removed with all its texts
+        for key_name in ("ui_label", "description", "why"):
+            pair_a = find(a.node, key_name)
+            if pair_a is not None and merge.get(key_name) is not None:
+                self.replaced_ranges.append((doc.path, *doc.pair_lines(*pair_a)))   # the text the mapping replaces
         for what in ("ingredients", "tier1"):
             pa, pb = find(a.node, what), find(b.node, what)
             if pa is None or pb is None:
@@ -901,6 +909,49 @@ def plot_nodes(data: dict) -> Dict[str, Tuple[str, dict]]:
     return found
 
 
+PROSE_KEYS = ("description", "why", "comment", "ui_label", "meaning", "label", "note", "notes", "title")
+PROSE_TREES = ("info", "labels")
+
+
+def prose_of(root: Optional[yaml.Node]) -> List[Tuple[int, str]]:
+    """Every text a recipe maker wrote as words: the value of a prose key (description, why, comment, ui_label, meaning, ...) and every value under `info` and
+    `labels`; (line, text), the line 0-based."""
+    found: List[Tuple[int, str]] = []
+    def walk(node, inside: bool) -> None:
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                name = key.value if isinstance(key, yaml.ScalarNode) else None
+                walk(value, inside or name in PROSE_TREES or False)
+                if name in PROSE_KEYS and isinstance(value, yaml.ScalarNode) and value.tag == "tag:yaml.org,2002:str" and value.value.strip():
+                    found.append((value.start_mark.line, value.value))
+        elif isinstance(node, yaml.SequenceNode):
+            for item in node.value:
+                walk(item, inside)
+        elif isinstance(node, yaml.ScalarNode) and inside and node.tag == "tag:yaml.org,2002:str" and node.value.strip():
+            found.append((node.start_mark.line, node.value))
+    walk(root, False)
+    return found
+
+
+def check_prose(rec: Recipe, mig: "Migration", new_texts: Dict[Path, str]) -> None:
+    """No text of the old recipe is dropped silently: every one is in the new text, or was replaced by the mapping on purpose and is listed (`Outcome.not_carried`),
+    or the recipe is refused naming file, line and text."""
+    new_set = set()
+    for text in new_texts.values():
+        new_set.update(t for _, t in prose_of(yaml.compose(text, Loader=yaml.SafeLoader)))
+    refused = []
+    for path, doc in rec.docs.items():
+        for line, text in prose_of(doc.root):
+            if text in new_set:
+                continue
+            if any(p == path and first <= line <= last for p, first, last in mig.replaced_ranges):
+                mig.out.not_carried.append(f"{path.name} line {line + 1}: {text[:100]}")
+            else:
+                refused.append(f"{path.name} line {line + 1}: {text[:60]}")
+    if refused:
+        raise NotPlaced("a text would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(refused[:5]))
+
+
 def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts: Dict[Path, str]) -> None:
     """The new text is read again and compared with the plan (D-1428: nothing dropped, nothing invented): the same tables (merged ones once), the same first
     level, the planned places with their `from:` and exactly their steps, every plot present once with its planned `from:`, and every comment still there."""
@@ -986,7 +1037,12 @@ def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts:
         for number, line in enumerate(text.split("\n"), 1):
             for comment in comment_lines([line]):
                 if comment not in new_comments:
-                    lost.append(f"{path.name} line {number}: {comment[:60]}")
+                    if any(p == path and first <= number - 1 <= last for p, first, last in mig.replaced_ranges):
+                        mig.out.not_carried.append(f"{path.name} line {number}: {comment[:100]}")          # in a table the merge removes: listed, not dropped silently
+                    else:
+                        lost.append(f"{path.name} line {number}: {comment[:60]}")
+    if not lost:
+        check_prose(rec, mig, new_texts)
     if lost:
         raise NotPlaced("a comment would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(lost[:5]))
 
