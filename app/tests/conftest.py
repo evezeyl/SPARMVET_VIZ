@@ -99,6 +99,27 @@ def _app_runs_this_checkouts_sources():
     mp.undo()
 
 
+def empty_folder_inside(root, allowed_base) -> list[str]:
+    """Empty `root` (its children only) and return the names removed, but only when `root` RESOLVES (symbolic links followed) to a place inside `allowed_base`.
+
+    The guard is on the resolved path, so a link that points out of the test's own place (for example to a real user folder) is refused and that folder keeps its content; a child that is a
+    link is removed as a link, never followed."""
+    import shutil
+    from pathlib import Path
+    root = Path(root)
+    removed = []
+    if root.is_dir():
+        real_root, real_base = root.resolve(), Path(allowed_base).resolve()
+        assert real_base in real_root.parents, f"refusing to empty a folder outside {real_base}: {root} resolves to {real_root}"
+        for child in sorted(real_root.iterdir()):
+            removed.append(child.name)
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    return removed
+
+
 def _empty_sessions_folder() -> list[str]:
     """Remove the session folders of this test process's own user data (`tmpAI/browser_state/<worker>/user/SPARMVET-VIZ_APP/sessions`); returns the names removed.
 
@@ -106,16 +127,8 @@ def _empty_sessions_folder() -> list[str]:
     second session of the same recipe and data, and the session tests then fail on the leftovers and not on the code (found by the final review of S1, 2026-11-28). Test scratch only: the folder
     belongs to the test deployment generated above, never to a real one.
     """
-    import shutil
     from app.src.bootloader import bootloader
-    root = bootloader.get_app_folder("sessions")
-    removed = []
-    if root.is_dir():
-        assert (REPO / "tmpAI" / "browser_state") in root.parents, f"refusing to empty a sessions folder outside tmpAI/browser_state: {root}"
-        for child in sorted(root.iterdir()):
-            removed.append(child.name)
-            shutil.rmtree(child) if child.is_dir() else child.unlink()
-    return removed
+    return empty_folder_inside(bootloader.get_app_folder("sessions"), REPO / "tmpAI" / "browser_state")
 
 
 @pytest.fixture(scope="module", autouse=True)
