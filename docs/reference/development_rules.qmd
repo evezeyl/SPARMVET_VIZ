@@ -11,10 +11,10 @@
 - **Example:** `DataWrangler (data_wrangler.py)`
 - **Forbidden:** Using the violet prefix in functional variables, dictionaries, or execution files within `./libs/`.
 
-### 2. The Integrity Suite Mandate (`rules_verification_testing.md`)
+### 2. The Automatic Test Mandate (`rules_verification_testing.md`)
 **Scope:** The `./libs/` ecosystem.
-**Mandate:** Every library must contain a `tests/{lib}_integrity_suite.py` runner script.
-The runner MUST programmatically parse the `@register...` component registry dictionary and execute the **1:1:1 Evidence Loop** over every single listed function, publishing a standardized `tmp/{lib}_integrity_report.txt` stating [PASSED], [FAILED], or [NO TEST DATA]. Any failure immediately breaches the build contract.
+**Mandate:** Every component of a library has an automatic test in `libs/{lib}/tests/test_*.py`, run by pytest: a new action, plot component or public function without a test fails the suite. A test must be able to fail: break the code once and see a test fail.
+Some libraries also have an optional command-line report, `libs/{lib}/tests/{lib}_integrity_suite.py` (today `viz_factory`, `ingestion` and `id_reconciliation`). It is not the gate.
 
 ### 3. The Path Authority & Connector Mandate (ADR-031)
 **Scope:** `config/` and `libs/connector`.
@@ -30,7 +30,7 @@ The runner MUST programmatically parse the `@register...` component registry dic
 
 ### Separation of Concerns : "Clean Library" rules
 
-Code in `libs/` must be **environment-agnostic** and strictly modular.
+Code in `libs/` must be **environment-agnostic** and strictly modular.
 
 ::: {.callout-important}
 ### ADR-016: The "Clear Lines" Policy
@@ -38,8 +38,8 @@ To maintain architectural integrity and prevent circular dependencies, we enforc
 **Data Flow: `Ingestor` ──▶ `Orchestrator/App` ──▶ `Transformer/Wrangler`**
 :::
 
-- **Do:** Write functions that take a Polars DataFrame/LazyFrame and return a result.   
-- **Don't:** Import `shiny` or use `input.variable_name` inside `libs/`.
+- **Do:** Write functions that take a Polars DataFrame/LazyFrame and return a result.   
+- **Don't:** Import `shiny` or use `input.variable_name` inside `libs/`.
 - **Don't:** Cross-import between libraries (e.g., `transformer` must NOT import `ingestion`).
 
 ### Two-Tier Library Dependency Model
@@ -48,7 +48,7 @@ Domain libraries in `libs/` are designed to be independently reusable — you ca
 
 | Tier | Libraries | Allowed imports |
 | --- | --- | --- |
-| **Base layer** | `libs/utils/` | stdlib + polars only |
+| **Base layer** | `libs/utils/` | stdlib + the packages its own `pyproject.toml` declares (polars, pyarrow, pyyaml) |
 | **Domain layer** | all other `libs/` | stdlib, polars, + `libs/utils/` (must be declared in `pyproject.toml`) |
 | **Orchestration** | `app/`, `assets/scripts/` | any `libs/` |
 
@@ -90,10 +90,10 @@ Because `libs/` must remain independent of `app/` (Shiny), the library code **ca
 
 For production: (when prototype advanced enough)
 
-All data must pass through `libs/ingestion/` validation rules before hitting the rest of the app.
+All data must pass through `libs/ingestion/` validation rules before hitting the rest of the app.
 
-- If a new organism or dataset is added, you **must** update the YAML data analysis recipe.   
-- The Ingestion Adapter `libs/ingestion/adapters_?.py` is responsible for catching "Dirty Data" before it reaches `libs/transformer` (aka. it checks compliance to the data contract of the data analysis recipe, for example `testing/recipes/<data_analysis_recipe_id>.yaml`).
+- If a new organism or dataset is added, you **must** update the YAML data analysis recipe.   
+- The ingestion code (`libs/ingestion/src/ingestion/ingestor.py`) is responsible for catching "Dirty Data" before it reaches `libs/transformer` (aka. it checks compliance to the data contract of the data analysis recipe, for example `testing/recipes/<data_analysis_recipe_id>.yaml`).
 
 - [ ] What we here by dirty data : not conforming by the data contract defined in the data analysis recipe (`config/data_analysis_recipes/`)
 
@@ -101,7 +101,7 @@ All data must pass through `libs/ingestion/` validation rules before hitting th
 
 ### No real data / infrastructure details in the repo
 
-- [ ] **Do:** Use mock data for development and testing.
+- [ ] **Do:** Use mock data for development and testing.
 
 Because we relied heavily on AI (gemini) for the design of the app and the code, we wanted to avoid as much as possible to have real data in the repo, to avoid any potential issue with data privacy.
 
@@ -144,10 +144,10 @@ The join is the Polars join, registered as `polars_join` (`libs/transformer/src/
 Assemblies are defined in the `joins` block of the pipeline YAML.
 
 - **Ingredients**: A list of `dataset_id`s that the assembler must fetch from the Ingestor before processing.
-- **Step list**: A sequential list of actions. We use the **AR1 Example** (below) to build a sample-to-gene map:
-    1. `join` metadata to MLST (left).
-    2. `join` Virulence hits (left).
-    3. `join_filter` against Ref Table (inner) to whitelist genes.
+- **Step list**: A sequential list of actions in the `steps` of the join's `tier1`. An example that builds a sample-to-gene map:
+    1. `polars_join` metadata to MLST (`how: left`).
+    2. `polars_join` Virulence hits (`how: left`).
+    3. `polars_join` against a reference table (`how: semi`) to keep only the whitelisted genes.
 - **Published columns**: The last step of a join's tier 1 (`polars_select` or `polars_drop`) is the column guard, ensuring only the required dimensions (e.g., `sample_id`, `Sequence Type`, `Selected_Virulence_Genes`) are exposed to the Plotting Layer.
 
 ::: {.callout-tip}
@@ -157,7 +157,7 @@ Use the Assembly Debugger to verify multi-source logic with "EVE" traceability:
 ./.venv/bin/python ./libs/transformer/tests/debug_assembler.py \
 --data-analysis-recipe ./testing/recipes/1_test_data_ST22_dummy.yaml
 ```
-Output results are materialized in `tmp/EVE_assembler_*.tsv` for audit.
+Output results are written as `EVE_contracted_<table>.tsv` (and `.parquet`) files in the folder given by `--tmp` (default `tmp/`) for audit.
 :::
 
 1. **Run Library Tests:** `pytest libs/` (Check the engine).
@@ -177,47 +177,45 @@ Output results are materialized in `tmp/EVE_assembler_*.tsv` for audit.
 This registry tracks the purpose, inputs/outputs, and core logic of the various architectural components to ensure consistency and clarity.
 
 #### `libs/` (Core Engine & Tooling)
-**`connector/src/adapter_*.py`**
-- **Purpose**: Adapters designed to normalize raw ingested data (from API payloads or disk) into standard internal representations before wrangling.
-- **Inputs/Outputs**: API payloads / Raw Data TSVs → Python dictionaries.
-- **Key Logic**: Translates external formats utilizing standard `Adapter` classes.
+**`connector/src/connector/`** (`filesystem.py`, `irida.py`, `galaxy.py`, `base.py`)
+- **Purpose**: Resolves the folders of a deployment (`filesystem.py`) and holds the connectors for external sources.
 
-**`ingestion/src/ingestor.py`**
-- **Purpose**: Initiates the reading process from local data based on the explicit `source` block in YAML data analysis recipes.
+**`ingestion/src/ingestion/ingestor.py`**
+- **Purpose**: Reads the local data files named in the example-data file of a recipe, with the types declared in `input_fields` (`declared.py`).
 - **Inputs/Outputs**: CSV/TSV source file paths → Polars `LazyFrames`.
-- **Key Logic**: Performs early validation checking for mandatory primary keys and fields (`Fail-Fast` ingestion).
+- **Key Logic**: Strict import: a declared column that is not in the file, or a value the declared type cannot read, stops the load and names the problem (`Fail-Fast` ingestion).
 
-**`transformer/src/data_wrangler.py`**
-- **Purpose**: Core Layer 1 atomic cleaner. Loops through the `wrangling` list of the data analysis recipe applying registered wrapper transformations to independent datasets.
+**`transformer/src/transformer/data_wrangler.py`**
+- **Purpose**: Core Layer 1 atomic cleaner. Runs the `steps` of a table's tier, applying registered actions to independent datasets.
 - **Inputs/Outputs**: Data schema dict & Raw dataset `LazyFrame` → Cleaned Tidy `LazyFrame`.
-- **Key Logic**: Action-agnostic dynamic dispatch (`.pipe()`) mapping data analysis recipe action strings directly to evaluated Python functions.
+- **Key Logic**: Action-agnostic dynamic dispatch mapping the action names of the recipe to Python functions.
 
-**`transformer/src/data_assembler.py`**
+**`transformer/src/transformer/data_assembler.py`**
 - **Purpose**: Core Layer 2 orchestration. Builds relational mapping from multiple atomic sources, performing sequential declarative join steps.
-- **Inputs/Outputs**: Multiple `DataWrangler (data_wrangler.py)` results (LazyFrames) → Final Unified assembly.
-- **Key Logic**: Relational join execution referencing `join_on` keys and final extraction logic to shape the ultimate analysis table.
+- **Inputs/Outputs**: Multiple `DataWrangler (data_wrangler.py)` results (LazyFrames) → the table of the join.
+- **Key Logic**: Runs the steps of the join's tier 1 (`polars_join` with its written keys), the last of which publishes the columns.
 
-**`transformer/src/registry.py` & `transformer/src/actions/base.py`**
-- **Purpose**: `registry.py` acts as the single dictionary container for O(1) Action lookup. `actions/base.py` declares the foundational `@register_action` decorator logic that binds wrapper functions.
+**`transformer/src/transformer/registry.py` & `transformer/src/transformer/actions/base.py`**
+- **Purpose**: `actions/base.py` declares the `@register_action` decorator and holds the dictionary `AVAILABLE_WRANGLING_ACTIONS`; `registry.py` looks an action up in it.
 - **Key Logic**: Completely decouples transformer operations from UI execution limitations.
 
-**`transformer/src/actions/core/*.py` & `advanced/*.py` & `relational/*.py`**
-- **Purpose**: Atomic core rules (`cleaning.py`, `duplicates.py`) and advanced mapping logic (`derive_categories`).
+**`transformer/src/transformer/actions/*.py`** (`polars_calls.py`, `polars_rows.py`, `polars_aggregations.py`, `polars_time_joins.py`, `texts.py`, `modified.py`, `composite.py`)
+- **Purpose**: The registered actions, grouped by kind (`polars_` calls, `modif_` actions, `step_` composites).
 - **Inputs/Outputs**: Parent `LazyFrame`, Parameter specs → Modified `LazyFrame` nodes.
-- **Key Logic**: Strict vectorized `pl.col()` implementations to preserve the LazyFrame pipeline deferring evaluation.
+- **Key Logic**: Vectorized `pl.col()` implementations to preserve the LazyFrame pipeline deferring evaluation.
 
 **`transformer/tests/debug_wrangler.py`**
-- **Purpose**: Universal runner test script for headless, manual validation of all dictionaries independent of Shiny limits. 
+- **Purpose**: Universal runner test script for headless, manual validation of a recipe independent of Shiny.
 
 #### `assets/scripts/` (Orchestration & Asset Tooling)
-- **`create_data_analysis_recipe.py`**: Automates generation of compliant Hybrid Data Analysis Recipe boilerplate forms.
-- **`debug_assembler.py`**: CLI executor to emulate Multi-source Relational Logic generating explicit `EVE_assembler...` artifacts in `.tmp/`.
-- **`debug_wrangler.py`**: A CLI harness to test isolated atomic transformations manually.
-- **`create_test_data.py` / `create_test_deployment.py`**: Utility script to populate the matrix files (`.tsv`) with synthetic inputs matching explicit contracts.
+- **`create_data_analysis_recipe.py`**: Automates generation of data analysis recipe boilerplate.
+- **`create_test_deployment.py`**: Creates a test deployment file.
+- **`create_import_test_files.py`**: Creates files for testing the data import.
+- The debug runners of the engine are `libs/transformer/tests/debug_assembler.py` and `libs/transformer/tests/debug_wrangler.py` (see above).
 
-#### `config/data_analysis_recipes/` (Declarative Configuration)
-- **`pipelines/1_test_data_ST22_dummy/input_fields/*.yaml` / `wrangling/*.yaml`**: Distributed schema chunks that act as individual boundary guards. Follows Dual-Validation concepts (input -> processing -> output).
-- **`pipelines/1_test_data_ST22_dummy.yaml`**: The overarching Orchestrator Source of Truth defining the `joins` structure to pull all modules globally.
+#### `testing/recipes/` (the recipes that ship with the repository)
+- **`1_test_data_ST22_dummy/`** (`input_fields/`, `wrangling/`, `assembly/`, `plots/`): Distributed fragments of one recipe, each a boundary guard (input, then steps).
+- **`1_test_data_ST22_dummy.yaml`**: The master recipe that includes the fragments and defines the `joins`.
 
 ### Latent Rule Extraction (Systemic Code Behaviors)
 
@@ -231,7 +229,7 @@ This registry tracks the purpose, inputs/outputs, and core logic of the various 
    - The published columns of a join are its last tier-1 step, a plain `polars_select` (or `polars_drop`). It mimics the SQL/Polars `SELECT` command, pruning column noise from intermediate joins and acting as the primary defense against unexpected metadata drift. `final_contract` and `output_fields` no longer exist (data analysis recipe format 1).
 5. **The `spec` Dict Unpacking Technique**:
    - Every registered decorator exclusively accepts `(lf: pl.LazyFrame, spec: Dict[str, Any])`. Direct parameters extraction (like `spec.get("separator", ",")`) must occur inside the wrapper body to guarantee homogeneity in the Registry call signatures.
-6. **`ui_schema` kwarg in `@register_action` and `@register_plot_component` (ADR-075)**:
+6. **`ui_schema` kwarg in `@register_action` and `@register_plot_component`**:
    - Each decorator may carry an optional `ui_schema` keyword argument — a dict describing the BLUEPRINT IDE form for that action or component. The schema drives widget generation in the BLUEPRINT Architect without requiring separate schema files. Example: `@register_action("polars_cast", ui_schema={"columns": {"widget": "column_selector", "multi": true}, "dtype": {"widget": "dtype_picker"}})`.
    - `app/shared/catalogues.py` reads all `ui_schema` dicts and builds the catalogues used by the recipe checker and the BLUEPRINT forms (`utils.recipe_forms`).
    - If `ui_schema` is absent from a decorator, the action is available in data analysis recipes but has no BLUEPRINT form (manual YAML only via the escape hatch).
