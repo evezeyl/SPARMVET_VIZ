@@ -652,10 +652,15 @@ Your answer (Eve, 2026-12-18): a. Rename all the export file names the same way 
 
 The panel rejects B as worded (a plot that shows a change the export cannot reproduce). Scientist and user recommend C: one screen, no toggle; a trial acts live on the table and the plot, is marked TRIAL inside the figure and on a band with three states in words; it is lost when you leave; save, Restore, export, report and stored keys read only the added steps. The architect agrees C is reachable and says to build it AFTER the `from:` slices and the entry move. 5k of 259 stays parked until (a) and (c).
 - (a) May a plot on screen show a change that is not recorded, if it is marked TRIAL inside the figure and never saved or exported? (the real choice between A, the present two modes, and C)
+  Your answer (Eve, 2026-12-19) to (a): C. One screen, no toggle; a trial acts live on the table and the plot and is marked TRIAL inside the figure and in the band; it is lost when she leaves. She asks, and the answer is yes: a step added in audit is recorded and the live view shows it applied (band 'Audited: N steps recorded'); a new trial is tried on top of the audited result.
 - (b) The order: C after `from:` and the entry move (recommended), or earlier.
+  Your answer (Eve, 2026-12-19) to (b): a. C is built AFTER the `from:` slices and the entry move (one big change at a time, so the identical-results check stays clear).
 - (c) With the audit off (simple, web-demo), may the user still filter?
+  Your answer (Eve, 2026-12-19) to (c): c. With the audit off the user may still filter, but only as a trial: it is lost when she leaves, and the screen must say plainly that it will NOT be exported or saved (marked TRIAL in the figure and the band, with that sentence). READING, flagged: the parked rule 259.5k (setup with interactivity off and comparison on is refused) was not discussed; asked next.
 - (d) By default, does the screen show the original tables or the audited ones?
+  Your answer (Eve, 2026-12-19) to (d): the audited result is shown by default (the band says 'Audited: N steps recorded'); the original stays one click away in Compare (Original | Audited).
 - (e) Does "User verified" (D-0670) stay?
+  Your answer (Eve, 2026-12-19) to (e): a. The "User verified" mark stays (a checkbox per place on a trial; written in the audit log and on the step card; it does not block adding). Can be dropped after her testing if heavy.
 
 Your answer: ______
 
@@ -664,11 +669,14 @@ Your answer: ______
 - (a) Confirm the reading of D-1469: ONE shared named T2 (`samples_one_row`, the shared `polars_unique`) and one named T3 per ST22 multi-resistance plot reading it. The data-science review found this the only consistent reading.
   Your answer (Eve, 2026-12-19): a. D-1469 is read as: ONE shared named T2 (`samples_one_row`) and one named T3 per plot reading it (not two T2s).
 - (b) An audit row step placed after an aggregation leaves the counts stale (the counts are not recomputed). Options a to d are in the study, section 8.2.
+  Your answer (Eve, 2026-12-19): a only: the screen INFORMS, nothing is refused. Her reasons: removing a whole group (for example a year with 2 samples among others with 200 and more, for a nicer plot, with the reason written and said in the article) is legitimate and the plot is drawn after the step. Her rule for users: where the step goes depends on the removal REASON; if you want to remove a sample id, remove it as EARLY as possible; to remove groups from the figure, the place before the plot is right. The line says that the numbers already computed (n, interval, label) are not computed again, and points to the earlier place for removing samples; it goes into the recipe-maker and audit guide too.
 - (c) D-1462: the two cgmlst joins `typing_qc` and `pairs` have the same ingredients and an identical tier 1. The study merges them into one joined table `pairs_with_information`. Do you confirm the merge?
+  Your answer (Eve, 2026-12-19): yes, merge `typing_qc` and `pairs` into one joined table with two named T2s (`isolates`, `pairs`), but the results must be TOTALLY IDENTICAL: the sha256 and the values of both tables (and every plot built from them) are the same before and after, row order included; if not, the merge is reverted and the two tables stay. The constant key `k` workaround stays (her remark: cgMLST was a special case because it had no id).
 - (d) The retest recipe `retest_tier2` has two joins `Result` and `All_samples` with the same ingredients and an empty tier 1. Merge or keep two tables?
+  Your answer (Eve, 2026-12-19): a. Keep the two tables of `retest_tier2` (a deliberate retest case: with and without a tier 2 step). Her REQUIREMENT, for every recipe: after the whole migration (`from:`, the rename, the merges) every recipe produces the same results as before: same values, hashes, row order and plot pictures, checked by tests.
 - (e) The recipe format version stays 1 (D-0469), but the spec header says a change of keys changes the version. Keep 1 and correct the header sentence, or raise the version to 2?
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): 267 is answered point by point above: (a) a; (b) a only (inform, nothing refused); (c) merge, results totally identical; (d) a, keep two tables; (e) a: the recipe format version stays 1 (D-0469) and the sentence in the spec header is corrected (the old recipes are refused by F02 and F06 with the new form named).
 
 ## Counts
 
