@@ -88,7 +88,7 @@ class PlaceAudit:
 
     def place_lazy(self, recipe_id: str, node: str, nodes: Iterable[dict], plans: Optional[PlanBook] = None,
                    told: Optional[Callable[[InputsChanged], None]] = None) -> Optional[Any]:
-        """The AUDITED table of the place `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`) in the copy, a Polars lazy frame (the table HOME's views show in Audit mode and the export writes
+        """The AUDITED table of the place `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`) in the copy, a Polars lazy frame (the table HOME's views show in Audit mode and the export writes
         beside the original, D-0622, D-0619); None when no committed step is written at a place the node is built from, or when the copy leaves the table as it is: the view then shows
         the original. As `plot_lazy`, a step that cannot run is not the error of a table it does not reach."""
         listed = list(nodes)
