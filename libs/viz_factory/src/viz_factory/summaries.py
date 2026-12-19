@@ -15,6 +15,7 @@ Imported last by `viz_factory` (`__init__`), after every component has registere
 from typing import Any, Dict
 
 from utils.engine_help import wrapped_doc
+from viz_factory.plotnine_parity import SUMMARIES as _EXACT_SUMMARIES
 from viz_factory.registry import COMPONENT_SCHEMAS
 
 SUMMARIES: Dict[str, str] = {
@@ -221,6 +222,8 @@ SUMMARIES: Dict[str, str] = {
     "step_guide_direction": "Lays a legend out horizontally or vertically.",
     "step_guide_reverse": "Reverses the order of the keys of a legend.",
 }
+
+SUMMARIES.update(_EXACT_SUMMARIES)
 
 
 def apply() -> None:
