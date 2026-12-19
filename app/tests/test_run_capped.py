@@ -267,7 +267,39 @@ def test_end_scope_really_ends_the_scope_and_its_processes():
 
 
 @needs_scope
-def test_limit_kill_is_reported_and_the_failed_unit_is_cleaned(capsys):
+def test_scope_has_the_memory_limit_without_allocating(tmp_path):
+    """The cgroup of the real scope carries the limit asked for. Nothing is allocated, so no kernel alert is raised."""
+    out = tmp_path / "memory_max"
+    unit = f"run-capped-test-{os.getpid()}-{int(time.time())}-c"
+    code = rc.run(["sh", "-c", f"cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.max > {out}"], "100M", "0", True, unit)
+    assert code == 0
+    assert int(out.read_text()) == 100 * 1024 * 1024
+
+
+@needs_scope
+def test_command_that_kills_itself_is_reported_as_a_kill(capsys):
+    """A child that sends itself SIGKILL (no memory is used up, so no kernel alert) gives 137 and the explanation."""
+    unit = f"run-capped-test-{os.getpid()}-{int(time.time())}-k"
+    code = rc.run([PY, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"], "100M", "0", True, unit)
+    assert code == 128 + signal.SIGKILL
+    assert "memory limit" in capsys.readouterr().err
+    assert not rc.scope_active(unit)
+
+
+def test_end_scope_clears_only_its_own_failed_unit(monkeypatch):
+    calls = []
+    monkeypatch.setattr(rc.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    rc.end_scope("run-capped-1-2")
+    assert ["systemctl", "--user", "stop", "run-capped-1-2.scope"] in calls
+    assert ["systemctl", "--user", "reset-failed", "run-capped-1-2.scope"] in calls
+    assert all(c[-1] == "run-capped-1-2.scope" for c in calls)  # no pattern, no other unit
+
+
+@pytest.mark.skipif(os.environ.get("SPARMVET_REAL_OOM_TEST") != "1", reason="provokes a real memory kill; set SPARMVET_REAL_OOM_TEST=1 to run it")
+@needs_scope
+def test_real_over_limit_kill_is_reported_and_the_failed_unit_is_cleaned(capsys):
+    """WARNING: the kernel kills a process of this test (a 400 MB allocation in a 100M scope) and LOGS it; the desktop of the developer shows
+    a kernel alert each time. Run it only on purpose, and tell the owner of the machine first."""
     unit = f"run-capped-test-{os.getpid()}-{int(time.time())}-m"
     code = rc.run([PY, "-c", "b = b'x' * (400 * 1024 * 1024); import time; time.sleep(5)"], "100M", "0", True, unit)
     assert code == 128 + signal.SIGKILL
