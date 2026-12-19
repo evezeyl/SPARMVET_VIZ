@@ -1,18 +1,18 @@
 ui_label: "Miaou 🐈"
 description: "Miaou! Distribution of assembly metrics across sources — the boss's favourite shape. Violin plot showing the distribution of n50, total_length, and largest_contig per source, facetted by metric. Wide bellies = wide spread, narrow tails = consistent values."
 taxonomy: {"family": "Distribution", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Intermediate"}
-target_dataset: Quast_with_metadata
+from: Quast_with_metadata
 mapping:
   x: source
   y: value
   fill: source
 layers:
-- name: geom_violin
+- name: plotnine_geom_violin
   params: {}
-- name: facet_wrap
+- name: plotnine_facet_wrap
   params:
     facets: ~metric
     scales: free_y
-- name: labs
+- name: plotnine_labs
   params:
     title: 🐱 Miaou — Assembly Metric Distributions by Source

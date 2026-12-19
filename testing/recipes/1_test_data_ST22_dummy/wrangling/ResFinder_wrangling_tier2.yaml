@@ -1,4 +1,6 @@
 
+ui_label: "Resistance gene hits with the gene count of their sample, most genes first"
+from: ResFinder
 steps:
   # Calculate total gene count per sample for sorting purposes. A line the app added for an entity with no ResFinder result is not a gene:
   # the count only counts the lines of the file (the marker is false and the gene is not empty), so such an entity, and a sample whose hits are all below the thresholds, has 0 genes, not 1.

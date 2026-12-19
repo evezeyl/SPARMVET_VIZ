@@ -1,16 +1,16 @@
 ui_label: "QC Reads Horizontal Barplot"
 description: "Provides a distribution of total reads per sample by taxonomy proportion. Shows total reads (FastP) colored by the proportion of the top-ranking taxon (Bracken)."
 taxonomy: {"family": "Distribution", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
-target_dataset: QC_Reads_Anchor
+from: QC_Reads_Anchor
 mapping:
   x: sample_id
   y: total_reads
   fill: proportion_1
 layers:
-- name: geom_col
+- name: plotnine_geom_col
   params: {}
-- name: coord_flip
+- name: plotnine_coord_flip
   params: {}
-- name: labs
+- name: plotnine_labs
   params:
     title: Reads Quality & Taxonomy Proportion
