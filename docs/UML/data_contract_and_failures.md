@@ -2,8 +2,7 @@
 
 Written for the person running an analysis, not for a developer. It answers the question a
 scientist actually asks: "how do I know the plot in front of me is built from the data I think it
-is, in the shape the recipe expects?" Backed by `REQ-VIZ-DATA-02` in `REQ-CORE`
-(`.claude/design/uml_model_plan.md` section 3); see `quality_goals.md` section 3 for the sibling
+is, in the shape the recipe expects?" See `quality_goals.md` section 3 for the sibling
 goal about stale results.
 
 ## The two different things "my data is wrong" can mean
