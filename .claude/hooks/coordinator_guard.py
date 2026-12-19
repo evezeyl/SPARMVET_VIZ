@@ -37,7 +37,7 @@ from pathlib import Path
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 WORKERS = {
     "scout", "scribe", "builder", "builder-opus", "reviewer",
-    "panel-scientist", "panel-architect", "panel-developer", "panel-user", "panel-statistician",
+    "panel-scientist", "panel-architect", "panel-developer", "panel-user", "panel-statistician", "panel-security",
 }
 CHEAP_MODELS = {"haiku", "sonnet"}
 # Panel viewpoints may run on opus when the call names it (Eve, 2026-11-25: sonnet is the default from the agent
