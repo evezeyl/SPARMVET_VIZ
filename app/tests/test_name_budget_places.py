@@ -119,3 +119,27 @@ def test_a_place_id_that_is_too_long_for_a_file_name_is_refused_with_the_export_
     assert problem is not None and "too long" in problem[0] and ("for the export" in problem[0] or "as a file name" in problem[0])
     assert name_budget.name_problem(_raw(t2="x" * 20), "r", huge) is None
     assert "for the export" in name_budget.export_problem(_raw(t2="x" * 250))[0]
+
+
+def _with_own_steps(place_id: str = "audit_for_p", steps=(STEP,)) -> dict:
+    raw = _raw(t3="q")
+    raw["data_schemas"]["T"]["tier3"][place_id] = {"ui_label": "steps for this plot", "from": "q", "steps": list(steps)}
+    raw["analysis_groups"]["g"]["plots"] = {"p": {"from": place_id}, "p2": {"from": "q"}, "p3": {"from": "q"}}
+    return raw
+
+
+def test_the_steps_for_one_plot_are_counted_under_their_own_stored_name_and_export_member():
+    """D-1612: the place the audit writes beside a shared named T3 is stored as `__PS_<id>` in the folder of the named T3 and exported as `PS_<id>.tsv`."""
+    raw = _with_own_steps()
+    assert sorted(name_budget.place_stored_names(raw, "r")) == ["r@T__PS_audit_for_p.parquet", "r@T__T2_a.parquet", "r@T__T3_q.parquet"]
+    assert [p for _, p in name_budget.longest_paths(raw, "r") if "audit_for_p" in p] == [p for _, p in name_budget.longest_paths(raw, "r") if "/tables/r@T__PS_audit_for_p.parquet" in p] != []
+    assert not any("__PS_" in p for _, p in name_budget.longest_paths(_with_own_steps(steps=()), "r"))
+    problem = name_budget.export_problem(_with_own_steps("audit_for_" + "x" * 245))
+    assert problem is not None and "'PS_audit_for_x" in problem[0]
+
+
+def test_the_name_of_the_steps_for_one_plot_may_fill_the_budget_and_no_more():
+    top = max(n for n in range(1, 200) if name_budget.name_problem(_with_own_steps("audit_for_" + "x" * n), "r") is None)
+    assert _longest_for(_with_own_steps("audit_for_" + "x" * top)) == BUDGET
+    problem = name_budget.name_problem(_with_own_steps("audit_for_" + "x" * (top + 1)), "r")
+    assert problem is not None and "__PS_audit_for_x" in problem[0]
