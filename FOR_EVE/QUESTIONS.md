@@ -785,6 +785,19 @@ Your answer (Eve, 2026-12-19): a. Add the exact plotnine components beside them,
 Your answer (Eve, 2026-12-19): no new key. The allowed folders that the deployment config already has (`locations.*`) are used. READING, flagged: a pipeline work folder must then be named by the operator in those existing `locations`; whether the folder of the pipeline data file also counts as allowed is asked as a follow-up.
 Follow-up answer (Eve, 2026-12-19): a. The folder that holds the pipeline data file (`pipeline_data` or `SPARMVET_PIPELINE_DATA`, named by the operator, never by a recipe) also counts as allowed.
 
+### 279. Last points of the `from:` design (study N4, N5, N6, N7; asked 2026-12-19)
+
+**279.1 (N4) Where is the node "steps for this plot" (D-1514) written in the audit recipe file?**
+Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes from, as a place with its own id that only the audit writes; the plot's `from:` names it. Her remark on the trial warning (flag A, trial choices): the screen must warn that the correct place has to be chosen for a trial to mean something. Where a change must be made depends on the reason behind it, and the app cannot choose that and cannot automate it.
+
+**279.2 (N7) Export of a named T3:** Your answer: ______
+**279.3 (N5) Plots that share steps and each need their own:** Your answer: ______
+**279.4 (N6 4) An old bundle is refused with one message:** Your answer: ______
+
+### 280. Six choices on trying steps in Exploration (D-1581, D-1583; asked 2026-12-19; later)
+
+Your answer: ______
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
