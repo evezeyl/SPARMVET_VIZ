@@ -803,7 +803,7 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 **280.3 She changes the condition while a trial is on:** Your answer (Eve, 2026-12-19): a. The trial stays until she presses Try again; Add is off meanwhile and the page says why. Replaces D-0839 in part.
 **280.4 Export while a trial is on:** Your answer (Eve, 2026-12-19, changed): a. A line above the export button says the trial is not exported; no question. Her reason: only steps added to the audit are exported, so it is easier and clear on its own. (Her first answer b, with the question "Export without the trial?", is withdrawn. READING, flagged: her "a" was meant for 280.4.)
 **280.5 The audited table files in the export:** Your answer (Eve, 2026-12-19): a. Always written when an audit step changes a table, whatever view the export is made from. Reopens D-0619 and D-0622 in part.
-**280.6 Compare in a setup without Audit (web demo):** Your answer: ______
+**280.6 Compare in a setup without Audit (web demo):** Your answer (Eve, 2026-12-19): a. No Compare in a setup without Audit.
 
 
 ### 281. A readme for each recipe: a study is requested (Eve, 2026-12-19; not a question)
