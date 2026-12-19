@@ -273,9 +273,16 @@ def test_the_rule_gives_the_join_keys_home_gives_on_the_staged_recipes():
     assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
 
 
-@pytest.mark.xfail(strict=True, reason="GAP outside HOME (libs/utils/join_keys.py, key worker): recipe_join_keys reads joins.*.tier1 and the old single `tier2`, not the steps of a NAMED T2; "
-                   "a join step written in a named T2 gives no key (reported by from-s5)")
 def test_the_join_keys_of_a_join_step_in_a_named_t2_are_found():
     raw = recipe()
     raw["joins"]["J"]["tier2"]["J_t2"]["steps"] = [ASOF]
     assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
+    assert join_keys.recipe_join_keys(raw) == extract_primary_keys(raw)
+
+
+def test_the_join_keys_of_a_join_step_in_a_named_t3_are_found_and_a_step_that_is_no_join_gives_none():
+    raw = recipe()
+    raw["joins"]["J"]["tier3"]["p_t3"]["steps"] = [ASOF]
+    assert set(join_keys.recipe_join_keys(raw)) >= {"g", "v", "w"}
+    raw["joins"]["J"]["tier3"]["p_t3"]["steps"] = [KEEP_W]
+    assert join_keys.recipe_join_keys(raw) == ["sample_id"]
