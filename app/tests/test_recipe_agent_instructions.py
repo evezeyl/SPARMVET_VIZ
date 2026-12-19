@@ -149,6 +149,7 @@ def _loaded(path):
 SHIPPED = list(RECIPE_FILES)
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes, which are still written in the old form until slice S4 rewrites them")
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(p.relative_to(REPO)))
 def test_the_detail_at_every_place_is_what_is_there_and_nothing_else(path):
     recipe = _loaded(path)
@@ -196,6 +197,7 @@ def _expected_names(recipe, place):
     return names
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes, which are still written in the old form until slice S4 rewrites them")
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: str(p.relative_to(REPO)))
 def test_the_whole_set_at_every_place_has_its_parts_and_warns_when_large(path):
     recipe = _loaded(path)
@@ -235,6 +237,7 @@ def test_a_message_that_names_actions_adds_exactly_their_detail():
     assert set(re.findall(r"^### (\S+)$", text, flags=re.M)) == here | set(named)
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes, which are still written in the old form until slice S4 rewrites them")
 def test_an_addition_never_changes_the_part_before_it_on_a_real_recipe():
     recipe = _loaded(REPO / "testing/recipes/1_test_data_ST22_dummy.yaml")
     place = ("plot", next(iter(next(iter(recipe["analysis_groups"].values()))["plots"])), "tier3")
