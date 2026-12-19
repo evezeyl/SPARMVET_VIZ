@@ -268,8 +268,9 @@ def test_a_name_whose_prefix_disagrees_with_its_field_is_refused_at_registration
 def test_every_modif_component_that_can_be_added_to_a_plot_has_its_exact_neighbour():
     """A modif_ component whose plotnine object can be added to a plot has `plotnine_<name>` next to it (D-0091, D-0210).
 
-    Left out, each with its reason (open for Eve): an element, a position and a guide object cannot be added to a plot in
-    plotnine, so no exact neighbour can exist (15); the four below are listed in the report of the build."""
+    Left out, each with its reason: an element, a position and a guide object are plotnine objects, but plotnine does not add them to a
+    plot with `+`; they are the typed value in their slot, written with `name` and `params` (D-0254, D-0277), so no `plotnine_`
+    component is registered for them (15). The four below are open for Eve (see the report of the build)."""
     no_twin_yet = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
     missing = []
     for name, schema in COMPONENT_SCHEMAS.items():

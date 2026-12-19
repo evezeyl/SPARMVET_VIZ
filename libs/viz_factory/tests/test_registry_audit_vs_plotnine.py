@@ -327,7 +327,8 @@ def test_the_defaults_the_form_does_not_show_are_the_audited_77():
 
 # ---- D. what a modified component is to plotnine -------------------------------------------------------------------
 
-# a plotnine element, position or guide object cannot be added to a plot in plotnine: the component adapts it to a plot step
+# a plotnine element, position or guide object is a plotnine object that plotnine does not add to a plot with `+` (it is the typed value in its slot,
+# D-0254, D-0277): the component adapts it to a plot step
 NOT_ADDABLE = ["modif_element_blank", "modif_element_line", "modif_element_rect", "modif_element_text", "modif_guide_colorbar", "modif_guide_colourbar", "modif_guide_legend",
                "modif_position_dodge", "modif_position_dodge2", "modif_position_fill", "modif_position_identity", "modif_position_jitter", "modif_position_jitterdodge",
                "modif_position_nudge", "modif_position_stack"]
@@ -376,7 +377,7 @@ def test_stat_function_refuses_a_text_where_plotnine_takes_a_function():
 
 def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_the_four_left_open():
     """D-0091, D-0210: an exact `plotnine_<name>` is registered next to a `modif_<name>`. Not registered, each for a reason:
-    the 15 whose object cannot be added to a plot (NOT_ADDABLE) and four that are open for Eve: the factory seeds
+    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and four that are open for Eve: the factory seeds
     geom_jitter, geom_sina and stat_sina by name (D-0056), so a twin would not be plotnine's own call, and stat_function
     waits for its own decision (D-0275)."""
     open_for_eve = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
