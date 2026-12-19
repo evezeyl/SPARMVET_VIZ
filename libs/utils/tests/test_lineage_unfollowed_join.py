@@ -89,7 +89,7 @@ def test_a_column_of_the_first_table_is_red_after_the_join_and_the_places_before
         walk = run(recipe, tables, "T1:A", column)
         start = line(walk, "T1:A")
         assert start.state == "tick" and start.reason is None and start.notes == ()
-        for place in ("T1:J", "T3:P"):
+        for place in ("T1:J", "P:P"):
             reason = is_red(line(walk, place), how)
             assert (reason.get("node"), reason.get("step"), reason.get("action"), reason.get("right")) == ("T1:J", 1, action_names.JOIN, "B")
         assert walk.gone == ()
@@ -101,7 +101,7 @@ def test_a_column_of_the_second_table_is_red_after_the_join_with_the_join_as_the
     for column in ("lab", "sample_id"):
         walk = run(recipe, tables, "T1:B", column)
         assert line(walk, "T1:B").state == "tick"
-        for place in ("T1:J", "T3:P"):
+        for place in ("T1:J", "P:P"):
             is_red(line(walk, place), how)                                  # before: grey with the reason step_not_read; the reason is the join now
         assert not any(x.reason is not None and x.reason.code == STEP_NOT_READ for x in walk.lines)
 
@@ -109,26 +109,26 @@ def test_a_column_of_the_second_table_is_red_after_the_join_with_the_join_as_the
 @pytest.mark.parametrize("how", NOT_YET)
 def test_seen_from_after_the_join_the_places_before_it_are_red_too_PROVISIONAL_reading(how):
     recipe, tables = two(how)
-    walk = run(recipe, tables, "T3:P", "country")
-    assert line(walk, "T3:P").state == "tick" and line(walk, "T1:J").state == "tick"          # between the start and the join: nothing is crossed
+    walk = run(recipe, tables, "P:P", "country")
+    assert line(walk, "P:P").state == "tick" and line(walk, "T1:J").state == "tick"          # between the start and the join: nothing is crossed
     is_red(line(walk, "T1:A"), how)                                                           # the path to A crosses the join backwards (the other reading is a question to the owner)
 
 
 def test_the_places_before_the_join_are_unchanged_when_the_table_has_its_own_steps():
     recipe, tables = two("anti")
-    recipe["data_schemas"]["A"]["tier2"] = {"steps": [F.keep("country", "ne", "XX")]}
-    recipe["analysis_groups"]["g"]["plots"]["Pa"] = F.plot("A")                          # a plot that reads A directly: A has a tier 2 place
+    F.set_tier2(recipe, "A", [F.keep("country", "ne", "XX")])
+    F.add_plot(recipe, "Pa", F.plot("A"))                          # a plot that reads A: it reads its tier 2 place
     walk = run(recipe, tables, "T1:A", "country")
-    assert {x.place: x.state for x in walk.lines} == {"T1:A": "tick", "T2:A": "tick", "T3:Pa": "tick", "T1:J": "grey", "T3:P": "grey"}
+    assert {x.place: x.state for x in walk.lines} == {"T1:A": "tick", "T2:A_t2": "tick", "P:Pa": "tick", "T1:J": "grey", "P:P": "grey"}
 
 
 @pytest.mark.parametrize("how", FOLLOWED)
 def test_left_inner_and_semi_joins_are_followed_as_before(how):
     recipe, tables = two(how)
     walk = run(recipe, tables, "T1:A", "country")
-    assert [(x.place, x.state, x.reason, x.notes) for x in walk.lines] == [("T1:A", "tick", None, ()), ("T1:J", "tick", None, ()), ("T3:P", "tick", None, ())]
+    assert [(x.place, x.state, x.reason, x.notes) for x in walk.lines] == [("T1:A", "tick", None, ()), ("T1:J", "tick", None, ()), ("P:P", "tick", None, ())]
     key = run(recipe, tables, "T1:A", "sample_id")
-    assert {x.place: x.state for x in key.lines} == {"T1:A": "tick", "T1:B": "tick", "T1:J": "tick", "T3:P": "tick"}
+    assert {x.place: x.state for x in key.lines} == {"T1:A": "tick", "T1:B": "tick", "T1:J": "tick", "P:P": "tick"}
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- the self-join
@@ -139,7 +139,7 @@ def test_a_table_joined_with_itself_is_red_after_the_join_whatever_its_kind(how)
     for column in ("country", "sample_id"):
         walk = run(recipe, tables, "T1:A", column)
         assert line(walk, "T1:A").state == "tick"
-        for place in ("T1:J", "T3:P"):
+        for place in ("T1:J", "P:P"):
             reason = is_red(line(walk, place), how, self_join=True)
             assert (reason.get("node"), reason.get("step"), reason.get("right")) == ("T1:J", 1, "A")
 
@@ -192,7 +192,7 @@ def test_a_drop_whose_column_goes_through_such_a_join_is_refused_with_the_plain_
     sentence = key_drop.key_drop_problem(recipe, "T1:A", ["country"], plans)
     assert sentence is not None and "YET" in sentence and how in sentence and "T1:J" in sentence and "the drop is not written" in sentence
     assert key_drop.key_drop_problem(recipe, "T1:J", ["country"], plans) is None            # after the join nothing crosses it (the gate judges forward from the place)
-    assert key_drop.key_drop_problem(recipe, "T3:P", ["country"], plans) is None
+    assert key_drop.key_drop_problem(recipe, "P:P", ["country"], plans) is None
     refused = key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"], plans)               # the key itself: refused as before, by the join that reads it
     assert refused is not None and "is read as a join key" in refused
 

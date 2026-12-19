@@ -8,7 +8,7 @@ A plot is never a place: a step lives at a tier 1, a named T2 or a named T3, and
 - a join reads the TIER 1 of its tables: a step at a named T2 of a table does not reach the join;
 - the words and the records name a named place by its id and by its `ui_label`.
 
-The audit copy that WRITES these steps (`utils.audit_copy`) is S6's: its tests stay strict xfail until S6 is merged.
+The audit copy that WRITES these steps (`utils.audit_copy`) is S6's:.
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_places.py -q
 """
@@ -91,7 +91,6 @@ def test_the_words_and_the_records_name_a_named_place(graph):
     assert [(x["id"], x["place_words"], x["plots"]) for x in records] == [("x1", "Place t3a (tier 3)", ["p_3", "p_3b"]), ("x2", "Table J (tier 1)", ["p_j"])]
 
 
-@pytest.mark.xfail(strict=True, reason="S6: the audit copy writer (utils.audit_copy) writes the places of the from: form")
 def test_a_step_at_a_named_t3_is_written_into_that_place_and_nowhere_else():
     r = raw()
     baked = audit_copy_for(r, [node("T3:t3a", "a1")], None).recipe

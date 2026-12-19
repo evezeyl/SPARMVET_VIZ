@@ -9,7 +9,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_tier1_read_log.py 
 import pytest
 
 from utils.table_keys import clear_data_analysis_recipe_cache
-from app.tests.test_tier3_reader import Tier3World
+from app.tests.plot_table_world import Tier3World
 
 
 @pytest.fixture(autouse=True)

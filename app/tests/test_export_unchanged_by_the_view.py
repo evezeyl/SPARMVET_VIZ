@@ -22,7 +22,7 @@ from utils.table_keys import clear_data_analysis_recipe_cache
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.audit_nodes import filter_nodes
 from app.tests.test_export_download_path import _download_function, _run
-from app.tests.test_tier3_reader import Tier3World
+from app.tests.plot_table_world import Tier3World
 
 VIEWS = ["Exploration mode, data view T3", "Audit mode, data view Source (table 'T')", "Audit mode, data view T1"]
 

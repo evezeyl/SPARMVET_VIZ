@@ -1364,7 +1364,7 @@ html.spv-try-counting-on .spv-try-counting { display: block; }
 .spv-trial-heading { font-size: 0.75rem; font-weight: 700; color: #1a1a1a; background: #ffc107; border-radius: 3px; padding: 2px 6px; margin-bottom: 4px; }
 .spv-trial-condition { font-size: 0.8rem; font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
 .spv-trial-effects, .spv-trial-items { margin: 0 0 4px 0; padding-left: 16px; font-size: 0.8rem; }
-.spv-trial-reach, .spv-trial-note { font-size: 0.75rem; color: #6c757d; margin-bottom: 4px; }
+.spv-trial-reach, .spv-trial-note, .spv-trial-readers { font-size: 0.75rem; color: #6c757d; margin-bottom: 4px; }
 .spv-trial-error { font-size: 0.8rem; font-weight: 700; color: #d62828; background: #ffe0e0; border-radius: 4px; padding: 4px 8px; margin-bottom: 4px; }
 /* FLOW-2 (2026-11-27; PROVISIONAL): the mark "User verified" under each place line, the summary line, the reason and the button Add. Existing tokens and sizes only; the button is Type 1 (primary blue, section 4). */
 .spv-trial-panel .shiny-input-container { margin-bottom: 4px; width: 100%; }

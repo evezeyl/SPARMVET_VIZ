@@ -32,7 +32,7 @@ def test_the_gate_refuses_where_a_join_is_later_and_allows_where_it_is_not_with_
     sentence = key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"])
     assert "Cannot drop the column 'sample_id' at T1:A" in sentence and "step 1 of T1:J" in sentence and "is read as a join key by" in sentence
     assert "row filter or a removal by key" in sentence
-    for place in ("T1:J", "T2:J", "T2:A", "T3:P1", "T3:P2"):
+    for place in ("T1:J", "P:P1", "P:P2"):          # after the join, and at a figure (a figure holds no step: nothing to refuse)
         assert key_drop.key_drop_problem(recipe, place, ["sample_id"]) is None, place
     assert key_drop.key_drop_problem(recipe, "T1:A", ["val"]) is None
     assert key_drop.key_drop_problem(recipe, "T1:A", ["val", "sample_id"]).count("Cannot drop the column") == 1      # only the key is named
@@ -52,7 +52,7 @@ def test_the_gate_judges_nothing_it_cannot_judge():
     assert key_drop.key_drop_problem(recipe, "T1:NOPE", ["sample_id"]) is None             # no such place: the copy refuses the place itself
     assert key_drop.key_drop_problem(recipe, "T1:A", "sample_id") is None and key_drop.key_drop_problem(recipe, "T1:A", [3, None]) is None
     broken = copy.deepcopy(recipe)
-    broken["analysis_groups"]["g"]["plots"]["P1"].pop("target_dataset")
+    broken["analysis_groups"]["g"]["plots"]["P1"].pop("from")
     gate = key_drop.DropGate(broken)
     assert gate.graph is None and gate.error and gate.problem("T1:A", ["sample_id"]) is None and gate.facts("T1:A", "sample_id") is None
     assert key_drop.key_drop_problem("not a recipe", "T1:A", ["sample_id"]) is None
@@ -62,7 +62,6 @@ def test_the_rule_reads_the_recipe_the_author_wrote_audit_steps_change_no_verdic
     recipe, _ = F.chain()
     audit = start_audit(recipe, "1a2b3c4d")
     add_step(audit, "T1:A", {"action": "polars_drop", "columns": ["val"]}, "why")
-    add_step(audit, "T3:P2", {"action": "polars_drop", "columns": ["sample_id"]}, "why")                  # allowed: by place
     with pytest.raises(AuditCopyError, match="column 'sample_id' at T1:A"):
         add_step(audit, "T1:A", {"action": "polars_drop", "columns": ["sample_id"]}, "why")
     assert key_drop.key_drop_problem(audit.recipe, "T1:A", ["sample_id"]) == key_drop.key_drop_problem(recipe, "T1:A", ["sample_id"])
@@ -80,8 +79,10 @@ def test_a_refused_step_changes_nothing_and_does_not_use_up_a_number():
 def test_the_place_of_a_list_is_found_from_its_path():
     recipe, _ = F.chain()
     gate = key_drop.DropGate(recipe)
-    assert [gate.place_of_steps_path(p) for p in ("data_schemas.A.tier1.steps", "joins.J.tier2.steps", "analysis_groups.g.plots.P1.tier3.steps", "joins.NOPE.tier1.steps")] == [
-        "T1:A", "T2:J", "T3:P1", None]
+    F.set_tier2(recipe, "J", [F.keep("val", "gt", 0.0)])
+    gate = key_drop.DropGate(recipe)
+    assert [gate.place_of_steps_path(p) for p in ("data_schemas.A.tier1.steps", "joins.J.tier2.J_t2.steps", "analysis_groups.g.plots.P1.tier3.steps", "joins.NOPE.tier1.steps")] == [
+        "T1:A", "T2:J_t2", None, None]       # a plot holds no steps (D-1426)
 
 
 # ----------------------------------------------------------------------------------------------------------------------------- the plan the recipe alone gives
@@ -106,7 +107,7 @@ def test_a_step_the_recipe_does_not_say_is_a_failure_and_so_is_everything_below_
     book = declared_plan_book(build_graph(recipe))
     assert isinstance(book.get("T1:A", 1), Plan) and isinstance(book.get("T1:A", 2), PlanFailure)
     assert "does not say what the step polars_fill_null does" in book.get("T1:A", 2).sentence
-    assert all(isinstance(book.get(n, 0), PlanFailure) for n in ("T2:A", "T3:P2", "T1:J"))      # J starts from A, P2 reads A
+    assert all(isinstance(book.get(n, 0), PlanFailure) for n in ("P:P2", "T1:J"))      # J starts from A, P2 reads A
     assert isinstance(book.get("T1:B", 0), Plan) and isinstance(book.get("T1:B", 0 + len(build_graph(recipe).node("T1:B").steps)), Plan)   # B is untouched
 
 
@@ -222,22 +223,21 @@ def test_the_refusal_says_a_plot_would_read_the_other_tables_column_under_the_sa
 
 def test_the_refusal_names_the_step_and_the_plot_the_walk_reads_downstream_without_promising_a_failure():
     recipe, tables = F.chain()
-    recipe["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_select", "exprs": ["sample_id", "year", "val"]}]}
-    plots = recipe["analysis_groups"]["g"]["plots"]
-    plots["P3"] = {**F.plot("A"), "mapping": {"x": "year"}}
-    plots["R"] = F.plot("A", tier3=[F.unpivot(["val"], ["sample_id"])])             # an unpivot the walk does not read: `year` is not named by it, so the app loses it there
+    F.set_tier2(recipe, "A", [{"action": "polars_select", "exprs": ["sample_id", "year", "val"]}])
+    F.add_plot(recipe, "P3", {**F.plot("A"), "mapping": {"x": "year"}})
+    F.add_plot(recipe, "R", F.plot("A", tier3=[F.unpivot(["val"], ["sample_id"])]))             # an unpivot the walk does not read: `year` is not named by it, so the app loses it there
     _, real = setup(recipe, tables)
     said = key_drop.key_drop_problem(recipe, "T1:A", ["year"], real)
-    assert said and "it reaches step 1 of T3:R (polars_unpivot), a step the app cannot read" in said
-    assert "step 1 of T2:A (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said and "'P2'" not in said
+    assert said and "it reaches step 1 of T3:R_t3 (polars_unpivot), a step the app cannot read" in said
+    assert "step 1 of T2:A_t2 (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said and "'P2'" not in said
     assert "will stop" not in said and "cannot be drawn" not in said and "may fail" not in said and "will fail" not in said
 
 
 def test_a_plot_is_never_refused_even_when_nothing_is_known_about_its_table():
     """Nothing is built from a plot: the answer does not depend on the plan, so a plan that fails above does not turn the drop into an unknown."""
     recipe, tables = F.chain(a_steps=[F.keep("val", "gt", 0.0), F.fill_null(["val"], 0.0)])
-    facts = key_drop.DropGate(recipe).facts("T3:P2", "sample_id")
-    assert facts == DropFacts("T3:P2", "sample_id") and not facts.refused and not facts.uncertain
+    facts = key_drop.DropGate(recipe).facts("P:P2", "sample_id")
+    assert facts == DropFacts("P:P2", "sample_id") and not facts.refused and not facts.uncertain
 
 
 def test_the_facts_of_a_column_the_place_does_not_have_are_empty_and_a_drop_of_it_is_not_this_rules_business():
@@ -249,7 +249,7 @@ def test_the_facts_of_a_column_the_place_does_not_have_are_empty_and_a_drop_of_i
 def test_the_rule_follows_a_key_under_another_name_through_the_declared_plan_too():
     recipe, _ = other_names()
     assert "'isolate' at T1:B" in key_drop.key_drop_problem(recipe, "T1:B", ["isolate"]) and key_drop.key_drop_problem(recipe, "T1:B", ["lab"]) is None
-    assert key_drop.key_drop_problem(recipe, "T2:J", ["id"]) is None
+    assert key_drop.key_drop_problem(recipe, "T1:J", ["id"]) is None
     assert key_drop.key_drop_problem(copy.deepcopy(recipe), "T1:A", ["sample_id"]) is not None
 
 
@@ -265,8 +265,8 @@ def test_a_column_that_is_not_the_one_a_join_reads_is_not_refused_by_its_name():
 
 def _used_chain():
     recipe, tables = F.chain()
-    recipe["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_select", "exprs": ["sample_id", "year", "val"]}]}
-    recipe["analysis_groups"]["g"]["plots"]["P3"] = {**F.plot("A"), "mapping": {"x": "year"}}
+    F.set_tier2(recipe, "A", [{"action": "polars_select", "exprs": ["sample_id", "year", "val"]}])
+    F.add_plot(recipe, "P3", {**F.plot("A"), "mapping": {"x": "year"}})
     _, real = setup(recipe, tables)
     return recipe, real
 
@@ -276,18 +276,18 @@ def test_a_column_that_a_later_step_or_a_plot_reads_is_refused_with_what_reads_i
     recipe, real = _used_chain()
     gate = key_drop.DropGate(recipe, real)
     said = gate.later_use_problem("T1:A", ["year"])
-    assert said and "the column 'year' at T1:A" in said and "step 1 of T2:A (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said
+    assert said and "the column 'year' at T1:A" in said and "step 1 of T2:A_t2 (polars_select) names 'year'" in said and "the plot 'P3' draws 'year'" in said
     assert "Cannot drop" in said and "Choose another place" in said
-    assert "the plot 'P3' draws 'year'" in gate.later_use_problem("T3:P3", ["year"]), "the plot's own table too: it draws the column"
-    assert gate.later_use_problem("T2:A", ["year"]) and gate.later_use_problem("T1:A", ["val", "year"]).count("the column") == 2
+    assert "the plot 'P3' draws 'year'" in gate.later_use_problem("P:P3", ["year"]), "the plot's own table too: it draws the column"
+    assert gate.later_use_problem("T2:A_t2", ["year"]) and gate.later_use_problem("T1:A", ["val", "year"]).count("the column") == 2
 
 
 def test_a_column_nothing_later_reads_is_not_refused_here_and_a_key_or_an_unfollowed_column_keeps_its_own_sentence():
     recipe, real = _used_chain()
     gate = key_drop.DropGate(recipe, real)
-    assert gate.later_use_problem("T1:A", ["country"]) is None and gate.later_use_problem("T3:P3", ["val"]) is None
+    assert gate.later_use_problem("T1:A", ["country"]) is None and gate.later_use_problem("P:P3", ["val"]) is None
     assert gate.later_use_problem("T1:A", []) is None and gate.later_use_problem("T1:A", "year") is None and gate.later_use_problem("T1:A", [3]) is None
     assert gate.later_use_problem("T1:Nope", ["year"]) is None, "a place the recipe does not have is not judged"
     assert gate.later_use_problem("T1:A", ["sample_id"]) is None and gate.problem("T1:A", ["sample_id"]), "a key that a join reads has its own sentence (`problem`, asked first); this rule does not repeat it"
-    assert "step 1 of T2:A" not in (gate.problem("T1:A", ["year"]) or ""), "`problem` itself does not refuse a later use: a step already written is never judged again (D-0371)"
+    assert "step 1 of T2:A_t2" not in (gate.problem("T1:A", ["year"]) or ""), "`problem` itself does not refuse a later use: a step already written is never judged again (D-0371)"
     assert key_drop.DropGate(recipe).later_use_problem("T1:A", ["country"]) is None

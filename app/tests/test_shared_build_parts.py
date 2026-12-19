@@ -42,7 +42,7 @@ from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, Re
                               tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
 from app.tests.test_build_failure_names import CAST_SCORE, DATA, DROP_NOPE, KEEP_ALL, World
-from app.tests.test_tier3_reader import DROP_GROUP, KEEP_FROM_3, Tier3World
+from app.tests.plot_table_world import DROP_GROUP, KEEP_FROM_3, Tier3World
 from utils.errors import DataAnalysisRecipeError, TransformationError
 from transformer.anchor import read_anchor_if_key
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe

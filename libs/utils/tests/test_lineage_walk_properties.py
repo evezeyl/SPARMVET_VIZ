@@ -67,7 +67,8 @@ def test_I1_every_line_can_be_written_and_names_a_column_the_plan_has_at_the_end
         replay = replays[name]
         for x in walk.lines:
             copy_ = audit_copy.start_audit(recipe)
-            audit_copy.add_step(copy_, x.place, F.keep(x.occurrences[0].name if x.occurrences else column, "ne", "S3"), "a reason")      # add_step accepts the place
+            if x.tier in ("T1", "DS"):                         # a figure holds no step (D-1456). A named T2 or T3: add_step of the audit copy is S6's and still reads the old ids (test_the_audit_copy_accepts_every_place_the_walk_offers)
+                audit_copy.add_step(copy_, x.place, F.keep(x.occurrences[0].name if x.occurrences else column, "ne", "S3"), "a reason")      # add_step accepts the place
             last = x.covers[0]
             end = replay.end(last)
             for occurrence in x.occurrences:
@@ -135,28 +136,28 @@ def test_L087_the_places_of_the_reach_counted_from_the_recipe_text():
     graph, plans = setup(recipe, tables)
     index = LineageIndex(graph, plans)
     indep = set(independent_places(recipe))
-    assert set(index.walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED).accounted) == indep - {"T1:U"}         # every place but the unlinked source
-    assert set(index.walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(LINEAGE).accounted) == indep - {"T1:E", "T3:Pe", "T1:U"}
-    assert set(index.walk(Start("T3:Ps", "country"), levels=TIERS).within(LINEAGE).accounted) == {"T1:S", "T2:S", "T1:J1", "T2:J1", "T1:J2", "T3:Ps", "T3:Pa", "T3:Pb", "T3:Pc", "T3:Pd"}
+    assert set(index.walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED).accounted) == indep - {"T1:U"}         # every place but the unlinked source
+    assert set(index.walk(Start("P:Pd", "sample_id"), levels=TIERS).within(LINEAGE).accounted) == indep - {"T1:E", "P:Pe", "T1:U"}
+    assert set(index.walk(Start("P:Ps", "country"), levels=TIERS).within(LINEAGE).accounted) == {"T1:S", "T2:S_t2", "T1:J1", "T2:J1_t2", "T3:Pc_t3", "T1:J2", "P:Ps", "P:Pa", "P:Pb", "P:Pc", "P:Pd"}
 
 
 def test_L069_walking_again_gives_the_same_and_a_recipe_rebuilt_from_a_copy_gives_the_same():
     recipe, tables = F.tiers()
     graph, plans = setup(recipe, tables)
     index = LineageIndex(graph, plans)
-    first = index.walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
-    assert index.walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED) == first
+    first = index.walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
+    assert index.walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED) == first
     again = F.tiers()
     assert run_again(*again) == first
     round_trip = copy.deepcopy(recipe)                                                                  # a step added and taken out again
-    round_trip["joins"]["J1"]["tier2"]["steps"].append(F.keep("year", "gt", 1))
-    round_trip["joins"]["J1"]["tier2"]["steps"].pop()
+    round_trip["joins"]["J1"]["tier2"][F.t2_id("J1")]["steps"].append(F.keep("year", "gt", 1))
+    round_trip["joins"]["J1"]["tier2"][F.t2_id("J1")]["steps"].pop()
     assert run_again(round_trip, tables) == first
 
 
 def run_again(recipe, tables):
     graph, plans = setup(recipe, tables)
-    return LineageIndex(graph, plans).walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
+    return LineageIndex(graph, plans).walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
 
 
 class CountingEntries(dict):
@@ -195,7 +196,7 @@ def test_L076_the_walk_reads_no_file_no_clock_no_random_and_changes_nothing(monk
     for module, name in ((builtins, "open"), (os, "stat"), (time, "time"), (time, "perf_counter"), (random, "random")):
         monkeypatch.setattr(module, name, refuse)
     try:
-        walk = index.walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
+        walk = index.walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
     finally:
         monkeypatch.undo()                    # also when the walk raises: pytest needs the file system to report the failure
     assert walk.lines and recipe == raw_before and plans._entries == plans_before and graph.nodes() == nodes_before    # type: ignore[attr-defined]
@@ -216,7 +217,7 @@ from utils.lineage_records import GROUPS, Start
 recipe, tables = F.tiers(u_declares_key=True, u_plot=True)
 graph, plans = setup(recipe, tables)
 index = LineageIndex(graph, plans)
-for n, c in (("T3:Pd", "sample_id"), ("T1:J1", "country"), ("DS:E", "gene")):
+for n, c in (("P:Pd", "sample_id"), ("T1:J1", "country"), ("DS:E", "gene")):
     for s in GROUPS:
         walk = index.walk(Start(n, c), levels=TIERS).within(s)
         print(repr(walk))
@@ -230,7 +231,7 @@ def raw_output():
     graph, plans = setup(recipe, tables)
     index = LineageIndex(graph, plans)
     out = []
-    for n, c in (("T3:Pd", "sample_id"), ("T1:J1", "country"), ("DS:E", "gene")):
+    for n, c in (("P:Pd", "sample_id"), ("T1:J1", "country"), ("DS:E", "gene")):
         for s in GROUPS:
             walk = index.walk(Start(n, c), levels=TIERS).within(s)
             out.append(repr(walk))
@@ -250,14 +251,14 @@ def test_I8_L077_the_same_input_gives_the_same_raw_output_in_other_processes_wit
 def test_L078_the_lines_follow_the_order_of_the_graph_and_the_order_of_columns_changes_nothing():
     recipe, tables = F.tiers()
     graph, plans = setup(recipe, tables)
-    walk = LineageIndex(graph, plans).walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
+    walk = LineageIndex(graph, plans).walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
     order = {n: i for i, n in enumerate(graph.nodes())}
     assert [order[x.covers[0]] for x in walk.lines] == sorted(order[x.covers[0]] for x in walk.lines)                 # graph order, never alphabetical
     assert places(walk) != sorted(places(walk))
-    assert sum(1 for x in walk.lines if x.is_start) == 1 and next(x for x in walk.lines if x.is_start).place == "T3:Pd"      # PROVISIONAL (Q11): marked, not moved first
+    assert sum(1 for x in walk.lines if x.is_start) == 1 and next(x for x in walk.lines if x.is_start).place == "P:Pd"      # PROVISIONAL (Q11): marked, not moved first
     reordered = copy.deepcopy(recipe)
     reordered["data_schemas"]["S"]["tier1"]["steps"].append(F.select("val", "country", "sample_id"))                  # the same columns in another order
-    again = LineageIndex(*setup(reordered, tables)).walk(Start("T3:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
+    again = LineageIndex(*setup(reordered, tables)).walk(Start("P:Pd", "sample_id"), levels=TIERS).within(JOIN_LINKED)
     assert places(again) == places(walk)
 
 
@@ -268,3 +269,13 @@ def test_the_walk_asks_nothing_of_a_plan_it_was_not_given():
         LineageIndex(graph, PlanBook.of({("DS:A", 0): [("a", "String")]}))
     assert "no entry" in str(error.value)                                                                          # absence is a bug of the caller, never a silent grey
     assert Plan.of([]).names == ()
+
+
+def test_the_audit_copy_accepts_every_place_the_walk_offers():
+    seen = 0
+    for name, recipe, tables, node, column, scope, walk in all_walks():
+        for x in walk.lines:
+            if x.tier in ("T2", "T3"):
+                audit_copy.add_step(audit_copy.start_audit(recipe), x.place, F.keep(x.occurrences[0].name if x.occurrences else column, "ne", "S3"), "a reason")
+                seen += 1
+    assert seen > 0

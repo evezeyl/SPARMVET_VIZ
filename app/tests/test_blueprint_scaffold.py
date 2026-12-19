@@ -305,7 +305,7 @@ def test_the_metadata_is_joined_left_and_last_whatever_the_order_given(tmp_path,
     raw = load(res)
     assert list(raw["data_schemas"]) == ["isolates", "genes"] and "metadata_schema" in raw
     steps = raw["joins"]["m_joint"]["tier1"]["steps"]
-    assert [d["dataset_id"] for d in raw["joins"]["m_joint"]["ingredients"]] == ["isolates", "genes", "metadata_schema"]
+    assert raw["joins"]["m_joint"]["from"] == ["isolates", "genes", "metadata_schema"]               # the base first, the metadata last (J04, J16)
     assert (steps[-1]["right_ingredient"], steps[-1]["how"]) == ("metadata_schema", "left")
     assert any("joined with a left join" in n for n in res.notes)
     assert SERVICE.build_check(res.recipe_file).errors == ()

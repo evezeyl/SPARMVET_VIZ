@@ -28,7 +28,7 @@ import yaml
 from app.tests.register_seed import write_raw_save
 from app.modules.session_manager import SESSION_FORMAT_VERSION, LegacySessionError, SessionManager
 from app.modules.audit_places import audit_copy_for, place_nodes
-from app.tests.test_audit_places import small
+from app.tests.from_s5_recipes import raw as small
 from utils.audit_copy import AuditCopyError
 
 REMOVED = "developer_" + "raw_yaml"
@@ -37,11 +37,11 @@ FRAGMENT = "- action: cast\n  columns: [Year]\n  dtype: String\n"
 
 
 def removed_node(reason="old fragment", node_id="n9"):
-    return {"id": node_id, "node_type": REMOVED, "params": {"yaml_fragment": FRAGMENT}, "reason": reason, "place": "T3:P"}
+    return {"id": node_id, "node_type": REMOVED, "params": {"yaml_fragment": FRAGMENT}, "reason": reason, "place": "T3:t3a"}
 
 
 def filter_node():
-    return {"id": "f1", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 2}, "reason": "keep high", "place": "T3:P"}
+    return {"id": "f1", "node_type": "filter_row", "params": {"column": "id", "op": "ge", "value": 2}, "reason": "keep high", "place": "T3:t3a"}
 
 
 FRAME = pl.LazyFrame({"x": [1, 2, 3, 4], "y": ["a", "b", "c", "d"]})
@@ -53,7 +53,7 @@ def test_an_audit_list_with_the_removed_type_is_refused_and_names_the_step():
     with pytest.raises(AuditCopyError) as caught:
         audit_copy_for(small(), [filter_node(), removed_node()])
     text = str(caught.value)
-    assert "The audit step 2" in text and "n9" in text and 'reason: "old fragment"' in text and "at Plot P (tier 3)" in text, text
+    assert "The audit step 2" in text and "n9" in text and 'reason: "old fragment"' in text and "at Place t3a (tier 3)" in text, text
     assert "was removed" in text and "Fix:" in text and "new session" in text, text
 
 

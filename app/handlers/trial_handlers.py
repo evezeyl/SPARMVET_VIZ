@@ -562,7 +562,12 @@ def define_trial_server(input, output, session, *,
             return ui.div()
         with reactive.isolate():
             already = list(committed_nodes())
-        model = panel_model(record.result, record.condition, place_name, record.kind, nodes=record.nodes, applied=already)
+        try:
+            with reactive.isolate():
+                graph_now = open_graph()
+        except Exception:
+            graph_now = None                      # the recipe cannot be drawn: the lines of who reads a place are left out (the engine's own error shows)
+        model = panel_model(record.result, record.condition, place_name, record.kind, nodes=record.nodes, applied=already, graph=graph_now)
         body = [ui.div(model.heading, class_="spv-trial-heading", role="status"), ui.div(TRY_SENTENCE, class_="spv-trial-note")]
         for warning in model.warnings:
             body.append(ui.div(warning, class_="spv-trial-note", role="alert"))
@@ -572,6 +577,8 @@ def define_trial_server(input, output, session, *,
             body.append(ui.div(model.error, class_="spv-trial-error"))
         else:
             body.append(ui.tags.ul(*[ui.tags.li(line, _show_button(node)) for line, node in zip(model.effects, model.effect_nodes)], class_="spv-trial-effects"))
+            if model.readers:
+                body.append(ui.div(ui.tags.b("Before you add the step: who reads this place"), ui.tags.ul(*[ui.tags.li(line) for line in model.readers]), class_="spv-trial-readers", role="note"))
             body.append(ui.div("Reason and \"Confirm and add\" are in the Pipeline Audit panel on the right: one place at a time.", class_="spv-trial-note"))
             body.append(ui.div(model.reach_summary, class_="spv-trial-reach"))
             if model.reach_items:

@@ -20,12 +20,12 @@ from app.blueprint.settings import BlueprintSettings
 from app.modules.name_budget import name_problem
 from blueprint_arch.draft_session import DraftStore
 
-DEMO = Path("testing/recipes/1_test_data_ST22_dummy.yaml")
+from app.tests.blueprint_recipe_fixture import CLEAN, write_source
 
 
 def _model(tmp_path):
     store = DraftStore(tmp_path / "bp")
-    session = store.import_recipe(DEMO, name="Demo", copy_outside=True).session
+    session = store.import_recipe(write_source(tmp_path / "src", CLEAN), name="Demo", copy_outside=True).session
     return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
 
 
@@ -147,13 +147,19 @@ def test_a_file_with_identical_bytes_is_reused_and_a_refusal_does_not_remove_it(
 
 
 # ---- the three kinds (D-1404, BP-ADD-TABLE-KINDS) --------------------------------------------------------------------------------------------------------
-NO_META = Path("testing/recipes/3_test_no_joins.yaml")
+NO_META = "a recipe of one table, no metadata and no join (made by the scaffold, as the screen makes a new recipe)"
 
 
 def _model_of(tmp_path, recipe):
-    store = DraftStore(tmp_path / "bp")
-    session = store.import_recipe(recipe, name="R", copy_outside=True).session
-    return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
+    from app.blueprint.new_recipe_flow import UploadedFiles, create_session
+    assert recipe == NO_META
+    up = UploadedFiles()
+    up.add("isolates.tsv", ("isolate\tweight\n" + "".join(f"{i:03d}\t{i}\n" for i in range(1, 6))).encode())
+    try:
+        created = create_session(DraftStore(tmp_path / "bp"), "iso", "Isolates", [TableChoice(up.folder / "isolates.tsv", "isolate")], [])
+    finally:
+        up.close()
+    return ScreenModel(created.session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
 
 
 def test_additional_data_lands_in_its_own_section_with_no_completion_and_undo_removes_it(tmp_path):
@@ -260,16 +266,17 @@ def test_a_comment_above_the_next_section_stays_with_it(tmp_path):
 def test_after_the_metadata_is_added_and_joined_with_a_left_join_homes_gate_has_no_error(tmp_path):
     from app.shared.gate import validate_data_analysis_recipe
     m = _model_of(tmp_path, NO_META)
-    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path, name="meta.tsv"), "code"), "metadata"), Done)
+    assert isinstance(m.add_table(TableChoice(_tsv(tmp_path, name="meta.tsv", text="isolate\tcountry\n001\tNO\n002\tSE\n"), "isolate"), "metadata"), Done)
     data_table = m.tables()[0]
     sel = next(m.selection(n.key) for n in m.tree() if n.kind == "tier" and m.selection(n.key).holder == "schema"
                and m.selection(n.key).tier == "tier1" and m.selection(n.key).ident == data_table)
-    made = m.branch(sel, "new_join", new_id="with_meta", others=["metadata_schema"], label="With metadata")
+    made = m.branch(sel, "new_join", new_id="with_meta", others=["metadata_schema"], label="With metadata", description="The data table with its metadata")
     assert isinstance(made, Done), getattr(made, "text", made)
-    step = {"action": "polars_join", "right_ingredient": "metadata_schema", "on": ["code"], "how": "left", "maintain_order": "left_right"}
-    ingredients = m.raw()["joins"]["with_meta"]["ingredients"]
-    assert [i["dataset_id"] for i in ingredients] == [data_table, "metadata_schema"]      # the data table first (J16)
+    step = {"action": "polars_join", "right_ingredient": "metadata_schema", "on": ["isolate"], "how": "left", "maintain_order": "left_right"}
+    assert m.raw()["joins"]["with_meta"]["from"] == [data_table, "metadata_schema"]      # the data table first (J04, J16)
     joins_sel = next(m.selection(n.key) for n in m.tree() if n.kind == "tier" and m.selection(n.key).holder == "join" and m.selection(n.key).ident == "with_meta")
     assert isinstance(m.add_step(joins_sel, step), Done)
+    plot = m.branch(joins_sel, "new_plot", new_id="isolates_plot", group="g", group_label="Isolates", mapping={"x": "isolate"})
+    assert isinstance(plot, Done), getattr(plot, "text", plot)
     problems = validate_data_analysis_recipe(m.session.recipe_file, "run", home_gate=True, name_check=name_problem)
     assert problems == []
