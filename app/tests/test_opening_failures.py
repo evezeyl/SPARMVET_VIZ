@@ -132,7 +132,7 @@ def test_a_read_only_store_folder_stops_the_opening_and_refuses_nothing_and_the_
     finally:
         world.anchors.chmod(stat.S_IRWXU)
     again = opening_of(world, draw=real_draw(world))
-    assert again.ok and again.stopped is None and stored(world.anchors) == ["tiny@C.parquet", "tiny@C__T2.parquet", "tiny@C__T3_p_steps.parquet"]
+    assert again.ok and again.stopped is None and stored(world.anchors) == ["tiny@C.parquet", "tiny@C__T2_c_t2.parquet", "tiny@C__T3_p_steps_t3.parquet"]
 
 
 def test_a_store_folder_that_cannot_be_made_stops_the_opening(tmp_path):
@@ -193,7 +193,7 @@ def test_a_fault_of_the_recipe_or_its_data_is_still_found_as_a_problem_of_the_op
     """MUTATION M1 (failure_kind says RECIPE for everything) would pass this one; the two tests above would not."""
     world = Tier3World(tmp_path, tier2=[{"action": "polars_drop", "columns": ["no_such_column"]}])
     result = opening_of(world, draw=real_draw(world))
-    assert result.stopped is None and len(result.problems) == 1 and "tier 2 of the table 'C'" in result.problems[0]
+    assert result.stopped is None and len(result.problems) == 1 and "tier 2 'c_t2'" in result.problems[0]
 
     def draw(plot_id, table):
         raise RuntimeError("the engine says boom")

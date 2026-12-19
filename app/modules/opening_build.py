@@ -270,9 +270,13 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             elif item.kind == TIER2:
                 if item.target not in failed_tables:
                     orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.target), keys=keys, on_inputs_changed=told)
+                else:
+                    failed_places.add(item.ident)      # skipped: what reads it is skipped too, with no problem of its own
             elif item.kind == TIER3:
                 if item.target not in failed_tables and item.reads not in failed_places:
                     orchestrator.materialize_tier3(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
+                else:
+                    failed_places.add(item.ident)
             else:
                 if item.target not in failed_tables and item.reads not in failed_places and item.ident not in failed_plots:
                     table = orchestrator.materialize_plot_table(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
