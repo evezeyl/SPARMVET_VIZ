@@ -44,6 +44,10 @@ no file, or where one file matches, is refused. A file found by two patterns is 
 the files left out and the files no pattern took (`Stacked.selection`, `Stacked.unmatched`, `read_stack_record`); with the same folders, patterns and picks the same bytes come
 out. PROVISIONAL (no decision covers it): hidden files and subfolders are listed and never taken; `[` and `]` are letters; a wildcard in a plain list of names is refused (the name
 of the combined file is the caller's); the name of a combined file is the whole file name the caller gives; an Excel file in the batch is refused even when no pattern takes it.
+A symbolic link that matches is TAKEN like a file (Nextflow delivers its results as links) and is marked "symbolic link" in the grid (`Cell.linked`) and in the log (`FileRef.link`);
+the bytes and the SHA-256 are those of the file it points to, read once and hashed as parsed; the target path is not recorded; a broken link that matches is a problem naming the
+file, one that matches nothing is listed as not taken. File names that look alike (a decomposed letter, a space at an end, an invisible character) are written out in the messages
+and the log (`reading.spell`).
 
 Consumed by: `app/testlab` (TB-W). If deleted: TEST_LAB cannot stack the results of several batch runs.
 """
@@ -97,7 +101,7 @@ class Batch:
 @dataclass(frozen=True)
 class Problem:
     """Something that stops the run. `kind` is one of: batch_name, no_batch, no_type, excel, duplicate_file, read, header_twice, width, batch_column, missing_file,
-    columns, order, kinds. `file` and `line` are set where a place is known."""
+    columns, order, kinds, broken_link. `file` and `line` are set where a place is known."""
     kind: str
     message: str
     file: Optional[str] = None
@@ -195,6 +199,7 @@ class FileRef:
     file: str
     size: int
     sha256: str
+    link: bool = False          # the file is a symbolic link (Nextflow delivers results as links); the bytes are those of the file it points to, the target is not recorded
 
 
 @dataclass(frozen=True)
@@ -217,7 +222,7 @@ class TypeSelection:
 
 @dataclass(frozen=True)
 class Unmatched:
-    """A thing in a batch folder that no pattern took: `reason` is "no pattern", "hidden file" or "folder, not searched"."""
+    """A thing in a batch folder that no pattern took: `reason` is "no pattern", "hidden file", "folder, not searched", "no pattern, symbolic link" or "broken symbolic link, not taken"."""
     batch: str
     file: str
     reason: str
@@ -236,7 +241,7 @@ def _is_excel(path: Path) -> bool:
 
 
 def _label(batch: str, file: str) -> str:
-    return f"{file} (batch {batch})"
+    return f"{_shown_name(file)} (batch {batch})"
 
 
 def propose_types(batches: Sequence[Batch], types=None, picks=()) -> Proposal:
@@ -329,6 +334,8 @@ class _Scan:
     regular: dict          # file name -> Path (regular, visible, not Excel), name order
     hidden: list
     folders: list
+    links: frozenset = frozenset()     # names in `regular` that are symbolic links
+    broken: tuple = ()                 # symbolic links that point nowhere (never read)
 
 
 def _scan(batch: Batch, problems: list) -> _Scan:
@@ -336,8 +343,12 @@ def _scan(batch: Batch, problems: list) -> _Scan:
     regular: dict[str, Path] = {}
     hidden: list[str] = []
     folders: list[str] = []
+    links: set[str] = set()
+    broken: list[str] = []
     for f in sorted(batch.files, key=lambda p: p.name):
-        if f.is_dir():
+        if f.is_symlink() and not f.exists():
+            broken.append(f.name)
+        elif f.is_dir():
             folders.append(f.name)
         elif f.name.startswith("."):
             hidden.append(f.name)
@@ -347,7 +358,9 @@ def _scan(batch: Batch, problems: list) -> _Scan:
             problems.append(Problem("duplicate_file", f"Batch {batch.name} holds two files called {f.name}. Select each file once.", file=f.name, batch=batch.name))
         else:
             regular[f.name] = f
-    return _Scan(regular, hidden, folders)
+            if f.is_symlink():
+                links.add(f.name)
+    return _Scan(regular, hidden, folders, frozenset(links), tuple(broken))
 
 
 @dataclass(frozen=True)
@@ -356,6 +369,7 @@ class Cell:
     batch: str
     candidates: tuple[str, ...]
     taken: Optional[str]
+    linked: tuple[str, ...] = ()       # the candidates that are symbolic links (marked in the grid and the log)
 
 
 @dataclass(frozen=True)
@@ -370,6 +384,18 @@ class Matching:
     types: tuple[TypeMatch, ...]
     unmatched: tuple[Unmatched, ...]
     paths: dict            # (batch, file) -> Path of every regular file seen
+    links: frozenset = frozenset()     # (batch, file) of every symbolic link taken as a regular file
+
+
+def _shown_name(name: str) -> str:
+    """A file name as the user reads it when several look alike: invisible and other-form characters written out (`reading.spell`: a decomposed `e<U+0301>` is told from the
+    one-letter `\u00e9`), and a space at either end written out too, because it cannot be seen. A plain name is shown as it is."""
+    spelled = reading.spell(name)
+    lead = len(spelled) - len(spelled.lstrip(" "))
+    trail = len(spelled) - len(spelled.rstrip(" "))
+    if lead or trail:
+        spelled = "<U+0020>" * lead + spelled.strip(" ") + "<U+0020>" * trail
+    return spelled
 
 
 def _plural(n: int, word: str) -> str:
@@ -397,14 +423,26 @@ def _match_files(batches: Sequence[Batch], types, picks, problems: list, *, coun
             problems.append(Problem("pick_unknown", f"A pick names batch `{pb}` and type `{pt}`, which are not in this run. Nothing was written.", batch=pb if isinstance(pb, str) else None))
     regexes = {n: _regex(p) for n, p in specs}
     paths: dict = {}
+    links: set = set()
     claimed: dict[tuple[str, str], list[str]] = {}
     cells_by_type: dict[str, list[Cell]] = {n: [] for n, _ in specs}
     for b, scan in scans:
         for fname, path in scan.regular.items():
             paths[(b.name, fname)] = path
+            if fname in scan.links:
+                links.add((b.name, fname))
             for n, p in specs:
                 if regexes[n].fullmatch(fname):
                     claimed.setdefault((b.name, fname), []).append(n)
+    broken_unclaimed: list[tuple[str, str]] = []
+    for b, scan in scans:
+        for fname in scan.broken:
+            hit = [n for n, _ in specs if regexes[n].fullmatch(fname)]
+            if hit:
+                problems.append(Problem("broken_link", f"In batch {b.name}, the file {reading.spell(fname)} matches a pattern but is a symbolic link that points to no file. "
+                                                       f"Repair the link or remove it. Nothing was written.", file=fname, batch=b.name))
+            else:
+                broken_unclaimed.append((b.name, fname))
     for (bn, fname), ts in sorted(claimed.items()):
         if len(ts) > 1:
             pats = " and ".join(f"`{dict(specs)[t]}`" for t in ts)
@@ -419,10 +457,10 @@ def _match_files(batches: Sequence[Batch], types, picks, problems: list, *, coun
                 taken = cands[0]
                 if pick is not None:
                     if pick == cands[0]:
-                        problems.append(Problem("pick_not_needed", f"In batch {b.name}, only one file matches `{p}` ({cands[0]}), so there is nothing to pick. Remove the pick. "
+                        problems.append(Problem("pick_not_needed", f"In batch {b.name}, only one file matches `{p}` ({_shown_name(cands[0])}), so there is nothing to pick. Remove the pick. "
                                                                    f"Nothing was written.", batch=b.name))
                     else:
-                        problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not a file that matches `{p}`; the file that matches is {cands[0]}. "
+                        problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not a file that matches `{p}`; the file that matches is {_shown_name(cands[0])}. "
                                                                 f"Nothing was written.", batch=b.name))
             elif len(cands) == 0:
                 if pick is not None:
@@ -432,22 +470,24 @@ def _match_files(batches: Sequence[Batch], types, picks, problems: list, *, coun
                     shown = []
                     for c in cands:
                         r = _count_rows(scan.regular[c], encoding, separator) if count_rows else None
-                        shown.append(f"{c} ({_plural(r, 'row')})" if r is not None else c)
+                        mark = ", symbolic link" if c in scan.links else ""
+                        shown.append(f"{_shown_name(c)} ({_plural(r, 'row')}{mark})" if r is not None else (f"{_shown_name(c)} (symbolic link)" if mark else _shown_name(c)))
                     listing = shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
                     problems.append(Problem("pick_needed", f"In batch {b.name}, {len(cands)} files match `{p}`: {listing}. Choose one, or narrow the pattern. Nothing is chosen "
                                                            f"for you and nothing is stacked until you do. Nothing was written.", batch=b.name))
                 elif pick in cands:
                     taken = pick
                 else:
-                    problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not one of the files that match `{p}`: {', '.join(cands)}. "
+                    problems.append(Problem("pick_invalid", f"In batch {b.name}, the pick `{reading.spell(str(pick))}` is not one of the files that match `{p}`: {', '.join(_shown_name(c) for c in cands)}. "
                                                             f"Nothing was written.", batch=b.name))
-            cells_by_type[n].append(Cell(b.name, cands, taken))
+            cells_by_type[n].append(Cell(b.name, cands, taken, tuple(c for c in cands if c in scan.links)))
     unmatched: list[Unmatched] = []
     for b, scan in scans:
-        rows = [(f, "no pattern") for f in scan.regular if not claimed.get((b.name, f))]
+        rows = [(f, "no pattern, symbolic link" if f in scan.links else "no pattern") for f in scan.regular if not claimed.get((b.name, f))]
+        rows += [(f, "broken symbolic link, not taken") for f in scan.broken if (b.name, f) in broken_unclaimed]
         rows += [(f, "hidden file") for f in scan.hidden] + [(f, "folder, not searched") for f in scan.folders]
         unmatched += [Unmatched(b.name, f, why) for f, why in sorted(rows)]
-    return Matching(tuple(TypeMatch(n, p, tuple(cells_by_type[n])) for n, p in specs), tuple(unmatched), paths)
+    return Matching(tuple(TypeMatch(n, p, tuple(cells_by_type[n])) for n, p in specs), tuple(unmatched), paths, frozenset(links))
 
 
 # ---- reading one file -------------------------------------------------------------------------------------------------------------
@@ -460,6 +500,8 @@ class _File:
     header_line: int
     rows: list            # (cells, line) kept
     count: FileCount
+    size: int = 0
+    sha256: str = ""
 
 
 def _read_file(batch: str, path: Path, encoding: str, separator: str, problems: list, notes: list) -> Optional[_File]:
@@ -503,7 +545,7 @@ def _read_file(batch: str, path: Path, encoding: str, separator: str, problems: 
     if not ok:
         return None
     count = FileCount(batch, path.name, len(read.rows), len(kept), len(removed_all))
-    return _File(batch, path.name, heads, read.header_line, kept, count)
+    return _File(batch, path.name, heads, read.header_line, kept, count, read.size, read.sha256)
 
 
 # ---- kinds of values --------------------------------------------------------------------------------------------------------------
@@ -642,17 +684,25 @@ def stack(batches: Sequence[Batch], types, id_column: str, *, missing_ok: Iterab
         out.append(StackedType(t, headers, rows, tuple(f.count for f in files)))
     selection = []
     for tm in matching.types:
+        t_name = tm.name
         cs = []
         for c in tm.cells:
-            ref = lambda f, batch=c.batch: _file_ref(matching.paths[(batch, f)], f)
-            cs.append(BatchSelection(c.batch, ref(c.taken) if c.taken else None, tuple(ref(f) for f in c.candidates if f != c.taken), picked=len(c.candidates) > 1))
+            link = lambda f, batch=c.batch: (batch, f) in matching.links
+            ref = lambda f, batch=c.batch: _file_ref(matching.paths[(batch, f)], f, link(f))
+            # the file taken: the size and SHA-256 of the bytes that were parsed (read once), never of a second read
+            taken_ref = None
+            if c.taken:
+                parsed = loaded[t_name][c.batch]
+                taken_ref = FileRef(c.taken, parsed.size, parsed.sha256, link(c.taken))
+            cs.append(BatchSelection(c.batch, taken_ref, tuple(ref(f) for f in c.candidates if f != c.taken), picked=len(c.candidates) > 1))
         selection.append(TypeSelection(tm.name, tm.pattern, tuple(cs)))
     return Stacked(tuple(names), id_column, tuple(out), tuple(not_processed), tuple(notes), tuple(sorted(ticked)), tuple(selection), matching.unmatched, encoding, separator)
 
 
-def _file_ref(path: Path, name: str) -> FileRef:
+def _file_ref(path: Path, name: str, link: bool = False) -> FileRef:
+    """The reference of a file that was NOT parsed (a file left out): one read, the size and the hash are of the same bytes."""
     data = path.read_bytes()
-    return FileRef(name, len(data), hashlib.sha256(data).hexdigest())
+    return FileRef(name, len(data), hashlib.sha256(data).hexdigest(), link)
 
 
 # ---- the log and the files --------------------------------------------------------------------------------------------------------
@@ -675,17 +725,18 @@ def log_text(stacked: Stacked) -> str:
                 lines.append(f"  batch {bs.batch}: no file (you ticked that this batch has none)" if (ts.name, bs.batch) in stacked.missing_ticked else f"  batch {bs.batch}: no file")
             else:
                 how = f"; you picked it among {1 + len(bs.left_out)} files" if bs.picked else ""
-                lines.append(f"  batch {bs.batch}: {bs.taken.file}, {bs.taken.size} bytes, sha256 {bs.taken.sha256}{how}")
+                kind = ", symbolic link" if bs.taken.link else ""
+                lines.append(f"  batch {bs.batch}: {_shown_name(bs.taken.file)}{kind}, {bs.taken.size} bytes, sha256 {bs.taken.sha256}{how}")
     left = [(ts.name, bs.batch, f) for ts in stacked.selection for bs in ts.batches for f in bs.left_out]
     lines.append("")
     if left:
         lines.append("Files left out (they matched a pattern; you picked another file):")
-        lines += [f"  batch {b}, type {t}: {f.file}, {f.size} bytes, sha256 {f.sha256}" for t, b, f in left]
+        lines += [f"  batch {b}, type {t}: {_shown_name(f.file)}{', symbolic link' if f.link else ''}, {f.size} bytes, sha256 {f.sha256}" for t, b, f in left]
     else:
         lines.append("Files left out: none")
     if stacked.unmatched:
         lines.append("Files no pattern took (not stacked):")
-        lines += [f"  batch {u.batch}: {u.file} ({u.reason})" for u in stacked.unmatched]
+        lines += [f"  batch {u.batch}: {_shown_name(u.file)} ({u.reason})" for u in stacked.unmatched]
     else:
         lines.append("Files no pattern took: none")
     for t in stacked.types:
@@ -708,11 +759,11 @@ def log_text(stacked: Stacked) -> str:
         lines.append("@type " + j({"name": ts.name, "pattern": ts.pattern}))
         for bs in ts.batches:
             if bs.taken is not None:
-                lines.append("@taken " + j({"type": ts.name, "batch": bs.batch, "file": bs.taken.file, "size": bs.taken.size, "sha256": bs.taken.sha256}))
+                lines.append("@taken " + j({"type": ts.name, "batch": bs.batch, "file": bs.taken.file, "size": bs.taken.size, "sha256": bs.taken.sha256, "link": bs.taken.link}))
                 if bs.picked:
                     lines.append("@pick " + j({"type": ts.name, "batch": bs.batch, "file": bs.taken.file}))
             for f in bs.left_out:
-                lines.append("@left_out " + j({"type": ts.name, "batch": bs.batch, "file": f.file, "size": f.size, "sha256": f.sha256}))
+                lines.append("@left_out " + j({"type": ts.name, "batch": bs.batch, "file": f.file, "size": f.size, "sha256": f.sha256, "link": f.link}))
     lines += ["@missing " + j({"type": t, "batch": b}) for t, b in stacked.missing_ticked]
     lines += ["@unmatched " + j({"batch": u.batch, "file": u.file, "reason": u.reason}) for u in stacked.unmatched]
     lines += ["@output " + j({"name": t.name, "sha256": hashlib.sha256(t.to_bytes()).hexdigest(), "rows": len(t.rows)}) for t in stacked.types]

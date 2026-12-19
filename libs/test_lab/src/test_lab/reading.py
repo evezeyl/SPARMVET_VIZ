@@ -36,7 +36,7 @@ If deleted: TEST_LAB cannot read a user's file, and every later slice of the set
 """
 # @deps
 # provides: function:read_text, function:read_workbook, function:automatic, function:header_items, function:proposal, function:spell, function:whole_number_columns, function:xls_items, class:Read, class:Workbook, class:Automatic, class:Change, class:Counts, class:HeaderItem, class:ShownStored, class:Damage, class:XlsWholeNumbers, class:ReadRefused
-# consumes: utils.text_encoding (the one detector), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
+# consumes: utils.text_encoding (the one detector), hashlib (the SHA-256 of the bytes parsed), polars (the trim), openpyxl (.xlsx), fastexcel (.xls), standard library
 # consumed_by: libs/test_lab/src/test_lab/cleaning.py, libs/test_lab/tests/test_reading.py
 # doc: .claude/design/studies/testlab_2026-12/round4/design.md#4, .claude/design/studies/testlab_2026-12/round4/design.md#5.7, D-1164, D-1176, D-1189, D-1195, D-1199
 # @end_deps
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import codecs
 import csv
+import hashlib
 import datetime as dt
 import io
 import re
@@ -175,6 +176,8 @@ class Read:
     lines_relative: bool = False
     preview: Optional[text_encoding.Preview] = None
     skipped_lines: tuple[int, ...] = ()                            # empty lines before the header (Polars skips them too); removed by the automatic tier
+    size: int = 0                                                  # text files: the bytes that were parsed (read once) and the SHA-256 of exactly those bytes
+    sha256: str = ""
 
     @property
     def is_excel(self) -> bool:
@@ -274,6 +277,7 @@ def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str]
         raise ReadRefused(f"{file}: the separator must be a tab, a comma or a semicolon.")
     codec = _codec(file, encoding)
     raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
     try:
         text = raw.decode(codec)
     except UnicodeDecodeError as exc:
@@ -301,7 +305,8 @@ def read_text(path, encoding: str, separator: str = "\t", *, name: Optional[str]
     odd = tuple((line, len(row)) for row, line in zip(body, lines) if row and len(row) != width)
     pre = text_encoding.preview(path, codec) if codec in text_encoding._ASCII_COMPATIBLE else None
     return Read(file=file, name=name or path.stem, kind="text", headers=headers, header_line=header_line, rows=tuple(tuple(r) for r in body), lines=tuple(lines),
-                encoding=encoding, separator=separator, bom=bom, crlf=crlf, cr=cr, lf=lf, width_problems=odd, preview=pre, skipped_lines=skipped)
+                encoding=encoding, separator=separator, bom=bom, crlf=crlf, cr=cr, lf=lf, width_problems=odd, preview=pre, skipped_lines=skipped,
+                size=len(raw), sha256=digest)
 
 
 def _parse(text: str, separator: str, file: str) -> tuple[list[list[str]], list[int]]:

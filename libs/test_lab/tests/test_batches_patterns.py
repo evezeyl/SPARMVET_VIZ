@@ -396,3 +396,98 @@ def test_a_batch_made_from_a_list_of_files_works_as_before(tmp_path):
     p1, p2 = put(tmp_path, "r1", "amr.tsv", S1), put(tmp_path, "r1", "other.tsv", "x\n")
     s = stack([Batch("r1", [p1, p2])], ["amr.tsv"], "sample_id")
     assert len(s.types[0].rows) == 2 and [u.file for u in s.unmatched] == ["other.tsv"]
+
+
+# ---- review fixes (TB1b): the hash of the bytes parsed, symbolic links, names that look alike -----------------------------------
+
+def test_the_logged_hash_is_of_the_bytes_that_were_parsed_not_of_a_second_read(tmp_path, monkeypatch):
+    """A file rewritten between the read and the log must not give a hash of the new bytes. Fails when the log reads the file a second time."""
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}, "B2": {"a_summary.tsv": S2}})
+    target = tmp_path / "B1" / "a_summary.tsv"
+    original = hashlib.sha256(target.read_bytes()).hexdigest()
+    real = batches._read_file
+
+    def read_then_rewrite(batch, path, *a, **kw):
+        out = real(batch, path, *a, **kw)
+        if path == target:
+            path.write_bytes(b"sample_id\tgene\nEVIL\tx\n")      # the file changes after it was parsed
+        return out
+
+    monkeypatch.setattr(batches, "_read_file", read_then_rewrite)
+    st = stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id")
+    taken = st.selection[0].batches[0].taken
+    assert taken.sha256 == original
+    assert taken.size == len(S1.encode())
+    assert [r[0] for r in st.types[0].rows][:2] == ["S001", "S002"]        # what was stacked is the original
+    assert original in log_text(st)
+
+
+def test_a_file_that_matches_through_a_symbolic_link_is_taken_and_marked(tmp_path):
+    real = put(tmp_path / "work", "x", "r.tsv", S1)
+    bs = folders(tmp_path, {"B1": {}, "B2": {"a_summary.tsv": S2}})
+    (tmp_path / "B1" / "a_summary.tsv").symlink_to(real)
+    bs = [Batch.from_folder(n, tmp_path / n) for n in ("B1", "B2")]
+    st = stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id")
+    assert [r[0] for r in st.types[0].rows] == ["S001", "S002", "S003", "S004", "S005"]
+    ref = st.selection[0].batches[0].taken
+    assert ref.link is True and st.selection[0].batches[1].taken.link is False
+    assert ref.sha256 == hashlib.sha256(S1.encode()).hexdigest()
+    log = log_text(st)
+    assert "a_summary.tsv, symbolic link, " in log
+    assert str(tmp_path) not in log and "r.tsv" not in log                  # no machine path, no target
+    rec = read_stack_record(log)
+    assert [t["link"] for t in rec["taken"]] == [True, False]
+
+
+def test_the_grid_marks_a_symbolic_link_and_a_pick_message_names_it(tmp_path):
+    real = put(tmp_path / "work", "x", "r.tsv", S1)
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S2}})
+    (tmp_path / "B1" / "b_summary.tsv").symlink_to(real)
+    bs = [Batch.from_folder("B1", tmp_path / "B1")]
+    prop = propose_types(bs, {"all.tsv": "*_summary.tsv"})
+    cell = prop.matching.types[0].cells[0]
+    assert cell.linked == ("b_summary.tsv",)
+    e = refused(bs, {"all.tsv": "*_summary.tsv"})
+    assert "b_summary.tsv (2 rows, symbolic link)" in e.problems[0].message
+
+
+def test_a_symbolic_link_no_pattern_takes_is_listed_as_one(tmp_path):
+    real = put(tmp_path / "work", "x", "r.tsv", S1)
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}})
+    (tmp_path / "B1" / "other.tsv").symlink_to(real)
+    bs = [Batch.from_folder("B1", tmp_path / "B1")]
+    st = stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id")
+    assert [(u.file, u.reason) for u in st.unmatched] == [("other.tsv", "no pattern, symbolic link")]
+
+
+def test_a_broken_symbolic_link_that_matches_is_a_plain_line_naming_the_file(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}, "B2": {}})
+    (tmp_path / "B2" / "b_summary.tsv").symlink_to(tmp_path / "nowhere.tsv")
+    bs = [Batch.from_folder(n, tmp_path / n) for n in ("B1", "B2")]
+    e = refused(bs, {"all.tsv": "*_summary.tsv"})
+    assert "broken_link" in kinds(e)
+    msg = next(p.message for p in e.problems if p.kind == "broken_link")
+    assert "b_summary.tsv" in msg and "points to no file" in msg and str(tmp_path) not in msg
+
+
+def test_a_broken_symbolic_link_that_matches_nothing_is_listed_not_taken(tmp_path):
+    bs = folders(tmp_path, {"B1": {"a_summary.tsv": S1}})
+    (tmp_path / "B1" / "zzz.tsv").symlink_to(tmp_path / "nowhere.tsv")
+    bs = [Batch.from_folder("B1", tmp_path / "B1")]
+    st = stack(bs, {"all.tsv": "*_summary.tsv"}, "sample_id")
+    assert [(u.file, u.reason) for u in st.unmatched] == [("zzz.tsv", "broken symbolic link, not taken")]
+
+
+def test_names_that_look_alike_are_written_out_so_that_the_user_can_choose(tmp_path):
+    import unicodedata
+    nfc = unicodedata.normalize("NFC", "caf\u00e9_summary.tsv")
+    nfd = unicodedata.normalize("NFD", "caf\u00e9_summary.tsv")
+    bs = folders(tmp_path, {"B1": {nfc: S1, nfd: S2, "tr_summary.tsv ": S1, "tr_summary.tsv": S2}})
+    e = refused(bs, {"all.tsv": "*_summary.tsv*"})
+    msg = e.problems[0].message
+    assert "caf\u00e9_summary.tsv" in msg and "cafe<U+0301>_summary.tsv" in msg          # the two forms differ on screen
+    assert "tr_summary.tsv<U+0020>" in msg                                             # the trailing space is visible
+    st = stack(bs, {"all.tsv": "*_summary.tsv*"}, "sample_id", picks={("B1", "all.tsv"): nfd})
+    log = log_text(st)
+    assert "cafe<U+0301>_summary.tsv, " in log and "caf\u00e9_summary.tsv, " in log     # taken and left out are told apart
+    assert "tr_summary.tsv<U+0020>, " in log
