@@ -27,6 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: quarto-dev/quarto-actions/setup@v2.2.0
+        with:
+          version: "1.8.27"
       # The same command as the project's own render (rules_toolchain.md): no code cells are executed.
       - name: Render the book
         run: quarto render docs --no-execute
