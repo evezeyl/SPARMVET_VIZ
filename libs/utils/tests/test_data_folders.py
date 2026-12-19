@@ -11,6 +11,7 @@ Not testable here: a real Windows `realpath` (junctions, drive letters of this m
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -44,7 +45,7 @@ def test_inside_outside_and_dotdot(world):
                        E="../data/../data/a.tsv", F="../../project2/x.tsv")
     got = read_example_data(listing, "r").entries
     assert {t: e.usable for t, e in got.items()} == {"A": True, "B": False, "C": True, "D": False, "E": True, "F": False}
-    assert "lies outside the folders the app may read data from" in got["B"].problem and "../../elsewhere/b.tsv" in got["B"].problem
+    assert "lies outside the folders this app may read" in got["B"].problem and "../../elsewhere/b.tsv" in got["B"].problem
     assert got["B"].path is None and got["B"].from_project == ""
     assert "Suggestion:" in got["D"].problem
 
@@ -75,14 +76,14 @@ def test_allowed_folders_are_handed_in_and_each_locations_folder_counts(world, t
         (f / "f.tsv").write_text("x\n", encoding="utf-8")
     listing = _listing(project / "recipes", U=str(user_data / "f.tsv"), R=str(raw / "f.tsv"), G=str(gallery / "f.tsv"), O=str(outside / "b.tsv"))
     locations = {"user_data": user_data, "data_analysis_recipes": project / "recipes", "gallery": gallery}
-    got = read_example_data(listing, "r", allowed=folders_from(project, locations)).entries
+    got = read_example_data(listing, "r", allowed=folders_from(project, None, locations)).entries
     assert {t: e.usable for t, e in got.items()} == {"U": True, "R": False, "G": True, "O": False}
 
 
 def test_the_folder_of_the_pipeline_data_file_counts_by_key_and_by_variable(world, tmp_path):
     project, outside = world
     pipeline_file = outside / "handoff.yaml"      # the operator names this file (the deployment key `pipeline_data` or the variable); its folder is allowed
-    allowed = folders_from(project, {}, pipeline_file)
+    allowed = folders_from(project, None, {}, pipeline_file)
     assert outside in allowed
     got = read_example_data(_listing(project / "recipes", A=str(outside / "b.tsv")), "r", allowed=allowed).entries
     assert got["A"].usable
@@ -90,7 +91,7 @@ def test_the_folder_of_the_pipeline_data_file_counts_by_key_and_by_variable(worl
     from app.modules.pipeline_data import resolve_pipeline_data
     by_key = resolve_pipeline_data({"pipeline_data": str(pipeline_file)}, {}).path
     by_variable = resolve_pipeline_data({}, {"SPARMVET_PIPELINE_DATA": str(pipeline_file)}).path
-    assert folders_from(project, {}, by_key) == folders_from(project, {}, by_variable) == allowed
+    assert folders_from(project, None, {}, by_key) == folders_from(project, None, {}, by_variable) == allowed
 
 
 def test_the_list_cannot_widen_the_folders(world):
@@ -125,8 +126,37 @@ def test_without_folders_the_project_folder_is_the_folder_the_app_runs_from(worl
 
 
 def test_the_refusal_names_the_path_and_the_way_out():
-    line = refusal_line("/x/y.tsv")
-    assert "/x/y.tsv" in line and "Suggestion:" in line and "Data Import" in line
+    without = refusal_line("/x/y.tsv")
+    assert "/x/y.tsv" in without and "Suggestion:" in without and "Data Import" not in without and "deployment" not in without
+    assert "ask the person who runs this app to allow its folder" in without
+    with_import = refusal_line("/x/y.tsv", import_offered=True)
+    assert "or load it with Data Import" in with_import and "deployment" not in with_import and "ask the person" not in with_import
+
+
+def test_the_folder_the_app_is_started_from_is_not_allowed(world, tmp_path, monkeypatch):
+    """`folders_from` names the folder of the app itself; the working folder (here the parent of everything) is not added, so a file beside the project is outside."""
+    project, outside = world
+    monkeypatch.chdir(tmp_path)      # started from a parent folder (it holds both the project and `elsewhere`)
+    allowed = folders_from(project, None, {})
+    assert allowed == (project,)
+    got = read_example_data(_listing(project / "recipes", A="../data/a.tsv", B=str(outside / "b.tsv")), "r", allowed=allowed).entries
+    assert got["A"].usable and not got["B"].usable
+    # a script without a deployment keeps the working-folder default
+    assert default_data_folders() == (tmp_path,)
+    assert read_example_data(_listing(project / "recipes", A=str(outside / "b.tsv")), "r").entries["A"].usable
+
+
+def test_the_judged_path_is_the_opened_path(world):
+    """A link is judged where it ends; retargeting it afterwards cannot change what the entry opens (mutation: keep the lexical path in the entry -> this fails)."""
+    project, outside = world
+    link = project / "data" / "lnk.tsv"
+    link.symlink_to(project / "data" / "a.tsv")
+    entry = read_example_data(_listing(project / "recipes", A="../data/lnk.tsv"), "r", allowed=(project,)).entries["A"]
+    assert entry.usable and entry.text == "../data/lnk.tsv"      # the user still sees the path as written
+    (outside / "b.tsv").write_text("x\n2\n", encoding="utf-8")
+    link.unlink()
+    link.symlink_to(outside / "b.tsv")      # retargeted between the check and the read
+    assert Path(entry.path).read_text(encoding="utf-8") == "x\n1\n"      # still the file that was judged, not the new target ("x\n2\n")
 
 
 # ---- Windows rules, judged on the resolved texts with PureWindowsPath (runs on Linux)

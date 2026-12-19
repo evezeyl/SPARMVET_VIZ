@@ -190,7 +190,7 @@ class Bootloader:
         # D-1596: the folders a data file named by an example-data list or by the pipeline may lie in, built here ONCE from the resolved deployment (the project folder, the
         # existing `locations` keys, the folder of the pipeline data file); every reader of such a list is handed this.
         from utils.data_folders import folders_from
-        self.allowed_data_folders: tuple = folders_from(self.project_root, self._resolved_locations, self.pipeline_data)
+        self.allowed_data_folders: tuple = folders_from(Path(__file__).resolve().parents[2], self.project_root, self._resolved_locations, self.pipeline_data)      # the folder of the app itself, not the folder it was started from
 
         # Validate required location keys
         self._validate_deployment()
@@ -693,7 +693,8 @@ class Bootloader:
             return held[1]
         try:
             check = check_data_analysis_recipe_data(path, with_ids=False, session_files=session_files or None,
-                                                    session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders)
+                                                    session_only=bool(session_only), allowed_data_folders=self.allowed_data_folders,
+                                                    import_offered=self.is_enabled("data_ingestion_enabled"))
             status = data_status_of(check)
         except Exception as e:
             status = DataStatus(other=(f"the check of the data could not run: {e}",))

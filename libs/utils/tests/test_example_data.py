@@ -28,7 +28,7 @@ def test_the_writer_and_the_reader_agree_and_keep_the_order_and_the_comment(tmp_
     (tmp_path / "d" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
     (tmp_path / "d" / "b.tsv").write_text("id\n", encoding="utf-8")
     path = _write(tmp_path, example_data_text("tpl", {"b": "d/b.tsv", "a": "./d/a.tsv"}, {"a": "made by hand for the test"}))
-    example = read_example_data(path, "tpl", ["a", "b", "c"], base=tmp_path)
+    example = read_example_data(path, "tpl", ["a", "b", "c"], base=tmp_path, allowed=(tmp_path,))
     assert list(example.entries) == ["a", "b"] and example.unlisted == ("c",) and not example.problems
     assert example.entries["a"].comment == "made by hand for the test" and example.entries["a"].path == tmp_path / "./d/a.tsv"
     assert all(e.usable for e in example.entries.values())
@@ -36,14 +36,14 @@ def test_the_writer_and_the_reader_agree_and_keep_the_order_and_the_comment(tmp_
 
 def test_paired_by_the_id_it_holds_not_by_its_name(tmp_path):
     path = _write(tmp_path, "recipe_id: other\ntables:\n  a:\n    path: d/a.tsv\n")
-    example = read_example_data(path, "tpl", ["a"], base=tmp_path)
+    example = read_example_data(path, "tpl", ["a"], base=tmp_path, allowed=(tmp_path,))
     assert example.found and not example.entries and "for the template 'other', not 'tpl'" in example.problems[0]
 
 
 def test_a_url_is_refused_for_its_table_only(tmp_path):
     (tmp_path / "ok.tsv").write_text("id\n", encoding="utf-8")
     path = _write(tmp_path, "recipe_id: tpl\ntables:\n  c:\n    path: https://x.org/a.tsv\n  d:\n    path: ok.tsv\n")
-    example = read_example_data(path, "tpl", ["c", "d"], base=tmp_path)
+    example = read_example_data(path, "tpl", ["c", "d"], base=tmp_path, allowed=(tmp_path,))
     assert [t for t, e in example.entries.items() if not e.usable] == ["c"]
     assert "does not download" in example.entries["c"].problem and example.entries["d"].usable
 
@@ -90,7 +90,7 @@ def test_paths_start_at_the_folder_of_the_file_and_from_project_is_relative_insi
 
 def test_a_missing_file_a_table_the_template_lacks_and_a_broken_file_are_named(tmp_path):
     path = _write(tmp_path, "recipe_id: tpl\ntables:\n  a:\n    path: gone.tsv\n  z:\n    path: gone.tsv\n")
-    example = read_example_data(path, "tpl", ["a"], base=tmp_path)
+    example = read_example_data(path, "tpl", ["a"], base=tmp_path, allowed=(tmp_path,))
     assert "is not there" in example.entries["a"].problem and "'z', which the template does not have" in example.problems[0]
     for text, words in (("[1, 2]", "does not hold a mapping"), ("recipe_id: tpl\n", "no 'tables' mapping"), ("recipe_id: [unclosed\n", "cannot be read")):
         assert words in read_example_data(_write(tmp_path, text), "tpl", ["a"]).problems[0]
@@ -103,7 +103,7 @@ def test_a_table_added_keeps_every_line_and_lists_the_same_file(tmp_path):
     assert new.startswith(text) and "# my note" in new
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "a.tsv").write_text("x\n1\n", encoding="utf-8")
-    read = read_example_data(_write(tmp_path, new), "tpl", ["a", "a_b"], base=tmp_path)
+    read = read_example_data(_write(tmp_path, new), "tpl", ["a", "a_b"], base=tmp_path, allowed=(tmp_path,))
     assert read.entries["a_b"].path == read.entries["a"].path and read.entries["a_b"].usable and not read.problems
     with pytest.raises(ValueError, match="already lists"):
         with_table_added(new, "a", "data/a.tsv")
@@ -112,4 +112,4 @@ def test_a_table_added_keeps_every_line_and_lists_the_same_file(tmp_path):
     # `tables` not the last key: written again in the standard form (no entry lost)
     odd = "tables:\n  a:\n    path: data/a.tsv\nrecipe_id: tpl\n"
     again = with_table_added(odd, "b", "data/a.tsv")
-    assert set(read_example_data(_write(tmp_path, again), "tpl", ["a", "b"], base=tmp_path).entries) == {"a", "b"}
+    assert set(read_example_data(_write(tmp_path, again), "tpl", ["a", "b"], base=tmp_path, allowed=(tmp_path,)).entries) == {"a", "b"}

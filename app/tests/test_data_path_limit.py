@@ -86,7 +86,7 @@ def test_home_reader_waits_with_the_plain_line_for_a_file_outside_and_reads_one_
     view = DataOrchestrator(recipes)
     assert view.locate_dataset_file("tpl", "A", {}) is None
     reason = view.no_file_reason("tpl", "A")
-    assert str(outside / "a.tsv") in reason and "lies outside the folders the app may read data from" in reason and "Suggestion:" in reason
+    assert str(outside / "a.tsv") in reason and "lies outside the folders this app may read" in reason and "Suggestion:" in reason
     allowed = DataOrchestrator(recipes, allowed_data_folders=(outside,))
     assert allowed.locate_dataset_file("tpl", "A", {}) is not None
 
@@ -157,3 +157,32 @@ def test_every_shipped_example_data_list_is_accepted_by_the_folders_of_the_app(m
                 assert "lies outside" not in (entry.problem or ""), (str(file), table, entry.problem)
                 checked += 1
     assert checked > 30
+
+
+def test_the_folder_the_app_is_started_from_is_not_allowed(boot, tmp_path, monkeypatch):
+    """Started from the home folder (or any parent), the app still allows only its own folder, the deployment's folders and the pipeline folder (D-1596)."""
+    b, root = boot()
+    home = tmp_path / "home"
+    (home / "mine").mkdir()
+    (home / "mine" / "x.tsv").write_text("x\n1\n", encoding="utf-8")
+    monkeypatch.chdir(home)      # the app features are found from the folder of the app (`config/app_features`), so the bootloader above was made there; from here on the app runs "from the home folder"
+    b2 = b
+    got = _real(b2.allowed_data_folders)
+    assert os.path.realpath(home) not in got and os.path.realpath(ROOT) in got
+    recipes = tmp_path / "recipes_view"
+    recipes.mkdir()
+    (recipes / "tpl.yaml").write_text("id: tpl\n", encoding="utf-8")
+    (recipes / "tpl.data.yaml").write_text(f"recipe_id: tpl\ntables:\n  A:\n    path: {home / 'mine' / 'x.tsv'}\n", encoding="utf-8")
+    view = DataOrchestrator(recipes, allowed_data_folders=b2.allowed_data_folders)      # no `example_base` named: the working folder is not an allowed folder either
+    assert "lies outside the folders this app may read" in view.no_file_reason("tpl", "A")
+
+
+def test_the_refusal_names_data_import_only_when_the_app_has_it(tmp_path, monkeypatch):
+    recipes = tmp_path / "recipes_view"
+    recipes.mkdir()
+    (recipes / "tpl.yaml").write_text("id: tpl\n", encoding="utf-8")
+    (recipes / "tpl.data.yaml").write_text("recipe_id: tpl\ntables:\n  A:\n    path: /nowhere/at/all/x.tsv\n", encoding="utf-8")
+    without = DataOrchestrator(recipes, allowed_data_folders=(recipes,)).no_file_reason("tpl", "A")
+    with_import = DataOrchestrator(recipes, allowed_data_folders=(recipes,), import_offered=True).no_file_reason("tpl", "A")
+    assert "ask the person who runs this app to allow its folder" in without and "Data Import" not in without
+    assert "load it with Data Import" in with_import and "deployment" not in with_import

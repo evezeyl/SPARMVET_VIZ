@@ -38,7 +38,7 @@ TSV = "sample_id\tvalue\ns1\t1.5\ns2\t2.5\n"
 @pytest.fixture
 def check(tmp_path):
     # D-1596: the folder the test world lives in is a folder the deployment allows (named as the app names the folders of a deployment)
-    return CheckService(name_check=name_problem, data_folders=(tmp_path,))
+    return CheckService(name_check=name_problem, data_folders=(tmp_path, ROOT))
 
 
 def _tree(folder: Path) -> dict:
@@ -124,7 +124,7 @@ def test_a_listed_file_outside_the_allowed_folders_is_told_and_not_copied(tmp_pa
     draft = _draft(tmp_path)
     result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=CheckService(name_check=name_problem))
     assert isinstance(result, ex.Exported) and result.data_files == ()
-    assert any("lies outside the folders the app may read data from" in w and "../elsewhere/x.tsv" in w for w in result.warnings)
+    assert any("lies outside the folders this app may read" in w and "../elsewhere/x.tsv" in w for w in result.warnings)
     assert not (result.folder / "data").exists()
 
 

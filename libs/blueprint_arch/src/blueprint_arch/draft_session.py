@@ -53,8 +53,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 import yaml
 
 from blueprint_arch.new_recipe import new_recipe_draft
-from utils.durable_io import fsync_dir, fsync_file
 from utils.data_folders import default_data_folders
+from utils.durable_io import fsync_dir, fsync_file
 from utils.example_data import example_data_file_of, example_data_text, read_example_data
 from utils.path_length import path_problem
 from utils.recipe_check import RECIPE_ID_FORM, spec
@@ -172,7 +172,7 @@ class DraftSession:
     def __init__(self, folder: Union[str, Path], *, clock: Callable[[], str] = now_iso, data_folders: Tuple[Path, ...] = ()) -> None:
         # D-1596: the folders (besides the project folder) a data file named by the draft's example data may lie in, handed in by the app from the deployment; the draft's own folder is
         # always one of them (its own copies, `data/`)
-        self.data_folders: Tuple[Path, ...] = (Path(folder).absolute(), *map(Path, data_folders))
+        self.data_folders: Tuple[Path, ...] = (Path(folder).absolute(), *map(Path, data_folders or default_data_folders()))
         self.folder = Path(os.path.normpath(Path(folder).absolute()))
         self.card = _read_card(self.folder)
         self.recipe_folder = self.folder / RECIPE_DIR
@@ -523,7 +523,7 @@ class DraftStore:
         listing = example_data_file_of(source)
         if not listing.is_file():
             return []
-        found = read_example_data(listing, recipe_id, allowed=(*default_data_folders(), source.parent, *self.data_folders, *extra))      # the original's list: the project, its own folder, what the deployment allows
+        found = read_example_data(listing, recipe_id, allowed=(source.parent, *(self.data_folders or default_data_folders()), *extra))      # the original's list: the project, its own folder, what the deployment allows
         notes = [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}
