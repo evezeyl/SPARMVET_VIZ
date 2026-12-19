@@ -1,6 +1,6 @@
 """From a problem of the check to the form that fixes it (design round 2, section 5, "From a problem to its form"; slice BP-S14).
 
-The checker names the place of a problem as a path: keys joined by dots and 1-based indexes in brackets (`joins.j.ingredients[2]`,
+The checker names the place of a problem as a path: keys joined by dots and 1-based indexes in brackets (`joins.j.from[2]`,
 `data_schemas.Summary.tier1.steps[3].column`). The form node is the deepest ELEMENT of the recipe specification on that path (a table, a join, a group, a plot, a
 tier, a step, a layer, a field of a table) that exists in the recipe, with the field of that element the problem is about and, for a list, the item. A path
 that names something that does not exist (a missing key, an index past the end, an id nobody wrote) opens its parent element with the field marked as missing.
@@ -82,7 +82,7 @@ def form_node(raw: Any, path: str) -> FormNode:
             break
         body = elements.get(element) or {}
         described = (body.get("keys") or {}).get(key)
-        # `tier3` and `layers` are keys of a plot entry that the `keys:` block of `plot` lists; a key the element does not describe is a field of it
+        # `layers` is a key of a plot entry that the `keys:` block of `plot` lists; a key the element does not describe is a field of it
         if described is None:
             return FormNode(here, element, key, _index_after(parts, i + 1), missing=key not in value)
         kind = described["kind"]
@@ -108,7 +108,7 @@ def form_node(raw: Any, path: str) -> FormNode:
             element = described["element"] if kind == "element_list" else "step"
             here, value, i = here + (key, parts[i + 1]), item, i + 2
         else:
-            # a scalar, a list of texts, the ingredients, params: the element's own field; an index after it is its item
+            # a scalar, a list of texts, the from list, params: the element's own field; an index after it is its item
             item_index = _index_after(parts, i + 1)
             if item_index is not None:
                 ok, _ = _get(child, item_index)

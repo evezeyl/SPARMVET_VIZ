@@ -163,7 +163,11 @@ def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_sess
     page.click("#bp-export_session_do")
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("Session exported to", timeout=30000)
-    assert len(list(zips.glob("*.zip"))) == 1
+    for _ in range(50):                                                    # the file is on disk when the message is shown; poll rather than read once
+        if list(zips.glob("*.zip")):
+            break
+        page.wait_for_timeout(100)
+    assert len(list(zips.glob("*.zip"))) == 1, [p.name for p in zips.iterdir()] if zips.exists() else "no folder"
     page.click("#bp-export_close")
     _wait(page)
     expect(page.locator("#bp-export_box")).to_have_count(0)

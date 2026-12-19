@@ -242,7 +242,7 @@ class DraftSession:
 
     # -- branch actions (slice S12a, D-1145, D-1149): `utils.recipe_branch`, one change each, one undo
     def branch_offers(self, place: str) -> Dict[str, Optional[str]]:
-        """What the end of a tier at `place` (a graph node id: `T1:<table>`, `T2:<table>`, `T3:<plot>`) offers: for each branch action None, or the
+        """What the end of a tier at `place` (a graph node id: `T1:<table>`, `T2:<table>`, `P:<plot>`) offers: for each branch action None, or the
         plain reason it is not offered. EditRefused when the recipe does not read or cannot be drawn as a graph, or `place` is not one of it."""
         return recipe_branch.offers_at(self.recipe()[0], place)
 
@@ -272,7 +272,7 @@ class DraftSession:
         """The text of the file that holds the plot at `place` as a whole (an `!include` of the plot entry), or None."""
         try:
             kind, _, pid = place.partition(":")
-            path = tuple(recipe_branch.plot_path(raw, pid)) if kind == "T3" else None
+            path = tuple(recipe_branch.plot_path(raw, pid)) if kind == "P" else None
             if path is None:
                 return None
             for file, paths in include_places(self.recipe_file).items():

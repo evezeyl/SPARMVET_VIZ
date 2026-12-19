@@ -23,7 +23,7 @@ from app.tests.test_blueprint_helper import T_DATA
 from blueprint_arch.draft_session import DraftStore
 from utils.recipe_edit import Change, FileChange
 
-LABEL = {"op": "set_value", "path": ["analysis_groups", "g", "plots", "P", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name"}
+LABEL = {"op": "set_value", "path": ["analysis_groups", "g", "plots", "p", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name"}
 BOGUS = {"op": "add_key", "path": [], "key": "not_a_recipe_key", "value_json": "1", "why": "a note"}
 
 

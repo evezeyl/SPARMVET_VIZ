@@ -154,7 +154,9 @@ def test_home_and_gallery_work_and_blueprint_and_test_lab_are_absent(page: Page,
     page.wait_for_selector("#gallery_preview_img img", timeout=30_000)       # the example's picture
 
     server_log = log.read_text()
-    assert not any(m in server_log for m in SERVER_ERRORS), server_log[-1500:]
+    lines = server_log.splitlines()
+    hits = [i for i, line in enumerate(lines) if any(m in line for m in SERVER_ERRORS)]
+    assert not hits, "\n".join(line for i in hits[:2] for line in lines[max(0, i - 2):i + 25] if "import time" not in line)
     imported = re.findall(r"\|\s+(app\.handlers\.\w+)\s*$", server_log, flags=re.M)
     assert "app.handlers.home_theater" in imported and "app.handlers.gallery_handlers" in imported, sorted(set(imported))
     assert "app.handlers.test_lab_handlers" not in imported, sorted(set(imported))

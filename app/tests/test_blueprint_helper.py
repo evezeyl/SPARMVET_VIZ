@@ -52,7 +52,7 @@ T_DATA = f"sample_id\tgroup\tscore\ns1\tA\t1.5\ns2\t{CANARY}\t2.0\ns3\tB\t3.5\n"
 MODEL = "a-model"
 HELP = "Usage: claude [options]\n" + "\n".join(f"  {flag} <x>   something" for flag in CLI_FLAGS) + "\n  --system-prompt-snapshot <on|off>\n"
 ANSWER = {"explanation": "Rename the plot label.", "edits": [
-    {"op": "set_value", "path": ["analysis_groups", "g", "plots", "P", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name; no data change"}]}
+    {"op": "set_value", "path": ["analysis_groups", "g", "plots", "p", "ui_label"], "value_json": "\"Counts per group\"", "why": "a clearer tab name; no data change"}]}
 
 
 @pytest.fixture
@@ -385,7 +385,7 @@ def test_a_proposal_is_applied_only_on_apply_and_undone_in_one_step(session, fak
     assert "ui_label: Counts per group" in after_text and "Claude's proposal" in reviewed.change.what
     line = apply_reviewed(session, reviewed)
     assert line["origin"] == "claude" and len(session.changes()) == 1
-    assert session.recipe()[0]["analysis_groups"]["g"]["plots"]["P"]["ui_label"] == "Counts per group"
+    assert session.recipe()[0]["analysis_groups"]["g"]["plots"]["p"]["ui_label"] == "Counts per group"
     session.undo()
     assert {k: v for k, v in _files(session).items() if not k.startswith("journal/")} == {k: v for k, v in before.items() if not k.startswith("journal/")}
 

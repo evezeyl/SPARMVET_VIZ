@@ -36,24 +36,28 @@ ALL_RECIPES = sorted(set(RECIPE_FILES) | set(GALLERY_RECIPES) | set(FIXTURES))
 
 
 def _base():
-    """A small recipe that passes the check: two tables, a join of them, a plot of a table with a tier 3, a plot of the join."""
+    """A small recipe that passes the check, in the form with `from:`: two tables, a join of them, a named T2 and a named T3 of the table A, a named T2 of the join, a plot of the named T3 and a plot of the named T2 of the join."""
     table = lambda col: {"ui_label": col, "description": "d", "source": {"type": "local_tsv"}, "null_values": [], "strip": True,
                          "input_fields": {"sample_id": {"type": "String"}, col: {"type": "Int64"}}, "tier1": {"steps": []}}
+    head = {"action": "polars_head", "n": 5}
     return {
         "id": "probe", "spec_version": 1, "data_engine": DATA, "plot_engine": PLOT, "info": {"ui_label": "p", "description": "d", "contact": "c"},
-        "data_schemas": {"A": {**table("x"), "tier2": {"steps": []}}, "B": table("y")},
-        "joins": {"J": {"ui_label": "J", "description": "d", "ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
+        "data_schemas": {"A": {**table("x"), "tier2": {"a2": {"ui_label": "a2", "from": "A", "steps": [head]}}, "tier3": {"a3": {"ui_label": "a3", "from": "a2", "steps": [head]}}},
+                         "B": table("y")},
+        "joins": {"J": {"ui_label": "J", "description": "d", "from": ["A", "B"],
                         "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left",
-                                             "maintain_order": "left_right"}]}, "tier2": {"steps": []}}},
+                                             "maintain_order": "left_right"}]},
+                        "tier2": {"j2": {"ui_label": "j2", "from": "J", "steps": [head]}}}},
         "analysis_groups": {"g": {"ui_label": "g", "description": "d", "plots": {
-            "pa": {"ui_label": "pa", "description": "d", "target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}],
-                   "tier3": {"steps": []}},
-            "pj": {"ui_label": "pj", "description": "d", "target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}]}}}},
+            "pa": {"ui_label": "pa", "description": "d", "from": "a3", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}]},
+            "pj": {"ui_label": "pj", "description": "d", "from": "j2", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}]}}}},
     }
 
 
-PLACES = {("schema", "A", "tier1"): ("data_schemas", "A"), ("schema", "A", "tier2"): ("data_schemas", "A"),
-          ("join", "J", "tier1"): ("joins", "J"), ("join", "J", "tier2"): ("joins", "J"), ("plot", "pa", "tier3"): None}
+# a place is (the holder's kind, its id, its tier); the value is the path of the mapping that holds its `steps` (tier 1 holds them under `tier1`, a named place itself)
+PLACES = {("schema", "A", "tier1"): ("data_schemas", "A", "tier1"), ("named_t2", "a2", "tier2"): ("data_schemas", "A", "tier2", "a2"),
+          ("named_t3", "a3", "tier3"): ("data_schemas", "A", "tier3", "a3"), ("join", "J", "tier1"): ("joins", "J", "tier1"),
+          ("named_t2", "j2", "tier2"): ("joins", "J", "tier2", "j2")}
 
 
 def _example_step(name: str) -> dict:
@@ -82,22 +86,24 @@ def test_every_registered_action_and_component_has_a_form():
     assert set(CATALOGS["component_schemas"]) == set(CATALOGS["components"])
 
 
-# The place whose content (the columns a step reads) is the same as the place's: tier 1 of the same table (a plot's tier 3 reads its table A).
-REFERENCE = {("schema", "A", "tier1"): ("schema", "A", "tier1"), ("schema", "A", "tier2"): ("schema", "A", "tier1"),
-             ("plot", "pa", "tier3"): ("schema", "A", "tier1"), ("join", "J", "tier1"): ("join", "J", "tier1"),
-             ("join", "J", "tier2"): ("join", "J", "tier1")}
+# The place whose content (the columns a step reads) is the same as the place's: the tier 1 of its table (a named place reads, through the named places before it, the table it is written in).
+REFERENCE = {("schema", "A", "tier1"): ("schema", "A", "tier1"), ("named_t2", "a2", "tier2"): ("schema", "A", "tier1"),
+             ("named_t3", "a3", "tier3"): ("schema", "A", "tier1"), ("join", "J", "tier1"): ("join", "J", "tier1"),
+             ("named_t2", "j2", "tier2"): ("join", "J", "tier1")}
 
 
 def _errors_at(name: str, place) -> set:
     """The errors the checker reports at the step of `name` placed at `place` (without the path: compared across places)."""
     raw = _base()
-    holder = raw[PLACES[place][0]][PLACES[place][1]] if PLACES[place] else raw["analysis_groups"]["g"]["plots"]["pa"]
-    holder[place[2]]["steps"].append(_example_step(name))
-    where = (f"{PLACES[place][0]}.{PLACES[place][1]}" if PLACES[place] else "analysis_groups.g.plots.pa") + f".{place[2]}.steps[{len(holder[place[2]]['steps'])}]"
+    holder = raw
+    for part in PLACES[place]:
+        holder = holder[part]
+    holder["steps"].append(_example_step(name))
+    where = ".".join(PLACES[place]) + f".steps[{len(holder['steps'])}]"
     return {(p.code, p.message) for p in check_recipe(raw, "build", catalogs=CATALOGS).errors if p.path == where or p.path.startswith(where + ".")}
 
 
-@pytest.mark.parametrize("place", sorted(PLACES), ids=lambda p: f"{p[0]}.{p[2]}")
+@pytest.mark.parametrize("place", sorted(PLACES), ids=lambda p: f"{p[0]}.{p[1]}.{p[2]}")
 def test_the_form_offers_what_the_checker_accepts(place):
     """Each action's own example is placed at the place and checked. An example may not fit the small recipe (a column it names is not
     there): that error is the same at tier 1 of the same table and says nothing about the place. So an action is refused at a place when the

@@ -15,7 +15,7 @@ These writers are for NEW text. A tool that changes an existing recipe file edit
 the author is kept (spec 6.2); it does not load the file and write it again with this module.
 
 # @deps
-# provides: function:minimal_recipe, function:minimal_schema, function:minimal_join, function:minimal_plot, function:recipe_text, function:inline_text, function:write_recipe, function:write_fragment, class:Include
+# provides: function:minimal_recipe, function:minimal_schema, function:minimal_join, function:minimal_plot, function:minimal_named_place, function:recipe_text, function:inline_text, function:write_recipe, function:write_fragment, class:Include
 # consumes: libs/utils/src/utils/recipe_check.py (spec), libs/utils/src/utils/recipe_spec.yaml
 # consumed_by: libs/utils/tests/test_recipe_factory.py, libs/utils/src/utils/recipe_edit.py, app/tests/test_writers_emit_format_one.py, assets/scripts/create_data_analysis_recipe.py, assets/scripts/SF_create_data_analysis_recipe.py
 # doc: .claude/design/recipe_format_spec.md (sections 1, 3, 4, 5, 7), .claude/design/recipe_format_work_order.md (W8)
@@ -64,13 +64,17 @@ _RecipeDumper.add_representer(Include, lambda dumper, data: dumper.represent_sca
 
 def minimal_schema(columns: Mapping[str, Union[str, Mapping[str, Any]]], *, label: Optional[str] = None,
                    entity_key: Optional[str] = None, null_values: Iterable[str] = (), strip: bool = False,
-                   tier1: Iterable[dict] = (), tier2: Optional[Iterable[dict]] = None,
+                   tier1: Iterable[dict] = (), tier2: Optional[Mapping[str, Mapping[str, Any]]] = None,
+                   tier3: Optional[Mapping[str, Mapping[str, Any]]] = None,
                    source_type: str = "local_tsv", table_id: Optional[str] = None, completion: Optional[Mapping[str, str]] = None) -> dict:
     """One schema. `columns` maps a column to its Polars type name, or to its full field mapping. The schema names no data file (W5, D-0967): its
     source holds only the type; the file is named in the example-data file of the recipe (`write_recipe(..., data=...)`, D-1022).
 
     `label` is `table_id` (else "table") unless given. `null_values` and `strip` are written as given: by
     default no text means "missing" and no whitespace is stripped (the file is read as it is).
+
+    `tier2` and `tier3` are the NAMED places of the table, written inside it (D-1452): {place id: the place as `minimal_named_place` makes it}. A list of
+    steps is the old form and is refused (D-1450, F02); a named T3 on a table with no named T2 is refused by the check (D-1470).
 
     A schema with an entity id (`entity_key`, or a field that is written with `is_entity_id: true`) takes part in the completion of the ids and states what an added line means (`completion`, D-0574): the default block is
     the marker `<table_id>_not_in_original_data` and the starting sentence of the specification (`table_id` is the id of the table in its recipe, `metadata_schema`
@@ -91,49 +95,68 @@ def minimal_schema(columns: Mapping[str, Union[str, Mapping[str, Any]]], *, labe
         "input_fields": fields,
         "tier1": {"steps": copy.deepcopy(list(tier1))},
     }
-    if tier2 is not None:
-        schema["tier2"] = {"steps": copy.deepcopy(list(tier2))}
+    _named_places_into(schema, tier2, tier3)
     if any(isinstance(f, dict) and f.get("is_entity_id") is True for f in fields.values()):
         cspec = spec()["completion"]
         schema["completion"] = dict(completion) if completion is not None else {"marker": f"{table_id}_{cspec['marker_suffix']}" if table_id else cspec["marker_suffix"], "meaning": cspec["starting_meaning"]}
     return schema
 
 
-def minimal_join(ingredients: Iterable[str], tier1: Iterable[dict], *, label: Optional[str] = None,
-                 tier2: Optional[Iterable[dict]] = None, labels: Optional[Mapping[str, str]] = None) -> dict:
-    """One join. `ingredients` are schema ids, the first is the base; `tier1` are its steps, in order.
+def _named_places_into(holder: Dict[str, Any], tier2: Any, tier3: Any) -> None:
+    """Write the named places `tier2` and `tier3` (mappings of id to place) into a table or a joined table. A list is the old single-tier form: refused in plain words."""
+    for key, places in (("tier2", tier2), ("tier3", tier3)):
+        if places is None:
+            continue
+        if not isinstance(places, Mapping):
+            raise ValueError(f"{key} is {{place id: place}} (see minimal_named_place); a list of steps is the old form: write the steps as a named place with `ui_label` and `steps`")
+        holder[key] = copy.deepcopy(dict(places))
 
-    `label` is the ingredient ids joined by " + " unless given.
+
+def minimal_join(from_tables: Iterable[str], tier1: Iterable[dict], *, label: Optional[str] = None,
+                 tier2: Optional[Mapping[str, Mapping[str, Any]]] = None, tier3: Optional[Mapping[str, Mapping[str, Any]]] = None,
+                 labels: Optional[Mapping[str, str]] = None) -> dict:
+    """One join, written `from: [A, B, ...]` (D-1454). `from_tables` are source table ids, the first is the base; `tier1` are its steps, in order.
+
+    `label` is the table ids joined by " + " unless given. `tier2` and `tier3` are the named places of the joined table (see `minimal_schema`).
     """
-    ids = list(ingredients)
+    ids = list(from_tables)
     join: Dict[str, Any] = {
         "ui_label": label if label is not None else " + ".join(ids),
-        "ingredients": [{"dataset_id": dataset_id} for dataset_id in ids],
+        "from": ids,
         "tier1": {"steps": copy.deepcopy(list(tier1))},
     }
-    if tier2 is not None:
-        join["tier2"] = {"steps": copy.deepcopy(list(tier2))}
+    _named_places_into(join, tier2, tier3)
     if labels is not None:
         join["labels"] = dict(labels)
     return join
 
 
-def minimal_plot(target: str, mapping: Mapping[str, str], layers: Optional[Iterable[dict]] = None, *,
-                 label: Optional[str] = None, tier3: Optional[Iterable[dict]] = None) -> dict:
-    """One plot entry on the table `target`. Without `layers` it is a bar chart (`geom_bar`), which needs only `x`.
+def minimal_named_place(kind: str, from_: str, steps: Iterable[dict], ui_label: str, *, why: Optional[str] = None) -> dict:
+    """One named place of a table: `kind` is "T2" (written under `tier2:`, `from_` is the id of its own table, answer 264) or "T3" (written under
+    `tier3:`, `from_` is a named T2 of the same table, D-1470). `ui_label` is required (D-1451, F07) and `steps` hold at least one step (F08, D-1419):
+    the check judges both, nothing is filled in here. The id is the key it is stored under in the table, not part of the entry."""
+    if kind not in ("T2", "T3"):
+        raise ValueError(f"kind is 'T2' or 'T3', not {kind!r}")
+    place: Dict[str, Any] = {"ui_label": ui_label}
+    if why is not None:
+        place["why"] = why
+    place["from"] = from_
+    place["steps"] = copy.deepcopy(list(steps))
+    return place
 
-    `label` is "Plot of <target>" unless given; it is written as `ui_label` (D-0253). The content is written in the entry itself,
-    with no `spec:` (D-0237). `tier3` writes `tier3: {steps: [...]}`; without it the key is absent.
+
+def minimal_plot(from_: str, mapping: Mapping[str, str], layers: Optional[Iterable[dict]] = None, *, label: Optional[str] = None) -> dict:
+    """One plot entry that reads `from_` (a table, a named T2 or a named T3, D-1425). A plot only draws: it holds no steps (D-1426). Without `layers` it is a
+    bar chart (`plotnine_geom_bar`), which needs only `x`.
+
+    `label` is "Plot of <from_>" unless given; it is written as `ui_label` (D-0253). The content is written in the entry itself, with no `spec:` (D-0237).
     """
-    plot: Dict[str, Any] = {
-        "ui_label": label if label is not None else f"Plot of {target}",
-        "target_dataset": target,
+    return {
+        "ui_label": label if label is not None else f"Plot of {from_}",
+        "from": from_,
         "mapping": dict(mapping),
         "layers": copy.deepcopy(list(layers)) if layers is not None else [{"name": "plotnine_geom_bar"}],
     }
-    if tier3 is not None:
-        plot["tier3"] = {"steps": copy.deepcopy(list(tier3))}
-    return plot
 
 
 def minimal_recipe(recipe_id: str = "minimal", *, label: Optional[str] = None,
@@ -193,8 +216,8 @@ def _default_plot(schemas: Mapping[str, dict], joins: Optional[Mapping[str, dict
     first_schema = next(iter(schemas))
     if joins:
         target = next(iter(joins))
-        ingredients: List[dict] = joins[target].get("ingredients") or []
-        source = ingredients[0]["dataset_id"] if ingredients else first_schema
+        reads: List[str] = joins[target].get("from") or []
+        source = reads[0] if reads else first_schema
     else:
         target = source = first_schema
     columns = list((schemas.get(source) or {}).get("input_fields") or {})

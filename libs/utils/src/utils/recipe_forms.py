@@ -165,8 +165,20 @@ def place_engine(recipe: Any, place: Tuple[str, str, str]) -> Any:
     return recipe.get("data_engine") if isinstance(recipe, dict) else None
 
 
+_NAMED_TIER = recipe_tiers.TIER_OF_HOLDER
+
+
 def _tier_body(recipe: Any, place: Tuple[str, str, str]) -> Any:
+    """The block that holds the steps of a place `(element, id, tier)`: the tier of a table or a joined table (`schema`, `join`), or a named place (`named_t2`,
+    `named_t3`: its own id and its tier, the id is looked up in the one name space of the recipe, D-1463). A plot is no place: it holds no steps (D-1426)."""
     element, ident, tier = place
+    if element in _NAMED_TIER:
+        if tier != _NAMED_TIER[element]:
+            raise ValueError(f"{place!r} is not a place: a {element} is written under {_NAMED_TIER[element]}")
+        found = recipe_tiers.named_place_index(recipe).get(ident) if isinstance(recipe, dict) else None
+        if found is None or found[0] != tier:
+            return None
+        return found[2]
     tiers = spec()["elements"]["tiers"]
     if element not in tiers or tier not in tiers[element]:
         raise ValueError(f"{place!r} is not a place: the tiers of a {element} are {tiers.get(element, [])}")
@@ -174,16 +186,14 @@ def _tier_body(recipe: Any, place: Tuple[str, str, str]) -> Any:
         return None
     if element == "schema":
         holder = recipe_tiers.schema_bodies(recipe).get(ident)
-    elif element == "join":
+    else:
         joins = recipe.get("joins")
         holder = joins.get(ident) if isinstance(joins, dict) else None
-    else:
-        holder = recipe_tiers.plot_entries(recipe).get(ident)
     return holder.get(tier) if isinstance(holder, dict) else None
 
 
 def place_actions(recipe: Any, place: Tuple[str, str, str], catalogs: Mapping[str, Any]) -> Tuple[str, ...]:
-    """The actions a form offers at a place `(element, id, tier)`, for example `('schema', 'FastP', 'tier1')`, `('plot', 'amr_heatmap', 'tier3')`:
+    """The actions a form offers at a place `(element, id, tier)`, for example `('schema', 'FastP', 'tier1')`, `('named_t2', 'fastp_clean', 'tier2')`:
     the actions the checker accepts at that tier in the engine of the block (`utils.recipe_check.actions_at`)."""
     return actions_at(place[2], place_engine(recipe, place), dict(catalogs))
 

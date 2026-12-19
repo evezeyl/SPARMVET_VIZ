@@ -176,11 +176,33 @@ def test_the_engine_of_the_block_is_read_as_the_checker_reads_it():
         place_engine(recipe(), ("plot", "p", "tier1"))
 
 
-@pytest.mark.xfail(strict=True, reason="S7 (BLUEPRINT forms): a named T2 or T3 has no address of its own in place_engine and place_actions yet")
 def test_the_engine_of_a_named_place_is_its_own():
+    """A named T2 or T3 is addressed `(named_t2|named_t3, its id, tier2|tier3)` (one name space, D-1463); its `data_engine` wins over the recipe's."""
+    cat = catalogs()
     raw = recipe()
+    assert place_engine(raw, ("named_t2", "a_two", "tier2")) == DATA
     raw["data_schemas"]["A"]["tier2"]["a_two"]["data_engine"] = PLOT
-    assert place_engine(raw, ("schema", "A", "tier2")) == PLOT
+    assert place_engine(raw, ("named_t2", "a_two", "tier2")) == PLOT
+    assert place_actions(raw, ("named_t2", "a_two", "tier2"), cat) == ("act_plot",)
+    assert place_engine(raw, ("schema", "A", "tier1")) == DATA                      # the tier 1 of its table is not changed by it
+
+
+def test_the_actions_of_a_named_place_are_the_checkers_for_its_tier():
+    cat = catalogs()
+    raw = recipe()
+    raw["data_schemas"]["A"]["tier3"] = {"a_three": {"ui_label": "A three", "from": "a_two", "steps": [{"action": "act_any"}]}}
+    assert place_actions(raw, ("named_t2", "a_two", "tier2"), cat) == ("act_any",)          # a join is tier 1 only (ST05)
+    assert place_actions(raw, ("named_t3", "a_three", "tier3"), cat) == ("act_any",)
+
+
+def test_a_named_place_that_is_not_there_or_a_wrong_tier_is_told():
+    raw = recipe()
+    assert place_engine(raw, ("named_t2", "nowhere", "tier2")) == DATA        # not written yet: the engine of the recipe applies
+    assert place_engine(raw, ("named_t3", "a_two", "tier3")) == DATA          # a_two is a tier 2 place, not a tier 3 one
+    with pytest.raises(ValueError, match="written under tier2"):
+        place_engine(raw, ("named_t2", "a_two", "tier3"))
+    with pytest.raises(ValueError, match="not a place"):
+        place_engine(raw, ("plot", "p", "tier3"))                              # a plot holds no steps (D-1426)
 
 
 def test_step_place_problems_codes():
