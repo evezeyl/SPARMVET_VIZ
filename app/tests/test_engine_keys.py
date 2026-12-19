@@ -117,6 +117,40 @@ def test_a_named_t2_with_no_steps_has_the_key_of_its_table_whatever_its_engine()
         place_key(raw, "j2", "T1")
 
 
+def recipe_with_t3() -> dict:
+    """`recipe()` with a named T3 `c3` of the table C (it reads `c2`, has a step) and a plot `p3` that reads it."""
+    raw = recipe()
+    raw["data_schemas"]["C"]["tier3"] = {"c3": {"ui_label": "C3", "from": "c2", "steps": [FILTER]}}
+    raw["analysis_groups"]["g"]["plots"]["p3"] = {"ui_label": "p3", "from": "c3", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}
+    return raw
+
+
+def keys_with_t3(raw: dict) -> dict:
+    """`keys(raw)` and the key of the named T3 and of the plot that reads it, from the one function a session uses (`data_analysis_recipe_keys`)."""
+    from types import SimpleNamespace
+    from utils.table_keys import data_analysis_recipe_keys
+    parts, coarse = table_key_parts(raw)
+    loaded = SimpleNamespace(raw=raw, table_parts=parts, coarse_parts=coarse, data_analysis_recipe_sha256="r")
+    held = data_analysis_recipe_keys(loaded, {ds: f"{DATA}:{ds}" for ds in ("A", "B", "C")})
+    return {**keys(raw), "C3": held.place_key_of("c3"), "p3": held.plot_key_of("p3")}
+
+
+def test_the_engine_of_a_named_t3_is_an_argument_of_its_own_key_and_of_the_keys_that_read_it_and_of_no_other():
+    """The old promise 'the tier-3 engine of a plot entry is an argument of its `s3` part and of no other key', on the form with named places (D-1473): the engine written on the named T3
+    `c3` moves `c3` and the plot that reads it, never the table C, the named T2 `c2` it reads, or any other key."""
+    before = recipe_with_t3()
+    after = copy.deepcopy(before)
+    after["data_schemas"]["C"]["tier3"]["c3"]["data_engine"] = STAND_IN
+    assert moved(keys_with_t3(before), keys_with_t3(after)) == {"C3", "p3"}
+
+
+def test_a_named_t3_with_no_steps_has_the_key_of_the_named_t2_it_reads_whatever_its_engine():
+    raw = recipe_with_t3()
+    raw["data_schemas"]["C"]["tier3"]["c3"].update({"data_engine": STAND_IN, "steps": []})
+    held = keys_with_t3(raw)
+    assert held["C3"] == held["C2"] and held["p3"] == held["C2"], "no step, no part: the place and the plot that reads it have the key of the place it reads"
+
+
 # --- the plot engine is in no table key ------------------------------------------------------------------------------------
 
 
