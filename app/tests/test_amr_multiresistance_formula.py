@@ -159,7 +159,7 @@ def engine(tmp_path_factory):
     with contextlib.redirect_stdout(io.StringIO()):
         keys = orchestrator.compute_data_analysis_recipe_keys(DEMO)
         t1 = orchestrator.materialize_tier1(DEMO, "ResFinder_with_metadata", work / "rf.parquet", keys=keys).collect()
-        plots = {p: orchestrator.materialize_tier3(DEMO, p, work, keys=keys).collect() for p in
+        plots = {p: orchestrator.materialize_plot_table(DEMO, p, work, keys=keys).collect() for p in
                  ("multi_resistance_by_country", "multi_resistance_by_source", "plasmid_by_country")}
     return {"t1": t1, "plots": plots, "raw": raw}
 

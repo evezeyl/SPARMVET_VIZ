@@ -51,6 +51,9 @@ def genes_by_sample(path: Path) -> dict:
     return {s: sorted(set(g)) for s, g in long.group_by("sample_id").agg(pl.col("gene")).iter_rows()}
 
 
+T2_OF = {"ST22_Anchor": "hits_by_virulence_count"}
+
+
 def build(recipes_dir, plots=("virulence_bar",), tables=()):
     recipes_dir, base = recipes_dir if isinstance(recipes_dir, tuple) else (recipes_dir, ROOT)
     out = {}
@@ -60,11 +63,11 @@ def build(recipes_dir, plots=("virulence_bar",), tables=()):
         o = DataOrchestrator(recipes_dir, example_base=base)
         keys = o.compute_data_analysis_recipe_keys(RID)
         for p in plots:
-            out[p] = o.materialize_tier3(RID, p, work, keys=keys).collect()
+            out[p] = o.materialize_plot_table(RID, p, work, keys=keys).collect()
         for t in tables:
             anchor = work / f"{t}.parquet"
             o.materialize_tier1(RID, t, anchor, keys=keys).collect()
-            out[t] = o.materialize_tier2(RID, t, anchor, keys=keys).collect()
+            out[t] = o.materialize_tier2(RID, T2_OF[t], anchor, keys=keys).collect()      # the named T2 of the table (one table, one T2 here)
     return out
 
 
