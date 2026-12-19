@@ -638,3 +638,96 @@ def test_the_relation_fix_allowlist_is_narrow(tmp_path):
             assert field == "relation" and old_v.replace("the cleaning of D-1161", "the cleaning") == new_v
         else:
             assert field == "source" and old_v.replace("tmpAI/panel/blueprint_testlab_study", ".claude/design/studies/blueprint_2026-12") == new_v
+
+
+# ---- the `add` command (LEDGER-ADD-COMMAND, D-1571, D-1578) ----
+
+ADD_ARGS = ["add", "--area", "an area", "--decision", "a new decision", "--source", "channel block M1",
+            "--taken-by", "EVE", "--evidence", "her words", "--date", "2026-12-19"]
+
+
+def _copy_of_real_ledger(tmp_path):
+    p = tmp_path / "copy.md"
+    p.write_bytes(REAL_LEDGER.read_bytes())
+    return p
+
+
+def _add(p, *extra):
+    return dl.main(["--ledger", str(p)] + ADD_ARGS + list(extra))
+
+
+def test_add_gives_a_copy_that_passes_the_checks_of_the_real_ledger(tmp_path):
+    p = _copy_of_real_ledger(tmp_path)
+    before = dl.read_ledger(p)
+    last = list(before)[-1]
+    assert _add(p) == 0
+    after = dl.read_ledger(p)
+    new = "D-%04d" % (int(last[2:]) + 1)
+    assert list(after) == list(before) + [new]
+    assert after[new]["status"] == "DECIDED" and after[new]["relation"] == "-" and after[new]["date"] == "2026-12-19"
+    for check in (check_numbering, check_statuses, check_header_counts, check_relations):
+        check(p)
+    # the line stands after the last decision line, not at the end of the file
+    lines = p.read_text(encoding="utf-8").split("\n")
+    assert max(i for i, l in enumerate(lines) if dl.LINE.match(l)) == next(i for i, l in enumerate(lines) if l.startswith(new + " |"))
+
+
+def test_add_for_each_taken_by_follows_the_status_rule_and_counts(tmp_path):
+    p = _copy_of_real_ledger(tmp_path)
+    for taken_by, status in (("AGENT", "PROVISIONAL"), ("NOT STATED", "NOT-STATED"), ("REVIEW SESSION", "RELAYED")):
+        args = [a if a != "EVE" else taken_by for a in ADD_ARGS]
+        assert dl.main(["--ledger", str(p)] + args) == 0
+        assert list(dl.read_ledger(p).values())[-1]["status"] == status
+    check_header_counts(p)
+    check_statuses(p)
+
+
+def test_add_uses_todays_date_when_none_is_given(tmp_path):
+    p = _copy_of_real_ledger(tmp_path)
+    args = [a for a in ADD_ARGS if a not in ("--date", "2026-12-19")]
+    assert dl.main(["--ledger", str(p)] + args) == 0
+    import datetime
+    assert list(dl.read_ledger(p).values())[-1]["date"] == datetime.date.today().isoformat()
+
+
+@pytest.mark.parametrize("extra", [
+    ["--decision", "has | a separator"],
+    ["--decision", "has a\nline break"],
+    ["--area", "has\r break"],
+    ["--evidence", "  "],
+    ["--status", "PROVISIONAL"],          # does not follow from EVE
+    ["--date", "19-12-2026"],
+    ["--taken-by", "SOMEBODY"],
+])
+def test_add_refuses_and_writes_nothing(tmp_path, extra, capsys):
+    p = _copy_of_real_ledger(tmp_path)
+    before = p.read_bytes()
+    try:
+        code = _add(p, *extra)
+    except SystemExit as exc:               # argparse refuses an unknown choice
+        code = exc.code
+    assert code not in (0, None)
+    assert p.read_bytes() == before
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_add_dry_run_prints_and_leaves_the_bytes_unchanged(tmp_path, capsys):
+    p = _copy_of_real_ledger(tmp_path)
+    before = p.read_bytes()
+    assert _add(p, "--dry-run") == 0
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out and "a new decision" in out and "New counts: Total" in out
+    assert p.read_bytes() == before
+
+
+def test_add_refuses_a_ledger_without_the_total_sentence_and_writes_nothing(tmp_path):
+    p = write(tmp_path, line("D-0001"))
+    before = p.read_bytes()
+    assert _add(p) == 2
+    assert p.read_bytes() == before
+
+
+def test_add_help_names_the_command():
+    out = subprocess.run([sys.executable, str(ROOT / "assets/scripts/decision_ledger.py"), "add", "--help"],
+                         capture_output=True, text=True)
+    assert out.returncode == 0 and "--dry-run" in out.stdout and "--taken-by" in out.stdout
