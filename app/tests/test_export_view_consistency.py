@@ -160,5 +160,5 @@ def test_an_export_whose_audit_steps_cannot_run_is_refused_with_the_reason(world
         audited_frame(base(world), nodes).collect()
     error = AuditRunError("The audit step audit_1a2b3c4d_3 at T3:the_plot cannot be applied: column 'group' is not in the table", "audit_1a2b3c4d_3", "T3:the_plot")
     text = blocked_audit_notice([StepFailure(error.step_id, error.place, str(error), plots=["the_plot"])])
-    assert text.startswith("EXPORT NOT CREATED") and "'the_plot'" in text
+    assert text.startswith("EXPORT NOT CREATED") and "The plots it concerns: the_plot" in text
     assert "audit_1a2b3c4d_3" in text and "T3:the_plot" in text and "group" in text and "nothing was exported" in text
