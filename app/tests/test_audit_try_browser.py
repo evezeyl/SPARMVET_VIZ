@@ -60,10 +60,10 @@ def world(tmp_path_factory):
 def tables(world):
     """Everything the test compares with, computed here with polars from the engine's own tables (never typed in)."""
     orch, anchors = world.orch, world.anchors
-    plot = orch.materialize_tier3(RECIPE, PLOT, anchors).collect()
+    plot = orch.materialize_plot_table(RECIPE, PLOT, anchors).collect()
     resfinder = orch.materialize_tier1(RECIPE, "ResFinder", anchors / "ResFinder.parquet").collect()
     quality = orch.materialize_tier1(RECIPE, "Quality_metrics", anchors / "Quality_metrics.parquet").collect()
-    mlst_bar = orch.materialize_tier3(RECIPE, "mlst_bar", anchors).collect()
+    mlst_bar = orch.materialize_plot_table(RECIPE, "mlst_bar", anchors).collect()
     identity = plot["identity"].drop_nulls()
     threshold = float(identity.unique().sort()[len(identity.unique()) // 2])
     kept_plot = plot.filter(pl.col("identity") < threshold).height

@@ -39,9 +39,9 @@ def expected(tmp_path_factory):
     root = Path(__file__).resolve().parents[2]
     orch = DataOrchestrator(root / "testing" / "recipes")
     folder = tmp_path_factory.mktemp("expected")
-    amr = orch.materialize_tier3("1_test_data_ST22_dummy", "amr_heatmap", folder).collect()
-    mlst = orch.materialize_tier3("1_test_data_ST22_dummy", "mlst_bar", folder).collect()
-    qa = orch.materialize_tier3("1_test_data_ST22_dummy", "qa_amr_genes_per_sample", folder).collect()
+    amr = orch.materialize_plot_table("1_test_data_ST22_dummy", "amr_heatmap", folder).collect()
+    mlst = orch.materialize_plot_table("1_test_data_ST22_dummy", "mlst_bar", folder).collect()
+    qa = orch.materialize_plot_table("1_test_data_ST22_dummy", "qa_amr_genes_per_sample", folder).collect()
     marker = "ResFinder_not_in_original_data"
     # the plot of the QA group does not carry the marker column: its rows after a filter on the marker at tier 1 of ResFinder come from the engine's audit copy
     from app.modules.audit_view import PlaceAudit

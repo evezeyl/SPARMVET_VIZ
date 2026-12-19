@@ -53,8 +53,8 @@ def tables(tmp_path_factory):
     from app.modules.orchestrator import DataOrchestrator
     orch = DataOrchestrator(ROOT / "testing" / "recipes")
     where = tmp_path_factory.mktemp("one_plot")
-    return {"amr_heatmap": orch.materialize_tier3(RECIPE, "amr_heatmap", where).collect(),
-            "mlst_bar": orch.materialize_tier3(RECIPE, "mlst_bar", where).collect(),
+    return {"amr_heatmap": orch.materialize_plot_table(RECIPE, "amr_heatmap", where).collect(),
+            "mlst_bar": orch.materialize_plot_table(RECIPE, "mlst_bar", where).collect(),
             "ResFinder": orch.materialize_tier1(RECIPE, "ResFinder", where / "ResFinder.parquet").collect(),
             "MLST": orch.materialize_tier1(RECIPE, "MLST", where / "MLST.parquet").collect()}
 

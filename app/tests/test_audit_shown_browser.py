@@ -60,7 +60,7 @@ def tables(tmp_path_factory):
     out = {}
     for name in ("ResFinder", "MLST", "Quality_metrics"):
         out[name] = orch.materialize_tier1(RECIPE, name, where / f"{name}.parquet").collect()
-    out["amr_heatmap"] = orch.materialize_tier3(RECIPE, "amr_heatmap", where).collect()
+    out["amr_heatmap"] = orch.materialize_plot_table(RECIPE, "amr_heatmap", where).collect()
     return out
 
 
