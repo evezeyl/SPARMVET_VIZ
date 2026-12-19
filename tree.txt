@@ -952,7 +952,6 @@
 │   │       │   ├── coord_equal_test.yaml
 │   │       │   ├── coord_fixed_test.yaml
 │   │       │   ├── coord_flip_test.yaml
-│   │       │   ├── coord_lims_test.yaml
 │   │       │   ├── coord_trans_test.yaml
 │   │       │   ├── date_test_data.tsv
 │   │       │   ├── element_blank_test.yaml

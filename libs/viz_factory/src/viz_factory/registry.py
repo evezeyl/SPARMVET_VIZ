@@ -1,7 +1,7 @@
 # engine: python-plotnine (the registry of plot components and their plotnine field, with names of plotnine objects)
 import functools
 import logging
-from typing import Callable, Dict, Any, Optional
+from typing import Callable, Dict, Any, Optional, Tuple, Union
 
 from utils.component_names import PREFIX_OF_FIELD, plotnine_name_of
 from utils.engines import PLOT_ENGINE, engine_problem
@@ -33,7 +33,7 @@ COMPONENT_ENGINES: Dict[str, str] = {}
 # Parallel registry: component_name -> the name it had before the rename of FROM-KEYWORD-FORMAT (D-0091, D-1517). Written by the decorator
 # argument `renamed_from`; `viz_factory.old_names.OLD_COMPONENT_NAMES` (old -> new) is generated from it, so a recipe that still writes an old
 # name is refused with the new name.
-COMPONENT_OLD_NAMES: Dict[str, str] = {}
+COMPONENT_OLD_NAMES: Dict[str, Tuple[str, ...]] = {}
 
 
 def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
@@ -53,7 +53,7 @@ def refuse_unsafe_texts(name: str, p: Any, spec: Any) -> None:
                         " ".join(s if s[-1:] in ".!?" else s + "." for s in dict.fromkeys(suggestion for _param, _what, suggestion in problems)))
 
 
-def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = None, *, engine: Any = PLOT_ENGINE, renamed_from: Optional[str] = None):
+def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = None, *, engine: Any = PLOT_ENGINE, renamed_from: Union[str, Tuple[str, ...], None] = None):
     """
     Standard Plugin Decorator for Plotting Components.
     Any function decorated with `@register_plot_component("name")`
@@ -74,7 +74,8 @@ def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = Non
 
     The NAME carries what the component is to plotnine (D-0091, D-0092): `plotnine_<name>` for `exact`, `modif_<name>` for `modified`,
     `step_<name>` for `own`. A name whose prefix and `plotnine` field disagree cannot be registered. `renamed_from` is the name the
-    component had before the prefixes; none for a component that is new.
+    component had before the prefixes (a tuple when it had more than one: a removed shortcut that an exact component
+    replaces, D-0211, leaves its name here too); none for a component that is new.
 
     `engine` is the field of the entry (D-0238): the engine that draws this component. The library holds one engine, so it is
     that engine unless written; an entry whose engine the app has no library for cannot be registered, so no entry lacks the field.
@@ -92,7 +93,7 @@ def register_plot_component(name: str, ui_schema: Optional[Dict[str, Any]] = Non
         PLOT_COMPONENTS[name] = func
         COMPONENT_ENGINES[name] = engine
         if renamed_from is not None:
-            COMPONENT_OLD_NAMES[name] = renamed_from
+            COMPONENT_OLD_NAMES[name] = (renamed_from,) if isinstance(renamed_from, str) else tuple(renamed_from)
         _CHECKED.pop(name, None)
         if ui_schema is not None:
             COMPONENT_SCHEMAS[name] = ui_schema
@@ -141,7 +142,7 @@ _CHECKED: Dict[str, Callable] = {}
 def get_component(name: str) -> Callable:
     """Returns the function for a given plotting component, inside the text check (PS06), or raises error."""
     if name not in PLOT_COMPONENTS:
-        renamed = {old: new for new, old in COMPONENT_OLD_NAMES.items()}.get(name)
+        renamed = {old: new for new, olds in COMPONENT_OLD_NAMES.items() for old in olds}.get(name)
         if renamed is not None:
             raise ValueError(f"Plot component '{name}' is the old name of '{renamed}': every plot component now starts with "
                              f"plotnine_, modif_ or step_. Write {renamed}.")

@@ -25,11 +25,6 @@
    "rgba_sha256": "ab861e9b4b9d0314562c7347233375e02d28becfebce9a42119e612748703702",
    "width": 960
   },
-  "coord_lims": {
-   "height": 600,
-   "rgba_sha256": "950b62ad252ef70f86aa70a147428f711d0ecb4b170cbef7c13bdfce3c412736",
-   "width": 960
-  },
   "coord_trans": {
    "height": 600,
    "rgba_sha256": "8ef3dc5153c5a2de40cd613e02a48c4545baa5a4e41eeaa9b141bb9f5e27ab81",

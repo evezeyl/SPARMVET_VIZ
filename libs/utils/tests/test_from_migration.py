@@ -1,0 +1,385 @@
+"""The migration of recipes to the `from:` form (FROM-KEYWORD-FORMAT slice S3; DESIGN.md sections 11.1, 11.3 to 11.5).
+
+`utils.from_migration.migrate_recipe` takes the text of a recipe in the form before `from:` and the reviewed mapping, and returns the new text of every file that
+changes; nothing is written there. Each test names the rule it holds. The table of old component names is handed in by the caller (utils may not import
+viz_factory), so the tests that need the real one are in `app/tests/test_migrate_from_keyword.py`.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_from_migration.py -q
+"""
+import textwrap
+from pathlib import Path
+
+import pytest
+import yaml
+
+from utils.from_migration import migrate_recipe
+from utils.recipe_check import check_recipe
+
+OLD_NAMES = {"geom_col": "plotnine_geom_col", "theme_bw": "modif_theme_bw", "labs": "plotnine_labs",
+             "coord_lims": "plotnine_coord_cartesian", "step_coord_lims": "plotnine_coord_cartesian"}
+
+HEAD = """\
+id: t
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+info:
+  ui_label: T
+  contact: x
+  description: a small recipe for the tests
+"""
+
+
+def table(name: str, extra: str = "") -> str:
+    return f"""\
+  {name}:
+    ui_label: {name}
+    description: one row per k
+    source:
+      type: local_tsv
+    null_values: []
+    strip: true
+    input_fields:
+      k:
+        original_name: k
+        type: String
+      v:
+        original_name: v
+        type: Int64
+    tier1:
+      steps: []
+{extra}"""
+
+
+def recipe(joins: str, plots: str, tables=("A", "B"), plot_defaults: str = "") -> str:
+    return (HEAD + plot_defaults + "data_schemas:\n" + "".join(table(t) for t in tables)
+            + "joins:\n" + joins + "analysis_groups:\n  g:\n    ui_label: G\n    description: g\n    plots:\n" + plots)
+
+
+JOIN = """\
+  J:
+    ui_label: J
+    description: both tables joined
+    ingredients:
+      - dataset_id: A   # the first table is the base
+      - dataset_id: B
+    tier1:
+      steps: []
+"""
+
+JOIN_WITH_T2 = JOIN + """\
+    tier2:
+      steps:
+        # keep the first line per k
+        - action: polars_unique
+          subset: [k]
+          maintain_order: true
+"""
+
+PLOT = """\
+      p1:
+        ui_label: P1
+        description: p
+        target_dataset: J
+        mapping: {x: k, y: v}
+        layers:
+          - name: geom_col
+          - name: labs
+            params: {title: t}
+        theme: theme_bw
+"""
+
+PLOT_T3 = PLOT.replace("        mapping:", """        tier3:
+          steps:
+            - action: polars_head
+              n: 3
+            - action: polars_sort
+              by: [k]
+              maintain_order: true
+        mapping:""")
+
+PLOT_P2_T3 = PLOT_T3.replace("p1:", "p2:").replace("P1", "P2")
+
+
+def run(tmp_path: Path, text: str, mapping=None, old=OLD_NAMES, replacements=None, name: str = "t.yaml"):
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    out = migrate_recipe(path, mapping, old, replacements)
+    return out, out.files.get(path, text), path
+
+
+def loaded(text: str) -> dict:
+    return yaml.safe_load(text)
+
+
+class TestJoinsAndPlots:
+    """11.1: a joined table reads `from:`; a plot reads `from:` and holds no `target_dataset`."""
+
+    def test_ingredients_become_from_in_the_same_order_and_the_comment_stays(self, tmp_path):
+        out, text, _ = run(tmp_path, recipe(JOIN, PLOT))
+        assert out.refused is None
+        assert loaded(text)["joins"]["J"]["from"] == ["A", "B"]
+        assert "ingredients" not in text
+        assert "# the first table is the base" in text or "# the first table" in text    # the comment is not lost
+
+    def test_the_order_of_the_ingredients_is_kept_when_reversed(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN.replace("A   #", "B   #").replace("dataset_id: B\n", "dataset_id: A\n", 1), PLOT))
+        assert loaded(text)["joins"]["J"]["from"][0] == "B"
+
+    def test_a_plot_of_a_table_with_no_tier_two_reads_the_table(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT))
+        plot = loaded(text)["analysis_groups"]["g"]["plots"]["p1"]
+        assert plot["from"] == "J" and "target_dataset" not in plot and "tier3" not in plot
+
+    def test_the_result_passes_the_checker(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT))
+        assert check_recipe(loaded(text)).problems == []
+
+    def test_a_table_that_is_not_a_table_of_the_recipe_is_refused(self, tmp_path):
+        out, text, path = run(tmp_path, recipe(JOIN, PLOT.replace("target_dataset: J", "target_dataset: Nope")))
+        assert out.refused and "Nope" in out.refused and out.files == {}
+
+
+class TestNamedPlaces:
+    """11.3: the tier 2 of a table and the tier 3 of a plot become named places; the names come from the mapping and are never guessed."""
+
+    MAPPING_T2 = {"places": {"unique_per_k": {"kind": "named_t2", "table": "J", "ui_label": "One line per k", "from": "J",
+                                              "take": {"tier2_of": "J"}}}}
+
+    def test_a_tier_two_without_a_name_is_refused_with_the_reason(self, tmp_path):
+        out, _, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT))
+        assert out.refused and "needs a name" in out.refused and out.files == {}
+        assert out.unnamed and "J" in out.unnamed[0]
+
+    def test_a_tier_two_becomes_a_named_t2_written_inside_its_table_with_its_comment(self, tmp_path):
+        out, text, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), self.MAPPING_T2)
+        assert out.refused is None
+        t2 = loaded(text)["joins"]["J"]["tier2"]
+        assert list(t2) == ["unique_per_k"]
+        assert t2["unique_per_k"]["ui_label"] == "One line per k" and t2["unique_per_k"]["from"] == "J"
+        assert t2["unique_per_k"]["steps"][0]["action"] == "polars_unique"
+        assert "# keep the first line per k" in text
+
+    def test_a_plot_with_no_steps_reads_the_named_t2_of_its_table(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), self.MAPPING_T2)
+        assert loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["from"] == "unique_per_k"
+
+    def test_the_result_with_a_named_t2_passes_the_checker(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), self.MAPPING_T2)
+        assert check_recipe(loaded(text)).problems == []
+
+    def test_a_tier_two_with_no_steps_is_not_written(self, tmp_path):
+        text_in = recipe(JOIN + "    tier2:\n      steps: []\n", PLOT)
+        _, text, _ = run(tmp_path, text_in)
+        assert "tier2" not in loaded(text)["joins"]["J"]               # D-1419: a tier with no steps is not written
+
+    MAPPING_T3 = {"places": {"top_k": {"kind": "named_t2", "table": "J", "ui_label": "Top three by k", "from": "J", "take": {"plot": "p1"}}},
+                  "plots": {"p1": {"from": "top_k"}}}
+
+    def test_the_own_steps_of_a_plot_go_into_a_named_t2_when_the_table_has_no_tier_two(self, tmp_path):
+        out, text, _ = run(tmp_path, recipe(JOIN, PLOT_T3), self.MAPPING_T3)
+        assert out.refused is None
+        data = loaded(text)
+        assert [s["action"] for s in data["joins"]["J"]["tier2"]["top_k"]["steps"]] == ["polars_head", "polars_sort"]
+        plot = data["analysis_groups"]["g"]["plots"]["p1"]
+        assert plot["from"] == "top_k" and "tier3" not in plot and "target_dataset" not in plot
+        assert check_recipe(data).problems == []
+
+    def test_the_own_steps_of_a_plot_with_no_name_in_the_mapping_are_refused(self, tmp_path):
+        out, _, _ = run(tmp_path, recipe(JOIN, PLOT_T3))
+        assert out.refused and "p1" in out.refused and out.unnamed
+
+    def test_the_own_steps_go_into_a_named_t3_when_the_table_has_a_tier_two(self, tmp_path):
+        mapping = {"places": {**self.MAPPING_T2["places"],
+                              "top_k": {"kind": "named_t3", "table": "J", "ui_label": "Top three", "from": "unique_per_k", "take": {"plot": "p1"}}},
+                   "plots": {"p1": {"from": "top_k"}}}
+        out, text, _ = run(tmp_path, recipe(JOIN_WITH_T2, PLOT_T3), mapping)
+        assert out.refused is None
+        data = loaded(text)
+        assert data["joins"]["J"]["tier3"]["top_k"]["from"] == "unique_per_k"
+        assert check_recipe(data).problems == []
+
+    def test_a_mapping_that_misses_a_step_of_a_plot_is_refused(self, tmp_path):
+        mapping = {"places": {"top_k": {"kind": "named_t2", "table": "J", "ui_label": "x", "from": "J", "take": {"plot": "p1", "steps": [1]}}},
+                   "plots": {"p1": {"from": "top_k"}}}
+        out, _, _ = run(tmp_path, recipe(JOIN, PLOT_T3), mapping)
+        assert out.refused                                              # step 2 has no place: nothing is dropped silently
+
+    def test_the_shared_steps_of_two_plots_are_written_once_only_when_they_are_the_same(self, tmp_path):
+        two = PLOT_T3 + PLOT_P2_T3
+        mapping = {"places": {
+            "shared_head": {"kind": "named_t2", "table": "J", "ui_label": "Head", "from": "J", "take": {"plot": "p1", "steps": [1]}, "same_as": {"plot": "p2", "steps": [1]}},
+            "p1_sorted": {"kind": "named_t3", "table": "J", "ui_label": "P1 sorted", "from": "shared_head", "take": {"plot": "p1", "steps": [2]}},
+            "p2_sorted": {"kind": "named_t3", "table": "J", "ui_label": "P2 sorted", "from": "shared_head", "take": {"plot": "p2", "steps": [2]}}},
+            "plots": {"p1": {"from": "p1_sorted"}, "p2": {"from": "p2_sorted"}}}
+        out, text, _ = run(tmp_path, recipe(JOIN, two), mapping)
+        assert out.refused is None
+        data = loaded(text)
+        assert data["joins"]["J"]["tier2"]["shared_head"]["steps"][0]["action"] == "polars_head"
+        assert set(data["joins"]["J"]["tier3"]) == {"p1_sorted", "p2_sorted"}
+        assert check_recipe(data).problems == []
+        different = two.replace("n: 3", "n: 3", 1).replace("p2:", "p2:", 1)
+        different = different.replace("              n: 3\n", "              n: 4\n").replace("              n: 4\n", "              n: 3\n", 1)
+        out2, _, _ = run(tmp_path, recipe(JOIN, different), mapping, name="t2.yaml")
+        assert out2.refused and "not the same" in out2.refused           # D-1469: written once only when the steps are equal
+
+    def test_every_repeat_is_listed_and_a_repeat_the_mapping_does_not_name_stays_two(self, tmp_path):
+        two = PLOT_T3 + PLOT_P2_T3
+        mapping = {"places": {
+            "p1_steps": {"kind": "named_t2", "table": "J", "ui_label": "P1 steps", "from": "J", "take": {"plot": "p1"}},
+            "p2_steps": {"kind": "named_t2", "table": "J", "ui_label": "P2 steps", "from": "J", "take": {"plot": "p2"}}},
+            "plots": {"p1": {"from": "p1_steps"}, "p2": {"from": "p2_steps"}}}
+        out, text, _ = run(tmp_path, recipe(JOIN, two), mapping)
+        assert out.refused is None
+        assert any("same step" in r for r in out.repeats)
+        assert set(loaded(text)["joins"]["J"]["tier2"]) == {"p1_steps", "p2_steps"}     # not merged: the mapping did not name it
+
+
+class TestIncludes:
+    """The tier and plot files that a recipe includes are rewritten with the recipe; a file that two places share is not guessed."""
+
+    def test_an_included_tier_two_file_gets_its_header_and_the_recipe_includes_the_whole_entry(self, tmp_path):
+        (tmp_path / "t2.yaml").write_text("# the first line of the file\nsteps:\n  # keep one\n  - action: polars_unique\n    subset: [k]\n    maintain_order: true\n", encoding="utf-8")
+        join = JOIN + "    tier2: !include 't2.yaml'\n"
+        mapping = TestNamedPlaces.MAPPING_T2
+        out, text, path = run(tmp_path, recipe(join, PLOT), mapping)
+        assert out.refused is None
+        new_file = out.files[tmp_path / "t2.yaml"]
+        entry = loaded(new_file)
+        assert entry["ui_label"] == "One line per k" and entry["from"] == "J" and entry["steps"][0]["action"] == "polars_unique"
+        assert "# the first line of the file" in new_file and "# keep one" in new_file
+        assert "!include 't2.yaml'" in text and "!include !include" not in text
+        for fp, new in out.files.items():
+            fp.write_text(new, encoding="utf-8")
+        assert loaded_with_includes(tmp_path, text)["joins"]["J"]["tier2"]["unique_per_k"]["from"] == "J"
+
+    def test_a_tier_file_shared_by_two_tables_is_refused(self, tmp_path):
+        (tmp_path / "t2.yaml").write_text("steps:\n  - action: polars_unique\n    subset: [k]\n", encoding="utf-8")
+        j2 = JOIN.replace("  J:", "  K:") + "    tier2: !include 't2.yaml'\n"
+        join = JOIN + "    tier2: !include 't2.yaml'\n" + j2
+        mapping = {"places": {"one": {"kind": "named_t2", "table": "J", "ui_label": "one", "from": "J", "take": {"tier2_of": "J"}},
+                              "two": {"kind": "named_t2", "table": "K", "ui_label": "two", "from": "K", "take": {"tier2_of": "K"}}}}
+        out, _, _ = run(tmp_path, recipe(join, PLOT), mapping)
+        assert out.refused and "t2.yaml" in out.refused and out.files == {}
+
+
+def loaded_with_includes(folder: Path, text: str) -> dict:
+    class Loader(yaml.SafeLoader):
+        pass
+    Loader.add_constructor("!include", lambda ld, node: yaml.safe_load((folder / ld.construct_scalar(node)).read_text(encoding="utf-8")))
+    return yaml.load(text, Loader)
+
+
+class TestMergeOfJoins:
+    """11.3 and D-1462, D-1522: two joins with the same first level and tables are merged only when the mapping names them."""
+
+    TWO_JOINS = JOIN + JOIN.replace("  J:", "  K:") + ""
+    MAP = {"join_merges": [{"tables": ["J", "K"], "into": "JK", "ui_label": "Both", "description": "d", "why": "same first level"}]}
+
+    def plots(self):
+        return PLOT + PLOT.replace("p1:", "p2:").replace("target_dataset: J", "target_dataset: K")
+
+    def test_the_repeat_is_listed_and_without_the_mapping_the_two_tables_stay(self, tmp_path):
+        out, text, _ = run(tmp_path, recipe(self.TWO_JOINS, self.plots()))
+        assert out.refused is None and set(loaded(text)["joins"]) == {"J", "K"}
+        assert any("J" in r and "K" in r for r in out.repeats)
+
+    def test_the_mapping_merges_the_two_into_one_with_the_given_name_and_the_plots_follow(self, tmp_path):
+        out, text, _ = run(tmp_path, recipe(self.TWO_JOINS, self.plots()), self.MAP)
+        assert out.refused is None
+        data = loaded(text)
+        assert set(data["joins"]) == {"JK"} and data["joins"]["JK"]["from"] == ["A", "B"] and data["joins"]["JK"]["ui_label"] == "Both"
+        assert data["joins"]["JK"]["why"] == "same first level"
+        assert {p["from"] for p in data["analysis_groups"]["g"]["plots"].values()} == {"JK"}
+        assert check_recipe(data).problems == []
+
+    def test_a_merge_of_two_tables_with_a_different_first_level_is_refused(self, tmp_path):
+        other = self.TWO_JOINS.replace("  K:\n    ui_label: J\n    ingredients:", "  K:\n    ui_label: J\n    ingredients:", 1)
+        other = other[:other.rindex("      steps: []")] + "      steps:\n        - action: polars_head\n          n: 2\n"
+        out, _, _ = run(tmp_path, recipe(other, self.plots()), self.MAP)
+        assert out.refused and "tier1" in out.refused
+
+    def test_a_merge_of_two_tables_that_read_different_tables_is_refused(self, tmp_path):
+        other = self.TWO_JOINS.replace("      - dataset_id: B\n    tier1:\n      steps: []\n", "      - dataset_id: A\n    tier1:\n      steps: []\n", 2)
+        other = JOIN + JOIN.replace("  J:", "  K:").replace("dataset_id: B", "dataset_id: A")
+        out, _, _ = run(tmp_path, recipe(other, self.plots()), self.MAP)
+        assert out.refused
+
+
+class TestComponents:
+    """11.1: the old name of a component is replaced by its new name, from the one table handed in; the typed values keep plotnine's own names (D-0214)."""
+
+    def test_layer_names_and_the_plot_theme_are_renamed(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT))
+        plot = loaded(text)["analysis_groups"]["g"]["plots"]["p1"]
+        assert [layer["name"] for layer in plot["layers"]] == ["plotnine_geom_col", "plotnine_labs"]
+        assert plot["theme"] == "modif_theme_bw"
+
+    @pytest.mark.parametrize("old,new", sorted(OLD_NAMES.items()))
+    def test_every_old_name_of_the_table_is_replaced(self, tmp_path, old, new):
+        plot = PLOT.replace("geom_col", old)
+        _, text, _ = run(tmp_path, recipe(JOIN, plot))
+        names = [layer["name"] for layer in loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["layers"]]
+        assert new in names and old not in names or old == new
+
+    def test_plot_defaults_are_renamed(self, tmp_path):
+        defaults = "plot_defaults:\n  theme: theme_bw\n"
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT, plot_defaults=defaults))
+        assert loaded(text)["plot_defaults"]["theme"] == "modif_theme_bw"
+
+    def test_a_typed_value_keeps_its_name_and_its_arguments(self, tmp_path):
+        plot = PLOT.replace("        theme: theme_bw\n", "        theme: theme_bw\n        extra:\n          name: element_text\n          params: {size: 9}\n")
+        _, text, _ = run(tmp_path, recipe(JOIN, plot))
+        assert loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["extra"] == {"name": "element_text", "params": {"size": 9}}
+
+    def test_a_name_that_is_not_in_the_table_is_left_alone(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT.replace("geom_col", "plotnine_geom_col")))
+        assert "plotnine_geom_col" in text and "plotnine_plotnine" not in text
+
+    def test_a_replacement_with_other_defaults_writes_the_explicit_arguments(self, tmp_path):
+        plot = PLOT.replace("          - name: geom_col\n", "          - name: geom_col\n            params:\n              width: 0.5\n")
+        replacements = {"geom_col": {"alpha": 1}}
+        _, text, _ = run(tmp_path, recipe(JOIN, plot), replacements=replacements)
+        layer = loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["layers"][0]
+        assert layer["name"] == "plotnine_geom_col" and layer["params"] == {"width": 0.5, "alpha": 1}      # what the old default did stays, what the user wrote wins
+
+    def test_a_replacement_into_params_written_in_flow_style_is_refused_not_guessed(self, tmp_path):
+        plot = PLOT.replace("          - name: geom_col\n", "          - name: geom_col\n            params: {width: 0.5}\n")
+        out, _, _ = run(tmp_path, recipe(JOIN, plot), replacements={"geom_col": {"alpha": 1}})
+        assert out.refused and "params" in out.refused and out.files == {}
+
+    def test_a_replacement_adds_the_arguments_when_there_were_none(self, tmp_path):
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT), replacements={"geom_col": {"alpha": 1}})
+        assert loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["layers"][0]["params"] == {"alpha": 1}
+
+
+class TestSafety:
+    def test_a_second_run_changes_nothing(self, tmp_path):
+        mapping = TestNamedPlaces.MAPPING_T2
+        out, text, path = run(tmp_path, recipe(JOIN_WITH_T2, PLOT), mapping)
+        path.write_text(text, encoding="utf-8")
+        again = migrate_recipe(path, mapping, OLD_NAMES)
+        assert again.refused is None and again.files == {}
+
+    def test_a_second_run_with_includes_changes_nothing(self, tmp_path):
+        (tmp_path / "t2.yaml").write_text("steps:\n  - action: polars_unique\n    subset: [k]\n", encoding="utf-8")
+        mapping = TestNamedPlaces.MAPPING_T2
+        out, text, path = run(tmp_path, recipe(JOIN + "    tier2: !include 't2.yaml'\n", PLOT), mapping)
+        path.write_text(text, encoding="utf-8")
+        for p, t in out.files.items():
+            p.write_text(t, encoding="utf-8")
+        assert migrate_recipe(path, mapping, OLD_NAMES).files == {}
+
+    def test_a_recipe_that_cannot_be_parsed_is_refused_and_nothing_is_written(self, tmp_path):
+        out, _, _ = run(tmp_path, "id: t\nx: [unclosed\n")
+        assert out.refused and out.files == {}
+
+    def test_a_recipe_already_in_the_new_form_is_left_alone(self, tmp_path):
+        _, text, path = run(tmp_path, recipe(JOIN, PLOT))
+        path.write_text(text, encoding="utf-8")
+        assert migrate_recipe(path, None, OLD_NAMES).files == {}
+
+    def test_the_meaning_of_the_plots_is_not_changed_by_the_names_only_rewrite(self, tmp_path):
+        before = loaded(recipe(JOIN, PLOT))["analysis_groups"]["g"]["plots"]["p1"]["mapping"]
+        _, text, _ = run(tmp_path, recipe(JOIN, PLOT))
+        assert loaded(text)["analysis_groups"]["g"]["plots"]["p1"]["mapping"] == before

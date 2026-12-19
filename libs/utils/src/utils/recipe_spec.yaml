@@ -1,4 +1,5 @@
-# The recipe format as data (spec section 9, D3): the checker, the migration tool and the documentation read this file.
+# The recipe format as data (spec section 9, D3): the checker, the older migration tools (recipe_migration, engine_keys_migration) and the documentation read this file.
+# The migration to the `from:` form (utils.from_migration, assets/scripts/migrate_from_keyword.py) does not: it reads a reviewed mapping file and the table of old component names.
 # Cross-element rules, the registries and the engine names (utils/engines.py) stay in code. Changing a key, a requirement or the engine names changes
 # `format_version`; a new term of an open vocabulary (the gallery terms) does not.
 # Format 1 was amended before its first release, on 2026-11-17, by decision of Eve (D-0236): the tiers are written as their own keys

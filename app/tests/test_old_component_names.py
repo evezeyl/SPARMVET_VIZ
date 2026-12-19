@@ -1,7 +1,7 @@
 """An old plot-component name is refused with the new name, by the recipe check and by the build (D-0091).
 
 Before the rename a component was written as plotnine writes it (`geom_point`); now it starts with `plotnine_`, `modif_` or
-`step_`. `OLD_COMPONENT_NAMES` is generated from the registry (the `renamed_from` of each decorator) and must cover the 191 names
+`step_`. `OLD_COMPONENT_NAMES` is generated from the registry (the `renamed_from` of each decorator) and must cover the 192 names
 of the table `libs/viz_factory/tests/test_data/old_component_names.json` (made from the impact list before the rename).
 
 # @deps
@@ -40,7 +40,7 @@ def recipe_with(layer_name):
 
 
 def test_the_generated_table_equals_the_table_made_before_the_rename():
-    assert len(TABLE_OF_NAMES) == 191
+    assert len(TABLE_OF_NAMES) == 192
     assert OLD_COMPONENT_NAMES == TABLE_OF_NAMES
     assert not set(OLD_COMPONENT_NAMES) & set(PLOT_COMPONENTS), "an old name is still registered next to the new one"
     assert set(OLD_COMPONENT_NAMES.values()) <= set(PLOT_COMPONENTS)
