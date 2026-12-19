@@ -171,7 +171,7 @@ def ledger_lock(path: Path, wait_seconds: float = None):
         return
     wait = LOCK_WAIT_SECONDS if wait_seconds is None else wait_seconds
     lock_path = lock_file_of(path)
-    handle = open(lock_path, "a+")
+    handle = open(lock_path, "a+", encoding="utf-8")
     try:
         deadline = time.monotonic() + wait
         while True:
