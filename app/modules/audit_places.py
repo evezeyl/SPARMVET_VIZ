@@ -33,7 +33,7 @@ from utils.t3_translator import translate_t3_node
 from utils import display_names
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
-from utils.audit_copy import AuditCopy, AuditCopyError, add_step, require_reason, start_audit
+from utils.audit_copy import AuditCopy, AuditCopyError, add_step, add_step_for_plot, require_reason, start_audit
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph
 
@@ -158,7 +158,10 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.")
         try:
             for step in translate_t3_node(node):
-                add_step(audit, node["place"], step, audit_comment(node), plans)
+                if node.get("for_plot"):      # "this plot only" (D-1469): the place is the one the plot is the only reader of, else the empty place the audit makes (PROVISIONAL key of the node)
+                    add_step_for_plot(audit, node["for_plot"], step, audit_comment(node), plans)
+                else:
+                    add_step(audit, node["place"], step, audit_comment(node), plans)
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
             raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}") from problem
@@ -216,7 +219,7 @@ def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[s
             "id": node.get("id"), "place": place, "place_words": place_words(place), "started_from": (node.get("started_from") or "").removeprefix("subtab_"),
             "action": node.get("node_type", "unknown"), "params": dict(node.get("params") or {}), "reason": node.get("reason", ""),
             "committed_at": node.get("applied_at") or node.get("created_at", ""),
-            "plots": plots_below(graph, [place]) if graph.has_node(place) else [],
+            "plots": [node["for_plot"]] if node.get("for_plot") else (plots_below(graph, [place]) if graph.has_node(place) else []),
         })
         if "user_verified" in node:        # a step added with "Confirm and add" says that its place was user verified (D-0782 point 2); a step of the old way carries nothing
             records[-1]["user_verified"] = bool(node["user_verified"])
