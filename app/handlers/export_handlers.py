@@ -42,6 +42,7 @@ from app.modules.flush_now import flush_soon
 from app.modules.lineage_diagrams import cell_lines, diagrams_for
 from utils.table_keys import audit_steps_hash, load_data_analysis_recipe, loaded_from_resolved
 from app.shared.build import tier1_path_for
+from utils import recipe_tiers
 from utils.error_notice import notice, what_failed
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
@@ -1212,7 +1213,7 @@ def define_export_server(input, output, session, *,
                 stage_keys[_table] = {"tier1_key": export_keys.tier1_key_of(_table), "place_keys": {}}
             for _node in _graph0.nodes():
                 _n = _graph0.node(_node)
-                if _n.kind in ("T2", "T3") and _n.steps:
+                if _n.kind in recipe_tiers.NAMED_KINDS and _n.steps:
                     stage_keys[_n.table]["place_keys"][_n.name] = export_keys.place_key_of(_n.name)
             plot_keys = {_p: export_keys.plot_key_of(_p) for _p, _spec in all_plots}
 

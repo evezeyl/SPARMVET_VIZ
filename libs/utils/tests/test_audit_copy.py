@@ -24,8 +24,8 @@ import pytest
 
 from utils import recipe_check, recipe_tiers
 from utils.audit_copy import (
-    AuditCopy, AuditCopyError, NoPlaceLeft, add_step, add_step_for_plot, all_audit_steps, audit_operation, base_of, integrity_errors, is_audit_id, parse_place,
-    plot_only_place, remove_step, restored, start_audit, with_audit_steps, _holders)
+    AuditCopy, AuditCopyError, add_step, add_step_for_plot, all_audit_steps, audit_operation, base_of, integrity_errors, is_audit_id, parse_place,
+    remove_step, restored, start_audit, with_audit_steps, _holders)
 from utils.recipe_check import check_recipe
 from utils.recipe_tiers import OLD_AUDIT_LIST, OLD_AUDIT_REASON, audit_steps_of, author_steps, step_list, without_audit_steps
 
@@ -292,7 +292,6 @@ def test_the_metadata_table_is_not_a_place_for_an_audit_step(base):
 
 def test_a_plot_that_is_the_only_reader_of_its_table_gets_the_step_in_that_table(base):
     audit = start(base)
-    assert plot_only_place(base, "u") == ("T1:C", None)
     place, step_id = add_step_for_plot(audit, "u", FILTER_V, WHY)
     assert (place, step_id) == ("T1:C", ID1)
     assert plot_from_of(audit.recipe, "u") == "C", "no place made, the plot still reads its table"
@@ -310,7 +309,6 @@ def test_a_plot_that_is_the_only_reader_of_its_named_t2_gets_the_step_in_that_na
 def test_a_plot_that_reads_a_table_other_nodes_read_gets_a_made_named_t2_and_its_from_is_repointed(base, snapshot):
     """q reads table A, which the join AB also reads: the step must not reach AB, so the audit makes a named T2 of A for q."""
     audit = start(base)
-    assert plot_only_place(base, "q") == ("T1:A", "T2")
     place, step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)
     assert place == "T2:audit_for_q" and step_id == ID1
     made = audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]
@@ -324,7 +322,6 @@ def test_a_plot_that_reads_a_table_other_nodes_read_gets_a_made_named_t2_and_its
 def test_a_plot_that_reads_a_named_t2_other_nodes_read_gets_a_made_named_t3(base):
     """s reads ab_t2, which the named T3 ab_t3 also reads."""
     audit = start(base)
-    assert plot_only_place(base, "s") == ("T2:ab_t2", "T3")
     place, _ = add_step_for_plot(audit, "s", FILTER_V, WHY)
     assert place == "T3:audit_for_s" and plot_from_of(audit.recipe, "s") == "audit_for_s"
     made = audit.recipe["joins"]["AB"]["tier3"]["audit_for_s"]
@@ -341,15 +338,18 @@ def test_a_plot_that_reads_a_table_read_by_a_named_t2_gets_a_named_t2_beside_it(
     assert integrity_errors(audit.recipe, base) == []
 
 
-def test_a_plot_that_reads_a_shared_named_t3_has_no_place_left_and_nothing_changes(base):
-    """The node of answer 263 would be needed; its form (N4) is not decided, so it is not built."""
+def test_a_plot_that_reads_a_shared_named_t3_gets_the_node_steps_for_this_plot_and_the_other_plot_is_unchanged(base):
+    """D-1612: the node "steps for this plot" beside the shared named T3; p reads it, p2 still reads the T3."""
     audit = start(base)
-    before = copy.deepcopy(audit.recipe)
-    with pytest.raises(NoPlaceLeft, match="steps for this plot"):
-        plot_only_place(base, "p")
-    with pytest.raises(NoPlaceLeft):
-        add_step_for_plot(audit, "p", FILTER_V, WHY)
-    assert audit.recipe == before and audit.created == 0
+    place, step_id = add_step_for_plot(audit, "p", FILTER_V, WHY)
+    assert place == "PS:audit_for_p" and step_id == ID1
+    assert plot_from_of(audit.recipe, "p") == "audit_for_p" and plot_from_of(audit.recipe, "p2") == "ab_t3"
+    made = audit.recipe["joins"]["AB"]["tier3"]["audit_for_p"]
+    assert made["from"] == "ab_t3" and made["ui_label"] == "steps for this plot" and made["steps"] == [written(FILTER_V, ID1)]
+    assert [m.place for m in all_audit_steps(audit.recipe)] == ["PS:audit_for_p"]
+    assert integrity_errors(audit.recipe, base) == []
+    remove_step(audit, ID1)
+    assert audit.recipe == base, "the last step removed: the node goes and the plot reads the T3 again"
 
 
 def test_the_step_for_all_readers_of_the_shared_named_t3_reaches_both_plots_without_a_made_place(base):
@@ -402,7 +402,7 @@ def test_a_plot_or_a_plot_without_from_is_refused_in_plain_words(base):
     with pytest.raises(AuditCopyError, match="no plot 'nope'"):
         add_step_for_plot(audit, "nope", FILTER_V, WHY)
     del audit.recipe["analysis_groups"]["g"]["plots"]["q"]["from"]
-    with pytest.raises(AuditCopyError, match="names no `from:`"):
+    with pytest.raises(AuditCopyError, match="the plot has"):
         add_step_for_plot(audit, "q", FILTER_V, WHY)
 
 

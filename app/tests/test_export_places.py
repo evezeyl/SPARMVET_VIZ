@@ -250,6 +250,30 @@ def test_readme_and_report_say_in_one_plain_line_where_a_made_place_comes_from(w
     assert ep.made_from_sentence(index, other.place) == "", "only a place the audit made says it"
 
 
+def test_a_step_for_one_plot_of_a_shared_named_t3_makes_the_node_and_the_export_writes_the_original_and_the_audited_table(world):
+    """D-1612, D-1614: p_3 and p_3b read the named T3 t3a. A step for p_3 alone goes to the node "steps for this plot"; the export holds the original and the `_audited` file, the plot
+    drawn from the node equals the audited file, and p_3b is unchanged. MUTATIONS: P1 `audited_nodes` knows no PS (the audited file is missing); P2 the plot reads the original."""
+    from utils.audit_copy import add_step_for_plot
+    audit = start_audit(world.loaded.raw, "abcd1234")
+    place, _ = add_step_for_plot(audit, "p_3", DROP_ID1, "why")
+    assert place == "PS:audit_for_p_3"
+    audit_loaded = loaded_from_resolved(world.loaded, audit.recipe, None)
+    reader = ep.PlaceReader(world.orch, "w", world.anchors, world.keys, None, audit_loaded=audit_loaded, audit_dir=world.root / "audit",
+                            audit_keys=world.orch.compute_data_analysis_recipe_keys("w", loaded=audit_loaded))
+    audit_graph = build_graph(audit.recipe)
+    assert audit_graph.plot_from("p_3") == "PS:audit_for_p_3" and audit_graph.plot_from("p_3b") == "T3:t3a"
+    members, _written = write(world, reader, audit_graph)
+    assert "T/T3_t3a.tsv" in members and "T/PS_audit_for_p_3_audited.tsv" in members and "T/PS_audit_for_p_3.tsv" not in members
+    assert "T/T3_t3a_audited.tsv" not in members, "the shared T3 itself is not changed"
+    original, audited = ep.table_file_of_plot(world.graph, "p_3", audit_graph)
+    assert original.member() == "T3_t3a.tsv" and audited is not None and audited.member(audited=True) == "PS_audit_for_p_3_audited.tsv"
+    drawn = ep.table_text(reader.plot("p_3", audited=True).collect())
+    assert sha(members["T/PS_audit_for_p_3_audited.tsv"]) == ep.sha256_of_text(drawn)
+    assert "id1" not in members["T/PS_audit_for_p_3_audited.tsv"].decode()
+    other = ep.table_text(reader.plot("p_3b", audited=False).collect())
+    assert sha(members["T/T3_t3a.tsv"]) == ep.sha256_of_text(other), "the plot beside it is unchanged"
+
+
 # -- a table that fails -----------------------------------------------------------------------------------------------------------------------------------------------
 def test_a_table_that_cannot_be_built_gets_an_error_file_and_the_others_are_written(tmp_path):
     bad = World(tmp_path, extra_t3_steps=[{"action": "polars_sort", "by": ["nope"]}])
