@@ -61,6 +61,7 @@ from app.modules.data_analysis_recipe_validator import export_contact_readme_lin
 from app.modules.t3_audit_engine import _op_label, between_prose
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
+from utils.errors import IngestionError
 from app.modules.audit_view import AUDIT_ERRORS
 from app.modules.audit_run import AuditRunError
 from app.modules.plan_composer import compose_plan_book
@@ -1173,7 +1174,7 @@ def define_export_server(input, output, session, *,
                 continue
             try:
                 _read_plot_table(_p).collect_schema()
-            except AUDIT_ERRORS as _error:
+            except (*AUDIT_ERRORS, IngestionError) as _error:      # a step that cannot run on the table raises IngestionError from the build of the audited table
                 _failing.append((_p, _error))
         if _failing:
             with reactive.isolate():

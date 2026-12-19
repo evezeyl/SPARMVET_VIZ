@@ -141,11 +141,10 @@ class TestEngineAndEnvironmentFields:
         assert p["uv_lock_sha256"] is None or isinstance(p["uv_lock_sha256"], str)
 
 
-def test_the_report_row_of_the_tier_2_key_says_what_the_key_covers():
+def test_the_report_row_of_a_place_key_says_what_the_key_covers():
     """The text of report.qmd is built inside the download handler, which only a browser run reaches; here the sentence
     is pinned in the source of the handler (read only), so that a change of it is seen without a browser."""
     from pathlib import Path
     from app.handlers import export_handlers
     source = Path(export_handlers.__file__).read_text(encoding="utf-8")
-    assert ("Key of the Tier 2 parquet: Tier 1 key and the tier2 steps of the table "
-            "(a join, or a table a plot reads directly)") in source
+    assert "Key of the stored table of this named place: the key of the place before it and the steps of the place" in source
