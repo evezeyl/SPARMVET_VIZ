@@ -89,7 +89,7 @@ def test_a_column_of_the_first_table_is_the_same_column_after_the_join_with_no_n
     recipe, tables = semi()
     for column in ("country", "val"):
         walk = run(recipe, tables, "T1:A", column)
-        assert [(x.place, x.state, x.reason, x.notes) for x in walk.lines] == [("T1:A", "tick", None, ()), ("T1:J", "tick", None, ()), ("T3:P", "tick", None, ())], column
+        assert [(x.place, x.state, x.reason, x.notes) for x in walk.lines] == [("T1:A", "tick", None, ()), ("T1:J", "tick", None, ()), ("P:P", "tick", None, ())], column
         assert [o.name for x in walk.lines for o in x.occurrences] == [column] * 3 and walk.gone == ()          # val keeps its name: no suffix, no clash
 
 
@@ -97,7 +97,7 @@ def test_the_key_is_one_column_in_both_tables_linked_both_ways_and_the_hop_says_
     recipe, tables = semi()
     for node in ("T1:A", "T1:B"):
         walk = run(recipe, tables, node, "sample_id")
-        assert {x.place: x.state for x in walk.lines} == {"T1:A": "tick", "T1:B": "tick", "T1:J": "tick", "T3:P": "tick", "T3:Pb": "tick"}, node
+        assert {x.place: x.state for x in walk.lines} == {"T1:A": "tick", "T1:B": "tick", "T1:J": "tick", "P:P": "tick", "P:Pb": "tick"}, node
         hop = line(walk, "T1:J").occurrences[0].steps[0]
         assert (hop.join_how, hop.name_before, hop.name_after) == ("semi", "sample_id", "sample_id") and hop.join_side in ("base", "right")
         assert {s.table for s in line(walk, "T1:J").occurrences[0].sources} == {"A", "B"}              # two source columns met in the key
@@ -108,7 +108,7 @@ def test_a_key_under_another_name_in_the_second_table_is_followed_to_its_name():
                       {"J": F.join(["A", "B"], [F.join_step("B", on=("sample_id", "isolate"), how="semi")])}, {"P": F.plot("J")})
     tables = {"A": F.table(sample_id=["S1", "S2"], country=["NO", "SE"]), "B": F.table(isolate=["S1"], lab=["X"])}
     walk = run(recipe, tables, "T1:B", "isolate")
-    assert [(x.place, x.state, x.occurrences[0].name) for x in walk.lines] == [("T1:A", "tick", "sample_id"), ("T1:B", "tick", "isolate"), ("T1:J", "tick", "sample_id"), ("T3:P", "tick", "sample_id")]
+    assert [(x.place, x.state, x.occurrences[0].name) for x in walk.lines] == [("T1:A", "tick", "sample_id"), ("T1:B", "tick", "isolate"), ("T1:J", "tick", "sample_id"), ("P:P", "tick", "sample_id")]
 
 
 def test_a_composite_key_links_every_key_column():
@@ -124,8 +124,8 @@ def test_a_composite_key_links_every_key_column():
 def test_a_column_of_the_second_table_does_not_exist_after_the_join_and_the_walk_says_where_it_went():
     recipe, tables = semi()
     walk = run(recipe, tables, "T1:B", "lab")
-    assert [(x.place, x.state) for x in walk.lines] == [("T1:B", "tick"), ("T3:Pb", "tick")]       # the other table the lab reaches is B's own plot
-    assert [g.place for g in walk.gone] == ["T1:J", "T3:P"]
+    assert [(x.place, x.state) for x in walk.lines] == [("T1:B", "tick"), ("P:Pb", "tick")]       # the other table the lab reaches is B's own plot
+    assert [g.place for g in walk.gone] == ["T1:J", "P:P"]
     for gone in walk.gone:
         assert gone.removed_by.action == action_names.JOIN and gone.removed_by.node == "T1:J" and gone.removed_by.step == 1       # certain: "gone at this join step", never "cannot follow"
     assert not any(x.reason is not None and x.reason.code == "cannot_follow" for x in walk.lines)
@@ -134,7 +134,7 @@ def test_a_column_of_the_second_table_does_not_exist_after_the_join_and_the_walk
 def test_a_column_of_the_second_table_with_the_same_name_as_one_of_the_first_stays_two_columns():
     recipe, tables = semi()
     from_b = run(recipe, tables, "T1:B", "val")                                              # B's `val` is NOT the `val` of J: J's `val` is A's
-    assert [x.place for x in from_b.lines] == ["T1:B", "T3:Pb"] and [g.place for g in from_b.gone] == ["T1:J", "T3:P"]
+    assert [x.place for x in from_b.lines] == ["T1:B", "P:Pb"] and [g.place for g in from_b.gone] == ["T1:J", "P:P"]
     from_a = run(recipe, tables, "T1:A", "val")
     assert "T1:B" not in [x.place for x in from_a.lines]                                      # and A's `val` does not reach B
 
@@ -167,11 +167,11 @@ def test_the_limits_a_semi_join_whose_second_table_is_not_followed_is_red_behind
                       {"J2": F.join(["B", "C"], [F.join_step("C", how="anti")]), "J": F.join(["A", "J2"], [F.join_step("J2", how="semi")])}, {"P": F.plot("J")})
     tables = {"A": F.table(sample_id=["S1", "S2"], country=["NO", "SE"]), "B": F.table(sample_id=["S1", "S2"], lab=["X", "Y"]), "C": F.table(sample_id=["S2"], x=["q"])}
     followed = run(recipe, tables, "T1:A", "country")
-    assert [(x.place, x.state) for x in followed.lines] == [("T1:A", "tick"), ("T1:J", "tick"), ("T3:P", "tick")]     # the path of A does not cross the anti join
+    assert [(x.place, x.state) for x in followed.lines] == [("T1:A", "tick"), ("T1:J", "tick"), ("P:P", "tick")]     # the path of A does not cross the anti join
     walk = run(recipe, tables, "T1:B", "sample_id")
     red = {x.place: x for x in walk.lines if x.state == "grey"}
-    assert {"T1:J2", "T1:J", "T1:A", "T3:P"} <= set(red)
-    for place in ("T1:J2", "T1:J", "T3:P", "T1:A"):
+    assert {"T1:J2", "T1:J", "T1:A", "P:P"} <= set(red)
+    for place in ("T1:J2", "T1:J", "P:P", "T1:A"):
         reason = red[place].reason
         assert reason.code == JOIN_NOT_YET_FOLLOWED and reason.get("kind") == "anti" and reason.get("node") == "T1:J2"      # the reason is the anti join, not the semi join that follows it
 
@@ -191,17 +191,17 @@ def test_the_limits_a_semi_join_on_conditions_is_not_read_and_the_second_tables_
                       {"J": F.join(["A", "B"], [{"action": action_names.JOIN_WHERE, "right_ingredient": "B", "predicates": ["pl.col('sample_id') == pl.col('sample_id_right')"], "how": "semi"}])},
                       {"P": F.plot("J")})
     both = [("sample_id", "String"), ("country", "String")]
-    entries = {("DS:A", 0): Plan.of(both), ("T1:A", 0): Plan.of(both), ("T1:A", 1): Plan.of(both), ("T2:A", 0): Plan.of(both),
+    entries = {("DS:A", 0): Plan.of(both), ("T1:A", 0): Plan.of(both), ("T1:A", 1): Plan.of(both), ("T2:A_t2", 0): Plan.of(both),
                ("DS:B", 0): Plan.of([("sample_id", "String"), ("lab", "String")]), ("T1:B", 0): Plan.of([("sample_id", "String"), ("lab", "String")]),
-               ("T1:B", 1): Plan.of([("sample_id", "String"), ("lab", "String")]), ("T2:B", 0): Plan.of([("sample_id", "String"), ("lab", "String")]),
-               ("T1:J", 0): Plan.of(both), ("T1:J", 1): Plan.of(both), ("T2:J", 0): Plan.of(both), ("T3:P", 0): Plan.of(both)}
+               ("T1:B", 1): Plan.of([("sample_id", "String"), ("lab", "String")]), ("T2:B_t2", 0): Plan.of([("sample_id", "String"), ("lab", "String")]),
+               ("T1:J", 0): Plan.of(both), ("T1:J", 1): Plan.of(both), ("T2:J_t2", 0): Plan.of(both), ("P:P", 0): Plan.of(both)}
     from utils.recipe_graph import build_graph
     index = LineageIndex(build_graph(recipe), PlanBook.of(entries))
     first = index.walk(Start("T1:A", "country"), levels=("T1", "T3"))
-    assert [(x.place, x.state) for x in first.lines] == [("T1:A", "tick"), ("T1:J", "tick"), ("T3:P", "tick")] and line(first, "T1:J").notes[0].code == "unread_step_passed"
+    assert [(x.place, x.state) for x in first.lines] == [("T1:A", "tick"), ("T1:J", "tick"), ("P:P", "tick")] and line(first, "T1:J").notes[0].code == "unread_step_passed"
     second = index.walk(Start("T1:B", "lab"), levels=("T1", "T3"))
-    assert not any(x.state == "tick" for x in second.lines if x.place in ("T1:J", "T3:P"))
-    assert all(x.state == "grey" and x.reason.code == "cannot_follow" for x in second.lines if x.place in ("T1:J", "T3:P"))      # no trace is made for the second table of a step the walk does not read
+    assert not any(x.state == "tick" for x in second.lines if x.place in ("T1:J", "P:P"))
+    assert all(x.state == "grey" and x.reason.code == "cannot_follow" for x in second.lines if x.place in ("T1:J", "P:P"))      # no trace is made for the second table of a step the walk does not read
 
 
 def test_the_limits_a_semi_join_without_readable_keys_is_not_read():

@@ -37,6 +37,10 @@ class Replay:
 
 
 def _steps(body: Any, tier: str) -> List[dict]:
+    """The steps of a tier of a table (`tier1: {steps}`) or, with tier "steps", of a named place (`{steps: [...]}`)."""
+    if tier == "steps":
+        listed = body.get("steps") if isinstance(body, dict) else None
+        return list(listed) if isinstance(listed, list) else []
     held = body.get(tier) if isinstance(body, dict) else None
     steps = held.get("steps") if isinstance(held, dict) else None
     return list(steps) if isinstance(steps, list) else []
@@ -136,7 +140,7 @@ def replay(recipe: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]) -> Rep
     for sid, body in schemas.items():
         run(f"T1:{sid}", tables[sid], None, _steps(body, "tier1"))
     for jid, body in joins.items():
-        ingredients = [i["dataset_id"] for i in body.get("ingredients", [])]
+        ingredients = [i for i in body.get("from", []) if isinstance(i, str)]
         base = f"T1:{ingredients[0]}" if ingredients else None
         steps = _steps(body, "tier1")
         right_failed = next((failed_ends[f"T1:{s['right_ingredient']}"] for s in steps if f"T1:{s.get('right_ingredient')}" in failed_ends), None)
@@ -144,12 +148,19 @@ def replay(recipe: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]) -> Rep
             run(f"T1:{jid}", ends[base], None, steps)
         else:
             run(f"T1:{jid}", None, failed_ends.get(base, right_failed or ""), steps)
+    places: Dict[str, str] = {}           # the node id of every named place, by its id
     for cid, body in {**schemas, **joins}.items():
         t1 = f"T1:{cid}"
-        run(f"T2:{cid}", ends.get(t1), failed_ends.get(t1), _steps(body, "tier2"))
+        for name, place in (body.get("tier2") or {}).items():
+            places[name] = f"T2:{name}"
+            run(f"T2:{name}", ends.get(t1), failed_ends.get(t1), _steps(place, "steps"))
+        for name, place in (body.get("tier3") or {}).items():
+            places[name] = f"T3:{name}"
+            before = f"T2:{place['from']}"
+            run(f"T3:{name}", ends.get(before), failed_ends.get(before), _steps(place, "steps"))
     for pid, entry in plots.items():
-        t2 = f"T2:{entry['target_dataset']}"
-        run(f"T3:{pid}", ends.get(t2), failed_ends.get(t2), _steps(entry, "tier3"))
+        read = places.get(entry["from"], f"T1:{entry['from']}")          # a plot only draws: its table is the end of the place it reads
+        run(f"P:{pid}", ends.get(read), failed_ends.get(read), [])
     return Replay(PlanBook(entries), frames, failures)
 
 
@@ -174,22 +185,27 @@ def marker_holders(recipe: Mapping[str, Any], tables: Mapping[str, pl.DataFrame]
 
 
 def _with_step(recipe: Mapping[str, Any], place: str, step: Mapping[str, Any]) -> Dict[str, Any]:
-    """A copy of the recipe with one step added at the END of the list of a place (`T1:C`, `T2:C`, `T3:p`): the candidate recipe the walk's `candidates` are built from."""
+    """A copy of the recipe with one step added at the END of the list of a place (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`): the candidate recipe the walk's `candidates` are built from."""
     copy_ = copy.deepcopy(dict(recipe))
     tier, name = place.split(":", 1)
     step = dict(step)
-    if tier == "T3":
-        for group in copy_["analysis_groups"].values():
-            if name in group["plots"]:
-                group["plots"][name].setdefault("tier3", {}).setdefault("steps", []).append(step)
-        return copy_
-    key = "tier1" if tier == "T1" else "tier2"
-    for section in ("data_schemas", "additional_datasets_schemas", "joins"):
-        if name in (copy_.get(section) or {}):
-            copy_[section][name].setdefault(key, {}).setdefault("steps", []).append(step)
-            return copy_
-    if name == "metadata_schema":
-        copy_["metadata_schema"].setdefault(key, {}).setdefault("steps", []).append(step)
+    bodies = [b for section in ("data_schemas", "additional_datasets_schemas", "joins") for b in (copy_.get(section) or {}).values()]
+    if "metadata_schema" in copy_:
+        bodies.append(copy_["metadata_schema"])
+    if tier in ("T2", "T3"):
+        for body in bodies:
+            held = (body.get("tier2" if tier == "T2" else "tier3") or {})
+            if name in held:
+                held[name].setdefault("steps", []).append(step)
+                return copy_
+        raise KeyError(place)
+    if tier == "T1":
+        for section in ("data_schemas", "additional_datasets_schemas", "joins"):
+            if name in (copy_.get(section) or {}):
+                copy_[section][name].setdefault("tier1", {}).setdefault("steps", []).append(step)
+                return copy_
+        if name == "metadata_schema":
+            copy_["metadata_schema"].setdefault("tier1", {}).setdefault("steps", []).append(step)
     return copy_
 
 
