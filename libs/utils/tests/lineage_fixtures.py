@@ -82,26 +82,26 @@ _OWN = "_tier2_steps"       # the steps asked with `tier2=` before the table's i
 _OWN_PLOT = "_tier3_steps"  # the steps asked with `tier3=` before the plot is placed; `recipe` writes the named T3 under `t3_id`
 
 
-def schema(columns: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, keys: Sequence[str] = ()) -> dict:
+def schema(columns: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, keys: Sequence[str] = (), **extra: Any) -> dict:
     """A source table in the `from:` form. `tier2` (a list of steps, maybe empty) becomes the named T2 `t2_id(<table id>)` when `recipe` places the table."""
     fields = {c: ({"type": "String", "is_entity_id": True} if c in keys else {"type": "String"}) for c in columns}
-    body: dict = {"source": {"type": "local_tsv"}, "input_fields": fields, "tier1": {"steps": list(tier1)}}
+    body: dict = {"source": {"type": "local_tsv"}, "input_fields": fields, "tier1": {"steps": list(tier1)}, **extra}
     if tier2 is not None:
         body[_OWN] = list(tier2)
     return body
 
 
-def join(ingredients: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None) -> dict:
+def join(ingredients: Sequence[str], tier1: Sequence[dict] = (), tier2: Optional[Sequence[dict]] = None, **extra: Any) -> dict:
     """A joined table: `from:` lists the tables, the first is the one the others are joined onto (D-1454)."""
-    body: dict = {"from": list(ingredients), "tier1": {"steps": list(tier1)}}
+    body: dict = {"from": list(ingredients), "tier1": {"steps": list(tier1)}, **extra}
     if tier2 is not None:
         body[_OWN] = list(tier2)
     return body
 
 
-def plot(target: str, tier3: Optional[Sequence[dict]] = None) -> dict:
+def plot(target: str, tier3: Optional[Sequence[dict]] = None, **extra: Any) -> dict:
     """A plot that reads `target` (a table id). `tier3` (own steps) makes `recipe` write a named T3 `t3_id(<plot id>)` after the table's named T2 and read it."""
-    entry: dict = {"from": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}]}
+    entry: dict = {"from": target, "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_col"}], **extra}
     if tier3 is not None:
         entry[_OWN_PLOT] = list(tier3)
     return entry
@@ -137,7 +137,6 @@ def recipe(schemas: Dict[str, dict], joins: Optional[Dict[str, dict]] = None, pl
     plots = {pid: copy.deepcopy(entry) for pid, entry in (plots or {}).items()}
     tables = {**schemas, **joins}
     for tid, body in tables.items():
-        body.setdefault("ui_label", tid)
         if _OWN in body:
             body["tier2"] = {t2_id(tid): {"ui_label": f"{tid} second tier", "from": tid, "steps": body.pop(_OWN)}}
     for pid, entry in plots.items():

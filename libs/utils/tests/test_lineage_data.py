@@ -18,6 +18,7 @@ import glob
 import json
 from pathlib import Path
 
+import lineage_fixtures as F
 import pytest
 
 from utils import recipe_tiers
@@ -33,38 +34,27 @@ SORT = {"action": "polars_sort", "by": ["a"], "maintain_order": True}
 
 
 def schema(columns=("id", "a"), tier1=None, tier2=None, **extra):
-    body = {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in columns}, "tier1": {"steps": list(tier1 or [])}, **extra}
-    if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
-    return body
+    return F.schema(columns, tier1 or (), tier2, **extra)
 
 
 def jn(right, how="left", on="id"):
     return {"action": "polars_join", "right_ingredient": right, "on": on, "how": how}
 
 
-def join(ingredients, steps=None, tier2=None, **extra):
-    body = {"ingredients": [{"dataset_id": i} for i in ingredients], "tier1": {"steps": list(steps or [])}, **extra}
-    if tier2 is not None:
-        body["tier2"] = {"steps": list(tier2)}
-    return body
-
-
-def plot(target, tier3=None, **extra):
-    entry = {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}], **extra}
-    if tier3 is not None:
-        entry["tier3"] = {"steps": list(tier3)}
-    return entry
+join = F.join
+plot = F.plot
 
 
 def recipe(schemas, joins=None, plots=None, metadata=None):
-    raw = {"id": "r", "data_schemas": schemas}
+    """The shared builder's recipe (`lineage_fixtures.recipe`) with an id and, when given, the metadata table."""
+    raw = F.recipe(schemas, joins, plots)
+    raw["id"] = "r"
     if metadata is not None:
         raw[META] = metadata
-    if joins is not None:
-        raw["joins"] = joins
-    if plots is not None:
-        raw["analysis_groups"] = {"g": {"ui_label": "G", "plots": plots}}
+    if joins is None:
+        del raw["joins"]
+    if plots is None:
+        del raw["analysis_groups"]
     return raw
 
 
@@ -83,26 +73,26 @@ def diamond():
 
 def test_the_graph_starts_at_tier_1_with_no_file_node():
     lin = lineage_of(recipe({"A": schema()}, plots={"p": plot("A")}))
-    assert ids(lin) == ["T1:A", "T3:p"]
-    assert lin.edges == (("T1:A", "T3:p"),)               # the empty tier 2 is no node: the arrow goes from the tier 1 on
+    assert ids(lin) == ["T1:A", "P:p"]
+    assert lin.edges == (("T1:A", "P:p"),)               # the empty tier 2 is no node: the arrow goes from the tier 1 on
     assert not any(n.id.startswith("DS:") for n in lin.nodes)
     assert lin.metadata_table is None
 
 
 def test_a_tier_2_with_steps_is_a_node_and_an_empty_one_is_not():
     lin = lineage_of(recipe({"A": schema(tier2=[SORT]), "B": schema()}, {"J": join(["A", "B"], [jn("B")])}, {"p": plot("A"), "q": plot("J")}))
-    assert "T2:A" in ids(lin) and "T2:J" not in ids(lin) and "T2:B" not in ids(lin)
-    assert ("T1:A", "T2:A") in lin.edges and ("T2:A", "T3:p") in lin.edges and ("T1:J", "T3:q") in lin.edges
-    assert lin.node("T2:A").choosable and lin.node("T2:A").tier == 2 and lin.node("T2:A").n_steps == 1
+    assert "T2:A_t2" in ids(lin) and "T2:J_t2" not in ids(lin) and "T2:B" not in ids(lin)
+    assert ("T1:A", "T2:A_t2") in lin.edges and ("T2:A_t2", "P:p") in lin.edges and ("T1:J", "P:q") in lin.edges
+    assert lin.node("T2:A_t2").choosable and lin.node("T2:A_t2").tier == 2 and lin.node("T2:A_t2").n_steps == 1
 
 
 def test_a_tier_2_that_no_plot_reads_is_a_place_that_can_be_chosen():
     lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B")], tier2=[SORT])}, {"p": plot("A")}))
-    t2 = lin.node("T2:J")
+    t2 = lin.node("T2:J_t2")
     assert t2.choosable and not t2.not_choosable_reason      # D-1365: tier 2 runs on any table
-    assert "T2:J" in lin.reach and "T1:J" in lin.reach
+    assert "T2:J_t2" in lin.reach and "T1:J" in lin.reach
     # D-1365: a tier 2 that nothing reads is itself a result, reached from its tier 1
-    assert t2.kind == "result" and lin.reach["T2:J"].results == ("T2:J",) and lin.reach["T1:J"].results == ("T2:J",)
+    assert t2.kind == "result" and lin.reach["T2:J_t2"].results == ("T2:J_t2",) and lin.reach["T1:J"].results == ("T2:J_t2",)
     assert lin.node("T1:J").kind == "T1"
 
 
@@ -111,12 +101,12 @@ def test_a_joined_table_has_all_its_parents_and_the_node_says_what_it_is():
     assert [p for p, c in lin.edges if c == "T1:J"] == ["T1:A", "T1:B", "T1:C"]
     node = lin.node("T1:J")
     assert node.table_kind == "joined" and node.ui_label == "The J" and node.description == "Joined." and "A, B, C" in node.what
-    assert lin.node("T1:A").table_kind == "original" and lin.node("T3:p").table_kind == "plot"
+    assert lin.node("T1:A").table_kind == "original" and lin.node("P:p").table_kind == "plot"
 
 
 def test_the_label_and_the_description_of_a_plot_are_the_recipes_own_words():
     lin = lineage_of(recipe({"A": schema()}, plots={"p": plot("A", ui_label="My plot", description="Shows a.")}))
-    assert lin.node("T3:p").ui_label == "My plot" and lin.node("T3:p").description == "Shows a."
+    assert lin.node("P:p").ui_label == "My plot" and lin.node("P:p").description == "Shows a."
     assert lin.node("T1:A").ui_label == ""                # no invention when the recipe gives none
 
 
@@ -146,7 +136,7 @@ def test_the_metadata_is_not_drawn_and_a_joined_table_that_takes_it_in_is_tagged
 def test_without_the_metadata_nothing_splits_two_graphs_apart():
     lin = lineage_of(metadata_recipe())
     assert [(c.parents, c.first_places) for c in lin.components] == [(("T1:A",), ("T1:A",)), (("T1:B",), ("T1:B",))]
-    assert [c.nodes for c in lin.components] == [("T1:A", "T1:JA", "T3:p"), ("T1:B", "T1:JB", "T3:q")]
+    assert [c.nodes for c in lin.components] == [("T1:A", "T1:JA", "P:p"), ("T1:B", "T1:JB", "P:q")]
 
 
 def test_a_table_made_from_the_metadata_alone_is_a_root_with_no_arrow_in():
@@ -160,28 +150,31 @@ def test_a_table_made_from_the_metadata_alone_is_a_root_with_no_arrow_in():
 def test_every_path_with_its_steps_is_listed_for_a_diamond():
     lin = lineage_of(diamond())
     reach = lin.reach["T1:A"]
-    assert reach.built_from == ("T1:J1", "T1:J2", "T1:J3", "T3:p") and reach.results == ("T3:p",)
-    paths = reach.paths["T3:p"]
-    assert [p.nodes for p in paths] == [("T1:J1", "T1:J3", "T3:p"), ("T1:J2", "T1:J3", "T3:p")]
+    assert reach.built_from == ("T1:J1", "T1:J2", "T1:J3", "P:p") and reach.results == ("P:p",)
+    paths = reach.paths["P:p"]
+    assert [p.nodes for p in paths] == [("T1:J1", "T1:J3", "P:p"), ("T1:J2", "T1:J3", "P:p")]
     assert [[s.text for s in p.steps] for p in paths] == [
         ["polars_join: left with B on id", "polars_join: left with J2 on id"],
         ["polars_join: inner with B on id", "polars_join: left with J2 on id"]]
     assert [s.node for s in paths[0].steps] == ["T1:J1", "T1:J3"] and [s.number for s in paths[0].steps] == [1, 1]
     # the place itself is not on its own path; a place below the fork has one path only
-    assert [p.nodes for p in lin.reach["T1:J3"].paths["T3:p"]] == [("T3:p",)] and lin.reach["T1:J3"].paths["T3:p"][0].steps == ()
+    assert [p.nodes for p in lin.reach["T1:J3"].paths["P:p"]] == [("P:p",)] and lin.reach["T1:J3"].paths["P:p"][0].steps == ()
 
 
-def test_a_plot_is_its_own_result_and_its_place_has_no_steps_after_it():
-    lin = lineage_of(recipe({"A": schema()}, plots={"p": plot("A", tier3=[FILTER])}))
-    reach = lin.reach["T3:p"]
-    assert reach.built_from == () and reach.results == ("T3:p",) and reach.paths["T3:p"][0].steps == ()
-    assert [s.text for s in lin.reach["T1:A"].paths["T3:p"][0].steps] == ["modif_filter: a eq x"]
+def test_a_plot_is_a_figure_the_result_of_its_place_and_holds_no_step():
+    lin = lineage_of(recipe({"A": schema()}, plots={"p": plot("A", tier3=[FILTER])}))      # the plot's own step stands in the named T3 it reads (D-1426)
+    assert lin.node("T3:p_t3").n_steps == 1 and lin.node("P:p").n_steps == 0
+    fig = lin.node("P:p")
+    assert not fig.choosable and "never a place for a step" in fig.not_choosable_reason and "P:p" not in lin.reach      # a figure is viewed, never a place (D-1456)
+    reach = lin.reach["T3:p_t3"]
+    assert reach.built_from == ("P:p",) and reach.results == ("P:p",) and reach.paths["P:p"][0].steps == ()
+    assert [s.text for s in lin.reach["T1:A"].paths["P:p"][0].steps] == ["modif_filter: a eq x"]
 
 
 def test_a_place_reaches_all_results_below_it_and_only_those():
     lin = lineage_of(recipe({"A": schema(), "B": schema(), "Z": schema()}, {"J": join(["A", "B"], [jn("B")]), "L": join(["A", "B"], [jn("B")])}, {"p": plot("J"), "q": plot("Z")}))
-    assert lin.reach["T1:A"].results == ("T1:L", "T3:p") and lin.reach["T1:Z"].results == ("T3:q",)
-    assert "T3:q" not in lin.reach["T1:A"].built_from
+    assert lin.reach["T1:A"].results == ("T1:L", "P:p") and lin.reach["T1:Z"].results == ("P:q",)
+    assert "P:q" not in lin.reach["T1:A"].built_from
 
 
 def test_components_hold_the_original_parents_of_each_independent_graph():
@@ -198,11 +191,11 @@ def test_without_a_plan_book_the_columns_are_not_given_and_the_node_says_so():
 
 def test_the_columns_are_the_plans_names_and_types_at_the_end_of_the_nodes_steps():
     raw = recipe({"A": schema(tier1=[SORT, SORT], tier2=[SORT])}, plots={"p": plot("A", tier3=[FILTER])})
-    book = PlanBook.of({("T1:A", 2): [("id", "String"), ("a", "Int64")], ("T2:A", 1): [("id", "String")], ("T3:p", 1): "the engine said no: a is not there"})
+    book = PlanBook.of({("T1:A", 2): [("id", "String"), ("a", "Int64")], ("T2:A_t2", 1): [("id", "String")], ("T3:p_t3", 1): "the engine said no: a is not there"})
     lin = lineage_of(raw, book)
     assert lin.node("T1:A").columns == (("id", "String"), ("a", "Int64")) and lin.node("T1:A").columns_note == ""
-    assert lin.node("T2:A").columns == (("id", "String"),)
-    failed = lin.node("T3:p")
+    assert lin.node("T2:A_t2").columns == (("id", "String"),)
+    failed = lin.node("T3:p_t3")
     assert failed.columns is None and "the engine said no: a is not there" in failed.columns_note
 
 
@@ -222,7 +215,9 @@ def test_the_answer_is_deterministic_and_json_serialisable():
 
 def test_a_recipe_that_cannot_be_drawn_is_refused_with_the_graphs_error():
     with pytest.raises(RecipeGraphError):
-        lineage_of(recipe({"A": schema()}, plots={"p": plot("Nope")}))
+        bad = recipe({"A": schema()}, plots={"p": plot("A")})
+        bad["analysis_groups"]["g"]["plots"]["p"]["from"] = "Nope"
+        lineage_of(bad)
     with pytest.raises(TypeError):
         lineage_of(build_graph(recipe({"A": schema()})))
 
@@ -283,7 +278,7 @@ def test_sources_list_the_files_of_the_original_tables_but_never_the_metadata():
 def test_a_join_of_a_kind_the_app_cannot_yet_follow_marks_its_place_and_a_followed_one_does_not():
     for how in ("anti", "right", "full", "cross"):
         lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B", how)])}, {"p": plot("J")}))
-        assert lin.node("T1:J").unfollowed == how and lin.node("T1:A").unfollowed == "" and lin.node("T3:p").unfollowed == "", how
+        assert lin.node("T1:J").unfollowed == how and lin.node("T1:A").unfollowed == "" and lin.node("P:p").unfollowed == "", how
     for how in ("left", "inner", "semi"):
         lin = lineage_of(recipe({"A": schema(), "B": schema()}, {"J": join(["A", "B"], [jn("B", how)])}, {"p": plot("J")}))
         assert lin.node("T1:J").unfollowed == "", how
