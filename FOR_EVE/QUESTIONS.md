@@ -785,6 +785,31 @@ Your answer (Eve, 2026-12-19): a. Add the exact plotnine components beside them,
 Your answer (Eve, 2026-12-19): no new key. The allowed folders that the deployment config already has (`locations.*`) are used. READING, flagged: a pipeline work folder must then be named by the operator in those existing `locations`; whether the folder of the pipeline data file also counts as allowed is asked as a follow-up.
 Follow-up answer (Eve, 2026-12-19): a. The folder that holds the pipeline data file (`pipeline_data` or `SPARMVET_PIPELINE_DATA`, named by the operator, never by a recipe) also counts as allowed.
 
+### 279. Last points of the `from:` design (study N4, N5, N6, N7; asked 2026-12-19)
+
+**279.1 (N4) Where is the node "steps for this plot" (D-1514) written in the audit recipe file?**
+Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes from, as a place with its own id that only the audit writes; the plot's `from:` names it. Her remark on the trial warning (flag A, trial choices): the screen must warn that the correct place has to be chosen for a trial to mean something. Where a change must be made depends on the reason behind it, and the app cannot choose that and cannot automate it.
+
+**279.2 (N7) Export of a named T3:** Your answer (Eve, 2026-12-19): a. The same pair as T1 and T2: the original table and the `_audited` table beside it.
+**279.3 (N5) Plots that share steps and each need their own:** Your answer (Eve, 2026-12-19): a, so it is safe everywhere: each plot gets its own named T3, the shared steps are written again in each, the repeat is stated with its reason (D-1428). Her note, already answered earlier (the rule of thumb of 249.36): usually, when all plots descend from the same node and no other plot depends on that node, the steps can be done once at the common-level table instead.
+**279.4 (N6 4) An old bundle is refused with one message:** Your answer (Eve, 2026-12-19): a. One message with the reason in one line (D-1459) and the two "Suggestion:" lines of 249.42. Her reason: the app is still in development, so an old bundle is refused, not converted.
+
+### 280. Six choices on trying steps in Exploration (D-1581, D-1583; asked 2026-12-19)
+
+(Coordinator block M-coord-trial-choices; design: `.claude/design/studies/home_trial_exploration_2026-12/DESIGN.md` section 9; viewpoints in `tmpAI/panel/trial_exploration/`. Nothing is built before the `from:` change is in dev. The decided warning sentences (D-0820, D-0821, D-1520, D-1521) and the word TRIAL inside the figure come in the same delivery as the first trial that changes a plot.)
+
+**280.1 One button (Try) or two (Apply and Try)?** Your answer (Eve, 2026-12-19): a. Try only. A table and its plots always agree; she can still look at the table, and the plot follows (marked TRIAL, not exported). Narrows D-0327. Her note: source files and metadata stay for looking, so the cost is small.
+**280.2 The trial was made on one table, she moved to another, then presses Audit: which place does the trial keep?** Your answer (Eve, 2026-12-19): a. The trial keeps the place where it was made; the numbers do not change on the switch and the band says why that table is open. She can still adjust the place before adding the step (D-1583, by its spirit). Departs from the letter of D-1583.
+**280.3 She changes the condition while a trial is on:** Your answer (Eve, 2026-12-19): a. The trial stays until she presses Try again; Add is off meanwhile and the page says why. Replaces D-0839 in part.
+**280.4 Export while a trial is on:** Your answer (Eve, 2026-12-19, changed): a. A line above the export button says the trial is not exported; no question. Her reason: only steps added to the audit are exported, so it is easier and clear on its own. (Her first answer b, with the question "Export without the trial?", is withdrawn. READING, flagged: her "a" was meant for 280.4.)
+**280.5 The audited table files in the export:** Your answer (Eve, 2026-12-19): a. Always written when an audit step changes a table, whatever view the export is made from. Reopens D-0619 and D-0622 in part.
+**280.6 Compare in a setup without Audit (web demo):** Your answer (Eve, 2026-12-19): a. No Compare in a setup without Audit.
+
+
+### 281. A readme for each recipe: a study is requested (Eve, 2026-12-19; not a question)
+
+Eve's request: a plain-text readme (markdown) belongs to each recipe. It says what the steps do and where, written for users who are not specialists ("for dummies"), so that in case of doubt they can look there. It is made AFTER the recipes are rewritten and tested; not an emergency, but BEFORE a new deployment. The data scientist and the user viewpoints work on it together, so that the readme helps the user choose the right place among the steps of the recipe. HOME can show it from both Exploration and Audit (for example a pop-up that renders the readme). The BLUEPRINT agent needs instructions to create such a readme for a recipe. A study is asked to find how this works best.
+
 ## Counts
 
 Open now (2026-12-18, after questions 263 to 265 were added): 250 to 256, 258 to 265, and 257.17, 257.18, 257.20. Questions 257.19 and 257.21 are covered by your answers 257.11 and 257.8 (D-1468, D-1461, D-1458).
