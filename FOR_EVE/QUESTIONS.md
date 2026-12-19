@@ -792,7 +792,7 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 
 **279.2 (N7) Export of a named T3:** Your answer (Eve, 2026-12-19): a. The same pair as T1 and T2: the original table and the `_audited` table beside it.
 **279.3 (N5) Plots that share steps and each need their own:** Your answer (Eve, 2026-12-19): a, so it is safe everywhere: each plot gets its own named T3, the shared steps are written again in each, the repeat is stated with its reason (D-1428). Her note, already answered earlier (the rule of thumb of 249.36): usually, when all plots descend from the same node and no other plot depends on that node, the steps can be done once at the common-level table instead.
-**279.4 (N6 4) An old bundle is refused with one message:** Your answer: ______
+**279.4 (N6 4) An old bundle is refused with one message:** Your answer (Eve, 2026-12-19): a. One message with the reason in one line (D-1459) and the two "Suggestion:" lines of 249.42. Her reason: the app is still in development, so an old bundle is refused, not converted.
 
 ### 280. Six choices on trying steps in Exploration (D-1581, D-1583; asked 2026-12-19; later)
 
