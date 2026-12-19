@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable
 
-from utils import portable_names
+from utils import portable_names, recipe_tiers
 
 LABEL_LIMIT = 40       # characters of the bundle label kept in a name (as before)
 
@@ -62,7 +62,7 @@ def plot_picture_error_member(plot_id: str) -> str:
 
 # The forms of a place file (D-1516, answer 265): `<place>.tsv`, `<place>_audited.tsv`, `<place>_ERROR.txt`, `<place>_audited_ERROR.txt`, with no `_data`.
 PLACE_FILE_SUFFIXES = (".tsv", "_audited.tsv", "_ERROR.txt", "_audited_ERROR.txt")
-PLACE_KINDS = ("T1", "T2", "T3")
+PLACE_KINDS = recipe_tiers.PLACE_KINDS      # T1, T2, T3 and PS (the node "steps for this plot": file `PS_<id>.tsv`, D-1612); the one list
 
 
 def place_file_name(kind: str, table: str, place_id: str | None = None, *, audited: bool = False, error: bool = False) -> str:

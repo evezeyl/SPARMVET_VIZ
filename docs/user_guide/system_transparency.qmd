@@ -115,10 +115,9 @@ The **Export** accordion in the left sidebar contains an **Export Bundle** butto
 | Contents | What it contains |
 |----------|-----------------|
 | `plots/` | All plots as SVG (web) or PNG ≥600 DPI (publication) |
-| `data/` | T1 as TSV; T2 when the dataset has Tier 2 steps; `T3_data_<plot>.tsv` for each plot that has audit steps (its audited table) |
+| one folder per table | `T1.tsv`; `T2_<id>.tsv` and `T3_<id>.tsv` for each named place that has steps; `..._audited.tsv` beside a file that an audit step changes |
 | `data_analysis_recipes/` | The YAML wrangling/assembly files for your data analysis recipe |
 | `report.qmd` | A Quarto source file — run `quarto render report.qmd` to produce an HTML or PDF report |
-| `T3_data_<plot>.tsv` | The data of a plot with the audit steps you added (only for plots that have such steps) |
 | `README.txt` | Summary of what is in the bundle |
 
 **To export:**

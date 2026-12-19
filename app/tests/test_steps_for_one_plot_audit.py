@@ -176,7 +176,6 @@ def test_the_opening_builds_the_place_after_the_t3_it_reads_and_sweeps_what_is_g
     assert named_place_path_for(made, world.anchors, RECIPE_ID, plan.place_id).name == OWN
 
 
-@pytest.mark.xfail(reason="S6: the judgement of a copy with places the audit made is slice S6 (utils/audit_copy.py in the from: form)", strict=True)
 def test_the_real_judgement_accepts_the_place(world):
     made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"))
     assert run(world, made).affected_plots == ["p_steps"]

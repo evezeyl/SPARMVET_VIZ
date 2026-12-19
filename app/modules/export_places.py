@@ -37,7 +37,7 @@ from app.modules.temp_folder import remove_folder
 from app.shared.build import tier1_path_for
 from utils.audit_place_id import is_audit_place_id, plot_of_audit_place
 from utils.recipe_graph import RecipeGraph, build_graph
-from utils.recipe_tiers import is_audit_step
+from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS, is_audit_step
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ def _has_steps(graph: RecipeGraph, node_id: str) -> bool:
 
 
 def _is_named(graph: RecipeGraph, node_id: str) -> bool:
-    return graph.node(node_id).kind in ("T2", "T3")
+    return graph.node(node_id).kind in NAMED_KINDS
 
 
 def tables_of_recipe(graph: RecipeGraph) -> List[str]:
@@ -88,7 +88,7 @@ def places_with_files(graph: RecipeGraph) -> List[PlaceFile]:
     found: List[PlaceFile] = []
     for node_id in graph.nodes():
         node = graph.node(node_id)
-        if node.kind == "T1" or (node.kind in ("T2", "T3") and _has_steps(graph, node_id)):
+        if node.kind == "T1" or (node.kind in NAMED_KINDS and _has_steps(graph, node_id)):
             found.append(place_file_of(graph, node_id))
     return found
 
@@ -125,7 +125,7 @@ def audited_nodes(audit_graph: RecipeGraph) -> Set[str]:
     changed: Set[str] = set(sources)
     for source in sources:
         changed.update(audit_graph.below(source))
-    return {n for n in changed if audit_graph.node(n).kind in ("T1", "T2", "T3")
+    return {n for n in changed if audit_graph.node(n).kind in PLACE_KINDS
             and (audit_graph.node(n).kind == "T1" or _has_steps(audit_graph, n))}
 
 
@@ -183,7 +183,7 @@ class PlaceReader:
             return self.orch.materialize_tier1(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.name), keys, self.told, loaded)
         if node.kind == "T2":
             return self.orch.materialize_tier2(self.recipe_id, node.name, tier1_path_for(folder, self.recipe_id, node.table), keys, self.told, loaded)
-        if node.kind == "T3":
+        if node.kind in ("T3", "PS"):      # the node "steps for this plot" is stored as a tier 3 place (recipe_tiers.TIER_OF_KIND)
             return self.orch.materialize_tier3(self.recipe_id, node.name, folder, keys, self.told, loaded)
         raise ValueError(f"{node_id!r} is not a place")
 
@@ -311,7 +311,7 @@ def _size(written: WrittenFile) -> str:
 
 
 def _place_words(place: PlaceFile) -> str:
-    base = {"T1": "the table", "T2": "named T2", "T3": "named T3"}[place.kind]
+    base = {"T1": "the table", "T2": "named T2", "T3": "named T3", "PS": "place for one plot"}[place.kind]
     return base if place.kind == "T1" else f"{base} '{place.place_id}' ({place.ui_label})"
 
 
@@ -413,7 +413,7 @@ def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str]
     lines: List[str] = []
     for node_id in index.graph.nodes():
         node = index.graph.node(node_id)
-        if node.kind not in ("T1", "T2", "T3"):
+        if node.kind not in PLACE_KINDS:
             continue
         place = place_file_of(index.graph, node_id)
         head = f"{esc(_place_words(place))} of {esc(place.table)}"
@@ -445,7 +445,7 @@ def audited_file_sentences(index: ExportIndex, esc: Callable[[str], str] = str, 
         if not w.audited or w.error is not None:
             continue
         node = w.place.node
-        reaching = [n for n in [*graph.lineage_back(node), node] if graph.node(n).kind in ("T1", "T2", "T3")]
+        reaching = [n for n in [*graph.lineage_back(node), node] if graph.node(n).kind in PLACE_KINDS]
         ids = [str(step.get("id")) for n in reaching for step in graph.node(n).steps if is_audit_step(step)]
         original = index.get(node, False)
         original_text = (f"the original is {code(original.member)}" if original is not None and original.error is None

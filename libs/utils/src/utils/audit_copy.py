@@ -12,15 +12,13 @@ audit steps, minus every place the original does not hold (a place the audit mad
 place read, equals the original.
 
 PLACES (the `from:` form, `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 7.1 and 8.2): a place is the id of a node of `utils.recipe_graph`: `T1:<table>` (a source or
-joined table), `T2:<named T2 id>` or `T3:<named T3 id>`. An audit step always lives at a place, never on a plot (D-1456), and is added AFTER the steps the place already holds. A plot
+joined table), `T2:<named T2 id>`, `T3:<named T3 id>` or `PS:<id>` (the node "steps for this plot"). An audit step always lives at a place, never on a plot (D-1456), and is added AFTER the steps the place already holds. A plot
 holds no steps (D-1426), so there is no `T3:<plot>` any more.
 
 WHERE A STEP GOES (D-1469, the graph rule). A step for ALL the readers of a place goes at that place (`add_step`). A step for ONE plot (`add_step_for_plot`): when the plot is the only
 reader of the place it reads, it goes into that place; when other nodes read that place too, the audit MAKES a place that only holds audit steps: a named T2 (`from:` the table) when the
 plot read a table, a named T3 (`from:` the named T2) when the plot read a named T2; its id is `audit_for_<plot id>` (`utils.audit_place_id`, D-1612) made unique in the one name space of the recipe (D-1463; the id
-used is returned, never a silent clash), its `ui_label` is "steps for this plot" (D-1612), and the plot's `from:` is repointed to it. Where no tier is left (the plot reads a named T3 that
-other nodes read too) the node "steps for this plot" would be needed: D-1612 decides it is written in the table beside that named T3, but the graph reader (`recipe_graph`, slice S5) does not yet read a place
-that reads a named T3, so it is NOT built here: `NoPlaceLeft` says so and nothing is changed. The audit never puts a step for some readers where it reaches the others, and never inserts a place above a shared place.
+used is returned, never a silent clash), its `ui_label` is "steps for this plot" (D-1612), and the plot's `from:` is repointed to it. Where the plot reads a named T3 that other nodes read too, the place is the node "steps for this plot" beside that T3 (D-1612). The where is `utils.step_for_one_plot`, the one function. The audit never puts a step for some readers where it reaches the others, and never inserts a place above a shared place.
 A made place goes again when its last audit step is removed (D-0314): the plot's `from:` goes back to what the place read, and a `tier2`/`tier3` mapping the audit made goes with it.
 
 Input and output: the RESOLVED recipe, a dictionary (the loader has merged every `!include`). Pure Python: no file, no data frame, no Shiny, no
@@ -57,7 +55,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from utils import action_names, key_drop, recipe_tiers
-from utils.audit_place_id import AUDIT_PLACE_LABEL, audit_place_id
+from utils.step_for_one_plot import NoPlaceError, with_place_for_one_plot, without_audit_place
 from utils.action_names import AUDIT_ACTIONS
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraphError, build_graph
@@ -66,17 +64,12 @@ from utils.recipe_graph import RecipeGraphError, build_graph
 NON_OPERATION_KEYS = ("id", "comment")
 
 _AUDIT_HEX = re.compile(r"^[0-9a-f]{8}$")
-_TIER_OF_KIND = {"T1": "tier1", "T2": "tier2", "T3": "tier3"}
+_TIER_OF_KIND = recipe_tiers.TIER_OF_KIND      # T1, T2, T3 and PS (the node "steps for this plot", D-1612)
 # The id and the display name of a place the audit makes for one plot, "steps for this plot" (D-1612): the ONE helper `utils.audit_place_id` spells them.
 
 
 class AuditCopyError(ValueError):
     """An audit-copy operation that cannot be done; the message says why in plain words and the copy is left as it was."""
-
-
-class NoPlaceLeft(AuditCopyError):
-    """A step for ONE plot that reads a named T3 which other nodes read too: no empty tier is left before the plot, so only the node "steps for this plot" (answer 263, D-1514) could hold
-    it, and where that node is written is the open choice N4 (not built). Nothing was changed."""
 
 
 @dataclass(frozen=True)
@@ -113,7 +106,7 @@ def parse_place(place: Any) -> Tuple[str, str]:
     """(`tier1`, `tier2` or `tier3`, the table or place id) of a place such as `T2:J_per_country`; raises `AuditCopyError` for any other text."""
     kind, _, name = place.partition(":") if isinstance(place, str) else ("", "", "")
     if kind not in _TIER_OF_KIND or not name:
-        raise AuditCopyError(f"{place!r} is not a place of the recipe: write T1:<table>, T2:<named T2> or T3:<named T3> (for example T1:my_join).")
+        raise AuditCopyError(f"{place!r} is not a place of the recipe: write T1:<table>, T2:<named T2>, T3:<named T3> or PS:<steps for this plot> (for example T1:my_join).")
     return _TIER_OF_KIND[kind], name
 
 
@@ -143,10 +136,10 @@ def _holders(recipe: dict) -> List[Tuple[str, dict, str, str]]:
         if isinstance(body, dict):
             found.append((f"T1:{name}", body, "tier1", name))
     index = recipe_tiers.named_place_index(recipe)
-    for tier, kind in (("tier2", "T2"), ("tier3", "T3")):
+    for tier in ("tier2", "tier3"):
         for name, (held_tier, _table, place) in index.items():
             if held_tier == tier:
-                found.append((f"{kind}:{name}", {"place": place}, "place", name))
+                found.append((recipe_tiers.place_node(recipe, name), {"place": place}, "place", name))
     return found
 
 
@@ -191,7 +184,7 @@ def _target(audit_recipe: dict, place: str) -> Tuple[dict, str]:
         return body, "tier1"
     held = recipe_tiers.named_place_index(audit_recipe).get(name)
     if held is None or held[0] != tier:
-        what = "named T2" if tier == "tier2" else "named T3"
+        what = "named T2" if tier == "tier2" else "named T3 or place for one plot"
         raise AuditCopyError(f"The recipe has no {what} '{name}', so there is no {place} to add a step to.")
     if held[1] == recipe_tiers.METADATA_SCHEMA:
         raise AuditCopyError(recipe_tiers.METADATA_NOT_A_PLACE)
@@ -262,102 +255,30 @@ def add_step(audit: AuditCopy, place: str, step: dict, comment: str, plans: Opti
 # ---------------------------------------------------------------------------------------------------------------------
 
 
-def _readers(recipe: dict, node: str) -> List[str]:
-    """The nodes that read `node` directly (its children in the graph), in graph order."""
-    try:
-        return build_graph(recipe).children(node)
-    except (RecipeGraphError, KeyError) as error:
-        raise AuditCopyError(f"The recipe cannot be drawn as a graph, so the readers of a place are not known: {error}") from error
-
-
-def _plot_node(recipe: dict, plot_id: str) -> Tuple[dict, str]:
-    entry = recipe_tiers.plot_entry(recipe, plot_id)
-    if not isinstance(entry, dict):
-        raise AuditCopyError(f"The recipe has no plot '{plot_id}', so there is no place to write a step for it.")
-    source = recipe_tiers.plot_from(entry)
-    if not isinstance(source, str) or not source:
-        raise AuditCopyError(f"The plot '{plot_id}' names no `from:`, so no place is known for a step for it.")
-    return entry, source
-
-
-def _node_of(recipe: dict, source: str) -> str:
-    """The graph node a plot's `from:` names: a named place `T2:`/`T3:` or the tier 1 of a table."""
-    held = recipe_tiers.named_place_index(recipe).get(source)
-    return f"{'T2' if held[0] == 'tier2' else 'T3'}:{source}" if held else f"T1:{source}"
-
-
-def plot_only_place(recipe: dict, plot_id: str) -> Tuple[str, Optional[str]]:
-    """Where a step for ONE plot goes (D-1456, D-1469), without changing anything: (the place, the kind of place to make or None).
-
-    The plot is the only reader of the place it reads: that place, None. Other nodes read it too: the empty place before the plot, made by the audit: `"T2"` (the plot reads a table: a named T2
-    of that table) or `"T3"` (the plot reads a named T2: a named T3 of it) and the place it reads is returned as the place the new one will read. Raises `NoPlaceLeft` when the plot reads a
-    named T3 that other nodes read too, and `AuditCopyError` for a plot or a place the recipe does not have."""
-    _, source = _plot_node(recipe, plot_id)
-    node = _node_of(recipe, source)
-    if node.startswith("T1:") and node[3:] == recipe_tiers.METADATA_SCHEMA:
-        raise AuditCopyError(recipe_tiers.METADATA_NOT_A_PLACE)
-    others = [n for n in _readers(recipe, node) if n != f"P:{plot_id}"]
-    if not others:
-        return node, None
-    if node.startswith("T1:"):
-        return node, "T2"
-    if node.startswith("T2:"):
-        return node, "T3"
-    raise NoPlaceLeft(f"The plot '{plot_id}' reads the named T3 '{source}', which other places read too, and no empty tier is left before the plot. A step for this plot alone would need the place "
-                      "\"steps for this plot\" beside that T3 (D-1612), which the recipe graph cannot read yet, so nothing was written. Add the step at the T3 itself (it reaches every plot that reads it).")
-
-
-def _taken_ids(recipe: dict) -> set:
-    taken = set(recipe_tiers.collection_bodies_in_order(recipe))
-    taken.update(recipe_tiers.named_place_index(recipe))
-    return taken
-
-
-def _unique_id(wanted: str, taken: set) -> str:
-    candidate, number = wanted, 1
-    while candidate in taken:
-        number += 1
-        candidate = f"{wanted}_{number}"
-    return candidate
-
-
-def _make_place(recipe: dict, plot_id: str, kind: str, reads: str) -> str:
-    """Make the empty place of kind `kind` (`T2` or `T3`) that reads the node `reads` for the plot, repoint the plot to it and return its id. The new place holds no step yet."""
-    entry, source = _plot_node(recipe, plot_id)
-    new_id = _unique_id(audit_place_id(plot_id), _taken_ids(recipe))
-    if kind == "T2":
-        table, tier = reads[3:], "tier2"
-    else:
-        table, tier = recipe_tiers.named_place_index(recipe)[reads[3:]][1], "tier3"
-    body = recipe_tiers.collection_body(recipe, table)
-    if not isinstance(body, dict):
-        raise AuditCopyError(f"The recipe has no table '{table}' to write a place in.")
-    if tier not in body or body[tier] is None:
-        body[tier] = {}
-    if not isinstance(body[tier], dict) or recipe_tiers.is_old_tier_form(body[tier]):
-        raise AuditCopyError(f"The {tier} of '{table}' is written in the form before named places, so no place can be made in it.")
-    body[tier][new_id] = {"ui_label": AUDIT_PLACE_LABEL, "from": reads[3:], "steps": []}
-    entry["from"] = new_id
-    return new_id
-
-
 def add_step_for_plot(audit: AuditCopy, plot_id: str, step: dict, comment: str, plans: Optional[PlanBook] = None) -> Tuple[str, str]:
     """Write ONE audit step meant for ONE plot only and return (its place, its id): D-1469, the graph rule.
 
-    The place is the one the plot reads when the plot is its only reader; else the empty place the audit makes for it (see the module text; the plot's `from:` is repointed). When the step is
-    refused or no tier is left (`NoPlaceLeft`) the copy is exactly as it was, a made place included."""
-    place, make = plot_only_place(audit.recipe, plot_id)
-    if make is None:
-        return place, add_step(audit, place, step, comment, plans)
-    snapshot = copy.deepcopy(audit.recipe)
-    made = _make_place(audit.recipe, plot_id, make, place)
-    target = f"{make}:{made}"
+    Where the step goes is answered by `utils.step_for_one_plot.with_place_for_one_plot`, the one function for every writer: the place the plot reads when the plot is its only reader, else the
+    place the audit makes for it (`audit_for_<plot>`: a named T2, a named T3, or the node "steps for this plot" beside a shared named T3), with the plot's `from:` repointed. When the step is
+    refused the copy is exactly as it was, a made place included."""
     try:
-        return target, add_step(audit, target, step, comment, plans)
+        made, plan = with_place_for_one_plot(audit.recipe, plot_id)
+    except NoPlaceError as error:
+        raise AuditCopyError(str(error)) from error
+    if not plan.is_new:
+        return plan.node, add_step(audit, plan.node, step, comment, plans)
+    snapshot = copy.deepcopy(audit.recipe)
+    audit.recipe.clear()
+    audit.recipe.update(made)
+    try:
+        return plan.node, add_step(audit, plan.node, step, comment, plans)
     except AuditCopyError:
         audit.recipe.clear()
         audit.recipe.update(snapshot)
         raise
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 
 
 def base_of(audit_recipe: dict) -> dict:
@@ -378,22 +299,20 @@ def with_audit_steps(base_recipe: dict, steps: Iterable[AuditStep]) -> dict:
 
 
 def _unmake_empty_places(audit: AuditCopy) -> None:
-    """Take out every place the original does not hold that has no step left, set back the `from:` of each plot that read it, and the empty `tier2`/`tier3` mapping the audit made."""
+    """Take out every place the audit made that has no step left (`without_audit_place`: the plot's `from:` goes back, and the `tier2`/`tier3` mapping the audit made goes too)."""
     in_original = set(recipe_tiers.named_place_index(audit.original))
     changed = True
     while changed:
         changed = False
-        for place_id, (tier, table, place) in list(recipe_tiers.named_place_index(audit.recipe).items()):
+        for place_id, (_tier, _table, place) in list(recipe_tiers.named_place_index(audit.recipe).items()):
             if place_id in in_original or place.get("steps"):
                 continue
-            body = recipe_tiers.collection_body(audit.recipe, table)
-            del body[tier][place_id]
-            original_body = recipe_tiers.collection_body(audit.original, table) or {}
-            if body[tier] == {} and tier not in original_body:
-                del body[tier]
-            for entry in recipe_tiers.plot_entries(audit.recipe).values():
-                if entry.get("from") == place_id:
-                    entry["from"] = place.get("from")
+            try:
+                taken_out = without_audit_place(audit.recipe, place_id, audit.original)
+            except NoPlaceError:
+                continue                       # not a place the audit made: `integrity_errors` names it
+            audit.recipe.clear()
+            audit.recipe.update(taken_out)
             changed = True
             break
 
@@ -440,13 +359,13 @@ def restored(audit_recipe: dict, original_recipe: dict) -> dict:
     changed = True
     while changed:
         changed = False
-        for place_id, (tier, table, place) in list(recipe_tiers.named_place_index(out).items()):
+        for place_id, (_tier, _table, place) in list(recipe_tiers.named_place_index(out).items()):
             if place_id in in_original or place.get("steps"):
                 continue
-            del recipe_tiers.collection_body(out, table)[tier][place_id]
-            for entry in recipe_tiers.plot_entries(out).values():
-                if entry.get("from") == place_id:
-                    entry["from"] = place.get("from")
+            try:
+                out = without_audit_place(out, place_id, original_recipe)
+            except NoPlaceError:
+                continue
             changed = True
             break
     return _normal(out)

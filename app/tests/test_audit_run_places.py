@@ -119,7 +119,6 @@ def test_no_node_gives_no_run_and_no_audited_table(world):
     assert audit.place_lazy(RECIPE_ID, "T2:j2", []) is None and audit.plot_lazy(RECIPE_ID, "p_join", []) is None
 
 
-@pytest.mark.xfail(strict=True, reason="S6: the audit copy writer does not write a step at a named T2 yet")
 def test_a_filter_at_a_named_t2_reaches_only_what_reads_it(world):
     audit = _audit(world)
     nodes = [_node("T2:j2", value="s3")]

@@ -52,7 +52,7 @@ from app.modules.plan_composer import compose_plan_book
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
-from utils.audit_copy import AuditStep, all_audit_steps, integrity_errors, with_audit_steps
+from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, with_audit_steps
 from utils.plan_book import PlanBook
 from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph, build_graph
@@ -400,7 +400,7 @@ class _Run:
         """True when the original recipe, with no audit step, fails the same attempt: the failure is the author's, not an audit step's."""
         scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
         try:
-            loaded = loaded_from_resolved(self.original, with_audit_steps(self.original.raw, []), self.plans)
+            loaded = loaded_from_resolved(self.original, with_audit_steps(base_of(self.audit_raw), []), self.plans)
             attempt(loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, [])
             return False
         except Exception:
@@ -412,7 +412,7 @@ class _Run:
         scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
         try:
             for count in range(1, len(candidates) + 1):
-                probe = with_audit_steps(self.original.raw, candidates[:count])
+                probe = with_audit_steps(base_of(self.audit_raw), candidates[:count])
                 loaded = loaded_from_resolved(self.original, probe, self.plans)
                 try:
                     attempt(loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, [])

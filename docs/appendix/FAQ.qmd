@@ -80,9 +80,9 @@ Use the column selector (selectize multi-select) above the **Data Preview** tabl
 
 ### How do I export my results?
 
-Use the **Export Bundle** button in the **Export** panel (left sidebar). Enter a label (no spaces), choose a preset, and click the button. The download contains: plots (SVG or high-DPI PNG), data as TSV (T1; T2 when the dataset has Tier 2 steps; `T3_data_<plot>.tsv` for each plot that has audit steps), YAML step lists, a Quarto `.qmd` report, and a README that records the fingerprints and keys of the data analysis recipe and data used.
+Use the **Export Bundle** button in the **Export** panel (left sidebar). Enter a label (no spaces), choose a preset, and click the button. The download contains: plots (SVG or high-DPI PNG), data as TSV (one folder per table: `T1.tsv`, and a file `T2_<id>.tsv` or `T3_<id>.tsv` for each named place that has steps; beside a file, `..._audited.tsv` when an audit step changes it), YAML step lists, a Quarto `.qmd` report, and a README that records the fingerprints and keys of the data analysis recipe and data used.
 
-The export shows what you see: the plots are the Result. Audit steps you added are always applied (and saved as `T3_data_<plot>.tsv`). Filters you only tried while exploring are never exported.
+The export shows what you see: the plots are the Result. Audit steps you added are always applied (and the table they change is saved beside the original as `..._audited.tsv`). Filters you only tried while exploring are never exported.
 
 If the data analysis recipe or a data file changed after you opened the view, the export is refused (`EXPORT_NOT_CREATED.txt` explains what changed). Reload the page (F5), check the plots, and export again.
 
