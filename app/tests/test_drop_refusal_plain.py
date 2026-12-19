@@ -100,11 +100,11 @@ def test_a_column_nothing_reads_is_not_refused_and_a_non_list_is_not_judged(worl
 # ---- D-0460: the suggestion of where the drop could be written stays, as one plain sentence, only when a place exists -------------
 
 def _uncertain_world(tmp_path, kind):
-    from app.tests.test_uncertain_drop_engine import B, NUMBERS, T, TOTAL, plot, unpivot, world as make_world
+    from app.tests.test_uncertain_drop_engine import B, HEAD, NUMBERS, T, TOTAL, plot, unpivot, world as make_world
     if kind == "melted":       # `a` is melted by the unpivot of the tier 2: no place can show that a drop works
         return make_world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["a", "b"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T")})
     return make_world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
-                      {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+                      {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
 
 
 def test_the_suggestion_of_where_the_drop_can_be_written_is_one_plain_sentence_when_a_place_exists(tmp_path):
@@ -112,12 +112,12 @@ def test_the_suggestion_of_where_the_drop_can_be_written_is_one_plain_sentence_w
     MUTATION S1: `_plain_suggestion` returns "" -> this fails."""
     w = _uncertain_world(tmp_path, "q2")
     gate = key_drop.DropGate(w.original.raw, w.plans)
-    assert gate.ways_out("T1:T", "q2") == (("T3:P", "q2"),)
+    assert gate.ways_out("T1:T", "q2") == (("T3:P_t3", "q2"),)
     said = gate.plain_refusal("T1:T", ["q2"])
     assert said.startswith("Cannot drop 'q2' at T (Table, T1): it cannot YET be followed to the end by the app: ")
-    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the table of a plot instead, for example the plot P." in said
+    assert said.count("Suggestion:") == 1 and " Suggestion: for 'q2' write the drop at the last place before a plot instead, for example the place P_t3." in said
     assert said.endswith("A drop written there removes the column for that plot only; the column stays in the other tables and plots.")
-    assert not NODE_ID.search(said) and "T3:R" not in said and "the plot R" not in said, said
+    assert not NODE_ID.search(said) and "T3:R" not in said and "R_t3" not in said, said
 
 
 def test_no_suggestion_is_added_when_no_place_exists(tmp_path):
