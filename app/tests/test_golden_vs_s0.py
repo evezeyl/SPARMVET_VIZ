@@ -130,15 +130,11 @@ def test_a_changed_gallery_picture_and_a_dropped_example_are_differences(old, ma
     assert any(names[0] in line and "picture" in line for line in lines) and any(names[1] in line for line in lines)
 
 
-def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping):
+def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping, monkeypatch):
     """Break one migrated step on purpose (the plasmid named T2 loses its steps): the table the plot reads changes, so the gate sees it."""
-    import contextlib, io, os, tempfile
     from app.modules.orchestrator import DataOrchestrator
     gb = gate._gb()
-    work = Path(tempfile.mkdtemp())
-    text = (ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").read_text(encoding="utf-8")
-    assert "plasmid_counts:" in text
-    folder = ROOT / "testing" / "recipes"
+    assert "plasmid_counts:" in (ROOT / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml").read_text(encoding="utf-8")
     original = DataOrchestrator.materialize_plot_table
 
     def without_rows(self, *args, **kwargs):
@@ -146,7 +142,7 @@ def test_a_dropped_step_of_a_migrated_place_is_seen_in_the_values(old, mapping):
 
     DataOrchestrator.materialize_plot_table = without_rows
     try:
-        os.chdir(ROOT)
+        monkeypatch.chdir(ROOT)
         record = gb.build_recipe("1_test_data_ST22_dummy", Path("testing/recipes"), True, True)
     finally:
         DataOrchestrator.materialize_plot_table = original
