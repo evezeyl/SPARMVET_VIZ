@@ -281,3 +281,83 @@ def test_a_new_named_place_needs_its_label_and_a_first_step_and_passes_the_check
     taken = model.branch(sel, "new_t2", new_id="C", label="clash", steps=[step])                            # one name space: a join id is taken (D-1463)
     assert isinstance(taken, Refused)
     assert isinstance(model.undo(), Done) and model.selection("tier:named_t2:t_head:tier2") is None
+
+
+# -- every offer and every form of the screen writes a recipe that the checker accepts ------------------------------------------------------------------------
+
+def _error_codes(model):
+    return sorted(f.code for f in model.report().findings if f.severity == "error")
+
+
+def _params_for(model, sel, action, offered=True):
+    """The complete answer a user gives in the form of the branch (a first step that needs no parameter besides `n`); `offered` False: the same answer for an action the end does not offer."""
+    if action in ("new_t2", "new_t3"):
+        if offered:
+            assert "polars_head" in model.first_step_actions(sel, action), (action, sel.key)
+        return dict(new_id=f"x_{action}", label="Made here", steps=[{"action": "polars_head", "n": 3}])
+    if action == "new_join":
+        others = model.join_candidates(sel)
+        assert others or not offered
+        return dict(new_id="x_join", others=others[:1], label="Made here", description="made by the test")
+    if action == "new_plot":
+        return dict(new_id="x_plot", group="g", group_label="G", label="Made here", mapping={"x": "group"})
+    return dict(new_id="x_copy", group="g", group_label="G", label="Made here")
+
+
+def test_every_offer_of_every_end_writes_a_recipe_the_checker_accepts_and_one_undo_takes_it_back(tmp_path):
+    seen = set()
+    for key in [n.key for n in _model(tmp_path / "list").tree() if n.kind in ("tier", "plot")]:
+        m = _model(tmp_path / key.replace(":", "_"))
+        sel = m.selection(key)
+        offers = m.branch_offers(sel)
+        assert offers, key
+        errors_before = _error_codes(m)
+        text_before = m.session.recipe_file.read_text(encoding="utf-8")
+        for action, why in offers.items():
+            if why is not None:
+                done = m.branch(sel, action, **_params_for(m, sel, action, offered=False))
+                assert isinstance(done, Refused) and done.text == why, (key, action)      # a refused offer writes nothing and says the same words as the offer
+                assert m.session.recipe_file.read_text(encoding="utf-8") == text_before and not m.can_undo()
+                continue
+            result = m.branch(sel, action, **_params_for(m, sel, action))
+            assert isinstance(result, Done), (key, action, getattr(result, "text", result))
+            new = [c for c in _error_codes(m) if c not in errors_before]
+            assert new in ([], ["J17"]), (key, action, new)          # a join that names the metadata waits for its join step (J17); nothing else is new
+            assert isinstance(m.undo(), Done) and m.session.recipe_file.read_text(encoding="utf-8") == text_before, (key, action)
+            seen.add(action)
+    assert seen == {"new_t2", "new_t3", "new_join", "new_plot", "copy_plot"}                  # every action is offered at some end of this recipe and was written
+
+
+def test_every_element_and_every_step_form_of_the_tree_is_made_without_error(model):
+    seen = 0
+    for node in model.tree():
+        if node.kind == "heading":
+            continue
+        sel = model.selection(node.key)
+        assert sel is not None, node.key
+        if sel.element is not None:
+            assert model.element_form(sel) is not None, node.key
+            seen += 1
+        if sel.kind == "tier":
+            actions = model.actions_here(sel)
+            assert actions, node.key
+            model.step_form_of(sel, actions[0])
+    assert seen >= 10
+
+
+def test_the_first_step_of_a_new_named_place_comes_from_the_actions_of_its_tier(model):
+    sel = model.selection("tier:schema:T:tier1")
+    t2 = model.first_step_actions(sel, "new_t2")
+    assert "polars_head" in t2 and "polars_join" not in t2          # the join actions are tier 1 only (ST05)
+    assert model.first_step_actions(sel, "new_plot") == ()
+    assert model.first_step_actions(model.selection("top"), "new_t2") == ()
+
+
+def test_the_words_of_a_named_place_say_what_it_reads(model):
+    t2 = " ".join(model.tier_words(model.selection("tier:named_t2:c_clean:tier2")))
+    assert "Reads the tier 1 of C" in t2 and "fixed" in t2
+    t2_on_t = " ".join(model.tier_words(model.selection("tier:named_t2:t_clean:tier2")))
+    assert "T's own result" in t2_on_t                                  # the joins read its tier 1: they do not see this place
+    t3 = " ".join(model.tier_words(model.selection("tier:named_t3:c_final:tier3")))
+    assert "named T2 c_clean" in t3 and "never a tier 1" in t3
+    assert model.tier_words(model.selection("tier:schema:T:tier1")) == []

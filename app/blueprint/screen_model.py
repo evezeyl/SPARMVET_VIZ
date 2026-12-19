@@ -48,7 +48,8 @@ from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, set_field_type)
-from utils.recipe_forms import Form, form_of, place_actions, step_form
+from utils.recipe_check import actions_at
+from utils.recipe_forms import Form, form_of, place_actions, place_engine, step_form
 
 TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), "named_t2": ("tier2",), "named_t3": ("tier3",)}
 NAMED_HOLDERS = ("named_t2", "named_t3")
@@ -936,7 +937,9 @@ class ScreenModel:
     # -- branch from the end of a tier (design 3; S12a): a new plot, a new join, a copy of a plot ------------------------------------------------------------
     @staticmethod
     def graph_place(sel: Selection) -> Optional[str]:
-        """The node of the recipe graph a tier selection stands for (`T1:<table or join>`, `T2:<named T2>`, `T3:<named T3>`), or None."""
+        """The node of the recipe graph a selection stands for: a tier (`T1:<table or join>`, `T2:<named T2>`, `T3:<named T3>`) or a plot (`P:<plot>`, which offers only a copy of itself), else None."""
+        if sel.kind == "plot" and sel.ident:
+            return f"P:{sel.ident}"
         return f"T{sel.tier[-1]}:{sel.ident}" if sel.kind == "tier" else None
 
     def branch_offers(self, sel: Selection) -> Dict[str, Optional[str]]:
@@ -962,6 +965,29 @@ class ScreenModel:
             return Refused(f"The branch needs more to be said: {error}")
         return self._apply(edit, edit.what, False)
 
+    def first_step_actions(self, sel: Selection, action: str) -> Tuple[str, ...]:
+        """The actions the checker accepts as the first step of the place a branch `new_t2` or `new_t3` makes from the end of `sel` (the same rule as `actions_here`: the tier of the new
+        place and the engine of the table it is written in). Empty for any other action."""
+        tier = {recipe_branch.NEW_T2: "tier2", recipe_branch.NEW_T3: "tier3"}.get(action)
+        raw = self.raw()
+        if tier is None or sel.kind != "tier" or not isinstance(raw, dict):
+            return ()
+        table = sel.ident if sel.holder in ("schema", "join") else (recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[1]
+        element = "join" if isinstance(raw.get("joins"), dict) and table in raw["joins"] else "schema"
+        engine = place_engine(raw, (element, table, "tier1"))
+        return actions_at(tier, engine, self.catalogs)
+
+    def join_candidates(self, sel: Selection) -> List[str]:
+        """The tables a join branched from the end of `sel` can read besides its own table (the first table of `from:` is the base)."""
+        place = self.graph_place(sel)
+        raw = self.raw()
+        if place is None or not isinstance(raw, dict):
+            return []
+        try:
+            return recipe_branch.join_candidates(raw, place)
+        except EditRefused:
+            return []
+
     def groups(self) -> List[Tuple[str, str]]:
         raw = self.raw()
         groups = raw.get("analysis_groups") if isinstance(raw, dict) else None
@@ -984,6 +1010,12 @@ class ScreenModel:
         lines: List[str] = []
         if sel.kind != "tier":
             return lines
+        if sel.holder == "named_t2" and isinstance(raw, dict):
+            reads = (recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[1]
+            lines.append(f"Reads the tier 1 of {reads}. This is fixed: a named T2 sits in the table it reads (`from: {reads}`).")
+        elif sel.holder == "named_t3" and isinstance(raw, dict):
+            reads = ((recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[2] or {}).get("from")
+            lines.append(f"Reads the named T2 {reads} of the same table (`from: {reads}`); a named T3 reads a named T2, never a tier 1.")
         if sel.holder == "named_t3":
             lines.append("A named T3: data steps for the plots that read it only. Steps that several places need belong in tier 1 or in a named T2.")
         elif sel.holder == "named_t2" and isinstance(raw, dict):
