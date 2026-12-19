@@ -45,7 +45,7 @@ def _assembly(tmp_path, key=KEY, version=SESSION_FORMAT_VERSION, recipe="tiny", 
 
 def _t3(key=KEY, version=SESSION_FORMAT_VERSION):
     data = {"session_id": key, "saved_at": "2026-11-02T10:00:00",
-            "audit_pipeline": [], "t3_plot_overrides": {}}
+            "audit_pipeline": [], "plot_overrides": {}}
     if version is not None:
         data["schema_version"] = version
     return data

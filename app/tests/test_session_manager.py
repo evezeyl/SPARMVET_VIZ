@@ -457,7 +457,7 @@ def test_stored_t3_ghost_key_names(sm, tmp_path):
     path = sm.write_t3_ghost(sid, [a_step()], {})
     raw = json.loads(Path(path).read_text())
     assert {"session_id", "audit_id", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data_hash", "saved_at",
-            "schema_version", "audit_pipeline", "t3_plot_overrides"} <= set(raw)
+            "schema_version", "audit_pipeline", "plot_overrides"} <= set(raw)
     assert "tier_toggle" not in raw   # PROVISIONAL (D-0312 work): the view is not stored in a session file
     assert path.parent.name == sm.read_register(sid)["current_audit"] and path.parent.parent.name == "audits"
 

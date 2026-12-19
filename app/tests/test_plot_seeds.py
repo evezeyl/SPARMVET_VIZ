@@ -107,8 +107,8 @@ def render_layers(layers, seeds):
 
 def all_places(df, layers, pin):
     """Run one plot through the places; return (pictures per place, the export's seeds)."""
-    home_state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
-    override = home_state["t3_plot_overrides"]["subtab_p"] if pin is not None else None
+    home_state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    override = home_state["plot_overrides"]["subtab_p"] if pin is not None else None
 
     home = positions(df, layers, seed_pin=override)          # the HOME handler's call
     reference = positions(df, layers)                                  # the comparison reference pane: no pin
@@ -135,7 +135,7 @@ def test_every_place_draws_the_picture_of_the_seeds_each_layer_must_get(df, case
 @pytest.mark.parametrize("case", list(CASES))
 def test_the_record_holds_the_seeds_that_were_really_used(case):
     layers, pin, expected = CASES[case]
-    home_state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    home_state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
     plan = export_seed_plan({"p": {"layers": layers}}, home_state, default=DEFAULT)
     per_layer = seeds_per_layer_record(plan)["p"]
     assert [r["seed"] for r in per_layer] == expected
@@ -163,7 +163,7 @@ def test_the_mixed_plot_the_unnumbered_layer_never_takes_the_other_layers_number
 def test_the_export_reads_the_pin_from_home_state_whatever_the_audit_trail_flag():
     """No flag is an argument of the export path: the pin in home_state is the seed (Reshuffle works without
     t3_sandbox_enabled)."""
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": 777, "alpha": 0.3}, "subtab_q": {"fill_color": "red"}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": 777, "alpha": 0.3}, "subtab_q": {"fill_color": "red"}}}
     plan = export_seed_plan({"p": {"layers": jitter_layers(random_state=123)}, "q": {"layers": jitter_layers()}},
                             state, default=DEFAULT)
     assert [(ls.seed, ls.source) for ls in plan["p"]] == [(777, "audit")]
@@ -226,7 +226,7 @@ def test_the_bundle_plot_follows_an_audit_pin_when_the_audit_trail_is_off(df, re
     """With t3_sandbox_enabled off the export has no aesthetic overrides at all, but Reshuffle still
     pinned a seed in HOME: the exported plot must be the one the user saw."""
     pin = 777
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": pin}}}
     home = positions(df, recipe_layers, seed_pin={"random_state": pin})
     plan = export_seed_plan({"p": {"layers": recipe_layers}}, state, default=DEFAULT)
     assert np.array_equal(positions(df, recipe_layers, **render_seed_args(plan["p"])), home)
@@ -303,7 +303,7 @@ def test_an_audit_pin_beats_the_recipe_default_in_the_export():
 # ---------------------------------------------------------------------------
 
 def in_use(layers, plot_defaults=None, pin=None):
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
+    state = {"plot_overrides": {"subtab_p": {"random_state": pin}}} if pin is not None else {}
     return seed_in_use(layers, plot_defaults, state, "p", default=DEFAULT)
 
 
@@ -377,7 +377,7 @@ def test_the_default_seed_is_the_number_zero_in_the_factory_and_in_the_export(df
 
 def test_a_pin_of_zero_beats_a_written_seed_in_every_place(df):
     layers = jitter_layers(random_state=5)
-    state = {"t3_plot_overrides": {"subtab_p": {"random_state": 0}}}
+    state = {"plot_overrides": {"subtab_p": {"random_state": 0}}}
     assert audit_pin_of(state, "p") == 0 and seed_pins_from_home_state(state, ["p"]) == {"p": 0}
     seeds = in_use(layers, pin=0)
     assert [(ls.seed, ls.source) for ls in seeds] == [(0, "audit")]

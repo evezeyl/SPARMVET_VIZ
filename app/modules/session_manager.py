@@ -299,7 +299,7 @@ def steps_hash_of_save(save: dict | None) -> str:
     """THE checksum of the audit steps of a save (D-1330, D-1325): `utils.table_keys.audit_steps_hash` of the steps and the Reshuffle seed pins as the save stores them; the checksum of no
     steps when there is no save. The duplicate rule of the import and the session list ask it, and no other place spells the rule."""
     save = save or {}
-    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {})
+    return audit_steps_hash(save.get("audit_pipeline") or [], save.get("plot_overrides") or {})
 
 
 def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> str | None:
@@ -311,7 +311,7 @@ def steps_hash_refusal(register: dict, save: dict, action: str = "restored") -> 
     from utils.error_notice import notice
     name = register.get("label") or register.get("session_id") or "this session"
     stored = save.get("audit_steps_sha256") or ""
-    if stored and audit_steps_hash(save.get("audit_pipeline") or [], save.get("t3_plot_overrides") or {}) == stored:
+    if stored and audit_steps_hash(save.get("audit_pipeline") or [], save.get("plot_overrides") or {}) == stored:
         return None
     when = str(save.get("saved_at") or "")[:16].replace("T", " ") or "an unknown time"
     what = ("does not record a checksum of its audit steps" if not stored
@@ -730,7 +730,7 @@ class SessionManager:
         self,
         session_id: str,
         audit_steps: list[dict] | None = None,
-        t3_plot_overrides: dict | None = None,
+        plot_overrides: dict | None = None,
         notification_log: list | None = None,
         *,
         recipe_sha256: str = "",
@@ -756,7 +756,7 @@ class SessionManager:
         replaced = self._newest_reshuffle_save(folder, register) if from_reshuffle else None
         steps = normalise_audit_steps(audit_steps or [])
         ts = now_timestamp()
-        _overrides = t3_plot_overrides or {}
+        _overrides = plot_overrides or {}
         audit = sr.current_audit(register)
         audit_id = audit["id"] if audit else f"a{len(register.get('audits') or []) + 1}"
         rel = f"{sr.AUDITS_DIR}/{audit_id}/audit_{ts}.json"
@@ -774,7 +774,7 @@ class SessionManager:
             # D-0312: one format number for every session file (a lower or higher one is refused by every reader).
             "schema_version": SESSION_FORMAT_VERSION,
             "audit_pipeline": steps,
-            "t3_plot_overrides": _overrides,
+            "plot_overrides": _overrides,
             "notification_log": notification_log or [],
             # REPRO-RESTORE-HASH-1 (ADR-097 decision 3/§6d, D-1330): a fingerprint of this save's own audit content, by the one function `utils.table_keys.audit_steps_hash`
             # that export and restore call too, so a save, an export and a restore of the same session agree.
@@ -856,7 +856,7 @@ class SessionManager:
                 "versions": data.get("versions"),      # W1: the software the save was made with (None in a save made before W1)
                 "schema_version": data.get("schema_version"),
                 "audit_pipeline": data.get("audit_pipeline") or [],
-                "t3_plot_overrides": data.get("t3_plot_overrides", {}),
+                "plot_overrides": data.get("plot_overrides", {}),
                 "notification_log": data.get("notification_log") or [],
                 # "" means "nothing to check", not a mismatch (see the self-consistency check in session_handlers.py::_restore_session).
                 "audit_steps_sha256": data.get("audit_steps_sha256", ""),

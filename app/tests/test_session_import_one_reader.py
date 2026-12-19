@@ -652,7 +652,7 @@ def restored_export(world, manager, sid, nodes, monkeypatch):
     world.orch.set_session_files("tiny", wanted)
     world.orch.set_recipe_run("tiny", run)
     steps = saves[0]["audit_pipeline"]
-    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("t3_plot_overrides"))[0]
+    return export(world, monkeypatch, steps, manager, sid, overrides=saves[0].get("plot_overrides"))[0]
 
 
 def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_path, monkeypatch):
@@ -699,5 +699,5 @@ def test_an_edit_of_the_audit_steps_in_a_save_is_never_applied(tmp_path, monkeyp
     """The checksum covers the steps and the Reshuffle pins (D-1330): a pin changed by hand is refused like a step."""
     bundle, session_zip, *_ = made(tmp_path, monkeypatch)
     for kind, data in (("bundle", bundle), ("session", session_zip)):
-        assert_refused(empty_app(tmp_path, kind), edit_json(data, "/audits/" + save_name(data), lambda d: d.update(t3_plot_overrides={"p": {"random_state": 9}})), "do not match their recorded checksum")
+        assert_refused(empty_app(tmp_path, kind), edit_json(data, "/audits/" + save_name(data), lambda d: d.update(plot_overrides={"p": {"random_state": 9}})), "do not match their recorded checksum")
         assert audit_steps_hash([], {"p": {"random_state": 9}}) != audit_steps_hash([], {})

@@ -34,7 +34,7 @@ def audit_pin_of(home_state: dict | None, plot_id: str):
     Read whether or not the audit trail (`t3_sandbox_enabled`) is on: the Reshuffle button is not gated by it,
     so HOME and the export both read the pin here, with no flag.
     """
-    overrides = (home_state or {}).get("t3_plot_overrides", {}) or {}
+    overrides = (home_state or {}).get("plot_overrides", {}) or {}
     return (overrides.get(f"subtab_{plot_id}") or {}).get("random_state")
 
 

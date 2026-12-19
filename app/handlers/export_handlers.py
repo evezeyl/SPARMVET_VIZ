@@ -27,6 +27,8 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+from app.modules.session_register import portable_path
+
 from shiny import reactive, render, ui
 
 from app.modules import app_versions as _app_versions
@@ -150,9 +152,9 @@ def data_file_records(orchestrator, recipe_id: str, paths: dict) -> dict:
         else:
             read_from = "app_copy_of_upload"
         out[table] = {"original_name": (stored.original_name if stored is not None else None) or path.name, "date": date, "sha256": sha,
-                      "read_from": read_from, "path": str(path)}
+                      "read_from": read_from, "path": (getattr(stored, "rel", None) if stored is not None else None) or path.name}
         if read_from in ("app_copy_of_example_data", "app_copy_of_pipeline_data"):
-            out[table]["original_path"] = getattr(stored, "original_path", "") or ""
+            out[table]["original_path"] = portable_path(getattr(stored, "original_path", "")) or ""
     return out
 
 
@@ -203,7 +205,7 @@ def build_export_provenance(
     anchor_dir=None,
     tables: list | None = None,
     audit_pipeline: list | None = None,
-    t3_plot_overrides: dict | None = None,
+    plot_overrides: dict | None = None,
 ) -> dict:
     """Collect all export provenance fields for README, QMD, and image metadata.
 
@@ -272,8 +274,8 @@ def build_export_provenance(
     if orchestrator is not None:
         try:
             _src = orchestrator.get_source_files(data_analysis_recipe_id)
-            data_source_paths = {k: str(v) for k, v in (_src or {}).items()}
-            data_files = data_file_records(orchestrator, data_analysis_recipe_id, data_source_paths)
+            data_files = data_file_records(orchestrator, data_analysis_recipe_id, {k: str(v) for k, v in (_src or {}).items()})
+            data_source_paths = {k: Path(v).name for k, v in (_src or {}).items()}      # D-1460: the file name only, never a machine path
         except Exception as exc:
             problems.append(notice(
                 "The paths of the data files could not be read, so this export records no data file paths",
@@ -301,8 +303,8 @@ def build_export_provenance(
     # before this: the original export spec (.claude/design/export_specification.md) named this exact
     # field and it was never computed anywhere. A snapshot, not a seal — recomputed fresh
     # here every export; T3 itself stays fully editable in the live session (§6d).
-    # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `t3_plot_overrides` as the session file stores them.
-    audit_steps_sha256 = audit_steps_hash(audit_pipeline, t3_plot_overrides)
+    # D-1330: the ONE hash of the audit steps, the one a save writes and a restore checks: `audit_pipeline` and `plot_overrides` as the session file stores them.
+    audit_steps_sha256 = audit_steps_hash(audit_pipeline, plot_overrides)
 
     # Engine/environment leg, detected automatically (ADR-097 decision 3 / §6b): a
     # containerized run is identified by the usual Docker/Podman/OCI markers; the
@@ -1115,7 +1117,7 @@ def define_export_server(input, output, session, *,
         # C4 (D-1324): the session part of the bundle is the session as it was SAVED. A view whose steps (and Reshuffle pins) differ from the newest save of its session is not exported:
         # the bundle would not give the figures on the screen again at an import. No session, or a session with no save while the view has steps: the session part is built at export (D-1321).
         _view_steps = normalise_audit_steps(_all_steps_of_view)
-        _view_overrides = dict((_home_state_now or {}).get("t3_plot_overrides") or {})
+        _view_overrides = dict((_home_state_now or {}).get("plot_overrides") or {})
         with reactive.isolate():
             _session_id_now = _session_key()
         _session_mode, _session_refusal = steps_check(session_manager, _session_id_now, _view_steps, _view_overrides)
@@ -1246,7 +1248,7 @@ def define_export_server(input, output, session, *,
                 anchor_dir=anchor_dir,
                 tables=_all_tables,
                 audit_pipeline=normalise_audit_steps((_home_state_now or {}).get("audit_pipeline") or []),
-                t3_plot_overrides=(_home_state_now or {}).get("t3_plot_overrides") or {},
+                plot_overrides=(_home_state_now or {}).get("plot_overrides") or {},
             )
             # The notices of the build are held and shown only when the bundle is handed over: an export that is refused
             # (the files changed) hands over a zip with the refusal only, and a text about a bundle nobody receives would mislead.

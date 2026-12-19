@@ -70,7 +70,7 @@ def _make_the_session_after_an_update(tmp_path):
     # the step as it was added on m1: measured (4 rows -> 2), its `step_added` record in the audit log with the samples it removed
     first, _ = _reapply(world, tmp_path, [_step("country", ["NO"], PLACE)], version="m1")
     (node,) = first.nodes
-    state = {"session_id": sid, "audit_pipeline": [node], "t3_plot_overrides": {}, "data_analysis_recipe_sha256": register["data_analysis_recipe_sha256"], "data_batch_hash": "dbh"}
+    state = {"session_id": sid, "audit_pipeline": [node], "plot_overrides": {}, "data_analysis_recipe_sha256": register["data_analysis_recipe_sha256"], "data_batch_hash": "dbh"}
     removed = {"column": "sample_id", "ids": ["s2", "s4"], "distinct": 2, "why": ""}
     assert record_added(world.root / "user", state, RECIPE, node, what_words="keep country in NO", place_words="the joined table AM", initials="XX", removed_ids=removed) is None
     assert save_audit_session(state, manager) is None

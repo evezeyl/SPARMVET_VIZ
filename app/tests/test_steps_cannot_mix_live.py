@@ -270,7 +270,7 @@ def test_a_failed_registration_followed_by_a_success_on_other_data_still_sets_th
 
 def _put_pin(home, plot_tab, seed):
     with reactive.isolate():
-        home.home_state.set({**home.home_state.get(), "t3_plot_overrides": {plot_tab: {"random_state": seed}}})
+        home.home_state.set({**home.home_state.get(), "plot_overrides": {plot_tab: {"random_state": seed}}})
 
 
 def test_the_seed_pin_does_not_follow_the_view_to_other_data_and_comes_back(tmp_path, monkeypatch):
@@ -284,11 +284,11 @@ def test_the_seed_pin_does_not_follow_the_view_to_other_data_and_comes_back(tmp_
     home.sync()
     state = _state(home)
     assert state["session_id"] != first
-    assert state["t3_plot_overrides"] == {}, "the pin of the earlier session is not used in the new one"
+    assert state["plot_overrides"] == {}, "the pin of the earlier session is not used in the new one"
     assert save_audit_session({**state, "audit_pipeline": [_step("x")]}, home.manager) is None
     for path in _saves(home, state["session_id"]):
-        assert json.loads(path.read_text())["t3_plot_overrides"] == {}, "and is not written under the new session"
+        assert json.loads(path.read_text())["plot_overrides"] == {}, "and is not written under the new session"
     home.orchestrator.set_session_files("tiny", original)
     home.sync()
     state = _state(home)
-    assert state["session_id"] == first and state["t3_plot_overrides"] == {"subtab_p": {"random_state": 7}}
+    assert state["session_id"] == first and state["plot_overrides"] == {"subtab_p": {"random_state": 7}}

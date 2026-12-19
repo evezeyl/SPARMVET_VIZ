@@ -64,7 +64,7 @@ def test_a_reshuffle_click_that_can_be_read_still_pins_a_seed(tmp_path, monkeypa
     home, _ = _home_with_a_plot(tmp_path, monkeypatch, {"plot_reshuffle_btn_p": 1})
     with reactive.isolate():
         home.functions["_handle_reshuffle"]()
-        overrides = home.home_state.get()["t3_plot_overrides"]
+        overrides = home.home_state.get()["plot_overrides"]
     assert "random_state" in overrides["subtab_p"] and home.notes == []
 
 

@@ -83,6 +83,12 @@ class SessionFile:
     original_path: str = ""
 
 
+def _portable(text):
+    """The path as it may be written (D-1460): never a machine path. The one rule is `session_register.portable_path`."""
+    from app.modules.session_register import portable_path
+    return portable_path(text)
+
+
 def user_file_name(files: Mapping[str, SessionFile] | None, table: str | None, path, otherwise: str | None = None) -> str:
     """The name of a data file as the USER knows it, for a message: the name the file had when it came in (`original_name`) when `path` is the copy the session holds for
     `table`, else the plain name of `path`. A copy is named by the start of its hash (`data/<12 hex><suffix>`), a name nobody saw; the one helper every message about a data file uses
@@ -165,7 +171,7 @@ def session_intake(files: Mapping[str, SessionFile]) -> dict[str, dict]:
     "original_path", "path"}}`, `path` the copy the view reads now (an intake copy, or a copy in a session folder), `source` where the file came from ("uploaded", "example", W4b).
     The register uses an entry only while the file read still has that hash."""
     from app.modules.session_register import SOURCE_UPLOADED
-    return {table: {"sha256": f.sha256, "original_name": f.original_name, "source": f.origin or SOURCE_UPLOADED, "original_path": f.original_path or None, "path": str(f.path)}
+    return {table: {"sha256": f.sha256, "original_name": f.original_name, "source": f.origin or SOURCE_UPLOADED, "original_path": _portable(f.original_path), "path": str(f.path)}
             for table, f in files.items()}
 
 

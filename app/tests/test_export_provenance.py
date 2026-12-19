@@ -33,7 +33,7 @@ def prov_t3(audit_steps=None, t3_aesthetic_overrides=None):
         preset="web", dpi=300, all_plots=[],
         tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64, data_sha="d" * 64,
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), stage_keys=None,
-        audit_pipeline=audit_steps, t3_plot_overrides=t3_aesthetic_overrides,
+        audit_pipeline=audit_steps, plot_overrides=t3_aesthetic_overrides,
     )
 
 

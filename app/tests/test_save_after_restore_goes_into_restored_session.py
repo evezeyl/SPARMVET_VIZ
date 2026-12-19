@@ -36,7 +36,7 @@ def test_a_step_added_after_a_restore_is_saved_into_the_restored_session_only(tm
     restored = _seed(sm, tmp_path, "restored", steps=[_step("saved before")])
     other = _seed(sm, tmp_path, "other", steps=[_step("other session step")])
     steps_after_restore = sm.scan_t3_ghosts(restored)[0][0]["audit_pipeline"] + [_step("added after the restore")]
-    state = {"session_id": restored, "audit_pipeline": steps_after_restore, "t3_plot_overrides": {}}
+    state = {"session_id": restored, "audit_pipeline": steps_after_restore, "plot_overrides": {}}
     assert save_audit_session(state, sm) is None
     assert _latest(sm, restored) == ["saved before", "added after the restore"]
     assert _latest(sm, other) == ["other session step"]      # the other session is untouched
