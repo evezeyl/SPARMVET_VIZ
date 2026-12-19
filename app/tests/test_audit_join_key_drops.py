@@ -64,14 +64,21 @@ def recipe(*steps, tier2=()):
 
 
 def plotted(*join_steps):
-    """A whole recipe the graph can draw: two tables A and R with the six columns, the join J of them with these steps, and the plots p1 and p2 on J."""
-    names = ["sample_id", "gene", "VF_gene", "Gene_name", "year", "source"]
+    """A whole recipe the graph can draw: two tables A and R with the six columns, the join J of them with these steps, a named T2 `t2` and two named T3 `p1` and `p2` of J
+    (each holds one harmless step: a named place is written only with steps), and the plots plot_p1 and plot_p2, which read them and hold no steps (D-1426)."""
+    names = ["sample_id", "gene", "VF_gene", "Gene_name", "year", "source", "shown"]      # the plots draw `shown`, a column no test drops (a drawn column is refused, D-0782 b)
+    keep = {"action": "polars_drop_nulls"}
 
     def table():
         return {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in names}, "tier1": {"steps": []}}
-    entry = {"target_dataset": "J", "mapping": {"x": "year"}, "layers": [{"name": "plotnine_geom_bar"}]}
-    return {"data_schemas": {"A": table(), "R": table()}, "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "R"}], "tier1": {"steps": list(join_steps)}}},
-            "analysis_groups": {"g": {"plots": {"p1": dict(entry), "p2": dict(entry)}}}}
+
+    def place(kind, from_, label):
+        return {"ui_label": label, "from": from_, "steps": [dict(keep)]}
+    entry = {"ui_label": "P", "mapping": {"x": "shown"}, "layers": [{"name": "plotnine_geom_bar"}]}
+    join_table = {"ui_label": "J", "from": ["A", "R"], "tier1": {"steps": list(join_steps)}, "tier2": {"t2": place("T2", "J", "Second")},
+                  "tier3": {"p1": place("T3", "t2", "Steps of p1"), "p2": place("T3", "t2", "Steps of p2")}}
+    return {"data_schemas": {"A": table(), "R": table()}, "joins": {"J": join_table},
+            "analysis_groups": {"g": {"ui_label": "G", "plots": {"plot_p1": {**entry, "from": "p1"}, "plot_p2": {**entry, "from": "p2"}}}}}
 
 
 def drop_step(column, plot="subtab_p1", reason="", step_id=None):
@@ -222,12 +229,13 @@ def test_without_a_recipe_the_trial_judges_nothing_and_tries_the_drop(monkeypatc
 
 
 def test_several_columns_at_once_next_to_a_key_are_all_tried_at_a_plot(monkeypatch):
-    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `year` is the x of the plots, so a plot reads it and it is refused with the sentence of
+    """ADAPTED (D-0358): before, one key among the deselected columns refused ALL of them. ADAPTED again (D-0782 point b): `shown` is the x of the plots, so a plot reads it and it is refused with the sentence of
     that rule; the columns no plot draws are all tried."""
     world = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "gene", "source")])
     assert _nodes_of(world) == [("sample_id", "T3:p1"), ("gene", "T3:p1"), ("source", "T3:p1")]
-    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in COLUMNS if c not in ("sample_id", "year")])
-    assert _nodes_of(drawn) == [] and "drawn by the plot p1" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
+    with_shown = COLUMNS + ["shown"]          # `shown` is the x of the plots
+    drawn = _trial_of_drop(monkeypatch, COMPOSITE_RECIPE, [c for c in with_shown if c not in ("sample_id", "shown")], columns=with_shown)
+    assert _nodes_of(drawn) == [] and "drawn by the plot P (plot_p1)" in drawn.notes[-1] and drawn.notes[-1].endswith("Nothing was tried."), drawn.notes[-1]
 
 
 def test_a_filter_on_either_column_of_a_two_name_key_carries_the_warning():
@@ -480,7 +488,7 @@ def test_a_restored_session_with_a_drop_the_rule_refuses_restores_the_rest_and_t
         assert steps_of(s.state()) == {"T3:p1": [("filter_row", "year"), ("drop_column", "source")]}
         told = s.texts("STAND-IN")
         assert len(told) == 1, s.notes
-        assert "sample_id" in told[0] and "Plot p1 (tier 3)" in told[0] and "Plot p2 (tier 3)" in told[0]
+        assert "sample_id" in told[0] and "Place p1 (tier 3)" in told[0] and "Place p2 (tier 3)" in told[0]
         assert "not needed" in told[0], "the reason the user wrote is in the message"
         assert "row filter or row exclusion" in told[0]
         assert any(t == "warning" for t, m in s.notes if "STAND-IN" in m)
