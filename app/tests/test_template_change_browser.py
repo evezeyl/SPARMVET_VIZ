@@ -164,6 +164,7 @@ def test_changed_template_notice_first_nothing_drawn_then_keep_runs_the_copy(pag
 def test_changed_template_start_new_session_runs_the_new_template_without_data(page: Page, app):
     # a second change on a fresh page: the session of the first test was kept against ITS template; change the template once more
     f = app.recipes / f"{RECIPE}.yaml"
+    assert f"ui_label: {NEW}" in f.read_text(), "the test before this one stopped before it changed the template: this one has nothing to test"
     f.write_text(f.read_text().replace(f"ui_label: {NEW}", "ui_label: Typing Third", 1))
     _open_app(page, app.url)
     _choose(page, RECIPE)
