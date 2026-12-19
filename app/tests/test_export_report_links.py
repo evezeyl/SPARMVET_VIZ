@@ -74,7 +74,7 @@ def test_a_plot_without_audited_steps_links_the_table_it_reads(tmp_path, monkeyp
     folder, links = _data_links(archive)
     assert [t for t in links if "T3_data" in t] == ["C/T3_data_p.tsv"]
     assert all(f"{folder}/{t}" in set(archive.namelist()) for t in links)
-    assert any(t.endswith("T1_data.tsv") for t in links), "the raw data is still linked"
+    assert any(t.endswith("T1.tsv") for t in links), "the raw data is still linked"
 
 
 def test_the_t2_file_is_linked_when_the_bundle_has_one(tmp_path, monkeypatch):
@@ -104,12 +104,12 @@ def test_a_plot_with_no_target_table_links_the_data_where_it_is(tmp_path, monkey
     folder, links = _data_links(archive)
     names = set(archive.namelist())
     assert [t for t in links if f"{folder}/{t}" not in names] == [], links
-    assert any(t.endswith("T1_data.tsv") for t in links)
+    assert any(t.endswith("T1.tsv") for t in links)
 
 
 def test_the_t1_file_is_linked_only_when_it_was_written(tmp_path, monkeypatch):
-    """MUTATION L4 fails here (`if _data_key in exported_dfs` always true): a T1 write that fails leaves `T1_data_ERROR.txt` and no
-    `T1_data.tsv`, so the report must not link it."""
+    """MUTATION L4 fails here (`if _data_key in exported_dfs` always true): a T1 write that fails leaves `T1_ERROR.txt` and no
+    `T1.tsv`, so the report must not link it."""
     from unittest import mock
     world = World(tmp_path)
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
@@ -117,7 +117,7 @@ def test_the_t1_file_is_linked_only_when_it_was_written(tmp_path, monkeypatch):
     monkeypatch.setattr(world.orch, "materialize_tier1", mock.Mock(side_effect=RuntimeError("the tier 1 table broke")))
     archive = zipfile.ZipFile(io.BytesIO(_run(function)[0]))
     names = set(archive.namelist())
-    assert any(n.endswith("T1_data_ERROR.txt") for n in names) and not any(n.endswith("/T1_data.tsv") for n in names)
+    assert any(n.endswith("T1_ERROR.txt") for n in names) and not any(n.endswith("/T1.tsv") for n in names)
     folder, links = _data_links(archive)
-    assert not any(t.endswith("T1_data.tsv") for t in links), links
+    assert not any(t.endswith("T1.tsv") for t in links), links
     assert [t for t in links if f"{folder}/{t}" not in names] == []

@@ -133,7 +133,7 @@ def test_the_bundle_records_the_keys_and_has_the_data(loaded):
     assert "export_scope" not in readme and "export_scope" not in run
     print(f"EXPORT_PLOTS={len(pictures)} FORMATS={sorted(set(pictures.values()))}")
 
-    assert any(n.endswith("T1_data.tsv") for n in names)
+    assert any(n.endswith("T1.tsv") for n in names)
     assert any("/plots/" in n and not n.endswith("_ERROR.txt") for n in names)
     errors = {n: z.read(n).decode() for n in names if n.endswith("_ERROR.txt")}
     assert not errors, errors

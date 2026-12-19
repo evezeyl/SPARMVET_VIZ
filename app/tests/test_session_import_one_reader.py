@@ -326,7 +326,7 @@ def test_row_2_a_zip_with_no_session(tmp_path):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
         z.writestr("export/effective_run.yaml", "a: 1\n")
-        z.writestr("export/T1_data.tsv", "a\n1\n")
+        z.writestr("export/T1.tsv", "a\n1\n")
     assert_refused(empty_app(tmp_path), out.getvalue(), "holds no session", "nothing was written")
 
 
@@ -664,9 +664,9 @@ def test_the_round_trip_export_import_restore_gives_the_same_audited_tables(tmp_
     manager.write_t3_ghost(sid, [t1, t3], {})
     first_members, yielded = export(world, monkeypatch, [t1, t3], manager, sid)
     audited = sorted(n for n in first_members if n.endswith("_audited.tsv") or "/T3_data_" in n or n.rsplit("/", 1)[-1].startswith("T3_data_"))
-    assert any(n.endswith("T1_data_audited.tsv") for n in audited) and any(n.endswith("T3_data_p.tsv") for n in audited), audited
-    originals = {n: first_members[n] for n in first_members if n.endswith("T1_data.tsv")}
-    assert first_members[next(n for n in audited if n.endswith("T1_data_audited.tsv"))] != originals[next(n for n in originals)], "the audit really changed a table"
+    assert any(n.endswith("T1_audited.tsv") for n in audited) and any(n.endswith("T3_data_p.tsv") for n in audited), audited
+    originals = {n: first_members[n] for n in first_members if n.endswith("T1.tsv")}
+    assert first_members[next(n for n in audited if n.endswith("T1_audited.tsv"))] != originals[next(n for n in originals)], "the audit really changed a table"
 
     second_world = Wide(tmp_path / "second")
     (second_world.data_dir / "T.tsv").write_text("sample_id\tgroup\nz1\tZ\nz2\tZ\n")      # the other computer's own file for this table: not the data of the session

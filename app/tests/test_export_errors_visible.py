@@ -79,7 +79,7 @@ def test_data_source_paths_that_cannot_be_read_are_a_problem_of_the_provenance()
 def test_data_source_paths_that_can_be_read_are_no_problem():
     """The control."""
     prov = _prov(SimpleNamespace(recipe_run=lambda recipe_id: None, get_source_files=lambda recipe_id: {"T": "/data/T.tsv"}))
-    assert prov["data_source_paths"] == {"T": "/data/T.tsv"} and prov["problems"] == []
+    assert prov["data_source_paths"] == {"T": "T.tsv"} and prov["problems"] == []
 
 
 def test_the_generator_shows_the_problems_of_the_provenance(tmp_path, monkeypatch):
@@ -190,7 +190,7 @@ def test_the_error_files_of_the_zip_are_summarised_on_screen(tmp_path, monkeypat
     monkeypatch.setattr(world.orch, "materialize_tier1", mock.Mock(side_effect=RuntimeError("the tier 1 table broke")))
     yielded = _run(function)
     names = zipfile.ZipFile(io.BytesIO(yielded[0])).namelist()
-    assert any(n.endswith("T1_data_ERROR.txt") for n in names), "the file is still written"
+    assert any(n.endswith("T1_ERROR.txt") for n in names), "the file is still written"
     summaries = [m for t, m in notes if "ERROR.txt" in m]
     assert len(summaries) == 1 and "the tier 1 table broke" in summaries[0] and ". Suggestion:" in summaries[0], notes
     monkeypatch.setattr(world.orch, "materialize_tier1", real)
@@ -240,9 +240,9 @@ def test_the_summary_has_the_reason_without_the_remedy_and_each_remedy_after_a_s
     assert "geom_barr" in text and "is not a registered plot component" in text, text
     assert "Fix:" not in text, text
     assert text.count("Suggestion:") == 2, text
-    assert "Suggestion: write geom_bar" in text and "Suggestion: open the *_ERROR.txt files" in text, text
+    assert "Suggestion: write plotnine_geom_bar" in text and "Suggestion: open the *_ERROR.txt files" in text, text
     reason, _, remedies = text.partition(". Suggestion:")
-    assert "write geom_bar" not in reason, "the reason holds the problem only"
+    assert "write plotnine_geom_bar" not in reason, "the reason holds the problem only"
 
 
 def _refused_export(tmp_path, monkeypatch, extra_values=None, patch=None):

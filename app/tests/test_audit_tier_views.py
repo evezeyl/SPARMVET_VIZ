@@ -1,7 +1,7 @@
 """HOME's T1 and T2 views in Audit mode show the AUDITED tables (D-0622), the same tables the export writes (D-0619).
 
 Proved headless on the demo `1_test_data_ST22_dummy` and its real data (the engine builds the tables), through `PlaceAudit.table_lazy` (the one function HOME's T1 and T2 views call):
-- a filter written at the tier 1 of ResFinder: the T1 view of ResFinder is the audited table (the sample is gone, the original has it) and equals what the export writes as `T1_data_audited.tsv`;
+- a filter written at the tier 1 of ResFinder: the T1 view of ResFinder is the audited table (the sample is gone, the original has it) and equals what the export writes as `T1_audited.tsv`;
   its T2 view is the audited tier 2; a table built from ResFinder (ResFinder_with_metadata, which has no tier-2 steps) shows the audited T1 as its T2 (its T2 is its T1);
 - a table no step reaches (MLST, and ResFinder_with_metadata for a step at the tier 2 of ResFinder, which it does not read) is None: the view shows the original, and the badge says so;
 - a filter written at the tier 2 of ResFinder: the T1 view stays the original, the T2 view is audited;

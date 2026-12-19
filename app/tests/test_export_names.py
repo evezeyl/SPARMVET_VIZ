@@ -3,7 +3,7 @@
 What is checked, headless, with small invented data under `tmp_path`:
 - pure: the label keeps its letters (NFC, other characters `_`, 40 characters, a reserved name gets a `_`); the folder of a table key keeps its letters and two keys that would share a folder get two
   (`name`, `name_2`); a plot's file is its id in NFC; the figure id and the render name are ASCII and one to one (two plots whose ids differ only in a letter do not share a cross-reference);
-- through the real download generator, on a recipe with two plotted tables: ids that differ only in the Nordic letters give two folders, each with its own `T1_data.tsv` and its own plot; ids that differ
+- through the real download generator, on a recipe with two plotted tables: ids that differ only in the Nordic letters give two folders, each with its own `T1.tsv` and its own plot; ids that differ
   only by capitals (a file system that ignores capitals would merge them) give `Tab` and `tab_2`; the README and the report name the folder of each table; every member name of the zip is NFC and a
   UTF-8 name; the same export twice gives the same names (the order is the order of the recipe);
 - the name of the download: the letters stay, it is NFC, and Shiny turns a name with letters into the RFC 5987 form (`filename*=utf-8''...`) (read from the installed Shiny: a test fails when that
@@ -170,7 +170,7 @@ def _members(z):
 
 
 def _folders_with_data(z):
-    return sorted({n.split("/")[1] for n in z.namelist() if n.endswith("/T1_data.tsv")})
+    return sorted({n.split("/")[1] for n in z.namelist() if n.endswith("/T1.tsv")})
 
 
 def test_ids_that_differ_only_in_the_nordic_letters_get_their_own_folders(tmp_path, monkeypatch):
@@ -179,7 +179,7 @@ def test_ids_that_differ_only_in_the_nordic_letters_get_their_own_folders(tmp_pa
     assert "EXPORT_NOT_CREATED.txt" not in z.namelist(), z.namelist()
     assert _folders_with_data(z) == sorted(ids), "one folder for each id, with the letters, no `_` and no suffix"
     for number, tid in enumerate(ids):
-        text = z.read(next(n for n in z.namelist() if n.endswith(f"/{tid}/T1_data.tsv"))).decode("utf-8")
+        text = z.read(next(n for n in z.namelist() if n.endswith(f"/{tid}/T1.tsv"))).decode("utf-8")
         own = [line for line in text.splitlines() if line.endswith("\tfalse")]                   # a line the table has; the others are lines completed from the other tables
         assert [line.split("\t")[0] for line in own] == [f"s{number}a", f"s{number}b", f"s{number}c"], "each folder holds the data of its own table"
     plots = [n for n in z.namelist() if "/plots/" in n]

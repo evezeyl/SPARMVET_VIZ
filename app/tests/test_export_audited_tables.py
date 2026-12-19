@@ -6,7 +6,7 @@ them (`audit_export_harness.audit_kwargs`: the same `PlaceAudit`).
 
 What is proved:
 - an export made in Audit mode writes, for every table an audit step changes (the table of the place and every table built from it), the audited table at each tier beside the
-  original: `T1_data_audited.tsv` beside `T1_data.tsv`, `T2_data_audited.tsv`; the original file is the file of an export with no audit step, byte for byte;
+  original: `T1_audited.tsv` beside `T1.tsv`, `T2_data_audited.tsv`; the original file is the file of an export with no audit step, byte for byte;
 - a table beside the place has no audited file (U, V and D for a step at T1 of T); a step at the tier 3 of a plot changes no table, so no audited table file;
 - the audited file equals the audited table the audit copy gives (the table HOME's plot reads): same rows, same columns;
 - an export made in Exploration mode keeps today's table files: the originals only, whatever audit steps exist; the plots and the T3 file of the plot are audited in both modes;
@@ -68,19 +68,19 @@ def test_in_audit_mode_a_table_an_audit_step_changes_has_its_audited_file_beside
     plain, _ = export(tmp_path / "plain", monkeypatch, [], in_audit=True)
     members, world = export(tmp_path / "audit", monkeypatch, [step("T1:T")], in_audit=True)
     assert audited_names(plain) == [], "no step, no audited file"
-    assert audited_names(members) == ["C/T1_data_audited.tsv", "T/T1_data_audited.tsv"], "the table of the place and the table built from it"
+    assert audited_names(members) == ["C/T1_audited.tsv", "T/T1_audited.tsv"], "the table of the place and the table built from it"
     for table in ("T", "C"):
-        original, audited = tsv(members, f"{table}/T1_data.tsv"), tsv(members, f"{table}/T1_data_audited.tsv")
+        original, audited = tsv(members, f"{table}/T1.tsv"), tsv(members, f"{table}/T1_audited.tsv")
         assert original.height > audited.height > 0, table
         assert set(audited["group"]) == {"A"} and set(original["group"]) > {"A"}
         assert audited.columns == original.columns
-        assert members[f"{table}/T1_data.tsv"] == plain[f"{table}/T1_data.tsv"], "the original file is what an export with no audit step writes"
+        assert members[f"{table}/T1.tsv"] == plain[f"{table}/T1.tsv"], "the original file is what an export with no audit step writes"
 
 
 def test_a_table_beside_the_place_has_no_audited_file(tmp_path, monkeypatch):
     members, _ = export(tmp_path, monkeypatch, [step("T1:T")], in_audit=True)
     for beside in ("U", "V", "D"):
-        assert f"{beside}/T1_data.tsv" in members and f"{beside}/T1_data_audited.tsv" not in members, beside
+        assert f"{beside}/T1.tsv" in members and f"{beside}/T1_audited.tsv" not in members, beside
 
 
 def test_the_audited_file_equals_the_audited_table_the_audit_copy_gives_for_the_plot(tmp_path, monkeypatch):
@@ -88,7 +88,7 @@ def test_the_audited_file_equals_the_audited_table_the_audit_copy_gives_for_the_
     members, world = export(tmp_path, monkeypatch, nodes, in_audit=True)
     audit = PlaceAudit(world.orch, world.root / "user" / "anchors", world.root / "user" / "audit_anchors")
     home = audit.plot_lazy("tiny", "p", nodes).collect()                      # the table HOME's plot reads in Audit mode (p reads C, which has no tier 2)
-    exported = tsv(members, "C/T1_data_audited.tsv")
+    exported = tsv(members, "C/T1_audited.tsv")
     assert exported.columns == home.columns
     assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list()
     assert exported.equals(tsv(members, "C/T3_data_p.tsv")), "the plot is drawn from the audited table: its T3 file is the same rows"
@@ -99,8 +99,8 @@ def test_in_exploration_mode_the_table_files_stay_the_originals_whatever_audit_s
     members, _ = export(tmp_path / "expl", monkeypatch, [step("T1:T")], in_audit=False)
     assert audited_names(members) == []
     for table in ("T", "C", "U", "V", "D"):
-        assert members[f"{table}/T1_data.tsv"] == plain[f"{table}/T1_data.tsv"], table
-    assert "C/T3_data_p.tsv" in members and tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1_data.tsv").height, "the plot and its T3 file are audited in both modes"
+        assert members[f"{table}/T1.tsv"] == plain[f"{table}/T1.tsv"], table
+    assert "C/T3_data_p.tsv" in members and tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1.tsv").height, "the plot and its T3 file are audited in both modes"
     readme = members["README.txt"].decode()
     assert "Exploration mode, where the table files are not audited" in readme
 
@@ -109,14 +109,14 @@ def test_a_step_at_the_tier3_of_a_plot_changes_no_table_so_no_audited_table_file
     members, _ = export(tmp_path, monkeypatch, [step("T3:p")], in_audit=True)
     assert audited_names(members) == []
     assert "no audit step changes a table here" in members["README.txt"].decode()
-    assert tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1_data.tsv").height
+    assert tsv(members, "C/T3_data_p.tsv").height < tsv(members, "C/T1.tsv").height
 
 
 def test_a_step_at_the_tier2_of_a_table_gives_an_audited_tier2_and_an_unchanged_tier1(tmp_path, monkeypatch):
     members, _ = export(tmp_path, monkeypatch, [step("T2:C")], in_audit=True)
     assert audited_names(members) == ["C/T2_data_audited.tsv"], "tier 1 of C is the original's: no audited tier 1"
     readme = members["README.txt"].decode()
-    assert "the original tier 2 of this table is its tier 1 (C/T1_data.tsv" in readme, "the recipe has no tier-2 step for C: its tier 2 is its tier 1"
+    assert "the original tier 2 of this table is its tier 1 (C/T1.tsv" in readme, "the recipe has no tier-2 step for C: its tier 2 is its tier 1"
 
 
 def test_readme_and_report_say_which_file_is_which_and_which_steps_made_the_difference(tmp_path, monkeypatch):
@@ -124,11 +124,11 @@ def test_readme_and_report_say_which_file_is_which_and_which_steps_made_the_diff
     members, _ = export(tmp_path, monkeypatch, [node], in_audit=True)
     readme = members["README.txt"].decode()
     assert "This export was made in Audit mode" in readme
-    assert "T/T1_data_audited.tsv is the T1 table of 'T' with the audit steps applied; T/T1_data.tsv is the original" in readme
-    assert f"{node['id']} (at Table T (tier 1))" in readme and "C/T1_data_audited.tsv is the T1 table of 'C'" in readme
+    assert "T/T1_audited.tsv is the T1 table of 'T' with the audit steps applied; T/T1.tsv is the original" in readme
+    assert f"{node['id']} (at Table T (tier 1))" in readme and "C/T1_audited.tsv is the T1 table of 'C'" in readme
     report = members["report.qmd"].decode()
-    assert "come twice, the original and the audited one" in report and "T/T1_data_audited.tsv" in report
-    assert "[Audited raw data (T1)](C/T1_data_audited.tsv)" in report
+    assert "come twice, the original and the audited one" in report and "T/T1_audited.tsv" in report
+    assert "[Audited raw data (T1)](C/T1_audited.tsv)" in report
     assert "Audit mode" in readme and "audited_files" not in readme
 
 
@@ -139,13 +139,13 @@ def test_the_steps_of_the_three_tiers_in_one_export_the_t3_file_equals_the_table
     home = audit.plot_lazy("tiny", "p", nodes).collect()
     exported = tsv(members, "C/T3_data_p.tsv")
     assert exported["sample_id"].to_list() == home["sample_id"].cast(pl.String).to_list() and exported.columns == home.columns
-    original = tsv(members, "C/T1_data.tsv")
+    original = tsv(members, "C/T1.tsv")
     assert exported.height < original.height and "s1" not in exported["sample_id"].to_list() and "s2" not in exported["sample_id"].to_list()
     import yaml
     record = yaml.safe_load(members["audit_steps.yaml"])
     assert [(r["id"], r["written_at"]) for r in record["steps_by_place"]] == [(n["id"], n["place"]) for n in nodes]
-    assert audited_names(members) == ["C/T1_data_audited.tsv", "C/T2_data_audited.tsv", "T/T1_data_audited.tsv"]
-    assert tsv(members, "C/T2_data_audited.tsv").height == tsv(members, "C/T1_data_audited.tsv").height - 1, "the step at tier 2 of C removes s1 there and no more"
+    assert audited_names(members) == ["C/T1_audited.tsv", "C/T2_data_audited.tsv", "T/T1_audited.tsv"]
+    assert tsv(members, "C/T2_data_audited.tsv").height == tsv(members, "C/T1_audited.tsv").height - 1, "the step at tier 2 of C removes s1 there and no more"
 
 
 # -------------------------------------------------------------------------------------- no audit recipe in the bundle (D-1311)

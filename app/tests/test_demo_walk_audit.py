@@ -233,7 +233,7 @@ def stage_export(page: Page, expected: dict) -> None:
     names = z.namelist()
     assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "the export was refused"
     assert not [n for n in names if n.endswith("_ERROR.txt")], [n for n in names if n.endswith("_ERROR.txt")]
-    audited = next((n for n in names if n.endswith("/ResFinder/T1_data_audited.tsv")), None)
+    audited = next((n for n in names if n.endswith("/ResFinder/T1_audited.tsv")), None)
     assert audited, f"no audited table file of ResFinder in {names}"
     assert 0 < len(z.read(audited).decode().strip().splitlines()) - 1
     plot_table = next(z.read(n).decode() for n in names if n.endswith(f"/T3_data_{PLOT}.tsv"))
