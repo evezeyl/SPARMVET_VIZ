@@ -314,12 +314,31 @@ class Migration:
         self.read_tables()
         self.read_plots()
         self.read_mapping()
+        if self.already_placed():
+            self.rename_components()           # a second run: the places are written, only a name that is still old is replaced
+            return
         self.plan()
         self.write_joins()
         self.write_places()
         self.write_plots()
         self.rename_components()
         self.find_repeats()
+
+    def already_placed(self) -> bool:
+        """True when every place of the mapping is already written as a key of the tier 2 or tier 3 of its table (the recipe was migrated before)."""
+        if not self.places:
+            return False
+        for place in self.places.values():
+            table = self.tables.get(self.new_table(place.table))
+            if table is None:
+                return False
+            written = set()
+            for pair in (table.tier2_pair, table.tier3_pair):
+                if pair is not None and isinstance(pair[1], yaml.MappingNode) and self.rec.old_tier(self.main, pair[0], pair[1]) is None:
+                    written.update(k.value for k, _ in pair[1].value)
+            if place.id not in written:
+                return False
+        return True
 
     def read_tables(self) -> None:
         root = self.main.root
