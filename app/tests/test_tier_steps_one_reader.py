@@ -28,7 +28,7 @@ KEYS = ("steps", "audit_steps")
 # split on spaces: the guard `test_browser_tests_no_venv_path.py` forbids a quoted dot-venv name followed by a comma in test code, and this is a folder name, not a path
 SKIP_PARTS = frozenset("tests build .venv __pycache__ node_modules".split())
 
-# S5/S6 are changing the counts of audit_run.py, orchestrator.py, view_badge.py, app/shared/build.py and table_keys.py: left to them, not corrected here
+# S5 corrected audit_run.py (place_steps) and view_badge.py (it reads no steps any more); orchestrator.py, app/shared/build.py and table_keys.py are the work of S6 and the key worker, not corrected here
 # file (relative to the project root) -> (number of direct reads or writes of the key, why that file may do it)
 ALLOWED = {
     "libs/utils/src/utils/recipe_tiers.py": (7, "the helper module itself (read in the file, S7 pass): strips the audit steps (`without_audit_steps`, lines 155-156), judges the shape of a body (172), reads the steps of a named place (`place_steps`, 268) and asks whether a table has a named T2 with steps (306); its readers use a key held in a variable"),
@@ -56,8 +56,7 @@ MUST_USE_THE_HELPER = {
     "app/shared/build.py": {"tier2_steps": 1, "tier3_steps": 1, "tier_steps": 2},   # BP-S8b, BP-S8c: `tier2_parts`, `tier3_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
     "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},   # the keys hold the recipe's own steps and the audit steps in two parts
     "app/modules/engine_record.py": {"step_list": 2},
-    "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
-    "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)
+    "app/modules/audit_run.py": {"place_steps": 4},   # 4: whether a named place has steps (the audit copy's, the original's), through `recipe_tiers.place_steps`, which keeps the audit steps (S5)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
     "app/handlers/export_handlers.py": {"tier2_steps": 5, "tier3_steps": 2},   # 5: the T2 file and the two stage keys, `_reads_tier` (which table a plot with no step of its own reads, for the T3 file of every plot, D-1269), and the T2 of a table no plot reads (D-1365)
