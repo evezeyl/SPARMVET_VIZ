@@ -1874,7 +1874,7 @@
  },
  "guide_direction": {
   "field": "own",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
@@ -1942,7 +1942,7 @@
  },
  "guide_legend": {
   "field": "modified",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
@@ -1977,7 +1977,7 @@
  },
  "guide_ncol": {
   "field": "own",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
@@ -2045,7 +2045,7 @@
  },
  "guide_nrow": {
   "field": "own",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
@@ -2080,7 +2080,7 @@
  },
  "guide_reverse": {
   "field": "own",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
@@ -2115,7 +2115,7 @@
  },
  "guide_title": {
   "field": "own",
-  "note": "drawn alone in a fresh process by the code before the rename; the same component drawn after the 190 others in one process gives another picture (see the report)",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
   "recipe": {
    "plots": {
     "p": {
