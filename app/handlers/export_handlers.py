@@ -31,6 +31,7 @@ from shiny import reactive, render, ui
 from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
+from app.modules.program_run import run_group
 from app.modules.export_names import (bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, plot_table_error_member, plot_table_member,
                                       render_name)
 from app.modules.flush_now import flush_soon
@@ -2217,7 +2218,6 @@ def define_export_server(input, output, session, *,
             zf.writestr(f"{bundle_dir}/{REPORT_PDF_FILTER_NAME}", REPORT_PDF_FILTER)
 
             # ── Render report with Quarto ─────────────────────────────────
-            import subprocess as _sp
             out_ext = {"html": "html", "pdf": "pdf", "docx": "docx"}.get(report_fmt, "html")
             rendered_report_bytes = None
             render_stderr = ""
@@ -2234,9 +2234,9 @@ def define_export_server(input, output, session, *,
                 for p_id, raw in qmd_plot_bytes.items():
                     (render_tmp / f"{render_name(p_id)}.{qmd_plot_fmt}").write_bytes(raw)
                 try:
-                    result = _sp.run(
+                    result = run_group(
                         render_command(str(qmd_tmp), out_ext, os.environ),
-                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=render_timeout(out_ext),
+                        encoding="utf-8", errors="replace", timeout=render_timeout(out_ext),
                         cwd=str(report_tmp_path),
                     )
                     render_stderr = result.stderr or ""

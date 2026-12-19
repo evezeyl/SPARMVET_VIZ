@@ -1,0 +1,107 @@
+"""run_group ends the WHOLE tree of programs at a timeout, at an error and at the end (the Quarto render left Chrome and deno running, 2026-12-18).
+
+# @deps
+# consumes: app/modules/program_run.py
+# @end_deps
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_program_run.py -q
+"""
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+
+from app.modules.program_run import run_group
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the check of a process by number below is POSIX only")
+
+# A harmless fake of `quarto`: it starts a child (a sleeping python, detached from the pipes like a browser that was started), writes the child's number to a file, then sleeps itself.
+PARENT = (
+    "import subprocess, sys, time\n"
+    "dn = subprocess.DEVNULL\n"
+    "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], stdin=dn, stdout=dn, stderr=dn)\n"
+    "open(sys.argv[1], 'w').write(str(child.pid))\n"
+    "time.sleep(float(sys.argv[2]))\n"
+    "sys.exit(int(sys.argv[3]))\n"
+)
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    try:   # a zombie is not running
+        return "Z" not in open(f"/proc/{pid}/stat").read().split(") ")[-1][:2]
+    except OSError:
+        return False
+
+
+def gone(pid: int, wait: float = 5.0) -> bool:
+    end = time.monotonic() + wait
+    while time.monotonic() < end:
+        if not alive(pid):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def start(tmp_path, sleep: float, code: int = 0, **kw):
+    pidfile = tmp_path / "child.pid"
+    try:
+        result = run_group([sys.executable, "-c", PARENT, str(pidfile), str(sleep), str(code)], **kw)
+    finally:
+        child = int(pidfile.read_text()) if pidfile.exists() else None
+    return result, child
+
+
+def test_a_timeout_ends_the_children_too(tmp_path):
+    pidfile = tmp_path / "child.pid"
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_group([sys.executable, "-c", PARENT, str(pidfile), "60", "0"], timeout=2)
+    child = int(pidfile.read_text())
+    assert gone(child), "the child of the program is still running after the timeout"
+
+
+def test_plain_subprocess_run_leaves_the_child_which_is_the_fault(tmp_path):
+    pidfile = tmp_path / "child.pid"
+    with pytest.raises(subprocess.TimeoutExpired):
+        subprocess.run([sys.executable, "-c", PARENT, str(pidfile), "60", "0"], capture_output=True, timeout=2)
+    child = int(pidfile.read_text())
+    try:
+        assert alive(child), "if this fails the fault no longer shows with subprocess.run and the test above proves nothing"
+    finally:
+        os.kill(child, 9)
+
+
+def test_an_error_while_waiting_ends_the_children_too(tmp_path):
+    pidfile = tmp_path / "child.pid"
+    # an exception raised in the middle of the wait (the cancel of an export) is the same path as a timeout: BaseException
+    import threading
+    import _thread
+    timer = threading.Timer(1.5, _thread.interrupt_main)
+    timer.start()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            run_group([sys.executable, "-c", PARENT, str(pidfile), "60", "0"], timeout=30)
+    finally:
+        timer.cancel()
+    assert gone(int(pidfile.read_text())), "the child is still running after the interruption"
+
+
+def test_a_child_left_after_a_normal_end_ends_too_and_the_result_is_kept(tmp_path):
+    result, child = start(tmp_path, sleep=1.0, code=3, timeout=20)
+    assert result.returncode == 3 and result.stdout == "" and result.stderr == ""
+    assert gone(child), "a program left running after the render ended"
+
+
+def test_the_output_is_captured_as_text(tmp_path):
+    result = run_group([sys.executable, "-c", "import sys; print('a'); sys.stderr.write('b')"], encoding="utf-8", timeout=20)
+    assert result.stdout.strip() == "a" and result.stderr == "b" and result.returncode == 0
+
+
+def test_a_missing_program_raises_file_not_found(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        run_group(["no_such_program_xyz"], timeout=5)
