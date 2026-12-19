@@ -155,10 +155,10 @@ def describe_failure(exc: BaseException, name: str, culprit: Optional[tuple], pa
             example = 3 if default > 1 else 0.5
             return f"the value {value!r} for '{key}' is not a number", f"write a number, for example {key}: {example}"
         fix = f"check the allowed values of '{key}' for {name} in the plotnine documentation, or remove '{key}' to use its default"
-        if (is_family(name, "theme") and name != "theme_custom" and isinstance(value, dict)
+        if (is_family(name, "theme") and name != "step_theme_custom" and isinstance(value, dict)
                 and str(value.get("name", "")).startswith("element_")):
-            fix += (f". Suggestion: a named theme does not take an element; write the element in a theme_custom layer "
-                    f"(for axis text, an element_text layer with target: {key})")
+            fix += (f". Suggestion: a named theme does not take an element; write the element in a step_theme_custom layer "
+                    f"(for axis text, a modif_element_text layer with target: {key})")
         return (f"the value {value!r} for '{key}' is refused by plotnine ({type(exc).__name__}: {_short(exc)})", fix)
     return (f"plotnine refused it ({type(exc).__name__}: {_short(exc)})",
             f"check the parameters of this layer against the plotnine documentation of {name}")

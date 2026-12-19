@@ -287,8 +287,8 @@ def handle_guide_label(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
     raise CannotAct(
         "guide_label cannot work: it passes `labels` to plotnine's guide_legend, which has no such argument",
-        "set the label text with `labels` on the scale (for example scale_fill_manual with labels: [A, B]) and the look of the legend "
-        "labels with element_text and target legend_text_legend (element_blank hides them); guide_label waits for a decision")
+        "set the label text with `labels` on the scale (for example plotnine_scale_fill_manual with labels: [A, B]) and the look of the legend "
+        "labels with modif_element_text and target legend_text_legend (element_blank hides them); guide_label waits for a decision")
 
 
 @register_plot_component("step_guide_direction", renamed_from="guide_direction", ui_schema={

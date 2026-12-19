@@ -42,7 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
-from utils.component_names import is_family
+from utils.component_names import is_family, plotnine_name_of
 from utils.random_layers import is_random_layer, is_seed_value
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -177,6 +177,7 @@ def actions_at(tier: str, engine: Any, catalogs: dict) -> Tuple[str, ...]:
 def _plotnine_note(name: str, kinds: dict) -> str:
     """What a plot component is to plotnine (ADR-106 V1), added to a message about its arguments so the maker knows where to look."""
     kind = kinds.get(name)
+    name = plotnine_name_of(name)   # plotnine's own name of the object, not the prefixed name of the component
     if kind == "exact":
         return f" (exactly plotnine's {name}: its arguments are plotnine's)"
     if kind == "modified":
