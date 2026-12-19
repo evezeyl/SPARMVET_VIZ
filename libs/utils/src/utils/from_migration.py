@@ -26,6 +26,8 @@ the mapping names. A second run finds nothing to do.
 """
 import bisect
 import copy
+import errno
+import hashlib
 import json
 import os
 import re
@@ -57,6 +59,8 @@ class Outcome:
     unnamed: List[str] = field(default_factory=list)          # places that need a name the mapping does not give
     order: List[Path] = field(default_factory=list)           # the files to write, the included files first and the recipe file last
     not_carried: List[str] = field(default_factory=list)      # texts of the old recipe that the new one does not hold: "file line N: text" (a merge replaced them)
+    originals: Dict[Path, str] = field(default_factory=dict)  # the sha256 of the bytes each file to write had when the plan was made
+    read: List[Path] = field(default_factory=list)            # every file the plan read (the recipe and the files it includes)
 
 
 # -- the text of one file ------------------------------------------------------------------------------------------------
@@ -146,6 +150,27 @@ def quote(text: str) -> str:
     return json.dumps(text, ensure_ascii=False)
 
 
+def name_text(name: str) -> str:
+    """An id as it must be written so that YAML reads it back as the same text: as it is, or in quotes when YAML would read a number or a word (2024, on)."""
+    try:
+        if yaml.safe_load(name) == name:
+            return name
+    except yaml.YAMLError:
+        pass
+    return quote(name)
+
+
+STR_TAG = "tag:yaml.org,2002:str"
+
+
+def word_problem(what: str, node) -> Optional[str]:
+    """One plain line when an id is read by YAML as a number or a word (2024, on, yes), not as text; None when it is text."""
+    if isinstance(node, yaml.ScalarNode) and node.tag != STR_TAG:
+        return (f"{what} {node.value} is read by YAML as a number or a word (true/false), not as text: rename it so that it starts with a letter and is not one "
+                f"of the words on, off, yes, no, true, false (or write it in quotes, '{node.value}', everywhere it is used), then run again; nothing was written")
+    return None
+
+
 def plain(node) -> Any:
     """A node as plain Python data (an !include is its path text)."""
     if isinstance(node, yaml.ScalarNode):
@@ -187,6 +212,7 @@ class Recipe:
     def __init__(self, path: Path):
         self.path = Path(path)
         self.docs: Dict[Path, Doc] = {}
+        self.sha: Dict[Path, str] = {}                           # the sha256 of the bytes of every file read: a write later checks the file is still this
         self.crlf: set = set()                                   # the files written with Windows line ends: written back the same way
         self.main = self.load(self.path)
         if self.main.root is None or not isinstance(self.main.root, yaml.MappingNode):
@@ -195,7 +221,9 @@ class Recipe:
     def load(self, path: Path) -> Doc:
         path = Path(path)
         if path not in self.docs:
-            text = path.read_bytes().decode("utf-8")
+            raw = path.read_bytes()
+            self.sha[path] = hashlib.sha256(raw).hexdigest()
+            text = raw.decode("utf-8")
             if "\r\n" in text:
                 if re.search(r"(?<!\r)\n", text):
                     raise NotPlaced(f"{path.name} mixes Windows and Unix line ends: make them the same first")
@@ -365,6 +393,9 @@ class Migration:
             if pair is None or not isinstance(pair[1], yaml.MappingNode):
                 continue
             for key, node in pairs(pair[1]):
+                problem = word_problem("the join id" if section == "joins" else "the table id", key)
+                if problem:
+                    raise NotPlaced(problem)
                 self.add_table(section, key, node)
         meta = find(root, "metadata_schema")
         if meta is not None and isinstance(meta[1], yaml.MappingNode):
@@ -395,7 +426,7 @@ class Migration:
             if plots is None or not isinstance(plots[1], yaml.MappingNode):
                 continue
             for key, value in pairs(plots[1]):
-                if key.tag != "tag:yaml.org,2002:str":
+                if key.tag != STR_TAG:
                     raise NotPlaced(f"the plot id {key.value} is read by YAML as a number or a word, not as text, so no id of the recipe can be matched to it (and the recipe check "
                                     f"refuses an id that does not start with a letter): rename it, or write it in quotes ('{key.value}') if you want to keep it")
                 doc, node, _ = self.rec.follow(self.main, value)
@@ -507,6 +538,25 @@ class Migration:
         tier = self.plots[plot_id].tier3
         return [without_comment_keys(plain(n)) for n in tier.steps.value] if tier and isinstance(tier.steps, yaml.SequenceNode) else []
 
+    def step_texts(self, plot_id: str, chosen: Optional[List[int]] = None) -> List[Any]:
+        """The texts a person wrote in the own steps of a plot (the `comment:` of each step and every `#` comment), for the steps `chosen` (1-based; None: all,
+        with the comments of the whole tier). Two plots share one place only when these are the same too: else a text of one would be lost (D-1615)."""
+        tier = self.plots[plot_id].tier3
+        if tier is None or not isinstance(tier.steps, yaml.SequenceNode):
+            return []
+        doc = tier.doc
+        steps = tier.steps.value
+        indexes = chosen or list(range(1, len(steps) + 1))
+        texts: List[Any] = [[plain(n).get(k) if isinstance(plain(n), dict) else None for k in sorted(STEP_COMMENT_KEYS)] for n in (steps[i - 1] for i in indexes)]
+        if chosen is None or sorted(chosen) == list(range(1, len(steps) + 1)) or tier.steps.flow_style:
+            first = 0 if tier.include is not None else tier.key.start_mark.line
+            last = len(doc.starts) - 1 if tier.include is not None else doc.last_line(tier.body)
+            texts.append(comment_lines(doc.lines(first, last)))
+        else:
+            ranges = step_ranges(doc, find(tier.body, "steps")[0].start_mark.line, tier.steps)
+            texts += [comment_lines(doc.lines(*ranges[i - 1])) for i in indexes]
+        return texts
+
     def plan(self) -> None:
         missing: List[str] = []
         tier2_place: Dict[str, str] = {}                           # old table id -> the place that takes its tier 2
@@ -536,6 +586,10 @@ class Migration:
                     theirs = [self.old_steps(other)[i - 1] for i in other_chosen]
                     if mine != theirs:
                         raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold, and they are not the same (the move of D-1469 is not allowed)")
+                    if self.step_texts(plot, place.take.get("steps")) != self.step_texts(other, other_chosen or None):
+                        raise NotPlaced(f"{place.id} writes once steps that plots {plot} and {other} hold: the steps are the same, their texts (comments) are not, "
+                                        f"so one of the texts would be lost. Give each plot its own place in the mapping, with its own texts (D-1615); a new "
+                                        f"starter mapping (--write-mapping) does this")
                     covered.setdefault(other, []).extend(other_chosen)
         for plot_id, plot in self.plots.items():
             if plot.tier3 is not None and plot.tier3.count:
@@ -587,7 +641,7 @@ class Migration:
                 first, last = doc.pair_lines(pair[0], pair[1])
                 indent = " " * pair[0].start_mark.column
                 comments = comment_lines(doc.lines(first, last))
-                doc.replace_lines(first, last, [indent + c for c in comments] + [f"{indent}from: [{', '.join(names)}]"])
+                doc.replace_lines(first, last, [indent + c for c in comments] + [f"{indent}from: [{', '.join(name_text(n) for n in names)}]"])
                 self.out.notes.append(f"{tid}: ingredients -> from: [{', '.join(names)}]")
         for into, merge in merges.items():
             self.merge_joins(into, merge)
@@ -623,7 +677,7 @@ class Migration:
                     raise NotPlaced(f"{a_id} and {b_id} are not merged: `{key.value}` differs")
         # the key, ui_label, description, why of the merged table
         indent = " " * a.node.start_mark.column
-        doc.replace_span(a.key.start_mark.index, a.key.end_mark.index, into)
+        doc.replace_span(a.key.start_mark.index, a.key.end_mark.index, name_text(into))
         for key_name, text in (("ui_label", merge["ui_label"]), ("description", merge.get("description"))):
             pair = find(a.node, key_name)
             if text is None:
@@ -713,10 +767,10 @@ class Migration:
         head = [f"{epad}ui_label: {quote(place.ui_label)}"]
         if place.why:
             head.append(f"{epad}why: {quote(place.why)}")
-        head.append(f"{epad}from: {place.source_from}")
+        head.append(f"{epad}from: {name_text(place.source_from)}")
         if include is not None:
-            return [f"{pad}{place.id}: !include {include_text(self.main, self.tables[place.take['tier2_of']].tier2)}"]
-        return [f"{pad}{place.id}:"] + head + lines
+            return [f"{pad}{name_text(place.id)}: !include {include_text(self.main, self.tables[place.take['tier2_of']].tier2)}"]
+        return [f"{pad}{name_text(place.id)}:"] + head + lines
 
     def write_places(self) -> None:
         doc = self.main
@@ -765,7 +819,7 @@ class Migration:
         header = [f"ui_label: {quote(place.ui_label)}"]
         if place.why:
             header.append(f"why: {quote(place.why)}")
-        header.append(f"from: {place.source_from}")
+        header.append(f"from: {name_text(place.source_from)}")
         doc.insert_before_line(first_pair.start_mark.line, header)
 
     # -- writing the plots
@@ -785,7 +839,7 @@ class Migration:
             if plot.target is not None:
                 key, value = plot.target
                 doc.replace_span(key.start_mark.index, key.end_mark.index, "from")
-                doc.replace_span(value.start_mark.index, value.end_mark.index, new_from)
+                doc.replace_span(value.start_mark.index, value.end_mark.index, name_text(new_from))
             if plot.tier3_pair is not None:
                 first, last = doc.pair_lines(*plot.tier3_pair)
                 doc.replace_lines(first, last, [])
@@ -1096,11 +1150,11 @@ def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
             t2_name[tid] = pid
             blocks.append(starter_block(pid, "named_t2", tid, tid, f"{tid} after: " + ", ".join(short_action(x) for x in steps[:3]) + (", ..." if len(steps) > 3 else ""),
                                         {"tier2_of": tid}, steps, [], None))
-    groups: Dict[Tuple[str, str], List[str]] = {}
+    groups: Dict[Tuple[str, str, str], List[str]] = {}
     for plot_id, plot in mig.plots.items():
         if plot.tier3 is not None and plot.tier3.count and plot.target is not None:
-            groups.setdefault((plot.target[1].value, repr(mig.old_steps(plot_id))), []).append(plot_id)
-    for (table, _), plot_ids in groups.items():
+            groups.setdefault((plot.target[1].value, repr(mig.old_steps(plot_id)), repr(mig.step_texts(plot_id))), []).append(plot_id)   # the same steps AND texts
+    for (table, _, _), plot_ids in groups.items():
         steps = mig.old_steps(plot_ids[0])
         kind = "named_t3" if table in t2_name else "named_t2"
         source = t2_name.get(table, table)
@@ -1116,7 +1170,8 @@ def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
         return None, []
     text = (f"# STARTER MAPPING for {key}, written by migrate_from_keyword.py --write-mapping.\n"
             "# Every id and every ui_label below is a PROPOSAL made from what the recipe holds: rename them, they are yours to choose.\n"
-            "# Fill every `why: ''` (the reason this place exists) or delete the line: the migration refuses an empty one.\n"
+            "# Fill every `why: ''` below (the reason this place exists) or delete the line: the migration refuses an empty one. Only a place that several\n"
+            "# plots share has one; plots with the same steps but other comments get a place each, so that every comment is kept.\n"
             "# The tool never merges two tables and never moves a step by itself; add `join_merges` by hand only if you want it.\n"
             f"recipes:\n  {key}:\n    places:\n" + "\n".join(blocks) + "\n    plots:\n" + "\n".join(plot_lines) + "\n")
     return text, [f"{len(blocks)} place(s) proposed"]
@@ -1160,6 +1215,8 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
             verify(recipe, mig, old_texts, {**old_texts, **new})
         out.order = [p for p in new if p != recipe.path] + ([recipe.path] if recipe.path in new else [])
         out.files = {p: (t.replace("\n", "\r\n") if p in recipe.crlf else t) for p, t in new.items()}
+        out.originals = {p: recipe.sha[p] for p in new}
+        out.read = list(recipe.docs)
     except NotPlaced as refusal:
         out.files = {}
         out.refused = str(refusal)
@@ -1170,14 +1227,23 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
 
 
 # -- writing the files -----------------------------------------------------------------------------------------------------
-# Every new text is complete before the first byte is written. Each is first written beside its file as `<name>.from-migration.tmp` (and flushed to disk); then a
-# manifest `<recipe>.from-migration.pending` lists them; then each temporary file replaces its file with os.replace (the included files first, the recipe file
-# last). An interrupted run leaves the manifest and the temporary files that are not yet in place: `finish_pending` completes it, so the second run finishes the
-# first, and no file is ever half written.
+# Every new text is complete and checked before the first byte is written. Nothing is trusted that was not checked by its content (sha256):
+#   1. every file to write must still hold the bytes the plan was made from, and every copy `<name>.before-from` that exists already must hold exactly those
+#      bytes (a copy that holds anything else is never trusted and never replaced: the write is refused, naming it);
+#   2. the copies of the originals are made: each is written to a temporary name in the same folder, flushed and fsynced, read back and compared with the
+#      original, renamed into place (it keeps the date and the rights of the original), and the folder is fsynced;
+#   3. a manifest `<recipe>.from-migration.pending` is written the same way: for each file the sha256 of its original, the sha256 and the whole new text, the copy;
+#   4. each file is written the same way (temporary name, fsync, compared, renamed, folder fsynced), the included files first and the recipe file last;
+#   5. the manifest goes.
+# An interrupted run is finished by the next one (`finish_pending`), which checks EVERY file first: the original (it is written), already the new text (left
+# alone), anything else (a file restored by hand and then edited, a file changed since): everything is refused with one line that names it, and nothing is
+# written. A disk write that fails before the manifest undoes what this run made (the folder is as before); after the manifest it stops, and the next run
+# finishes it.
 
 TEMP_SUFFIX = ".from-migration.tmp"
 PENDING_SUFFIX = ".from-migration.pending"
 BACKUP_SUFFIX = ".before-from"
+MANIFEST_VERSION = 2
 
 
 def pending_file(recipe: Path) -> Path:
@@ -1186,19 +1252,46 @@ def pending_file(recipe: Path) -> Path:
 
 
 def backup_path(path: Path) -> Path:
-    """The one place of the copy of an original: `<name>.before-from`. An earlier copy is never replaced and never renamed (see `write_problem`)."""
+    """The one place of the copy of an original: `<name>.before-from`. A copy that is not the original of this plan is never replaced (see `write_problem`)."""
     return path.with_name(path.name + BACKUP_SUFFIX)
 
 
-def write_problem(files: Dict[Path, str], backup: bool = True) -> Optional[str]:
-    """Why these files must not be written now, or None. Checked before the first byte, in the dry run and again in `write_outcome`: an earlier copy
-    `<name>.before-from` (it is the only copy of an older original; the page and the script tell Eve to restore THIS name, so it must be this run's), a
-    file or a folder that cannot be written (a read-only file is refused, not replaced by a new file with other rights)."""
+def temp_path(path: Path) -> Path:
+    return path.with_name(path.name + TEMP_SUFFIX)
+
+
+def sha_of(path: Path) -> Optional[str]:
+    """The sha256 of the bytes of a file; None when it is missing or cannot be read."""
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def is_link_or_not_file(path: Path) -> bool:
+    path = Path(path)
+    return path.is_symlink() or (path.exists() and not path.is_file())
+
+
+def write_problem(files: Dict[Path, str], backup: bool = True, originals: Optional[Dict[Path, str]] = None) -> Optional[str]:
+    """Why these files must not be written now, or None. Checked before the first byte, in the dry run and again in `write_outcome`: a link (the dry run and
+    the real run both refuse it), a file changed since the plan was made, a copy `<name>.before-from` that is not the original of this plan (it may be the only
+    copy of an older original: it is never trusted and never replaced), a file or a folder that cannot be written (a read-only file is refused, not replaced by
+    a new file with other rights)."""
+    originals = originals or {}
     for path in files:
         path = Path(path)
-        if backup and backup_path(path).exists():
-            return (f"{backup_path(path).name} exists already (a copy of an earlier run, look at its date): move or delete it first, "
-                    f"then run again; nothing was written")
+        if is_link_or_not_file(path):
+            return f"{path.name} is a link or not a plain file: this tool writes only plain files; nothing was written"
+        now = sha_of(path) if path.exists() else None
+        planned = originals.get(path, now)
+        if path in originals and now != planned:
+            return f"{path.name} changed after the plan was made (its content is not the one that was read): run the command again; nothing was written"
+        copy = backup_path(path)
+        if backup and (copy.exists() or copy.is_symlink()):
+            if is_link_or_not_file(copy) or sha_of(copy) != planned:
+                return (f"{copy.name} exists already and is not a copy of {path.name} as it is now (an earlier run, or a file you edited): look at it, "
+                        f"then move it away or delete it and run again; nothing was written")
         if path.exists() and not os.access(path, os.W_OK):
             return f"{path.name} is read-only: make it writable (chmod u+w {path.name}) if you want it migrated; nothing was written"
         if not os.access(path.parent, os.W_OK):
@@ -1213,44 +1306,198 @@ def _write_flushed(path: Path, data: bytes) -> None:
         os.fsync(handle.fileno())
 
 
-def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backup: bool = True) -> List[Path]:
-    """Write the files of one migrated recipe as described above; returns the files written. The originals are copied beside the file first when `backup`."""
+def _fsync_folder(folder: Path) -> None:
+    """Make a rename in this folder durable. A file system that cannot fsync a folder says EINVAL (or EBADF, EACCES): there is nothing more to do there."""
+    try:
+        handle = os.open(str(folder), os.O_RDONLY)
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EINVAL):
+            return
+        raise
+    try:
+        os.fsync(handle)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.EBADF, errno.EACCES):
+            raise
+    finally:
+        os.close(handle)
+
+
+def _put(path: Path, data: bytes, like: Optional[Path] = None, keep_dates: bool = False) -> None:
+    """Write `data` to `path` so that `path` is either as it was or complete: a temporary name in the same folder, flushed and fsynced, read back and compared
+    by content, the rights (and with `keep_dates` the dates) of `like`, renamed into place, the folder fsynced."""
+    temp = temp_path(path)
+    temp.unlink(missing_ok=True)
+    _write_flushed(temp, data)
+    if like is not None and like.exists():
+        os.chmod(temp, stat.S_IMODE(like.stat().st_mode))
+        if keep_dates:
+            shutil.copystat(like, temp)
+    if sha_of(temp) != hashlib.sha256(data).hexdigest():
+        temp.unlink(missing_ok=True)
+        raise NotPlaced(f"{temp.name} does not hold what was written to it (a disk problem?): nothing more was written")
+    os.replace(temp, path)
+    _fsync_folder(path.parent)
+
+
+def _make_backup(path: Path, original_sha: str) -> bool:
+    """Copy the original beside the file, checked by content; False when a copy that IS the original is there already (it is kept as it is)."""
+    copy = backup_path(path)
+    if copy.exists() or copy.is_symlink():
+        if is_link_or_not_file(copy) or sha_of(copy) != original_sha:
+            raise NotPlaced(f"{copy.name} exists already and is not a copy of {path.name} as it was read: look at it, then move it away or delete it and run "
+                            f"again; nothing was written")
+        return False
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != original_sha:
+        raise NotPlaced(f"{path.name} changed after the plan was made: run the command again; nothing was written")
+    _put(copy, data, like=path, keep_dates=True)
+    if sha_of(copy) != original_sha:
+        raise NotPlaced(f"the copy {copy.name} is not the same as {path.name}: nothing more was written")
+    return True
+
+
+def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backup: bool = True, originals: Optional[Dict[Path, str]] = None) -> List[Path]:
+    """Write the files of one migrated recipe as described above; returns the files written. `originals` holds the sha256 of each file as the plan read it
+    (`Outcome.originals`); when it is not given, the files as they are now are taken as the originals. The originals are copied beside the files first when
+    `backup`. A refusal before the manifest (NotPlaced) leaves the folder as it was."""
     recipe = Path(recipe)
     if pending_file(recipe).exists():
         raise NotPlaced(f"{pending_file(recipe).name} exists: an earlier run was interrupted; finish it first")
-    order = [p for p in order if not (p.exists() and p.read_bytes() == files[p].encode("utf-8"))]     # a file that already holds the new text (a shared include written by an earlier recipe) is left alone
-    problem = write_problem({p: files[p] for p in order}, backup)
+    order = [Path(p) for p in order if not (Path(p).is_file() and not Path(p).is_symlink() and Path(p).read_bytes() == files[p].encode("utf-8"))]
+    # a file that already holds the new text (a shared include written by an earlier recipe of the same run) is left alone
+    if not order:
+        return []
+    originals = {p: (originals or {}).get(p) or sha_of(p) for p in order}
+    problem = write_problem({p: files[p] for p in order}, backup, originals)
     if problem:
         raise NotPlaced(problem)
-    for path in order:                                                    # no manifest: a temporary file here was never used, it is ours to replace
-        temp = path.with_name(path.name + TEMP_SUFFIX)
-        temp.unlink(missing_ok=True)
-        _write_flushed(temp, files[path].encode("utf-8"))
-        if path.exists():
-            os.chmod(temp, stat.S_IMODE(path.stat().st_mode))        # the rights of the original stay on the new file
-    backups = {str(path): str(backup_path(path)) for path in order if backup and path.exists()}
-    manifest = pending_file(recipe)
-    staged = manifest.with_name(manifest.name + ".new")
-    _write_flushed(staged, json.dumps({"targets": [str(p) for p in order], "backups": backups}, indent=1).encode("utf-8"))
-    os.replace(staged, manifest)
+    leftovers = [temp_path(p) for p in order] + [temp_path(backup_path(p)) for p in order] + [temp_path(pending_file(recipe))]
+    for name in leftovers:                                            # no manifest: a temporary file of this tool here was never used, it is ours to remove
+        name.unlink(missing_ok=True)
+    made: List[Path] = []
+    try:
+        if backup:
+            for path in order:
+                if path.exists() and _make_backup(path, originals[path]):
+                    made.append(backup_path(path))
+        manifest = {"version": MANIFEST_VERSION, "recipe": str(recipe), "targets": [
+            {"path": str(p), "original_sha256": originals[p], "new_sha256": hashlib.sha256(files[p].encode("utf-8")).hexdigest(), "new_text": files[p],
+             "backup": str(backup_path(p)) if backup and p.exists() else None} for p in order]}
+        _put(pending_file(recipe), json.dumps(manifest, indent=1, ensure_ascii=False).encode("utf-8"))
+    except (OSError, NotPlaced) as exc:
+        for name in leftovers + made:                                 # undo what this run made before the manifest: the folder is as it was
+            name.unlink(missing_ok=True)
+        if isinstance(exc, NotPlaced):
+            raise
+        raise NotPlaced(f"writing stopped before any file was changed ({exc.strerror or exc}): the folder is as it was; fix the cause and run again") from None
     return finish_pending(recipe)
 
 
+def read_manifest(recipe: Path) -> Tuple[Optional[dict], Optional[str]]:
+    """(the manifest of an interrupted write, None) or (None, one plain line why it cannot be used)."""
+    manifest = pending_file(recipe)
+    try:
+        plan = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        plan = None
+    keys = {"path", "original_sha256", "new_sha256", "new_text", "backup"}
+    if not isinstance(plan, dict) or plan.get("version") != MANIFEST_VERSION or not isinstance(plan.get("targets"), list) or not all(
+            isinstance(t, dict) and keys <= set(t) for t in plan["targets"]):
+        return None, (f"{manifest.name} cannot be read (damaged, or written by an older version of this script): nothing was written. Check by hand every "
+                      f"file of the recipe that has a {BACKUP_SUFFIX} or a {TEMP_SUFFIX} beside it, then delete {manifest.name} and every file ending in "
+                      f"{TEMP_SUFFIX}, and run again")
+    return plan, None
+
+
+def pending_problem(recipe: Path) -> Optional[str]:
+    """Why an interrupted write of this recipe must NOT be finished, or None (nothing pending, or it can be finished). Every file is checked by content first:
+    the original (it will be written), already the new text (left alone), anything else (refused, naming it)."""
+    if not pending_file(recipe).exists():
+        return None
+    plan, problem = read_manifest(recipe)
+    if problem:
+        return problem
+    give_up = (f"if you restored or changed it on purpose and want to keep it, delete {pending_file(recipe).name} and every file ending in {TEMP_SUFFIX} "
+               f"beside your files, move the {BACKUP_SUFFIX} files to another folder (they hold your originals), then run again")
+    for target in plan["targets"]:
+        path = Path(target["path"])
+        if hashlib.sha256(target["new_text"].encode("utf-8")).hexdigest() != target["new_sha256"]:
+            return f"{pending_file(recipe).name} is damaged (the text for {path.name} is not the one planned): nothing was written; {give_up}"
+        if is_link_or_not_file(path):
+            return f"{path.name} is now a link or not a plain file: nothing was written; {give_up}"
+        now = sha_of(path)
+        if now not in (target["original_sha256"], target["new_sha256"]):
+            what = "is missing" if now is None else "was changed after the interrupted run (it is neither the original nor the new text)"
+            return f"{path.name} {what}: nothing was written, so your change is kept; {give_up}"
+        copy = Path(target["backup"]) if target["backup"] else None
+        if copy is not None and (copy.exists() or copy.is_symlink()) and (is_link_or_not_file(copy) or sha_of(copy) != target["original_sha256"]):
+            return (f"{copy.name} is not a copy of the original of {path.name} (cut short, or changed): it is never trusted and nothing was written. Look at "
+                    f"{path.name} and {copy.name}; {give_up}")
+        if now == target["original_sha256"] and not os.access(path, os.W_OK):
+            return f"{path.name} is read-only now: make it writable (chmod u+w {path.name}) and run again; nothing was written"
+    return None
+
+
 def finish_pending(recipe: Path) -> List[Path]:
-    """Complete an interrupted write of this recipe: every temporary file that is still there replaces its file; then the manifest goes. Nothing pending: [] ."""
+    """Complete an interrupted write of this recipe, only after every file was checked (`pending_problem`): a file that holds its original gets its copy
+    (when there is none yet) and then its new text; a file that holds the new text is left alone; then the manifest goes. Nothing pending: [] ."""
     manifest = pending_file(recipe)
     if not manifest.exists():
         return []
-    done = []
-    plan = json.loads(manifest.read_text(encoding="utf-8"))
+    problem = pending_problem(recipe)
+    if problem:
+        raise NotPlaced(problem)
+    plan, _ = read_manifest(recipe)
+    done: List[Path] = []
     for target in plan["targets"]:
-        target = Path(target)
-        temp = target.with_name(target.name + TEMP_SUFFIX)
-        if temp.exists():
-            backup = plan.get("backups", {}).get(str(target))
-            if backup and not Path(backup).exists():                      # the copy of the original is made just before the file is replaced
-                shutil.copy2(target, backup)
-            os.replace(temp, target)
-        done.append(target)
+        path = Path(target["path"])
+        try:
+            if sha_of(path) == target["original_sha256"]:
+                if target["backup"]:
+                    _make_backup(path, target["original_sha256"])
+                _put(path, target["new_text"].encode("utf-8"), like=path)
+            temp_path(path).unlink(missing_ok=True)
+            temp_path(backup_path(path)).unlink(missing_ok=True)
+        except OSError as exc:
+            temp_path(path).unlink(missing_ok=True)
+            temp_path(backup_path(path)).unlink(missing_ok=True)
+            raise NotPlaced(f"writing {path.name} stopped ({exc.strerror or exc}): {len(done)} of {len(plan['targets'])} file(s) are written, the others are as "
+                            f"they were; fix the cause and run the same command with --apply again to finish") from None
+        done.append(path)
+    temp_path(manifest).unlink(missing_ok=True)
     manifest.unlink()
+    _fsync_folder(manifest.parent)
     return done
+
+
+# -- the files a recipe includes (for the check of a file that two recipes include) -----------------------------------------------------------------------------
+
+INCLUDE_RE = re.compile(r"""!include\s+(?:'([^']*)'|"([^"]*)"|([^\s#,\]}]+))""")
+
+
+def included_files(recipe: Path) -> set:
+    """The real paths of every file a recipe includes, also through an included file (an include is relative to the recipe's folder, as the loader reads it).
+    The text is searched, not loaded, so a recipe that does not parse is still searched; a file that cannot be read is skipped. An include in a comment does
+    not count."""
+    recipe = Path(recipe)
+    base = recipe.parent
+    seen: set = set()
+    todo = [recipe]
+    while todo:
+        current = todo.pop()
+        try:
+            text = current.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in text.splitlines():
+            for match in INCLUDE_RE.finditer(line):
+                if re.search(r"(^|\s)#", line[:match.start()]):
+                    continue
+                name = next(g for g in match.groups() if g is not None)
+                real = os.path.realpath(base / name)
+                if real not in seen:
+                    seen.add(real)
+                    if os.path.isfile(real):
+                        todo.append(Path(real))
+    return seen
