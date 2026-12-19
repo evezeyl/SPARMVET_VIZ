@@ -223,9 +223,9 @@ def test_a_place_the_audit_makes_has_an_audited_file_and_no_original(world):
                             audit_keys=world.orch.compute_data_analysis_recipe_keys("w", loaded=audit_loaded))
     audit_graph = build_graph(audit.recipe)
     members, _ = write(world, reader, audit_graph)
-    assert not any("p_a_audit" in name and not name.endswith("_audited.tsv") for name in members)
+    assert not any("audit_for_p_a" in name and not name.endswith("_audited.tsv") for name in members)
     original, audited = ep.table_file_of_plot(world.graph, "p_a", audit_graph)
-    assert original.member() == "T2_t2a.tsv" and audited is not None and audited.place_id == "p_a_audit"
+    assert original.member() == "T2_t2a.tsv" and audited is not None and audited.place_id == "audit_for_p_a"
     drawn = ep.table_text(reader.plot("p_a", audited=True).collect())
     assert sha(members[f"T/{audited.member(audited=True)}"]) == ep.sha256_of_text(drawn)
 

@@ -312,10 +312,10 @@ def test_a_plot_that_reads_a_table_other_nodes_read_gets_a_made_named_t2_and_its
     audit = start(base)
     assert plot_only_place(base, "q") == ("T1:A", "T2")
     place, step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)
-    assert place == "T2:q_audit" and step_id == ID1
-    made = audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]
-    assert made["ui_label"] == "Q (audit)" and made["from"] == "A" and made["steps"] == [written(FILTER_V, ID1)]
-    assert plot_from_of(audit.recipe, "q") == "q_audit"
+    assert place == "T2:audit_for_q" and step_id == ID1
+    made = audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]
+    assert made["ui_label"] == "steps for this plot" and made["from"] == "A" and made["steps"] == [written(FILTER_V, ID1)]
+    assert plot_from_of(audit.recipe, "q") == "audit_for_q"
     assert steps_of(audit.recipe, "T1:A") == steps_of(base, "T1:A") and audit_of(audit.recipe, "T1:A") == [], "table A and the join that reads it are unchanged"
     assert base == snapshot and integrity_errors(audit.recipe, base) == []
     assert check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors == [], "the audit recipe is a valid recipe of the audit profile"
@@ -326,9 +326,9 @@ def test_a_plot_that_reads_a_named_t2_other_nodes_read_gets_a_made_named_t3(base
     audit = start(base)
     assert plot_only_place(base, "s") == ("T2:ab_t2", "T3")
     place, _ = add_step_for_plot(audit, "s", FILTER_V, WHY)
-    assert place == "T3:s_audit" and plot_from_of(audit.recipe, "s") == "s_audit"
-    made = audit.recipe["joins"]["AB"]["tier3"]["s_audit"]
-    assert made["from"] == "ab_t2" and made["ui_label"] == "S (audit)"
+    assert place == "T3:audit_for_s" and plot_from_of(audit.recipe, "s") == "audit_for_s"
+    made = audit.recipe["joins"]["AB"]["tier3"]["audit_for_s"]
+    assert made["from"] == "ab_t2" and made["ui_label"] == "steps for this plot"
     assert integrity_errors(audit.recipe, base) == []
     assert check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors == []
 
@@ -337,7 +337,7 @@ def test_a_plot_that_reads_a_table_read_by_a_named_t2_gets_a_named_t2_beside_it(
     """z reads table D, which the named T2 d_t2 also reads (a named T2 reads the T1 of its table): the made named T2 sits beside d_t2."""
     audit = start(base)
     place, _ = add_step_for_plot(audit, "z", FILTER_V, WHY)
-    assert place == "T2:z_audit" and list(audit.recipe["data_schemas"]["D"]["tier2"]) == ["d_t2", "z_audit"]
+    assert place == "T2:audit_for_z" and list(audit.recipe["data_schemas"]["D"]["tier2"]) == ["d_t2", "audit_for_z"]
     assert integrity_errors(audit.recipe, base) == []
 
 
@@ -369,12 +369,12 @@ def test_a_refused_step_for_a_plot_leaves_no_made_place_behind(base):
 
 
 def test_the_id_of_a_made_place_is_unique_in_the_one_name_space_and_the_audit_says_the_id_it_used(base):
-    base["data_schemas"]["B"]["tier2"] = {"q_audit": {"ui_label": "taken", "from": "B", "steps": [FILTER_V]}}   # the id is taken by a named T2 of another table
+    base["data_schemas"]["B"]["tier2"] = {"audit_for_q": {"ui_label": "taken", "from": "B", "steps": [FILTER_V]}}   # the id is taken by a named T2 of another table
     base["data_schemas"]["B"]["tier1"]["steps"] = []
     audit = start(base)
     place, _ = add_step_for_plot(audit, "q", FILTER_V, WHY)
-    assert place == "T2:q_audit_2" and plot_from_of(audit.recipe, "q") == "q_audit_2"
-    assert audit.recipe["data_schemas"]["B"]["tier2"]["q_audit"]["ui_label"] == "taken"
+    assert place == "T2:audit_for_q_2" and plot_from_of(audit.recipe, "q") == "audit_for_q_2"
+    assert audit.recipe["data_schemas"]["B"]["tier2"]["audit_for_q"]["ui_label"] == "taken"
     assert integrity_errors(audit.recipe, base) == []
 
 
@@ -382,9 +382,9 @@ def test_a_second_step_for_the_same_plot_goes_into_the_place_the_audit_made(base
     audit = start(base)
     add_step_for_plot(audit, "q", FILTER_V, WHY)
     place, step_id = add_step_for_plot(audit, "q", FILTER_W, WHY)
-    assert place == "T2:q_audit" and step_id == ID2
-    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]["steps"]] == [ID1, ID2]
-    assert list(audit.recipe["data_schemas"]["A"]["tier2"]) == ["q_audit"], "one made place, not two"
+    assert place == "T2:audit_for_q" and step_id == ID2
+    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"]] == [ID1, ID2]
+    assert list(audit.recipe["data_schemas"]["A"]["tier2"]) == ["audit_for_q"], "one made place, not two"
 
 
 def test_two_plots_made_places_do_not_meet(base):
@@ -393,7 +393,7 @@ def test_two_plots_made_places_do_not_meet(base):
     audit = start(base)
     add_step_for_plot(audit, "q", FILTER_V, WHY)
     add_step_for_plot(audit, "q2", FILTER_W, WHY)
-    assert plot_from_of(audit.recipe, "q") == "q_audit" and plot_from_of(audit.recipe, "q2") == "q2_audit"
+    assert plot_from_of(audit.recipe, "q") == "audit_for_q" and plot_from_of(audit.recipe, "q2") == "audit_for_q2"
     assert integrity_errors(audit.recipe, base) == []
 
 
@@ -432,7 +432,7 @@ def test_removing_one_of_two_steps_of_a_made_place_keeps_the_place_and_the_repoi
     first = add_step_for_plot(audit, "q", FILTER_V, WHY)[1]
     add_step_for_plot(audit, "q", FILTER_W, WHY)
     remove_step(audit, first)
-    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]["steps"]] == [ID2] and plot_from_of(audit.recipe, "q") == "q_audit"
+    assert [s["id"] for s in audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"]] == [ID2] and plot_from_of(audit.recipe, "q") == "audit_for_q"
     assert integrity_errors(audit.recipe, base) == []
 
 
@@ -504,7 +504,7 @@ def test_audit_steps_are_in_a_fixed_order_each_with_its_place(base):
     add_step_for_plot(audit, "q", FILTER_W, WHY)
     add_step(audit, "T1:B", FILTER_V, WHY)
     add_step(audit, "T1:A", FILTER_W, WHY)
-    assert [(m.place, m.step_id) for m in all_audit_steps(audit.recipe)] == [("T1:A", ID4), ("T1:B", ID3), ("T2:q_audit", ID2), ("T3:ab_t3", ID1)]
+    assert [(m.place, m.step_id) for m in all_audit_steps(audit.recipe)] == [("T1:A", ID4), ("T1:B", ID3), ("T2:audit_for_q", ID2), ("T3:ab_t3", ID1)]
 
 
 def test_without_audit_steps_leaves_no_audit_step_and_keeps_the_made_places_empty(base, snapshot):
@@ -513,7 +513,7 @@ def test_without_audit_steps_leaves_no_audit_step_and_keeps_the_made_places_empt
     add_step_for_plot(audit, "q", FILTER_W, WHY)
     stripped = without_audit_steps(audit.recipe)
     assert all_audit_steps(stripped) == []
-    assert stripped["data_schemas"]["A"]["tier2"]["q_audit"]["steps"] == [], "the made place stays, empty: `restored` is what removes it"
+    assert stripped["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"] == [], "the made place stays, empty: `restored` is what removes it"
     assert base_of(audit.recipe) == stripped
     assert base == snapshot
 
@@ -556,9 +556,9 @@ def test_the_invariant_the_copy_minus_audit_steps_and_made_places_with_from_rest
 def test_the_invariant_fails_when_a_made_place_holds_a_step_that_is_not_an_audit_step(base):
     audit = start(base)
     add_step_for_plot(audit, "q", FILTER_V, WHY)
-    audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]["steps"].insert(0, FILTER_W)
+    audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"].insert(0, FILTER_W)
     errors = integrity_errors(audit.recipe, base)
-    assert any("q_audit" in e and "not an audit step" in e for e in errors) and errors
+    assert any("audit_for_q" in e and "not an audit step" in e for e in errors) and errors
 
 
 def test_the_invariant_fails_when_the_from_of_a_plot_is_not_what_it_was(base):
@@ -571,14 +571,14 @@ def test_the_invariant_fails_when_the_from_of_a_plot_is_not_what_it_was(base):
 def test_the_invariant_fails_when_a_made_place_is_left_with_no_audit_step(base):
     audit = start(base)
     step_id = add_step_for_plot(audit, "q", FILTER_V, WHY)[1]
-    audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]["steps"].clear()
+    audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["steps"].clear()
     assert any("holds no audit step" in e for e in integrity_errors(audit.recipe, base)) and step_id
 
 
 def test_a_made_place_without_a_ui_label_is_named(base):
     audit = start(base)
     add_step_for_plot(audit, "q", FILTER_V, WHY)
-    del audit.recipe["data_schemas"]["A"]["tier2"]["q_audit"]["ui_label"]
+    del audit.recipe["data_schemas"]["A"]["tier2"]["audit_for_q"]["ui_label"]
     assert any("no ui_label" in e for e in integrity_errors(audit.recipe, base))
 
 

@@ -17,10 +17,10 @@ holds no steps (D-1426), so there is no `T3:<plot>` any more.
 
 WHERE A STEP GOES (D-1469, the graph rule). A step for ALL the readers of a place goes at that place (`add_step`). A step for ONE plot (`add_step_for_plot`): when the plot is the only
 reader of the place it reads, it goes into that place; when other nodes read that place too, the audit MAKES a place that only holds audit steps: a named T2 (`from:` the table) when the
-plot read a table, a named T3 (`from:` the named T2) when the plot read a named T2; its id is `<plot id>_audit` made unique in the one name space of the recipe (D-1463; the id
-used is returned, never a silent clash), its `ui_label` is "<plot ui_label> (audit)" (D-1451), and the plot's `from:` is repointed to it. Where no tier is left (the plot reads a named T3 that
-other nodes read too) the node "steps for this plot" of answer 263 would be needed; where it is written in the file is the open choice N4, so it is NOT built: `NoPlaceLeft` says so and nothing
-is changed. The audit never puts a step for some readers where it reaches the others, and never inserts a place above a shared place.
+plot read a table, a named T3 (`from:` the named T2) when the plot read a named T2; its id is `audit_for_<plot id>` (`utils.audit_place_id`, D-1612) made unique in the one name space of the recipe (D-1463; the id
+used is returned, never a silent clash), its `ui_label` is "steps for this plot" (D-1612), and the plot's `from:` is repointed to it. Where no tier is left (the plot reads a named T3 that
+other nodes read too) the node "steps for this plot" would be needed: D-1612 decides it is written in the table beside that named T3, but the graph reader (`recipe_graph`, slice S5) does not yet read a place
+that reads a named T3, so it is NOT built here: `NoPlaceLeft` says so and nothing is changed. The audit never puts a step for some readers where it reaches the others, and never inserts a place above a shared place.
 A made place goes again when its last audit step is removed (D-0314): the plot's `from:` goes back to what the place read, and a `tier2`/`tier3` mapping the audit made goes with it.
 
 Input and output: the RESOLVED recipe, a dictionary (the loader has merged every `!include`). Pure Python: no file, no data frame, no Shiny, no
@@ -57,6 +57,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from utils import action_names, key_drop, recipe_tiers
+from utils.audit_place_id import AUDIT_PLACE_LABEL, audit_place_id
 from utils.action_names import AUDIT_ACTIONS
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraphError, build_graph
@@ -66,9 +67,7 @@ NON_OPERATION_KEYS = ("id", "comment")
 
 _AUDIT_HEX = re.compile(r"^[0-9a-f]{8}$")
 _TIER_OF_KIND = {"T1": "tier1", "T2": "tier2", "T3": "tier3"}
-# The suffix of the id of a place the audit makes for one plot (PROVISIONAL, D-1456 gives no word): `<plot id>_audit`.
-MADE_ID_SUFFIX = "_audit"
-MADE_LABEL_SUFFIX = " (audit)"
+# The id and the display name of a place the audit makes for one plot, "steps for this plot" (D-1612): the ONE helper `utils.audit_place_id` spells them.
 
 
 class AuditCopyError(ValueError):
@@ -304,8 +303,8 @@ def plot_only_place(recipe: dict, plot_id: str) -> Tuple[str, Optional[str]]:
         return node, "T2"
     if node.startswith("T2:"):
         return node, "T3"
-    raise NoPlaceLeft(f"The plot '{plot_id}' reads the named T3 '{source}', which other places read too, and no empty tier is left before the plot. A step for this plot alone would need the node "
-                      "\"steps for this plot\" (answer 263), and where that node is written is not decided yet, so nothing was written. Add the step at the T3 itself (it reaches every plot that reads it).")
+    raise NoPlaceLeft(f"The plot '{plot_id}' reads the named T3 '{source}', which other places read too, and no empty tier is left before the plot. A step for this plot alone would need the place "
+                      "\"steps for this plot\" beside that T3 (D-1612), which the recipe graph cannot read yet, so nothing was written. Add the step at the T3 itself (it reaches every plot that reads it).")
 
 
 def _taken_ids(recipe: dict) -> set:
@@ -325,8 +324,7 @@ def _unique_id(wanted: str, taken: set) -> str:
 def _make_place(recipe: dict, plot_id: str, kind: str, reads: str) -> str:
     """Make the empty place of kind `kind` (`T2` or `T3`) that reads the node `reads` for the plot, repoint the plot to it and return its id. The new place holds no step yet."""
     entry, source = _plot_node(recipe, plot_id)
-    new_id = _unique_id(f"{plot_id}{MADE_ID_SUFFIX}", _taken_ids(recipe))
-    label = entry.get("ui_label") if isinstance(entry.get("ui_label"), str) and entry.get("ui_label").strip() else plot_id
+    new_id = _unique_id(audit_place_id(plot_id), _taken_ids(recipe))
     if kind == "T2":
         table, tier = reads[3:], "tier2"
     else:
@@ -338,7 +336,7 @@ def _make_place(recipe: dict, plot_id: str, kind: str, reads: str) -> str:
         body[tier] = {}
     if not isinstance(body[tier], dict) or recipe_tiers.is_old_tier_form(body[tier]):
         raise AuditCopyError(f"The {tier} of '{table}' is written in the form before named places, so no place can be made in it.")
-    body[tier][new_id] = {"ui_label": label + MADE_LABEL_SUFFIX, "from": reads[3:], "steps": []}
+    body[tier][new_id] = {"ui_label": AUDIT_PLACE_LABEL, "from": reads[3:], "steps": []}
     entry["from"] = new_id
     return new_id
 
