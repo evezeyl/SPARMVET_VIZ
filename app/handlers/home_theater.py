@@ -630,7 +630,7 @@ def define_server(input, output, session, *,
 
     def _audited_place_lf(node: str | None):
         """The audited table of the place `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`) for HOME's views in Audit mode (D-0622): the table of the audit copy, lazy, the same one the export
-        writes as `T<n>_data_audited.tsv`. None when it is not Audit mode, no step reaches this place, or the copy leaves the table as it is: the view then shows the original. Raises what the
+        writes as `<place>_audited.tsv` in the folder of its table (`export_names.place_file_name`, D-1516). None when it is not Audit mode, no step reaches this place, or the copy leaves the table as it is: the view then shows the original. Raises what the
         run raises (an audit step that cannot run: the preview shows it in the table's place), only for a place a step reaches."""
         if not node or not _in_audit():
             return None
