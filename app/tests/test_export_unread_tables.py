@@ -219,7 +219,7 @@ def test_readme_and_report_record_the_keys_of_the_new_tables_and_say_that_no_plo
     for text in (readme, report):
         assert "PROVISIONAL" not in text and not re.search(r"D-0\d+", text), "no internal marker in the written text"
     for table in ("T", "U", "V", "D"):
-        assert f"{table}/T1.tsv" in readme
+        assert f"  {table}/\n    T1.tsv" in readme
 
 
 def test_the_new_tables_are_read_through_the_orchestrator_with_the_keys_of_the_export(tmp_path, monkeypatch):
@@ -358,7 +358,7 @@ def test_a_table_no_plot_reads_with_tier2_steps_gets_its_tier2_file(tmp_path, mo
     lines = members["U/T2_U_t2.tsv"].decode().splitlines()
     assert lines[0].startswith("sample_id\tweight") and [l.split("\t")[0] for l in lines[1:]] == ["u2", "u3"], lines
     assert "U/T1.tsv" in members and not any(n.startswith(("T/T2_", "V/T2_")) for n in members)
-    assert "U/T2_U_t2.tsv" in members["README.txt"].decode()
+    assert "    T2_U_t2.tsv" in members["README.txt"].decode()
 
 
 class JoinReadTier2(Wide):
