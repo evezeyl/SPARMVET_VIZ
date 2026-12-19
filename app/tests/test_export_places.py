@@ -230,6 +230,26 @@ def test_a_place_the_audit_makes_has_an_audited_file_and_no_original(world):
     assert sha(members[f"T/{audited.member(audited=True)}"]) == ep.sha256_of_text(drawn)
 
 
+def test_readme_and_report_say_in_one_plain_line_where_a_made_place_comes_from(world):
+    audit = start_audit(world.loaded.raw, "abcd1234")
+    from utils.audit_copy import add_step_for_plot
+    add_step_for_plot(audit, "p_a", DROP_ID1, "why")
+    audit_loaded = loaded_from_resolved(world.loaded, audit.recipe, None)
+    reader = ep.PlaceReader(world.orch, "w", world.anchors, world.keys, None, audit_loaded=audit_loaded, audit_dir=world.root / "audit",
+                            audit_keys=world.orch.compute_data_analysis_recipe_keys("w", loaded=audit_loaded))
+    audit_graph = build_graph(audit.recipe)
+    members: dict = {}
+    written = ep.write_table_files(world.graph, reader, folder_of, lambda n, d: members.__setitem__(n, d), audit_graph=audit_graph)
+    index = ep.ExportIndex(world.graph, written, folder_of, audit_graph)
+    made = [w for w in written if w.place.place_id == "audit_for_p_a"][0]
+    line = ep.made_from_sentence(index, made.place)
+    assert "made by the audit for the plot 'p_a'" in line and "named T2 't2a'" in line and "no original table" in line
+    assert any(line in l for l in ep.readme_table_lines(index, {}, lambda p: p + ".png"))
+    assert any(line in l for l in ep.report_technical_pointer_lines(index))
+    other = [w for w in written if w.place.place_id == "t2a" and not w.audited][0]
+    assert ep.made_from_sentence(index, other.place) == "", "only a place the audit made says it"
+
+
 # -- a table that fails -----------------------------------------------------------------------------------------------------------------------------------------------
 def test_a_table_that_cannot_be_built_gets_an_error_file_and_the_others_are_written(tmp_path):
     bad = World(tmp_path, extra_t3_steps=[{"action": "polars_sort", "by": ["nope"]}])

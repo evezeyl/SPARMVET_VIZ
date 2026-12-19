@@ -35,6 +35,7 @@ import polars as pl
 from app.modules.export_names import place_file_name
 from app.modules.temp_folder import remove_folder
 from app.shared.build import tier1_path_for
+from utils.audit_place_id import is_audit_place_id, plot_of_audit_place
 from utils.recipe_graph import RecipeGraph, build_graph
 from utils.recipe_tiers import is_audit_step
 
@@ -314,6 +315,20 @@ def _place_words(place: PlaceFile) -> str:
     return base if place.kind == "T1" else f"{base} '{place.place_id}' ({place.ui_label})"
 
 
+def made_from_sentence(index: ExportIndex, place: PlaceFile, esc: Callable[[str], str] = str) -> str:
+    """For a place the audit made for one plot ("steps for this plot", D-1612, N4 option a): ONE plain line that says which place it comes from. It has no original file of its own, its table
+    is the audited one. Empty for any other place."""
+    graph = index.audit_graph
+    if not is_audit_place_id(place.place_id or "") or graph is None or not graph.has_node(place.node):
+        return ""
+    parents = graph.parents(place.node)
+    if not parents:
+        return ""
+    source = place_file_of(graph, parents[0])
+    plot = plot_of_audit_place(place.place_id)
+    return f"'{esc(place.place_id)}' (steps for this plot) was made by the audit for the plot '{esc(plot)}' and comes from {esc(_place_words(source))} of {esc(source.table)}; it has no original table, only the one with the audit steps."
+
+
 def completion_lines(raw: dict) -> List[str]:
     """The line on the completion of the ids (A.1, D-0613): the tables that take part get the ids of each other added, so the rows of each depend on the ids of the others; the `from:`
     arrows do not show this. Empty when fewer than two tables take part."""
@@ -339,6 +354,9 @@ def readme_table_lines(index: ExportIndex, plot_labels: dict, plot_file_of: Call
             tag = " (audit steps applied)" if w.audited else ""
             why = f"; why: {w.place.why}" if w.place.why else ""
             lines.append(f"    {Path(w.member).name}  {_place_words(w.place)}{tag}  [{_size(w)}]{why}")
+            made = made_from_sentence(index, w.place)
+            if made:
+                lines.append(f"      {made}")
     lines.append("")
     for plot in index.graph.plots():
         data = index.plot(plot)
@@ -410,6 +428,9 @@ def report_technical_pointer_lines(index: ExportIndex, esc: Callable[[str], str]
     for a in index.written:
         if a.audited and not index.graph.has_node(a.place.node):
             lines.append(f"- {esc(_place_words(a.place))} of {esc(a.place.table)}, made by the audit: {code(a.member)}, {_size(a)}")
+            made = made_from_sentence(index, a.place, esc)
+            if made:
+                lines.append(f"  - {made}")
     return lines
 
 
