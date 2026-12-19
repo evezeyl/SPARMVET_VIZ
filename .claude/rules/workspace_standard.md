@@ -2,7 +2,7 @@
 trigger: always_on
 ---
 
-# Antigravity Workspace Standard (v1.20.0)
+# SPARMVET_VIZ Workspace Standard (v1.20.0)
 
 **Authority:** All Active Agents (@dasharch)
 **Workspace ID:** SPARMVET_VIZ

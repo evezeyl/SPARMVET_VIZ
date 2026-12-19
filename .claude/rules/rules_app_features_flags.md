@@ -53,7 +53,7 @@ interactivity_enabled: true/false   ← MASTER GATE for all below
 
 Design (Exploration and Audit, what each flag shows, D-0016, D-0019, D-0179, D-0310, D-0327): `.claude/design/spaces/HOME.md` sections 4, 5 and 22.
 
-**Dependency rule:** `bootloader` ignores `t3_sandbox_enabled`, `comparison_mode_enabled` and `session_management_enabled` when `interactivity_enabled: false` (`bootloader.py:760-769`). Setting them to `true` in a static app features produces no UI effect and logs a warning.
+**Dependency rule:** `bootloader` ignores `t3_sandbox_enabled`, `comparison_mode_enabled` and `session_management_enabled` when `interactivity_enabled: false` (`Bootloader`, the Group B loop). Setting them to `true` in a static app features produces no UI effect and logs a warning.
 
 **`export_enabled` is NOT in this group.** Export is independent of interactivity — even a static (read-only) app features can produce an export bundle. It belongs in Group A.
 
@@ -104,7 +104,7 @@ Design (`gallery_enabled` independent; the escape hatch editable only with `data
 Eight app features files exist (`config/app_features/`):
 - **Six standard app features files:** static, simple, advanced, standalone, developer, qa.
 - **Two demo app features files:** demo-vetinst (disabled reference), web-demo (minimal interaction).
-- **Note:** `qa` is a CI/headless-test app features with the same gates as `developer` plus `automation.ghost_save: false` for deterministic Playwright runs.
+- **Note:** `qa` is a CI/headless-test app features with the same gates as `developer` plus `automation.ghost_save.enabled: false` for deterministic Playwright runs.
 
 | Flag | static | demo-vetinst | simple | web-demo | advanced | standalone | developer | qa |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -133,7 +133,7 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
 `Bootloader._load_app_features_config` applies these resolution rules immediately after reading the YAML, before caching the config. `AppFeaturesValidator.validate()` warns about the same violations at startup (Rule 5). All call sites see already-resolved flags via `bootloader.is_enabled(flag)`.
 
 1. If `interactivity_enabled == False`:
-   - Force `t3_sandbox_enabled = False` (as built, `bootloader.py:760-769`)
+   - Force `t3_sandbox_enabled = False` (as built, the Group B loop of `Bootloader`)
    - Force `comparison_mode_enabled = False`
    - Force `session_management_enabled = False`
    - Print `[Bootloader] WARNING: <flag>=True ignored — interactivity_enabled=False` for each overridden flag.
@@ -191,7 +191,7 @@ if app features in ("pipeline-exploration-advanced", "standalone", "developer"):
     tier_choices["T3"] = "My adjustments"
 ```
 
-**Corollary:** If a behavior needs gating but no flag exists, add a flag to all six templates and use that flag. Do not add an app features name check.
+**Corollary:** If a behavior needs gating but no flag exists, add a flag to every app features file and use that flag. Do not add an app features name check.
 
 **Verification Status:** Verified clean 2026-05-09 by manual grep of `app/handlers/ app/src/`. No runtime `app features ==` or `app features in (...)` comparisons found in control flow. All app features gating now uses `bootloader.is_enabled(flag)`. Task 25-O is **complete**. To catch future regressions, re-run at next release:
 ```bash

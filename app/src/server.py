@@ -6,8 +6,8 @@
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
 # app/src/server.py — Thin Orchestrator (ADR-045, Phase 22)
-# ~250 lines at most (rules_app_structure.md section 3): shared state, shared calcs, shared utils,
-# five define_server() delegations.
+# Wiring only (rules_app_structure.md section 3): shared state, shared calcs, shared utils,
+# define_server() delegations.
 # No business logic. No @render.* or @reactive.* here.
 
 from shiny import reactive

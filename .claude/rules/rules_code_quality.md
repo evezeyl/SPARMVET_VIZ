@@ -37,8 +37,7 @@ not in source logic or developer-level annotations.
 - `tasks.md` section headers and priority markers
 - **`f.write()` / string literals that produce markdown content** — e.g., `f.write("## Section 📊\n")` in an export bundle generator that writes `.qmd` or `.md` output files. The emoji appears in the *output document*, not in source comments or error messages. Treat these the same as YAML `label:` values.
 
-**The test/debug script exception is intentional.** Scripts like `debug_wrangler.py` and
-`transformer_integrity_suite.py` produce terminal tables for developer review — the emoji
+**The test/debug script exception is intentional.** Scripts like `debug_wrangler.py` produce terminal tables for developer review — the emoji
 status icons (`✅`, `❌`, `🔴`, `🟢`) serve a functional role there and should be kept.
 
 **Why the ban exists for source logic:** Emojis in docstrings and comments break grep,
