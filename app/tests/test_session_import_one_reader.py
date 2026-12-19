@@ -185,7 +185,7 @@ def assert_refused(manager, data, *fragments, on_exists=None, limits=BIG):
     text = str(err.value)
     for fragment in fragments:
         assert fragment in text, (fragment, text)
-    assert "\n" not in text.strip().split("Suggestion")[0], "one plain line"
+    assert "\n" not in text.strip().split("Suggestion")[0].strip(), "one plain line"
     assert tree_of(manager) == before, "nothing was written"
     return text
 
