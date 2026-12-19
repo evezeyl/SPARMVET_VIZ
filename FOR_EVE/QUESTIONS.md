@@ -770,7 +770,7 @@ Point 1 of D-0435 also said that the result of the four checks of an import (dat
 - a. Keep it: the session record says what did not match when the bundle was imported (recommended: without it nobody can see later that an imported result did not match its data).
 - b. Remove it: the user sees the result once on the screen and it is not kept.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. Keep the result of the four import checks (data, engine, recipe, audit steps) in the session record. The code as built (dev e58ae075) stays.
 
 ## Counts
 
