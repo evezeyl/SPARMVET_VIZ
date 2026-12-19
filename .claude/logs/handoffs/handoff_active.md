@@ -1,13 +1,26 @@
-# Handoff: active state (last update 2026-12-18)
+# Handoff: active state (last update 2026-12-19)
 
-## OPEN STATE 2026-12-18 (coordinator b536ea45; read first, supersedes every block below)
+## OPEN STATE 2026-12-19 (coordinator b536ea45; read first, supersedes every block below)
 
-- **dev head:** dev = 5e0fb03e (merge: task/long-row-wording). Push state not checked by this scribe.
-- **Merged today (2026-12-18):** b4ee472a and fb390e72 (answers 249.16 to 249.20 and 257.1 recorded, D-1444 to D-1450; questions 258 to 262); 2d92b4b7 (study follows D-1450); c34f6ca6 (questions 257.16 to 257.21); 5e0fb03e (BLUEPRINT scaffold uses the shared row check, same line-naming message as HOME; BLUEPRINT also refuses a short row; stale wording fixed). Earlier today: records 8cc74053 (D-1424 to D-1443), design study 9d83963f, S0 of FROM-KEYWORD-FORMAT b3096d44, INGEST-CUT-RAGGED-CHECK 68d21905.
-- **Running:** the full browser run on dev 5e0fb03e (report to come: `tmpAI/reports/full_browser_run_2026-12-18.md`).
-- **Waiting for Eve:** 257.2 to 257.21 (the `from:` design points; S1 to S9 wait for them); questions 250 to 256; questions 258 to 262; questions 249.21 to 249.52 (249.16 to 249.20 are recorded). Reports asked for earlier: 249.1, 249.5 and 249.15 (`tmpAI/reports/q249_task_review_scout.md`); 249.11b (PLOT-ROWS-NOT-DRAWN) needs a run first.
-- **Next step:** on 257, S1 (opus/high) alone on the integration branch; then S2 with S3, S4, S5 with S7, S6, S8, S9 in the architect's order. Merge only after S9.
-- **Open small tasks:** BLUEPRINT-RAGGED-UPLOAD-BROWSER (no browser test of a ragged upload in BLUEPRINT), FLAKY-SOURCE-VIEW-SESSION (act only if it recurs).
+- **Crash of 2026-12-18 21:54:** the kernel log shows memory (30 GB) and swap full: test runs (about 8 GB) and VS Code (about 10 GB) ran together, and the tests ran inside the VS Code service group, so the OOM kill stopped VS Code and this session. Nothing ran from 22:22 to 07:20 on 2026-12-19.
+- **What prevents it now:** `assets/scripts/run_capped.py` (every test run in its own memory-limited scope, 8 GB; refuses to start below limit plus 3 GB free; `--heavy` = one heavy run at a time), `assets/scripts/machine_monitor.py` (one status line, OK/WARN/STOP, `--watch`), and the coordinator's page `.claude/workflows/eve-test-env.md` (steps, limits, leftovers rule D-1528). Merged 743e8891 (pushed). Limits D-1526; the one hook exception D-1527.
+- **dev:** at 2faa7a41, pushed. Records of 266, 267 and 259.5k: D-1519 to D-1535 (commits 09458bc9, 2faa7a41).
+- **Branches in work:**
+  - task/small-fixes-1218: reviewed MERGE (ADD-KEY-TRAILING-COMMENT, INGEST-TWO-BLANK-LINES, stale col-drop wording). NOT merged: waits for one combined heavy run.
+  - task/from-s0b-pictures: in review (S0b: 43 plots, 191 component examples; the 6 failures are re-checked).
+  - task/from-sv: plot-component rename (plotnine_, modif_, step_) in build (SV).
+  - task/from-keyword: integration branch of FROM-KEYWORD-FORMAT. It goes to dev in one merge after S9. S0, S1 (with follow-up), S2 are merged here. The shipped recipes fail the new check on this branch until S4.
+- **Order of work (FROM-KEYWORD-FORMAT, from the progress note):** S0, S1, S2 with S3, S4, S5 with S7, S6, S8, S9. S3 (migration tool for `from:` and the rename) waits for SV and S0b. Merge to dev only after S9.
+- **After from::** HOME-AUDIT-ENTRY-MOVE, then HOME-ONE-MODE-C-DESIGN (option C, D-1529 to D-1534). SETUP-COMPARISON-WITHOUT-INTERACTIVITY-1 (D-1535) is a small independent task.
+- **Waiting for Eve:**
+  - 249.31 to 249.40, 249.45 to 249.52 (249.21 to 249.26, 249.28, 249.30, 249.41 to 249.44 are recorded on 2026-12-19: D-1536 to D-1546; 249.27 is recorded as D-1548, INGEST-HANDLER-DELETE; 249.47 waits for her yes).
+  - Release (D-1547, 2026-12-19): a new release is made when Eve judges we are ready for a new deployment; NEXT-RELEASE in tasks.md is the checklist (preparation only), it waits for her word.
+  - The `-n 3` test limit (PROVISIONAL).
+  - The agents-at-once goal (D-0287 and D-0935 conflict; the limit of 3 agents).
+  - N4 to N8 of the `from:` study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md`).
+  - Whether HOME-AUDIT-ENTRY-MOVE leaves out D-1488 (the scroll kept on a switch of Exploration and Audit): C removes the switch, so the coordinator proposes to leave it out.
+- **Open small tasks:** BLUEPRINT-RAGGED-UPLOAD-BROWSER, FLAKY-SOURCE-VIEW-SESSION (act only if it recurs), FLAKY-EXPORT-READY-BUSY (after the reviewer's browser run), RULE-SECTION-8-RECHECK.
+- **Earlier blocks:** the open state of 2026-12-18 (coordinator b536ea45) is moved to `.claude/logs/handoffs/archive/handoff_archive_2026-12-18.md`. The later blocks of 2026-12-18 and the older blocks below are superseded by this block; they stay in place until a later cleanup.
 
 ## OPEN STATE 2026-12-18 (coordinator c610056c; superseded by the block above)
 
