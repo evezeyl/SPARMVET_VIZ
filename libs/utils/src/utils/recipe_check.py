@@ -1539,7 +1539,7 @@ class _Check:
         if isinstance(layers, list):
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
         elif "layers" in plot:
-            self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: geom_point}]")
+            self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
@@ -1606,7 +1606,7 @@ class _Check:
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
         if needs_geom and not has_geom:
-            self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: geom_point}")
+            self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")
@@ -1636,7 +1636,7 @@ class _Check:
             if isinstance(defaults["layers"], list):
                 self.layers(defaults["layers"], "plot_defaults.layers", needs_geom=False, plot_engine=self.raw.get("plot_engine"))
             else:
-                self.add("PS03", "plot_defaults.layers", "layers is a list", "write layers: [{name: theme_bw}]")
+                self.add("PS03", "plot_defaults.layers", "layers is a list", "write layers: [{name: modif_theme_bw}]")
 
     # -- gallery profile
     def gallery(self, raw: dict) -> None:

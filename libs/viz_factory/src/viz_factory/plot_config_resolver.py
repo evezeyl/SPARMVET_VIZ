@@ -344,7 +344,7 @@ def normalise_plot_spec(raw_spec: dict) -> dict:
             "'layers:' and all aesthetics under 'mapping:'.",
             tip=(
                 f"Replace 'factory_id: {factory_id}' with the appropriate geom layer "
-                "in 'layers:' (for example '- name: geom_bar') and write the aesthetics "
+                "in 'layers:' (for example '- name: plotnine_geom_bar') and write the aesthetics "
                 "under 'mapping:'. This is written by hand: no script converts it."
             ),
         )
@@ -605,7 +605,7 @@ def resolve_plot_config(
             raise VisualizationError(
                 f"plot_defaults.{key} was removed from the recipe format: the key did nothing (D-0242).",
                 tip=("Remove the key. Set the font, the legend and the panel spacing with a theme layer, for example "
-                     "layers: [{name: theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
+                     "layers: [{name: modif_theme_bw, params: {legend_position: bottom}}]; the axis text of the app is changed "
                      "per axis with an element_text layer."))
         if key == "layers":
             for number, layer in enumerate(val or [], start=1):
