@@ -68,5 +68,5 @@ def test_a_gallery_example_that_cannot_be_drawn_fails_in_the_one_form_and_leaves
     monkeypatch.chdir(work)
     with pytest.raises(VisualizationError) as error:
         render_example(Path("assets/gallery_data/bar_simple"), tmp_path / "work", tmp_path / "out.png")
-    assert "layer " in str(error.value) and "(geom_bar)" in str(error.value) and "Fix:" in str(error.value)
+    assert "layer 1 (plotnine_geom_bar)" in str(error.value) and "size" in str(error.value) and "Fix:" in str(error.value)      # the error names the layer by the component name the recipe writes, and the parameter
     assert not (tmp_path / "out.png").exists()

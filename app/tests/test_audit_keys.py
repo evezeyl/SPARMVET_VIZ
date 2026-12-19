@@ -30,7 +30,7 @@ import pytest
 
 from utils.config_loader import ConfigManager
 from utils.audit_copy import AuditCopyError, add_step, add_step_for_plot, all_audit_steps, remove_step, start_audit
-from utils.recipe_graph import RecipeGraph, build_graph
+from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_tiers import audit_steps_of, collection_bodies, place_parts
 from utils.table_keys import (
     LoadedDataAnalysisRecipe, ResolvedRecipe, clear_data_analysis_recipe_cache, data_analysis_recipe_keys, table_definition_for_key, table_key_parts)
@@ -324,7 +324,7 @@ def test_a_recipe_the_graph_cannot_draw_has_coarse_keys_that_hold_the_audit_step
     """The fail-safe form (ADR-101 point 3): the definition is the whole recipe; the audit part is that of every table."""
     raw = staged_recipe()
     raw["joins"]["J"]["from"].append("NOT_A_TABLE")
-    with pytest.raises(Exception):
+    with pytest.raises(RecipeGraphError):      # the graph cannot be drawn for THIS reason (a table the join reads does not exist), not for any other
         build_graph(raw)
     parts, _ = table_key_parts(raw)
     assert parts and all(p.coarse for p in parts.values())
