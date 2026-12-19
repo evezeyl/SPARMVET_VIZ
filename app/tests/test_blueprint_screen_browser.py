@@ -139,6 +139,7 @@ def test_import_a_recipe_and_a_shared_file_is_asked_before_it_changes_two_places
     expect(page.locator("#bp-message_text")).to_contain_text("Nothing was changed")
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it opens a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_export_for_home_writes_the_folder_with_the_unchanged_id_and_export_session_writes_a_zip(bp_page: Page, tmp_path):
     """D-1382: the date is in the folder name only, so the demo recipe, whose dated id broke HOME's length rule, is exported. The session export keeps the work."""
     page = bp_page

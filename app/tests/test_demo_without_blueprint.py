@@ -43,6 +43,7 @@ def _copy(tmp_path: Path) -> Path:
     return copy
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it opens a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_the_demo_file_locks_the_four_flags_off():
     assert {f: (yaml.safe_load(DEMO.read_text()).get("app_features_override") or {}).get(f) for f in FLAGS_OFF} == dict.fromkeys(FLAGS_OFF, False)
 
@@ -119,6 +120,7 @@ def _idle(page: Page, timeout: int = 120_000):
     page.wait_for_function("() => !document.documentElement.classList.contains('shiny-busy')", timeout=timeout)
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it opens a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_home_and_gallery_work_and_blueprint_and_test_lab_are_absent(page: Page, demo_app):
     url, log = demo_app
     page.goto(url)

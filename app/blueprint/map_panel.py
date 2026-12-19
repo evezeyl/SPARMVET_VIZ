@@ -5,7 +5,7 @@ layout `utils.lineage_layout`, the shared script `app/src/www/lineage_view.js`).
 line in the tree moves the mark on the map to the dot: ONE selection (`selected` of the screen), two ways to make it. Under the map, the menu of the selected node: "Branch from here" (the
 branch actions of the end of that tier, the same buttons the right panel offers), "Add a step here", "Show in the recipe text".
 
-WHAT IT DOES NOT DRAW. A tier 2 with no steps is not a dot of the map (design 3): it is a place that only the tree reaches. A recipe that cannot be drawn as a graph (a join names a table that
+WHAT IT DOES NOT DRAW. A named place with no steps is not a dot of the map (design 3): it is a place that only the tree reaches. A recipe that cannot be drawn as a graph (a join names a table that
 does not exist) shows "The map cannot be drawn: <why>"; the tree and the forms keep working (D-0009: never blocking).
 
 HOW THE TWO MEET. The script keeps the choice in the browser and tells the server through `lineage_chosen` (in single mode: one place); the server selects the tree node of that place. When the
@@ -37,10 +37,11 @@ from utils.declared_plans import declared_plan_book
 from utils.lineage_data import lineage_of
 from utils.lineage_layout import view_data
 from utils.recipe_edit import include_places
+from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraphError, build_graph
 
 EMPTY_WORDS = "The recipe has no table or plot to draw yet."
-BRANCH_LABELS = {"new_plot": "New plot", "new_join": "New join", "copy_plot": "Copy plot"}
+BRANCH_LABELS = {"new_t2": "New named T2", "new_t3": "New named T3", "new_plot": "New plot", "new_join": "New join", "copy_plot": "Copy plot"}
 
 
 @dataclass(frozen=True)
@@ -57,13 +58,14 @@ def map_view(raw: Any) -> MapView:
     try:
         graph = build_graph(raw)
         lineage = lineage_of(raw, declared_plan_book(graph))
+        shown = view_data(lineage) if lineage.nodes else None
     except RecipeGraphError as error:
         return MapView(None, f"The map cannot be drawn: {error}")
     except (KeyError, TypeError, ValueError) as error:
         return MapView(None, f"The map cannot be drawn: {error}")
-    if not lineage.nodes:
+    if shown is None:
         return MapView(None, EMPTY_WORDS)
-    return MapView(view_data(lineage))
+    return MapView(shown)
 
 
 def _graph_ids(model: Any) -> Dict[str, str]:
@@ -85,8 +87,8 @@ def key_of_place(model: Any, place: str) -> Optional[str]:
 
 
 def place_of_key(model: Any, key: str) -> Optional[str]:
-    """The place of the graph a tree key stands for, or None. A tier is its own place; a table, a join, the fields of a table stand for its tier 1; a plot for its tier 3; the other
-    nodes (the info card, a group, the defaults) stand for no place."""
+    """The place of the graph a tree key stands for, or None. A tier 1 or a named place is its own place; a table, a join, the fields of a table stand for its tier 1; a plot for the place
+    its `from:` names (a plot has no steps, so no place of its own); the other nodes (the info card, a group, the defaults) stand for no place."""
     if not key:
         return None
     sel = model.selection(key)
@@ -97,15 +99,22 @@ def place_of_key(model: Any, key: str) -> Optional[str]:
     if sel.kind in ("table", "fields", "join") and sel.ident:
         return f"T1:{sel.ident}"
     if sel.kind == "plot" and sel.ident:
-        return f"T3:{sel.ident}"
+        raw = model.raw()
+        try:
+            return build_graph(raw).plot_from(sel.ident) if isinstance(raw, dict) else None
+        except (RecipeGraphError, KeyError):
+            return None
     return None
 
 
 def problem_places(model: Any) -> Dict[str, Dict[str, int]]:
     """What the check found at each place of the graph: {`T1:x`: {"errors": 1, "advices": 0}, ...}; places with neither are not listed. The map marks "!" where there is an error and
     "i" where there are only advices (D-1405; an error wins when both: PROVISIONAL). The tree counts a table's problems at or below it, so the count of the table (its own, its fields, its
-    tier 1) goes to `T1:x` and its tier 2 to `T2:x`; a plot's own problems and those of its tier 3 go to `T3:x`. Nodes that stand for no place (the info card, a group, the defaults) are left out."""
+    tier 1) goes to `T1:x` once the problems of its named places are taken out, and each named place counts its own at `T2:<id>` or `T3:<id>`; a plot's problems go to the place its `from:`
+    names (a plot has no place of its own). Nodes that stand for no place (the info card, a group, the defaults) are left out."""
     nodes = {n.key: n for n in model.tree()}
+    raw = model.raw()
+    index = recipe_tiers.named_place_index(raw) if isinstance(raw, dict) else {}
     found: Dict[str, Dict[str, int]] = {}
 
     def add(place: str, errors: int, advices: int) -> None:
@@ -117,14 +126,19 @@ def problem_places(model: Any) -> Dict[str, Dict[str, int]]:
     for key, node in nodes.items():
         head, _, rest = key.partition(":")
         if head in ("table", "join"):
-            holder = "schema" if head == "table" else "join"
-            tier2 = nodes.get(f"tier:{holder}:{rest}:tier2")
-            e2, a2 = (tier2.problems, tier2.infos) if tier2 else (0, 0)
-            add(f"T1:{rest}", node.problems - e2, node.infos - a2)
-            add(f"T2:{rest}", e2, a2)
+            own = [(pid, nodes.get(f"tier:named_t{tier[-1]}:{pid}:{tier}")) for pid, (tier, table, _p) in index.items() if table == rest]
+            e_named = sum(n.problems for _pid, n in own if n)
+            a_named = sum(n.infos for _pid, n in own if n)
+            add(f"T1:{rest}", node.problems - e_named, node.infos - a_named)
+        elif head == "tier" and rest.startswith("named_t"):
+            holder, _, more = rest.partition(":")
+            pid, _, tier = more.rpartition(":")
+            add(f"T{tier[-1]}:{pid}", node.problems, node.infos)
         elif head == "plot":
-            tier3 = nodes.get(f"tier:plot:{rest}:tier3")
-            add(f"T3:{rest}", node.problems + (tier3.problems if tier3 else 0), node.infos + (tier3.infos if tier3 else 0))
+            try:
+                add(build_graph(raw).plot_from(rest), node.problems, node.infos)
+            except (RecipeGraphError, KeyError):
+                pass
     return found
 
 
@@ -136,7 +150,7 @@ def file_of_selection(model: Any, sel: Any) -> Optional[str]:
     main = f"{session.recipe_id}.yaml"
     if sel.kind != "tier":
         return main
-    target = tuple(sel.path) + (sel.tier,)
+    target = tuple(sel.path) if sel.holder in ("named_t2", "named_t3") else tuple(sel.path) + (sel.tier,)
     folder = Path(session.recipe_folder)
     try:
         held = include_places(session.recipe_file)

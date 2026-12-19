@@ -48,9 +48,11 @@ from utils.polars_types import text_dtype_names
 from utils.portable_names import id_problem
 from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertItem, MoveItem, RemoveItem, RemoveKey, ReplaceFile, SetValue, SharedFragment, SplitInclude,
                                delete_field, prefill_input_fields, set_field_type)
-from utils.recipe_forms import Form, form_of, place_actions, step_form
+from utils.recipe_check import actions_at
+from utils.recipe_forms import Form, form_of, place_actions, place_engine, step_form
 
-TIERS_OF = {"schema": ("tier1", "tier2"), "join": ("tier1", "tier2"), "plot": ("tier3",)}
+TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), "named_t2": ("tier2",), "named_t3": ("tier3",)}
+NAMED_HOLDERS = ("named_t2", "named_t3")
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
 
@@ -61,7 +63,8 @@ KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice",
 class Selection:
     """What the user chose in the tree. `kind`: top, info, entity, defaults, table, fields, join, group, plot or tier. `element`: the element of the specification the form is
     made from (None for `fields`, which has its own view). `path`: the path of the element in the resolved recipe (the path of an edit). `tier`: the key of the tier of a `tier`
-    selection. `holder`: for a tier, `schema`, `join` or `plot`; `ident`: the id of the table, join, group or plot."""
+    selection. `holder`: for a tier, `schema` or `join` (tier 1), or `named_t2` / `named_t3` (a named place, `path` ends at the place and `element` is the same word); `ident`: the id of the table, join, group,
+    plot or named place."""
     key: str
     kind: str
     label: str
@@ -80,6 +83,9 @@ class Selection:
 
     @property
     def steps_path(self) -> Tuple[Any, ...]:
+        """Where the steps are written: tier 1 is `<table>.tier1.steps`; a named place holds its steps itself (`<table>.tier2.<id>.steps`), so its path already ends at the place."""
+        if self.holder in NAMED_HOLDERS:
+            return self.path + ("steps",)
         return self.path + (self.tier, "steps")
 
 
@@ -288,25 +294,17 @@ class ScreenModel:
         head = path[0]
         if head in SECTIONS and len(path) >= 2 and f"table:{path[1]}" in keys:
             ident = path[1]
-            if len(path) >= 3 and path[2] in TIERS_OF["schema"]:
-                return f"tier:schema:{ident}:{path[2]}"
             if len(path) >= 3 and path[2] == "input_fields":
                 return f"fields:{ident}"
-            return f"table:{ident}"
+            return self._owner_key("schema", ident, path[2:], keys)
         if head == recipe_tiers.METADATA_SCHEMA and f"table:{recipe_tiers.METADATA_SCHEMA}" in keys:
-            if len(path) >= 2 and path[1] in TIERS_OF["schema"]:
-                return f"tier:schema:{recipe_tiers.METADATA_SCHEMA}:{path[1]}"
             if len(path) >= 2 and path[1] == "input_fields":
                 return f"fields:{recipe_tiers.METADATA_SCHEMA}"
-            return f"table:{recipe_tiers.METADATA_SCHEMA}"
+            return self._owner_key("schema", recipe_tiers.METADATA_SCHEMA, path[1:], keys)
         if head == "joins" and len(path) >= 2 and f"join:{path[1]}" in keys:
-            if len(path) >= 3 and path[2] in TIERS_OF["join"]:
-                return f"tier:join:{path[1]}:{path[2]}"
-            return f"join:{path[1]}"
+            return self._owner_key("join", path[1], path[2:], keys)
         if head == "analysis_groups" and len(path) >= 2:
             if len(path) >= 4 and path[2] == "plots" and f"plot:{path[3]}" in keys:
-                if len(path) >= 5 and path[4] == "tier3":
-                    return f"tier:plot:{path[3]}:tier3"
                 return f"plot:{path[3]}"
             if f"group:{path[1]}" in keys:
                 return f"group:{path[1]}"
@@ -317,6 +315,18 @@ class ScreenModel:
         if head == "plot_defaults" and "defaults" in keys:
             return "defaults"
         return "top"
+
+    @staticmethod
+    def _owner_key(holder: str, ident: str, rest: Sequence[Any], keys: set) -> str:
+        """The key of the node a path below a table or a joined table belongs to: tier 1, a named place when the path names one (`tier2.<id>`, `tier3.<id>`) and the tree has it, else the table or join."""
+        node = f"table:{ident}" if holder == "schema" else f"join:{ident}"
+        if rest and rest[0] == "tier1":
+            return f"tier:{holder}:{ident}:tier1"
+        if len(rest) >= 2 and rest[0] in ("tier2", "tier3") and isinstance(rest[1], str):
+            named = f"tier:named_t{rest[0][-1]}:{rest[1]}:{rest[0]}"
+            if named in keys:
+                return named
+        return node
 
     def home_says(self) -> HomeVerdict:
         return self._kept("home", lambda: self.check.home_would_say(self.session.recipe_file))
@@ -334,8 +344,9 @@ class ScreenModel:
         return sum(n for path, n in counts.items() if path == prefix or path.startswith(prefix + ".") or path.startswith(prefix + "["))
 
     def tree(self) -> List[TreeNode]:
-        """The elements of the recipe as the specification lists them; under each table "Fields", "Tier 1", "Tier 2"; under each join "Tier 1", "Tier 2"; under each plot
-        "Tier 3". An empty tier 2 is a node too: it is where the first tier 2 step can be added (design 3)."""
+        """The elements of the recipe as the specification lists them; under each table "Fields" and "Tier 1", under each join "Tier 1", and under each of them its named T2
+        places, each with the named T3 places that read it. A plot has no steps of its own (F06): it has no tier node. A named place is made from the end of a tier
+        (design 3, D-1450); an empty tier 1 is a node too: it is where the first tier 1 step can be added."""
         raw = self.raw()
         if not isinstance(raw, dict):
             return []
@@ -357,19 +368,19 @@ class ScreenModel:
             fields = body.get("input_fields") if isinstance(body, dict) else None
             nodes.append(TreeNode(f"fields:{ident}", "Fields", 3, "fields", self._below(counts, path + ".input_fields"),
                                   _plural(len(fields), "column", "columns") if isinstance(fields, dict) else "none yet"))
-            for tier in TIERS_OF["schema"]:
-                steps = recipe_tiers.step_list(body, tier)
-                nodes.append(TreeNode(f"tier:schema:{ident}:{tier}", f"Tier {tier[-1]}", 3, "tier", self._below(counts, path + "." + tier),
-                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+            steps = recipe_tiers.step_list(body, "tier1")
+            nodes.append(TreeNode(f"tier:schema:{ident}:tier1", "Tier 1", 3, "tier", self._below(counts, path + ".tier1"),
+                                  _plural(len(steps), "step", "steps") if steps else "empty"))
+            nodes.extend(self._named_nodes(raw, counts, ident, path))
         joins = raw.get("joins")
         nodes.append(TreeNode("h:joins", "Joins", 1, "heading"))
         for ident, body in (joins.items() if isinstance(joins, dict) else []):
             path = f"joins.{ident}"
             nodes.append(TreeNode(f"join:{ident}", ident, 2, "join", self._below(counts, path)))
-            for tier in TIERS_OF["join"]:
-                steps = recipe_tiers.step_list(body, tier)
-                nodes.append(TreeNode(f"tier:join:{ident}:{tier}", f"Tier {tier[-1]}", 3, "tier", self._below(counts, path + "." + tier),
-                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+            steps = recipe_tiers.step_list(body, "tier1")
+            nodes.append(TreeNode(f"tier:join:{ident}:tier1", "Tier 1", 3, "tier", self._below(counts, path + ".tier1"),
+                                  _plural(len(steps), "step", "steps") if steps else "empty"))
+            nodes.extend(self._named_nodes(raw, counts, ident, path))
         nodes.append(TreeNode("h:plots", "Groups and plots", 1, "heading"))
         groups = raw.get("analysis_groups")
         for gid, group in (groups.items() if isinstance(groups, dict) else []):
@@ -379,13 +390,36 @@ class ScreenModel:
             plots = group.get("plots") if isinstance(group, dict) else None
             for pid, plot in (plots.items() if isinstance(plots, dict) else []):
                 path = f"analysis_groups.{gid}.plots.{pid}"
-                nodes.append(TreeNode(f"plot:{pid}", pid, 3, "plot", self._below(counts, path) - self._below(counts, path + ".tier3")))
-                steps = recipe_tiers.step_list(plot, "tier3")
-                nodes.append(TreeNode(f"tier:plot:{pid}:tier3", "Tier 3", 4, "tier", self._below(counts, path + ".tier3"),
-                                      _plural(len(steps), "step", "steps") if steps else "empty"))
+                nodes.append(TreeNode(f"plot:{pid}", pid, 3, "plot", self._below(counts, path)))
         if isinstance(raw.get("plot_defaults"), dict):
             nodes.append(TreeNode("defaults", "Plot defaults", 1, "defaults", self._below(counts, "plot_defaults")))
         return nodes
+
+    def _named_nodes(self, raw: dict, counts: Dict[str, int], owner_id: str, owner_path: str) -> List[TreeNode]:
+        """The named T2 places written in table or join `owner_id`, each followed by the named T3 places that read it (a named T3 whose `from:` is no named T2 of this owner
+        comes last, so it is still in the tree and its problem can be opened)."""
+        index = recipe_tiers.named_place_index(raw)
+        mine = {pid: (tier, place) for pid, (tier, table, place) in index.items() if table == owner_id}
+
+        def node(pid: str, tier: str, place: dict, depth: int) -> TreeNode:
+            steps = recipe_tiers.place_steps(raw, pid)
+            return TreeNode(f"tier:named_t{tier[-1]}:{pid}:{tier}", str(place.get("ui_label") or pid), depth, "tier",
+                            self._below(counts, f"{owner_path}.{tier}.{pid}"), _plural(len(steps), "step", "steps") if steps else "empty")
+
+        found: List[TreeNode] = []
+        shown: set = set()
+        for pid, (tier, place) in mine.items():
+            if tier != "tier2":
+                continue
+            found.append(node(pid, tier, place, 3))
+            for qid, (qtier, qplace) in mine.items():
+                if qtier == "tier3" and qplace.get("from") == pid:
+                    found.append(node(qid, qtier, qplace, 4))
+                    shown.add(qid)
+        for qid, (qtier, qplace) in mine.items():
+            if qtier == "tier3" and qid not in shown:
+                found.append(node(qid, qtier, qplace, 3))
+        return found
 
     @staticmethod
     def _table_items(raw: dict) -> List[Tuple[Tuple[str, ...], Any]]:
@@ -446,30 +480,45 @@ class ScreenModel:
             ident, _, tier = more.rpartition(":")
             if holder not in TIERS_OF or tier not in TIERS_OF[holder]:
                 return None
-            if holder == "plot":
-                try:
-                    path = tuple(recipe_branch.plot_path(raw, ident))
-                except EditRefused:
+            if holder in NAMED_HOLDERS:
+                found_place = recipe_tiers.named_place_index(raw).get(ident)
+                if found_place is None or found_place[0] != tier:
                     return None
-                words = f"Tier 3 of plot {ident}"
-            elif holder == "join":
+                owner = self._owner_path(raw, found_place[1])
+                if owner is None:
+                    return None
+                return Selection(key, "tier", f"Named T{tier[-1]} {ident}", holder, owner + (tier, ident), ident, holder, tier)
+            if holder == "join":
                 joins = raw.get("joins")
                 if not (isinstance(joins, dict) and ident in joins):
                     return None
-                path, words = ("joins", ident), f"Tier {tier[-1]} of join {ident}"
+                path, words = ("joins", ident), f"Tier 1 of join {ident}"
             else:
                 found = [p for p, _b in self._table_items(raw) if p[-1] == ident]
                 if not found:
                     return None
-                path, words = found[0], f"Tier {tier[-1]} of table {ident}"
+                path, words = found[0], f"Tier 1 of table {ident}"
             return Selection(key, "tier", words, None, tuple(path), ident, holder, tier)
+        return None
+
+    def _owner_path(self, raw: dict, owner_id: str) -> Optional[Tuple[Any, ...]]:
+        """The path of the table or the joined table a named place is written in (a join is looked for after the tables, as the index lists them)."""
+        for path, _body in self._table_items(raw):
+            if path[-1] == owner_id:
+                return tuple(path)
+        joins = raw.get("joins")
+        if isinstance(joins, dict) and owner_id in joins:
+            return ("joins", owner_id)
         return None
 
     # -- the steps of a tier -------------------------------------------------------------------------------------------------------------------------------
     def steps(self, sel: Selection) -> List[dict]:
         raw = self.raw()
         body = self._at(raw, sel.path)
-        return [s for s in recipe_tiers.step_list(body, sel.tier) if isinstance(s, dict)] if sel.kind == "tier" else []
+        if sel.kind != "tier":
+            return []
+        held = recipe_tiers.place_steps(raw, sel.ident) if sel.holder in NAMED_HOLDERS else recipe_tiers.step_list(body, sel.tier)
+        return [s for s in held if isinstance(s, dict)]
 
     @staticmethod
     def _at(raw: Any, path: Sequence[Any]) -> Any:
@@ -518,6 +567,14 @@ class ScreenModel:
     def _tier_edit_for_new(self, sel: Selection, step: dict, index: Optional[int]):
         raw = self.raw()
         body = self._at(raw, sel.path)
+        if sel.holder in NAMED_HOLDERS:
+            steps = body.get("steps") if isinstance(body, dict) else None
+            if steps is None:
+                return AddKey(sel.path, "steps", [step])
+            if not isinstance(steps, list):
+                raise EditRefused(f"The steps of the {sel.label.lower()} are not a list; change them in the recipe text.")
+            at = len(steps) if index is None else max(0, min(index, len(steps)))
+            return InsertItem(sel.steps_path, at, step)
         held = body.get(sel.tier) if isinstance(body, dict) else None
         if held is None:
             return AddKey(sel.path, sel.tier, {"steps": [step]})
@@ -534,7 +591,7 @@ class ScreenModel:
     def add_step(self, sel: Selection, step: dict, *, index: Optional[int] = None, change_shared: bool = False) -> Result:
         """Add one step to the tier (one edit, one undo): at the end, or at `index` (0-based)."""
         if sel.kind != "tier":
-            return Refused("Choose a tier of a table, a join or a plot to add a step to.")
+            return Refused("Choose a tier or a named place of a table or a join to add a step to.")
         try:
             edit = self._tier_edit_for_new(sel, step, index)
         except EditRefused as error:
@@ -789,13 +846,15 @@ class ScreenModel:
 
     # -- preview -------------------------------------------------------------------------------------------------------------------------------------------
     def place_of(self, sel: Selection, step: Optional[int] = None) -> Optional[Place]:
-        """The place of the preview a selection shows: a table's tier (or its fields: the table as read), a join's tier, a plot (its tier 3 data), else none."""
+        """The place of the preview a selection shows: a table's tier 1 (or its fields: the table as read), a join's tier 1, a named place (its own table), a plot (the table its
+        `from:` names), else none."""
         if sel.kind == "tier":
             return Place(sel.ident, int(sel.tier[-1]), step)
         if sel.kind == "fields":
             return Place(sel.ident, 1, 0)
         if sel.kind == "plot":
-            return Place(sel.ident, 3, step)
+            raw = self.raw()
+            return PreviewService.place_of_plot(raw, sel.ident, step) if isinstance(raw, dict) else None
         if sel.kind == "table":
             return Place(sel.ident, 1, None)
         if sel.kind == "join":
@@ -878,7 +937,9 @@ class ScreenModel:
     # -- branch from the end of a tier (design 3; S12a): a new plot, a new join, a copy of a plot ------------------------------------------------------------
     @staticmethod
     def graph_place(sel: Selection) -> Optional[str]:
-        """The node of the recipe graph a tier selection stands for (`T1:<table>`, `T2:<table>`, `T3:<plot>`), or None."""
+        """The node of the recipe graph a selection stands for: a tier (`T1:<table or join>`, `T2:<named T2>`, `T3:<named T3>`) or a plot (`P:<plot>`, which offers only a copy of itself), else None."""
+        if sel.kind == "plot" and sel.ident:
+            return f"P:{sel.ident}"
         return f"T{sel.tier[-1]}:{sel.ident}" if sel.kind == "tier" else None
 
     def branch_offers(self, sel: Selection) -> Dict[str, Optional[str]]:
@@ -904,6 +965,29 @@ class ScreenModel:
             return Refused(f"The branch needs more to be said: {error}")
         return self._apply(edit, edit.what, False)
 
+    def first_step_actions(self, sel: Selection, action: str) -> Tuple[str, ...]:
+        """The actions the checker accepts as the first step of the place a branch `new_t2` or `new_t3` makes from the end of `sel` (the same rule as `actions_here`: the tier of the new
+        place and the engine of the table it is written in). Empty for any other action."""
+        tier = {recipe_branch.NEW_T2: "tier2", recipe_branch.NEW_T3: "tier3"}.get(action)
+        raw = self.raw()
+        if tier is None or sel.kind != "tier" or not isinstance(raw, dict):
+            return ()
+        table = sel.ident if sel.holder in ("schema", "join") else (recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[1]
+        element = "join" if isinstance(raw.get("joins"), dict) and table in raw["joins"] else "schema"
+        engine = place_engine(raw, (element, table, "tier1"))
+        return actions_at(tier, engine, self.catalogs)
+
+    def join_candidates(self, sel: Selection) -> List[str]:
+        """The tables a join branched from the end of `sel` can read besides its own table (the first table of `from:` is the base)."""
+        place = self.graph_place(sel)
+        raw = self.raw()
+        if place is None or not isinstance(raw, dict):
+            return []
+        try:
+            return recipe_branch.join_candidates(raw, place)
+        except EditRefused:
+            return []
+
     def groups(self) -> List[Tuple[str, str]]:
         raw = self.raw()
         groups = raw.get("analysis_groups") if isinstance(raw, dict) else None
@@ -926,11 +1010,18 @@ class ScreenModel:
         lines: List[str] = []
         if sel.kind != "tier":
             return lines
-        if sel.holder == "plot":
-            lines.append("Tier 3: data steps for this plot only. Steps that several plots need belong in tier 1 or tier 2.")
-        elif sel.tier == "tier2" and sel.holder == "schema" and isinstance(raw, dict):
-            if recipe_tiers.joins_reading(raw, sel.ident):
-                lines.append(recipe_tiers.tier2_unseen_words(sel.ident))
+        if sel.holder == "named_t2" and isinstance(raw, dict):
+            reads = (recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[1]
+            lines.append(f"Reads the tier 1 of {reads}. This is fixed: a named T2 sits in the table it reads (`from: {reads}`).")
+        elif sel.holder == "named_t3" and isinstance(raw, dict):
+            reads = ((recipe_tiers.named_place_index(raw).get(sel.ident) or ("", "", {}))[2] or {}).get("from")
+            lines.append(f"Reads the named T2 {reads} of the same table (`from: {reads}`); a named T3 reads a named T2, never a tier 1.")
+        if sel.holder == "named_t3":
+            lines.append("A named T3: data steps for the plots that read it only. Steps that several places need belong in tier 1 or in a named T2.")
+        elif sel.holder == "named_t2" and isinstance(raw, dict):
+            owner = recipe_tiers.named_place_index(raw).get(sel.ident)
+            if owner is not None and recipe_tiers.joins_reading(raw, owner[1]):
+                lines.append(recipe_tiers.tier2_unseen_words(owner[1]))
         return lines
 
     # -- export for HOME (design 6.2, 8.2; D-1142) ---------------------------------------------------------------------------------------------------------

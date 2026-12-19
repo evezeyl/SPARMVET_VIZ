@@ -118,29 +118,23 @@ class TestMasterDataAnalysisRecipeKeys:
         assert "metadata_schema" in with_meta
 
 
-class TestIngredientsFormat:
-    """Verify joins uses ingredients: [{dataset_id: ...}] format."""
+class TestFromFormat:
+    """A scaffolded join is written `from: [A, B, ...]`, base table first, and never `ingredients:` (D-1454, D-1480)."""
 
-    def test_ingredients_list_format(self, samples_tsv, amr_tsv):
+    def test_from_list_format(self, samples_tsv, amr_tsv):
         from test_lab.scaffolder import DataAnalysisRecipeScaffolder
         master = _load_master(DataAnalysisRecipeScaffolder().scaffold([samples_tsv, amr_tsv], "proj"), "proj")
         jm = master["joins"]
         assert jm, "joins must be non-empty with two datasets"
         joint = next(iter(jm.values()))
-        assert "ingredients" in joint
-        ingredients = joint["ingredients"]
-        assert isinstance(ingredients, list), "ingredients must be a list"
-        assert all("dataset_id" in item for item in ingredients), \
-            "each ingredient must have dataset_id key"
+        assert "ingredients" not in joint
+        assert isinstance(joint["from"], list) and all(isinstance(i, str) for i in joint["from"])
 
-    def test_ingredients_contain_all_datasets(self, samples_tsv, amr_tsv):
+    def test_from_contains_all_datasets_base_first(self, samples_tsv, amr_tsv):
         from test_lab.scaffolder import DataAnalysisRecipeScaffolder
         master = _load_master(DataAnalysisRecipeScaffolder().scaffold([samples_tsv, amr_tsv], "proj"), "proj")
-        jm = master["joins"]
-        joint = next(iter(jm.values()))
-        ids = {item["dataset_id"] for item in joint["ingredients"]}
-        assert "samples" in ids
-        assert "amr_results" in ids
+        joint = next(iter(master["joins"].values()))
+        assert joint["from"] == ["samples", "amr_results"]
 
 
 class TestAssemblyStubQuoting:
@@ -273,9 +267,9 @@ class TestWhatTheScaffolderWritesPassesTheChecker:
         assert self.judged(master) == []
         from utils.recipe_loader import load_recipe
         raw, _ = load_recipe(master)
-        assert list(raw["joins"]["proj_joint"]) == ["ui_label", "ingredients", "tier1"]
+        assert list(raw["joins"]["proj_joint"]) == ["ui_label", "from", "tier1"]
         assert [s["right_ingredient"] for s in raw["joins"]["proj_joint"]["tier1"]["steps"]] == ["amr_results", "metadata_schema"]
-        assert [i["dataset_id"] for i in raw["joins"]["proj_joint"]["ingredients"]] == ["samples", "amr_results", "metadata_schema"]
+        assert raw["joins"]["proj_joint"]["from"] == ["samples", "amr_results", "metadata_schema"]
         # the metadata is joined left from the data table (D-0633, check J16); the data tables are joined inner
         assert {s["right_ingredient"]: s["how"] for s in raw["joins"]["proj_joint"]["tier1"]["steps"]} == {"amr_results": "inner", "metadata_schema": "left"}
 

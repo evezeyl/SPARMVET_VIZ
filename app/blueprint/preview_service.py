@@ -1,8 +1,8 @@
 # engine: python-polars (collects the first rows and the row count of a previewed Polars LazyFrame)
 """BLUEPRINT's preview: the table at a place of a draft recipe, built by HOME's own build (design round 2, section 4; slice BP-S13; D-1137, D-1144, D-0009, D-0068).
 
-WHAT IT SHOWS. A place is a table, a join or a plot of the draft, at a tier, after a step: `Place(name, tier, step)`. Tier 1 and 2 of a table (a data schema, the
-metadata, an additional table) or of a join; tier 3 is the data of a plot. `step` None is the table after the last step of the tier, `step` k the table after its
+WHAT IT SHOWS. A place is the tier 1 of a table or a join, a named T2 or a named T3 of the draft, after a step: `Place(name, tier, step)` (`name` is the id of the table,
+the join or the named place; a named place is found by its own id, one name space, D-1463). A plot draws the place its `from:` names (`place_of_plot`). `step` None is the table after the last step of the tier, `step` k the table after its
 first k steps (0: before the first step). `preview(place)` gives the first rows of that table, its row count and its columns (`Preview`), or the plain error of
 the first step that fails, with the table after the step before it (`PreviewFailed`). `step_rows(place)` gives the rows after each step of the tier (only when the
 screen asks: only what is on screen is computed). `draw(plot_id)` draws the plot from its table (`Drawn`, the caller closes the figure).
@@ -34,7 +34,7 @@ Consumed by: app/tests/test_blueprint_preview_service.py, app/tests/debug_previe
 
 # @deps
 # provides: class:PreviewService, class:Place, class:Preview, class:PreviewFailed, class:StepRows, class:Drawn, constant:HEAD_ROWS
-# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, collection_tier2_key, plot_tier3_key), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
+# consumes: app/shared/build.py (ingredient_parts, join_parts, tier2_parts, tier3_parts, tier3_frames, schemas_of, store_table, tier1_path_for, tier2_path_for, tier3_path_for, TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, explain_table_failure, explain_join_failure, explain_tier2_failure, explain_tier3_failure, draw_plot, FailedAt), app/shared/engines.py (PlotEngines), app/shared/failure_kind.py (failure_kind), app/blueprint/draft_reader.py (DraftTableReader: the files of the draft and the no-file words), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe, data_analysis_recipe_keys, dataset_file_hashes, place_key_of), libs/transformer/src/transformer/anchor.py (read_anchor_if_key), libs/blueprint_arch/src/blueprint_arch/draft_session.py (DraftSession, PREVIEW_DIR)
 # consumed_by: app/tests/test_blueprint_preview_service.py, app/tests/debug_preview_cost.py
 # doc: .claude/design/spaces/BLUEPRINT.md (section 4, slice S13), .claude/knowledge/decision_ledger.md (D-1137, D-1144, D-0009, D-0068, D-0176, D-0968), .claude/rules/rules_data_engine.md
 # @end_deps
@@ -59,8 +59,8 @@ from app.shared.engines import PlotEngines
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from blueprint_arch.draft_session import PREVIEW_DIR, DraftSession
 from transformer.anchor import read_anchor_if_key
-from utils.table_keys import (DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, collection_tier2_key, data_analysis_recipe_keys, dataset_file_hashes,
-                              load_data_analysis_recipe, plot_tier3_key)
+from utils.recipe_tiers import join_from, named_place_index, plot_entries
+from utils.table_keys import DataAnalysisRecipeKeys, LoadedDataAnalysisRecipe, data_analysis_recipe_keys, dataset_file_hashes, load_data_analysis_recipe
 
 # How many rows of a table the preview shows (design section 4: "the first 100 rows", PROPOSAL there). PROVISIONAL.
 HEAD_ROWS = 100
@@ -71,8 +71,8 @@ MACHINE_FAULT = "The computer could not do it (no space, no memory or no right t
 
 @dataclass(frozen=True)
 class Place:
-    """A place of the draft: a table, a join or a plot (`name`), a tier (1 and 2 for a table or a join; 3 for the data of a plot) and the step after which the
-    table is shown (None: after the last step of the tier; 0: before the first)."""
+    """A place of the draft: tier 1 of a table or a join (`name` its id, `tier` 1), a named T2 (`name` its id, `tier` 2) or a named T3 (`name` its id, `tier` 3), and the
+    step after which the table is shown (None: after the last step of the place; 0: before the first). A plot has no place of its own: it draws the place its `from:` names."""
     name: str
     tier: int
     step: Optional[int] = None
@@ -228,7 +228,7 @@ class PreviewService:
             return self._tier2(loaded, keys, name)
         if tier == 3:
             return self._tier3(loaded, keys, name)
-        raise _Refused(f"A place has tier 1, 2 or 3, not {tier!r}.", "Choose tier 1 or 2 of a table or a join, or tier 3 (the data) of a plot.")
+        raise _Refused(f"A place has tier 1, 2 or 3, not {tier!r}.", "Choose the tier 1 of a table or a join, a named T2 or a named T3.")
 
     def _tier1(self, raw: dict, rid: str, keys: DataAnalysisRecipeKeys, name: str) -> _Tier:
         """Tier 1 of a join (its ingredients first, each through its own tier 1) or of a source table: HOME's order (`DataOrchestrator._materialize_tier1`)."""
@@ -263,8 +263,7 @@ class PreviewService:
             return _Tier(steps, prefix, full, explain)
 
         ingredients = {}
-        for item in spec.get("ingredients", []):
-            ds = item.get("dataset_id") if isinstance(item, dict) else item
+        for ds in join_from(spec):
             if ds in schemas and ds not in ingredients:
                 with _at(ds, 1):
                     source, engine, steps = ingredient_parts(ds, schemas[ds], raw, locate, memo)
@@ -292,53 +291,62 @@ class PreviewService:
                 raise explain(exc) from exc
         return _Tier(parts.steps, prefix, full, explain, first=1)
 
-    def _tier2(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, name: str) -> _Tier:
-        """Tier 2 of a collection on its stored tier 1 (`materialize_tier2`): no steps, T2 is T1 and nothing more is stored."""
+    def _place(self, raw: dict, place_id: str, tier: str, words: str) -> tuple:
+        """(the table the named place is written in, the place) for the id of a named T2 (`tier2`) or named T3 (`tier3`); the plain refusal when the recipe has none."""
+        found = named_place_index(raw).get(place_id)
+        if found is None or found[0] != tier:
+            raise _Refused(f"The recipe has no {words} '{place_id}'.", f"Choose a {words} of the recipe, or add it first (from the end of a tier).")
+        return found[1], found[2]
+
+    def _tier2(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, place_id: str) -> _Tier:
+        """A named T2 on the stored tier 1 of its table (`materialize_tier2`): a place with no step is its tier 1 and nothing more is stored."""
         raw, rid = loaded.raw, self.session.recipe_id
-        t1 = self._tier1(raw, rid, keys, name)
-        with _at(name, 2):
-            engine, steps = tier2_parts(raw, name)
-        path = tier2_path_for(tier1_path_for(self.folder, rid, name))
+        table, _place = self._place(raw, place_id, "tier2", "named T2")
+        t1 = self._tier1(raw, rid, keys, table)
+        with _at(place_id, 2):
+            engine, steps = tier2_parts(raw, place_id)
+        path = tier2_path_for(tier1_path_for(self.folder, rid, table), place_id)
 
         def prefix(k: int) -> pl.LazyFrame:
             lf_t1, _ = t1.full()
             return engine.wrangler().run(lf_t1, copy.deepcopy(steps[:k])) if k else lf_t1
 
         def explain(exc: BaseException) -> Exception:
-            return explain_tier2_failure(exc, rid, name, engine, steps, t1.full()[0])
+            return explain_tier2_failure(exc, rid, place_id, engine, steps, t1.full()[0])
 
         def full() -> tuple:
-            lf_t1, t1_key = t1.full()
-            key = collection_tier2_key(raw, name, t1_key)
+            lf_t1, _t1_key = t1.full()
+            key = keys.place_key_of(place_id)
             if not steps:
-                path.unlink(missing_ok=True)       # a stored tier 2 of an earlier text is not the table of this one (as HOME)
+                path.unlink(missing_ok=True)       # a stored table of an earlier text is not the table of this one (as HOME)
                 return lf_t1, key
             stored = read_anchor_if_key(path, TIER2_KEY_META, key)
             if stored is not None:
                 return stored, key
-            with _at(name, 2):
+            with _at(place_id, 2):
                 lf = engine.wrangler().run(lf_t1, copy.deepcopy(steps))
             try:
-                return store_table(lf, path, TIER2_KEY_META, key, still_valid=self._unchanged(lambda now: now.tier2_key_of(name), key)), key
+                return store_table(lf, path, TIER2_KEY_META, key, still_valid=self._unchanged(lambda now: now.place_key_of(place_id), key)), key
             except pl.exceptions.PolarsError as exc:
                 raise explain(exc) from exc
         return _Tier(steps, prefix, full, explain)
 
-    def _tier3(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, plot_id: str) -> _Tier:
-        """The data of a plot: the tier 2 of its target with the plot's own tier-3 steps, one step at a time (`tier3_frames`, `materialize_tier3`)."""
+    def _tier3(self, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, place_id: str) -> _Tier:
+        """A named T3: the table of the named T2 it reads with its own steps, one step at a time (`tier3_frames`, `materialize_tier3`)."""
         raw, rid = loaded.raw, self.session.recipe_id
-        with _at(plot_id, 3):
-            entry, target, engine, steps = tier3_parts(rid, raw, plot_id)
-        t2 = self._tier2(loaded, keys, target)
-        path = tier3_path_for(self.folder, rid, target, plot_id)
+        table, _place = self._place(raw, place_id, "tier3", "named T3")
+        with _at(place_id, 3):
+            entry, source, engine, steps = tier3_parts(rid, raw, place_id)
+        t2 = self._tier2(loaded, keys, source)
+        path = tier3_path_for(self.folder, rid, table, place_id)
 
         def run(lf: pl.LazyFrame, k: int) -> pl.LazyFrame:
             done = 0
             try:
-                for done, lf in tier3_frames(engine.wrangler(), lf, steps[:k], rid, plot_id):
+                for done, lf in tier3_frames(engine.wrangler(), lf, steps[:k], rid, place_id):
                     pass
             except Exception as exc:
-                exc.failed_at = FailedAt(plot_id, 3, done + 1)      # `tier3_frames` names the step in its sentence; the number is the one after the last good
+                exc.failed_at = FailedAt(place_id, 3, done + 1)      # `tier3_frames` names the step in its sentence; the number is the one after the last good
                 raise
             return lf
 
@@ -346,20 +354,20 @@ class PreviewService:
             return run(t2.full()[0], k)
 
         def explain(exc: BaseException) -> Exception:
-            return explain_tier3_failure(exc, rid, plot_id, engine.wrangler(), steps, t2.full()[0])
+            return explain_tier3_failure(exc, rid, place_id, engine.wrangler(), steps, t2.full()[0])
 
         def full() -> tuple:
-            lf_t2, t2_key = t2.full()
-            key = plot_tier3_key(raw, plot_id, t2_key)
+            lf_t2, _t2_key = t2.full()
+            key = keys.place_key_of(place_id)
             if not steps:
-                path.unlink(missing_ok=True)       # the plot lost its tier-3 steps: its stored table is not its table any more (as HOME)
+                path.unlink(missing_ok=True)       # the place lost its steps: its stored table is not its table any more (as HOME)
                 return lf_t2, key
             stored = read_anchor_if_key(path, TIER3_KEY_META, key)
             if stored is not None:
                 return stored, key
             lf = run(lf_t2, len(steps))
             try:
-                return store_table(lf, path, TIER3_KEY_META, key, still_valid=self._unchanged(lambda now: now.plot_key_of(plot_id), key)), key
+                return store_table(lf, path, TIER3_KEY_META, key, still_valid=self._unchanged(lambda now: now.place_key_of(place_id), key)), key
             except pl.exceptions.PolarsError as exc:
                 raise explain(exc) from exc
         return _Tier(steps, prefix, full, explain)
@@ -425,13 +433,24 @@ class PreviewService:
             return self._draw(plot_id)
 
     def _draw(self, plot_id: str) -> Drawn | PreviewFailed:
-        place = Place(plot_id, 3)
+        place = Place(plot_id, 1)
         try:
             loaded, keys = self._state()
-            lf, _ = self._tier(loaded, keys, plot_id, 3).full()
+            place = self.place_of_plot(loaded.raw, plot_id)
+            lf, _ = self._tier(loaded, keys, place.name, place.tier).full()
             return Drawn(plot_id, draw_plot(self.plot_engines, loaded.raw, plot_id, lf))
         except Exception as exc:        # noqa: BLE001
             return self._failed(place, exc)
+
+    @staticmethod
+    def place_of_plot(raw: dict, plot_id: str, step: Optional[int] = None) -> Place:
+        """The place a plot draws from: what its `from:` names (a table or a join: its tier 1; a named T2 or T3 by its id). A plot holds no steps (D-1426)."""
+        entry = plot_entries(raw).get(plot_id)
+        source = entry.get("from") if isinstance(entry, dict) else None
+        if not isinstance(source, str):
+            raise _Refused(f"The plot '{plot_id}' does not say what it draws from (from:).", "Choose a table or a named place for it.")
+        found = named_place_index(raw).get(source)
+        return Place(source, 1 if found is None else int(found[0][-1]), step)
 
     # -- a failure, said ------------------------------------------------------------------------------------------------------------------------------------
     def _failed(self, place: Place, exc: BaseException) -> PreviewFailed:

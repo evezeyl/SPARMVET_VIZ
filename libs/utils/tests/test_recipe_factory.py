@@ -10,7 +10,7 @@ import yaml
 
 from utils.config_loader import ConfigManager
 from utils.recipe_check import check_recipe, spec
-from utils.recipe_factory import (Include, minimal_join, minimal_plot, minimal_recipe, minimal_schema, recipe_text,
+from utils.recipe_factory import (Include, minimal_join, minimal_named_place, minimal_plot, minimal_recipe, minimal_schema, recipe_text,
                                   write_fragment, write_recipe)
 from utils.recipe_loader import check_recipe_file, load_recipe
 from utils.strict_yaml import load_strict
@@ -84,7 +84,7 @@ def test_the_default_plot_draws_the_first_column_of_the_first_schema():
     recipe = minimal_recipe("tiny", schemas=schemas)
     (plot_id, plot), = recipe["analysis_groups"]["main"]["plots"].items()
     assert plot_id == "tiny_plot"
-    assert plot["target_dataset"] == "reads" and plot["mapping"] == {"x": "country"}
+    assert plot["from"] == "reads" and "target_dataset" not in plot and plot["mapping"] == {"x": "country"}
 
 
 def test_the_default_plot_draws_the_first_join_when_there_is_one():
@@ -92,8 +92,8 @@ def test_the_default_plot_draws_the_first_join_when_there_is_one():
     assert check_recipe(recipe, "run", file_stem="tiny").errors == []
     assert list(recipe) == TOP_ORDER[:6] + ["joins", "analysis_groups"]
     (plot,) = recipe["analysis_groups"]["main"]["plots"].values()
-    assert plot["target_dataset"] == "C"
-    assert recipe["joins"]["C"]["ingredients"] == [{"dataset_id": "table"}]
+    assert plot["from"] == "C"
+    assert recipe["joins"]["C"]["from"] == ["table"] and "ingredients" not in recipe["joins"]["C"]
     assert recipe["joins"]["C"]["tier1"] == {"steps": []}
 
 
@@ -129,9 +129,9 @@ def test_a_schema_without_columns_is_accepted_when_the_plots_are_given():
 def test_the_schema_states_how_missing_values_are_read():
     schema = minimal_schema({"x": "String"}, label='a')
     assert schema["null_values"] == [] and schema["strip"] is False
-    schema = minimal_schema({"x": "String"}, null_values=["NA"], strip=True, tier2=[{"action": "s"}], label='a')
+    schema = minimal_schema({"x": "String"}, null_values=["NA"], strip=True, tier2={"t2": minimal_named_place("T2", "a", [{"action": "s"}], "T2 of a")}, label='a')
     assert schema["null_values"] == ["NA"] and schema["strip"] is True
-    assert (schema["tier1"], schema["tier2"]) == ({"steps": []}, {"steps": [{"action": "s"}]})
+    assert (schema["tier1"], schema["tier2"]) == ({"steps": []}, {"t2": {"ui_label": "T2 of a", "from": "a", "steps": [{"action": "s"}]}})
 
 
 def test_a_field_can_be_given_as_a_full_mapping():
@@ -144,10 +144,26 @@ def test_an_entity_key_that_is_not_a_column_is_refused():
         minimal_schema({"x": "String"}, entity_key="sample_id", label='a')
 
 
-def test_a_plot_can_carry_its_tier3_steps():
-    plot = minimal_plot("table", {"x": "sample_id"}, tier3=[])
-    assert plot["tier3"] == {"steps": []}
-    assert "tier3" not in minimal_plot("table", {"x": "sample_id"})
+def test_a_plot_only_draws_it_holds_no_steps_and_has_no_tier3():
+    plot = minimal_plot("table", {"x": "sample_id"})
+    assert "tier3" not in plot and "steps" not in plot and plot["from"] == "table"
+    with pytest.raises(TypeError):
+        minimal_plot("table", {"x": "sample_id"}, tier3=[])
+
+
+def test_a_named_place_has_ui_label_from_and_steps_and_why_only_when_given():
+    t2 = minimal_named_place("T2", "table", [{"action": "s"}], "Counted", why="one plot needs it")
+    assert list(t2) == ["ui_label", "why", "from", "steps"] and t2["from"] == "table"
+    assert "why" not in minimal_named_place("T3", "t2", [{"action": "s"}], "Per plot")
+    with pytest.raises(ValueError, match="'T2' or 'T3'"):
+        minimal_named_place("T4", "table", [], "x")
+
+
+def test_the_old_single_tier_form_of_tier2_is_refused_by_the_factory():
+    with pytest.raises(ValueError, match="old form"):
+        minimal_schema({"x": "String"}, tier2=[{"action": "s"}])
+    with pytest.raises(ValueError, match="old form"):
+        minimal_join(["a"], [], tier3=[{"action": "s"}])
 
 
 # -- the text

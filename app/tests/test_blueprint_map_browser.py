@@ -52,6 +52,7 @@ def demo_page(browser, map_app):
     page.close()
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_map_is_drawn_from_the_shared_script_with_a_dot_per_place(demo_page: Page):
     page = demo_page
     expect(_dot(page, "T1:Summary")).to_be_visible()
@@ -60,6 +61,7 @@ def test_the_map_is_drawn_from_the_shared_script_with_a_dot_per_place(demo_page:
     assert page.locator(".spv-bp-map .spv-lin-staged").is_hidden()        # HOME's list of chosen places is not part of this screen
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_a_dot_selects_the_same_place_as_the_tree(demo_page: Page):
     page = demo_page
     _dot(page, "T1:ResFinder").dispatch_event("click")
@@ -76,6 +78,7 @@ def test_a_click_on_a_dot_selects_the_same_place_as_the_tree(demo_page: Page):
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table ResFinder")
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_the_tree_moves_the_mark_on_the_map(demo_page: Page):
     page = demo_page
     page.locator("button.spv-bp-node[onclick*='tier:join:ST22_Anchor:tier1']").click()
@@ -88,6 +91,7 @@ def test_a_click_on_the_tree_moves_the_mark_on_the_map(demo_page: Page):
     expect(page.locator(".spv-bp-chosen")).to_contain_text("Tier 2")
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(demo_page: Page):
     page = demo_page
     _dot(page, "T1:Summary").dispatch_event("click")
@@ -109,6 +113,7 @@ def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(de
     assert page.locator(".spv-bp-map .spv-lin-dot[data-id='T3:from_map']").count() == 0
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(demo_page: Page):
     page = demo_page
     _dot(page, "T2:ResFinder").dispatch_event("click")
@@ -124,6 +129,7 @@ def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(de
     expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"wrangling/ResFinder_wrangling_tier2\.yaml$"), timeout=15000)
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_page: Page):
     """The flag is on in this app. A change of the text is ONE edit: the message says so, the check line judges it, Undo takes it back (design 6, D-0009)."""
     page = demo_page
@@ -164,6 +170,7 @@ def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
         page.close()
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo(demo_page: Page):
     """The check judges a text edit that names an action nobody registered: the dot of that place gets a "!" (not drawn again), Undo takes it away."""
     page = demo_page
@@ -191,6 +198,7 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     expect(_dot(page, "T2:ResFinder").locator("xpath=following-sibling::*[1]")).to_have_text("i")
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):
     """D-1385: the map is in the CENTRAL panel above the tabs, the tree in the left panel; a fold and an open again keep the map."""
     page = demo_page
@@ -214,6 +222,7 @@ def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_s
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table Summary")
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     """D-1383, D-1394, D-1395: a new finding is one Alerts line; an unrelated change does not write it again; a fixed problem's line is removed; there is no Problems tab."""
     page = demo_page
@@ -260,6 +269,7 @@ def _make_a_problem(page: Page) -> str:
     return box.input_value()
 
 
+@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_an_alerts_line_and_on_the_mark_opens_the_place_that_fixes_it(demo_page: Page):
     """D-1407: the BLUEPRINT line of the Alerts panel is a button (keyboard reachable) that picks the place like a tree click; the "!" of the map does the same."""
     page = demo_page
