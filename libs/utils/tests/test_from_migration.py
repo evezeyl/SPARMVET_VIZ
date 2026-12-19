@@ -1073,3 +1073,114 @@ class TestThirdReviewIdsAndTexts:
         out, _, _ = run(tmp_path, recipe(JOIN, self.TWO), mapping)
         assert out.refused and "texts" in out.refused and "own place" in out.refused and "a text would be lost" not in out.refused
 
+
+
+class TestOneRunOneManifest:
+    """M-2: a run over several recipes is ONE unit: one manifest; interrupted anywhere, the next run finishes ALL recipes, and no recipe stays old while a
+    file it includes is new."""
+
+    # 4 files (two included files, two recipes): 4 copies + 1 manifest + 4 files = 9 renames; one folder fsync after each, one more after the manifest goes
+    STOPS = [("replace", n) for n in range(1, 10)] + [("fsync", n) for n in range(1, 11)]
+
+    def two(self, tmp_path):
+        items, outs = [], {}
+        for name in ("r1", "r2"):
+            (tmp_path / f"{name}_t2.yaml").write_text("steps:\n  - action: polars_unique\n    subset: [k]\n", encoding="utf-8")
+            path = tmp_path / f"{name}.yaml"
+            path.write_text(recipe(JOIN + f"    tier2: !include '{name}_t2.yaml'\n", PLOT), encoding="utf-8")
+            out = migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES)
+            assert out.refused is None
+            items.append((path, out.files, out.order, out.originals))
+            outs[path] = out
+        return items, outs
+
+    def test_one_manifest_holds_every_file_of_every_recipe(self, tmp_path, monkeypatch):
+        items, outs = self.two(tmp_path)
+        stop_at(monkeypatch, "fsync", 5)                                 # the first file is written; the manifest is still there
+        with pytest.raises(Crash):
+            fm.write_run(items)
+        monkeypatch.undo()
+        manifests = list(tmp_path.glob("*" + fm.PENDING_SUFFIX))
+        assert len(manifests) == 1
+        plan = json.loads(manifests[0].read_text(encoding="utf-8"))
+        assert sorted(Path(t["path"]).name for t in plan["targets"]) == ["r1.yaml", "r1_t2.yaml", "r2.yaml", "r2_t2.yaml"]
+        assert sorted(Path(r).name for r in plan["recipes"]) == ["r1.yaml", "r2.yaml"]
+
+    @pytest.mark.parametrize("stop", STOPS)
+    def test_interrupted_anywhere_the_same_command_finishes_all_recipes(self, tmp_path, monkeypatch, stop):
+        items, outs = self.two(tmp_path)
+        files = {p: t for _, f, _, _ in items for p, t in f.items()}
+        originals = {p: p.read_bytes() for p in files}
+        stop_at(monkeypatch, *stop)
+        with pytest.raises(Crash):
+            fm.write_run(items)
+        monkeypatch.undo()
+        r1, r2 = (tmp_path / "r1.yaml"), (tmp_path / "r2.yaml")
+        for recipe_path, include in ((r1, tmp_path / "r1_t2.yaml"), (r2, tmp_path / "r2_t2.yaml")):
+            if include.read_bytes() != originals[include] and recipe_path.read_bytes() == originals[recipe_path]:
+                assert list(tmp_path.glob("*" + fm.PENDING_SUFFIX)), "a recipe is old while its include is new, and nothing can finish it"
+        manifests = list(tmp_path.glob("*" + fm.PENDING_SUFFIX))
+        assert len(manifests) <= 1
+        if manifests:
+            holder = Path(str(manifests[0])[:-len(fm.PENDING_SUFFIX)])
+            assert fm.pending_problem(holder) is None
+            assert len(fm.finish_pending(holder)) == 4
+        elif all(p.read_text(encoding="utf-8") == text for p, text in files.items()):      # stopped after the last step: the run was complete
+            assert stop == ("fsync", 10)
+        else:                                                             # stopped before the manifest: nothing changed, the same command writes all
+            assert all(p.read_bytes() == originals[p] for p in files)
+            assert len(fm.write_run(items)) == 4
+        for p, text in files.items():
+            assert p.read_text(encoding="utf-8") == text and fm.backup_path(p).read_bytes() == originals[p]
+        assert not list(tmp_path.glob("*" + fm.PENDING_SUFFIX)) and not list(tmp_path.glob("*.tmp"))
+
+    def test_a_file_that_two_recipes_include_is_written_once(self, tmp_path):
+        items, _ = self.two(tmp_path)
+        shared = tmp_path / "r1_t2.yaml"
+        r2 = tmp_path / "r2.yaml"
+        r2.write_text(r2.read_text(encoding="utf-8").replace("r2_t2.yaml", "r1_t2.yaml"), encoding="utf-8")
+        out2 = migrate_recipe(r2, TestNamedPlaces.MAPPING_T2, OLD_NAMES)
+        assert out2.refused is None
+        items = [items[0], (r2, out2.files, out2.order, out2.originals)]
+        assert len(fm.write_run(items)) == 3 and shared.read_text(encoding="utf-8") == items[0][1][shared]
+
+    def test_two_different_texts_for_one_file_are_refused_and_nothing_is_written(self, tmp_path):
+        items, _ = self.two(tmp_path)
+        shared = tmp_path / "r1_t2.yaml"
+        other = dict(items[1][1])
+        other[shared] = "steps: []\n"
+        before = snapshot(tmp_path)
+        with pytest.raises(fm.NotPlaced, match="two different new texts"):
+            fm.write_run([items[0], (items[1][0], other, [shared] + items[1][2], items[1][3])])
+        assert snapshot(tmp_path) == before
+
+    def test_a_pending_run_refuses_a_second_write_for_any_recipe_of_it(self, tmp_path, monkeypatch):
+        items, _ = self.two(tmp_path)
+        stop_at(monkeypatch, "fsync", 5)
+        with pytest.raises(Crash):
+            fm.write_run(items)
+        monkeypatch.undo()
+        with pytest.raises(fm.NotPlaced, match="interrupted"):
+            fm.write_run(items[:1])
+
+
+class TestNotUtf8:
+    """L-2: a recipe or fragment that is not UTF-8 gives one plain line that names the file, never a traceback."""
+
+    def test_a_recipe_that_is_not_utf8_is_refused_with_its_name(self, tmp_path):
+        path = tmp_path / "lat.yaml"
+        path.write_bytes(recipe(JOIN, PLOT).replace("P1", "caf\u00e9").encode("latin-1"))
+        out = migrate_recipe(path, None, OLD_NAMES)
+        assert out.refused and "lat.yaml" in out.refused and "UTF-8" in out.refused and "Traceback" not in out.refused and out.files == {}
+
+    def test_an_included_fragment_that_is_not_utf8_is_refused_with_its_name(self, tmp_path):
+        (tmp_path / "frag.yaml").write_bytes("steps:\n  - action: polars_unique\n    subset: [k]  # caf\u00e9\n".encode("latin-1"))
+        path = tmp_path / "t.yaml"
+        path.write_text(recipe(JOIN + "    tier2: !include 'frag.yaml'\n", PLOT), encoding="utf-8")
+        out = migrate_recipe(path, TestNamedPlaces.MAPPING_T2, OLD_NAMES)
+        assert out.refused and "frag.yaml" in out.refused and "UTF-8" in out.refused and out.files == {}
+
+    def test_a_search_by_bytes_reads_a_byte_order_mark_and_another_encoding(self):
+        assert fm.text_by_bytes(b"\xef\xbb\xbfid: r\n").startswith("id: r")
+        assert fm.text_by_bytes("id: r\n# caf\u00e9\n".encode("latin-1")).startswith("id: r")
+        assert fm.text_by_bytes("id: r\n".encode("utf-16")).startswith("id: r")

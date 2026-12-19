@@ -31,41 +31,58 @@ Usage (from the project root):
 """
 import argparse
 import difflib
+import hashlib
+import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
 
 import yaml
 
-from utils.from_migration import (NotPlaced, finish_pending, included_files, migrate_recipe, pending_file, pending_problem, starter_mapping, write_outcome,
-                                  write_problem)
+from utils.from_migration import (PENDING_SUFFIX, NotPlaced, finish_pending, included_files, migrate_recipe, pending_file, pending_problem, read_manifest,
+                                  sha_of, starter_mapping, text_by_bytes, write_problem, write_run)
 from viz_factory.old_names import old_component_names
 
 DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"
 PRIVATE_PREFIX = "app_surveillance"
 GALLERY_RECIPE = "data_analysis_recipe.yaml"
+SKIP_DIRS = {".git", ".claude", "tmpAI", "tmp", ".venv", "node_modules"}      # never searched for recipes (M-3)
+COMMAND = "PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py"
 
 
 def is_private(path: Path) -> bool:
     return any(PRIVATE_PREFIX in part for part in Path(path).parts)
 
 
-def is_recipe_file(path: Path) -> bool:
-    """A recipe is a .yaml file with a top-level `id:` that is not an example-data file; the text is only searched, never loaded. A private file is not
+def walk_files(root: Path, suffix: str) -> list:
+    """The files under `root` whose name ends in `suffix`, sorted; the folders of SKIP_DIRS are not entered."""
+    found = []
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        found.extend(Path(folder) / n for n in sorted(names) if n.endswith(suffix))
+    return found
+
+
+def is_recipe_file(path: Path, unreadable=None) -> bool:
+    """A recipe is a .yaml file with a top-level `id:` that is not an example-data file; the text is only searched, never loaded, and it is read BY BYTES (a
+    byte order mark or another encoding never hides a recipe). A file that cannot be read is added to `unreadable` (when given). A private file is not
     opened here: `find_recipes` and `main` decide on its NAME before this is called."""
     if path.suffix != ".yaml" or path.name.endswith(".data.yaml"):
         return False
     if path.name == GALLERY_RECIPE:
         return True
     try:
-        head = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        head = text_by_bytes(path.read_bytes())
+    except OSError:
+        if unreadable is not None:
+            unreadable.append(path)
         return False
     return any(line.startswith("id:") for line in head.splitlines())
 
 
-def find_recipes(roots, project: Path, skipped=None) -> list:
+def find_recipes(roots, project: Path, skipped=None, unreadable=None) -> list:
     """The recipe files under the roots; a private file is only NAMED in `skipped` (when given), never opened."""
     found = []
     for root in roots:
@@ -76,7 +93,7 @@ def find_recipes(roots, project: Path, skipped=None) -> list:
                 if skipped is not None and not path.name.endswith(".data.yaml"):
                     skipped.append(path)
                 continue
-            if is_recipe_file(path):
+            if is_recipe_file(path, unreadable):
                 found.append(path)
     return found
 
@@ -118,11 +135,22 @@ def apply_refusal(targets, project: Path, private_ok: bool = False):
     return None
 
 
-def shared_include_problems(outcomes: dict) -> tuple:
+def search_roots(outcomes: dict, project: Path) -> list:
+    """The folders searched for other recipes: the project root, and the folder of a recipe of the run that lies outside of it."""
+    roots = [project.resolve()]
+    for folder in sorted({Path(p).resolve().parent for p in outcomes}):
+        if not any(folder == r or r in folder.parents for r in roots):
+            roots.append(folder)
+    return roots
+
+
+def shared_include_problems(outcomes: dict, project: Path = Path(".")) -> tuple:
     """({recipe: why it is refused}, notes). A file that a recipe of the run includes and that the run rewrites must be right for EVERY recipe that includes
-    it: the folders of the recipes of the run (and their subfolders) are searched for other recipes that include it. One outside the run refuses the recipe
-    (both must be named in one command); one inside the run must plan exactly the same new text for it, or both are refused. A private recipe is opened
-    only when the person names it (--only FILE --include-private): one that is not named is listed in a NOT CHECKED line instead."""
+    it: every recipe under the project root (not `.git`, `.claude`, `tmpAI`, `tmp`, `.venv`, `node_modules`) is searched, BY BYTES, for other recipes that include
+    it. One outside the run refuses the recipe (both must be named in one command); one inside the run must plan exactly the same new text for it, or both are
+    refused. A private recipe is opened only when the person names it (--only FILE --include-private): one that is not named is listed in a NOT CHECKED line
+    instead (only a RECIPE: a fragment in a private folder is not listed). A recipe that cannot be read is listed in a NOT CHECKED line too. One line says which
+    folder was searched."""
     written = {}
     for path, out in outcomes.items():
         if out.refused is None:
@@ -132,15 +160,19 @@ def shared_include_problems(outcomes: dict) -> tuple:
     if not written:
         return {}, []
     in_run = {Path(p).resolve(): p for p in outcomes}
-    others, not_opened = [], []
-    for folder in sorted({Path(p).resolve().parent for p in outcomes}):
-        for candidate in sorted(folder.rglob("*.yaml")):
+    others, not_opened, unreadable, fragments = [], [], [], 0
+    roots = search_roots(outcomes, project)
+    for root in roots:
+        for candidate in walk_files(root, ".yaml"):
             if candidate.resolve() in in_run or candidate.name.endswith(".data.yaml"):
                 continue
-            if is_private(candidate):
-                not_opened.append(candidate)
+            if is_private(candidate.relative_to(root)):
+                if PRIVATE_PREFIX in candidate.name:                # a recipe by its own name; a fragment inside a private folder is not named
+                    not_opened.append(candidate)
+                else:
+                    fragments += 1
                 continue
-            if is_recipe_file(candidate) and candidate not in others:
+            if is_recipe_file(candidate, unreadable) and candidate not in others:
                 others.append(candidate)
     includes = {p: included_files(p) for p in list(outcomes) + others}
     refused, notes = {}, []
@@ -162,12 +194,117 @@ def shared_include_problems(outcomes: dict) -> tuple:
                        f"{'is refused' if out.refused else 'does not get the same new text for it'}: both would not be right afterwards; nothing was written")
                 for each in writers + [path]:
                     refused.setdefault(each, why)
+    names = sorted(Path(t).name for t in written)
+    listed = f"{len(names)} included file(s) this run rewrites ({', '.join(names[:3])}{', ...' if len(names) > 3 else ''})"
+    notes.append(f"SEARCHED for other recipes that include a rewritten file: {', '.join(str(r) for r in roots)} (everything below it, but not .git, .claude, tmpAI, "
+                 f"tmp, .venv, node_modules). A recipe outside it was NOT checked.")
     if not_opened:
-        names = sorted(Path(t).name for t in written)
         notes.append(f"NOT CHECKED: the private recipe(s) {', '.join(p.name for p in not_opened)} were not opened (a private recipe is opened only when you "
-                     f"name it with --only FILE --include-private), so it was not checked whether they include one of the {len(names)} included file(s) this "
-                     f"run rewrites ({', '.join(names[:3])}{', ...' if len(names) > 3 else ''}); if one does, name it with --only too")
+                     f"name it with --only FILE --include-private), so it was not checked whether they include one of the {listed}; if one does, name it with --only too"
+                     + (f" ({fragments} other file(s) in private folders were not opened either)" if fragments else ""))
+    if unreadable:
+        notes.append(f"NOT CHECKED: the recipe(s) {', '.join(p.name for p in unreadable)} cannot be read, so it was not checked whether they include one of the "
+                     f"{listed}; make them readable and run again")
     return refused, notes
+
+
+def real(path) -> str:
+    return os.path.realpath(str(path))
+
+
+def mapping_digest(recipes, mapping: dict, project: Path) -> str:
+    """The sha256 of the mapping entries of the recipes named: what an interrupted run was planned from."""
+    entries = {mapping_key(r, project): mapping.get(mapping_key(r, project)) for r in recipes}
+    return hashlib.sha256(json.dumps(entries, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+
+
+def command_tokens(args) -> list:
+    """The command as the person typed it (without --apply and --show): the same words finish an interrupted run."""
+    tokens = [t for name in (args.only or []) for t in ("--only", name)] + list(args.paths)
+    if args.include_private:
+        tokens.append("--include-private")
+    if args.mapping:
+        tokens += ["--mapping", args.mapping]
+    if args.project_root != ".":
+        tokens += ["--project-root", args.project_root]
+    return tokens
+
+
+def interrupted_runs(recipes, project: Path, private_ok: bool) -> list:
+    """[(holder recipe, manifest, why it cannot be read or None)] of every interrupted run that holds a recipe named now, or a file such a recipe includes.
+    The whole project is searched (not `.git`, `.claude`, `tmpAI`, `tmp`, `.venv`, `node_modules`): the manifest of a run over several recipes lies beside the first."""
+    named = {real(r) for r in recipes}
+    wanted = set(named)
+    for recipe in recipes:
+        wanted |= included_files(recipe)
+    holders = {real(pending_file(r)): pending_file(r) for r in recipes if pending_file(r).exists()}
+    roots = search_roots({r: None for r in recipes}, project)
+    for root in roots:
+        for found in walk_files(root, PENDING_SUFFIX):
+            if is_private(found.relative_to(root)) and not private_ok:
+                continue
+            holders.setdefault(real(found), found)
+    runs = []
+    for found in holders.values():
+        holder = Path(str(found)[:-len(PENDING_SUFFIX)])
+        plan, problem = read_manifest(holder)
+        if problem:
+            if real(holder) in named:
+                runs.append((holder, None, problem))
+        elif ({real(x) for x in plan["recipes"]} | {real(t["path"]) for t in plan["targets"]}) & wanted:
+            runs.append((holder, plan, None))
+    return runs
+
+
+def quoted(tokens) -> str:
+    return " ".join(shlex.quote(str(t)) for t in tokens)
+
+
+def interrupted_refusal(holder: Path, plan: dict, now: list, mapping_changed: bool) -> list:
+    """The lines for a command that is not the one of the interrupted run: what changed, the step that finishes the old run and the step that goes back."""
+    old_names = [Path(r).name for r in plan["recipes"]]
+    now_names = [Path(r).name for r in now]
+    changed = []
+    if {real(r) for r in plan["recipes"]} != {real(r) for r in now}:
+        changed.append(f"this command names {', '.join(now_names)}")
+    if mapping_changed:
+        changed.append("your mapping has changed since")
+    old_command = quoted([t for r in plan["recipes"] for t in ("--only", r)] + (["--include-private"] if any(is_private(Path(r)) for r in plan["recipes"]) else []))
+    lines = [f"REFUSED: an earlier run over {', '.join(old_names)} was interrupted ({pending_file(holder).name}) and is not finished: {' and '.join(changed)}. "
+             f"Nothing was written.",
+             f"  To finish the old run exactly as it was planned (your mapping file is not read), type:\n      {COMMAND} {old_command} --finish-interrupted --apply",
+             "  To go back and start again with the new command: type these lines, then your command:"]
+    for target in plan["targets"]:
+        path, copy = Path(target["path"]), Path(target["backup"]) if target["backup"] else None
+        if sha_of(path) == target["new_sha256"]:
+            if copy is not None and sha_of(copy) == target["original_sha256"]:
+                lines.append(f"      cp -p {shlex.quote(str(copy))} {shlex.quote(str(path))}")
+            else:
+                lines.append(f"      # {path.name} is already new and has no copy of its original beside it: it cannot be put back by a command")
+    lines.append(f"      rm {shlex.quote(str(pending_file(holder)))}")
+    return lines
+
+
+def finish_interrupted(recipes, project: Path, private_ok: bool, apply: bool) -> int:
+    """`--finish-interrupted`: finish the interrupted run that holds the recipes named, as it was planned; the mapping file is not read."""
+    runs = interrupted_runs(recipes, project, private_ok)
+    if not runs:
+        print("REFUSED: no interrupted run was found for the recipes named. Nothing was done.", file=sys.stderr)
+        return 2
+    for holder, plan, read_problem in runs:
+        problem = read_problem or pending_problem(holder)
+        if problem:
+            print(f"REFUSED {holder}: an interrupted write is waiting and cannot be finished: {problem}")
+            return 1
+        if not apply:
+            print(f"PENDING {holder}: an interrupted write of {len(plan['recipes'])} recipe(s) is waiting; every file was checked: add --apply to finish it.")
+            continue
+        try:
+            print(f"finished the interrupted write of {holder.name}: {len(finish_pending(holder))} file(s)")
+        except NotPlaced as refusal_text:
+            print(f"REFUSED {holder}: {refusal_text}", file=sys.stderr)
+            return 2
+    return 0
 
 
 def load_mapping(name, project: Path):
@@ -222,6 +359,8 @@ def main(argv=None) -> int:
     parser.add_argument("--apply", action="store_true", help="write the new text; without it nothing is written")
     parser.add_argument("--write-mapping", metavar="FILE", help="with --only: write a STARTER mapping for that one recipe to this NEW file (a proposal for every place that needs a name), then stop")
     parser.add_argument("--show", action="store_true", help="show the old and the new text side by side (always on with --only)")
+    parser.add_argument("--finish-interrupted", action="store_true", help="with --apply: finish the interrupted run that holds the recipes named, exactly as it was "
+                                                                          "planned (the mapping file is not read)")
     parser.add_argument("--no-backup", action="store_true", help="with --apply: do not copy the originals beside the files (they are in git)")
     parser.add_argument("--report", help="write the list to this NEW file under tmpAI/")
     args = parser.parse_args(argv)
@@ -253,6 +392,7 @@ def main(argv=None) -> int:
             return 2
 
     skipped: list = []
+    unread: list = []
     if args.only:
         recipes = []
         for name in args.only:
@@ -267,7 +407,9 @@ def main(argv=None) -> int:
             if only not in recipes:
                 recipes.append(only)
     else:
-        recipes = find_recipes(args.paths, project, skipped)
+        recipes = find_recipes(args.paths, project, skipped, unread)
+    if unread:
+        print(f"NOT CHECKED: {', '.join(p.name for p in unread)} cannot be read, so it is not known whether it is a recipe.")
     for path in skipped:
         print(f"SKIPPED {path.name}: a private recipe is never opened in a normal run. To migrate this one file, run:\n"
               f"  PYTHONPATH=. ./.venv/bin/python assets/scripts/migrate_from_keyword.py --only {path} --include-private --mapping <your mapping file>")
@@ -293,6 +435,9 @@ def main(argv=None) -> int:
               + (" --include-private" if args.include_private else "") + f" --mapping {target}")
         return 0
 
+    private_ok = bool(args.only and args.include_private)
+    if args.finish_interrupted:
+        return finish_interrupted(recipes, project, private_ok, args.apply)
     mapping, refusal = load_mapping(args.mapping, project)
     if refusal:
         print(refusal, file=sys.stderr)
@@ -305,16 +450,35 @@ def main(argv=None) -> int:
     old_components = old_component_names()
 
     lines, outcomes, refused, changed, unchanged = [], {}, [], 0, 0
-    pending = [r for r in recipes if pending_file(r).exists()]
-    for recipe in pending:
-        problem = pending_problem(recipe)
+    digest = mapping_digest(recipes, mapping, project)
+    pending, finishing, held = [], [], set()                  # pending: the recipe files of an interrupted run; finishing: its manifests that can be finished
+    for holder, plan, read_problem in interrupted_runs(recipes, project, private_ok):
+        if plan is None:
+            refused.append((holder, read_problem))
+            lines.append(f"REFUSED {holder}: an interrupted write is waiting and cannot be finished: {read_problem}")
+            held.add(real(holder))
+            pending.append(holder)
+            continue
+        same_recipes = {real(r) for r in plan["recipes"]} == {real(r) for r in recipes}
+        then = (plan.get("meta") or {}).get("mapping_digest")
+        new_mapping = then is not None and then != mapping_digest([Path(r) for r in plan["recipes"]], mapping, project)
+        if not same_recipes or new_mapping:
+            refusal_lines = interrupted_refusal(holder, plan, recipes, new_mapping)
+            print("\n".join(refusal_lines))
+            return 1 if args.apply else 0
+        problem = pending_problem(holder)
+        for r in plan["recipes"]:
+            held.add(real(r))
+            pending.append(Path(r))
         if problem:
-            refused.append((recipe, problem))
-            lines.append(f"REFUSED {recipe}: an interrupted write is waiting and cannot be finished: {problem}")
+            refused.append((holder, problem))
+            lines.append(f"REFUSED {holder}: an interrupted write is waiting and cannot be finished: {problem}")
         else:
-            lines.append(f"PENDING {recipe}: an interrupted write is waiting; every file was checked: --apply finishes it (nothing else is done to this recipe now)")
+            finishing.append(holder)
+            lines.append(f"PENDING {holder}: an interrupted write of {len(plan['recipes'])} recipe(s) is waiting; every file was checked: --apply finishes it "
+                         f"(nothing else is done to these recipes now)")
     for path in recipes:
-        if path in pending:
+        if real(path) in held:
             continue
         out = migrate_recipe(path, mapping.get(mapping_key(path, project)), old_components)
         if out.refused is None and out.files:
@@ -322,8 +486,7 @@ def main(argv=None) -> int:
             if problem:
                 out.refused, out.files = problem, {}
         outcomes[path] = out
-    private_ok = bool(args.only and args.include_private)
-    shared, shared_notes = shared_include_problems(outcomes)
+    shared, shared_notes = shared_include_problems(outcomes, project)
     for path, why in shared.items():
         outcomes[path].refused, outcomes[path].files = why, {}
     # a file included by two recipes that would get two different texts: both recipes are refused
@@ -378,21 +541,19 @@ def main(argv=None) -> int:
     if apply_problem:
         print(apply_problem, file=sys.stderr)
         return 2
-    for recipe in pending:
-        if any(r == recipe for r, _ in refused):
-            continue
+    for holder in finishing:
         try:
-            print(f"finished the interrupted write of {recipe.name}: {len(finish_pending(recipe))} file(s)")
+            print(f"finished the interrupted write of {holder.name}: {len(finish_pending(holder))} file(s)")
         except NotPlaced as refusal_text:
-            print(f"REFUSED {recipe}: {refusal_text}", file=sys.stderr)
+            print(f"REFUSED {holder}: {refusal_text}", file=sys.stderr)
             return 2
-    for path, out in outcomes.items():
-        if out.refused is None and out.files:
-            try:
-                write_outcome(path, out.files, out.order, backup=not args.no_backup, originals=out.originals)
-            except NotPlaced as refusal_text:
-                print(f"REFUSED {path}: {refusal_text}", file=sys.stderr)
-                return 2
+    items = [(path, out.files, out.order, out.originals) for path, out in outcomes.items() if out.refused is None and out.files]
+    if items:                                                          # the whole run is ONE write with ONE manifest (M-2)
+        try:
+            write_run(items, backup=not args.no_backup, meta={"command": command_tokens(args), "mapping_digest": digest}, named=recipes)
+        except NotPlaced as refusal_text:
+            print(f"REFUSED {items[0][0]}: {refusal_text}", file=sys.stderr)
+            return 2
     kept = [f"{path.name}" for path, _ in refused]
     if writes:
         print(f"written: {len(writes)} file(s)" + ("" if args.no_backup else "; the originals are beside them as <name>.before-from") + ".")
