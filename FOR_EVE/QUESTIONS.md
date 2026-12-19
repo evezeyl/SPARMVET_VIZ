@@ -225,13 +225,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-19): RECIPE-PRODUCTION-TESTING-STUDY, DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY: later, AFTER the reformatting of the recipes and the recipe spec is done (too early now). DOC-HOUSEKEEPING-2026-12: will need to be done (go; READING, flagged: timing not stated, the task is small and independent of the reformatting).
 
 249.46 **DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY, DEPLOYMENT-STANDARD, RECIPE-PLACES-SAFE-STEPS**: later work (D-1225, W6, `deploy_simple`, D-0767) may have closed them. Recommend: a scout lists what each still lacks, then you close them. For DEPLOYMENT-STANDARD you also confirm or strike the statements added by D-0417, D-0429, D-0431.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): ok. DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY and DEPLOYMENT-STANDARD: later, after the reformatting of the recipes and the recipe spec, together with DEPLOYMENT-MODEL-REVIEW; the added statements of D-0417, D-0429, D-0431 are asked then. RECIPE-PLACES-SAFE-STEPS: closed (its study was replaced by the READ-WRITE study; BLUEPRINT has its own sessions folder, D-1144). The studies and tables are kept.
 
 249.47 **PROTOTYPE-SAFE-SHARING-STUDY and PANEL-SECURITY-AGENT**: the portable release and the container exist. Recommend: close the study, keep the security agent. (yes/no for each)
-   Your answer: ______
+   Your answer (Eve, 2026-12-19) on PROTOTYPE-SAFE-SHARING-STUDY: a. Split it: close the sharing-options part as done (portable release and container image with smoke scripts exist); keep ONE task, the security review that no malicious code runs through a recipe (the `eval` of `libs/utils/src/utils/formula_check.py:522`, what a recipe can reach; guardrail G10, `home_guardrails.md:109`, "a known gap, not re-verified"). PANEL-SECURITY-AGENT: a. Create it (D-0697): a builder writes `.claude/agents/panel-security.md` on a branch like panel-statistician (Sonnet, read-only, web search); the MERGE waits for her word typed in the coordinator session; the guard and `CLAUDE.md` lines are prepared for her agreement, not changed before. Its first job: the recipe `eval` review (G10).
 
 249.48 **PYPI-INVESTIGATE** (yes/no): drop from the list (D-0441 keeps it in the ledger)? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Drop PYPI-INVESTIGATE from the task list; the decision stays in the ledger (D-0441, deferred); a task is created again if a need appears.
 
 #### Branches, records and clean-up
 
