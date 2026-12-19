@@ -644,7 +644,7 @@ def stack(batches: Sequence[Batch], types, id_column: str, *, missing_ok: Iterab
     for tm in matching.types:
         cs = []
         for c in tm.cells:
-            ref = lambda f: _file_ref(matching.paths[(c.batch, f)], f)
+            ref = lambda f, batch=c.batch: _file_ref(matching.paths[(batch, f)], f)
             cs.append(BatchSelection(c.batch, ref(c.taken) if c.taken else None, tuple(ref(f) for f in c.candidates if f != c.taken), picked=len(c.candidates) > 1))
         selection.append(TypeSelection(tm.name, tm.pattern, tuple(cs)))
     return Stacked(tuple(names), id_column, tuple(out), tuple(not_processed), tuple(notes), tuple(sorted(ticked)), tuple(selection), matching.unmatched, encoding, separator)
