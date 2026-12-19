@@ -1067,7 +1067,7 @@ def define_export_server(input, output, session, *,
             recipe_default=(cfg.raw_config.get("plot_defaults") or {}).get("random_state"),
         )
 
-        # ── Collect the audit data: every audit step at every tier is one node written at a place (`T1:<table>`, `T2:<table>`, `T3:<plot>`) ──────────
+        # ── Collect the audit data: every audit step at every tier is one node written at a place (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`) ──────────
         # The audit steps (demo steps 4 and 7): one step is one record, always applied to every plot built from its place (its own tier 3 or a table above it).
         _place_nodes_all: list[dict] = []
         _place_records: list[dict] = []

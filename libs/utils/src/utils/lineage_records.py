@@ -265,7 +265,7 @@ class Reach:
 
 @dataclass(frozen=True)
 class Line:
-    """One place where a step can be written, exactly the text `add_step` takes in `place` (`T1:<table>`, `T2:<table>`, `T3:<plot>`).
+    """One place where a step can be written, exactly the text `add_step` takes in `place` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`).
 
     `covers`: the nodes collapsed into the place (an empty tier is not a place). `occurrences`: the column there (a list). `state`: `tick`
     (the column is the same one, proved by the plan and the readings) or `grey` (cannot be decided; `reason` says why). `scope_group`: the

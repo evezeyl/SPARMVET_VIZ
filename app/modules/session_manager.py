@@ -72,7 +72,7 @@ class AuditStep(TypedDict, total=False):
     active: bool                # legacy soft-delete flag — Phase 22-I switched to hard delete
     primary_key_warning: bool   # True when authoring touched a join key (ADR-049, §12g.5)
     gallery_source: dict        # optional: {gallery_id, gallery_yaml_hash}
-    place: str                  # where the step is written: `T1:<table>`, `T2:<table>` or `T3:<plot>` (the three tiers are one mechanism): it IS the scope of the step
+    place: str                  # where the step is written: `T1:<table>`, `T2:<named T2>` or `T3:<named T3>` (the three tiers are one mechanism): it IS the scope of the step
     started_from: str           # the plot sub-tab the user was on when sending the step
 
 
@@ -88,7 +88,7 @@ def make_audit_step(
 ) -> AuditStep:
     """Create a new AuditStep.
 
-    An audit step carries `place` (`T1:<table>`, `T2:<table>` or `T3:<plot>`: where it is written, HOME audit) and `started_from` (the plot sub-tab the
+    An audit step carries `place` (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`: where it is written, HOME audit) and `started_from` (the plot sub-tab the
     user sent it from); the place is the scope of the step (FLOW-3, D-0665: there is no `plot_scope` field any more).
 
     Parameters
@@ -153,7 +153,7 @@ def split_key_drops(steps: list[dict], recipe_raw: Any, plans: Any = None) -> tu
 
     WHY: the audit refuses to drop a column that a join step later reads as a key, by place (D-0358, which modulates D-0297; `utils.key_drop`), but a session saved
     before that rule, or written by hand, can hold such a step, and Restore puts stored steps straight into the view. Every stored step carries its `place`
-    (`T1:<table>`, `T2:<table>` or `T3:<plot>`) and is judged THERE: a key that a join reads later is refused and not restored; at the tier 3 of a plot nothing is built from it, so the
+    (`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) and is judged THERE: a key that a join reads later is refused and not restored; at the tier 3 of a plot nothing is built from it, so the
     rule finds nothing to refuse and the step is kept (the question is still asked). Returns `(kept, refused)`: `kept` is a copy of
     `steps` without the refused steps (every other step, in its order); `refused` lists them, one entry per step copy
     as `{"place", "id", "column", "reason", "problem"}` (`reason` is what the user wrote, `problem` the sentence of the rule). Without a recipe nothing is judged. The
