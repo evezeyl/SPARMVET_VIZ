@@ -1,9 +1,9 @@
-# Libraries choices
+# Library choices
 
 
 - Polars : for data tidying and querying 
-- plotnine : to allow grammar of graphics factory plots: you’re prioritizing high-quality, publication-ready visuals and a very clean, declarative syntax.
-- plotly : at a later stage to  allow interactive exploration
+- plotnine : to allow grammar of graphics factory plots: high-quality, publication-ready visuals and a clean, declarative syntax.
+- plotly : not used today; it could allow interactive exploration later
 
 
 Possibilities
