@@ -3,7 +3,7 @@
 Her words (D-0817): "verify removed from the audit_recipe and that all calculations depending on it are tested". The bin of a card removes the step from every place it was written at
 (`audit_stack._handle_delete`, driven here through the real handler, `Screen` of test_removed_applied_step_is_saved.py). What remains is handed to the readers HOME and the export use.
 
-What is proved, on the small staged recipe of `test_audit_run.World` (A and B, the join J with a tier 2, X, plots pj, px, pa; pa has a tier 3 of its own), never on the demo recipe:
+What is proved, on the small staged recipe of `from_s5_world.FromWorld` (A and B, the join J with a tier 2, X, plots pj, px, pa; pa has a tier 3 of its own), never on the demo recipe:
 - the audit copy (`audit_places.audit_copy_for`) and `steps_by_place` of `audit_steps.yaml` (`place_step_records`, `steps_by_place_yaml`) hold no trace of the removed step (its id, its
   reason) and equal what they are made from a list the step was never added to;
 - every table at T1 and T2 and every plot table (T3) that the step reached is recomputed without it: after the removal each equals the same table computed with the step never added, on a fresh folder;
@@ -20,29 +20,30 @@ the stored file with no key check; MUTATION D4 `audit_copy_for` writes the steps
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_removed_step_recompute.py -q
 
 # @deps
-# consumes: app/handlers/audit_stack.py (_handle_delete), app/modules/audit_view.py (PlaceAudit), app/modules/audit_places.py, app/tests/test_audit_run.py (World), app/tests/test_removed_applied_step_is_saved.py (Screen)
+# consumes: app/handlers/audit_stack.py (_handle_delete), app/modules/audit_view.py (PlaceAudit), app/modules/audit_places.py, app/tests/from_s5_world.py (FromWorld), app/tests/test_removed_applied_step_is_saved.py (Screen)
 # doc: .claude/knowledge/decision_ledger.md (D-0817, D-0314), .claude/design/export_specification.md (old rules 8 and 10), .claude/design/spaces/HOME.md sections 8, 11, 13
 # @end_deps
 """
+
 import asyncio
+import json
 
 import pytest
 import yaml
+from shiny import reactive
 
 from app.modules.audit_places import audit_copy_for, place_step_records, steps_by_place_yaml
 from app.modules.audit_view import PlaceAudit
-from utils.table_keys import clear_data_analysis_recipe_cache
-from app.shared.build import TIER2_KEY_META
 from app.modules.session_manager import make_audit_step
-from app.tests.test_audit_run import World
+from app.shared.build import tier1_path_for
+from app.tests.from_s5_world import FromWorld
 from app.tests.test_removed_applied_step_is_saved import KEY, Screen, _flush
-from transformer.anchor import read_anchor_if_key
 from utils.recipe_graph import build_graph
+from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 
-RECIPE = "staged"
-ROWS = "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\ns4\tA\n"
-TABLES = ("A", "B", "X", "J")
-PLOTS = ("pj", "px", "pa")
+RECIPE = "tiny"
+PLACES = ("T1:T", "T1:M", "T1:J", "T2:j2", "T3:j3")
+PLOTS = ("p_table", "p_join", "p_steps", "p_steps2")
 
 
 @pytest.fixture(autouse=True)
@@ -52,36 +53,60 @@ def _fresh_cache():
     clear_data_analysis_recipe_cache()
 
 
+class Staged(FromWorld):
+    """The staged recipe of `from_s5_world` with the folder of the audit copy and the readers of the original tables."""
+
+    def __init__(self, root):
+        super().__init__(root)
+        self.audit = self.root / "audit_anchors"
+        self.build_all()
+
+    def original_raw(self) -> dict:
+        return load_data_analysis_recipe(self.data_analysis_recipes_dir / "tiny.yaml").raw
+
+    def original_place(self, node: str):
+        kind, _, name = node.partition(":")
+        if kind == "T1":
+            return self.orch.materialize_tier1(RECIPE, name, tier1_path_for(self.anchors, RECIPE, name)).collect()
+        table = self.original_raw() and build_graph(self.original_raw()).node(node).table
+        if kind == "T2":
+            return self.orch.materialize_tier2(RECIPE, name, tier1_path_for(self.anchors, RECIPE, table)).collect()
+        return self.orch.materialize_tier3(RECIPE, name, self.anchors).collect()
+
+    def build_all(self) -> None:
+        for node in PLACES:
+            self.original_place(node)
+        for plot in PLOTS:
+            self.orch.materialize_plot_table(RECIPE, plot, self.anchors).collect()
+
+    def audit_files(self) -> list:
+        return sorted(p.name for p in self.audit.rglob("*.parquet")) if self.audit.exists() else []
+
+
+ROWS = "sample_id\tgroup\ns1\tA\ns2\tA\ns3\tB\ns4\tA\n"
+
+
 @pytest.fixture
 def world(tmp_path):
-    w = World(tmp_path)
-    for name in ("A", "B", "X"):
-        w.write_data(name, ROWS)           # four samples, so that a filter on one sample changes a table and leaves rows
-    clear_data_analysis_recipe_cache()
-    w.build_all()
+    w = Staged(tmp_path)
     return w
 
 
 def drop_sample(place, sample, node_id=None, reason=None):
     """A node as "Add to audit pipeline" writes it: remove one sample at `place`."""
     return make_audit_step("filter_row", {"column": "sample_id", "op": "ne", "value": sample, "na": "keep"}, reason=reason or f"drop {sample} at {place}", place=place,
-                           started_from="subtab_pj", node_id=node_id)
+                           started_from="subtab_p_join", node_id=node_id)
 
 
 def views(world, audit, nodes):
-    """What HOME shows in Audit mode for every table (T1, T2) and every plot table (T3): the audit copy's table where the steps change it, the original's elsewhere. {(name, tier): frame}."""
+    """What HOME shows in Audit mode for every place and every plot: the audit copy's table where the steps change it, the original's elsewhere. {name: frame}."""
     shown = {}
-    for table in TABLES:
-        t1 = world.orch.materialize_tier1(RECIPE, table, world.anchor(table)).collect()
-        has_t2 = table in ("J", "X")
-        t2 = world.orch.materialize_tier2(RECIPE, table, world.anchor(table)).collect() if has_t2 else t1
-        a1 = audit.table_lazy(RECIPE, table, "T1", nodes)
-        a2 = audit.table_lazy(RECIPE, table, "T2", nodes)
-        shown[(table, "T1")] = t1 if a1 is None else a1.collect()
-        shown[(table, "T2")] = t2 if a2 is None else a2.collect()
+    for node in PLACES:
+        lazy = audit.place_lazy(RECIPE, node, nodes)
+        shown[node] = world.original_place(node) if lazy is None else lazy.collect()
     for plot in PLOTS:
         lazy = audit.plot_lazy(RECIPE, plot, nodes)
-        shown[(plot, "T3")] = world.orch.materialize_tier3(RECIPE, plot, world.anchors).collect() if lazy is None else lazy.collect()
+        shown[plot] = world.orch.materialize_plot_table(RECIPE, plot, world.anchors).collect() if lazy is None else lazy.collect()
     return shown
 
 
@@ -100,7 +125,7 @@ def remove_through_the_bin(tmp_path, monkeypatch, nodes, remove_id):
     """Put `nodes` in the state of the real screen and click the bin of `remove_id`: the nodes that remain after `audit_stack._handle_delete`."""
     async def scenario():
         s = Screen(tmp_path / "screen", monkeypatch)
-        with reactive_isolate():
+        with reactive.isolate():
             s.state.set({**s.state.get(), "audit_pipeline": list(nodes)})
         bin_of = lambda n: f"t3_delete_{n['id']}_{n['place'].replace(':', '_')}"   # noqa: E731 - the bin of a card is per (decision, place), D-0780
         for n in nodes:
@@ -110,18 +135,12 @@ def remove_through_the_bin(tmp_path, monkeypatch, nodes, remove_id):
             if n["id"] == remove_id:                                       # a decision written at several places is removed from all of them by removing it at each
                 s.input.set(bin_of(n), 1)
         await _flush()
-        with reactive_isolate():
+        with reactive.isolate():
             remaining = list(s.state.get()["audit_pipeline"])
-        import json
         saved = json.loads(sorted(s.manager.session_dir(KEY).glob("audits/*/audit_*.json"))[-1].read_text())["audit_pipeline"]
         assert [n["id"] for n in saved] == [n["id"] for n in remaining], "the session file holds what the screen holds"
         return remaining
     return asyncio.run(scenario())
-
-
-def reactive_isolate():
-    from shiny import reactive
-    return reactive.isolate()
 
 
 def export_texts(world, nodes):
@@ -146,12 +165,12 @@ def assert_no_trace(world, nodes_before, removed_ids, remaining):
 
 
 def test_removing_the_only_step_gives_the_original_everywhere_and_leaves_nothing_in_the_export(world, tmp_path, monkeypatch):
-    step = drop_sample("T1:A", "s1")
+    step = drop_sample("T1:T", "s3")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
     with_step = views(world, audit, [step])
     originals = never_added(world, tmp_path, [])
     changed = equal_views(with_step, originals)
-    assert {("A", "T1"), ("J", "T1"), ("J", "T2"), ("pj", "T3"), ("pa", "T3")} <= set(changed) and ("X", "T1") not in changed, "the step changed what it reaches (sanity)"
+    assert {"T1:T", "T1:J", "T2:j2", "T3:j3", "p_table", "p_join", "p_steps"} <= set(changed) and "T1:M" not in changed, "the step changed what it reaches (sanity)"
     assert world.audit_files() != []
     remaining = remove_through_the_bin(tmp_path, monkeypatch, [step], step["id"])
     assert remaining == []
@@ -159,76 +178,86 @@ def test_removing_the_only_step_gives_the_original_everywhere_and_leaves_nothing
     assert equal_views(after, originals) == [], "every table and plot table is the original again"
     assert world.audit_files() == [] and not world.audit.exists(), "what the step built is removed with it"
     recipe = assert_no_trace(world, [step], {step["id"]}, remaining)
-    assert recipe["data_schemas"]["A"]["tier1"]["steps"] == world.original_raw()["data_schemas"]["A"]["tier1"]["steps"], "no step is written in a recipe of the original"
+    assert recipe["data_schemas"]["T"]["tier1"]["steps"] == world.original_raw()["data_schemas"]["T"]["tier1"]["steps"], "no step is written in a recipe of the original"
 
 
-def test_removing_one_of_two_steps_at_different_tiers_recomputes_what_it_reached_and_the_other_still_applies(world, tmp_path, monkeypatch):
-    t1_a, t2_j = drop_sample("T1:A", "s1"), drop_sample("T2:J", "s2")
+def test_removing_one_of_two_steps_at_different_places_recomputes_what_it_reached_and_the_other_still_applies(world, tmp_path, monkeypatch):
+    t1_t, t2_j = drop_sample("T1:T", "s3"), drop_sample("T2:j2", "s2")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
-    both = views(world, audit, [t1_a, t2_j])
-    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t1_a, t2_j], t1_a["id"])
+    both = views(world, audit, [t1_t, t2_j])
+    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t1_t, t2_j], t1_t["id"])
     assert [n["id"] for n in remaining] == [t2_j["id"]]
     after = views(world, audit, remaining)                     # the SAME PlaceAudit and folder: what was stored for the old list is there
     assert equal_views(after, never_added(world, tmp_path, [t2_j])) == [], "each table equals the one computed with the removed step never added"
     assert equal_views(after, both), "the removal changed something (sanity)"
-    assert "s1" in after[("A", "T1")]["sample_id"].to_list() and "s1" in after[("J", "T1")]["sample_id"].to_list(), "what the removed step took out is back in the table it was written at and below"
-    assert "s2" not in after[("J", "T2")]["sample_id"].to_list(), "the other step still applies"
-    assert_no_trace(world, [t1_a, t2_j], {t1_a["id"]}, remaining)
+    assert "s3" in after["T1:T"]["sample_id"].to_list() and "s3" in after["T1:J"]["sample_id"].to_list(), "what the removed step took out is back in the table it was written at and below"
+    assert "s2" not in after["T2:j2"]["sample_id"].to_list(), "the other step still applies"
+    assert_no_trace(world, [t1_t, t2_j], {t1_t["id"]}, remaining)
 
 
-def test_removing_the_other_step_instead_keeps_the_first_and_recomputes_the_tier_3_table(world, tmp_path, monkeypatch):
-    t2_j, t3_pa = drop_sample("T2:J", "s2"), drop_sample("T3:pa", "s4")
+def test_removing_the_other_step_instead_keeps_the_first_and_recomputes_the_named_t3(world, tmp_path, monkeypatch):
+    t2_j, t3 = drop_sample("T2:j2", "s2"), drop_sample("T3:j3", "s4")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
-    views(world, audit, [t2_j, t3_pa])
-    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t2_j, t3_pa], t3_pa["id"])
+    views(world, audit, [t2_j, t3])
+    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t2_j, t3], t3["id"])
     after = views(world, audit, remaining)
     assert equal_views(after, never_added(world, tmp_path, [t2_j])) == []
-    assert "s4" in after[("pa", "T3")]["sample_id"].to_list(), "the plot table the removed tier 3 step reached has its row back"
-    assert "s2" not in after[("pj", "T3")]["sample_id"].to_list()
-    assert_no_trace(world, [t2_j, t3_pa], {t3_pa["id"]}, remaining)
+    assert "s4" in after["T3:j3"]["sample_id"].to_list() and "s4" in after["p_steps"]["sample_id"].to_list(), "the table the removed step reached has its row back"
+    assert "s2" not in after["p_join"]["sample_id"].to_list()
+    assert_no_trace(world, [t2_j, t3], {t3["id"]}, remaining)
+
+
+def test_a_step_for_one_plot_makes_a_place_and_its_removal_takes_the_place_away(world, tmp_path, monkeypatch):
+    """A step for ONE plot of a shared named T3 is written in the place the audit makes for that plot (D-1469, D-1612); removing it gives the plot back its table and the copy its recipe."""
+    step = {**drop_sample("T3:j3", "s4"), "for_plot": "p_steps"}
+    audit = PlaceAudit(world.orch, world.anchors, world.audit)
+    with_step = views(world, audit, [step])
+    assert "s4" not in with_step["p_steps"]["sample_id"].to_list() and "s4" in with_step["p_steps2"]["sample_id"].to_list(), "only the plot the step is for is changed"
+    assert "T3:j3" in with_step and with_step["T3:j3"].equals(world.original_place("T3:j3")), "the shared place is not changed"
+    remaining = remove_through_the_bin(tmp_path, monkeypatch, [step], step["id"])
+    assert remaining == []
+    after = views(world, audit, remaining)
+    assert equal_views(after, never_added(world, tmp_path, [])) == [] and world.audit_files() == []
+    assert "p_steps" not in yaml.safe_dump(audit_copy_for(world.original_raw(), remaining, None).recipe).replace("p_steps2", "").split("analysis_groups")[0], "no place for the plot is left in the copy"
 
 
 def test_a_step_written_at_several_places_is_removed_from_all_of_them(world, tmp_path, monkeypatch):
     shared = "d" * 32
-    copies = [drop_sample("T1:A", "s1", node_id=shared, reason="one decision"), drop_sample("T1:X", "s1", node_id=shared, reason="one decision"),
-              drop_sample("T3:pa", "s1", node_id=shared, reason="one decision")]
-    other = drop_sample("T2:J", "s3")
+    copies = [drop_sample("T1:T", "s3", node_id=shared, reason="one decision"), drop_sample("T1:M", "s3", node_id=shared, reason="one decision")]
+    other = drop_sample("T2:j2", "s2")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
-    views(world, audit, copies[:2] + [other])
-    remaining = remove_through_the_bin(tmp_path, monkeypatch, copies[:2] + [other], shared)
+    views(world, audit, copies + [other])
+    remaining = remove_through_the_bin(tmp_path, monkeypatch, copies + [other], shared)
     assert [n["id"] for n in remaining] == [other["id"]], "every copy of the decision is gone"
     after = views(world, audit, remaining)
     assert equal_views(after, never_added(world, tmp_path, [other])) == []
-    assert "s1" in after[("X", "T1")]["sample_id"].to_list() and "s1" in after[("A", "T1")]["sample_id"].to_list()
+    assert "s3" in after["T1:M"]["sample_id"].to_list() and "s3" in after["T1:T"]["sample_id"].to_list()
     recipe, steps = export_texts(world, remaining)
     assert shared not in yaml.safe_dump(recipe) + yaml.safe_dump(steps) and "one decision" not in yaml.safe_dump(recipe) + yaml.safe_dump(steps)
-    assert [s["written_at"] for s in steps] == ["T2:J"]
+    assert [s["written_at"] for s in steps] == ["T2:j2"]
 
 
 def test_a_table_the_step_did_not_reach_is_not_touched_by_its_removal(world, tmp_path, monkeypatch):
-    keep, gone = drop_sample("T1:X", "s3"), drop_sample("T1:A", "s1")
+    keep, gone = drop_sample("T1:M", "s2"), drop_sample("T1:T", "s3")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
     before = views(world, audit, [keep, gone])
     remaining = remove_through_the_bin(tmp_path, monkeypatch, [keep, gone], gone["id"])
     after = views(world, audit, remaining)
-    for key in (("X", "T1"), ("X", "T2"), ("px", "T3"), ("B", "T1")):
-        assert after[key].equals(before[key]), key
+    assert after["T1:M"].equals(before["T1:M"])
 
 
 def test_the_stored_table_of_the_old_list_is_not_served_for_the_new_one(world, tmp_path, monkeypatch):
-    """The audit folder is shared and its files are named by table. J__T2.parquet holds J after BOTH steps; after the removal the new run wants another key and must not read that file."""
-    t1_a, t2_j = drop_sample("T1:A", "s1"), drop_sample("T2:J", "s2")
+    """The audit folder is shared and its files are named by place. After the removal the new run wants another key and must not serve what was stored for the old list."""
+    t1_t, t2_j = drop_sample("T1:T", "s3"), drop_sample("T2:j2", "s2")
     audit = PlaceAudit(world.orch, world.anchors, world.audit)
-    old_run = audit.run_of(RECIPE, [t1_a, t2_j])
-    old_key = old_run.tables["J"].t2_key_audit
-    old_table = old_run.audited_table_lazy("J", "T2").collect()
-    assert read_anchor_if_key(old_run.tables["J"].t2_path, TIER2_KEY_META, old_key) is not None
-    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t1_a, t2_j], t1_a["id"])
+    old_run = audit.run_of(RECIPE, [t1_t, t2_j])
+    old_key = old_run.places["T2:j2"].key_audit
+    old_table = old_run.place_lazy("T2:j2").collect()
+    remaining = remove_through_the_bin(tmp_path, monkeypatch, [t1_t, t2_j], t1_t["id"])
     new_run = audit.run_of(RECIPE, remaining)
-    assert new_run is not old_run and new_run.tables["J"].t2_key_audit != old_key
-    assert read_anchor_if_key(new_run.tables["J"].t2_path, TIER2_KEY_META, old_key) is None, "the stored file no longer carries the old list's key"
-    served = new_run.audited_table_lazy("J", "T2").collect()
-    assert not served.equals(old_table) and "s1" in served["sample_id"].to_list()
-    assert served.equals(never_added(world, tmp_path, remaining)[("J", "T2")])
+    assert new_run is not old_run and new_run.places["T2:j2"].key_audit != old_key
+    served = new_run.place_lazy("T2:j2").collect()
+    assert not served.equals(old_table) and "s3" in served["sample_id"].to_list()
+    assert served.equals(never_added(world, tmp_path, remaining)["T2:j2"])
     # a run kept from before (another tab) that reads its table now still gets the table of ITS list, never the new list's file
-    assert old_run.audited_table_lazy("J", "T2").collect().equals(old_table)
+    assert old_run.place_lazy("T2:j2").collect().equals(old_table)
