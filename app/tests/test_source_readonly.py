@@ -32,7 +32,7 @@ def world(tmp_path_factory):
 def _readers(world):
     def boom(*_a):
         raise AssertionError("a source file is read through the source reader only")
-    return Readers(source=lambda t: pl.LazyFrame({"table": [t]}), tier1=boom, tier2=boom, plot=boom, audited_table=boom, audited_plot=boom)
+    return Readers(source=lambda t: pl.LazyFrame({"table": [t]}), place=boom, audited_place=boom, audited_plot=boom)
 
 
 def test_every_original_table_has_a_source_entry_the_metadata_s_included(world):
