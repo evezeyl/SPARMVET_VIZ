@@ -9,7 +9,7 @@
 The screen informs and refuses nothing. For each place a step would be written at, the lines say (all words PROVISIONAL):
   - the plots that read the place directly and the plots built from tables below it (a step at a place reaches every descendant, D-1475);
   - when the place is a named T2 or T3 of a table that joined tables are built from: joins read the tier 1 of a table, never its named places (A.1, D-0344);
-  - when the place already removes duplicate rows (P3): a later filter on a column that differs between the rows of one sample acts on the row that was kept;
+  - when the place already removes duplicate rows (P3; only a `polars_unique` after the last join on the way counts, because a join builds new rows): a later filter on a column that differs between the rows of one sample acts on the row that was kept;
   - when the place comes after an aggregation and the step is a row filter (P1, D-1520, D-1521): the numbers already computed are not computed again.
 """
 from __future__ import annotations
@@ -22,6 +22,8 @@ from utils.recipe_tiers import NAMED_KINDS
 
 # The actions after which a row filter does not change the numbers the aggregation made (D-1520). PROVISIONAL list; widen here.
 AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, "polars_group_by_dynamic", "polars_rolling", "step_top_n_other"})
+
+_JOIN_ACTIONS = frozenset({action_names.JOIN, action_names.JOIN_ASOF, action_names.JOIN_WHERE})
 
 NO_PLOT = "No plot reads this place or a table built from it: no figure changes."
 
@@ -36,6 +38,15 @@ def _steps_up_to(graph: RecipeGraph, place: str) -> List[dict]:
     for node_id in [*graph.lineage_back(place), place]:
         out.extend(s for s in graph.node(node_id).steps if isinstance(s, dict))
     return out
+
+
+def _steps_after_last_join(steps: List[dict]) -> List[dict]:
+    """The steps that decide what the ROWS of the place are: those after the last join on the way (a join builds new rows, so a `polars_unique` of an ingredient says nothing about them; Review S5, finding A)."""
+    last = -1
+    for i, s in enumerate(steps):
+        if s.get("action") in _JOIN_ACTIONS:
+            last = i
+    return steps[last + 1:]
 
 
 def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[[str], str], kind_is_filter: bool = True) -> Tuple[str, ...]:
@@ -66,7 +77,7 @@ def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[
                 lines.append(f"{shown}: joins read the tier 1 of a table, not this place. {_names(joined, name_of)} are built from {name_of(t1)} and do not change with a step here; "
                              f"to change every table built from it, add the step at {name_of(t1)}.")
         steps = _steps_up_to(graph, place)
-        if any(s.get("action") == action_names.UNIQUE for s in steps):
+        if any(s.get("action") == action_names.UNIQUE for s in _steps_after_last_join(steps)):
             lines.append(f"{shown}: this place already keeps one row for each combination the earlier step named (it removes duplicate rows). A filter on a column that differs between the rows "
                          "that were removed acts only on the row that was kept.")
         if kind_is_filter and any(s.get("action") in AGGREGATING_ACTIONS for s in steps):

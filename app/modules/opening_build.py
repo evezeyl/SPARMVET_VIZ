@@ -16,7 +16,7 @@ What opening does, in order (`build_plan`, ONE function: a later piece that need
 4. every plot drawn once, from the table of the place its `from:` names, with the code HOME draws it with (D-0335): the proof that it draws. The picture is not stored and a plot
    holds no step and no table of its own (D-1426).
 
-A step that cannot be built, or a plot that cannot be drawn, is reported with a plain reason that names the table, tier and step or the plot
+A step that cannot be built, or a plot that cannot be drawn, is reported with a plain reason that names the table, tier and step or the plot. Every independent fault is one line with its place and table, and for each failed place ONE line says what below it was not checked (review of S5, finding B)
 (D-0326, D-0327, D-0766): `OpeningResult.problems`. The caller reports them (HOME keeps the recipe listed and names the plot and the reason).
 
 Only a fault of the RECIPE or its data is reported as a problem. A failure of the machine or the store (no space, no right, no memory, a store folder that cannot be used) and a
@@ -221,6 +221,44 @@ def _plain(error: BaseException) -> str:
     return f"{text} {tip}".strip() if tip and str(tip) not in text else text
 
 
+def _place_label(raw: dict, item: BuildItem) -> str:
+    """The place of an item in plain words, with its table: `table 'C'`, `tier 2 'c_t2' (table 'C')`, `tier 3 'x' (table 'C')`, `steps for the plot 'p' (table 'C')`. PROVISIONAL words."""
+    if item.kind == TIER1:
+        return f"table '{item.ident}'"
+    if item.kind == TIER2:
+        return f"tier 2 '{item.ident}' (table '{item.target}')"
+    if place_kind(raw, item.ident) == PLOT_STEPS:
+        return f"steps for one plot '{item.ident}' (table '{item.target}')"
+    return f"tier 3 '{item.ident}' (table '{item.target}')"
+
+
+def _table_problem(raw: dict, item: BuildItem, error: BaseException) -> str:
+    """A table that cannot be built, told with its place and table: the engine's text is kept; it is put after the place and its table unless the text already names both (some steps name the place only)."""
+    text = _plain(error)
+    table = item.target or item.ident
+    return text if f"'{item.ident}'" in text and f"'{table}'" in text else f"The {_place_label(raw, item)} cannot be built: {text}"
+
+
+def _not_checked_lines(raw: dict, failed: dict, skipped: dict) -> list:
+    """ONE line for each failed place that kept others from being built: what was not checked because of it (a fault below a failed place is not told a second time, it is not looked for).
+    `failed` maps an id to its item, `skipped` maps the id of each skipped item to (its item, the id it waited for)."""
+    def root(ident):
+        while ident in skipped:
+            ident = skipped[ident][1]
+        return ident
+    below: dict = {}
+    for ident, (item, _) in skipped.items():
+        below.setdefault(root(ident), []).append(item)
+    lines = []
+    for top, items in below.items():
+        places = [_place_label(raw, i) for i in items if i.kind != PLOT]
+        plots = [f"'{i.ident}'" for i in items if i.kind == PLOT]
+        what = "; ".join(x for x in ((", ".join(places) if places else ""), (("the plot " if len(plots) == 1 else "the plots ") + ", ".join(plots) if plots else "")) if x)
+        label = _place_label(raw, failed[top]) if top in failed else f"'{top}'"
+        lines.append(f"Not checked, because the {label} cannot be built: {what}.")
+    return lines
+
+
 def _plot_problem(plot_id: str, error: BaseException) -> str:
     text = _plain(error)
     return text if f"'{plot_id}'" in text else f"The plot '{plot_id}' cannot be drawn: {text}"
@@ -249,6 +287,8 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     failed_tables: set = set()
     failed_places: set = set()   # named T2, named T3 and steps for one plot that failed: what reads them is skipped
     failed_plots: set = set()
+    failed_items: dict = {}    # id -> the item, of every table and place that failed
+    skipped: dict = {}         # id (or "plot:<id>") -> (the item, the id it waited for): what was not built because something it reads failed
     anchors_dir = Path(anchors_dir)
     told = lambda change: result.inputs_changed.append(change.text)   # noqa: E731
 
@@ -272,12 +312,16 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                     orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.target), keys=keys, on_inputs_changed=told)
                 else:
                     failed_places.add(item.ident)      # skipped: what reads it is skipped too, with no problem of its own
+                    skipped[item.ident] = (item, item.target)
             elif item.kind == TIER3:
                 if item.target not in failed_tables and item.reads not in failed_places:
                     orchestrator.materialize_tier3(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
                 else:
                     failed_places.add(item.ident)
+                    skipped[item.ident] = (item, item.target if item.target in failed_tables else item.reads)
             else:
+                if item.target in failed_tables or item.reads in failed_places:
+                    skipped[f"plot:{item.ident}"] = (item, item.target if item.target in failed_tables else item.reads)
                 if item.target not in failed_tables and item.reads not in failed_places and item.ident not in failed_plots:
                     table = orchestrator.materialize_plot_table(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
                     rows = _row_count(table)
@@ -297,7 +341,8 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             if item.kind == PLOT:
                 result.problems.append(_plot_problem(item.ident, error))
             else:
-                result.problems.append(_plain(error))
+                result.problems.append(_table_problem(raw, item, error))
+                failed_items[item.ident] = item
             if item.kind == TIER1:
                 failed_tables.add(item.ident)
             elif item.kind in (TIER2, TIER3):
@@ -311,6 +356,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             done_plots += 1
         if progress:
             progress(done_tables, tables_total, done_plots, plots_total)
+    result.problems.extend(_not_checked_lines(raw, failed_items, skipped))
     return result
 
 

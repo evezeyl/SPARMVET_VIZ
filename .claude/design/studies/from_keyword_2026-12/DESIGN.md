@@ -142,7 +142,7 @@ several named T2s and several named T3s (D-1429).
 - **Pitfall P2 (section A.1).** The completion of the ids links tables that `from:` does not link.
 - **Pitfall P3.** A place that removes duplicate rows keeping the first (`samples_one_row`) holds one row per
   sample; a later filter on a hit-level column (a gene, a category) acts on an arbitrary first hit. The screen must
-  say that the place is already deduplicated before a step is added there (8.2).
+  say that the place is already deduplicated before a step is added there (8.2). Only a `polars_unique` AFTER the last join on the way to the place counts: a join builds new rows (review of S5, FROM-HOME-FIX).
 - A step meant for one plot that reads a shared named T3, where no level is left below (answer 263): the audit offers
   the regular places first (the shared T3 itself when the change must reach all its plots); for "this plot only" it
   makes the node "steps for this plot" between the shared named T3 and that plot (section 3.7, 8.2).
