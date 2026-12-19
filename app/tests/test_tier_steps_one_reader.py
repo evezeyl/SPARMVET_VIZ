@@ -32,7 +32,7 @@ SKIP_PARTS = frozenset("tests build .venv __pycache__ node_modules".split())
 # file (relative to the project root) -> (number of direct reads or writes of the key, why that file may do it)
 ALLOWED = {
     "libs/utils/src/utils/recipe_tiers.py": (7, "the helper module itself (read in the file, S7 pass): strips the audit steps (`without_audit_steps`, lines 155-156), judges the shape of a body (172), reads the steps of a named place (`place_steps`, 268) and asks whether a table has a named T2 with steps (306); its readers use a key held in a variable"),
-    "libs/utils/src/utils/audit_copy.py": (1, "the audit copy writes an audit step at the end of the `steps` of its tier (`_append`); every other reading goes through the helpers of `recipe_tiers`"),
+    "libs/utils/src/utils/audit_copy.py": (2, "the audit copy checks that a place it adds a step to is written with a list of steps, and writes an audit step at the end of that list (`_append`); every other reading of a place goes through `recipe_tiers.place_steps`"),
     "libs/utils/src/utils/recipe_check.py": (9, "the checker judges the SHAPE of a tier body and of a named place (is `steps` there, empty or a list; the join and tier 1 steps it walks for J-codes); it does not run steps"),
     "libs/transformer/src/transformer/data_wrangler.py": (1, "`DataWrangler.tier_steps` is the engine's own validated reading of a tier body: it checks the shape, refuses the removed `audit_steps` key, returns the steps in run order"),
     "libs/utils/src/utils/recipe_factory.py": (2, "writes the author's list of a recipe it builds (a writer, not a reader)"),
@@ -52,19 +52,18 @@ ALLOWED = {
 # `author_steps` (which would skip the audit steps), lowers the count of the right helper and fails; a new legitimate call raises it and the number is changed on purpose.
 # The behaviour of the readers that are not the engine is proved in `test_audit_readers_see_audit_steps.py`.
 MUST_USE_THE_HELPER = {
-    "app/modules/orchestrator.py": {"tier2_steps": 2, "tier3_steps": 1, "tier_steps": 0},   # the build: the tier 2 (its store check) and the plot_read_error_text of a plot; the readers of tier 1 and tier 3 are app/shared/build.py's (BP-S8b, BP-S8c)
-    "app/shared/build.py": {"tier2_steps": 1, "tier3_steps": 1, "tier_steps": 2},   # BP-S8b, BP-S8c: `tier2_parts`, `tier3_parts`; `ingredient_parts` and `join_parts` (a failed tier-1 build is explained through `ingredient_parts`)
-    "libs/utils/src/utils/table_keys.py": {"tier2_parts": 1, "tier3_parts": 1, "audit_steps_of": 1},   # the keys hold the recipe's own steps and the audit steps in two parts
+    "app/modules/orchestrator.py": {"place_steps": 3, "tier2_parts": 1, "tier3_parts": 1, "tier_steps": 0},   # the build of a named place: whether it has steps (3 calls of `place_steps`: the made place of a plot, the stored file to remove, the check that the steps did not change while it built) and the engine and steps of a place through the parts of app/shared/build.py
+    "app/shared/build.py": {"tier_steps": 4},   # the engine's validated reading of the steps of a tier: tier 1 of a table and of a join (`ingredient_parts`, `join_parts`), a named T2 (`tier2_parts`) and a named T3 (`tier3_parts`)
+    "libs/utils/src/utils/table_keys.py": {"place_parts": 1, "audit_steps_of": 1},   # the keys hold the recipe's own steps of a place and its audit steps in two parts (`place_parts`), and the audit steps of a tier 1 apart
     "app/modules/engine_record.py": {"step_list": 2},
     "app/modules/view_badge.py": {"tier2_steps": 1, "tier3_steps": 1},
     "app/modules/audit_run.py": {"tier2_steps": 3},   # 3: the original's stored tier 2 table of a table is read by `original_table` (the trial of a step compares with it)
     "app/modules/session_manager.py": {"recipe_join_keys": 1},   # `extract_primary_keys` returns the shared rule; it read `step_list` itself before the merge of slice B
     "app/modules/audit_tiers.py": {"author_steps": 1, "audit_steps_of": 1},   # the right panel per tier lists the recipe's own steps (`recipe_lines`) and, apart, the audit steps the file holds (`file_audit_lines`) (D-0779, D-1280)
-    "app/handlers/export_handlers.py": {"tier2_steps": 5, "tier3_steps": 2},   # 5: the T2 file and the two stage keys, `_reads_tier` (which table a plot with no step of its own reads, for the T3 file of every plot, D-1269), and the T2 of a table no plot reads (D-1365)
     "libs/utils/src/utils/recipe_graph.py": {"step_list": 3},   # read in the file (S7 pass): the steps of a place (702), and the tier 1 steps of a table or join (723, 797)
     "libs/utils/src/utils/recipe_tiers.py": {"step_list": 3},   # read in the file (S7 pass): `tier2_steps` of a join and of a table (327, 330) and `tier3_steps` of a plot entry (363)
     "libs/utils/src/utils/join_keys.py": {"step_list": 2},
-    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 1},
+    "libs/utils/src/utils/audit_copy.py": {"without_audit_steps": 2},   # `base_of` and the check that the copy minus the audit steps equals the original
 }
 
 
