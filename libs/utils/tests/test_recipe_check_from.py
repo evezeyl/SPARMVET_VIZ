@@ -371,3 +371,14 @@ def test_f04_can_fail(monkeypatch):
     assert "F04" in codes(raw)
     monkeypatch.setattr(recipe_check, "_cycles", lambda reads: [])
     assert "F04" not in codes(raw)
+
+
+# ---- the place "steps for this plot" (D-1612): only the audit writes it ----
+
+def test_a_person_may_not_write_the_place_the_audit_makes_for_one_plot():
+    from utils.audit_place_id import audit_place_id
+    raw = recipe(p=plot("AB"))
+    raw["joins"]["AB"]["tier2"] = {audit_place_id("p"): place("steps for this plot", **{"from": "AB"})}
+    assert "AU05" in codes(raw), "the id of an audit place is refused in a recipe written by a person"
+    raw["joins"]["AB"]["tier2"] = {"counted": place("Counted", **{"from": "AB"})}
+    assert "AU05" not in codes(raw)
