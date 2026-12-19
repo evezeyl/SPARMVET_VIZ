@@ -4,6 +4,8 @@
 
 > **FLOW-3 note (2026-11-27):** the per-plot list `t3_audit_steps_by_plot` named below is now ONE flat list `audit_pipeline` with a `place` on every step (session format number 6); the sentences that say "per plot" describe the design before the place model.
 
+> **`from:` note:** a plot now holds no steps and has no tier 3 of its own; a step is written at a place (a T1, a named T2 or a named T3), and the export has one file per place (`export_specification.md` sections 3 and 5). The T3 translator and the fork per plot below describe a design that was not built.
+
 **Status:** DISCUSSION — nothing in this document is implemented yet. Written to capture a
 chat discussion that grew from issue #39 into five/six separable pieces of work, so none of
 it is lost before filing issues. Decided by Eve, with @dasharch.
