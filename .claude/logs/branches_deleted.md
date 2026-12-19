@@ -187,3 +187,4 @@ Each item: obsolete (scout report tmpAI/reports/parked-branches_scout.md), remov
 - task/blueprint-duplicate-id, tip 349d1474. Restore: git branch task/blueprint-duplicate-id 349d1474 (2026-12-04, FOR_EVE item 75, D-1047)
 - task/one-python, tip 5bb9f719. Restore: git branch task/one-python 5bb9f719 (2026-12-04, FOR_EVE item 75, D-1047)
 - trial/formula-d, tip bd1697cb. Restore: git branch trial/formula-d bd1697cb (2026-12-04, FOR_EVE item 75, D-1047)
+- task/plot-id-across-recipes, tip fdc6380f. Restore: git branch task/plot-id-across-recipes fdc6380f (2026-12-19, FOR_EVE 249.49, D-0771, D-1168: the check across recipes was replaced by one per recipe)
