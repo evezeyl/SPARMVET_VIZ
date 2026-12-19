@@ -276,7 +276,9 @@
    "width": 960
   },
   "geom_smooth": {
-   "not_judged": "the example asks for loess, which needs scikit-misc (not installed)"
+   "height": 600,
+   "rgba_sha256": "04e49e7f549b90c8304a1772f6f2f7db4ec6f878003026faa321ec5472369c2d",
+   "width": 960
   },
   "geom_spoke": {
    "height": 600,
@@ -1235,6 +1237,7 @@
   "matplotlib": "3.10.9",
   "pillow": "12.2.0",
   "plotnine": "0.15.4",
-  "polars": "1.40.1"
+  "polars": "1.40.1",
+  "scikit-misc": "0.5.3"
  }
 }

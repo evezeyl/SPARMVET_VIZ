@@ -63,8 +63,20 @@ def error_record(exc: BaseException) -> dict:
 
 
 def recipe_ids(recipes_dir: Path) -> list[str]:
+    """The recipes a default run records: the recipe files of the folder that git TRACKS. An untracked or git-excluded recipe (a private one) is never
+    drawn or recorded by default; one line says HOW MANY were skipped, never which. A recipe named on the command line (`--recipe-ids`) is not listed here.
+    Outside a git repository nothing can be told tracked, so the run stops and asks for the names."""
+    import subprocess
     from utils.example_data import is_example_data_file
-    return sorted(p.stem for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
+    files = sorted(p for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
+    done = subprocess.run(["git", "-C", str(recipes_dir), "ls-files", "-z", "--", "."], capture_output=True, text=True)
+    if done.returncode != 0:
+        raise SystemExit(f"{recipes_dir} is not in a git repository, so the recipes that git tracks cannot be told: name the recipes with --recipe-ids")
+    tracked = {name for name in done.stdout.split("\0") if name and "/" not in name}
+    kept = [p.stem for p in files if p.name in tracked]
+    if len(files) > len(kept):
+        print(f"{len(files) - len(kept)} recipe file(s) of {recipes_dir} are not tracked by git and were skipped")
+    return kept
 
 
 def collections_of(raw: dict) -> list[str]:
@@ -271,7 +283,9 @@ def library_versions() -> dict:
     import matplotlib
     import plotnine
     import PIL
-    return {"polars": pl.__version__, "plotnine": plotnine.__version__, "matplotlib": matplotlib.__version__, "pillow": PIL.__version__}
+    from importlib.metadata import version
+    return {"polars": pl.__version__, "plotnine": plotnine.__version__, "matplotlib": matplotlib.__version__, "pillow": PIL.__version__,
+            "scikit-misc": version("scikit-misc")}      # plotnine's loess (the default of geom_smooth) is drawn by it
 
 
 def build_sets(recipe_dirs: list[Path], gallery_dir: Path | None, with_plots: bool = True) -> dict:
@@ -425,7 +439,7 @@ def build_pictures(recipe_dirs: list[Path], drawings: int = 2) -> dict:
 def picture_differences(expected: dict, found: dict) -> list[str]:
     """One line per picture whose record is not the same; an empty list means every picture is pixel-identical."""
     out: list[str] = []
-    for key in ("polars", "plotnine", "matplotlib", "pillow"):
+    for key in ("polars", "plotnine", "matplotlib", "pillow", "scikit-misc"):
         if expected.get("versions", {}).get(key) != found.get("versions", {}).get(key):
             out.append(f"{key} version differs: baseline {expected.get('versions', {}).get(key)}, now {found.get('versions', {}).get(key)} (pixels may move)")
 
