@@ -50,11 +50,16 @@ def _wait_session_groups_open(page: Page, label: str) -> None:
 
 
 def _wait_shiny(page: Page, timeout: int = 10_000) -> None:
-    """Wait for Shiny to finish all reactive computations (busy indicator clears)."""
-    page.wait_for_function(
-        "() => !document.documentElement.classList.contains('shiny-busy')",
+    """Wait for Shiny to finish all reactive computations (busy indicator clears).
+
+    A page that lost its connection keeps the busy class for ever: that is said at once, as what it is, and not after the
+    whole wait as if the app were slow."""
+    state = page.wait_for_function(
+        "() => !document.documentElement.classList.contains('shiny-busy') ? 'idle'"
+        " : (document.querySelector('#shiny-disconnected-overlay') ? 'lost' : false)",
         timeout=timeout
-    )
+    ).json_value()
+    assert state == "idle", "the page lost its connection to the app while it was busy: it can never become idle"
 
 
 def _open_app(page: Page, base_url: str) -> None:
