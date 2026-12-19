@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from utils.build_failure import step_failure_error
-from app.modules.opening_build import TIER1, TIER2, TIER3, plan_places
+from app.modules.opening_build import PLOT, TIER1, TIER2, TIER3, plan_places
 from app.modules.orchestrator import DataOrchestrator, refuse_an_unsound_audit_form
 from app.shared.build import ingredient_parts, join_parts, schemas_of, tier2_parts, tier3_frames, tier3_parts
 from utils import audit_copy, recipe_tiers
@@ -146,8 +146,10 @@ class _Composer:
 
     def _definition(self, raw: dict, graph: RecipeGraph, nid: str) -> Any:
         node = graph.node(nid)
-        if node.kind == "T3":
+        if node.kind == "P":
             return node.kind, recipe_tiers.plot_entry(raw, node.name)
+        if node.kind in ("T2", "T3"):
+            return node.kind, node.name, recipe_tiers.collection_body(raw, node.table)    # a named place is written inside its table: the body holds its steps, engine and `from:`
         return node.kind, recipe_tiers.collection_body(raw, node.name)
 
     def _take(self, nid: str) -> bool:
@@ -182,8 +184,10 @@ class _Composer:
                 self._tier1_join(node)
             elif node.kind == "T2":
                 self._tier2(node)
-            else:
+            elif node.kind == "T3":
                 self._tier3(node)
+            else:
+                self._figure(node)
         except Exception as error:   # a fault of the recipe or its data that no step of the code above owned: still a value of the book
             self._fail_from(nid, 0, _failure(error, nid, None))
         for k in range(len(node.steps) + 1):
@@ -281,7 +285,7 @@ class _Composer:
 
     def _tier2(self, node: Any) -> None:
         nid = node.id
-        before = self.end(f"T1:{node.name}")
+        before = self.end(f"T1:{node.table}")
         if isinstance(before, PlanFailure):
             self._fail_from(nid, 0, before)
             return
@@ -291,12 +295,12 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        self._steps(node, engine, self.frames[f"T1:{node.name}"], steps, f"The tier 2 of the table '{node.name}'")
+        self._steps(node, engine, self.frames[f"T1:{node.table}"], steps, f"The tier 2 '{node.name}' of the table '{node.table}'")
 
     def _tier3(self, node: Any) -> None:
         nid = node.id
-        target = self.graph.plot_target(node.name)
-        before = self.end(f"T2:{target}")
+        read = self.graph.parents(nid)[0]                      # the named T2 it reads (`from:`, D-1470)
+        before = self.end(read)
         if isinstance(before, PlanFailure):
             self._fail_from(nid, 0, before)
             return
@@ -306,7 +310,7 @@ class _Composer:
             self._fail_from(nid, 0, mismatch)
             return
         self.entries[(nid, 0)] = before
-        lf = self.frames[f"T2:{target}"]
+        lf = self.frames[read]
         done = 0
         frames = tier3_frames(engine.wrangler(), lf, steps, self.recipe_id, node.name)
         try:
@@ -316,6 +320,17 @@ class _Composer:
             self._fail_from(nid, done + 1, _failure(error, nid, done + 1))
             return
         self._finish(nid, self.entries[(nid, len(steps))], lf)
+
+    def _figure(self, node: Any) -> None:
+        """A figure (`P:<plot>`) holds no step (D-1426): its plan is the plan of the place its `from:` names."""
+        nid = node.id
+        read = self.graph.parents(nid)[0]
+        before = self.end(read)
+        if isinstance(before, PlanFailure):
+            self._fail_from(nid, 0, before)
+            return
+        self.entries[(nid, 0)] = before
+        self._finish(nid, before, self.frames.get(read))
 
 
 # What a composition reads from the recipe as a whole: the engines the tiers fall back to (a table's own tier may name its own, that is part of its body).
@@ -352,7 +367,7 @@ def composition_order(raw: dict, graph: RecipeGraph) -> List[str]:
     is complete. What a place reads is composed before it, once."""
     order: List[str] = []
     for kind, ident, _ in plan_places(raw):
-        nid = {TIER1: f"T1:{ident}", TIER2: f"T2:{ident}", TIER3: f"T3:{ident}"}.get(kind)
+        nid = {TIER1: f"T1:{ident}", TIER2: f"T2:{ident}", TIER3: f"T3:{ident}", PLOT: f"P:{ident}"}.get(kind)
         if nid and graph.has_node(nid) and nid not in order:
             order.append(nid)
     return order + [nid for nid in graph.nodes() if nid not in order]
