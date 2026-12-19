@@ -798,8 +798,8 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 
 (Coordinator block M-coord-trial-choices; design: `.claude/design/studies/home_trial_exploration_2026-12/DESIGN.md` section 9; viewpoints in `tmpAI/panel/trial_exploration/`. Nothing is built before the `from:` change is in dev. The decided warning sentences (D-0820, D-0821, D-1520, D-1521) and the word TRIAL inside the figure come in the same delivery as the first trial that changes a plot.)
 
-**280.1 One button (Try) or two (Apply and Try)?** Your answer (Eve, 2026-12-19): a. Try only. A table and its plots always agree; she can still look at the table, and the plot follows (marked TRIAL, not exported). Narrows D-0327.
-**280.2 The trial was made on one table, she moved to another, then presses Audit: which place does the trial keep?** Your answer: ______
+**280.1 One button (Try) or two (Apply and Try)?** Your answer (Eve, 2026-12-19): a. Try only. A table and its plots always agree; she can still look at the table, and the plot follows (marked TRIAL, not exported). Narrows D-0327. Her note: source files and metadata stay for looking, so the cost is small.
+**280.2 The trial was made on one table, she moved to another, then presses Audit: which place does the trial keep?** Your answer (Eve, 2026-12-19): a. The trial keeps the place where it was made; the numbers do not change on the switch and the band says why that table is open. She can still adjust the place before adding the step (D-1583, by its spirit). Departs from the letter of D-1583.
 **280.3 She changes the condition while a trial is on:** Your answer: ______
 **280.4 Export while a trial is on:** Your answer: ______
 **280.5 The audited table files in the export:** Your answer: ______
