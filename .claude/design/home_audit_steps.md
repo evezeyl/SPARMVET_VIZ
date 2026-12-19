@@ -1,6 +1,6 @@
 # HOME: audit steps and audit mode
 
-> **HISTORICAL, see `.claude/design/home_audit_what_is_true_now.md` (2026-11-26).** This is a dated record. Where it speaks of plots as the scope of a step ("This plot only / All plots / All plots except", per-plot stacks, a propagation dialog), of "My view", of "the plot's table" or "plot data", or of an audit that is written only at T3, the page "what is true now" and the ledger lines D-0662 to D-0667 win; nothing below is edited.
+> **HISTORICAL, see `.claude/design/home_audit_what_is_true_now.md` (2026-11-26).** This is a dated record. Where it speaks of plots as the scope of a step ("This plot only / All plots / All plots except", per-plot stacks, a propagation dialog), of "My view", of "the plot's table" or "plot data", or of an audit that is written only at T3, the page "what is true now" and the ledger lines D-0662 to D-0667 win; nothing below is edited. Since the `from:` format (D-1426, D-1428) a plot holds no steps and has no tier 3 of its own: a plot reads a place (a T1, a named T2 or a named T3), a step is written at a place, and a step for one plot only is written at "steps for this plot" (D-1612). Read `spaces/HOME.md` for the place model now.
 
 **Read `home_audit_reading_guide.md` first (the map, the questions to decide, the status of the diagrams).**
 **Status:** 2026-11-11, version 4, after the full consistency review with Eve (history: git commits 5b59a4a, e5ae922,
