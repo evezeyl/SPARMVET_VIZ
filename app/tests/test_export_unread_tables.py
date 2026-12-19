@@ -16,7 +16,7 @@ Mutation index (grep "MUTATION"; each seen failing):
   MUTATION U3  a table that cannot be loaded is skipped without a trace (no *_ERROR.txt)
 
 # @deps
-# consumes: app/handlers/export_handlers.py (export_bundle_download, tables_no_plot_reads), app/tests/test_export_download_path.py
+# consumes: app/handlers/export_handlers.py (export_bundle_download), app/tests/test_export_download_path.py
 # doc: .claude/design/export_specification.md
 # @end_deps
 
@@ -30,7 +30,6 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
-from app.handlers.export_handlers import tables_no_plot_reads
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
 from app.tests.audit_export_harness import FLAGS, audit_kwargs
 from app.tests.audit_nodes import filter_nodes
@@ -129,27 +128,6 @@ def _table_tsv(world, table: str, tmp_path) -> bytes:
     keys = world.orch.compute_data_analysis_recipe_keys("tiny")
     lf = world.orch.materialize_tier1("tiny", table, tmp_path / "scratch" / f"{table}.parquet", keys=keys)
     return lf.collect().write_csv(separator="\t").encode()
-
-
-# -- which tables ---------------------------------------------------------------------------
-
-def test_the_tables_no_plot_reads_are_every_source_and_join_that_no_plot_targets(tmp_path):
-    world = Wide(tmp_path)
-    raw = load_data_analysis_recipe(world.data_analysis_recipes_dir / "tiny.yaml").raw
-    assert tables_no_plot_reads(raw) == ["T", "U", "V", "D"], "sources in the order of the recipe, then the joins; C is plotted"
-
-
-def test_a_recipe_where_every_table_is_plotted_has_none(tmp_path):
-    world = Wide(tmp_path)
-    recipe = world.data_analysis_recipes_dir / "tiny.yaml"
-    raw = load_data_analysis_recipe(recipe).raw
-    raw_plots = {"T": "x", "U": "x", "V": "x", "C": "x", "D": "x"}
-    raw["analysis_groups"]["g"]["plots"] = {f"p_{t}": {"ui_label": t, "from": t, "mapping": {"x": c}} for t, c in raw_plots.items()}
-    assert tables_no_plot_reads(raw) == []
-
-
-def test_a_recipe_with_no_joins_and_no_schemas_has_none():
-    assert tables_no_plot_reads({"analysis_groups": {}}) == []
 
 
 # -- what the bundle holds ----------------------------------------------------------------

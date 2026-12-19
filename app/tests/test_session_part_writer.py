@@ -209,7 +209,7 @@ def test_the_session_zip_and_the_session_part_of_the_bundle_are_written_by_the_s
 
 def test_effective_run_records_the_fingerprint_of_every_output_file_and_of_the_session_part(tmp_path, monkeypatch):
     world = Wide(tmp_path)
-    nodes = [step("T1:T"), step("T3:p", reason="drop s2", value="B")]
+    nodes = [step("T1:T"), step("T1:C", reason="drop s2", value="B")]
     manager, sid = make_session(world, nodes)
     members, _ = export(world, monkeypatch, nodes, manager, sid)
     fingerprints = run_of(members)["fingerprints"]
@@ -229,7 +229,7 @@ def test_a_view_whose_steps_differ_from_the_newest_save_is_not_exported(tmp_path
     world = Wide(tmp_path)
     saved = [step("T1:T")]
     manager, sid = make_session(world, saved)
-    more = saved + [step("T3:p", reason="drop s2", value="B")]
+    more = saved + [step("T1:C", reason="drop s2", value="B")]
     members, yielded = export(world, monkeypatch, more, manager, sid)
     assert list(members) == ["EXPORT_NOT_CREATED.txt"], sorted(members)
     text = members["EXPORT_NOT_CREATED.txt"].decode()

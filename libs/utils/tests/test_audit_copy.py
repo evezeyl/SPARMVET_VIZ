@@ -25,7 +25,7 @@ import pytest
 from utils import recipe_check, recipe_tiers
 from utils.audit_copy import (
     AuditCopy, AuditCopyError, add_step, add_step_for_plot, all_audit_steps, audit_operation, base_of, integrity_errors, is_audit_id, parse_place,
-    remove_step, restored, start_audit, with_audit_steps, _holders)
+    remove_step, restored, start_audit, with_audit_steps, without_empty_made_places, _holders)
 from utils.recipe_check import check_recipe
 from utils.recipe_tiers import OLD_AUDIT_LIST, OLD_AUDIT_REASON, audit_steps_of, author_steps, step_list, without_audit_steps
 
@@ -708,3 +708,18 @@ def test_an_audit_step_is_judged_like_any_step_against_its_action(base):
     add_step(audit, "T2:ab_t2", FILTER_V, WHY)
     audit.recipe["joins"]["AB"]["tier2"]["ab_t2"]["steps"][-1]["nonsense"] = 1
     assert any(p.code == "ST03" and p.path.endswith("nonsense") for p in check_recipe(audit.recipe, "audit", catalogs=CATALOGS).errors)
+
+
+def test_a_part_of_the_steps_of_a_copy_is_tried_without_the_place_that_only_the_left_out_step_fills(base):
+    """The run names the failing step by trying the steps one after the other: the copy with a made place and none of its steps is not a sound audit form, so the made place goes with it."""
+    audit = start(base)
+    add_step(audit, "T1:C", FILTER_V, WHY)
+    place, _ = add_step_for_plot(audit, "q", FILTER_V, WHY)
+    assert place == "T2:audit_for_q"
+    steps = all_audit_steps(audit.recipe)
+    first_only = [m for m in steps if m.place == "T1:C"]
+    tried = without_empty_made_places(with_audit_steps(base_of(audit.recipe), first_only), base)
+    assert integrity_errors(tried, base) == [], "the part is a sound audit form"
+    assert "audit_for_q" not in str(tried) and plot_from_of(tried, "q") == "A", "the made place and the plot's new from: are not there"
+    whole = without_empty_made_places(with_audit_steps(base_of(audit.recipe), steps), base)
+    assert "audit_for_q" in str(whole) and integrity_errors(whole, base) == [], "a made place that holds its step stays"

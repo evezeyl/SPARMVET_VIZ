@@ -52,7 +52,7 @@ from app.modules.plan_composer import compose_plan_book
 from app.modules.orchestrator import DataOrchestrator, InputsChanged
 from app.shared.build import TIER1_KEY_META, TIER2_KEY_META, tier1_path_for, tier2_path_for
 from transformer.anchor import read_anchor_if_key
-from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, with_audit_steps
+from utils.audit_copy import AuditStep, all_audit_steps, base_of, integrity_errors, with_audit_steps, without_empty_made_places
 from utils.plan_book import PlanBook
 from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph, build_graph
@@ -400,7 +400,7 @@ class _Run:
         """True when the original recipe, with no audit step, fails the same attempt: the failure is the author's, not an audit step's."""
         scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
         try:
-            loaded = loaded_from_resolved(self.original, with_audit_steps(base_of(self.audit_raw), []), self.plans)
+            loaded = self.original      # the original as it is: a copy with no audit step but with the places the audit made is not a sound audit form
             attempt(loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, [])
             return False
         except Exception:
@@ -412,7 +412,7 @@ class _Run:
         scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
         try:
             for count in range(1, len(candidates) + 1):
-                probe = with_audit_steps(base_of(self.audit_raw), candidates[:count])
+                probe = without_empty_made_places(with_audit_steps(base_of(self.audit_raw), candidates[:count]), self.original.raw)    # the place that only a later step fills is not there yet
                 loaded = loaded_from_resolved(self.original, probe, self.plans)
                 try:
                     attempt(loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, [])
@@ -529,3 +529,27 @@ def run_audit(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict
     except BaseException:
         _rollback(audit_dir, before, created)
         raise
+
+
+def explain_failure(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path, error: BaseException, *,
+                    node: Optional[str] = None, plot: Optional[str] = None) -> BaseException:
+    """The error of a read of the audit copy (the place `node`, or the table of the plot `plot`), as an `AuditRunError` that names the audit step that causes it (`_Run.refuse`: the one way a
+    failing step is found), or `error` itself when no audit step causes it (the original's own fault). Builds nothing in the original's folder; the probes are built under `audit_dir`."""
+    original = load_data_analysis_recipe(orchestrator.recipe_file(recipe_id))
+    run = _Run(orchestrator, recipe_id, audit_recipe, Path(original_dir), Path(audit_dir), original, compose_plan_book(orchestrator, recipe_id, original))
+    places = run.plot_places(plot) if plot else [n for n in [node, *run.graph.lineage_back(node)] if run.graph.node(n).kind in recipe_tiers.PLACE_KINDS]
+
+    def attempt(loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out: Path, changed: List[str]) -> None:
+        graph = run.graph_of(loaded)
+        target = graph.plot_from(plot) if plot else node
+        if not graph.has_node(target):            # a recipe tried with fewer steps does not hold a place that only a later step made: nothing fails there
+            return
+        run.copy_table(graph.node(target).table, loaded, keys, out, changed)
+        run.place_frame(target, loaded, keys, out).collect_schema()
+
+    try:
+        run.refuse(error, places, attempt)
+    except BaseException as refused:             # `refuse` always raises: the named step, or the error as it was
+        return refused
+    return error
+

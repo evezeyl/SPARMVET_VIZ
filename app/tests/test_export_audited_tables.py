@@ -217,3 +217,45 @@ def test_no_audit_recipe_in_an_export_with_no_step(tmp_path, monkeypatch):
     members, _ = export(tmp_path / "nostep", monkeypatch, [])
     assert not any(n.startswith("audit_recipe/") for n in members)
     assert "audit_recipe" not in members["README.txt"].decode().replace("audit_recipe_", "")
+
+
+# -------------------------------------------------------------------------------------- a column drop for ONE plot, alone or beside a filter (review of S6, blocker 1)
+def drop(place, column="score", reason="the score is not shown", for_plot=None):
+    node = make_audit_step("drop_column", {"column": column}, reason=reason, place=place, started_from="subtab_p_plain")
+    if for_plot:
+        node["for_plot"] = for_plot
+    return node
+
+
+def test_a_column_drop_for_one_plot_alone_gives_the_made_place_without_the_column_and_leaves_the_plot_beside_it(tmp_path, monkeypatch):
+    """A drop for `p_plain` only, at the named T2 that the named T3 of `p_steps` also reads. Before the fix the key-drop check read the plan book of the ORIGINAL recipe, which has no
+    entry for the place the audit has just made: PlanBookIncomplete crashed the export."""
+    node = drop("T2:c_t2", for_plot="p_plain")
+    members, world = export(tmp_path, monkeypatch, [node])
+    made = [n for n in audited_names(members) if "audit_for_p_plain" in n]
+    assert len(made) == 1 and audited_names(members) == made, audited_names(members)
+    assert "score" not in tsv(members, made[0]).columns and "score" in tsv(members, "C/T2_c_t2.tsv").columns
+    assert "the score is not shown" in members["audit_steps.yaml"].decode()
+    home = home_table(world, [node], "p_plain")
+    assert tsv(members, made[0]).columns == home.columns
+    assert home_table(world, [node], "p_steps") is None, "no step reaches the plot beside it"
+
+
+def test_a_filter_and_a_column_drop_for_one_plot_together_both_reach_the_plot_and_not_the_plot_beside_it(tmp_path, monkeypatch):
+    nodes = [step("T2:c_t2", value=4, reason="drop low scores for p_plain", for_plot="p_plain"), drop("T2:c_t2", for_plot="p_plain")]
+    members, world = export(tmp_path, monkeypatch, nodes)
+    made = [n for n in audited_names(members) if "audit_for_p_plain" in n]
+    assert len(made) == 1 and audited_names(members) == made, audited_names(members)
+    audited = tsv(members, made[0])
+    assert "score" not in audited.columns and audited.height < tsv(members, "C/T2_c_t2.tsv").height
+    text = members["audit_steps.yaml"].decode()
+    assert "drop low scores for p_plain" in text and "the score is not shown" in text
+    assert audited["sample_id"].to_list() == home_table(world, nodes, "p_plain")["sample_id"].cast(pl.String).to_list()
+
+
+def test_a_column_drop_for_one_plot_of_a_shared_named_t3_makes_the_steps_node_and_the_other_plot_keeps_its_table(tmp_path, monkeypatch):
+    nodes = [drop("T3:p_steps_t3", column="sample_id", reason="the id is not shown", for_plot="p_steps")]
+    members, _ = export(tmp_path, monkeypatch, nodes, shared_t3=True)
+    assert audited_names(members) == ["C/PS_audit_for_p_steps_audited.tsv"]
+    assert "sample_id" not in tsv(members, "C/PS_audit_for_p_steps_audited.tsv").columns
+    assert "sample_id" in tsv(members, "C/T3_p_steps_t3.tsv").columns

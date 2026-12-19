@@ -57,6 +57,22 @@ from utils.recipe_graph import RecipeGraph, RecipeGraphError, build_graph
 LATER_USE_CODES = (STEP_NAMES_COLUMN, PLOT_USES_COLUMN, BUILD_FAILS)     # what the walk reads downstream of a drop that makes it a refusal at Try (D-0782 point b)
 
 
+def _with_made_places(graph: RecipeGraph, plans: PlanBook) -> PlanBook:
+    """The plan book of the recipe the gate judges: the caller's book (made for the ORIGINAL recipe) plus an entry for every place the audit made. A made place holds no step of the
+    author's (the gate reads the recipe without its audit steps), so its table is the table of the place it reads: its entry is the last entry of its first parent. ONE source of truth for the
+    columns (the engine's plans); nothing is composed again, and HOME's trial and the export ask the same gate."""
+    entries = {}
+    for nid in graph.nodes():
+        steps = len(graph.node(nid).steps)
+        for k in range(steps + 1):
+            if plans.has(nid, k):
+                entries[(nid, k)] = plans.get(nid, k)
+            elif k == 0 and graph.parents(nid):
+                parent = graph.parents(nid)[0]
+                entries[(nid, 0)] = entries[(parent, len(graph.node(parent).steps))]
+    return PlanBook(entries)
+
+
 class DropGate:
     """The rule for one recipe: the graph and the lineage links are built once, then any number of drops are asked. The recipe is read without its audit steps (the rule
     is about the recipe the author wrote: an audit step never changes which join reads which column). `plans`: the engine's plan book of that recipe, when the caller has it;
@@ -73,7 +89,7 @@ class DropGate:
         except (RecipeGraphError, KeyError, TypeError, AttributeError) as error:
             self.error = str(error)
             return
-        self._index = LineageIndex(self.graph, plans if plans is not None else declared_plan_book(self.graph))
+        self._index = LineageIndex(self.graph, _with_made_places(self.graph, plans) if plans is not None else declared_plan_book(self.graph))
 
     def place_of_steps_path(self, steps_path: str) -> Optional[str]:
         """The place (node id) whose step list is written at `steps_path` (for example `data_schemas.A.tier1.steps`), or None: the checker knows paths, the rule knows places."""

@@ -52,7 +52,8 @@ def test_the_record_of_a_step_names_the_place_the_reason_and_the_plots_built_fro
     assert record["place"] == "T1:ResFinder" and record["place_words"] == "Table ResFinder (tier 1)" == place_words("T1:ResFinder")
     assert record["started_from"] == "amr_heatmap" and record["reason"].startswith("keep the hits") and record["action"] == "filter_row"
     assert record["params"]["column"] == "identity" and record["id"] == n["id"]
-    assert record["plots"] == [p for p in world["graph"].plots() if f"T3:{p}" in world["graph"].below("T1:ResFinder")]
+    assert record["plots"] == [p for p in world["graph"].plots() if f"P:{p}" in world["graph"].below("T1:ResFinder")]
+    assert record["plots"], "the plots built from the table are not empty (a test that compares two empty lists proves nothing)"
     assert "amr_heatmap" in record["plots"] and "mlst_bar" not in record["plots"]
     assert place_step_records(world["graph"], []) == []
 
@@ -146,7 +147,7 @@ def test_restore_judges_a_stored_key_drop_at_its_own_place_and_keeps_the_filter(
 
 def test_the_plan_book_reaches_the_key_drop_rule_of_the_audit_copy(world):
     """MUTATION P1 (seen failing): `audit_copy_for` does not hand `plans` on. With the engine's plan book this drop of a key is followed and accepted; without it (names only) the rule refuses it."""
-    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
     raw = world["loaded"].raw
     assert audit_copy_for(raw, [drop], world["plans"]).recipe
     with pytest.raises(AuditCopyError):
@@ -161,7 +162,7 @@ def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes
     from app.modules.name_budget import name_problem
     from app.shared.gate import validate_data_analysis_recipe
     from utils.recipe_check import check_recipe
-    drop = make_audit_step("drop_column", {"column": "sample_id"}, reason="drop it", place="T1:AR1_MLST_Serotype_Virulence", started_from="subtab_amr_heatmap")
+    drop = make_audit_step("drop_column", {"column": "year"}, reason="drop it", place="T2:samples_with_era", started_from="subtab_mlst_bar")
     exported = audit_copy_for(world["loaded"].raw, [drop], world["plans"]).recipe
     exported["id"] = f"{RECIPE_ID}_audit"
     exported["info"] = {**(exported.get("info") or {}), "audit_of": RECIPE_ID}

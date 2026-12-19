@@ -298,6 +298,14 @@ def with_audit_steps(base_recipe: dict, steps: Iterable[AuditStep]) -> dict:
     return rebuilt
 
 
+def without_empty_made_places(recipe: dict, original: dict) -> dict:
+    """The recipe without the places the audit made that hold no step (a recipe that holds one is not a sound audit form): a deep copy. For a caller that tries a PART of the steps of a copy
+    (`with_audit_steps` on `base_of`): the places that only the steps left out would fill are not there. `original` is the recipe the audit started from."""
+    probe = AuditCopy(original=original, recipe=copy.deepcopy(recipe), audit_id="")
+    _unmake_empty_places(probe)
+    return probe.recipe
+
+
 def _unmake_empty_places(audit: AuditCopy) -> None:
     """Take out every place the audit made that has no step left (`without_audit_place`: the plot's `from:` goes back, and the `tier2`/`tier3` mapping the audit made goes too)."""
     in_original = set(recipe_tiers.named_place_index(audit.original))

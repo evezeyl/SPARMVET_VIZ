@@ -344,6 +344,18 @@ def test_f09_steps_and_data_engine_cannot_name_a_place():
     assert "F09" in codes(raw)
 
 
+def test_f09_a_place_id_that_ends_with_the_word_the_export_adds_to_an_audited_file_is_refused():
+    """`c_t2` and `c_t2_audited` would be written to one file by an audited export (`T2_c_t2_audited.tsv`), and the README would list one file twice."""
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("Named", **{"from": "AB"}), "ab_t2_audited": place("Other", **{"from": "AB"})}
+    found = [p for p in check(raw).errors if p.code == "F09"]
+    assert found and "ab_t2_audited" in found[0].text() and "_audited" in found[0].fix
+    raw["joins"]["AB"]["tier2"] = {"ab_t2_Audited": place("Other", **{"from": "AB"})}
+    assert "F09" in codes(raw), "capitals do not tell two files apart on every file system"
+    raw["joins"]["AB"]["tier2"] = {"ab_t2_audit": place("Fine", **{"from": "AB"}), "audited_ab": place("Fine too", **{"from": "AB"})}
+    assert "F09" not in codes(raw), "only the ending is reserved"
+
+
 def test_st05_a_join_step_in_a_named_place_is_refused():
     raw = recipe()
     raw["joins"]["AB"]["tier2"] = {"ab_t2": {"ui_label": "T2", "steps": [
