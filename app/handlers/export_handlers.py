@@ -39,6 +39,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
+from app.shared.failure_kind import UNKNOWN, failure_kind
 from app.modules.export_lineage import lineage_of_recipe, lineage_recipe_file
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
@@ -981,7 +982,7 @@ def define_export_server(input, output, session, *,
             yield blocked_export_zip(_collision.text)
         except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
             _fault_text, _machine = export_fault_text(_fault)
-            if not _machine:
+            if failure_kind(_fault) == UNKNOWN:
                 logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
             with reactive.isolate():
                 _notify("\u274c " + _fault_text, type="error", duration=None)
