@@ -5,7 +5,7 @@ theirs. This module is the ONE spelling of its id (HOME's audit and the audit co
 
 # @deps
 # provides: function:audit_place_id, function:is_audit_place_id, function:plot_of_audit_place, constant:AUDIT_PLACE_PREFIX, constant:AUDIT_PLACE_LABEL
-# consumed_by: libs/utils/src/utils/recipe_check.py, app/modules/audit_places.py
+# consumed_by: libs/utils/src/utils/recipe_tiers.py (plot_steps_places), libs/utils/src/utils/step_for_one_plot.py, libs/utils/src/utils/recipe_check.py, app/modules/audit_places.py
 # @end_deps
 """
 from __future__ import annotations
