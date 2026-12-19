@@ -610,3 +610,110 @@ analysis_groups:
         text, _ = fm.starter_mapping(path, "k::r")
         out = fm.migrate_recipe(path, yaml.safe_load(text)["recipes"]["k::r"])
         assert out.refused and "why" in out.refused and "shared_" in out.refused
+
+
+class TestSecondReview:
+    """Points 1, 4 and 5 of the second review: an earlier backup, file rights, an id that YAML reads as a number."""
+
+    def setup(self, tmp_path):
+        return TestWriting().setup(tmp_path)
+
+    def test_an_earlier_backup_refuses_the_whole_write_and_is_never_replaced_or_renamed(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        old = path.with_name(path.name + fm.BACKUP_SUFFIX)
+        old.write_text("an older original\n", encoding="utf-8")
+        before = {p: p.read_text(encoding="utf-8") for p in out.order}
+        with pytest.raises(fm.NotPlaced, match="exists already"):
+            fm.write_outcome(path, out.files, out.order)
+        assert old.read_text(encoding="utf-8") == "an older original\n"
+        assert {p: p.read_text(encoding="utf-8") for p in out.order} == before               # nothing written, across the included file too
+        assert not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob("*.pending"))
+        assert not list(tmp_path.glob("*.before-from.*"))                                      # no numbered copy: one name only
+
+    def test_an_earlier_backup_of_an_included_file_refuses_too(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        (tmp_path / ("t2.yaml" + fm.BACKUP_SUFFIX)).write_text("old\n", encoding="utf-8")
+        assert "t2.yaml.before-from exists" in fm.write_problem(out.files)
+
+    def test_the_rights_of_the_original_stay_on_the_new_file_and_the_copy(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        os.chmod(path, 0o600)
+        os.chmod(tmp_path / "t2.yaml", 0o640)
+        fm.write_outcome(path, out.files, out.order)
+        assert (path.stat().st_mode & 0o777) == 0o600 and (tmp_path / "t2.yaml").stat().st_mode & 0o777 == 0o640
+        assert (path.with_name(path.name + fm.BACKUP_SUFFIX).stat().st_mode & 0o777) == 0o600
+
+    def test_a_read_only_file_is_refused_plainly_and_nothing_is_written(self, tmp_path):
+        path, out = self.setup(tmp_path)
+        before = {p: p.read_text(encoding="utf-8") for p in out.order}
+        os.chmod(tmp_path / "t2.yaml", 0o444)
+        try:
+            if os.access(tmp_path / "t2.yaml", os.W_OK):
+                pytest.skip("this account ignores file rights")
+            with pytest.raises(fm.NotPlaced, match="read-only"):
+                fm.write_outcome(path, out.files, out.order)
+            assert {p: p.read_text(encoding="utf-8") for p in out.order} == before and not list(tmp_path.glob("*.tmp"))
+        finally:
+            os.chmod(tmp_path / "t2.yaml", 0o644)
+
+    def test_a_stop_before_the_manifest_leaves_no_blocker_for_the_next_run(self, tmp_path, monkeypatch):
+        path, out = self.setup(tmp_path)
+        real = os.replace
+        monkeypatch.setattr(os, "replace", lambda a, b: (_ for _ in ()).throw(OSError("stop")))
+        with pytest.raises(OSError):
+            fm.write_outcome(path, out.files, out.order)
+        monkeypatch.setattr(os, "replace", real)
+        fm.write_outcome(path, out.files, out.order)
+        assert path.read_text(encoding="utf-8") == out.files[path]
+
+    NUMERIC = TestStarterMapping.RECIPE.replace("p1:", "'1':").replace("p2:", "'2':").replace("p3:", "'3':")
+    UNQUOTED = NUMERIC.replace("'", "")
+
+    def test_the_starter_for_a_numeric_plot_id_reads_back_as_the_same_ids(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.NUMERIC, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        mapping = yaml.safe_load(text.replace("why: ''", "why: 'x'"))["recipes"]["k::r"]
+        assert set(mapping["plots"]) == {"1", "2", "3"}
+        out = fm.migrate_recipe(path, mapping)
+        assert out.refused is None, out.refused
+        assert "'1':" in out.files[path] and "from: " in out.files[path]
+
+    def test_a_plot_id_that_yaml_reads_as_a_number_is_refused_with_the_right_message(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.UNQUOTED, encoding="utf-8")
+        out = fm.migrate_recipe(path, None)
+        assert out.refused and "plot id 1" in out.refused and "quotes" in out.refused
+        with pytest.raises(fm.NotPlaced, match="plot id 1"):
+            fm.starter_mapping(path, "k::r")
+
+    def test_a_number_written_without_quotes_in_the_mapping_is_refused_with_the_fix(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(self.NUMERIC, encoding="utf-8")
+        text, _ = fm.starter_mapping(path, "k::r")
+        bad = yaml.safe_load(text.replace("why: ''", "why: 'x'").replace('"1":', "1:"))["recipes"]["k::r"]
+        out = fm.migrate_recipe(path, bad)
+        assert out.refused and "quotes" in out.refused and "1" in out.refused
+
+
+class TestMappingShape:
+    """Point 2: a mistyped id or key in the mapping is refused naming it, never ignored."""
+
+    def test_a_plot_the_recipe_does_not_hold_is_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        out = fm.migrate_recipe(path, {"plots": {"nope": {"from": "A"}}})
+        assert out.refused and "nope" in out.refused
+
+    def test_an_unknown_key_a_missing_field_and_an_unknown_table_are_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        assert "placs" in fm.migrate_recipe(path, {"placs": {}}).refused
+        assert "`kind` is missing" in fm.migrate_recipe(path, {"places": {"x": {"table": "J"}}}).refused
+        bad = {"places": {"x": {"kind": "named_t2", "table": "J", "ui_label": "u", "from": "J", "take": {"tier2_of": "Typo"}}}}
+        assert "Typo" in fm.migrate_recipe(path, bad).refused
+
+    def test_an_entry_that_is_not_a_mapping_is_refused(self, tmp_path):
+        path = tmp_path / "r.yaml"
+        path.write_text(recipe(JOIN, PLOT), encoding="utf-8")
+        assert "not a mapping" in fm.migrate_recipe(path, ["a list"]).refused

@@ -37,7 +37,7 @@ from pathlib import Path
 
 import yaml
 
-from utils.from_migration import NotPlaced, finish_pending, migrate_recipe, pending_file, starter_mapping, write_outcome
+from utils.from_migration import NotPlaced, finish_pending, migrate_recipe, pending_file, starter_mapping, write_outcome, write_problem
 from viz_factory.old_names import old_component_names
 
 DEFAULT_MAPPING = "app/tests/golden/from_migration_mapping.yaml"
@@ -116,6 +116,26 @@ def apply_refusal(targets, project: Path, private_ok: bool = False):
     return None
 
 
+def load_mapping(name, project: Path):
+    """(the `recipes` of the mapping file, None) or ({}, one plain line). A file that is named must exist and must be YAML of the right shape."""
+    given = name is not None
+    path = Path(name) if given else Path(project) / DEFAULT_MAPPING
+    if not path.is_file():
+        return ({}, f"REFUSED: the mapping file {path} does not exist (check the name and run from the project root). Nothing was done.") if given else ({}, None)
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        where = f"line {mark.line + 1}, column {mark.column + 1}" if mark else "a place it cannot read"
+        return ({}, f"REFUSED: {path} is not valid YAML: {where}: {getattr(exc, 'problem', None) or str(exc).splitlines()[0]}. Nothing was done.")
+    except (OSError, UnicodeDecodeError) as exc:
+        return ({}, f"REFUSED: {path} cannot be read ({exc.__class__.__name__}). Nothing was done.")
+    recipes = (data or {}).get("recipes") if isinstance(data, dict) else None
+    if not isinstance(recipes, dict):
+        return ({}, f"REFUSED: {path} has no `recipes:` mapping at the top. Nothing was done.")
+    return (recipes, None)
+
+
 def side_by_side(old: str, new: str, name: str, width: int = 78, context: int = 1) -> list:
     """The changed places of a file, the old text on the left and the new on the right."""
     old_lines, new_lines = old.splitlines(), new.splitlines()
@@ -142,7 +162,7 @@ def main(argv=None) -> int:
     parser.add_argument("paths", nargs="*", help="recipe files, or folders searched for recipes")
     parser.add_argument("--only", help="migrate exactly this one recipe file")
     parser.add_argument("--include-private", action="store_true", help="with --only: allow the one private recipe (kept out of git) to be migrated")
-    parser.add_argument("--mapping", default=DEFAULT_MAPPING, help=f"the reviewed mapping file (default {DEFAULT_MAPPING})")
+    parser.add_argument("--mapping", default=None, help=f"the reviewed mapping file; it must exist when you name it (default {DEFAULT_MAPPING}, used when it exists)")
     parser.add_argument("--project-root", default=".", help="the project root (default: the current folder)")
     parser.add_argument("--apply", action="store_true", help="write the new text; without it nothing is written")
     parser.add_argument("--write-mapping", metavar="FILE", help="with --only: write a STARTER mapping for that one recipe to this NEW file (a proposal for every place that needs a name), then stop")
@@ -215,8 +235,14 @@ def main(argv=None) -> int:
               + (" --include-private" if args.include_private else "") + f" --mapping {target}")
         return 0
 
-    mapping_file = Path(args.mapping)
-    mapping = (yaml.safe_load(mapping_file.read_text(encoding="utf-8")) or {}).get("recipes", {}) if mapping_file.exists() else {}
+    mapping, refusal = load_mapping(args.mapping, project)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    if args.only and args.mapping and mapping_key(recipes[0], project) not in mapping:
+        print(f"REFUSED: {args.mapping} has no entry for {mapping_key(recipes[0], project)} (the key is the folder and the file name, relative to the project root: "
+              f"run from the project root). Its keys: {sorted(mapping) or 'none'}. Nothing was done.", file=sys.stderr)
+        return 2
     old_components = old_component_names()
 
     lines, outcomes, refused, changed, unchanged = [], {}, [], 0, 0
@@ -227,6 +253,10 @@ def main(argv=None) -> int:
         if path in pending:
             continue
         out = migrate_recipe(path, mapping.get(mapping_key(path, project)), old_components)
+        if out.refused is None and out.files:
+            problem = write_problem(out.files, backup=not args.no_backup)
+            if problem:
+                out.refused, out.files = problem, {}
         outcomes[path] = out
     # a file included by two recipes that would get two different texts: both recipes are refused
     texts: dict = {}
@@ -280,8 +310,20 @@ def main(argv=None) -> int:
         print(f"finished the interrupted write of {recipe.name}: {len(finish_pending(recipe))} file(s)")
     for path, out in outcomes.items():
         if out.refused is None and out.files:
-            write_outcome(path, out.files, out.order, backup=not args.no_backup)
-    print(f"written: {len(writes)} file(s)" + ("" if args.no_backup else "; the originals are beside them as <name>.before-from") + ".")
+            try:
+                write_outcome(path, out.files, out.order, backup=not args.no_backup)
+            except NotPlaced as refusal_text:
+                print(f"REFUSED {path}: {refusal_text}", file=sys.stderr)
+                return 2
+    kept = [f"{path.name}" for path, _ in refused]
+    if writes:
+        print(f"written: {len(writes)} file(s)" + ("" if args.no_backup else "; the originals are beside them as <name>.before-from") + ".")
+    elif refused:
+        print("nothing was written: every recipe named was refused (the reasons are above); the files are as they were.")
+    else:
+        print("nothing to write: nothing needed a change (an earlier run may have done it already).")
+    if writes and kept:
+        print(f"not written (refused, left as they were): {', '.join(kept)}.")
     return 1 if refused else 0
 
 
