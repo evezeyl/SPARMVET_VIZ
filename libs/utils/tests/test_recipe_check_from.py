@@ -322,11 +322,12 @@ def test_f06_a_plot_holds_no_steps():
     raw["analysis_groups"]["g"]["plots"]["p"]["tier3"] = {"steps": [dict(STEP)]}
     found = [p for p in check(raw).errors if p.code == "F06"]
     assert found and "named T2" in found[0].fix and "AB" in found[0].fix
+    assert "under tier2:, with from: AB)" in found[0].fix and "{" not in found[0].text() and "{" not in found[0].fix      # the table's own name, no placeholder left
     raw = recipe()
     raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2", **{"from": "AB"})}
     raw["analysis_groups"]["g"]["plots"]["p"]["steps"] = [dict(STEP)]
     found = [p for p in check(raw).errors if p.code == "F06"]
-    assert found and "named T3" in found[0].fix
+    assert found and "named T3" in found[0].fix and "{" not in found[0].text() and "{" not in found[0].fix
 
 
 def test_f08_an_empty_named_place_is_refused():   # D-1419
@@ -538,3 +539,16 @@ def test_the_advice_of_f01_on_a_named_t3_without_a_named_t2_can_be_followed():
     followed = recipe()
     followed["joins"]["AB"]["tier2"] = {"ab_t3": place("T2", **{"from": "AB"})}
     assert not [p for p in check(followed).errors if p.code in ("F01", "F05")]
+
+
+def test_f05_the_messages_name_the_table_and_leave_no_placeholder():
+    raw = recipe()
+    raw["joins"]["AB"]["tier2"] = {"ab_t2": place("T2", **{"from": "A"})}      # a named T2 reads the table it sits in, not another
+    found = [p for p in check(raw).errors if p.code == "F05"]
+    assert found and "write from: AB" in found[0].fix and "AB" in found[0].text()
+    raw = recipe()
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3", **{"from": "AB"})}     # a named T3 on a table with no named T2
+    found = [p for p in check(raw).errors if p.code == "F05"]
+    assert found
+    for problem in found:
+        assert "{" not in problem.text() and "{" not in problem.fix, (problem.text(), problem.fix)
