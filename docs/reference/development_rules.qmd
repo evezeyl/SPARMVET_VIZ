@@ -5,7 +5,7 @@
 
 ## Imperative Development Rules
 
-### 1. The Violet Law (ADR-022)
+### 1. The Violet Law
 **Scope:** Human-readable documentation (`docs/` and Library `READMEs`).
 **Mandate:** When referring to a specific architectural component or engine block, it must be referred to using the `ClassName (filename.py)` syntax.
 - **Example:** `DataWrangler (data_wrangler.py)`
@@ -16,7 +16,7 @@
 **Mandate:** Every component of a library has an automatic test in `libs/{lib}/tests/test_*.py`, run by pytest: a new action, plot component or public function without a test fails the suite. A test must be able to fail: break the code once and see a test fail.
 Some libraries also have an optional command-line report, `libs/{lib}/tests/{lib}_integrity_suite.py` (today `viz_factory`, `ingestion` and `id_reconciliation`). It is not the gate.
 
-### 3. The Path Authority & Connector Mandate (ADR-031)
+### 3. The Path Authority & Connector Mandate
 **Scope:** `config/` and `libs/connector`.
 **Mandate:** Hardware and system-level paths (Locations 1-5) MUST be strictly decoupled from UI App features files.
 - **Rule:** System connection paths must be defined exclusively in the deployment file (`config/deployment/`).
@@ -33,7 +33,7 @@ Some libraries also have an optional command-line report, `libs/{lib}/tests/{lib
 Code in `libs/` must be **environment-agnostic** and strictly modular.
 
 ::: {.callout-important}
-### ADR-016: The "Clear Lines" Policy
+### The "Clear Lines" Policy
 To maintain architectural integrity and prevent circular dependencies, we enforce a unidirectional data flow:
 **Data Flow: `Ingestor` ──▶ `Orchestrator/App` ──▶ `Transformer/Wrangler`**
 :::
@@ -128,7 +128,7 @@ As the project scales to multi-source analysis (e.g., combining MLST, Virulence,
 The `DataAssembler (data_assembler.py)` class (`libs/transformer/src/transformer/data_assembler.py`) orchestrates the vertical integration of these disparate sources. It uses a **shared decorator registry** with the `DataWrangler (data_wrangler.py)`, meaning any cleaning action (like `polars_str_strip_chars` or `polars_str_split`) is also available as an assembly step.
 
 ::: {.callout-important}
-### ADR-018: Unified Transformer Model
+### Unified Transformer Model
 To ensure homogeneity, both `DataWrangler (data_wrangler.py)` and `DataAssembler (data_assembler.py)` must pull from the same `@register_action` registry. An assembly "Step list" is simply a sequence of actions that can include both joins and atomic cleaning steps.
 :::
 
@@ -157,7 +157,7 @@ Use the Assembly Debugger to verify multi-source logic with "EVE" traceability:
 ./.venv/bin/python ./libs/transformer/tests/debug_assembler.py \
 --data-analysis-recipe ./testing/recipes/1_test_data_ST22_dummy.yaml
 ```
-Output results are written as `EVE_contracted_<table>.tsv` (and `.parquet`) files in the folder given by `--tmp` (default `tmp/`) for audit.
+Output results are written as `EVE_contracted_<table>.tsv` (and `.parquet`) files in the folder given by `--tmp` or `--output` (by default the `tmp/` folder of the project).
 :::
 
 1. **Run Library Tests:** `pytest libs/` (Check the engine).
