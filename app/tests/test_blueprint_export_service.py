@@ -227,6 +227,7 @@ def test_the_draft_is_never_written(tmp_path, check):
     assert _tree(tmp_path / "session") == before
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it exports a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_included_files_keep_their_relative_paths(tmp_path, check):
     src = ROOT / "testing/recipes/3_test_no_joins.yaml"
     folder = tmp_path / "session" / "recipe"
@@ -272,6 +273,7 @@ def test_what_is_not_a_recipe_file_is_refused(tmp_path, check, name):
     assert not (tmp_path / "exports").exists()
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it exports a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_an_include_outside_the_recipes_folder_refuses_and_writes_nothing(tmp_path, check):
     """Inside a project (a pyproject.toml above) an include may leave the recipe's folder; the export cannot keep its relative path."""
     (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
@@ -315,6 +317,7 @@ def test_a_stale_staging_folder_of_a_dead_process_is_removed_and_nothing_else(tm
     assert alive.exists() and all(o.exists() for o in others)
 
 
+@pytest.mark.xfail(strict=True, reason="S4: it exports a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_the_demo_recipe_exports_without_the_date_in_its_id_and_passes_homes_gate(tmp_path, check):
     """D-1382: with the date in the id, the demo recipe's stored names were too long for Windows and the export was refused; now the id is the one HOME already opens."""
     folder = tmp_path / "session" / "recipe"
