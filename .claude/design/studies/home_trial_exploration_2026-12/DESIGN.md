@@ -4,7 +4,7 @@ Status: DESIGN for Eve, 2026-12-19. Nothing here is built. Task HOME-TRIAL-IN-EX
 All words shown on screens are PROVISIONAL.
 
 Tags: **DECIDED (D-nnnn)** = a ledger line of Eve. **PROPOSAL** = this page's way to build it, inside the decisions.
-**OPEN** = only Eve can say; the six open choices are in section 8. Facts about the code were read in the files named (verified by reading;
+**OPEN** = only Eve can say; the six open choices are in section 9. Facts about the code were read in the files named (verified by reading;
 the app was not run). What is only reasoned says so.
 
 ## 0. The design in short
@@ -219,7 +219,7 @@ The trial is not refused: trying is how the user finds out. The refusal of an un
 | The audit log | Written only at Add, removal, restore and export | The same |
 | The stored tables | The trial is built in its own folder `audit_trial/<token>`, one per page (`audit_trial.py`, module text) | A test that hashes `tables/` and `audit_tables/` before and after a Try in Exploration |
 | The keys | `apply_trial` moves a stored table only when the key inside the file is the key wanted (`_move_if_key`) | - (tested) |
-| The placeholder reason | Every tried step carries the text `TRIAL_REASON`, only inside the trial's own copy (`audit_trial.py:78`) | **New guard:** the writer of a save and the export refuse a step whose reason is that text. If any later bug passes a tried step on, the app stops instead of exporting it |
+| The placeholder reason | Every tried step carries the text `TRIAL_REASON`, only inside the trial's own copy (`audit_trial.py:78`). Tested on the engine (`test_audit_trial.py:243-252`) | **New guard:** the writer of a save and the export refuse a step whose reason is that text. If any later bug passes a tried step on, the app stops instead of exporting it |
 | The export code using a trial later | - | **New guard:** a test that reads the imports of the export, session and log modules and fails when one imports `audit_trial` or `audit_try`, or takes an argument named after a trial |
 | An old trial after a crash | `clean_trials` empties the folders at start | Known gap, not new: two app processes on one user folder empty each other's trials (`current_limits.md:128`) |
 
@@ -335,3 +335,186 @@ so a setup without audit has no Compare (open choice 6). D-1535 is not touched.
 Not needed any more: its wording that Apply and the exploration filters stay in the left panel (if choice 1 is one button). **Try beside the table** for a column drop must be built so that it can stand in Exploration too: build it
 without an Audit gate inside, and let the caller decide.
 
+## 6. Sentences that will contradict this design
+
+For Eve's yes (D-1572). Nothing is changed before the build and before her yes. The new sentences assume the recommended answers of section 9;
+those that depend on a choice say so. The old wording goes to the archive as usual.
+
+### 6.1 Rules
+
+**R1. `ui_implementation_contract.md`, "The two lists and their gates", first block.**
+
+- Old: "An exploration filter (`applied_filters`) is built on the table viewed and carries the key of that view; it changes only that table and is never applied to a plot, to a stored table or to the export (D-0327)."
+- New: "In Exploration the user tries a change (conditions, or a column drop) with Try. A trial acts on the table it is made at and on every table and plot built from it, each marked TRIAL; it is never in a stored table, a key, a saved
+  session, the audit log or the export unless it is added in Audit with a reason (D-1581). It lasts until Discard, Add, a change of recipe or session, or the end of the page (D-1599). A filter that is not a trial (a source file as received, the metadata; choice 1) changes only the table viewed
+  and is cleared when that table changes (D-0311)."
+- Old: "Audit-committed nodes (`_t3_filter_rows()`/`_t3_drop_columns()`) are applied only in Audit mode, on top of the T3 table; Source always shows the file as read, and T1 and T2 show the originals in Exploration and, in Audit mode, the audited tables where an audit step changes them (D-0622, ...)."
+- New: "Added audit steps are applied in both views: every table and plot shows the audited data where a step changes it (D-1582, D-0622). The original is in Compare. Source always shows the file as read."
+
+**R2. Same file, "Export: what is never exported".**
+
+- Old: "**Exploration filters are NEVER exported** (D-0005, D-0327): the exploration filters (`applied_filters`: what the user tries in Exploration on Source, T1, T2 or T3 to understand the data, not sent to audit) are a sandbox; there is no checkbox to include them and no `FILTERS.txt`."
+- New: "**A trial and a view filter are NEVER exported** (D-0005, D-1581): an export made while a trial is on is the same as one made without it, and the Export panel says so. There is no checkbox to include a trial and no `FILTERS.txt`."
+
+**R3. `rules_verification_testing.md`, section 9.**
+
+- Old: "exploration (filters tried in Exploration on Source, T1, T2 or T3) is a sandbox, never changes a plot and is never exported (D-0327)."
+- New: "a trial changes the plots it reaches on the screen only, marked TRIAL, and is never exported, saved or stored unless it is added with a reason (D-1581). A test that touches the export or a session also runs with a trial on."
+
+**R4. `rules_ui_dashboard.md`, section 1.**
+
+- Old: "**T3 = Publication Finisher (...):** Tier 3 scope is **permanently locked** to the audit steps: row filters, row exclusions and column drops, each with a reason."
+- New: "**The audit adds only row filters, row exclusions and column drops, at a place (T1, a named T2, a named T3), each with a reason.** The same changes can be tried, without a reason, in Exploration and in Audit (D-1581)."
+- Old: "When a plot is "In-Calculation" (recalc ONLY applies to Tier 3 since Tiers 1/2 are immutable Parquet caches), the UI must use a dimming overlay with a "recalculating" message."
+- New: "When a plot is being computed, the UI must use a dimming overlay with a "recalculating" message. A trial or an audit step at T1 or T2 recomputes the tables below it, in a folder of its own; the stored tables of the original recipe never change."
+
+**R5. `rules_app_features_flags.md`, Group B.**
+
+- Old: "t3_sandbox_enabled ← the audit: "Mode: Exploration | Audit" switch, Try and Add to audit pipeline, right sidebar audit panel". New: "... switch, Add to audit pipeline, right sidebar audit panel (Try needs `interactivity_enabled` only, D-1531)".
+- Old: "comparison_mode_enabled ← the Compare switch of Audit mode ("Original" | "Audited")". New: "... the Compare switch, in Exploration and in Audit (D-1582)".
+
+**R6. `rules_viz_factory.md`, section 4.**
+
+- Old: "HOME passes no exploration filter to a plot (D-0327)."
+- New: "HOME never passes a filter to a plot through this interface: a trial or an audit step changes the table the plot reads (D-1581)."
+
+**R7. `rules_css_style_spec.md`, sections 13 to 16.** The trial band, the trial look and Compare are named for Audit mode only. New: "in both views". One section is added for the card, the tab mark and the mark inside the figure, with the existing colours of a trial.
+
+**R8. ADR-099** (point 1 says Exploration and audit are two different things, and that Exploration shows the original data). Needs a new ADR that replaces that point in part, and the mark on ADR-099. `agent_principles.md` point 2 ("exploration is never exported") stays true.
+
+### 6.2 Design pages
+
+| Page | Old sentence | Change |
+|---|---|---|
+| `spaces/HOME.md` 4 | "Audit mode is the only way to change data, a plot or an export (D-0016)." | "Audit is the only way to change an export. A trial changes what the screen shows, marked TRIAL." |
+| 4 | "**Switching mode clears the exploration filters** with a notice ... Leaving Audit mode forgets the item shown and ends a trial" | "A trial follows in both directions. A condition not tried yet is cleared." |
+| 4 | "**Compare** is one switch above the plots, in Audit mode only" | "... in both views, when the setup has the audit." |
+| 5 | "Each plot shows one version only: the Result, drawn from its T3 ... an exploration filter never changes a plot." | "Each plot shows the audited result, or the trial when it reaches it. Compare shows the original." |
+| 5 | The table "Change / Exploration filters" and the notice "Exploration: filters change this table only, never a plot. Nothing here is exported." | The table of 3.2 of this page; "Try changes the tables and plots you see. Nothing is saved or exported." |
+| 11 | "**A trial ends** (built). With Discard ... when the condition, the places chosen, the mode, the template or data, the applied steps or a restored session change." | The list of 3.2 |
+| 6, 7, 10, 14, 18, 20, 21, 22 | Sentences that give a trial, a band or Compare to Audit only | Same change, written at the build |
+| `home_audit_what_is_true_now.md` | Sentence 6: "Exploration never changes a plot and is never exported" | "A trial, in either view, is never exported." |
+| `home_guardrails.md` sections 2, 3, 5 | The row "Exploration filters changing a plot" | Replaced by the guards of 4.1 |
+| `export_specification.md` 16, 45, 110 | Rule 2; the reminder; the audited files "in Audit mode" | As R2; choice 5 |
+| `plot_config_cascade.md` 26 | "An exploration filter never changes a plot" | Removed |
+| `current_limits.md` | - | New lines: one trial at a time; lost at a reload; no mark on rows copied by hand; no Compare without audit |
+
+### 6.3 User documentation
+
+| File and line | Old | New |
+|---|---|---|
+| `user_guide/system_transparency.qmd:67` | "Your filters change the table you view and never the plot. Nothing here is saved or exported." | "You can **try** a change. It acts on the tables and plots built from the table you look at, each marked TRIAL. Nothing is saved or exported until you add it in Audit." |
+| same, 95 and 104 | "In Exploration this is a **preview**: it changes the **table you view only** ... and never a plot."; "click **Apply** to show the filter in the data table" | Rewritten for Try, the card and Discard |
+| `user_guide/audit_pipeline.qmd:10` | "Exploration (look at the data; one plot, the Result; nothing is saved)" | "Exploration (look at the result with your added steps, and try changes; nothing is saved)" |
+| same, 126 | "in Exploration mode every view shows the original" | "both views show the audited data; the original is in Compare" |
+| same, 130 | "When you export in **Exploration** mode the table files are the originals only" | Removed (choice 5) |
+| `user_guide/glossary_and_feedback.qmd:27` | "Nothing is saved, exported, or changed in a plot." | "You can try changes. They are marked TRIAL, and are not saved or exported." Add: **Trial** |
+| `appendix/FAQ.qmd:63` | "Click **Apply** (in Exploration) — the filter is a temporary preview ... never a plot" | Rewritten for Try |
+| `workflows/ui_app_features.qmd:122, 375`; `workflows/dashboard_app.qmd:54` | "filters change the table you view only" | As R1 |
+
+The guides also need one new short part: "A trial is lost when you reload the page."
+
+## 7. Where a decision leads to a confusing result
+
+Nothing here reopens a decision by itself. These are the points where the decided text, followed to the letter, would surprise the user.
+
+**C1. The most natural trial is made at the latest table.** HOME starts on T3 (D-0365, D-1492) and a trial is made at the table she looks at (D-1583). But T3 often comes after the means and counts. Example: T1 lists the samples, T3 holds the
+mean per country. She wants to leave out three bad samples. At T3 she can only leave out a whole country, and the means still contain the bad samples. Her own rule says: remove a sample as early as possible (D-1521). *Remedy, in this design:* the sentences of
+section 2, with the link to the earlier table, shown before anything else in the band. The app informs and does not move the trial. **This is the point that can give a wrong reading of a figure. It must be in the first slice that lets a trial change a plot.**
+
+**C2. "The table she was looking at" can be another table than the one of the trial.** D-1583 was said before D-1599. With D-1599 she may try at T1 of *isolates*, then open plot C, which reads another table, then press Audit. If the place became the table she looks at *then*, the same condition would move to
+another table, or would not fit there, and the result would change without a click of hers. *Remedy:* open choice 2.
+
+**C3. D-0839 ends a trial when the condition changes; D-1599 does not name this.** In Exploration she will often type the next condition while looking at the trial. If that ends the trial, every plot changes back at the first "+ Add". *Remedy:* open choice 3.
+
+**C4. The two views look the same.** After D-1582 and D-1583 both show audited data and both show the trial. A user may ask why there are two. *Remedy:* the line under the switch says the difference: "Exploration: look and try." / "Audit: choose where a change is made, give the reason, add it."
+
+**C5. A figure on the screen that is not the figure of the export.** Our rule is that what the figure shows is what the export contains. With a trial on, this is not true, by decision. The mark inside the figure is therefore not a decoration: without it the rule is broken. The trial must not be released to users before that mark is in.
+
+**C6. "T3" does not always reach the same plots.** At an empty T3 the trial changes one plot; at a T3 that three plots read, it changes three. The choice looks the same on the screen. *Remedy:* the band always counts and names the plots.
+
+## 8. Build plan
+
+Waits for the `from:` merge on `dev` and for parts 1, 3 and 4 of HOME-AUDIT-ENTRY-MOVE (D-1530). T0 can start now.
+
+| Slice | What | Files | Tests that can fail | Tag | After |
+|---|---|---|---|---|---|
+| T0 Guards first | The guards of 4.1: refuse a placeholder reason in a save and in an export; the import test; an export, a session zip and the log with a trial on (the trial is made in Audit, as today); the folders hashed before and after | `session_part.py`, `audit_session_save.py`, `export_handlers.py`, new `test_trial_never_leaves.py` | Put a tried step in the list to save: refused. Hand a trial reader to the export: the test fails | `[sonnet/medium]` | now |
+| T1 Sentences | HOME-TRIAL-SENTENCES-1 (D-0820, D-0821, D-0845, D-1520, D-1521), with the earlier table named | `audit_try.py`, the reader of step effects | Headless: a filter after a mean, after `head`, with no match; a place with nothing before it gives no sentence | `[sonnet/high]` | `from:` |
+| T2 Same data in both views | D-1582: `table_for`, the gates, badges, Compare in Exploration, the seeds; choice 5 in the export | `audit_place_view.py`, `home_theater.py`, `view_badge.py`, `export_handlers.py` | Headless: with two steps, the plot's table in Exploration equals the T3 file of the export, and the figure carries the seed; the export is byte-equal in both views. Browser: the original one click away | `[opus/high]` | `from:` |
+| T3 The life of a trial | The stamp without the mode, `place_of_view`, `end_cause`, compute again, the Add guard. Still no Try in Exploration. **Then the measurements of 5.4** | `audit_try.py`, `t3_audit_engine.py`, `trial_handlers.py` | Headless, one test for each row of 3.2; Add after a changed condition is off | `[opus/high]` | T2, ENTRY-MOVE 3 and 4 |
+| T4 The mark | TRIAL inside the figure; on tabs and in the Tables list | `trial_mark.py`, `theme.css`, `home_theater.py` | Headless: the figure with a trial has the text, the export's figure has not; the picture is the same outside the marked area. Browser: marking a tab does not change the open tab | `[sonnet/high]` | T2; next to T3 only if `home_theater.py` has one owner |
+| T5 Try in Exploration | One button, "Filter this view", the card, the band, the drop beside the table, setups without audit, the Export line. Apply goes | `filter_and_audit_handlers.py`, `trial_handlers.py`, `home_theater.py` | Headless: 3.2 again from Exploration. Browser: 1.2 to 1.4, 1.6, 1.8 to 1.11; GALLERY and back; the start test of every setup | `[opus/high]` | T1, T3, T4 |
+| T6 Carry into Audit | Place, form, kind, chooser, "Path of the data", and back | `home_theater.py`, `trial_handlers.py`, `lineage_view.js` | Browser: try at T1, open another plot, go to Audit: place T1, the condition in the form, the trial alive, Add writes exactly that; the same for a drop | `[opus/high]` | T5 |
+| T7 Words and documents | Section 6 after Eve's yes; the ADR; UML; limits; help texts | `.claude/`, `docs/` | The documentation tests; the flag matrix test | `[sonnet/medium]` | T6 |
+
+- **In parallel:** T0 with anything. T1 beside T2. The other slices touch `home_theater.py` and go one after the other.
+- **One merge to `dev`** for T4 to T6 (PROPOSAL): a trial that changes a plot without the mark, or without the sentences of T1, must never be on `dev`.
+- **Tests that must change**, because they pin the old rule: `test_shiny_smoke.py` (the class for preview filters), `test_exploration_apply_browser.py`, `test_filters_cleared_on_view_change.py`, `test_filters_kept_on_same_table.py`,
+  `test_trial_panel_dependencies.py` (leaving Audit ends the trial; a changed condition ends it), `test_export_audited_tables.py:97`, `test_reshuffle_audit_only.py`, `test_home_view_choices.py`, `test_view_badge.py`. Each is rewritten to the new rule, not deleted.
+- **Break it once:** for T2 to T6, the builder switches the new behaviour off and shows the test that fails.
+
+## 9. Open choices for Eve
+
+Lines checked for each: D-0005, D-0016, D-0018, D-0019, D-0311, D-0327, D-0361, D-0622, D-0656, D-0662, D-0671, D-0672, D-0772, D-0782, D-0802, D-0837 to D-0842, D-1402, D-1456, D-1493, D-1494, D-1514, D-1520, D-1521, D-1530 to D-1532, D-1580 to D-1584, D-1599.
+
+**1. One button or two in Exploration?** Today "Apply" filters only the table. Try will change tables and plots.
+
+| Option | She sees | For | Against |
+|---|---|---|---|
+| a. One button, Try | Every filter on a table is a trial, and the plots follow. Only a source file and the metadata keep a filter for looking | One thing to learn. Table and plot always agree | She cannot filter a table and keep the plot as it is. To find a row she also changes the plot; Discard or Compare gives it back |
+| b. Both, Apply and Try | Two buttons side by side | Looking up a row does not touch the plot | Two filters can be on at once. Table and plot can disagree, with no mark for it |
+
+Recommended: **a**. D-1599 speaks of "a filter that is not a trial"; with a, that is a condition not tried yet, or a filter on a table that is not a place.
+
+**2. Which place does the trial take into Audit, when she has moved to another table in the meantime?**
+
+| Option | For | Against |
+|---|---|---|
+| a. The place where the trial was made | The numbers and figures do not change when she presses Audit | Audit may open on another table than the one she just looked at; the band says why |
+| b. The table she looks at now (D-1583 to the letter) | The screen does not move | The condition moves to another table, or does not fit there. The result changes without her asking |
+
+Recommended: **a**. When she has not moved, a and b are the same.
+
+**3. She changes the condition, or the place in Audit, while a trial is on. What happens to the trial?**
+
+| Option | For | Against |
+|---|---|---|
+| a. It stays until she presses Try again. A line says the form differs. Add is off until then | Plots do not jump while she types. She can compare | The form and the trial can differ for a while; the line must be clear |
+| b. It ends at once (D-0839, as built in Audit) | Form and trial are never different | Every plot changes back at the first "+ Add". D-1599 does not list it as an end |
+
+Recommended: **a, in both views**. It replaces D-0839 on this point.
+
+**4. She exports while a trial is on.**
+
+| Option | For | Against |
+|---|---|---|
+| a. A line above the button: "A trial is on. It is NOT in the export." | Nothing to click; always there | Can be overlooked |
+| b. The same line, and one question: "Export without the trial?" | Nobody sends a figure believing the trial is in it | One more click, each time, while a trial is on |
+
+Recommended: **b**. It is the one moment where a forgotten trial costs something outside the app. The export itself is the same in both.
+
+**5. The audited table files (`T1_data_audited.tsv`) are written only when the export is made in Audit.** Now that both views show audited data:
+
+| Option | For | Against |
+|---|---|---|
+| a. Always write them when a step changes a table | The export no longer depends on the view. It holds the tables she saw | An export from Exploration gets more files than today |
+| b. Keep as today | Nothing changes | Two exports of the same work differ, only because of the view |
+
+Recommended: **a**. (The file names follow the `from:` change.)
+
+**6. Compare in a setup without Audit (web demo, simple).** No steps can be added there, so Compare could only show the trial beside the result.
+
+| Option | For | Against |
+|---|---|---|
+| a. No Compare. Discard shows the result again | The flag rule of D-0018 stays. The demo stays simple | She cannot see both side by side |
+| b. Compare also there | Better for looking | D-0018 must change, and every figure is drawn twice on a shared server |
+
+Recommended: **a**.
+
+## 10. Not decided here, not asked now
+
+- Remembering a trial over a page reload: not possible without saving it, and D-1581 says it is never saved.
+- A trial of conditions and dropped columns together (one at a time, D-0672).
+- The words on the screen: Eve reads them when she tests (D-1498).
+- "This plot only" for a shared T3 stays an act of Audit (D-1514).
