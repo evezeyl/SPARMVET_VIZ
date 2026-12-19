@@ -116,24 +116,24 @@ def handle_coord_trans(p: ggplot, spec: Dict[str, Any]) -> ggplot:
 
 
 @register_plot_component("step_coord_lims", renamed_from="coord_lims", ui_schema={
-    "label": "Coordinate limits (strict clip)",
+    "label": "Coordinate limits (zoom, no data removed)",
     "category": "coord",
     "context": ["plot"],
-    "tags": ["coord", "limits", "zoom", "clip", "xlim", "ylim"],
+    "tags": ["coord", "limits", "zoom", "xlim", "ylim"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_cartesian"]}],
     "plotnine": "own",
     "allow_extra_params": False,
     "params": {
-        "xlim": {"widget": "string", "label": "X limits as [min, max] (strict — clips data)", "required": False},
+        "xlim": {"widget": "string", "label": "X limits as [min, max] (zoom: data outside is kept, only the view is cut)", "required": False},
         "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
     },
-    "description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics. Not in plotnine: the same call as coord_cartesian under another name (limits that do not remove data).",
+    "description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
     "yaml_example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]",
 })
 def handle_coord_lims(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
-    Strict coordinate-level limits.
-    Prevents data clipping that occurs with scale_x_continuous(limits=...).
+    Coordinate-level limits: zoom the view only. Data outside the range is kept (unlike
+    scale_x_continuous(limits=...), which removes it before statistics).
     """
-    # Use coord_cartesian for strict limits without clipping
+    # coord_cartesian cuts the view and removes no data
     return p + coord_cartesian(**spec)

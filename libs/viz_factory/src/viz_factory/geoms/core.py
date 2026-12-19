@@ -1149,7 +1149,7 @@ def handle_stat_identity(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "geom": {"widget": "string", "label": "Geom to render (e.g. point, errorbar, bar)"},
         "na_rm": {"widget": "bool", "label": "Silently remove NA rows"},
     },
-    "description": "Compute a summary function (default: mean_se) for each x group; use to overlay group summaries on geom_point or geom_jitter layers.",
+    "description": "Compute a summary function (plotnine default: mean_cl_boot, a random bootstrap interval) for each x group; use to overlay group summaries on geom_point or geom_jitter layers. The app fixes the seed of the bootstrap (default 0), so the same recipe gives the same picture.",
     "yaml_example": "layers:\n  - name: plotnine_stat_summary\n    params:\n      fun_data: mean_se",
 })
 def handle_stat_summary(p: ggplot, spec: Dict[str, Any]) -> ggplot:
@@ -1519,7 +1519,7 @@ def handle_stat_sum(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "binwidth": {"widget": "number", "label": "Bin width (data units)"},
         "na_rm": {"widget": "bool", "label": "Silently remove NA rows"},
     },
-    "description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means.",
+    "description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means. With mean_cl_boot (random) the app fixes the seed (default 0), so the same recipe gives the same picture.",
     "yaml_example": "layers:\n  - name: plotnine_stat_summary_bin\n    params:\n      fun_data: mean_se\n      bins: 20",
 })
 def handle_stat_summary_bin(p: ggplot, spec: Dict[str, Any]) -> ggplot:

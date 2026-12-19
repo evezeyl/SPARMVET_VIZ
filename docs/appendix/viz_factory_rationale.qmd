@@ -56,9 +56,9 @@ We implemented the coordinate layer with a "Silent Default" policy to maintain t
 - **Deviation**: `coord_polar` has been deferred.
 - **Reason**: The current Plotnine build (0.15.x, pinned `>=0.15.4,<0.16.0`) in the environment does not expose the `coord_polar` component. To maintain stability, we have logged this as a Phase 3 requirement once the underlying library is updated or patched.
 
-### C. Strict Limits (`coord_lims`)
-- **Pattern**: Implemented `coord_lims` as a registered alias for `coord_cartesian(xlim=..., ylim=...)`. 
-- **Rationale**: This provides a semantic hook for users to enforce axis clipping at the coordinate level, which is technically safer than setting limits at the scale level (which removes data points from the calculation).
+### C. Zoom Limits (`step_coord_lims`, formerly `coord_lims`)
+- **Pattern**: Implemented `step_coord_lims` as a registered alias for `coord_cartesian(xlim=..., ylim=...)`. 
+- **Rationale**: This provides a semantic hook for users to zoom the view at the coordinate level: data outside the limits is kept and still counts in statistics, unlike limits at the scale level, which remove data points from the calculation.
 
 ## 7. Data analysis recipe Omission & Default Layer Policy (ADR-024)
 The `VizFactory (viz_factory.py)` now supports **partial data analysis recipes** — layers that are not explicitly defined in the YAML are silently injected with sensible defaults.

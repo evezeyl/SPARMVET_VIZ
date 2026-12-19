@@ -792,7 +792,7 @@
  },
  {
   "Category": "annotation",
-  "Description": "Compute a summary function (default: mean_se) for each x group; use to overlay group summaries on geom_point or geom_jitter layers.",
+  "Description": "Compute a summary function (plotnine default: mean_cl_boot, a random bootstrap interval) for each x group; use to overlay group summaries on geom_point or geom_jitter layers. The app fixes the seed of the bootstrap (default 0), so the same recipe gives the same picture.",
   "Name": "`plotnine_stat_summary`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_stat_summary\n    params:\n      fun_data: mean_se"
@@ -918,7 +918,7 @@
  },
  {
   "Category": "distribution",
-  "Description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means.",
+  "Description": "Bin x then apply a summary function to y within each bin; use for smoothed summary curves when x is continuous and you want binned means. With mean_cl_boot (random) the app fixes the seed (default 0), so the same recipe gives the same picture.",
   "Name": "`plotnine_stat_summary_bin`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: plotnine_stat_summary_bin\n    params:\n      fun_data: mean_se\n      bins: 20"
@@ -1674,7 +1674,7 @@
  },
  {
   "Category": "coord",
-  "Description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics. Not in plotnine: the same call as coord_cartesian under another name (limits that do not remove data).",
+  "Description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
   "Name": "`step_coord_lims`",
   "Type": "component",
   "YAML Example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]"
