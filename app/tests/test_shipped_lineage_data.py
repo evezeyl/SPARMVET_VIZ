@@ -37,14 +37,14 @@ def test_the_lineage_runs_on_every_shipped_recipe_and_is_whole(path):
     assert all(a in known and b in known for a, b in lin.edges)                         # every arrow end is a node
     assert not any(i.startswith("DS:") or i.split(":", 1)[1] == META for i in known)    # no file, no metadata
     graph = build_graph(raw)
-    assert [n.name for n in lin.nodes if n.kind == "T3"] == graph.plots()               # every plot is a node
+    assert [n.name for n in lin.nodes if n.kind == "P"] == graph.plots()               # every plot is a node
     assert set(lin.reach) == {n.id for n in lin.nodes if n.choosable}
     assert set(graph.places()) >= set(lin.reach) - {n.id for n in lin.nodes if n.kind == "T2" and not n.choosable}
     for place, reach in lin.reach.items():
         assert reach.results and all(reach.paths[r] for r in reach.results)             # a place reaches itself or something, by at least one path
     parents_of = {c: [p for p, x in lin.edges if x == c] for c in known}
     for node in lin.nodes:
-        if node.kind == "T3" or node.table_kind == "joined":
+        if node.kind == "P" or node.table_kind == "joined":
             expected = [graph.node(p).name for p in graph.parents(node.id) if graph.node(p).name != META]
             assert len(parents_of[node.id]) >= (1 if expected else 0) or node.brings_metadata
     assert sorted(n for c in lin.components for n in c.nodes) == sorted(known)          # the components partition the nodes

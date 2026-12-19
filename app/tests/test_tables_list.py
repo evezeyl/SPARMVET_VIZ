@@ -31,7 +31,6 @@ def recipe():
     return raw, build_graph(raw)
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_every_table_is_listed_and_no_plot(recipe):
     raw, graph = recipe
     entries = tables_listed(graph, raw)
@@ -39,7 +38,6 @@ def test_every_table_is_listed_and_no_plot(recipe):
     assert not {e.id for e in entries} & set(graph.plots())
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_metadata_is_listed_and_labelled(recipe):
     raw, graph = recipe
     meta = [e for e in tables_listed(graph, raw) if e.is_metadata]
@@ -47,7 +45,6 @@ def test_the_metadata_is_listed_and_labelled(recipe):
     assert meta[0].label == METADATA_LABEL
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_table_no_plot_reads_says_so_and_a_read_table_names_its_plots(recipe):
     raw, graph = recipe
     entries = {e.id: e for e in tables_listed(graph, raw)}
@@ -66,7 +63,6 @@ def test_the_mark_follows_the_plot_until_a_table_is_picked():
     assert marked_table(None, None) is None
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_click_on_the_open_plots_table_is_following_not_a_pick(recipe):
     _raw, graph = recipe
     tables = graph.collections()
@@ -77,7 +73,6 @@ def test_a_click_on_the_open_plots_table_is_following_not_a_pick(recipe):
     assert pick_from_choice("metadata_schema", "QC_Reads_Anchor", tables) == "metadata_schema"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_pick_that_is_no_table_of_the_recipe_falls_back(recipe):
     _raw, graph = recipe
     assert valid_pick("Quality_metrics", graph) == "Quality_metrics"
@@ -90,7 +85,6 @@ def test_t3_reads_as_t1_only_while_a_table_is_picked(view, picked, expected):
     assert exploration_view(view, picked) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_the_plots_of_a_table_are_its_whole_lineage_also_after_joins(recipe):
     raw, graph = recipe
     assert plots_of_table(graph, "QC_Reads_Anchor") == ("qc_reads_horizontal_barplot",)
@@ -100,7 +94,6 @@ def test_the_plots_of_a_table_are_its_whole_lineage_also_after_joins(recipe):
     assert plots_of_table(graph, "metadata_schema"), "the metadata is read through the joins"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_each_plot_button_names_the_plot_tab_and_its_group(recipe):
     raw, graph = recipe
     found = plot_buttons(raw, ["mlst_bar", "qc_reads_horizontal_barplot"])
@@ -110,7 +103,6 @@ def test_each_plot_button_names_the_plot_tab_and_its_group(recipe):
         assert groups[group]["plots"][plot]["ui_label"] == label
 
 
-@pytest.mark.xfail(strict=True, reason="S4: runs on the shipped recipe, which is not in the from: form yet")
 def test_a_plot_that_is_in_no_group_has_no_button_and_nothing_gives_no_button(recipe):
     raw, _graph = recipe
     assert plot_buttons(raw, ["no_such_plot"]) == []
