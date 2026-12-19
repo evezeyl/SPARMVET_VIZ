@@ -39,7 +39,7 @@ from typing import Iterable, Optional, Union
 
 import yaml
 
-from utils.data_folders import judge_data_path, refusal_line
+from utils.data_folders import default_data_folders, judge_data_path, refusal_line
 from utils.recipe_paths import shape_problems
 
 EXAMPLE_DATA_SUFFIX = ".data.yaml"      # D-1022: `<template id>.data.yaml`, next to the template
@@ -100,11 +100,14 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
     does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder a relative path starts at (default: the folder of `file`,
     that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225).
-    `allowed`: the folders a listed data file may lie in (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
+    `allowed`: the folders a listed data file may lie in, besides a `base` the caller names (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
     and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
+    # a `base` the caller names is the root of that reading (the project root of a pipeline's file, the folder a script was told to read from): the caller names it, never the list,
+    # so it is one of the allowed folders; the default base (the folder of the list itself) is not
+    allowed = list(default_data_folders() if allowed is None else allowed) + ([Path(base)] if base is not None else [])
     base = file.parent if base is None else Path(base)
     wanted = list(tables) if tables is not None else None
     if not file.is_file():

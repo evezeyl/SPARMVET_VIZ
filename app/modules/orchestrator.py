@@ -262,6 +262,7 @@ class DataOrchestrator:
     def _allowed(self):
         """The allowed folders of a data file named by a list (D-1596): what the app handed in plus the folder of the recipes of this view; None (the project folder) when the app handed nothing."""
         pipeline = (self.pipeline_data.parent,) if self.pipeline_data else ()      # the folder of the pipeline data file, named by the operator (D-1596)
+        pipeline += (self.example_base,)      # the project root this view was given (a script or a test names it; the app's is the folder it runs from)
         if self.allowed_data_folders is None:
             return (Path(os.getcwd()), self.data_analysis_recipes_dir, *pipeline)
         return (*self.allowed_data_folders, self.data_analysis_recipes_dir, *pipeline)

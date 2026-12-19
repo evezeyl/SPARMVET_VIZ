@@ -72,7 +72,8 @@ def create_session(store: DraftStore, recipe_id: str, label: Optional[str], tabl
     out = Path(tempfile.mkdtemp(prefix="bp_scaffold_"))
     try:
         result = scaffold(recipe_id, tables, joins, out, label=label, metadata=metadata)
-        imported = store.import_recipe(result.recipe_file, name=name or label or recipe_id)
+        # the data files are the user's uploads, kept by the app in its own scratch folder (`UploadedFiles`): the app names that folder, the draft's list does not
+        imported = store.import_recipe(result.recipe_file, name=name or label or recipe_id, data_folders=tuple({Path(t.file).parent for t in tables}))
         return Created(imported.session, tuple(result.notes) + tuple(imported.notes))
     finally:
         shutil.rmtree(out, ignore_errors=True)

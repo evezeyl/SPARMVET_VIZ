@@ -429,7 +429,7 @@ class DraftStore:
         imported from is not touched. The question to the user (with the session's name) is the screen's."""
         shutil.rmtree(self._folder(session_id))
 
-    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False) -> ImportResult:
+    def import_recipe(self, source: Union[str, Path], *, name: Optional[str] = None, copy_outside: bool = False, data_folders: Sequence[Path] = ()) -> ImportResult:
         """A new session with a copy of the recipe file `source` and of every file it includes, at the same relative paths, and
         of its example-data file and the data files it lists (design 6.3). Nothing is ever written next to `source`.
 
@@ -479,7 +479,7 @@ class DraftStore:
             for rel, target in inside.items():
                 _write_atomic(recipe_folder / rel, target.read_bytes())
             notes += self._copy_outside(main, outside)
-            notes += self._copy_example_data(source, recipe_id, recipe_folder)
+            notes += self._copy_example_data(source, recipe_id, recipe_folder, data_folders)
             card = self._card(sid, (name or recipe_id).strip() or recipe_id, recipe_id)
             card["imported_from"] = {"name": source.name, "path": str(source), "sha256": _sha(source.read_bytes())}
             return ImportResult(self._finish(tmp, card), tuple(notes))
@@ -517,13 +517,13 @@ class DraftStore:
             notes.append(f"The include at {_words(place)} read {target.name} outside the recipe's folder; it now reads the copy {copies[target]}.")
         return notes
 
-    def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path) -> List[str]:
+    def _copy_example_data(self, source: Path, recipe_id: str, recipe_folder: Path, extra: Sequence[Path] = ()) -> List[str]:
         """Copy the example-data file of the original and the data files it lists into the draft (`data/`, paths from the recipe's
         folder, D-1148). A listed file that cannot be used is told; nothing is copied for it."""
         listing = example_data_file_of(source)
         if not listing.is_file():
             return []
-        found = read_example_data(listing, recipe_id, allowed=(*default_data_folders(), source.parent, *self.data_folders))      # the original's list: the project, its own folder, what the deployment allows
+        found = read_example_data(listing, recipe_id, allowed=(*default_data_folders(), source.parent, *self.data_folders, *extra))      # the original's list: the project, its own folder, what the deployment allows
         notes = [f"Example data: {p}" for p in found.problems]
         entries: Dict[str, str] = {}
         comments: Dict[str, str] = {}

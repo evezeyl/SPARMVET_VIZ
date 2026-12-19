@@ -54,8 +54,9 @@ def project(tmp_path_factory):
 
 
 @pytest.fixture
-def store(tmp_path):
-    return DraftStore(tmp_path / "blueprint")
+def store(tmp_path, project):
+    # D-1596: the project the demo copy lives in is a folder the deployment allows (the test names it as the app names the folders of a deployment)
+    return DraftStore(tmp_path / "blueprint", data_folders=(project,))
 
 
 def _demo(project: Path) -> Path:

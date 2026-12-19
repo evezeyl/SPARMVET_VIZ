@@ -48,9 +48,9 @@ def test_a_url_is_refused_for_its_table_only(tmp_path):
     assert "does not download" in example.entries["c"].problem and example.entries["d"].usable
 
 
-def test_a_path_may_go_up_outside_any_project_and_may_be_absolute(tmp_path, monkeypatch):
-    """D-1225: nothing checks where a path leads. `..` out of the folder (with or without a pyproject.toml) and an absolute path are used as written; the origin record is the
-    full path when the file is not inside the folder the app runs from."""
+def test_a_path_may_go_up_and_may_be_absolute_when_it_ends_in_an_allowed_folder(tmp_path, monkeypatch):
+    """D-1596 (D-1225's "any path" replaced in part): `..` out of the folder and an absolute path are used as written when the file ends in an allowed folder (here the caller names
+    the outside folder); the origin record is the full path when the file is not inside the folder the app runs from. Without the folder both are refused (test_data_folders.py)."""
     (tmp_path / "outside").mkdir()
     (tmp_path / "outside" / "a.tsv").write_text("id\n1\n", encoding="utf-8")
     project = tmp_path / "proj"
@@ -58,7 +58,8 @@ def test_a_path_may_go_up_outside_any_project_and_may_be_absolute(tmp_path, monk
     monkeypatch.chdir(project)
     absolute = (tmp_path / "outside" / "a.tsv").resolve()
     path = _write(project / "recipes", f"recipe_id: tpl\ntables:\n  up:\n    path: ../../outside/a.tsv\n  abs:\n    path: {absolute}\n")
-    example = read_example_data(path, "tpl", ["up", "abs"])
+    assert not any(e.usable for e in read_example_data(path, "tpl", ["up", "abs"]).entries.values())
+    example = read_example_data(path, "tpl", ["up", "abs"], allowed=(project, tmp_path / "outside"))
     for table in ("up", "abs"):
         entry = example.entries[table]
         assert entry.usable and entry.path.resolve() == absolute and entry.from_project == str(absolute), table
@@ -70,7 +71,8 @@ def test_a_home_folder_path_is_expanded(tmp_path, monkeypatch):
     (tmp_path / "a.tsv").write_text("id\n1\n", encoding="utf-8")
     (tmp_path / "x").mkdir()
     path = _write(tmp_path / "x", "recipe_id: tpl\ntables:\n  a:\n    path: ~/a.tsv\n")
-    example = read_example_data(path, "tpl", ["a"])
+    assert not read_example_data(path, "tpl", ["a"]).entries["a"].usable      # the home folder is not an allowed folder unless the caller names it
+    example = read_example_data(path, "tpl", ["a"], allowed=(tmp_path,))
     assert example.entries["a"].usable and example.entries["a"].path.resolve() == (tmp_path / "a.tsv").resolve()
 
 

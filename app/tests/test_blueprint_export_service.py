@@ -36,8 +36,9 @@ TSV = "sample_id\tvalue\ns1\t1.5\ns2\t2.5\n"
 
 
 @pytest.fixture
-def check():
-    return CheckService(name_check=name_problem)
+def check(tmp_path):
+    # D-1596: the folder the test world lives in is a folder the deployment allows (named as the app names the folders of a deployment)
+    return CheckService(name_check=name_problem, data_folders=(tmp_path,))
 
 
 def _tree(folder: Path) -> dict:
@@ -116,6 +117,15 @@ def test_a_recipe_without_example_data_is_exported_with_the_warning_of_homes_dat
     assert isinstance(result, ex.Exported) and result.data_files == ()
     assert not (result.folder / "d.data.yaml").exists()
     assert any("no data file" in w for w in result.warnings)
+
+
+def test_a_listed_file_outside_the_allowed_folders_is_told_and_not_copied(tmp_path):
+    """D-1596: the export reads the draft's list through the same judge; a file that ends outside is not copied and the warning names it."""
+    draft = _draft(tmp_path)
+    result = ex.export_for_home(draft, tmp_path / "exports", DAY, check=CheckService(name_check=name_problem))
+    assert isinstance(result, ex.Exported) and result.data_files == ()
+    assert any("lies outside the folders the app may read data from" in w and "../elsewhere/x.tsv" in w for w in result.warnings)
+    assert not (result.folder / "data").exists()
 
 
 def test_a_listed_file_that_is_not_there_is_told_and_left_out(tmp_path, check):
