@@ -800,7 +800,7 @@ Your answer (Eve, 2026-12-19): a. In the table, beside the named T3 it comes fro
 
 **280.1 One button (Try) or two (Apply and Try)?** Your answer (Eve, 2026-12-19): a. Try only. A table and its plots always agree; she can still look at the table, and the plot follows (marked TRIAL, not exported). Narrows D-0327. Her note: source files and metadata stay for looking, so the cost is small.
 **280.2 The trial was made on one table, she moved to another, then presses Audit: which place does the trial keep?** Your answer (Eve, 2026-12-19): a. The trial keeps the place where it was made; the numbers do not change on the switch and the band says why that table is open. She can still adjust the place before adding the step (D-1583, by its spirit). Departs from the letter of D-1583.
-**280.3 She changes the condition while a trial is on:** Your answer: ______
+**280.3 She changes the condition while a trial is on:** Your answer (Eve, 2026-12-19): a. The trial stays until she presses Try again; Add is off meanwhile and the page says why. Replaces D-0839 in part.
 **280.4 Export while a trial is on:** Your answer: ______
 **280.5 The audited table files in the export:** Your answer: ______
 **280.6 Compare in a setup without Audit (web demo):** Your answer: ______
