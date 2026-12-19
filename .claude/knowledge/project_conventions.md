@@ -18,13 +18,10 @@
 | `scripts/run_audits.sh` | Audit wrapper — groups scripts by day slot; enforces `dev` branch (ADR-080) | `./scripts/run_audits.sh <sunday\|wednesday\|thursday\|friday\|all\|ondemand>` | Auto-switches to `dev` branch; prints unprocessed report summary at end. Session-end quick run: pass `sunday` for the four highest-value scripts. |
 | `scripts/systemd/` | Systemd user timer units for persistent audit scheduling (ADR-080) | `./scripts/systemd/install.sh` (one-time setup) | `sparmvet-audit@.service` + 4 `.timer` files with `Persistent=true` — fires missed runs on next boot. See `schedule_commands.md §D`. |
 | `app/src/server.py` | **Thin Orchestrator only** (ADR-045, 237 lines, limit ~250) | Shared state/calcs → Handler delegation | `active_cfg`, `tier1_anchor`, 5× `define_server()` calls |
-| `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` | **Pure data analysis recipe introspection engine** (ADR-045/ADR-067/ADR-074) | Data analysis recipe path → Structural dicts | `build_sibling_map`, `build_schema_registry`, `build_lineage_chain`, `load_fields_file`, `resolve_fields_for_schema`, `get_plot_ids_in_group`, `generate_branch_plan` — importable anywhere, zero Shiny dependency |
 | `libs/utils/src/utils/recipe_structure.py` | **The structure of a recipe file and the plot lineage** (moved from the navigator, BP-S21a, D-1136) | Recipe path → `RecipeStructure`; plot id → lineage steps | `recipe_structure`, `recipe_structure_of_file`, `sibling_map`, `build_plot_lineage` — no domain library import |
-| `libs/blueprint_arch/src/blueprint_arch/schema_registry.py` | **BLUEPRINT form catalog** (ADR-075, to be created) | `@register_action` + `@register_plot_component` `ui_schema` dicts → widget catalog | Reads `ui_schema` kwarg from registries at startup; builds action/component picker for BLUEPRINT IDE. Headless-safe — zero Shiny imports. |
 | `scripts/migrate_data_analysis_recipes.py` | **Action name migration scanner** (ACTION-RENAME-1, to be created) | Project-wide YAML scan → rename report + apply | Scans `config/data_analysis_recipes/`, app features files, `assets/gallery_data/` for deprecated action names; reports discrepancies; applies renames with `--apply` flag. |
 | `app/handlers/home_theater.py` | Home Theater Shiny wiring (ADR-043/045/047) | Reactive hooks → Home UI | `dynamic_tabs`, `sidebar_nav_ui`, `sidebar_tools_ui`, `sidebar_filters`, `filter_rows_ui`, `filter_form_ui`, `home_data_preview`, `home_col_selector_ui`, `system_tools_ui`, `export_bundle_download`, `plot_group_{p_id}` |
-| `app/handlers/audit_stack.py` | Pipeline Audit Shiny wiring (ADR-044/045) | Reactive hooks → Audit UI | `audit_nodes_tier2`, `audit_nodes_tier3`, `handle_apply`, `track_audit_step_changes` |
-| `app/handlers/blueprint_handlers.py` | Blueprint Architect Shiny wiring (ADR-039/045) | Reactive hooks → Architect UI | `_handle_data_analysis_recipe_import`, `_do_load_component`, `sync_blueprint_mapper`, `_handle_upload_*` |
+| `app/handlers/audit_stack.py` | Pipeline Audit Shiny wiring (ADR-044/045) | Reactive hooks → Audit UI | `audit_nodes_header_ui`, `audit_nodes_tier3`, `processing_issues_ui` |
 | `app/handlers/gallery_handlers.py` | Gallery Shiny wiring (ADR-037/045/093) | Reactive hooks → Gallery UI | `_update_gallery_options`, `gallery_preview_img`, `gallery_md_content` |
 | `app/handlers/ingestion_handlers.py` | Ingestion & app features Shiny wiring (ADR-045) | Reactive hooks → Ingest/App features | `handle_ingest`, `update_app_features_context` |
 | `app/modules/orchestrator.py` | HOME's build: the session's files, the keys and cache, the audit copies, the tier 3; runs the shared parts and store of `app/shared/build.py` | Data analysis recipe + Data → Parquet | `DataOrchestrator (orchestrator.py)` |
@@ -38,7 +35,7 @@
 | `libs/test_lab/src/test_lab/aqua_synthesizer.py` | [ADR-032/ADR-068] Relational Data Synthesis (SDK Core) | Schema → TSV | `clean_header`, `generate_fake_column`, `--generate_only` |
 | `libs/test_lab/src/test_lab/scaffolder.py` | [ADR-084] Data analysis recipe Scaffolding — generates data analysis recipe ZIP from uploaded TSVs | TSV paths + data_analysis_recipe_id → bytes (ZIP) | `DataAnalysisRecipeScaffolder.scaffold(tsv_paths, data_analysis_recipe_id, steps, metadata_path)`. Wired in TEST_LAB handler `tl_scaffold_ui` / `tl_scaffold_download`. |
 | `libs/viz_factory/src/viz_factory/viz_factory.py` | Artist Pillar: Plot Composition | Data + Data analysis recipe → ggplot | `VizFactory`, `Plot Layers` |
-| `libs/viz_factory/src/viz_factory/plot_config_resolver.py` | **Plot config cascade resolver** (VIZFAC-RESOLVER-1, done) | Tiered config dicts → flat resolved dict | Pure function `resolve_plot_config()` resolves L5(T3 override) > L4(plot entry) > L3(optimisation) > L2(plot_defaults) > L1(built-ins), wired into `viz_factory.py`'s render path. L5 (T3 `aesthetic_override`) itself is the remaining gap — see `project_conventions.md §E` and `rules_viz_factory.md §7`. See `.claude/design/plot_config_cascade.md`. |
+| `libs/viz_factory/src/viz_factory/plot_config_resolver.py` | **Plot config cascade resolver** (VIZFAC-RESOLVER-1, done) | Tiered config dicts → flat resolved dict | Pure function `resolve_plot_config()` resolves L5(T3 override) > L4(plot entry) > L3(optimisation) > L2(plot_defaults) > L1(built-ins), wired into `viz_factory.py`'s render path. L5 holds only the pin of a plot's seed (D-0665, D-1304: `plot_config_cascade.md` section 3.4). See `.claude/design/plot_config_cascade.md`. |
 | `libs/utils/src/utils/pipeline_error.py` | **Runtime error dataclass** (ADR-079; consumer side wired by ADR-094/ADR-095, 2026-11-08) | Library exceptions → structured runtime error | `PipelineError` dataclass; sits alongside `DeploymentError` (ADR-078); audience model adds `analyst`/`data_provider`/`data_analysis_recipe_author`; per-category render surfaces. `SPARMVET_Error` (`libs/utils/src/utils/errors.py`) carries the originating `PipelineError` through the raise (ADR-095 — every library used to discard it, raising a message-only exception); `capture_entry(exc, ...)` reads it back at any catch site, falling back to a plain dict if the exception wasn't built from a `PipelineError`. All 7 production raise points now surface fix/who to the user — HOME's "Processing Issues" panel (data materialization + VizFactory render, including Comparison Mode), all 3 BLUEPRINT catch points (inline, via `render_blueprint_inline()`), T3 Apply (gatekeeper message + a session-ghost-save failure that used to fail silently), and the export bundle's per-plot error stub. `PIPELINE-ERROR-WIRE-2` is closed. Still unwired: 4 `severity="warning"` constructions in `ingestor.py`/`viz_factory.py` that never raise — no exception to catch, so they still only print to console — tracked as `PIPELINE-WARNING-SURFACE-1`. |
 | `assets/scripts/refresh_gallery.py` | [ADR-037] Gallery Indexing & Integrity Refresher | CLI Tool → JSON | `refresh_gallery.py`, Pivot-Index |
 | `app/modules/gallery_viewer.py` | [ADR-033/057] Split-Pane Gallery (full-width) + sidebar filter builder | Main content + sidebar UI | `GalleryViewer.render_explorer_ui()` (main), `GalleryViewer.build_sidebar_ui()` (nav_sidebar accordion — called by home_theater.py sidebar_tools_ui) |
@@ -183,36 +180,11 @@ steps:
 - **B. Layer Composition**: Sequence of geoms -> scales -> themes.
 - **C. Violet Component Standard**: `ComponentName (file_name.py)` ONLY for docs and README lists.
 - **D. Hand-off Rule**: Conversion to Pandas ONLY at the moment of `ggplot()` initialization.
-- **E. Config Cascade (designed 2026-05-10; L1-L4 implemented, checked 2026-11-07)**: Plot configuration resolves through five tiers — L5(T3 `aesthetic_override`) > L4(the plot entry) > L3(optimisation, computed) > L2(`plot_defaults:`) > L1(built-ins) — at one merge point via `resolve_plot_config()` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py`, wired into `viz_factory.py`'s render path). L1-L4 are live. L5 (T3 `aesthetic_override`) is still the gap this cascade was meant to close — `VIZFAC-T3-OVERRIDE-1` (render wiring), `VIZFAC-T3-EXPORT-1` (export wiring) and `VIZFAC-BLUEPRINT-FORM-1` (BLUEPRINT form) remain open (see `rules_viz_factory.md §7` for the authoritative ✓/open status per task). Full design: [.claude/design/plot_config_cascade.md](.claude/design/plot_config_cascade.md).
+- **E. Config Cascade (designed 2026-05-10; the design is `.claude/design/plot_config_cascade.md`)**: Plot configuration resolves through five tiers — L5(the seed pin) > L4(the plot entry) > L3(optimisation, computed) > L2(`plot_defaults:`) > L1(built-ins) — at one merge point via `resolve_plot_config()` (`libs/viz_factory/src/viz_factory/plot_config_resolver.py`, wired into `viz_factory.py`'s render path). L1-L4 are live. L5 holds only the pin of a plot's seed; the authoring of aesthetic overrides was removed (D-0665, D-1304). Full design: [.claude/design/plot_config_cascade.md](.claude/design/plot_config_cascade.md).
 
-## 8. Blueprint Architect — Lineage Index (ADR-040 / ADR-045)
+## 8. The structure and lineage of a recipe
 
-Eight pure functions in `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py` provide the data analysis recipe structural index powering the Blueprint Architect (moved to `libs/blueprint_arch/` in Phase 29, ADR-067):
-
-| Function | Keyed by | Value summary |
-| :--- | :--- | :--- |
-| `build_sibling_map(data_analysis_recipe_path_str)` | `rel_path` (str) | `{role, schema_id, schema_type, siblings, ingredients}` and, for a tier file, `tier` (`tier1` or `tier2`); `siblings` holds `input_fields`, `tier1`, `tier2`. Role values: `input_fields`, `wrangling`, `join`, `plot_spec`. |
-| `build_schema_registry(data_analysis_recipe_path_str, includes_map)` | `schema_id` (str) | Full slot map: each slot is `str` (rel_path), `{"inline": val}`, or `None`. |
-| `build_lineage_chain(selected_rel, ctx_map)` | — | Ordered `list[node_dict]` for the Rail; `is_active` marks the selected node. |
-| `load_fields_file(abs_path)` | — | Reads standalone fields YAML with ADR-014 unnesting. |
-| `resolve_fields_for_schema(schema_id, ctx_map, inc_map)` | — | Recursive field resolution with cycle guard; returns ADR-041 Rich Dict. |
-| `utils.recipe_structure.build_plot_lineage(plot_id, data_analysis_recipe_path)` | — | **ADR-074** (moved from `blueprint_arch`, BP-S21a). Backward trace from a named plot ID to its T1 root. Returns ordered `list[node_dict]`. Used by the export bundle lineage graph generator. |
-| `get_plot_ids_in_group(group_id, data_analysis_recipe_path)` | — | **ADR-074.** Forward trace — returns all `plot_id` strings declared under the given `analysis_group`. |
-| `generate_branch_plan(master_path, schema_id, role, new_id)` | — | **BP-BRANCH-NODE-1 (ADR-082 Q3).** Plans a node-level lineage bifurcation: shared upstream reused by `!include`, divergent downstream written as new empty fragment files wired into the master via text-level insertion (preserves existing `!include` tags). Roles: `wrangling`/`input_fields` (→ `data_schemas`: share source, `null_values`, `strip` and input_fields, new empty tier 1 file), `join` (→ `joins`: share ingredients, new empty tier 1 file), `plot_spec` (→ `analysis_groups`: share target_dataset, copy the whole plot entry under `ui_label` — a leaf must render). Returns `{ok, error, summary, new_master_text, fragments}`. Replaces the legacy append-only `generate_fork_yaml`. Consumed by `blueprint_handlers.py` (gated: `data_analysis_recipe_edit_enabled`). |
-
-**Key constraint**: Only `str` rel-paths are used as ctx dict keys. Inline YAML content (`{"inline": val}`) is stored in the `siblings` dict only — never as a dict key (unhashable).
-
-**Join ingredient resolution**: Join wrangling files have `role="join"` and `ingredients=[schema_ids]`. To load ingredient fields in the upstream accordion, resolve `schema_id → input_fields rel_path` by scanning `ctx_map` for matching `schema_id` + `role="input_fields"`. (Renamed from "assembly" — ADR-066, 2026-05-04)
-
-**Plot spec `target_dataset` resolution**: `target_dataset` names a data schema (e.g. `"FastP"`), not necessarily a join. Upstream lookup calls `resolve_fields_for_schema(target_dataset, ctx_map, inc_map)` (an input_fields file, a join's fields, or inline input_fields).
-
-**Sidebar display labels**: `_update_dataset_pipelines` shows `"{schema_id} — {role}"` labels. Option value stays as `rel_path` for `inc_map` lookup.
-
-**Rail / TubeMap click → full load**: Both `handle_lineage_node_click` and `_sync_selector_from_node_click` call `ui.update_select(...)` then `ui.js_eval("document.getElementById('btn_import_data_analysis_recipe').click();")`.
-
-**Live View plot preview**: `architect_active_plot` uses `ConfigManager(active_data_analysis_recipe_path.get()).raw_config` (full data analysis recipe). `active_viz_id` is set only when `role=="plot_spec"`. `active_raw_yaml` holds only the component fragment — do not use it for rendering.
-
-**Temporary workspace**: `./tmpAI/` is agent-exclusive scratch space (headless tests, debug artifacts). `./tmp/` is for user-review outputs only (`@verify` evidence). Both are git-ignored. See `rules_verification_testing.md` §6
+The old lineage index of `blueprint_arch` (`data_analysis_recipe_navigator.py`: sibling map, schema registry, lineage chain, field resolution, branch plan) was removed with the old BLUEPRINT screen (BP-S21). What stays is `libs/utils/src/utils/recipe_structure.py` (`build_plot_lineage`, `recipe_structure`, `sibling_map`). The BLUEPRINT screen is `app/blueprint/` (`rules_app_structure.md` sections 2 and 4).
 
 ---
 
@@ -414,57 +386,11 @@ exit_if_errors(errors, header="My component failed validation")
 
 ---
 
-## 17. BLUEPRINT AI Agent Adapter Pattern (ADR-076)
+## 17. The Claude helper of BLUEPRINT
 
-**Entry point:** `bootloader.get_agent_adapter()` — returns a cached adapter instance.
+The helper is the last tab of the BLUEPRINT screen: `app/blueprint/helper_tab.py`, with `helper_request.py`, `helper_access.py` and `helper_adapters.py`. Rules: `rules_app_features_flags.md` rule 8. Design: `.claude/design/app_features_scoping_guide.md` section 7. The old `bootloader.get_agent_adapter()`, `agent_adapter.py`, `agent_context.py` and `DisabledAdapter` were removed (BP-S21).
 
-```python
-adapter = bootloader.get_agent_adapter()          # ClaudeCliAdapter or DisabledAdapter
-if adapter.is_disabled:
-    # show banner; do not render chat panel
-    ...
-else:
-    from blueprint_arch.agent_context import build_system_prompt, build_turn_context
-    system_prompt = build_system_prompt(
-        data_analysis_recipe_path=active_data_analysis_recipe_path,
-        instructions_file=bootloader.get_agent_config().get("instructions_file"),
-        project_root=bootloader.project_root,
-    )
-    context = build_turn_context(active_workspace="blueprint")
-    session_id = adapter.start_session(system_prompt, context)
-    response = adapter.send_message(session_id, user_message)
-    # response.content contains the text (fenced tool calls embedded for claude_cli)
-    # use agent_tool_parser.py to extract tool calls from content
-```
-
-**Module locations** (all headless-safe, zero Shiny imports):
-- `libs/blueprint_arch/src/blueprint_arch/agent_adapter.py` — `AgentAdapter` protocol, `ClaudeCliAdapter`, `DisabledAdapter`, `make_adapter()`
-- `libs/blueprint_arch/src/blueprint_arch/agent_context.py` — `build_system_prompt()`, `build_turn_context()`
-- `libs/blueprint_arch/src/blueprint_arch/agent_tool_parser.py` — (BP-AGENT-PARSER-1, pending) fenced-block extractor
-- `libs/blueprint_arch/src/blueprint_arch/agent_tools.py` — (BP-AGENT-TOOLS-1, pending) 7 MVP tools
-
-**Session directory isolation (ADR-076 §11):** Each session runs in `{project_root}/agent_sessions/{uuid}/` with a `.cwd-marker` so Claude Code scopes its conversation history to that dir — isolated from the user's main terminal session. Lock file (`lock`) enforces single-flight within a session.
-
-**Fenced-block tool-call protocol (ADR-076 §10.1):** `ClaudeCliAdapter` instructs the model (via system prompt) to emit tool calls as:
-```
-<!-- AGENT_TOOL_CALL -->
-```json
-{"tool": "propose_data_analysis_recipe_diff", "arguments": {...}}
-```
-<!-- /AGENT_TOOL_CALL -->
-```
-Parser extracts these; any text outside the markers is conversation.
-
-**`--output-format text` note:** The implementation uses `--output-format text` (not `json`) for simplicity — `result.stdout.strip()` is the full response content. ADR-076 uses `json` format in the spec; implementation deviation is harmless and simplifies content extraction.
-
-**Bootloader config accessor:**
-```python
-cfg = bootloader.get_agent_config()
-# {'backend': 'claude_cli', 'instructions_file': '...', 'gallery_awareness': False, ...}
-```
-
-**Fallback discipline:** `make_adapter()` catches all `RuntimeError` from `ClaudeCliAdapter.__init__` (missing binary, not logged in) and returns `DisabledAdapter(reason)`. App startup is never blocked by an agent misconfiguration.
-
+---
 
 ## 15. Palette Registry & VizFactory Palette Injection (ADR-081)
 

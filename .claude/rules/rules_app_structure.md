@@ -46,7 +46,6 @@ app/
 │   ├── orchestrator_helpers.py # Pure helpers for server.py (safe_input, DEFAULT_HOME_STATE).
 │   ├── gallery_viewer.py       # GalleryViewer — static gallery browser.
 │   ├── test_lab_studio.py      # TestLabStudio — TEST_LAB tools (renamed from dev_studio.py).
-│   ├── exporter.py             # SubmissionExporter — gallery submission (imported only by tests today, F-20).
 │   ├── session_manager.py      # SessionManager — session ghost files, legacy format refusal.
 │   ├── session_import.py       # import_zip() — the ONE reader of every import, an export bundle or a session zip: all checks first, then all or nothing; the audit log carried and continued (ADR-108, ES-3, ES-4; it replaced bundle_importer.py).
 │   ├── session_part.py         # the ONE writer of the session part of a zip (export bundle `session/<id>/` and session zip), the steps check of the export (C4), the temporary session built at export (ADR-108, ES-2).
@@ -107,7 +106,7 @@ app/
 │   └── test_lab_handlers.py    # Test Lab tools: scaffolding, ID reconciliation, synthetic data.
 │
 └── assets/                # Static/utility scripts (no Shiny).
-    └── normalize_data_analysis_recipe_fields.py   # (the export's report.qmd is written by `app/handlers/export_handlers.py`; the template file was removed in ES-6)
+    (empty: the export's report.qmd is written by `app/handlers/export_handlers.py`)
 ```
 
 ---
@@ -120,7 +119,7 @@ app/
 2. **Module initialisation**: `TestLabStudio()`, `DataOrchestrator(...)`, `VizFactory(...)`.
 3. **Shared reactive state** (`reactive.Value`): `anchor_path`, `snapshot_steps`, `current_app_features`, and the HOME view state `home_mode` (Exploration or Audit), `data_view` (Source, T1, T2, T3) and `source_table` (D-0016, D-0310; built 2026-11-20, slice B).
 4. **Shared reactive calcs** (`@reactive.Calc`): `active_collection_id`, `active_cfg`, `tier1_anchor`. These are shared because multiple handlers depend on them. (`tier_reference` and `tier3_leaf` were removed 2026-11-06: they fed outputs that no UI mounted; the tables of each view are resolved in `home_theater.py` and the orchestrator; there is no "My view" any more, D-0179.)
-5. **Shared utility functions**: `_safe_input`, `_apply_tier2_transforms`. These are pure helpers used by multiple handlers.
+5. **Shared utility functions**: `_safe_input`. These are pure helpers used by multiple handlers.
 6. **Five `define_server(...)` delegation calls** — one per handler module, in dependency order.
 
 **Hard limit:** `server.py` MUST NOT grow beyond ~250 lines. Any new reactive output/effect belongs in a handler.
@@ -210,7 +209,7 @@ Design (the reactive values of the filter builder, the data preview outputs, the
 
 **Shell stability pattern** (mandatory — see `project_conventions.md §3a`):
 - `sidebar_filters` (shell): reads only `current_app_features.get()`. Mounts `output_ui` slots for sub-outputs.
-- `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`, `filter_t3_btn_ui`: independent `@output @render.ui` functions reading only what they need.
+- `filter_rows_ui`, `filter_form_ui`, `filter_controls_ui`: independent `@output @render.ui` functions reading only what they need.
 - Reason: re-rendering the shell destroys child `output_ui` DOM nodes — Shiny cannot rebind destroyed IDs.
 
 Design (type coercion of `_apply_filter_rows`, the data preview outputs, the export bundle symbols): `.claude/design/spaces/HOME.md` sections 8 and 24, `.claude/design/export_specification.md`.

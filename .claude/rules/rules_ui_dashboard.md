@@ -22,7 +22,7 @@ Design: the gatekeeper ("Confirm and add"): `.claude/design/spaces/HOME.md` sect
 ## 3. App features
 
 Design: the matrix of components by app features file, the definitions of exploration and audit, the flags: `.claude/design/app_features_scoping_guide.md` section 3 (the matrix is checked against the files there); `.claude/rules/rules_app_features_flags.md` keeps the flag rules and the matrix that a test reads.
-**`qa` app features:** Mirrors `developer` flags but sets `automation.ghost_save: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_APP_FEATURES` for CI.
+**`qa` app features:** Mirrors `developer` flags but sets `automation.ghost_save.enabled: false` for deterministic Playwright runs (no background ghost writes during smoke tests). It is the recommended `SPARMVET_APP_FEATURES` for CI.
 Design: the selector flag, `testing_mode`, pipeline sets in production mode, the right sidebar layout: `.claude/design/app_features_scoping_guide.md` sections 2 to 4.
 ## 4. Coding Standards & Execution
 
@@ -50,7 +50,7 @@ Design: group tabs and plot sub-tabs: `.claude/design/spaces/HOME.md` section 5.
 - **Gallery Taxonomy & Indexing (ADR-037)**: The Gallery UI MUST NOT perform direct filesystem scans or YAML parsing for filtering.
   - Filtering logic MUST rely exclusively on the pre-computed `gallery_index.json` (Pivot-Index).
   - The UI is responsible for performing set-intersections against the pivot IDs to provide zero-latency responses.
-  - The index MUST be maintained via the `refresh_gallery.py` utility located in the library assets.
+  - The index MUST be maintained via the `refresh_gallery.py` utility `assets/scripts/refresh_gallery.py`.
 
 ## 6. Headless Playwright Smoke Testing (Mandatory Verification Gate)
 
@@ -62,7 +62,7 @@ Phase 24 and all future Home Theater refactors.
 
 | File | Owns | Entry point |
 |---|---|---|
-| `app/handlers/home_theater.py` | Coordinator: `_safe_id`, `_collect_all_group_plot_ids`, reactive helpers + closures, `dynamic_tabs`, mode/data-choice and session-provenance trackers, `home_mode_row_ui`/`home_mode_title_ui` (the mode row, MODE-ROW-REDRAW-1: its own output above `dynamic_tabs`, gate `_home_gate`), `home_data_preview`/`home_col_selector_ui`/`col_drop_audit_btn_ui`, `sidebar_nav_ui`, `sidebar_tools_ui`, `right_sidebar_content_ui`, plot/table renders + brush + comparison toggle, calls to all three sub-handlers. | `define_server(...)` |
+| `app/handlers/home_theater.py` | Coordinator: `_bid`, `_collect_all_group_plot_ids`, reactive helpers + closures, `dynamic_tabs`, mode/data-choice and session-provenance trackers, `home_mode_row_ui`/`home_mode_title_ui` (the mode row, MODE-ROW-REDRAW-1: its own output above `dynamic_tabs`, gate `_home_gate`), `home_data_preview`/`home_col_selector_ui`/`col_drop_audit_btn_ui`, `sidebar_nav_ui`, `sidebar_tools_ui`, `right_sidebar_content_ui`, plot/table renders + brush + comparison toggle, calls to all three sub-handlers. | `define_server(...)` |
 | `app/modules/t3_audit_engine.py` | Pure helpers (Two-Category Law): `_apply_filter_rows`, `_op_label`. No Shiny imports. | (functions) |
 | `app/handlers/session_handlers.py` | Session panel: `session_management_ui`, `_handle_session_import`, `_handle_session_actions`, `_restore_session`. | `define_session_server(...)` |
 | `app/handlers/export_handlers.py` | Export pipeline: `system_tools_ui`, `export_bundle_download`, `export_audit_report_*`, filename helpers. | `define_export_server(...)` |
@@ -77,7 +77,7 @@ passed as kwargs to the sub-handlers. They are NEVER module-level globals.
 | File | Role |
 |---|---|
 | `app/tests/conftest.py` | `shiny_app` fixture — module-scoped `ShinyAppProc` via `shiny.pytest.create_app_fixture` |
-| `app/tests/test_shiny_smoke.py` | 12 smoke tests across 4 tiers (T1–T4) |
+| `app/tests/test_shiny_smoke.py` | the smoke tests, in test classes by tier (T1–T4 and more) |
 | `app/tests/test_filter_operators.py` | 21-case filter contract regression (pure logic, fast) |
 
 ### Test tiers

@@ -151,14 +151,11 @@ steps:
 
 **Two-step cast for integer-as-category**: TSV files infer numeric columns (e.g. Year) as `Float64` because TSV has no native integer type. Casting `Float64 → String` directly gives `"2022.0"` not `"2022"`. Always cast `Float64 → Int64 → String` in two separate steps. This applies to any column used as a discrete category in a plot (Year, Sequence Type, Tier rank, etc.).
 
-**Join key dtype mismatch**: If a join fails with a `SchemaError`, both sides of the join key must share the same dtype. The engine handles most cases automatically, but if the key is a numeric ID in one source and a string in another, add an explicit `polars_cast` step before the join on the side that needs normalisation.
+**Join key dtype mismatch**: A join keeps the key types the recipe declares; the engine casts nothing (ADR-102). If the two key columns have different types, the checker reports J09 and the build refuses the join; both name the types. Change a type with a `polars_cast` step written in the recipe; before a join it changes only the left table (the table of the step).
 
 ### 3-C. Plot specs (in `plots/<plot_id>.yaml`)
 
-> **DEPRECATED (ADR-083, 2026-05-20):** `factory_id` shorthand (e.g. `factory_id: bar_logic`) is removed.
-> Use explicit `geom_*` layers in `layers:` and aesthetics under `mapping:` (see canonical format below).
-> Engine raises `PipelineError` when `factory_id` is present. Migration: `assets/scripts/migrate_plot_specs.py --apply`.
-> **Removal task:** BP-PLOT-LEGACY-REMOVE-1
+`factory_id` is refused by the recipe check (code P01; D-1222).
 
 Use grammar-of-graphics format (ADR-083): explicit `geom_*` layer first, all aesthetics under `mapping:`.
 
@@ -389,7 +386,7 @@ Outputs:
 | Error | Cause | Fix |
 |---|---|---|
 | `ColumnNotFoundError` | Step references a column not yet in the frame | Check step ordering relative to the join that creates the column |
-| `SchemaError` on join | Join key dtype mismatch between ingredients | Add a `polars_cast` step before the join on the mismatched side |
+| `SchemaError` on join | Join key types differ (no automatic cast, ADR-102; checker J09) | Write a `polars_cast` step in the recipe; before a join it changes only the left table |
 | `FileNotFoundError` / "has no data file" | The file of a table is not listed or not there | Check the example-data file of the recipe (`<recipe id>.data.yaml`; a recipe names no data file, W5) |
 | Column missing from TSV output | Column not in the last `polars_select` | Add it to that `polars_select` |
 | Column in the last `polars_select` but missing from output | Column was never produced by the step list | Check wrangling/assembly step that should create it |

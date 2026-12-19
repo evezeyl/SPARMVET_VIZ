@@ -102,7 +102,7 @@ tier1:
 The key `on` is a **YAML reserved word** that is silently parsed as boolean `True`. **Always quote it**: `'on': sample_id`.
 
 **Engine resilience (defensive fallback — not a license to omit quotes):**
-`DataAssembler` (`data_assembler.py:249-252`) recovers from unquoted `on:` via key-chain fallback:
+`DataAssembler` (`data_assembler.py`, the join step) recovers from unquoted `on:` via key-chain fallback:
 
 ```python
 join_key = (step.get("on") or          # correct (quoted 'on' → string key)
@@ -111,10 +111,7 @@ join_key = (step.get("on") or          # correct (quoted 'on' → string key)
             step.get(True))             # fallback: unquoted 'on' → boolean True key
 ```
 
-`ConfigManager` uses `yaml.SafeLoader` with **no custom resolver** for the boolean trap — prevention is not handled at load time. The fallback in the assembler catches the most common failure mode, but:
-- `parse_join_step` in `join_designer.py` (Blueprint save path) applies the same guard: `step.get("on", step.get(True))`.
-- The **serialization path** (writing a dict back to YAML via `yaml.dump`) will emit `'on': value` correctly only if the key is already the string `"on"` — `yaml.dump` does NOT automatically quote YAML reserved words when the key comes from a Python string. Safe as long as `build_join_step` is used (it emits the string key `"on"`).
-- **Risk for the join Save path** (`_serialise_component_for_save`, not yet implemented): the serializer MUST explicitly quote the `on` key in the output YAML (e.g., via a custom representer or manual string quoting). Failure to do so will produce a data analysis recipe that reloads with `True` as the key; the assembler fallback will recover, but the data analysis recipe will be non-human-readable and flagged as malformed.
+After the load, `_normalise_yaml_boolean_keys` (`libs/utils/src/utils/config_loader.py`) turns an unquoted `on:` (the key `True`) into `'on'` and prints a warning that names the recipe. The assembler fallback above stays as a second net, and the recipe check reads `step.get("on", step.get(True))` (`libs/utils/src/utils/join_keys.py`, `recipe_check.py`). The editor of recipe text (`utils.recipe_edit`) edits the text and keeps a quoted `'on'` as it is (`libs/utils/tests/test_recipe_edit.py`).
 
 **Rule:** Always quote in data analysis recipe YAML (`'on': sample_id`). The fallback is a safety net, not the intended path.
 
@@ -122,10 +119,7 @@ join_key = (step.get("on") or          # correct (quoted 'on' → string key)
 
 ## 8. `analysis_groups` Structure (Data analysis recipe-Driven Home Theater)
 
-> **REMOVED (LEGACY-FLAT-PLOTS-1, Phase 34, 2026-05-22):** Root-level `plots:` is now a `ConfigurationError`.
-> ConfigManager raises a fatal error if a data analysis recipe contains `plots:` at the root. Declare all plots inside `analysis_groups:` exclusively.
-> Migration: move all plot specs from root `plots:` into an `analysis_groups:` block.
-> **Tombstone expires:** Phase 36 (delete this block after two phases)
+Root-level `plots:` is a `ConfigurationError` (the loader refuses it): declare all plots inside `analysis_groups:`.
 
 The `analysis_groups` top-level key defines the groups and plots rendered in the Home Theater (Phase 21-B). **This is the ONLY authoring format for plots.**
 
@@ -166,10 +160,7 @@ Reserve `description:` for longer prose; use `ui_label:` for short emoji-rich ta
 
 ### Plot spec file structure (`plots/<plot_id>.yaml`)
 
-> **DEPRECATED (ADR-083, 2026-05-20):** `factory_id` shorthand (e.g. `factory_id: bar_logic`) is removed.
-> Use explicit `geom_*` layers in `layers:` and all aesthetics under `mapping:` (see canonical format below).
-> Engine raises `PipelineError` when `factory_id` is present. Migration: `assets/scripts/migrate_plot_specs.py --apply`.
-> **Removal task:** BP-PLOT-LEGACY-REMOVE-1
+`factory_id` is refused by the recipe check (code P01; D-1222).
 
 Plot specs use a grammar-of-graphics format (ADR-083): explicit `geom_*` layers in `layers:`, all aesthetics in a `mapping:` block.
 
