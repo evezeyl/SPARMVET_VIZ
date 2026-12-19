@@ -253,3 +253,54 @@ def test_the_change_event_of_a_field_that_only_loses_focus_after_the_switch_is_n
     _echo(page, "kP", "web", "P")
     assert not _grey(page)
     assert _reports(page) == [["kQ", "publication"]] and _notices(page) == 0
+
+
+def test_a_choice_changed_back_to_the_value_the_page_knew_is_the_last_choice_and_is_not_overwritten_unseen(on_q: Page):
+    """Q has web. After the switch the user picks publication, then web again (the value the page already knew). The last choice is web: the old publication must not stay held,
+    and when the session of P puts its own value over web, the user is told (D-0050)."""
+    page = on_q
+    _switch_to_p(page)
+    _choose_preset(page, "publication")
+    _choose_preset(page, "web")
+    _session(page, "kP", "P", "publication")
+    _echo(page, "kP", "publication", "P")
+    assert not _grey(page)
+    assert _reports(page) == [], "the choice the user replaced (publication) was reported for P as if it were the last one"
+    assert _notices(page) == 1, "P's own value replaced the user's last choice (web) and the user was not told"
+
+
+def test_a_choice_changed_back_to_the_known_value_is_remembered_when_the_session_has_that_value(on_q: Page):
+    page = on_q
+    _switch_to_p(page)
+    _choose_preset(page, "publication")
+    _choose_preset(page, "web")
+    _session(page, "kP", "P", "web")
+    _echo(page, "kP", "web", "P")
+    assert _reports(page) == [["kP", "web"]] and _notices(page) == 0
+
+
+def test_a_choice_made_on_the_empty_choice_of_the_selector_belongs_to_no_session(on_q: Page):
+    """The selector is switched to the empty choice and the server has not said yet that no session is shown: the page still holds the key of the recipe left, and
+    the choice must not be remembered for it. The server names the recipe the key belongs to, so it stays held after the message too."""
+    page = on_q
+    page.evaluate("""() => { const s = document.getElementById('data_analysis_recipe_id'); s.innerHTML = '<option value="">choose</option>' + s.innerHTML;
+        s.value = ''; s.dispatchEvent(new Event('input', {bubbles: true})); s.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    _choose_preset(page, "publication")
+    assert _reports(page) == [], "a choice made with no recipe chosen was remembered for the session of the recipe left"
+    _session(page, "kQ", "Q")
+    _choose_preset(page, "web")
+    assert _reports(page) == [], "the server still shows the session of Q while the selector is empty: that session is not of the choice on the screen"
+    page.evaluate("() => window.__handlers.export_session({key: 'kQ'})")      # a server that names no recipe: the empty choice still has no session
+    _choose_preset(page, "publication")
+    assert _reports(page) == [], "with no recipe named by the server the empty choice took the key of the recipe left"
+
+
+def test_the_values_the_server_put_in_the_panel_are_known_so_a_blur_of_an_unchanged_field_after_the_switch_is_not_a_choice(on_q: Page):
+    """Nothing was typed on Q: the value web is only what the server put there (applyValues). After the switch a "change" of that field (focus lost) is not a choice."""
+    page = on_q
+    _switch_to_p(page)
+    _session(page, "", "P")      # the page forgets what it saw of each field at every announcement; what it knows is the map of values
+    page.evaluate("() => document.getElementById('export_preset').dispatchEvent(new Event('change', {bubbles: true}))")
+    _session(page, "kP", "P", "publication")
+    _echo(page, "kP", "publication", "P")
+    assert _reports(page) == [] and _notices(page) == 0, "an old value the user never chose was held and then told as lost"

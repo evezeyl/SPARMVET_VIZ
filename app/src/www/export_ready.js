@@ -163,8 +163,11 @@
   // new one, which takes as long as the opening of the recipe: a choice made then was stored for the session left, silently (EXPORT-CHOICE-LEFT-SESSION-1).
   function sessionIsOfTheChosenRecipe() {
     if (!pageKey) return false;
-    var chosen = screenValue(attr("data-recipe-field", ""));
-    return !chosen || pageRecipe === null || pageRecipe === chosen;      // no selector on the page, or a server that names no recipe: the key is the answer
+    var field = attr("data-recipe-field", "");
+    if (!field || !document.getElementById(field)) return true;      // no selector on the page: the key is the answer
+    var chosen = screenValue(field);
+    if (!chosen) return false;      // the empty choice: no session belongs to it, whichever key the page still holds
+    return pageRecipe === null || pageRecipe === chosen;      // a server that names no recipe: the key is the answer
   }
 
   // The session of the chosen recipe is confirmed. A held choice that is still on the screen is remembered for it; one the session's own value has replaced is told to the user (D-0050).
@@ -184,7 +187,8 @@
     if (value === undefined || value === null || (typeof value === "number" && isNaN(value))) return;
     if (!sessionIsOfTheChosenRecipe()) {
       // a number box typed in BEFORE the switch fires "change" when it loses focus, which the cover of the opening causes: an old value, not a choice
-      if (!same(known[id], value)) held[id] = value;
+      // the user's LAST choice is the one held: a value back at the one the page already knew replaces a choice held before, and is no choice when nothing was held
+      if (!same(known[id], value) || Object.prototype.hasOwnProperty.call(held, id)) held[id] = value;
       return;
     }
     delete held[id];
