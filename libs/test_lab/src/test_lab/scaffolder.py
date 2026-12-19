@@ -15,6 +15,7 @@ from typing import Dict, List, Optional, Any
 
 import polars as pl
 import yaml
+from utils.strict_yaml import dump_plain
 
 from utils import action_names
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
@@ -146,7 +147,7 @@ class DataAnalysisRecipeScaffolder:
         master = self._build_master(
             data_analysis_recipe_id, tsv_paths, dataset_ids, metadata_path, joins_config
         )
-        master_yaml = yaml.safe_dump(master, sort_keys=False, allow_unicode=True)
+        master_yaml = dump_plain(master, sort_keys=False, allow_unicode=True)
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}.yaml", master_yaml)
         # W5 (D-0967, D-1022): the files the recipe was scaffolded from are its example data, named in `<id>.data.yaml` next to it (the recipe names none)
         # the zip does not say where it will be unpacked: the paths are written for the recipe folder `<id>` inside the folder the scaffolder runs from (the project root)
@@ -157,7 +158,7 @@ class DataAnalysisRecipeScaffolder:
         zf.writestr(f"{data_analysis_recipe_id}/{data_analysis_recipe_id}{EXAMPLE_DATA_SUFFIX}", example_data_text(data_analysis_recipe_id, listed))
 
     def _write_fragment(self, zf, arcname: str, content: dict):
-        zf.writestr(arcname, yaml.safe_dump(content, sort_keys=False, allow_unicode=True))
+        zf.writestr(arcname, dump_plain(content, sort_keys=False, allow_unicode=True))
 
     def _write_wrangling(self, zf, arcname: str, pk_candidates, tier1_steps):
         """The tier 1 file of a table: `steps` (D-0250), with the candidate-key hint as a first comment line."""
@@ -166,7 +167,7 @@ class DataAnalysisRecipeScaffolder:
             if pk_candidates
             else ""
         )
-        body = yaml.safe_dump({"steps": tier1_steps}, sort_keys=False)
+        body = dump_plain({"steps": tier1_steps}, sort_keys=False)
         zf.writestr(arcname, pk_hint + body)
 
     def _write_assembly_stub(self, zf, arcname: str, right_ingredients: List[str]):
@@ -182,7 +183,7 @@ class DataAnalysisRecipeScaffolder:
             }
             for ds_id in right_ingredients
         ]
-        zf.writestr(arcname, yaml.safe_dump({"steps": join_steps}, sort_keys=False, allow_unicode=True))
+        zf.writestr(arcname, dump_plain({"steps": join_steps}, sort_keys=False, allow_unicode=True))
 
     def _build_master(self, data_analysis_recipe_id, tsv_paths, dataset_ids, metadata_path, joins_config):
         data_schemas = {}

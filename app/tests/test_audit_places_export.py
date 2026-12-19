@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from app.tests.listed_data import copy_listing
 import yaml
+from utils.strict_yaml import dump_plain
 
 from utils.audit_copy import AuditCopyError, all_audit_steps
 from app.modules.audit_places import audit_copy_for, place_step_records, place_words
@@ -169,7 +170,7 @@ def test_an_audit_recipe_with_a_drop_of_a_followed_key_is_refused_by_the_recipes
     assert st08(check_recipe(exported, "run")) == [], "the run check does not judge a key drop (it refuses the audit step as such, AU05)"
     assert st08(check_recipe(exported, "build")) == []
     path = tmp_path / f"{exported['id']}.yaml"
-    path.write_text(yaml.safe_dump(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    path.write_text(dump_plain(exported, sort_keys=False, allow_unicode=True), encoding="utf-8")
     copy_listing(Path(__file__).resolve().parents[2] / "testing" / "recipes" / f"{RECIPE_ID}.data.yaml", tmp_path / f"{exported['id']}.data.yaml", RECIPE_ID)
     problems = validate_data_analysis_recipe(path, name_check=name_problem)
     assert [p.location for p in problems if "AU05" in str(p)] and not [p for p in problems if "YET follow" in str(p) or "ST08" in str(p)], "D-1290: the recipes folder refuses it as an audit recipe (AU05), on no other ground"

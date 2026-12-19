@@ -60,7 +60,8 @@ _IncludeLoader.add_constructor("!include", _include_constructor)
 
 
 class _IncludeDumper(yaml.Dumper):
-    pass
+    def ignore_aliases(self, data):
+        return True      # a value used twice is written twice: a recipe has no YAML shortcuts
 
 
 def _include_representer(dumper: yaml.Dumper, tag: _IncludeTag) -> yaml.Node:

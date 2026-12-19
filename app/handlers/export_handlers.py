@@ -41,6 +41,7 @@ from utils.table_keys import audit_steps_hash, tier2_steps, tier3_steps
 from app.shared.build import tier1_path_for
 from utils.recipe_tiers import plot_targets, schema_bodies
 from utils.error_notice import notice, what_failed
+from utils.strict_yaml import dump_plain
 from app.modules.export_fields_store import (
     EXPORT_FIELD_DEFAULTS as _FIELD_DEFAULTS, EXPORT_LABEL_DEFAULT, EXPORT_LABEL_FIELD, REMEMBERED_EXPORT_FIELDS,
     ExportFieldsStore,
@@ -1684,7 +1685,7 @@ def define_export_server(input, output, session, *,
                             t3_steps_data["steps_set_aside"] = steps_by_place_yaml(_set_aside_records)
                         zf.writestr(
                             f"{bundle_dir}/audit_steps.yaml",
-                            _yaml.safe_dump(t3_steps_data, sort_keys=False, allow_unicode=True),
+                            dump_plain(t3_steps_data, sort_keys=False, allow_unicode=True),
                         )
                     except Exception as e:
                         _lost("audit_steps.yaml (the audit steps with their reasons)", e)
@@ -2474,7 +2475,7 @@ def define_export_server(input, output, session, *,
                 "output_files": {n: d for n, d in sorted(_all_sha.items()) if not n.startswith(f"{SESSION_PART_DIR}/")},
                 "session_files": {n: d for n, d in sorted(_all_sha.items()) if n.startswith(f"{SESSION_PART_DIR}/")},
             }
-            zf.writestr(f"{bundle_dir}/effective_run.yaml", _yaml.safe_dump(effective_run, sort_keys=False, allow_unicode=True))
+            zf.writestr(f"{bundle_dir}/effective_run.yaml", dump_plain(effective_run, sort_keys=False, allow_unicode=True))
 
         with reactive.isolate():
             _build_refusal = refusal_for_build_changes(_build_changes, _view, export_keys, _notify, tables=_scope_tables_now)

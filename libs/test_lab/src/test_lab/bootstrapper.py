@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 import yaml
+from utils.strict_yaml import dump_plain
 import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
@@ -57,12 +58,12 @@ class DataAnalysisRecipeBootstrapper:
         fields, pk_candidates = self.fields_of(tsv_path)
 
         with open(fragments_dir / f"{table_id}_input_fields.yaml", 'w', encoding="utf-8") as f:
-            yaml.safe_dump(fields, f, sort_keys=False)
+            f.write(dump_plain(fields, sort_keys=False))
 
         with open(fragments_dir / f"{table_id}_wrangling.yaml", 'w', encoding="utf-8") as f:
             if pk_candidates:
                 f.write(f"# Candidate PK: {', '.join(pk_candidates)} (100% unique)\n")
-            yaml.safe_dump({"steps": tier1_steps}, f, sort_keys=False)
+            f.write(dump_plain({"steps": tier1_steps}, sort_keys=False))
 
     @staticmethod
     def fields_of(tsv_path):
@@ -194,7 +195,7 @@ class DataAnalysisRecipeBootstrapper:
 
         master_file = data_analysis_recipe_dir / f"{data_analysis_recipe_id}.yaml"
         with open(master_file, 'w', encoding="utf-8") as f:
-            yaml.safe_dump(master_data_analysis_recipe, f, sort_keys=False)
+            f.write(dump_plain(master_data_analysis_recipe, sort_keys=False))
         # W5 (D-0967, D-1022): the files the recipe was bootstrapped from are its example data, named in `<id>.data.yaml` next to it
         example_data_file_of(master_file).write_text(example_data_text(data_analysis_recipe_id, listed), encoding="utf-8")
 

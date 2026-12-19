@@ -33,6 +33,7 @@ from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.polars_types import text_dtype_names
 from utils.recipe_check import spec
 from utils.step_migration import NotConvertible, convert_step
+from utils.strict_yaml import PlainDumper
 
 # What ingestion/sanitizer.py turned into null in every text column, in its order (evidence section 20).
 SANITISER_TEXTS = ("", "NA", "N/A", "None", "null", "NaN", "-", "na", "n/a", "none", "nan", "NULL", "n.a.", "N.A.")
@@ -190,7 +191,7 @@ _NEW_PREFIXES = ("polars_", "modif_", "step_")
 _TEXT_TYPES = {"utf8", "string", "character", "String"}
 
 
-class _Flow(yaml.SafeDumper):
+class _Flow(PlainDumper):
     """A dumper that writes lists of plain values in flow style, like the recipes are written by hand."""
 
 

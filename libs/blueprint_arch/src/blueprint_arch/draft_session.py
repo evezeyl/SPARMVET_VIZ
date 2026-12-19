@@ -61,6 +61,7 @@ from utils import recipe_branch
 from utils.recipe_edit import Change, Edit, EditRefused, Journal, SetValue, change_for, include_places
 from utils.recipe_factory import Include, recipe_text
 from utils.recipe_loader import RecipeReadCache, load_recipe
+from utils.strict_yaml import dump_plain
 from utils.timestamps import now_iso
 
 SESSION_FORMAT = 1
@@ -129,7 +130,7 @@ def _write_atomic(path: Path, data: bytes) -> None:
 
 def _card_text(card: dict) -> bytes:
     head = "# The card of a BLUEPRINT draft session (written by the app). The recipe is in recipe/, the edit journal in journal/.\n"
-    return (head + yaml.safe_dump(card, sort_keys=False, allow_unicode=True)).encode("utf-8")
+    return (head + dump_plain(card, sort_keys=False, allow_unicode=True)).encode("utf-8")
 
 
 def _words(path: Tuple[Any, ...]) -> str:

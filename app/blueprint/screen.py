@@ -38,6 +38,7 @@ from app.blueprint.settings import BlueprintSettings, ScreenHooks
 from app.blueprint.preview_service import Drawn, Preview, PreviewFailed
 from blueprint_arch.draft_session import DraftStore, OutsideIncludes, SessionRefused
 from utils.recipe_forms import choices as form_choices
+from utils.strict_yaml import dump_plain
 
 JOIN_KINDS = ("inner", "left", "right", "full")
 HEAD_SHOWN = 100
@@ -1127,8 +1128,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 chosen = value if isinstance(value, list) else ([value] if value else [])
                 out.append(ui.input_selectize(wid, label, choices=list(columns), selected=[v for v in chosen if v in columns], multiple=f.multi, width="100%"))
             elif f.widget in ("list", "mapping", "any") and value is not None:
-                import yaml as _yaml
-                out.append(ui.input_text_area(wid, label, value=_yaml.safe_dump(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
+                out.append(ui.input_text_area(wid, label, value=dump_plain(value, default_flow_style=True, sort_keys=False).strip(), rows=2, width="100%"))
             else:
                 shown = ", ".join(map(str, value)) if isinstance(value, list) else ("" if value is None else str(value))
                 out.append(ui.input_text(wid, label, value=shown, width="100%"))

@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 import yaml
+from utils.strict_yaml import load_no_shortcuts
 from typing import Optional, Tuple, Union
 
 import polars as pl
@@ -85,7 +86,7 @@ def stage_example(example_dir: Path, work_dir: Path) -> Path:
     recipe_path = work_dir / f"{example_id}.yaml"
     shutil.copyfile(Path(example_dir) / RECIPE_FILE, recipe_path)
     data = (Path(example_dir) / DATA_FILE).resolve()
-    raw = yaml.safe_load(recipe_path.read_text(encoding="utf-8")) or {}
+    raw = load_no_shortcuts(recipe_path.read_text(encoding="utf-8")) or {}
     tables = [*(raw.get("data_schemas") or {}), *(raw.get("additional_datasets_schemas") or {}), *(["metadata_schema"] if raw.get("metadata_schema") else [])]
     listed = os.path.relpath(data, work_dir.resolve())
     example_data_file_of(recipe_path).write_text(example_data_text(example_id, {table: listed for table in tables}), encoding="utf-8")

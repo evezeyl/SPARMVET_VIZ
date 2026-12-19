@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import yaml
+from utils.strict_yaml import load_no_shortcuts
 from datetime import date
 
 from app.blueprint.check_service import BuildReport, CheckService, HomeVerdict
@@ -171,7 +172,7 @@ def coerce_param(widget: str, multi: bool, text: Any) -> Any:
                 return text.strip()
     if widget in ("list", "mapping", "any"):
         try:
-            return yaml.safe_load(text)
+            return load_no_shortcuts(text)
         except yaml.YAMLError:
             return text
     return text.strip() if widget in ("string", "expression", "color", "column_or_literal") else text

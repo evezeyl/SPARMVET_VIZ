@@ -28,6 +28,7 @@ import yaml
 from utils.polars_types import text_dtype_names
 from utils.recipe_check import spec
 from utils.recipe_migration import SANITISER_TEXTS
+from utils.strict_yaml import PlainDumper
 from viz_gallery.taxonomy import first_geom
 
 SCHEMA_ID = "example"
@@ -156,7 +157,7 @@ class _Folded(str):
     """A text written as a folded block (`>-`), the form the specification asks for a description (section 13)."""
 
 
-class _Dumper(yaml.SafeDumper):
+class _Dumper(PlainDumper):
     def increase_indent(self, flow=False, indentless=False):
         return super().increase_indent(flow, False)
 

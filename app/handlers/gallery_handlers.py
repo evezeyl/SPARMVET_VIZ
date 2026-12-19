@@ -37,6 +37,7 @@ from app.modules.gallery_examples import example_sample
 from app.modules.gallery_listing import (FILTER_AXES, NO_MATCH_TEXT, NOTE_LINES, GalleryListing,
                                          external_links_new_tab, matching_examples, read_listing)
 from app.shared.safe_markdown import plain_markdown_html
+from utils.strict_yaml import load_no_shortcuts
 from viz_gallery.taxonomy import display_axes
 
 
@@ -169,7 +170,7 @@ def define_server(input, output, session, *,
         info = None
         if rid:
             try:
-                info = (yaml.safe_load((_example_dir() / "data_analysis_recipe.yaml").read_text(encoding="utf-8")) or {}).get("info")
+                info = (load_no_shortcuts((_example_dir() / "data_analysis_recipe.yaml").read_text(encoding="utf-8")) or {}).get("info")
             except Exception:
                 info = None
         footer = ui.div(
