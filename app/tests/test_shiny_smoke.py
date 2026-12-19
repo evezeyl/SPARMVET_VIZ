@@ -75,18 +75,31 @@ def _open_app(page: Page, base_url: str) -> None:
     _wait_shiny(page, OPENING_WAIT_MS)
 
 
+# The page is at rest: the server is not working, no opening cover stands in the place of the theater, and no button that the harness clicked for the test is still there (`example_data_page`
+# marks the button it clicks, "Continue" or "Continue this session"; the app takes the question away with the answer that follows the opening). Two pages with a button are at rest too: a question nobody answered (it waits for the test), and a Continue the app REFUSED (the list stays,
+# and the app says why in an error notice).
+_AT_REST = """() => !document.documentElement.classList.contains('shiny-busy') && !document.querySelector('#home_opening_cover')
+  && (!document.querySelector('[data-spv-auto-answered]') || !!document.querySelector('.shiny-notification-error'))"""
+
+
 def _choose_recipe(page: Page, recipe_id: str) -> None:
-    """Select a data analysis recipe and wait until it is the open one: the selector keeps the value after the reactive
-    work has settled and a second wait finds it still there."""
+    """Select a data analysis recipe and wait until its opening is OVER and it is still the open one.
+
+    "Not busy" alone is not the end of an opening: the app first draws the question of the example data or the list of the sessions and is idle, the harness answers it, and only then the opening
+    starts (found 2026-12-19: a test clicked into a page that was still opening the recipe). The waits are on what the page shows: the server took the choice (it became busy after it), then the
+    page is at rest."""
     selector = page.locator("#data_analysis_recipe_id")
+    page.evaluate("(want) => { const now = document.querySelector('#data_analysis_recipe_id').value; window.__spvChoiceTaken = now === want;"
+                  " if (now !== want) jQuery(document).one('shiny:busy', () => { window.__spvChoiceTaken = true; }); }", recipe_id)
     selector.select_option(recipe_id)
     expect(selector).to_have_value(recipe_id)
+    page.wait_for_function("() => window.__spvChoiceTaken", timeout=OPENING_WAIT_MS)
     # The first selection of a recipe is its opening (D-0326): every table is built and every plot is drawn once before the theater shows, about 15 s on the
     # largest shipped recipe on an idle machine, so the wait is long.
-    _wait_shiny(page, OPENING_WAIT_MS)
+    page.wait_for_function(_AT_REST, timeout=OPENING_WAIT_MS)
     page.wait_for_timeout(500)
     expect(selector).to_have_value(recipe_id)
-    _wait_shiny(page, OPENING_WAIT_MS)
+    page.wait_for_function(_AT_REST, timeout=OPENING_WAIT_MS)
 
 
 def _wait_for_fb_col_option(page: Page, value: str, timeout: int = 20_000) -> None:

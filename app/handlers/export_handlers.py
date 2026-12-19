@@ -727,9 +727,18 @@ EXPORT_PANEL_FIELDS = (
 # only when the server holds the selector the page shows (F1 of the review: a press right after a switch exported the new
 # recipe with the old recipe's field values).
 EXPORT_RECIPE_SELECTOR = "data_analysis_recipe_id"
+
 EXPORT_WATCHED_FIELDS = EXPORT_PANEL_FIELDS + (EXPORT_RECIPE_SELECTOR,)
 # How long the button waits for the confirmation before it is active again with the notice above (milliseconds).
 EXPORT_READY_TIMEOUT_MS = 5000
+
+
+def recipe_of_shown_session(previous: str | None, key_changed: bool, selector_recipe: str | None) -> str | None:
+    """The recipe the session key shown to the page belongs to: the recipe of the selector when the key changed, the one it had when it did not.
+
+    The selector can show a recipe that has no session: the empty choice, or a recipe the app refused (not usable, no data). The key then stays that of the recipe left,
+    and the page must not take that session for the recipe it shows (the page names the recipe a choice belongs to by this value, `export_ready.js`)."""
+    return selector_recipe if key_changed else previous
 
 
 def define_export_server(input, output, session, *,
@@ -769,7 +778,7 @@ def define_export_server(input, output, session, *,
     # remembered here while the app runs, one set per session key, in memory only: nothing is written to disk, and a session
     # Restore or import does not touch them. One store per page session, like home_state.
     _fields_store = ExportFieldsStore()
-    _shown = {"key": None}      # the session key whose fields the panel was last set to show
+    _shown = {"key": None, "recipe": None}      # the session key whose fields the panel was last set to show, and the recipe that session belongs to
 
     def _session_key() -> str:
         """The session key of the loaded recipe and data (the same rule as the session files); empty until both are known.
@@ -940,13 +949,15 @@ def define_export_server(input, output, session, *,
         which is what the echo below compares with the screen (D-0270)."""
         if not bootloader.is_enabled("export_enabled"):
             return
-        safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs
+        recipe = safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs, so the key below is the key of THIS recipe
         safe_input(input, "export_page_ready", 0)           # a dependency: the page asks again after its handlers exist
         key = _key_now.get()
         with reactive.isolate():
             changed = key != _shown["key"]
             _shown["key"] = key
-            message = {"key": key}
+            _shown["recipe"] = recipe_of_shown_session(_shown["recipe"], changed, recipe)
+            # the page must know whose key it is: while the selector shows another recipe (or none, or one that was refused and left the key as it was), a choice is not of this session
+            message = {"key": key, "recipe": _shown["recipe"]}
             if changed and key:
                 _fields_store.begin_session(key)
                 message["values"] = {**_fields_store.fields_for(key), EXPORT_LABEL_FIELD: EXPORT_LABEL_DEFAULT}
