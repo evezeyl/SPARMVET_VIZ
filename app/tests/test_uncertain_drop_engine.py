@@ -383,7 +383,7 @@ def test_a_formula_that_takes_every_column_after_a_drop_the_app_cannot_follow_is
                    {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert unsure.facts("T1:T", "q2").uncertain, "q2 also flows into the plot R, whose unpivot the walk does not read"
     said = refusal(unsure, "T1:T", "q2")
-    assert "step 1 of T3:R (polars_unpivot)" in said
+    assert "step 1 of T3:R_t3 (polars_unpivot)" in said
     assert unsure.drop_built("T1:T", "q2").tables["T2:T_t2"]["total"].to_list() == [101, 202, 303]
 
 
@@ -495,6 +495,12 @@ def offered_places(w, place: str, column: str, *, blind: bool = False):
     return key_drop.DropGate(w.original.raw, None if blind else w.plans).ways_out(place, column)
 
 
+def figures_of(raw: dict, place: str) -> set:
+    """The tables of the figures that read `place`: a plot reads the table of its place, so it changes with it (a plot owns no table, D-1456)."""
+    graph = build_graph(raw)
+    return {child for child in graph.children(place) if graph.node(child).kind == "P"}
+
+
 def assert_every_way_out_is_written_and_builds(w, place: str, column: str):
     """The sentence may never advise a step that fails: each offered place takes the drop of the column under the name it has there (`add_step`) and the engine builds the table meant,
     with that column gone from THAT plot's table and every other column of every other table as before."""
@@ -507,7 +513,7 @@ def assert_every_way_out_is_written_and_builds(w, place: str, column: str):
         add_step(audit, way, step_drop(name), "because", plans=w.plans)
         after = w.audit_built(audit)
         assert not after.error, (way, after.error)
-        assert changed_tables(before, after) == {way}, (way, changed_tables(before, after))
+        assert changed_tables(before, after) == {way} | figures_of(w.original.raw, way), (way, changed_tables(before, after))
         assert lost_and_rest(before.tables[way], after.tables[way]) == ({name}, set(), True)
     return ways
 
@@ -517,28 +523,28 @@ SCOPE = "removes the column for that plot only; the column stays in the other ta
 
 
 def test_the_refusal_of_a_melted_column_offers_nothing_and_does_not_claim_what_it_cannot_prove(tmp_path):
-    """`a` is melted by the unpivot of the tier 2, so after it `a` is a value of `variable`. No place is offered (a drop at the plot's table is an engine error, run here); the sentence
+    """`a` is melted by the unpivot of the tier 2, so after it `a` is a value of `variable`. No place is offered (a drop at the plot's named T3 is an engine error, run here); the sentence
     says only that the app finds no place it can show, with no claim about tables and no scope clause (there is no place to be scoped)."""
-    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["a", "b"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T")})
+    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [unpivot(["a", "b"], ["sample_id", "c"])]}, "B": {}}, {}, {"Q": plot("T", tier3=[HEAD])})
     assert offered_places(w, "T1:T", "a") == ()
-    built = w.drop_built("T3:Q", "a")
+    built = w.drop_built("T3:Q_t3", "a")
     assert built.error and '"a" not found' in built.error, "the premise: a drop of a melted column at the plot's table fails"
     said = refusal(w, "T1:T", "a")
     advice = suggestion_of(said)
     assert NO_PLACE in advice and "YET" in said
     assert "no longer a column" not in said and "only possible before" not in said and "of any table" not in said
-    assert SCOPE not in said and "T3:Q" not in advice and "cannot be drawn" not in said and "row filter" not in said
+    assert SCOPE not in said and "T3:Q_t3" not in advice and "cannot be drawn" not in said and "row filter" not in said
 
 
 def test_the_refusal_of_a_column_that_survives_at_one_plot_offers_only_that_plot_and_says_the_scope(tmp_path):
     """`q2` is refused at T1:T because the unpivot of plot R is not read, but it still exists in the table of plot P, which nothing is built after. That plot's table is the only place named
     (never T1 or T2 places, never R where it is gone); the drop is written there and the engine builds the table meant. The sentence says the drop removes the column for that plot only."""
     w = world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
-              {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
-    assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P", "q2"),)
+              {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+    assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P_t3", "q2"),)
     said = refusal(w, "T1:T", "q2")
     advice = suggestion_of(said)
-    assert "T3:P" in advice and SCOPE in advice and "T3:R" not in advice and "T2:" not in advice and "T1:" not in advice
+    assert "T3:P_t3" in advice and SCOPE in advice and "T3:R_t3" not in advice and "T2:" not in advice and "T1:" not in advice
     assert "no longer a column" not in said and NO_PLACE not in advice
 
 
@@ -547,19 +553,19 @@ def test_a_renamed_column_is_offered_at_the_plot_under_the_name_it_has_there_and
     and the suggestion names `w`, the name at that table; a drop of `w` there builds with exactly that column gone."""
     rename = {"action": "polars_rename", "mapping": {"q2": "w"}}
     w = world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL, rename]}, "B": {}}, {},
-              {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
-    assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P", "w"),)
+              {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+    assert assert_every_way_out_is_written_and_builds(w, "T1:T", "q2") == (("T3:P_t3", "w"),)
     said = refusal(w, "T1:T", "q2")
-    assert "T3:P" in said and "'w'" in suggestion_of(said) and SCOPE in said
+    assert "T3:P_t3" in said and "'w'" in suggestion_of(said) and SCOPE in said
     assert "no longer a column" not in said and "of any table" not in said
 
 
 def test_a_plot_that_draws_the_column_is_not_offered_and_the_sentence_says_no_place(tmp_path):
     """P draws q2: a drop of q2 at P's table would stop the plot, so it is not offered."""
     w = world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
-              {"P": plot("T", x="q2"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+              {"P": plot("T", x="q2", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert offered_places(w, "T1:T", "q2") == (), "P draws q2"
-    assert any(c.code == PLOT_USES_COLUMN for c in key_drop.DropGate(w.original.raw, w.plans)._index.drop_consequences("T3:P", "q2")), "the walk reads the plot that draws it"
+    assert any(c.code == PLOT_USES_COLUMN for c in key_drop.DropGate(w.original.raw, w.plans)._index.drop_consequences("T3:P_t3", "q2")), "the walk reads the plot that draws it"
     said = refusal(w, "T1:T", "q2")
     assert NO_PLACE in said and SCOPE not in said
 
@@ -567,25 +573,33 @@ def test_a_plot_that_draws_the_column_is_not_offered_and_the_sentence_says_no_pl
 def test_without_the_engines_plan_nothing_is_offered_and_the_sentence_says_the_app_finds_no_place(tmp_path):
     """The declared plan is not proof enough: blind, even a case where the recipe itself shows the column at a plot's table offers nothing."""
     w = world(tmp_path, {"T": NUMBERS, "B": B}, {"T": {"tier1": [], "tier2": [TOTAL]}, "B": {}}, {},
-              {"P": plot("T"), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
+              {"P": plot("T", tier3=[HEAD]), "R": plot("T", tier3=[unpivot(["q1"], ["sample_id"])])})
     assert offered_places(w, "T1:T", "q2", blind=True) == ()
     said = refusal(w, "T1:T", "q2", blind=True)
-    assert NO_PLACE in suggestion_of(said) and SCOPE not in said and "T3:P" not in suggestion_of(said)
+    assert NO_PLACE in suggestion_of(said) and SCOPE not in said and "T3:P_t3" not in suggestion_of(said)
     w2 = join_world(tmp_path / "j", [FILL])
     said2 = refusal(w2, "T1:T", "a", blind=True)
     assert NO_PLACE in suggestion_of(said2) and SCOPE not in said2
 
 
+def only_figures_read(raw: dict, place: str) -> bool:
+    """The one rule of a way out: nothing but figures is built from the place (so a later step or formula cannot break), the place has at least one reader."""
+    graph = build_graph(raw)
+    children = graph.children(place)
+    return bool(children) and all(graph.node(child).kind == "P" for child in children)
+
+
 def test_no_t1_or_t2_place_is_ever_offered_because_a_later_formula_may_read_the_column(tmp_path):
-    """The review's case on the demo recipe: `n50` at T1:Quast no longer offers T1:QA_population_zscore (a later formula reads it, never read by the app, D-0356), nor any T1 or T2 place."""
+    """The review's case on the demo recipe: `n50` at T1:Quast no longer offers T1:QA_population_zscore (a later formula reads it, never read by the app, D-0356), nor any place that something else than a figure reads."""
     orch, loaded, book, found = uncertain_places(DEMO, with_plan=True)
     gate = key_drop.DropGate(loaded.raw, book)
     assert ("T1:Quast", "n50") in found
-    assert all(p.startswith("T3:") for p, _ in gate.ways_out("T1:Quast", "n50"))
+    assert all(only_figures_read(loaded.raw, p) for p, _ in gate.ways_out("T1:Quast", "n50"))
     said = gate.problem("T1:Quast", ["n50"])
-    assert "T1:QA_population_zscore" not in suggestion_of(said) and "T2:" not in suggestion_of(said)
+    assert "T1:QA_population_zscore" not in suggestion_of(said), "a table a later formula reads is never offered"
+    assert "T2:n50_with_zscore" in suggestion_of(said), "a named T2 that only figures read is a last place and is offered (D-1456: a plot owns no table)"
     for place, column in found:
-        assert all(p.startswith("T3:") for p, _ in gate.ways_out(place, column)), (place, column)
+        assert all(only_figures_read(loaded.raw, p) for p, _ in gate.ways_out(place, column)), (place, column)
 
 
 def test_every_way_out_of_every_refusal_of_the_demo_recipe_is_written_and_built_and_changes_only_that_plots_table(tmp_path):
@@ -603,7 +617,7 @@ def test_every_way_out_of_every_refusal_of_the_demo_recipe_is_written_and_built_
             add_step(audit, way, step_drop(name), "because", plans=book)
             after = build_all(orch, DEMO, loaded_from_resolved(loaded, audit.recipe, book), tmp_path / f"a{index}_{j}")
             assert not after.error, (place, column, way, after.error)
-            assert changed_tables(before, after) == {way}, (place, column, way, changed_tables(before, after))
+            assert changed_tables(before, after) == {way} | figures_of(loaded.raw, way), (place, column, way, changed_tables(before, after))
             assert lost_and_rest(before.tables[way], after.tables[way]) == ({name}, set(), True), (place, column, way)
             offered += 1
     assert offered > 0
@@ -627,18 +641,18 @@ def test_a_plot_broken_by_an_audit_step_of_its_tables_gives_the_plain_line_that_
     error = run_error(w, audit)
     text = str(error)
     assert isinstance(error, AuditRunError) and error.step_id == "audit_1a2b3c4d_1" and error.place == "T2:T_t2"
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2:T_t2 cannot be applied: ") and "plot 'Q'" in text and '"c"' in text, text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T2:T_t2 cannot be applied: ") and "'Q_t3'" in text and '"c"' in text, text
     assert_one_line_without_plan(text)
 
 
 def test_a_plot_that_fails_on_its_own_step_names_the_plot_and_that_step_and_blames_no_audit_step(tmp_path):
     """The author's own tier 3 step names a column that does not exist; an unrelated audit step (a row filter at T1:T) changes the plot's key so the plot is built. The failure is the author's:
-    the message names the plot and the step, in one line without the plan, and no audit step."""
+    the message names the place the plot reads (its named T3) and the step, in one line without the plan, and no audit step."""
     w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": [], "tier2": [with_columns(z="pl.lit(1)")]}, "B": {}}, {},
               {"Q": plot("T", tier3=[{"action": "polars_select", "exprs": ["sample_id", "nope"]}])})
     error = run_error(w, w.copy_with("T1:T", {"action": "modif_filter", "column": "a", "op": "ne", "value": "zz", "na": "keep"}))
     text = str(error)
-    assert "plot 'Q'" in text and "polars_select" in text and '"nope"' in text, text
+    assert "'Q_t3'" in text and "polars_select" in text and '"nope"' in text, text
     assert "audit_1a2b3c4d" not in text and "audit step" not in text and error.step_id is None, text
     assert_one_line_without_plan(text)
 
