@@ -128,7 +128,7 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 **The opening build** (D-0326, D-0334, D-0335, D-0336, D-0343, D-0363, D-0372, D-1002; built). When a template opens, HOME builds and stores every table and draws every plot once as the proof that it draws. The first opening shows a progress line in plain words ("tables 12 of 24, plots 5 of 17"). While a template opens, the screen does not keep the previous one (D-0372). The session's copy is checked at every opening (D-1002).
 
 - A plot that receives more than 1,000,000 rows gives a plain warning; nothing is refused (D-0336, D-0363).
-- A table that cannot be built or a plot that cannot be drawn does not refuse the template. A notice names it and the reason, says it may be a problem of the data file, and stays on the page above the theater; the plot shows its own error in its place (D-0766; ADR-107).
+- A table that cannot be built or a plot that cannot be drawn does not refuse the template. A notice names it and the reason, says it may be a problem of the data file, and stays on the page above the theater; the plot shows its own error in its place (D-0766; ADR-107). Every independent fault is one line with its place and table; for each failed place ONE more line says which places and plots below it were not checked, and a fault below a failed place is not told (FROM-HOME-FIX, words PROVISIONAL; `app/modules/opening_build.py`).
 - The toast "loaded" is shown only after an opening that found nothing.
 - What is built and how it is stored belongs to the data engine document.
 
