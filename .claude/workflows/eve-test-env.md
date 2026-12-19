@@ -27,7 +27,7 @@ Not measured yet: write throughput, RAM used by one browser test, the load durin
 
 ## 3. Limits already written (not changed by this file)
 
-- `.claude/rules/rules_verification_testing.md` section 8: headless `-n 4` at most, and only while the 1-minute load is below 10; browser tests one process at a time.
+- `.claude/rules/rules_verification_testing.md` section 8: headless `-n 3` at most (changed 2026-12-19, memory crash of 2026-12-18; every test run through `assets/scripts/run_capped.py`, heavy ones with `--heavy`), and only while the 1-minute load is below 10; browser tests one process at a time.
 - `CLAUDE.md` section 2.1: at most 3 agents at once, 5 for read-only work; one Fable agent at a time (quota).
 - Ledger D-0285: pytest-xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change. The full run before a merge or a push is changed for the browser tests by D-0798 (section 6).
 
@@ -40,7 +40,7 @@ These are the rules the coordinator follows to decide how many tasks run at once
    - Medium: a builder that runs its own tests and the linter.
    - Heavy: the full headless suite; the browser list or a big part of it; a running app (`shiny run`); a Quarto render.
 2. **At most ONE heavy task at a time, on the whole machine (all sessions).** While a heavy task runs, at most one medium task runs beside it, and light tasks run as usual. Never a browser run beside the headless suite.
-3. **Check before a heavy task starts.** The worker runs `cat /proc/loadavg` and `free -h`. It starts only when the 1-minute load is below 6 and at least 2 GiB of swap or 8 GiB of RAM is free. Otherwise it waits a few minutes and checks again, and it says so in its report. The `-n 4` of the headless suite stays.
+3. **Check before a heavy task starts.** The worker runs `cat /proc/loadavg` and `free -h`. It starts only when the 1-minute load is below 6 and at least 2 GiB of swap or 8 GiB of RAM is free. Otherwise it waits a few minutes and checks again, and it says so in its report. The `-n 3` of the headless suite stays.
 4. **Note the load at a flake.** A browser failure that passes when run alone is noted with the load at the time it failed. Flakes from load can then be told apart from real defects.
 5. **Clean up old processes.** Old app processes (`shiny run`) and old browser processes left by earlier runs are stopped after the run that started them. The coordinator asks Eve before it stops a process it did not start.
 6. **Insync.** If Insync is syncing during a heavy run, the run may be slower. Pausing Insync is Eve's choice; no agent does it.
