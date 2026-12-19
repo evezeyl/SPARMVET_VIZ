@@ -37,6 +37,7 @@ from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
 from app.modules.export_fault import ZipMemberCollision, export_fault_text
+from app.modules.export_lineage import lineage_of_recipe
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -1538,72 +1539,13 @@ def define_export_server(input, output, session, *,
             _lineage_per_plot: dict[str, list[str]] = {}
             _lineage_ok = False
             try:
-                from utils.recipe_structure import (
-                    build_plot_lineage as _bpl,
-                    recipe_structure_of_file as _rsf,
-                )
+                from utils.recipe_structure import recipe_structure_of_file as _rsf
                 _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
                     _mnf_str = str(_mnf_path_obj)
                     _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
-                    for _pid, _pspec in all_plots:
-                        _steps = _bpl(_pid, _mnf_str, _mnf_structure)
-                        if not _steps:
-                            continue
-                        _plot_nids: list[str] = []
-                        for _s in _steps:
-                            _nid = f"{_s['schema_id']}__{_s['type']}"
-                            if _nid not in _lineage_nodes:
-                                _lineage_nodes[_nid] = {
-                                    "id": _nid,
-                                    "type": _s["type"],
-                                    "schema_id": _s["schema_id"],
-                                    "label": _s["label"],
-                                    "rel": _s.get("rel", ""),
-                                }
-                            _plot_nids.append(_nid)
-                        _lineage_per_plot[_pid] = _plot_nids
-                        # Derive DAG edges from step sequence.
-                        # Gateway = first join node (if present) else plot_spec.
-                        # All data_source / wrangling nodes connect into the gateway.
-                        _join_s = next(
-                            (_s for _s in _steps if _s["type"] == "join"), None
-                        )
-                        _plot_s = next(
-                            (_s for _s in _steps if _s["type"] == "plot_spec"), None
-                        )
-                        _gw = _join_s or _plot_s
-                        _ei = 0
-                        while _ei < len(_steps):
-                            _es = _steps[_ei]
-                            _en = f"{_es['schema_id']}__{_es['type']}"
-                            if _es["type"] == "data_source":
-                                _nxt = _steps[_ei + 1] if _ei + 1 < len(_steps) else None
-                                if (
-                                    _nxt
-                                    and _nxt["type"] == "wrangling"
-                                    and _nxt["schema_id"] == _es["schema_id"]
-                                ):
-                                    _wn = f"{_nxt['schema_id']}__{_nxt['type']}"
-                                    _lineage_edges.add((_en, _wn))
-                                    if _gw:
-                                        _gwn = f"{_gw['schema_id']}__{_gw['type']}"
-                                        if _wn != _gwn:
-                                            _lineage_edges.add((_wn, _gwn))
-                                    _ei += 2
-                                else:
-                                    if _gw:
-                                        _gwn = f"{_gw['schema_id']}__{_gw['type']}"
-                                        if _en != _gwn:
-                                            _lineage_edges.add((_en, _gwn))
-                                    _ei += 1
-                            elif _es["type"] == "join" and _plot_s:
-                                _lineage_edges.add(
-                                    (_en, f"{_plot_s['schema_id']}__{_plot_s['type']}")
-                                )
-                                _ei += 1
-                            else:
-                                _ei += 1
+                    # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
+                    _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
 
                     if _lineage_nodes:
                         import json as _json
@@ -1621,8 +1563,10 @@ def define_export_server(input, output, session, *,
                                 "lineage for this export. "
                                 "Nodes are deduplicated by schema_id+type — a dataset "
                                 "shared by multiple plots appears only once. "
+                                "Every place of the recipe is a node, also a place that no plot reads; "
+                                "the edges are the edges of the recipe graph. "
                                 "Edge direction: upstream → downstream "
-                                "(data_source → wrangling → join → plot_spec)."
+                                "(data_source → wrangling → join → named place → plot_spec)."
                             ),
                         }
                         zf.writestr(
