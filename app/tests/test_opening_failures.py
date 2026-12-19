@@ -193,7 +193,8 @@ def test_a_fault_of_the_recipe_or_its_data_is_still_found_as_a_problem_of_the_op
     """MUTATION M1 (failure_kind says RECIPE for everything) would pass this one; the two tests above would not."""
     world = Tier3World(tmp_path, tier2=[{"action": "polars_drop", "columns": ["no_such_column"]}])
     result = opening_of(world, draw=real_draw(world))
-    assert result.stopped is None and len(result.problems) == 1 and "tier 2 'c_t2'" in result.problems[0]
+    assert result.stopped is None and len(result.problems) == 2 and "tier 2 'c_t2'" in result.problems[0]
+    assert result.problems[1].startswith("Not checked") and "p_steps" in result.problems[1], "what lies below the failed place is told once"
 
     def draw(plot_id, table):
         raise RuntimeError("the engine says boom")
@@ -261,3 +262,88 @@ def test_a_stop_through_the_real_gate_leaves_the_recipe_available(gate, tmp_path
     assert state["status"] == "error" and version == 0
     assert "tiny" in gate.boot.available_data_analysis_recipes and not gate.boot.rejected_data_analysis_recipes
     assert any(kind == "error" and "not because of the recipe" in text for kind, text in notes)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Every independent fault is told with its place and table; what lies below a failed place is told once as not checked (review of S5, finding B)
+# ---------------------------------------------------------------------------------------------------------------------
+
+BAD_A = {"action": "modif_filter", "column": "no_such_a", "op": "ge", "value": 2, "na": "remove"}
+BAD_B = {"action": "modif_filter", "column": "no_such_b", "op": "ge", "value": 2, "na": "remove"}
+GOOD_STEP = {"action": "polars_head", "n": 3}
+
+
+def two_fault_world(tmp_path, *, t2_a, t2_b, t3_a, t3_b):
+    """The world of `Tier3World` with two named T2 (c_a, c_b) of C and under each a named T3 (t3_a from c_a, t3_b from c_b); a plot reads each place and one reads the table C."""
+    import json
+    world = Tier3World(tmp_path)
+    path = world.data_analysis_recipes_dir / "tiny.yaml"
+    text = path.read_text()
+    head = text[:text.index("joins:")]
+    j = json.dumps
+    path.write_text(head + f"""joins:
+  C:
+    from: [T]
+    tier1: {{steps: []}}
+    tier2:
+      c_a: {{ui_label: A, from: C, steps: {j([t2_a])}}}
+      c_b: {{ui_label: B, from: C, steps: {j([t2_b])}}}
+    tier3:
+      t3_a: {{ui_label: TA, from: c_a, steps: {j([t3_a])}}}
+      t3_b: {{ui_label: TB, from: c_b, steps: {j([t3_b])}}}
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p_c: {{ui_label: Pc, from: C, mapping: {{x: sample_id}}, layers: [{{name: plotnine_geom_bar, params: {{}}}}]}}
+      p_a: {{ui_label: Pa, from: c_a, mapping: {{x: sample_id}}, layers: [{{name: plotnine_geom_bar, params: {{}}}}]}}
+      p_ta: {{ui_label: Pta, from: t3_a, mapping: {{x: sample_id}}, layers: [{{name: plotnine_geom_bar, params: {{}}}}]}}
+      p_tb: {{ui_label: Ptb, from: t3_b, mapping: {{x: sample_id}}, layers: [{{name: plotnine_geom_bar, params: {{}}}}]}}
+""")
+    clear_data_analysis_recipe_cache()
+    return world
+
+
+def test_two_independent_faults_are_each_told_with_their_place_and_table_and_what_is_below_is_told_once(tmp_path):
+    world = two_fault_world(tmp_path, t2_a=BAD_A, t2_b=GOOD_STEP, t3_a=GOOD_STEP, t3_b=BAD_B)
+    result = opening_of(world)
+    assert result.stopped is None
+    own = [p for p in result.problems if not p.startswith("Not checked")]
+    assert len(own) == 2
+    first, second = own
+    assert "tier 2 'c_a' (table 'C')" in first and "no_such_a" in first
+    assert "tier 3 't3_b' (table 'C')" in second and "no_such_b" in second
+    below = [p for p in result.problems if p.startswith("Not checked")]
+    assert len(below) == 2, "ONE line for each failed place that kept others from being checked"
+    from_a = next(p for p in below if "tier 2 'c_a'" in p)
+    from_b = next(p for p in below if "tier 3 't3_b'" in p)
+    assert "t3_a" in from_a and "p_a" in from_a and "p_ta" in from_a and "p_tb" not in from_a and "p_c" not in from_a
+    assert "p_tb" in from_b and "p_ta" not in from_b and "no_such_b" not in from_a
+
+
+def test_a_fault_below_a_failed_place_is_not_told_twice(tmp_path):
+    world = two_fault_world(tmp_path, t2_a=BAD_A, t2_b=GOOD_STEP, t3_a=BAD_B, t3_b=GOOD_STEP)
+    result = opening_of(world)
+    assert sum("no_such_b" in p for p in result.problems) == 0, "the fault of t3_a is below the failed c_a: not looked for, not told"
+    assert sum("no_such_a" in p for p in result.problems) == 1
+    assert sum(p.startswith("Not checked") for p in result.problems) == 1
+
+
+def test_a_recipe_with_no_fault_says_nothing_about_places_not_checked(tmp_path):
+    world = two_fault_world(tmp_path, t2_a=GOOD_STEP, t2_b=GOOD_STEP, t3_a=GOOD_STEP, t3_b=GOOD_STEP)
+    result = opening_of(world)
+    assert result.problems == [] and result.stopped is None
+
+
+def test_a_failed_table_names_what_is_below_it(tmp_path):
+    world = two_fault_world(tmp_path, t2_a=GOOD_STEP, t2_b=GOOD_STEP, t3_a=GOOD_STEP, t3_b=GOOD_STEP)
+    from unittest import mock
+    real = type(world.orch).materialize_tier1
+
+    def failing(self, recipe_id, ident, *a, **kw):
+        raise TransformationError("the join failed")
+    with mock.patch.object(type(world.orch), "materialize_tier1", failing):
+        result = opening_of(world)
+    assert any("table 'C' cannot be built" in p and "the join failed" in p for p in result.problems)
+    below = [p for p in result.problems if p.startswith("Not checked")]
+    assert len(below) == 1 and "table 'C'" in below[0] and all(x in below[0] for x in ("c_a", "c_b", "t3_a", "t3_b", "p_c"))
