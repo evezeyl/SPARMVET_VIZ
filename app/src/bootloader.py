@@ -272,7 +272,7 @@ class Bootloader:
             for removed in remove_orphan_temporaries(anchors):
                 print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
         except OSError as error:
-            print("[Bootloader] " + write_failure_text("The clean-up of the stored tables (leftover files of a killed writer)", anchors, error, reading=True) + " The app starts anyway.")
+            print("[Bootloader] " + write_failure_text("The stored tables, to clean up the leftover files of a killed writer", anchors, error, reading=True) + " The app starts anyway.")
 
         # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
         # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
@@ -299,7 +299,7 @@ class Bootloader:
             old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
         except OSError as error:
             old_tables = []
-            print("[Bootloader] " + write_failure_text("The clean-up of the stored tables (tables of another cache version)", anchors, error, reading=True) + " The app starts anyway.")
+            print("[Bootloader] " + write_failure_text("The stored tables, to clean up those of another cache version", anchors, error, reading=True) + " The app starts anyway.")
         if old_tables:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
                   f"is opened): {', '.join('tables/' + name for name in old_tables)}")
@@ -310,7 +310,7 @@ class Bootloader:
             try:
                 unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
             except OSError as error:
-                print("[Bootloader] " + write_failure_text(f"The clean-up of the stored tables ({folder_key})", self.get_app_folder(folder_key), error, reading=True) + " The app starts anyway.")
+                print("[Bootloader] " + write_failure_text(f"The stored tables ({folder_key}), to clean up those of the older naming", self.get_app_folder(folder_key), error, reading=True) + " The app starts anyway.")
                 continue
             if unnamed:
                 print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "

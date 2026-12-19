@@ -770,7 +770,7 @@
 ## `app/modules/session_import.py`
 - **Role:** `ref`
 - **provides:** `function:import_zip`, `function:session_zip_layout`, `function:imported_line`, `class:ZipLayout`
-- **consumes:** `app/modules/audit_log.py (check_chain_bytes`, `AuditLog`, `EVENT_IMPORTED: ES-4)`, `app/modules/session_manager.py (SessionManager`, `the refusals and checks that Restore shares: steps_hash_refusal`, `session_version_refusal`, `save_data_refusal`, `check_zip_limits`, `SessionImportRefused)`, `app/modules/session_part.py (SESSION_PART_DIR)`, `app/modules/session_register.py (REGISTER_FILE`, `EVENT_IMPORTED`, `find_registers`, `add_event)`, `app/modules/session_data.py (copies_of_register`, `path_in)`, `app/modules/recipe_copy.py (FlatCopy`, `copy_check_refusal: D-1313`, `copy_file_name)`, `app/shared/gate.py (checker_problems: check 10`, `engine_load_problems: check 11)`, `app/modules/name_budget.py (name_problem)`, `app/modules/renamed_keys.py (legacy_session_problem`, `refused_audit_step_in_ghost)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash)`
+- **consumes:** `app/modules/audit_log.py (check_chain_bytes`, `AuditLog`, `EVENT_IMPORTED: ES-4)`, `app/modules/session_manager.py (SessionManager`, `the refusals and checks that Restore shares: steps_hash_refusal`, `session_version_refusal`, `save_data_refusal`, `check_zip_limits`, `SessionImportRefused)`, `app/modules/session_part.py (SESSION_PART_DIR)`, `app/modules/session_register.py (REGISTER_FILE`, `EVENT_IMPORTED`, `find_registers`, `add_event)`, `app/modules/session_data.py (copies_of_register`, `path_in)`, `app/modules/recipe_copy.py (FlatCopy`, `copy_check_refusal: D-1313`, `copy_file_name)`, `app/shared/gate.py (checker_problems: check 10`, `engine_load_problems: check 11)`, `app/modules/name_budget.py (name_problem)`, `app/shared/write_failure.py (WriteFailure`, `is_write_cause)`, `app/modules/renamed_keys.py (legacy_session_problem`, `refused_audit_step_in_ghost)`, `libs/utils/src/utils/table_keys.py (audit_steps_hash)`
 - **consumed_by:** `app/modules/session_manager.py (SessionManager.import_session_zip)`, `app/handlers/session_handlers.py`, `app/tests/test_session_import_one_reader.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-108`, `.claude/design/studies/export_as_session_2026-12/DESIGN.md (section 3)`, `.claude/knowledge/decision_ledger.md (D-0950`, `D-0961`, `D-0971 to D-0973`, `D-0983`, `D-1290`, `D-1296`, `D-1298`, `D-1313`, `D-1317`, `D-1324`, `D-1325`, `D-1330)`
 
@@ -927,8 +927,8 @@
 
 ## `app/shared/write_failure.py`
 - **Role:** `info`
-- **provides:** `function:write_failure_text`, `function:reason_words`, `class:WriteFailure`
-- **consumes:** `libs/utils/src/utils/error_notice.py (notice)`, `libs/utils/src/utils/build_failure.py (MACHINE_ERRNOS)`
+- **provides:** `function:write_failure_text`, `function:reason_words`, `function:is_write_cause`, `class:WriteFailure`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice)`
 - **consumed_by:** `app/modules/temp_folder.py`, `app/modules/session_manager.py`, `app/handlers/export_handlers.py`, `app/src/bootloader.py`, `app/tests/test_write_first_error.py`
 - **doc:** `.claude/knowledge/decision_ledger.md (D-1553: every first write gives a plain error`, `no switch`, `no write test at start; D-0050 no silent error)`
 

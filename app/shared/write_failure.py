@@ -1,7 +1,7 @@
 """
 @deps
-provides: function:write_failure_text, function:reason_words, class:WriteFailure
-consumes: libs/utils/src/utils/error_notice.py (notice), libs/utils/src/utils/build_failure.py (MACHINE_ERRNOS)
+provides: function:write_failure_text, function:reason_words, function:is_write_cause, class:WriteFailure
+consumes: libs/utils/src/utils/error_notice.py (notice)
 consumed_by: app/modules/temp_folder.py, app/modules/session_manager.py, app/handlers/export_handlers.py, app/src/bootloader.py, app/tests/test_write_first_error.py
 doc: .claude/knowledge/decision_ledger.md (D-1553: every first write gives a plain error, no switch, no write test at start; D-0050 no silent error)
 @end_deps
@@ -25,6 +25,11 @@ _REASONS = {
     errno.ENOSPC: ("the disk is full", "free some space on that disk, then try again"),
     errno.EDQUOT: ("the disk quota of the user is used up", "free some space or ask for a larger quota, then try again"),
 }
+
+
+def is_write_cause(error: BaseException) -> bool:
+    """True when the OSError carries the number of a cause that the user can act on (no right, read-only, disk full, quota): a missing file or any other error is not one."""
+    return getattr(error, "errno", None) in _REASONS
 
 
 def reason_words(error: BaseException, verb: str = "write") -> tuple[str, str]:

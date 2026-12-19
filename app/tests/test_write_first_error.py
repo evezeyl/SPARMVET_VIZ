@@ -102,5 +102,46 @@ def test_an_unreadable_store_at_start_says_one_line_and_the_app_starts(tmp_path,
     finally:
         tables.chmod(0o700)
     out = capsys.readouterr().out
-    line = [l for l in out.splitlines() if "clean-up of the stored tables" in l]
+    line = [l for l in out.splitlines() if "to clean up" in l]
     assert line and str(tables) in line[0] and "no right to read there" in line[0] and "starts anyway" in line[0]
+
+
+def _import_screen(tmp_path, monkeypatch):
+    from app.tests.test_session_import_safety import Screen, _session_zip
+    return Screen(tmp_path, monkeypatch), _session_zip("one")
+
+
+def test_the_import_shows_a_write_failure_line(tmp_path, monkeypatch):
+    """The handler shows the plain line of a WriteFailure (stubbed import_zip)."""
+    import app.modules.session_import as si
+    screen, data = _import_screen(tmp_path, monkeypatch)
+    def boom(*a, **k):
+        raise WriteFailure("The imported session", "/x", OSError(errno.ENOSPC, "No space left on device"))
+    monkeypatch.setattr(si, "import_zip", boom)
+    screen.upload_zip(data)
+    assert any("disk is full" in m for m in screen.texts("error")), screen.notes
+
+
+def test_a_plain_oserror_in_the_import_is_not_told_as_a_write_failure(tmp_path, monkeypatch):
+    """A FileNotFoundError (a bug or a bad zip) stays the general "Import failed" line. MUTATION: catch OSError in the handler again -> fails."""
+    import app.modules.session_import as si
+    screen, data = _import_screen(tmp_path, monkeypatch)
+    def boom(*a, **k):
+        raise FileNotFoundError(errno.ENOENT, "No such file")
+    monkeypatch.setattr(si, "import_zip", boom)
+    screen.upload_zip(data)
+    errors = screen.texts("error")
+    assert errors and all("could not be written" not in m for m in errors) and any("Import failed" in m for m in errors), screen.notes
+
+
+def test_a_real_unwritable_sessions_folder_reaches_the_write_failure_line(tmp_path, monkeypatch):
+    """No stub: the sessions folder is read-only; the import says its place and cause."""
+    screen, data = _import_screen(tmp_path, monkeypatch)
+    root = screen.manager.root
+    root.chmod(0o500)
+    try:
+        screen.upload_zip(data)
+    finally:
+        root.chmod(0o700)
+    errors = screen.texts("error")
+    assert errors and str(root) in errors[0] and "no right to write" in errors[0] and "Import failed" not in errors[0], screen.notes
