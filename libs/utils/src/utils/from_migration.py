@@ -18,7 +18,7 @@ form this module does not place, is refused whole with the reason, and nothing i
 the mapping names. A second run finds nothing to do.
 
 # @deps
-# provides: function:migrate_recipe, function:migrate_text_of_plots, class:Outcome
+# provides: function:migrate_recipe, function:write_outcome, function:finish_pending, class:Outcome
 # consumes: libs/utils/src/utils/recipe_migration.py (_content_end)
 # consumed_by: assets/scripts/migrate_from_keyword.py, libs/utils/tests/test_from_migration.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (11.4, 11.5)
@@ -27,7 +27,9 @@ the mapping names. A second run finds nothing to do.
 import bisect
 import copy
 import json
+import os
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -52,6 +54,7 @@ class Outcome:
     repeats: List[str] = field(default_factory=list)          # every repeat found (D-1428, D-1462)
     refused: Optional[str] = None                             # why the recipe was not migrated
     unnamed: List[str] = field(default_factory=list)          # places that need a name the mapping does not give
+    order: List[Path] = field(default_factory=list)           # the files to write, the included files first and the recipe file last
 
 
 # -- the text of one file ------------------------------------------------------------------------------------------------
@@ -182,6 +185,7 @@ class Recipe:
     def __init__(self, path: Path):
         self.path = Path(path)
         self.docs: Dict[Path, Doc] = {}
+        self.crlf: set = set()                                   # the files written with Windows line ends: written back the same way
         self.main = self.load(self.path)
         if self.main.root is None or not isinstance(self.main.root, yaml.MappingNode):
             raise NotPlaced("the file is not a recipe (no mapping at the top)")
@@ -189,7 +193,15 @@ class Recipe:
     def load(self, path: Path) -> Doc:
         path = Path(path)
         if path not in self.docs:
-            self.docs[path] = Doc(path, path.read_text(encoding="utf-8"))
+            text = path.read_bytes().decode("utf-8")
+            if "\r\n" in text:
+                if re.search(r"(?<!\r)\n", text):
+                    raise NotPlaced(f"{path.name} mixes Windows and Unix line ends: make them the same first")
+                self.crlf.add(path)
+                text = text.replace("\r\n", "\n")
+            if "\r" in text:
+                raise NotPlaced(f"{path.name} holds a lone carriage return: this tool does not place it")
+            self.docs[path] = Doc(path, text)
         return self.docs[path]
 
     def follow(self, doc: Doc, node) -> Tuple[Doc, yaml.Node, Optional[str]]:
@@ -314,7 +326,10 @@ class Migration:
         self.read_tables()
         self.read_plots()
         self.read_mapping()
+        self.check_places()
+        self.was_placed = False
         if self.already_placed():
+            self.was_placed = True
             self.rename_components()           # a second run: the places are written, only a name that is still old is replaced
             return
         self.plan()
@@ -357,6 +372,8 @@ class Migration:
             raise NotPlaced(f"the table {key.value} is not a mapping written in the recipe file")
         info = TableInfo(id=table_id or key.value, section=section, key=key, node=node)
         pair2, pair3 = find(node, "tier2"), find(node, "tier3")
+        if node.flow_style and (section == "joins" or pair2 is not None or pair3 is not None or find(node, "ingredients") is not None):
+            raise NotPlaced(f"the table {info.id} is written in flow style ({{...}}): write it in block style first, this tool edits lines")
         if pair2 is not None:
             info.tier2_pair = pair2
             info.tier2 = self.rec.old_tier(self.main, pair2[0], pair2[1])
@@ -388,6 +405,8 @@ class Migration:
                     raise NotPlaced(f"the plot {key.value} writes both target_dataset and from")
                 pair3 = find(node, "tier3")
                 if pair3 is not None:
+                    if node.flow_style:
+                        raise NotPlaced(f"the plot {key.value} is written in flow style ({{...}}) and holds a tier3: write it in block style first")
                     info.tier3_pair = pair3
                     info.tier3 = self.rec.old_tier(doc, pair3[0], pair3[1])
                 self.plots[key.value] = info
@@ -401,8 +420,35 @@ class Migration:
                 self.merge_into[old] = merge["into"]
             self.merged_away.add(merge["tables"][1])
         for pid, entry in (self.mapping.get("places") or {}).items():
+            if "why" in entry and (entry["why"] is None or not str(entry["why"]).strip()):
+                raise NotPlaced(f"place {pid}: `why:` is empty; write the reason or delete the line")
             self.places[pid] = Place(id=pid, kind=entry["kind"], table=entry["table"], source_from=entry["from"], ui_label=entry["ui_label"],
                                      why=entry.get("why"), take=entry.get("take") or {}, same_as=entry.get("same_as"))
+
+    def check_places(self) -> None:
+        """What the mapping alone can be refused for: a name that is also a table, a `from:` that breaks D-1450 or D-1470 (a named T3 reads a named T2 of
+        its own table and never skips it; a named T2 reads its own table, answer 264), a kind that does not fit the steps it takes."""
+        table_ids = {self.new_table(t) for t in self.tables}
+        t2_of_table = {p.table for p in self.places.values() if p.kind == "named_t2" and "tier2_of" in p.take}
+        for place in self.places.values():
+            if place.kind not in ("named_t2", "named_t3"):
+                raise NotPlaced(f"place {place.id}: kind {place.kind!r} is neither named_t2 nor named_t3")
+            if place.id in table_ids:
+                raise NotPlaced(f"place {place.id} has the name of a table of the recipe: one name space per recipe (D-1463); give the place another name")
+            if place.table not in table_ids:
+                raise NotPlaced(f"place {place.id} sits in {place.table!r}, which is not a table of the recipe (after the merges)")
+            if place.kind == "named_t2" and place.source_from != place.table:
+                raise NotPlaced(f"place {place.id}: a named T2 reads its own table ({place.table}), the mapping says {place.source_from!r} (answer 264)")
+            if place.kind == "named_t3":
+                source = self.places.get(place.source_from)
+                if source is None or source.kind != "named_t2" or source.table != place.table:
+                    raise NotPlaced(f"place {place.id}: a named T3 reads a named T2 of its own table ({place.table}); {place.source_from!r} is not one (D-1470)")
+            if "plot" in place.take:
+                if place.kind == "named_t2" and place.table in t2_of_table:
+                    raise NotPlaced(f"place {place.id}: the table {place.table} has a tier 2, so the own steps of a plot go into a named T3, not a named T2 (D-1450)")
+                if place.kind == "named_t3" and place.table not in t2_of_table and not any(
+                        q.kind == "named_t2" and q.table == place.table for q in self.places.values()):
+                    raise NotPlaced(f"place {place.id}: a named T3 needs a named T2 in table {place.table}")
 
     # -- the plan: which place takes which steps, and what each plot reads
     def new_table(self, table_id: str) -> str:
@@ -432,9 +478,11 @@ class Migration:
                 if any(not 1 <= i <= count for i in chosen):
                     raise NotPlaced(f"{place.id} takes steps {chosen} of plot {plot}, which has {count}")
                 covered.setdefault(plot, []).extend(chosen)
-                if place.same_as:
-                    other = place.same_as["plot"]
-                    other_chosen = place.same_as.get("steps") or []
+                for same in (place.same_as if isinstance(place.same_as, list) else [place.same_as] if place.same_as else []):
+                    other = same["plot"]
+                    other_chosen = same.get("steps") or []
+                    if other not in self.plots or self.plots[other].tier3 is None or not all(1 <= i <= self.plots[other].tier3.count for i in other_chosen):
+                        raise NotPlaced(f"{place.id}: same_as names plot {other} with steps {other_chosen}, which the recipe does not hold")
                     mine = [self.old_steps(plot)[i - 1] for i in chosen]
                     theirs = [self.old_steps(other)[i - 1] for i in other_chosen]
                     if mine != theirs:
@@ -769,6 +817,225 @@ def include_text(doc: Doc, tier: OldTier) -> str:
     return text[len("!include"):].strip() if text.startswith("!include") else text
 
 
+COMMENT_FREE_KEYS = {"layers", "theme", "target_dataset", "tier3", "from"}
+
+
+def loaded_with_includes(main: Path, texts: Dict[Path, str]) -> Any:
+    """The recipe as data, the `!include` files read from `texts` (the text a file will have) and else from disk; an include is relative to the recipe's folder."""
+    class Loader(yaml.SafeLoader):
+        pass
+
+    def include(loader, node):
+        target = main.parent / loader.construct_scalar(node)
+        text = texts.get(target)
+        if text is None:
+            text = target.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        return yaml.load(text, Loader=Loader)
+
+    Loader.add_constructor("!include", include)
+    return yaml.load(texts[main], Loader=Loader)
+
+
+def table_nodes(data: dict) -> Dict[str, Tuple[str, dict]]:
+    found: Dict[str, Tuple[str, dict]] = {}
+    for section in SCHEMA_SECTIONS + ("joins",):
+        for tid, node in (data.get(section) or {}).items():
+            found[tid] = (section, node or {})
+    if isinstance(data.get("metadata_schema"), dict):
+        found["metadata_schema"] = ("metadata_schema", data["metadata_schema"])
+    return found
+
+
+def plot_nodes(data: dict) -> Dict[str, Tuple[str, dict]]:
+    found: Dict[str, Tuple[str, dict]] = {}
+    for gid, group in (data.get("analysis_groups") or {}).items():
+        for pid, plot in ((group or {}).get("plots") or {}).items():
+            found[pid] = (gid, plot or {})
+    return found
+
+
+def verify(rec: Recipe, mig: "Migration", old_texts: Dict[Path, str], new_texts: Dict[Path, str]) -> None:
+    """The new text is read again and compared with the plan (D-1428: nothing dropped, nothing invented): the same tables (merged ones once), the same first
+    level, the planned places with their `from:` and exactly their steps, every plot present once with its planned `from:`, and every comment still there."""
+    main = rec.path
+    try:
+        old = loaded_with_includes(main, old_texts)
+        new = loaded_with_includes(main, new_texts)
+    except yaml.YAMLError as exc:
+        raise NotPlaced(f"the new text does not parse ({str(exc).splitlines()[0][:100]}); nothing is written") from None
+    if not isinstance(new, dict):
+        raise NotPlaced("the new text is not a recipe mapping")
+    ot, nt = table_nodes(old), table_nodes(new)
+    expected = {mig.new_table(t) for t in ot}
+    if set(nt) != expected:
+        raise NotPlaced(f"the tables of the new text differ from the plan: missing {sorted(expected - set(nt))}, extra {sorted(set(nt) - expected)}")
+    for tid, (section, onode) in ot.items():
+        if tid in mig.merged_away:
+            continue
+        nnode = nt[mig.new_table(tid)][1]
+        if onode.get("tier1") != nnode.get("tier1"):
+            raise NotPlaced(f"table {tid}: the first level changed")
+        if section == "joins":
+            wanted = []
+            for item in onode.get("ingredients") or onode.get("from") or []:
+                name = mig.new_table(item["dataset_id"] if isinstance(item, dict) else item)
+                if name not in wanted:
+                    wanted.append(name)
+            if nnode.get("from") != wanted or "ingredients" in nnode:
+                raise NotPlaced(f"join {tid}: its `from:` is {nnode.get('from')!r}, the plan says {wanted!r}")
+        elif mig.new_table(tid) == tid:
+            skip = {"tier2", "tier3"}
+            if {k: v for k, v in onode.items() if k not in skip} != {k: v for k, v in nnode.items() if k not in skip}:
+                raise NotPlaced(f"table {tid}: a key other than its tiers changed")
+    planned: Dict[str, Dict[str, set]] = {}
+    for place in ([] if mig.was_placed else mig.places.values()):
+        node = nt[place.table][1]
+        tier = node.get("tier2" if place.kind == "named_t2" else "tier3") or {}
+        entry = tier.get(place.id)
+        if not isinstance(entry, dict):
+            raise NotPlaced(f"place {place.id} is not written in table {place.table}")
+        if entry.get("from") != place.source_from or entry.get("ui_label") != place.ui_label:
+            raise NotPlaced(f"place {place.id}: its label or its `from:` is not the plan's")
+        if "tier2_of" in place.take:
+            old_tier = (ot[place.take["tier2_of"]][1].get("tier2") or {})
+            expected_steps = old_tier.get("steps") or []
+            if old_tier.get("data_engine") != entry.get("data_engine"):
+                raise NotPlaced(f"place {place.id}: its data_engine differs from the tier it replaces")
+        else:
+            plot_old = plot_nodes(old)[place.take["plot"]][1]
+            all_steps = (plot_old.get("tier3") or {}).get("steps") or []
+            chosen = place.take.get("steps") or list(range(1, len(all_steps) + 1))
+            expected_steps = [all_steps[i - 1] for i in chosen]
+        if (entry.get("steps") or []) != expected_steps:
+            raise NotPlaced(f"place {place.id}: its steps are not the steps it takes (an alias, a dropped or a changed step)")
+        planned.setdefault(place.table, {"named_t2": set(), "named_t3": set()})[place.kind].add(place.id)
+    for table, kinds in planned.items():
+        node = nt[table][1]
+        if set(node.get("tier2") or {}) != kinds["named_t2"] or set(node.get("tier3") or {}) != kinds["named_t3"]:
+            raise NotPlaced(f"table {table}: its named places are not exactly the planned ones")
+    op, np_ = plot_nodes(old), plot_nodes(new)
+    if set(op) != set(np_):
+        raise NotPlaced(f"the plots of the new text differ from the old: dropped {sorted(set(op) - set(np_))}, invented {sorted(set(np_) - set(op))}")
+    for pid, (gid, plot) in op.items():
+        if np_[pid][0] != gid:
+            raise NotPlaced(f"plot {pid} moved from group {gid} to {np_[pid][0]}")
+        now = np_[pid][1]
+        if "target_dataset" in now or "tier3" in now:
+            raise NotPlaced(f"plot {pid}: still holds target_dataset or tier3")
+        if "target_dataset" in plot and now.get("from") != mig.plot_from.get(pid):
+            raise NotPlaced(f"plot {pid}: reads {now.get('from')!r}, the plan says {mig.plot_from.get(pid)!r}")
+        for key in set(plot) | set(now):
+            if key in COMMENT_FREE_KEYS:
+                continue
+            if plot.get(key) != now.get(key):
+                raise NotPlaced(f"plot {pid}: the key {key} changed")
+        if len(plot.get("layers") or []) != len(now.get("layers") or []):
+            raise NotPlaced(f"plot {pid}: the number of layers changed")
+    lost = []
+    new_comments = set()
+    for text in new_texts.values():
+        new_comments.update(comment_lines(text.split("\n")))
+    for path, text in old_texts.items():
+        for number, line in enumerate(text.split("\n"), 1):
+            for comment in comment_lines([line]):
+                if comment not in new_comments:
+                    lost.append(f"{path.name} line {number}: {comment[:60]}")
+    if lost:
+        raise NotPlaced("a comment would be lost, move it by hand or tell the tool where it belongs: " + "; ".join(lost[:5]))
+
+
+# -- the starter mapping ---------------------------------------------------------------------------------------------------
+# For a recipe that needs names and has no mapping: one proposal per place that needs a name, written as a mapping file with comments (what the steps are, which
+# plots read the place). Every id and label is a PROPOSAL; nothing is decided by it. Plots whose own steps are identical are proposed as ONE shared place (D-1428,
+# D-1467) with an empty `why:` the person must fill (the migration refuses an empty one).
+
+def words_of(step: Any, limit: int = 90) -> str:
+    """One step in a short line: the action and its first parameters."""
+    if not isinstance(step, dict):
+        return str(step)[:limit]
+    rest = ", ".join(f"{k}={v}" for k, v in step.items() if k != "action")
+    text = f"{step.get('action', '?')}" + (f" ({rest})" if rest else "")
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def short_action(step: Any) -> str:
+    name = str(step.get("action", "step")) if isinstance(step, dict) else "step"
+    for prefix in ("polars_", "modif_", "step_"):
+        if name.startswith(prefix):
+            return name[len(prefix):].replace("_", " ")
+    return name.replace("_", " ")
+
+
+def token(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_") or "steps"
+
+
+def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
+    """(the text of a starter mapping for the recipe at `path` under the mapping key `key`, notes). The text is None when the recipe needs no name."""
+    recipe = Recipe(Path(path))
+    mig = Migration(recipe, None, {}, {}, Outcome())
+    mig.read_tables()
+    mig.read_plots()
+    used = set(mig.tables)
+    def free(base: str) -> str:
+        name, n = base, 2
+        while name in used:
+            name, n = f"{base}_{n}", n + 1
+        used.add(name)
+        return name
+    blocks: List[str] = []
+    plot_lines: List[str] = []
+    t2_name: Dict[str, str] = {}
+    for tid, table in mig.tables.items():
+        if table.tier2 is not None and table.tier2.count:
+            steps = [without_comment_keys(plain(n)) for n in table.tier2.steps.value]
+            pid = free(f"{tid}_prepared")
+            t2_name[tid] = pid
+            blocks.append(starter_block(pid, "named_t2", tid, tid, f"{tid} after: " + ", ".join(short_action(x) for x in steps[:3]) + (", ..." if len(steps) > 3 else ""),
+                                        {"tier2_of": tid}, steps, [], None))
+    groups: Dict[Tuple[str, str], List[str]] = {}
+    for plot_id, plot in mig.plots.items():
+        if plot.tier3 is not None and plot.tier3.count and plot.target is not None:
+            groups.setdefault((plot.target[1].value, repr(mig.old_steps(plot_id))), []).append(plot_id)
+    for (table, _), plot_ids in groups.items():
+        steps = mig.old_steps(plot_ids[0])
+        kind = "named_t3" if table in t2_name else "named_t2"
+        source = t2_name.get(table, table)
+        base = f"{token(plot_ids[0])}_steps" if len(plot_ids) == 1 else f"shared_{token(table)}_steps"
+        pid = free(base)
+        label = f"{table}, then: " + ", ".join(short_action(x) for x in steps[:3]) + (", ..." if len(steps) > 3 else "")
+        count = len(steps)
+        blocks.append(starter_block(pid, kind, table, source, label, {"plot": plot_ids[0], "steps": list(range(1, count + 1))}, steps, plot_ids,
+                                    [{"plot": o, "steps": list(range(1, count + 1))} for o in plot_ids[1:]] or None))
+        for o in plot_ids:
+            plot_lines.append(f"      {o}:\n        from: {pid}")
+    if not blocks:
+        return None, []
+    text = (f"# STARTER MAPPING for {key}, written by migrate_from_keyword.py --write-mapping.\n"
+            "# Every id and every ui_label below is a PROPOSAL made from what the recipe holds: rename them, they are yours to choose.\n"
+            "# Fill every `why: ''` (the reason this place exists) or delete the line: the migration refuses an empty one.\n"
+            "# The tool never merges two tables and never moves a step by itself; add `join_merges` by hand only if you want it.\n"
+            f"recipes:\n  {key}:\n    places:\n" + "\n".join(blocks) + "\n    plots:\n" + "\n".join(plot_lines) + "\n")
+    return text, [f"{len(blocks)} place(s) proposed"]
+
+
+def starter_block(pid: str, kind: str, table: str, source: str, label: str, take: dict, steps: List[Any], plots: List[str], same_as: Optional[list]) -> str:
+    lines = [f"      # PROPOSAL (id and ui_label). Steps in words:" if len(plots) < 2 else
+             f"      # PROPOSAL (id and ui_label). Plots {', '.join(plots)} hold exactly these steps: proposed as one shared place, written once."]
+    lines += [f"      #   {i}. {words_of(x)}" for i, x in enumerate(steps, 1)]
+    lines += [f"      {pid}:", f"        kind: {kind}", f"        table: {table}", f"        ui_label: {quote(label)}", f"        from: {source}"]
+    if len(plots) > 1:
+        lines.append("        why: ''")
+    lines.append("        take:")
+    for k, v in take.items():
+        lines.append(f"          {k}: {v}")
+    if same_as:
+        lines.append("        same_as:")
+        for item in same_as:
+            lines += [f"        - plot: {item['plot']}", f"          steps: {item['steps']}"]
+    return "\n".join(lines)
+
+
 def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optional[Dict[str, str]] = None,
                    replacements: Optional[Dict[str, dict]] = None) -> Outcome:
     """Migrate one recipe file and the fragments it includes; nothing is written here: `Outcome.files` holds the new text of every file that changes.
@@ -779,9 +1046,15 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
     out = Outcome()
     try:
         recipe = Recipe(Path(path))
-        Migration(recipe, mapping, old_components or {}, replacements or {}, out).run()
-        out.files = {p: doc.result() for p, doc in recipe.docs.items() if doc.edits}
-        out.files = {p: t for p, t in out.files.items() if t != recipe.docs[p].text}
+        mig = Migration(recipe, mapping, old_components or {}, replacements or {}, out)
+        mig.run()
+        new = {p: doc.result() for p, doc in recipe.docs.items() if doc.edits}
+        new = {p: t for p, t in new.items() if t != recipe.docs[p].text}
+        if new:
+            old_texts = {p: doc.text for p, doc in recipe.docs.items()}
+            verify(recipe, mig, old_texts, {**old_texts, **new})
+        out.order = [p for p in new if p != recipe.path] + ([recipe.path] if recipe.path in new else [])
+        out.files = {p: (t.replace("\n", "\r\n") if p in recipe.crlf else t) for p, t in new.items()}
     except NotPlaced as refusal:
         out.files = {}
         out.refused = str(refusal)
@@ -789,3 +1062,72 @@ def migrate_recipe(path, mapping: Optional[dict] = None, old_components: Optiona
         out.files = {}
         out.refused = f"the file cannot be parsed ({str(exc).splitlines()[0][:80]})"
     return out
+
+
+# -- writing the files -----------------------------------------------------------------------------------------------------
+# Every new text is complete before the first byte is written. Each is first written beside its file as `<name>.from-migration.tmp` (and flushed to disk); then a
+# manifest `<recipe>.from-migration.pending` lists them; then each temporary file replaces its file with os.replace (the included files first, the recipe file
+# last). An interrupted run leaves the manifest and the temporary files that are not yet in place: `finish_pending` completes it, so the second run finishes the
+# first, and no file is ever half written.
+
+TEMP_SUFFIX = ".from-migration.tmp"
+PENDING_SUFFIX = ".from-migration.pending"
+BACKUP_SUFFIX = ".before-from"
+
+
+def pending_file(recipe: Path) -> Path:
+    recipe = Path(recipe)
+    return recipe.with_name(recipe.name + PENDING_SUFFIX)
+
+
+def backup_path(path: Path) -> Path:
+    candidate = path.with_name(path.name + BACKUP_SUFFIX)
+    n = 1
+    while candidate.exists():
+        candidate = path.with_name(f"{path.name}{BACKUP_SUFFIX}.{n}")
+        n += 1
+    return candidate
+
+
+def _write_flushed(path: Path, data: bytes) -> None:
+    with open(path, "wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def write_outcome(recipe: Path, files: Dict[Path, str], order: List[Path], backup: bool = True) -> List[Path]:
+    """Write the files of one migrated recipe as described above; returns the files written. The originals are copied beside the file first when `backup`."""
+    recipe = Path(recipe)
+    if pending_file(recipe).exists():
+        raise NotPlaced(f"{pending_file(recipe).name} exists: an earlier run was interrupted; finish it first")
+    order = list(order)
+    for path in order:
+        _write_flushed(path.with_name(path.name + TEMP_SUFFIX), files[path].encode("utf-8"))
+    backups = {}
+    if backup:
+        for path in order:
+            if path.exists():
+                backups[str(path)] = str(backup_path(path))
+                shutil.copy2(path, backups[str(path)])
+    manifest = pending_file(recipe)
+    staged = manifest.with_name(manifest.name + ".new")
+    _write_flushed(staged, json.dumps({"targets": [str(p) for p in order], "backups": backups}, indent=1).encode("utf-8"))
+    os.replace(staged, manifest)
+    return finish_pending(recipe)
+
+
+def finish_pending(recipe: Path) -> List[Path]:
+    """Complete an interrupted write of this recipe: every temporary file that is still there replaces its file; then the manifest goes. Nothing pending: [] ."""
+    manifest = pending_file(recipe)
+    if not manifest.exists():
+        return []
+    done = []
+    for target in json.loads(manifest.read_text(encoding="utf-8"))["targets"]:
+        target = Path(target)
+        temp = target.with_name(target.name + TEMP_SUFFIX)
+        if temp.exists():
+            os.replace(temp, target)
+        done.append(target)
+    manifest.unlink()
+    return done
