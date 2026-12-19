@@ -52,8 +52,13 @@ def sound(monkeypatch):
         monkeypatch.setattr(module, "integrity_errors", lambda *a, **k: [])
 
 
+def original(world):
+    """The recipe as the app loads it: an audit copy is made from this."""
+    return copy.deepcopy(table_keys.load_data_analysis_recipe(world.recipe_path).raw)
+
+
 def copy_with(world, plot, *steps, raw=None):
-    made, plan = with_place_for_one_plot(raw or world.raw, plot)
+    made, plan = with_place_for_one_plot(raw or original(world), plot)
     named_place_index(made)[plan.place_id][2]["steps"].extend(copy.deepcopy(list(steps)))
     return made, plan
 
@@ -62,7 +67,7 @@ def run(world, made):
     return audit_run.run_audit(world.orch, RECIPE_ID, made, world.anchors, world.audit_dir)
 
 
-def test_the_place_is_the_audited_table_of_its_plot_and_of_no_other(world, sound):          # MUTATIONS A1, A2, A3
+def test_the_place_is_the_audited_table_of_its_plot_and_of_no_other(world, sound):          # MUTATIONS A1, A2
     made, plan = copy_with(world, "p_steps", audit_filter("group", "ne", "A"))
     done = run(world, made)
     want = world.direct().filter(pl.col("group") != "A")
@@ -76,7 +81,7 @@ def test_the_place_is_the_audited_table_of_its_plot_and_of_no_other(world, sound
 
 
 def test_a_step_at_the_shared_t3_and_one_for_the_plot_add_up(world, sound):
-    both = copy.deepcopy(world.raw)
+    both = original(world)
     both["joins"]["J"]["tier3"]["j3"]["steps"].append(audit_filter("group", "ne", "D", number=2))
     made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"), raw=both)
     done = run(world, made)
@@ -84,13 +89,17 @@ def test_a_step_at_the_shared_t3_and_one_for_the_plot_add_up(world, sound):
     assert done.plot_table("p_steps").collect()["group"].to_list() == ["B", "C"] and done.plot_table("p_steps2").collect()["group"].to_list() == ["A", "B", "C"]
 
 
-def test_a_removal_above_the_mean_computes_it_again_for_both_plots(world, sound):
-    above = copy.deepcopy(world.raw)
+def test_a_removal_above_the_mean_computes_it_again_for_both_plots(world, sound):          # MUTATION A3
+    above = original(world)
     above["joins"]["J"]["tier2"]["j2"]["steps"].append(audit_filter("sample_id", "ne", "s3", number=2))
     made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"), raw=above)
+    for plot in ("p_steps", "p_steps2"):
+        world.table(plot)
+    first = world.stored()
     done = run(world, made)
     assert done.plot_table("p_steps").collect().to_dict(as_series=False) == {"group": ["B", "C", "D"], "mean_score": [4.0, None, 4.0]}
     assert done.plot_table("p_steps2").collect()["mean_score"].to_list() == [2.0, 4.0, None, 4.0]
+    assert {name: held for name, held in world.stored().items() if name in first} == first          # the audited named T2 above it is never written over the original's
 
 
 def test_a_step_that_changes_no_row_is_run_and_the_plot_is_not_affected(world, sound):
@@ -132,7 +141,7 @@ def test_the_effects_of_a_tried_step_name_the_place_and_the_plot(world, sound): 
 
 
 def test_every_place_has_a_plan_the_place_for_one_plot_too(world):          # MUTATIONS C1, C2
-    made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"), {"action": "polars_drop", "columns": ["mean_score"], "id": "audit_0a1b2c3d_2", "comment": "not shown"})
+    made, _ = copy_with(world, "p_steps", audit_filter("group", "ne", "A"), {"action": "polars_drop", "columns": ["mean_score"], "id": "audit_0a1b2c3d_2", "comment": "not shown"}, raw=world.raw)
     world.write(made)
     loaded = table_keys.load_data_analysis_recipe(world.recipe_path)
     book, graph = compose_plan_book(world.orch, RECIPE_ID, loaded), build_graph(made)
@@ -146,7 +155,7 @@ def test_every_place_has_a_plan_the_place_for_one_plot_too(world):          # MU
 
 
 def test_the_opening_builds_the_place_after_the_t3_it_reads_and_sweeps_what_is_gone(world):          # MUTATIONS O1, O2, O3
-    made, plan = copy_with(world, "p_steps", audit_filter("group", "ne", "A"))
+    made, plan = copy_with(world, "p_steps", audit_filter("group", "ne", "A"), raw=world.raw)
     tier3 = made["joins"]["J"]["tier3"]
     made["joins"]["J"]["tier3"] = {plan.place_id: tier3[plan.place_id], "j3": tier3["j3"]}          # written first, built after
     assert [ident for kind, ident, _ in plan_places(made) if kind == opening_build.TIER3] == ["j3", plan.place_id]
