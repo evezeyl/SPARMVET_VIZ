@@ -150,13 +150,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-18): this is already decided (D-1317 four buttons, D-1340 field "Import bundle" in the Reproducibility bundle panel, D-1342 each import takes only its own zip). No change of place. Only note for the `from:` work: the panel is shown only when a recipe is chosen, while the import needs none; not asked now.
 
 249.21 **HASH-REC-BUILD** (yes/no): the wait for the export design is gone (ES-7 built). May it start? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): b. The record hash `Rec` (D-1276) is built AFTER the `from:` slices, once, on the final place model (the audit steps live at places).
 
 249.22 **TEMPLATE-VERSIONING-V3** (yes/no): after D-1062 (content decides the session) is the version label of D-1029 still wanted? Recommend: no, drop it (the content hash does the job).
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Drop the label rule of D-1029 (refusing a template whose content changed while its label did not); D-1062 (content decides the session) stands. `info.version` may stay as an optional free label that is shown and not checked. READING of the last part, flagged.
 
 249.23 **SESSION-NEW-WITHOUT-DELETE** (yes/no): the main part is done by D-1061. Keep only "convert a session later" and "log of template changes" as one small deferred task? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Keep only "convert a session to the new template later" and "log of template changes" as ONE small deferred task; decide when the `from:` build is done (audit steps live at places).
 
 249.24 **AUDIT-FOLDER-WARNING-AND-DOCS** (yes/no): no audit recipe file exists any more (D-1292). Keep only the warning text in the Session docs? Recommend: yes.
    Your answer (Eve, 2026-12-19): old premise (no audit folder, D-1280, D-1292): rewrite the task to keep only the warning text in the Session docs. READING, flagged: she said old tasks that do not fit are rewritten or dropped.
@@ -170,7 +170,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### BLUEPRINT and TEST_LAB
 
 249.27 **RECIPE-UPLOAD-HANDLER-OVERWRITES and INGESTION-DISPLAY-NAME-AS-LAUNCH-VALUE**: the dead upload handler (`btn_ingest` is in no UI file). Options: delete it / give it a button with the D-0390 refusal / leave it guarded by the test. Recommend: delete.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Delete the dead ingest handler (`app/handlers/ingestion_handlers.py`, its registration at `app/src/server.py:276`, the CSS rule `config/ui/theme.css:183`, the doc and UML mentions, the guard test `test_ingestion_handler_reachability.py`; check `test_recipe_file_authority.py:36` and the `@deps`/dependency index). Verified not used: the panel was removed on 2026-05-01 (commit fd6dea2c); recipes now come by bundle import and BLUEPRINT, the default datasets of a recipe are in `<recipe>.data.yaml` (D-1022). Closes RECIPE-UPLOAD-HANDLER-OVERWRITES and INGESTION-DISPLAY-NAME-AS-LAUNCH-VALUE with the deletion.
 
 249.28 **TESTLAB-REVIEW-1**: TEST_LAB is rebuilt (D-1187, TL1 to TL10). Close the 15 fixes the rebuild covers and list the rest as new TL tasks? (yes/no) Recommend: yes.
    Your answer (Eve, 2026-12-19): close the 15 fixes of TESTLAB-REVIEW-1 that the rebuild (D-1187, TL1 to TL10) covers; list the rest as new TL tasks (scout-verified; the coordinator lists which are covered). READING, flagged.
@@ -185,7 +185,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.33 **TB-W**: read the "Stack batches" words in `TEST_LAB.md`; they block TB3. Say when you can.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design.
 
 249.35 **RECIPE-NAME-RULE and WRITE-TEST-AT-START**: still wanted? Recommend: narrow RECIPE-NAME-RULE to a check in the upload and the BLUEPRINT save only (the writers it names are gone); keep WRITE-TEST-AT-START as it is.
    Your answer: ______
