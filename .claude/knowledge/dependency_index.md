@@ -707,6 +707,11 @@
 - **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_plot_seeds.py`
 - **doc:** `.claude/knowledge/architecture_decisions.md#ADR-104`, `.claude/rules/rules_viz_factory.md#8`
 
+## `app/modules/program_run.py`
+- **Role:** `ref`
+- **provides:** `function:run_group`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_program_run.py`, `app/tests/test_audit_steps_table.py`, `app/tests/test_export_names.py`, `app/tests/test_report_pdf_layout.py`, `app/tests/test_lineage_diagrams.py`
+
 ## `app/modules/qmd_text.py`
 - **Role:** `ref`
 - **provides:** `function:plain`, `function:code`, `function:yaml_string`, `function:mermaid_label`, `function:one_line`
@@ -1418,6 +1423,10 @@
 - **provides:** `test:plot_render_recipe_move`
 - **consumes:** `libs/utils/src/utils/plot_render_recipe.py (plot_render_recipe)`, `libs/utils/src/utils/config_loader.py`, `libs/utils/src/utils/recipe_tiers.py (plot_entries)`
 
+## `app/tests/test_program_run.py`
+- **Role:** `info`
+- **consumes:** `app/modules/program_run.py`
+
 ## `app/tests/test_recipe_edit_home_gate.py`
 - **Role:** `info`
 - **consumes:** `app/modules/home_data_check.py`, `libs/utils/src/utils/recipe_edit.py`
@@ -1891,9 +1900,9 @@
 
 ## `libs/test_lab/src/test_lab/batches.py`
 - **Role:** `info`
-- **provides:** `function:propose_types`, `function:stack`, `function:write_stacked`, `function:log_text`, `function:read_combined`, `function:analyse`, `function:write_choices`, `function:choices_log_text`, `function:read_record`, `class:Batch`, `class:Proposal`, `class:Stacked`, `class:StackRefused`, `class:Combined`, `class:Analysis`, `class:Choices`, `class:Applied`, `constant:BATCH_COLUMN`, `constant:CHOICES_LOG_FILE`
+- **provides:** `function:propose_types`, `function:match_pattern`, `function:check_pattern`, `function:read_stack_record`, `class:Matching`, `class:TypeSelection`, `class:Unmatched`, `function:stack`, `function:write_stacked`, `function:log_text`, `function:read_combined`, `function:analyse`, `function:write_choices`, `function:choices_log_text`, `function:read_record`, `class:Batch`, `class:Proposal`, `class:Stacked`, `class:StackRefused`, `class:Combined`, `class:Analysis`, `class:Choices`, `class:Applied`, `constant:BATCH_COLUMN`, `constant:CHOICES_LOG_FILE`
 - **consumes:** `test_lab.reading (the strict read`, `the empty rows)`, `test_lab.change_tables (tsv_bytes)`, `test_lab.cleaning (MISSING_WORDS)`, `utils.value_variants (the look-alike groups)`, `standard library`
-- **consumed_by:** `libs/test_lab/tests/test_batches.py`, `libs/test_lab/tests/test_batches_ids.py`
+- **consumed_by:** `libs/test_lab/tests/test_batches.py`, `libs/test_lab/tests/test_batches_ids.py`, `libs/test_lab/tests/test_batches_patterns.py`
 - **doc:** `.claude/design/spaces/TEST_LAB.md#10`, `D-1211`, `D-1254`
 
 ## `libs/test_lab/src/test_lab/bootstrapper.py`
@@ -1932,7 +1941,7 @@
 ## `libs/test_lab/src/test_lab/reading.py`
 - **Role:** `info`
 - **provides:** `function:read_text`, `function:read_workbook`, `function:automatic`, `function:header_items`, `function:proposal`, `function:spell`, `function:whole_number_columns`, `function:xls_items`, `class:Read`, `class:Workbook`, `class:Automatic`, `class:Change`, `class:Counts`, `class:HeaderItem`, `class:ShownStored`, `class:Damage`, `class:XlsWholeNumbers`, `class:ReadRefused`
-- **consumes:** `utils.text_encoding (the one detector)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
+- **consumes:** `utils.text_encoding (the one detector)`, `hashlib (the SHA-256 of the bytes parsed)`, `polars (the trim)`, `openpyxl (.xlsx)`, `fastexcel (.xls)`, `standard library`
 - **consumed_by:** `libs/test_lab/src/test_lab/cleaning.py`, `libs/test_lab/tests/test_reading.py`
 - **doc:** `.claude/design/studies/testlab_2026-12/round4/design.md#4`, `.claude/design/studies/testlab_2026-12/round4/design.md#5.7`, `D-1164`, `D-1176`, `D-1189`, `D-1195`, `D-1199`
 
@@ -2639,6 +2648,11 @@
 - **consumed_by:** `any YAML plot spec using these component names`, `libs/viz_factory/src/viz_factory/viz_factory.py (via registry)`
 - **doc:** `.claude/rules/rules_viz_factory.md`
 
+## `libs/viz_factory/src/viz_factory/own_defaults.py`
+- **Role:** `plot`
+- **provides:** `function:install_owned_defaults`
+- **consumed_by:** `libs/viz_factory/src/viz_factory/viz_factory.py`, `libs/viz_factory/tests/test_default_leak.py`
+
 ## `libs/viz_factory/src/viz_factory/parameters.py`
 - **Role:** `plot`
 - **provides:** `function:exact_parameters`, `function:accepted_names`, `function:canonical_name`, `function:is_layer`, `function:is_geom`, `class:ComponentParameterError`, `constant:LAYER_ARGUMENTS`
@@ -2689,7 +2703,7 @@
 ## `libs/viz_factory/src/viz_factory/viz_factory.py`
 - **Role:** `plot`
 - **provides:** `class:VizFactory`, `function:VizFactory.render`, `constant:DEFAULT_RANDOM_STATE`, `function:draw_checked and function:show_draw_errors (re-exported from checked_plot.py)`
-- **consumes:** `libs/viz_factory/src/viz_factory/group_order.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/font_check.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/pipeline_error.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`
+- **consumes:** `libs/viz_factory/src/viz_factory/group_order.py`, `libs/viz_factory/src/viz_factory/own_defaults.py`, `libs/viz_factory/src/viz_factory/registry.py`, `libs/viz_factory/src/viz_factory/plot_config_resolver.py`, `libs/viz_factory/src/viz_factory/checked_plot.py`, `libs/viz_factory/src/viz_factory/font_check.py`, `libs/viz_factory/src/viz_factory/errors.py`, `libs/utils/src/utils/errors.py`, `libs/utils/src/utils/pipeline_error.py`, `libs/utils/src/utils/filter_values.py`, `libs/utils/src/utils/engines.py`, `libs/utils/src/utils/missing_values.py`, `libs/utils/src/utils/na_choice.py`
 - **consumed_by:** `libs/viz_factory/src/viz_factory/engine_python_plotnine.py (the entry that app/shared/engines.py hands to app/src/server.py`, `HOME`, `the export`, `Blueprint and the gallery through PlotEngines)`, `app/handlers/home_theater.py (show_draw_errors)`, `app/tests/test_render_every_plot.py`, `libs/viz_factory/tests/`
 - **doc:** `.claude/rules/rules_viz_factory.md`, `.claude/knowledge/architecture_decisions.md (ADR-081`, `ADR-090`, `ADR-094`, `ADR-106)`
 
