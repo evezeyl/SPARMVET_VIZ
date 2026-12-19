@@ -151,7 +151,7 @@ def test_the_audited_removal_really_removes_the_rows_from_the_data(world):
 def test_an_export_whose_audit_steps_cannot_run_is_refused_with_the_reason(world):
     """PLOT-TABLE-ORDER-1: the text of EXPORT_NOT_CREATED.txt gives the reason the audit copy names (the step, its place, the engine's words)
     and the plot whose table showed it; the steps themselves refuse to run on the table (the filter on a column the drop removed)."""
-    from app.handlers.export_handlers import blocked_audit_notice
+    from app.modules.export_audit_check import StepFailure, blocked_audit_notice
     from app.modules.audit_run import AuditRunError
 
     nodes = filter_nodes([{"column": "sample_id", "op": "ne", "value": "s2", "dtype": "Utf8"}], ["group"])
@@ -159,6 +159,6 @@ def test_an_export_whose_audit_steps_cannot_run_is_refused_with_the_reason(world
     with pytest.raises(Exception, match="group"):
         audited_frame(base(world), nodes).collect()
     error = AuditRunError("The audit step audit_1a2b3c4d_3 at T3:the_plot cannot be applied: column 'group' is not in the table", "audit_1a2b3c4d_3", "T3:the_plot")
-    text = blocked_audit_notice([("the_plot", error)])
+    text = blocked_audit_notice([StepFailure(error.step_id, error.place, str(error), plots=["the_plot"])])
     assert text.startswith("EXPORT NOT CREATED") and "'the_plot'" in text
     assert "audit_1a2b3c4d_3" in text and "T3:the_plot" in text and "group" in text and "nothing was exported" in text

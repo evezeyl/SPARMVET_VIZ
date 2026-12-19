@@ -61,9 +61,9 @@ from app.modules.data_analysis_recipe_validator import export_contact_readme_lin
 from app.modules.t3_audit_engine import _op_label, between_prose
 from utils.filter_words import no_value_words, value_text
 from utils.na_choice import na_of
-from utils.errors import IngestionError
 from app.modules.audit_view import AUDIT_ERRORS
-from app.modules.audit_run import AuditRunError
+from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, failure_of
+from app.modules.audit_run import AuditRunError, explain_failure
 from app.modules.plan_composer import compose_plan_book
 from utils.audit_copy import integrity_errors
 from app.modules import audit_log as _audit_log_mod
@@ -441,21 +441,6 @@ def refusal_for_build_changes(changes: list[str], view_keys, current_keys, notif
     notify("Export blocked: " + "; ".join(changes) + " while a table of this export was being built. "
            "Reload the page (F5), check the plots, then export again.", type="error", duration=None)
     return blocked_export_zip(blocked_export_notice(changes, view_keys, current_keys, during_build=True, tables=tables))
-
-
-def blocked_audit_notice(failing: list) -> str:
-    """Text of `EXPORT_NOT_CREATED.txt` when the audit steps cannot run in their recorded order: the reason of the failure (the audit copy names the step and its place), and the
-    plot whose table showed it."""
-    lines = ["EXPORT NOT CREATED", "",
-             "The audit steps cannot run in the order they were recorded:", ""]
-    for plot_id, error in failing:
-        lines += ([f"Found when the audit copy of the recipe was made:", str(error), ""] if plot_id == "the audit steps"
-                  else [f"Found when the table of the plot '{plot_id}' was built:", str(error), ""])
-    lines += ["What it means: the table, the plot and the recipe that the export writes would not agree, or the recipe would stop.",
-              "In a scientific export that must never happen silently, so nothing was exported.",
-              "",
-              "What to do: remove the step named for each plot in its audit list (right panel), check the plots, export again."]
-    return "\n".join(lines)
 
 
 # What is true for a user who has a bundle and wants the figures of its report (VERIF-FIX-2): the pictures are in the folders
@@ -1128,6 +1113,7 @@ def define_export_server(input, output, session, *,
         # The audit copy (D-1456, D-1469): made once from the committed place nodes, as HOME makes it; the audit steps are applied to the plots whatever the mode on screen is.
         # A copy that cannot be made or run blocks the export with the reason (never a bundle that differs from its figures).
         _audit_graph = None
+        _audit_recipe: dict = {}
         _audit_loaded = _audit_keys = _audit_dir = None
         _audit_failure: list = []
         if _place_nodes_all:
@@ -1141,9 +1127,10 @@ def define_export_server(input, output, session, *,
                 _audit_loaded = loaded_from_resolved(_original, _audit_copy.recipe, _plans)
                 _audit_keys = orchestrator.compute_data_analysis_recipe_keys(data_analysis_recipe_id, loaded=_audit_loaded)
                 _audit_graph = build_graph(_audit_copy.recipe)
+                _audit_recipe = _audit_copy.recipe
                 _audit_dir = Path(tempfile.mkdtemp(prefix="sparmvet_export_audit_"))     # the audit's own tables, never the folder of the original's (removed with the reader)
             except AUDIT_ERRORS as _error:
-                _audit_failure.append(("the audit steps", _error))
+                _audit_failure.append(failure_of(_error, _audit_recipe, _graph0, [_pid for _pid, _ in all_plots]))
         _reader = _ep.PlaceReader(orchestrator, data_analysis_recipe_id, bootloader.get_app_folder("tables"), export_keys, _on_build_change,
                                   audit_loaded=_audit_loaded, audit_dir=_audit_dir, audit_keys=_audit_keys, owns_audit_dir=True)
 
@@ -1168,18 +1155,20 @@ def define_export_server(input, output, session, *,
 
         # PLOT-TABLE-ORDER-1: check before anything is written. If the audit steps cannot run (in their recorded order), the table, the plot and the exported recipe would differ or
         # fail: nothing is exported. The one read of the export builds the audit copy, which names the step and its place; one error is told, not one per plot.
-        _failing: list[tuple[str, Exception]] = list(_audit_failure)
-        for _p, _s in all_plots:
-            if _failing or _p not in audited_plots:
-                continue
-            try:
-                _read_plot_table(_p).collect_schema()
-            except (*AUDIT_ERRORS, IngestionError) as _error:      # a step that cannot run on the table raises IngestionError from the build of the audited table
-                _failing.append((_p, _error))
+        _failing: list[StepFailure] = list(_audit_failure)
+        if not _failing and _audit_graph is not None:
+            # every audited place the export writes and every audited plot table is read once; a failure of a step is named (step, reason, place, plots) by the audit run's own way of finding
+            # the step, a failure of the machine or an unknown one is raised, never told as a fault of a step (`export_audit_check`)
+            _reads = [(f"place {_n}", _n, None, (lambda _n=_n: _reader.place(_audit_graph, _n, audited=True).collect())) for _n in sorted(_ep.audited_nodes(_audit_graph))]
+            _reads += [(f"plot {_p}", None, _p, (lambda _p=_p: _read_plot_table(_p).collect_schema())) for _p, _s in all_plots if _p in audited_plots]
+            _failing = check_reads(
+                _reads,
+                lambda _error, _node, _plot: explain_failure(orchestrator, data_analysis_recipe_id, _audit_recipe, bootloader.get_app_folder("tables"), _audit_dir, _error, node=_node, plot=_plot),
+                _audit_recipe, _audit_graph, [_pid for _pid, _ in all_plots])
         if _failing:
             with reactive.isolate():
-                _notify("Export blocked: the audit steps cannot run for " + ", ".join(f"'{_p}'" for _p, _ in _failing)
-                        + ". " + " ".join(str(_e) for _, _e in _failing), type="error", duration=None)
+                _notify("Export blocked: an audit step cannot run (" + "; ".join(f"{_f.step_id or 'a step'} at {_f.place or 'a place'}" for _f in _failing)
+                        + "). See EXPORT_NOT_CREATED.txt in the zip.", type="error", duration=None)
             _blocked = io.BytesIO()
             with zipfile.ZipFile(_blocked, mode="w") as _bz:
                 _bz.writestr("EXPORT_NOT_CREATED.txt", blocked_audit_notice(_failing))

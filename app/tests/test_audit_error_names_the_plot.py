@@ -10,7 +10,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_audit_error_names_
 """
 import pytest
 
-from app.handlers.export_handlers import blocked_audit_notice
+from app.modules.export_audit_check import StepFailure, blocked_audit_notice
 from app.modules.audit_run import AuditRunError
 from app.tests.test_audit_view import RECIPE_ID, World
 from app.modules.session_manager import make_audit_step
@@ -54,6 +54,6 @@ def test_a_plot_that_reads_the_same_table_but_has_no_broken_step_is_not_named(wo
 def test_the_refusal_text_carries_the_whole_error_and_the_plot_whose_table_showed_it(world):
     with pytest.raises(AuditRunError) as caught:
         world.audit().run_of(RECIPE_ID, broken("mlst_bar") + broken("assembly_quality_dotplot", "value"), world.plans)
-    text = blocked_audit_notice([("mlst_bar", caught.value)])
+    text = blocked_audit_notice([StepFailure(caught.value.step_id, caught.value.place, str(caught.value), plots=["mlst_bar"])])
     assert text.startswith("EXPORT NOT CREATED") and "'mlst_bar'" in text
     assert "T3:mlst_bar" in text and "T3:assembly_quality_dotplot" in text and "nothing was exported" in text
