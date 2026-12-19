@@ -185,7 +185,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-19): yes, close AGENT-PROBE-1. Verified: no start probe in the code path; `available()` (`app/blueprint/helper_adapters.py:113-125`) has no caller outside tests; a missing `claude` command shows as "not installed" at "Ask Claude" (`helper_adapters.py:136`); the helper was redesigned (D-1157, D-1300).
 
 249.33 **TB-W**: read the "Stack batches" words in `TEST_LAB.md`; they block TB3. Say when you can.
-   Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design.
+   Your answer (Eve, 2026-12-19): reads the words of "Stack batches" (`spaces/TEST_LAB.md:394`). Sentence 1 CHANGE: not every file of a folder is wanted; the user must select files by a name PATTERN, for example `*_summary.tsv` selects all the summary files, and can add other tables, for example `*_cgMLST.tsv`. (Flag: this reopens in part D-1230, "a type is the exact same file name in every batch, no part of a name is dropped"; a pattern defines a type instead. Open for the design: a pattern that matches two files in one batch.) Sentence 2 CHANGE: the message names the batch (the folder) that lacks the column. Sentence 3 yes. Sentence 4 ok. Sentence 5 ok. Sentence 6 ok (reworded to match the order of work in 4). READING, flagged: the words are confirmed after these two changes; TB3 waits for the pattern design. LATER (2026-12-19, in the coordinator chat): the pattern study asked two points and she answered: Q1 a (a pattern that matches two files in one batch: she picks one, the screen names both with their number of rows, nothing is stacked before she picks, the pick is logged); Q2 the files of a batch lie directly in the batch folder (no subfolders).
 
 249.35 **RECIPE-NAME-RULE and WRITE-TEST-AT-START**: still wanted? Recommend: narrow RECIPE-NAME-RULE to a check in the upload and the BLUEPRINT save only (the writers it names are gone); keep WRITE-TEST-AT-START as it is.
    Your answer (Eve, 2026-12-19) on RECIPE-NAME-RULE: b. Drop the rule: there is a better way now (the session keeps its own copy of the recipe, D-1034; the export holds the original, D-1292). Flag: this reverses the naming-convention part of D-0437 and D-0441 (b) and D-0390 (`name_date`, refusal of a same-name upload; the upload handler is deleted). READING, not asked: no `name_date` check is built and no shipped recipe is renamed. WRITE-TEST-AT-START: a. Split it: build now, as a small task, a plain error at every first write (sessions folder blank page `app/src/server.py:149`, `app/modules/session_manager.py:274`; export blaming Quarto `app/handlers/export_handlers.py:2070`; bootloader clean-up `app/src/bootloader.py:201-216`; bundle import), with no switch; the optional write test (D-0440, D-0441, off by default, with the conditions of the security check) stays a later task for when a deployment asks; the eight open choices wait.
@@ -222,7 +222,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-18): yes. The condition 'before BLUEPRINT writes recipes' is dropped; the rename is built together with the `from:` change (see 249.42).
 
 249.45 **Studies that waited for "demo condition lifted" (D-1293)**: RECIPE-PRODUCTION-TESTING-STUDY, SESSION-DEFAULT-DATA-RESTORABLE-STUDY (now closed as moot), RECIPE-SWITCH-AUDIT-RECIPE (closed), DEPLOYMENT-MODEL-REVIEW, DOC-HOUSEKEEPING-2026-12, PIPELINE-PATHS-GALAXY: go now / later / drop for the rest. Recommend: go for DOC-HOUSEKEEPING-2026-12 and RECIPE-PRODUCTION-TESTING-STUDY; later for DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY.
-   Your answer (Eve, 2026-12-19): RECIPE-PRODUCTION-TESTING-STUDY, DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY: later, AFTER the reformatting of the recipes and the recipe spec is done (too early now). DOC-HOUSEKEEPING-2026-12: will need to be done (go; READING, flagged: timing not stated, the task is small and independent of the reformatting).
+   Your answer (Eve, 2026-12-19): RECIPE-PRODUCTION-TESTING-STUDY, DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY: later, AFTER the reformatting of the recipes and the recipe spec is done (too early now). Refined later the same day: these studies are done only when she is sure the app does what it is supposed to do, so AFTER the refactors and after she has inspected BLUEPRINT and TEST_LAB for changes. DOC-HOUSEKEEPING-2026-12: will need to be done (go; READING, flagged: timing not stated, the task is small and independent of the reformatting).
 
 249.46 **DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY, DEPLOYMENT-STANDARD, RECIPE-PLACES-SAFE-STEPS**: later work (D-1225, W6, `deploy_simple`, D-0767) may have closed them. Recommend: a scout lists what each still lacks, then you close them. For DEPLOYMENT-STANDARD you also confirm or strike the statements added by D-0417, D-0429, D-0431.
    Your answer (Eve, 2026-12-19): ok. DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY and DEPLOYMENT-STANDARD: later, after the reformatting of the recipes and the recipe spec, together with DEPLOYMENT-MODEL-REVIEW; the added statements of D-0417, D-0429, D-0431 are asked then. RECIPE-PLACES-SAFE-STEPS: closed (its study was replaced by the READ-WRITE study; BLUEPRINT has its own sessions folder, D-1144). The studies and tables are kept.
@@ -648,11 +648,11 @@ Recommendation: a. A bundle then has one scheme.
 
 Your answer (Eve, 2026-12-18): a. Rename all the export file names the same way as the named places, in the same `from:` change: no `_data` in any name (for example `<table>/T1.tsv`, `T2_<name>.tsv`, `T3_<name>.tsv`, audited files `T1_audited.tsv` and so on, exact form to be settled by the builder with the tests); a bundle made before the change keeps its old names.
 
-### 266. One mode, no Exploration/Audit toggle: the study's questions (asked 2026-12-19; study `tmpAI/panel/one_mode/STUDY.md`)
+### 266. One mode, no Exploration/Audit toggle: the study's questions (CORRECTED 2026-12-19: the switch stays; see answer (a)) (asked 2026-12-19; study `tmpAI/panel/one_mode/STUDY.md`)
 
 The panel rejects B as worded (a plot that shows a change the export cannot reproduce). Scientist and user recommend C: one screen, no toggle; a trial acts live on the table and the plot, is marked TRIAL inside the figure and on a band with three states in words; it is lost when you leave; save, Restore, export, report and stored keys read only the added steps. The architect agrees C is reachable and says to build it AFTER the `from:` slices and the entry move. 5k of 259 stays parked until (a) and (c).
 - (a) May a plot on screen show a change that is not recorded, if it is marked TRIAL inside the figure and never saved or exported? (the real choice between A, the present two modes, and C)
-  Your answer (Eve, 2026-12-19) to (a): C. One screen, no toggle; a trial acts live on the table and the plot and is marked TRIAL inside the figure and in the band; it is lost when she leaves. She asks, and the answer is yes: a step added in audit is recorded and the live view shows it applied (band 'Audited: N steps recorded'); a new trial is tried on top of the audited result.
+  Your answer (Eve, 2026-12-19) to (a), CORRECTED the same day (the first record said "C, one screen, no toggle", which was a misreading of her answer): the switch between Exploration and Audit STAYS (two views). What changes is Exploration: the user may TRY changes there and they act live on the tables and the plots; a trial is marked TRIAL in the figure and in the band, is never exported or saved unless it is added to the audit, and is lost when she leaves. In Exploration she sees the changes already applied in Audit (answer (d)). NEW: when she switches to Audit, the trial FOLLOWS her: the place chosen follows the trial (the table she was looking at), the condition is already in the Filters panel, and she can adjust WHERE it is applied in the lineage and then apply the step (Try, reason, Add). Reopens: D-0361 (a mode switch clears the exploration filters with a notice: replaced by carrying the trial over), D-0327, D-0311 and D-0016 in part (exploration filters never change a plot: now they may, as a marked trial). Answers (b) to (e) and 259.5k stand; the panel option "C, one screen, no toggle" is NOT chosen.
 - (b) The order: C after `from:` and the entry move (recommended), or earlier.
   Your answer (Eve, 2026-12-19) to (b): a. C is built AFTER the `from:` slices and the entry move (one big change at a time, so the identical-results check stays clear).
 - (c) With the audit off (simple, web-demo), may the user still filter?
@@ -677,6 +677,100 @@ Your answer (Eve, 2026-12-19): all five points answered above: (a) C, (b) after 
 - (e) The recipe format version stays 1 (D-0469), but the spec header says a change of keys changes the version. Keep 1 and correct the header sentence, or raise the version to 2?
 
 Your answer (Eve, 2026-12-19): 267 is answered point by point above: (a) a; (b) a only (inform, nothing refused); (c) merge, results totally identical; (d) a, keep two tables; (e) a: the recipe format version stays 1 (D-0469) and the sentence in the spec header is corrected (the old recipes are refused by F02 and F06 with the new form named).
+
+### 268. The name_date form of D-0435 at the import of a bundle (asked 2026-12-19; follow-up of 249.35)
+
+D-0435 says: at the import of a bundle the app asks for the recipe's name in the form name_date and refuses a name that exists. You dropped the name_date rule (249.35). In the code no recipe name is asked or refused at an import; only an existing session is refused (`app/modules/session_import.py:265`). The import makes a session with its own copy of the recipe, so no recipe file is written that could overwrite another.
+- a. Drop D-0435 as a whole (recommended).
+- b. Keep the rest of D-0435 and drop only the name_date form.
+
+Your answer (Eve, 2026-12-19): a. Drop D-0435 as a whole (the import makes a session with its own copy of the recipe; no recipe file is written, so no name is asked or refused).
+
+### 269. Keep the scroll position on a switch of Exploration and Audit? (asked 2026-12-19; from the 266 review)
+
+You decided (259.1) to keep the scroll position. HOME-AUDIT-ENTRY-MOVE includes it (D-1488). Option C (one mode, 266) removes the switch, so this part would be built and then removed. C comes after the `from:` slices and the entry move.
+- a. Leave the scroll fix out; the page keeps jumping until C is built (recommended by the coordinator).
+- b. Build it now and remove it with C.
+
+Your answer (Eve, 2026-12-19): a (after the correction of 266: the Exploration/Audit switch STAYS). Build the scroll-position fix now, as part of HOME-AUDIT-ENTRY-MOVE (D-1488); it is also needed for the trial that follows her into Audit.
+
+### 270. Gallery taxonomy: five points of the merged panel (D-1559) (asked 2026-12-19; sources `.claude/design/studies/gallery_merged_2026-12/`)
+
+Nothing is decided. The corrections of pictures and texts are made in the one pass after the recipe migration, each changed picture shown to you first (decided).
+- (1) "Family" and "what it shows" become one search filter "Question" (compare groups, spread of values, over time, relate two measurements, parts of a whole). (a) the app derives it from the chart type (recommended: 23 of 34 examples say the same thing in both tags; con: an example cannot be an exception); (b) the author types it; (c) keep the two tags.
+  Your answer (Eve, 2026-12-19) to (1): a. One search filter "Question", derived by the app from the chart type.
+- (2) Sample size: (a) bands of the smallest drawn group (under 10, 10 to 29, 30 to 99, 100 or more, "summary table, n not in the file") and a "needs at least" per chart type (recommended; the limits are conventions and the page must say so); (b) keep the words, rewrite the definitions.
+  Your answer (Eve, 2026-12-19) to (2): a. Bands of the smallest drawn group (under 10, 10 to 29, 30 to 99, 100 or more, "summary table, n not in the file") and a "needs at least" per chart type; the page says the limits are conventions; a mismatch stays an advice (D-0403); "large" is dropped from the cheatsheet (no example uses it).
+- (3) Difficulty: (a) show the number of layers on the card, no filter (recommended: with today's rule 17 of 34 examples have the wrong tag; reopens D-0402 for this tag); (b) keep the filter with a written rule.
+  Your answer (Eve, 2026-12-19) to (3): neither a nor b as worded. Difficulty is for the USER: how hard it is for a person who is not a data scientist or statistician to understand the data science under the plot (a bar plot is simple; a plot with a model underneath can be more difficult), NOT how hard the plot is to build and NOT the number of layers. Therefore the check of difficulty against the number of layers (D-0402) is dropped. The user viewpoint agent (`panel-user`) reviews all 34 examples, proposes the written definition and the value of each, and brings her one table; no tag changes before she reads it. READING, flagged: the filter stays if the rule is written; the "layers: n" on the card is not decided.
+- (4) Data pattern: remove "(Faceted)" (a layout, not data) and add words for three numbers with a category and for counts only. Recommended yes.
+  Your answer (Eve, 2026-12-19) to (4): a, with a visual tag. Remove "(Faceted)" from the data pattern (the category column of a facet is still counted); add a visual tag "Panels" (yes or no), derived by the app from the facet layers (the group may be named "How it is drawn", starting with Panels only); add words for three numbers with a category and for counts only. Her reasoning: a facet splits the data by a category, so it is about the data, and the visual side deserves its own tag.
+- (5) New filter "what a mark is": every observation, a summary made by the plot, a summary already in the file; derived by the app. Recommended yes.
+
+Your answer (Eve, 2026-12-19): points 1 to 4 answered above. (5) a: add the filter "what a mark is" (every observation / a summary made by the plot / a summary already in the file), derived by the app from the layers, collapsed. SUMMARY: (1) one derived filter "Question"; (2) sample-size bands of the smallest drawn group plus "needs at least" per chart type; (3) difficulty = how hard the data science is for a non-specialist to understand, reviewed by the user viewpoint agent, no layer-count check; (4) "(Faceted)" leaves the pattern, a derived visual tag "Panels" is added, new words for three numbers with a category and for counts only; (5) the derived filter "what a mark is". The pictures and texts are corrected once, after the recipe migration, each changed picture shown to her first (decided).
+
+### 271. Names of the 20 new places (D-1465) (asked 2026-12-19; `.claude/design/studies/from_keyword_2026-12/PLACE_NAMES.md`)
+
+It blocks nothing: the migration uses the proposed names as PROVISIONAL and you fix them when you review the demo recipes.
+- (1) The table of ids and labels per recipe: yes, or your corrections. The five least sure: one_row_per_sample (or sample_resistance), plasmid_counts (or plasmid_samples), samples_with_era (or samples_2023_2025), hits_by_virulence_count (or rows_by_virulence_count), percent_typed (or isolate_percent_typed).
+  Your answer (Eve, 2026-12-19) to (1): yes. The proposed ids and labels of all 20 places are accepted as PROVISIONAL, including the five least sure; she fixes them when she reviews the demo recipes.
+- (2) Some ids must be short (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one) because Windows limits the path length. (a) accept short ids, the label says the rest (recommended); (b) shorten the table ids (stored names change); (c) a longer limit (a smaller choice of folders on Windows).
+- (3) The place that keeps one row per sample takes the first gene hit of each sample, so its gene columns show one hit, not the whole sample. (a) the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)" (recommended, you read the label in Audit); (b) only a comment in the recipe.
+
+Your answer (Eve, 2026-12-19): (1) yes, the proposed ids and labels are accepted as PROVISIONAL (she fixes them when she reviews the demo recipes). (2) a: accept short ids now (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one); the label says the rest. Her remarks: ids could be generated with the label the user-facing name; the real problem is WINDOWS path length, so a GOOD SOLUTION is needed at the refactor. READING, flagged: study then an id that is independent of the stored name (the author writes a readable id, the stored file name is made from a short code of it, the readable id kept inside the file; touches stored names), not decided. (3) a: the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)".
+
+### 272. Three safety choices after the review of recipes (task RECIPE-SECURITY-REVIEW; asked 2026-12-19; D-1225, D-0064)
+
+The review is done. Main result: a formula of a recipe cannot run code, write a file, reach the network or read the environment (343 tests hold this). The review page stays out of git for now.
+- (1) Text from a recipe, a data file or a gallery note that the app shows on its pages: (a) always shown as plain formatted text, HTML switched off everywhere (recommended: none of the 975 shipped gallery notes uses HTML); (b) the same, except the gallery notes; (c) as today.
+  Your answer (Eve, 2026-12-19) to (1): a. Text from a recipe, a data file or a gallery note that the app shows is always plain formatted text; HTML is switched off everywhere (no shipped gallery note uses it).
+- (2) A recipe that would keep the app busy for a very long time (very large powers, or a recipe file that repeats itself by YAML shortcuts, the `&` and `*` signs): (a) close the gaps in the limits that exist and refuse the YAML shortcuts in a recipe (recommended; agrees with D-0064, no limit on normal large numbers); (b) also add limits of size and time; (c) only say it in the documentation.
+  Your answer (Eve, 2026-12-19) to (2): a. Close the gaps in the limits that exist and refuse the YAML shortcuts (`&`, `*`) in a recipe; no new limit of size or time (D-0064). READING, flagged: the builder first checks that no shipped recipe uses a shortcut.
+- (3) An example-data list from somebody else may name any file on your computer (D-1225 allows every path); the app copies that file into the session and into every export you send. (a) one plain line for each file outside the folder of the recipe, before Continue (recommended: it informs and does not refuse); (b) a question per file; (c) as today, the path is shown only.
+
+  Your answer (Eve, 2026-12-19) to (3): NOT the warning proposed; she wants a LIMIT. A path relative to the repo stays allowed (demo data and tests we ship). The allowed folders are the project folder and the folders the deployment names (the user data folder); a path outside them is REFUSED with one plain line that names it. The recipe cannot widen the list; only the deployment file can (the administrator controls it); `~` (the home folder) only if the deployment lists it. REOPENS D-1225 (every form of path allowed, no check inside a folder). READING, flagged: her "a" was given to my restated option (refuse outside the allowed folders), not to the coordinator's (a) warn per file.
+Your answer (Eve, 2026-12-19): (1) a, (2) a, (3) refuse outside the allowed folders (above).
+
+### 273. The corrected rule texts (D-1572; task RULES-TEXTS-UP-TO-DATE; asked 2026-12-19)
+
+The page is `tmpAI/reports/rules_texts_for_eve.md`; branch `task/rules-texts-pass1` (de6c8ab4c), checked by a reviewer. Nothing is merged before your yes.
+- (1) May the corrected texts be merged as they stand, or which rows not?
+- (2) The five small questions at the end of the page, each with options and a recommendation: the size rule of `server.py` (a); the folder name `join/` or `assembly/` (wait for the `from:` change); which editor the rules should name; dead lines in `theme.css` (remove); a small test for the unquoted `on` (add).
+  Your answer (Eve, 2026-12-19) to (1): a. Merge the corrected texts as they stand (branch `task/rules-texts-pass1`, de6c8ab4c; 19 files; the three rules that go because their fault is gone are accepted: the Bootstrapper bug rule, the serializer-must-quote-`on` rule, the "Path C should never be reached" warning). The coordinator merges after the last check.
+  Your answer (Eve, 2026-12-19) to (2), size rule of `server.py`: a. Change the text to what is true (282 lines, 11 handler calls) and drop the number; keep the principle "wiring only, no logic".
+  NOTE FOR THE REFACTORING REVIEW (Eve, 2026-12-19, with this answer): in the review of the app for the refactoring, find ways to make the code more STRUCTURED, more FUNCTIONAL and more EFFICIENT (for example `server.py` at 282 lines and 11 handler calls). Not a task yet; the coordinator puts it in the refactoring plan.
+  Your answer (Eve, 2026-12-19) to the folder name of the join files (`join/` or `assembly/`): b. Wait for the `from:` change and decide once on the final layout.
+  Your answer (Eve, 2026-12-19) to the IDE line: a. Antigravity is very old and no longer used. Remove the version line ("Antigravity v1.19.6, pinned") from `rules_runtime_environment.md` and rename the title of `workspace_standard.md`; the rules name no editor. Search for other mentions of Antigravity in rules, design and docs.
+  Your answer (Eve, 2026-12-19) to the dead rules in `config/ui/theme.css`: a. Remove them in a code task (the eight names: `btn_revert_sync`, `btn_save_internal`, `btn_generate_data`, `btn_export`, `btn_upload_replace`, `btn_upload_append`, `btn_import_data_analysis_recipe`, `central_theater_tabs`), checked with the browser smoke tests.
+  Your answer (Eve, 2026-12-19) to the test for the unquoted `on`: a. Add a small test task for `_normalise_yaml_boolean_keys` in `config_loader.py` (the rule relies on it and no test covers it; the test must be able to fail).
+
+Your answer (Eve, 2026-12-19): (1) a, merge as they stand. (2) size rule of `server.py`: a (true text, no number); folder name `join/` or `assembly/`: b, wait for the `from:` change; editor: a, no editor named (Antigravity is old); dead CSS rules: a, remove; test for the unquoted `on`: a, add.
+
+### 274. The difficulty tag: the definition and the table of the 34 examples (task GALLERY-TAXONOMY-2; D-1587; asked 2026-12-19)
+
+The user viewpoint reviewed all 34 examples. The page is `tmpAI/panel/gallery_difficulty/TABLE_FOR_EVE.md` (the definition, one table, four examples where you may think differently). No tag changes before your answer; the change is made in the one Gallery correction pass after the recipe migration.
+- a. The definition and the table as they stand (recommended).
+- b. With changes you name.
+- c. Another definition.
+
+Your answer (Eve, 2026-12-19): a. The definition and the table of 34 as they stand (difficulty = how much a non-specialist must understand of the statistics under the plot). No tag changes before the one Gallery correction pass after the migration.
+
+### 275. What is "leaving" for a trial in Exploration? (task HOME-TRIAL-IN-EXPLORATION-DESIGN; D-1581, D-1583, D-0311, D-1493; asked 2026-12-19)
+
+A trial in Exploration is lost when you leave (D-1581) and follows you into Audit (D-1583). D-0311 says an exploration filter is cleared when the viewed table changes.
+- a. The trial stays while you look at other plots and tables of the same recipe and session, always marked TRIAL, and ends with Discard, with Add, when you change recipe or session, or close the app (recommended: a trial that acts on the plots is only useful when you can look at several plots with it; the mark keeps it visible). Counter-argument: a forgotten trial can mislead, so the mark must be on every plot and table it reaches. This changes D-0311 for trials.
+- b. It also ends when you go to another user space (Gallery, BLUEPRINT).
+- c. As D-0311 today: it ends as soon as you look at another table.
+
+Your answer: ______
+
+### 276. Keep the result of the four import checks in the session record? (task IMPORT-LEGS-IN-SESSION-EVENT; a consequence of dropping D-0435, D-1579; asked 2026-12-19)
+
+Point 1 of D-0435 also said that the result of the four checks of an import (data, engine, recipe, audit steps) is written in the record of the session. That is built (dev e58ae075). The code stays as it is until you answer.
+- a. Keep it: the session record says what did not match when the bundle was imported (recommended: without it nobody can see later that an imported result did not match its data).
+- b. Remove it: the user sees the result once on the screen and it is not kept.
+
+Your answer: ______
 
 ## Counts
 
