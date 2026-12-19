@@ -69,7 +69,7 @@ def recipe_ids(recipes_dir: Path) -> list[str]:
     import subprocess
     from utils.example_data import is_example_data_file
     files = sorted(p for p in recipes_dir.glob("*.yaml") if not is_example_data_file(p))      # an example-data file (D-1022) is not a recipe
-    done = subprocess.run(["git", "-C", str(recipes_dir), "ls-files", "-z", "--", "."], capture_output=True, text=True)
+    done = subprocess.run(["git", "-C", str(recipes_dir), "ls-files", "-z", "--", "."], capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         raise SystemExit(f"{recipes_dir} is not in a git repository, so the recipes that git tracks cannot be told: name the recipes with --recipe-ids")
     tracked = {name for name in done.stdout.split("\0") if name and "/" not in name}
