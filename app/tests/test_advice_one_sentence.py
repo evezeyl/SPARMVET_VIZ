@@ -26,7 +26,7 @@ from app.tests.tiny_recipe import tiny_recipe, write_tiny
 from utils.recipe_loader import check_recipe_file
 
 ROOT = Path(__file__).resolve().parents[2]
-JOIN_ANTI = {"AA": {"ui_label": "AA", "description": "A with itself.", "ingredients": [{"dataset_id": "A"}],
+JOIN_ANTI = {"AA": {"ui_label": "AA", "description": "A with itself.", "from": ["A"],
                     "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "A", "on": ["a"], "how": "anti", "maintain_order": "left_right"}]}}}
 
 
@@ -51,7 +51,7 @@ RECIPES = {
     "ST15": tiny(steps=[{"action": "polars_sum"}], fields={"n": {"type": "Int32"}}),
 }
 RECIPES["S12"] = tiny(joins=JOIN_ANTI)
-RECIPES["S12"]["data_schemas"]["A"]["tier2"] = {"steps": [{"action": "polars_head", "n": 2}]}
+RECIPES["S12"]["data_schemas"]["A"]["tier2"] = {"a_t2": {"from": "A", "steps": [{"action": "polars_head", "n": 2}]}}
 RECIPES["E06"] = tiny()
 RECIPES["E06"]["data_schemas"]["A"]["input_fields"]["a"]["is_entity_id"] = True
 RECIPES["E06"]["entity"] = {"noun": "sample", "plural": "samples", "population": "A"}
