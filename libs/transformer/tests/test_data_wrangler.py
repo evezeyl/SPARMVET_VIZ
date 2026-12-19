@@ -138,3 +138,23 @@ class TestTheAuditSteps:
         assert DataWrangler().run(lf, steps).collect()["v"].to_list() == [], "3 is the only row after head 1; the audit filter v = 1 then leaves nothing"
         swapped = steps[2:] + steps[:2]
         assert DataWrangler().run(lf, swapped).collect()["v"].to_list() == [1], "the reverse order would give another table: the order is the format's, not free"
+
+
+class TestNamedPlaces:
+    """A table's tier2 and tier3 hold named places (the from: form): the engine reads one place at a time and says so (S4)."""
+
+    PLACE = {"ui_label": "x", "from": "t", "steps": [CAST]}
+
+    @pytest.mark.parametrize("tier", ["tier2", "tier3"])
+    def test_a_table_with_named_places_is_refused_with_the_names_and_the_way(self, tier):
+        with pytest.raises(DataAnalysisRecipeError, match="holds named places \\(p1, p2\\)") as caught:
+            DataWrangler.tier_steps({tier: {"p1": self.PLACE, "p2": self.PLACE}}, tier)
+        assert "one place" in caught.value.tip
+
+    @pytest.mark.parametrize("tier", ["tier2", "tier3"])
+    def test_one_place_handed_in_runs_its_steps_and_a_flat_list_or_unknown_key_is_still_refused(self, tier):
+        assert DataWrangler.tier_steps({tier: {"steps": [CAST]}}, tier) == [CAST]
+        with pytest.raises(DataAnalysisRecipeError, match="not as a mapping"):
+            DataWrangler.tier_steps({tier: [CAST]}, tier)
+        with pytest.raises(DataAnalysisRecipeError, match="a tier holds data_engine and steps only"):
+            DataWrangler.tier_steps({tier: {"steps": [CAST], "note": "x"}}, tier)
