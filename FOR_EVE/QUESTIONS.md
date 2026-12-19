@@ -199,13 +199,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### Gallery
 
 249.38 **GALLERY-CHART-TYPE-AXIS and GALLERY-TAXONOMY-REVIEW** (yes/no): they overlap and D-0892 gave the axis choice to the data-science and statistician panels. Merge into one panel task? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Merge GALLERY-CHART-TYPE-AXIS and GALLERY-TAXONOMY-REVIEW into ONE panel task: the data-science and statistician panels (D-0892) review all axes together, including the new Chart type axis (D-0398), and bring her one table; no recipe changes before she reads it; the 34 Gallery recipes are edited once, AFTER the `from:` and rename migration (READING, flagged: the order after the migration was my proposal, accepted with her "a").
 
 249.39 **GALLERY-VERIFY-ALL-34** (yes/no): do D-0900 to D-0919 count as the critical pass? Recommend: no; a short statistician pass on tags only (GALLERY-TAG-CHECKS).
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): a. Close GALLERY-VERIFY-ALL-34 as DONE (2026-11-21: all 34 verified read-only, 18 judged wrong or misleading by at least one viewpoint; table `tmpAI/panel/gallery_verify/TABLE_FOR_THE_OWNER.md`). The table is the input of the merged panel task (249.38); the 18 examples are corrected once in the single pass after the migration, and she sees each changed picture first (D-0401). The tag check stays in GALLERY-TAG-CHECKS. Note: D-0900 to D-0919 are example decisions, not verification passes.
 
 249.40 **HELP-BESIDE-THE-SCREEN-STUDY** (yes/no): a study only; the help is a modal today. Still wanted? Recommend: no.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): REVERTED her own "a": the help works correctly as a popup (the present modal window); keep it as it is. No drawer is built and the audit-mode cover question falls away. READING, flagged: D-0404 (a small mark with the meaning of each Gallery filter term, from the generated source) is a separate decision and stays unless she says otherwise. The study table stays as the record.
 
 #### Release and deployment
 
@@ -222,7 +222,7 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer (Eve, 2026-12-18): yes. The condition 'before BLUEPRINT writes recipes' is dropped; the rename is built together with the `from:` change (see 249.42).
 
 249.45 **Studies that waited for "demo condition lifted" (D-1293)**: RECIPE-PRODUCTION-TESTING-STUDY, SESSION-DEFAULT-DATA-RESTORABLE-STUDY (now closed as moot), RECIPE-SWITCH-AUDIT-RECIPE (closed), DEPLOYMENT-MODEL-REVIEW, DOC-HOUSEKEEPING-2026-12, PIPELINE-PATHS-GALAXY: go now / later / drop for the rest. Recommend: go for DOC-HOUSEKEEPING-2026-12 and RECIPE-PRODUCTION-TESTING-STUDY; later for DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): RECIPE-PRODUCTION-TESTING-STUDY, DEPLOYMENT-MODEL-REVIEW and PIPELINE-PATHS-GALAXY: later, AFTER the reformatting of the recipes and the recipe spec is done (too early now). DOC-HOUSEKEEPING-2026-12: will need to be done (go; READING, flagged: timing not stated, the task is small and independent of the reformatting).
 
 249.46 **DEPLOYMENT-NO-USER-STUDY, DEPLOYMENT-READ-WRITE-STUDY, DEPLOYMENT-STANDARD, RECIPE-PLACES-SAFE-STEPS**: later work (D-1225, W6, `deploy_simple`, D-0767) may have closed them. Recommend: a scout lists what each still lacks, then you close them. For DEPLOYMENT-STANDARD you also confirm or strike the statements added by D-0417, D-0429, D-0431.
    Your answer: ______
