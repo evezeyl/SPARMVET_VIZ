@@ -42,7 +42,7 @@ from app.shared.build import (TIER1_KEY_META, TIER2_KEY_META, TIER3_KEY_META, Re
                               tier1_path_for, tier2_parts, tier2_path_for, tier3_frames, tier3_parts, tier3_path_for)
 from app.shared.engines import PlotEngines
 from app.tests.test_build_failure_names import CAST_SCORE, DATA, DROP_NOPE, KEEP_ALL, World
-from app.tests.plot_table_world import DROP_GROUP, KEEP_FROM_3, Tier3World
+from app.tests.plot_table_world import DROP_GROUP, KEEP_FROM_3, T2_ID, T3_ID, Tier3World
 from utils.errors import DataAnalysisRecipeError, TransformationError
 from transformer.anchor import read_anchor_if_key
 from utils.table_keys import clear_data_analysis_recipe_cache, load_data_analysis_recipe
@@ -77,7 +77,7 @@ def _fresh_cache():
 
 def test_the_orchestrator_and_the_plan_of_every_place_call_the_shared_parts_themselves():
     for name in ("ingredient_parts", "join_parts", "tier2_parts", "schemas_of", "store_table", "explain_table_failure", "explain_join_failure",
-                 "explain_tier2_failure", "tier1_path_for", "tier2_path_for", "tier3_path_for"):
+                 "explain_tier2_failure", "tier1_path_for", "tier2_path_for"):
         assert getattr(orchestrator_module, name) is getattr(build, name), f"{name}: the orchestrator must use app.shared.build.{name}, not a copy"
     for name in ("tier3_parts", "tier3_frames", "explain_tier3_failure"):
         assert getattr(orchestrator_module, name) is getattr(build, name), f"{name}: the orchestrator must use app.shared.build.{name}, not a copy"
@@ -158,11 +158,11 @@ def test_the_shared_parts_give_homes_tables_and_store_them_in_a_folder_of_their_
     assert read_anchor_if_key(path, TIER1_KEY_META, "another-key") is None, "a stored table is served only under its key"
 
     # tier 2
-    engine, steps = tier2_parts(raw, "C")
-    t2 = store_table(engine.wrangler().run(stored, copy.deepcopy(steps)), tier2_path_for(path), TIER2_KEY_META, "the-t2-key")
-    home_t2 = quiet(world.orch.materialize_tier2, "tiny", "C", tier1_path_for(world.anchors, "tiny", "C"), keys=keys).collect()
+    engine, steps = tier2_parts(raw, "C_t2")
+    t2 = store_table(engine.wrangler().run(stored, copy.deepcopy(steps)), tier2_path_for(path, "C_t2"), TIER2_KEY_META, "the-t2-key")
+    home_t2 = quiet(world.orch.materialize_tier2, "tiny", "C_t2", tier1_path_for(world.anchors, "tiny", "C"), keys=keys).collect()
     assert t2.collect().equals(home_t2)
-    assert sorted(p.name for p in own.iterdir()) == ["tiny@C.parquet", "tiny@C__T2.parquet"]
+    assert sorted(p.name for p in own.iterdir()) == ["tiny@C.parquet", "tiny@C__T2_C_t2.parquet"]
 
 
 def test_a_table_whose_inputs_changed_while_it_was_built_is_returned_and_not_stored(tmp_path):
@@ -240,19 +240,19 @@ def test_a_failed_tier2_is_explained_by_the_shared_code_as_home_explains_it(tmp_
     world = World(tmp_path / "w", c2=[KEEP_ALL, DROP_NOPE])
     raw, locate, memo = _blueprint_style(world)
     t1 = quiet(world.orch.materialize_tier1, "tiny", "C", tier1_path_for(world.anchors, "tiny", "C"))
-    engine, steps = tier2_parts(raw, "C")
+    engine, steps = tier2_parts(raw, "C_t2")
     with pytest.raises(pl.exceptions.PolarsError) as raw_error:
         engine.wrangler().run(t1, copy.deepcopy(steps)).collect()
-    shared = explain_tier2_failure(raw_error.value, "tiny", "C", engine, steps, t1)
-    home = _home_error(lambda: world.orch.materialize_tier2("tiny", "C", tier1_path_for(world.anchors, "tiny", "C")))
-    assert str(shared) == str(home) and "The tier 2 of the table 'C'" in str(shared) and "step 2 ('polars_drop')" in str(shared)
+    shared = explain_tier2_failure(raw_error.value, "tiny", "C_t2", engine, steps, t1)
+    home = _home_error(lambda: world.orch.materialize_tier2("tiny", "C_t2", tier1_path_for(world.anchors, "tiny", "C")))
+    assert str(shared) == str(home) and "The tier 2 'C_t2'" in str(shared) and "step 2 ('polars_drop')" in str(shared)
 
 
 def test_a_join_with_an_ingredient_that_is_not_a_table_of_the_recipe_is_refused_by_the_shared_check(tmp_path):
     world = World(tmp_path / "w")
     raw, _, _ = _blueprint_style(world)
     spec = copy.deepcopy(raw["joins"]["C"])
-    spec["ingredients"] = [{"dataset_id": "T"}, {"dataset_id": "nope"}]
+    spec["from"] = ["T", "nope"]
     with pytest.raises(Exception, match="names 'nope', which is not a data schema of this recipe"):
         join_parts("tiny", raw, "C", spec, {"T": pl.LazyFrame({"a": [1]})}, schemas_of(raw))
 
@@ -268,21 +268,22 @@ def _shared_plot_table(world, own_folder, plot_id="p_steps"):
     table_t = _shared_tier1(raw, locate, memo, "T")
     parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": table_t}, schemas_of(raw))
     lf_c = parts.assembler.assemble(parts.steps)
-    entry, target, engine, steps = tier3_parts("tiny", raw, plot_id)
-    assert target == "C" and entry["target_dataset"] == "C"
+    place, source, engine, steps = tier3_parts("tiny", raw, T3_ID)
+    assert source == T2_ID and place["from"] == T2_ID and raw["analysis_groups"]["g"]["plots"][plot_id]["from"] == T3_ID, "the plot reads the named T3, which reads the named T2 of C"
+    target = "C"
     lf = lf_c
     for number, lf in tier3_frames(engine.wrangler(), lf_c, steps, "tiny", plot_id):
         pass
-    path = tier3_path_for(own_folder, "tiny", target, plot_id)
+    path = tier3_path_for(own_folder, "tiny", target, T3_ID)
     return store_table(lf, path, TIER3_KEY_META, "the-t3-key"), path, engine, steps, lf_c
 
 
 def test_the_shared_tier3_gives_homes_table_and_stores_it_in_a_folder_of_its_own(tmp_path):
     world = Tier3World(tmp_path / "w")
     stored, path, engine, steps, _ = _shared_plot_table(world, tmp_path / "blueprint_store")
-    home = quiet(world.orch.materialize_tier3, "tiny", "p_steps", world.anchors, keys=world.keys()).collect()
+    home = quiet(world.orch.materialize_plot_table, "tiny", "p_steps", world.anchors, keys=world.keys()).collect()
     assert stored.collect().equals(home) and steps == [KEEP_FROM_3, DROP_GROUP] and home.columns == ["sample_id", "score", "T_not_in_original_data"]
-    assert path.name == "tiny@C__T3_p_steps.parquet" and path.parent == tmp_path / "blueprint_store"
+    assert path.name == "tiny@C__T3_p_steps_t3.parquet" and path.parent == tmp_path / "blueprint_store"
     assert read_anchor_if_key(path, TIER3_KEY_META, "the-t3-key") is not None
     assert read_anchor_if_key(path, TIER3_KEY_META, "another-key") is None, "a stored table is served only under its key"
 
@@ -297,31 +298,32 @@ def test_the_shared_tier3_touches_no_folder_of_homes(tmp_path):
 def test_tier3_frames_gives_the_table_after_each_step_and_a_plot_without_steps_gives_none(tmp_path):
     world = Tier3World(tmp_path / "w")
     raw = world.raw()
-    _, _, engine, steps = tier3_parts("tiny", raw, "p_steps")
+    _, _, engine, steps = tier3_parts("tiny", raw, T3_ID)
     lf = pl.LazyFrame({"sample_id": ["a", "b", "c"], "group": ["A", "B", "B"], "score": [1, 3, 5]})
-    seen = [(number, frame.collect().columns, frame.collect().height) for number, frame in tier3_frames(engine.wrangler(), lf, steps, "tiny", "p_steps")]
+    seen = [(number, frame.collect().columns, frame.collect().height) for number, frame in tier3_frames(engine.wrangler(), lf, steps, "tiny", T3_ID)]
     assert seen == [(1, ["sample_id", "group", "score"], 2), (2, ["sample_id", "score"], 2)], "one table after each step, in the order written"
     assert steps == [KEEP_FROM_3, DROP_GROUP] and lf.collect().height == 3, "the input is not changed"
-    _, _, _, none = tier3_parts("tiny", raw, "p_plain")
-    assert none == [] and list(tier3_frames(engine.wrangler(), lf, none, "tiny", "p_plain")) == []
-    assert raw["analysis_groups"]["g"]["plots"]["p_steps"]["tier3"]["steps"] == [KEEP_FROM_3, DROP_GROUP], "the recipe in memory is not changed by a run"
+    bare = Tier3World(tmp_path / "w_none", tier3=[]).raw()
+    _, _, _, none = tier3_parts("tiny", bare, T3_ID)
+    assert none == [] and list(tier3_frames(engine.wrangler(), lf, none, "tiny", T3_ID)) == [], "a named T3 with no steps gives no table of its own"
+    assert raw["joins"]["C"]["tier3"][T3_ID]["steps"] == [KEEP_FROM_3, DROP_GROUP], "the recipe in memory is not changed by a run"
 
 
 def test_a_plot_or_target_the_recipe_does_not_name_and_an_engine_this_app_does_not_have_are_refused_by_the_shared_parts(tmp_path):
     world = Tier3World(tmp_path / "w")
     raw = world.raw()
-    with pytest.raises(DataAnalysisRecipeError, match="has no plot 'nope'"):
+    with pytest.raises(DataAnalysisRecipeError, match="has no named T3 'nope'"):
         tier3_parts("tiny", raw, "nope")
     broken = copy.deepcopy(raw)
-    del broken["analysis_groups"]["g"]["plots"]["p_plain"]["target_dataset"]
-    with pytest.raises(DataAnalysisRecipeError, match="names no target_dataset"):
-        tier3_parts("tiny", broken, "p_plain")
+    broken["joins"]["C"]["tier3"][T3_ID]["from"] = "C"
+    with pytest.raises(DataAnalysisRecipeError, match="which is not a named T2"):
+        tier3_parts("tiny", broken, T3_ID)
     other = Tier3World(tmp_path / "w2", tier3=[KEEP_FROM_3], tier3_engine="no-such-engine")
     with pytest.raises(Exception, match="no library for this engine in this app"):
-        tier3_parts("tiny", other.raw(), "p_steps")
+        tier3_parts("tiny", other.raw(), T3_ID)
     empty = Tier3World(tmp_path / "w3", tier3=[], tier3_engine="no-such-engine")
     with pytest.raises(Exception, match="no library for this engine in this app"):
-        tier3_parts("tiny", empty.raw(), "p_steps")     # refused also when there are no steps (D-0050)
+        tier3_parts("tiny", empty.raw(), T3_ID)     # refused also when there are no steps (D-0050)
 
 
 def test_a_tier3_step_that_cannot_be_applied_is_named_by_the_shared_frames_as_home_names_it(tmp_path):
@@ -330,13 +332,13 @@ def test_a_tier3_step_that_cannot_be_applied_is_named_by_the_shared_frames_as_ho
     lf = _shared_tier1(raw, locate, memo, "T")
     parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": lf}, schemas_of(raw))
     lf_c = parts.assembler.assemble(parts.steps)
-    _, _, engine, steps = tier3_parts("tiny", raw, "P")
+    _, _, engine, steps = tier3_parts("tiny", raw, "P_t3")
     with pytest.raises(TransformationError) as shared:
-        list(tier3_frames(engine.wrangler(), lf_c, steps, "tiny", "P"))
+        list(tier3_frames(engine.wrangler(), lf_c, steps, "tiny", "P_t3"))
     home = _home_error(world.tier3)
     assert shared.value.tip == home.tip
     # the engine's own words carry the plan of the query it was given (a stored file for HOME, a plain frame here): the sentence up to the column is the same
-    sentence = "The tier 3 of the plot 'P' cannot be applied: step 2 ('polars_drop') failed: "
+    sentence = "The tier 3 'P_t3' cannot be applied: step 2 ('polars_drop') failed: "
     assert str(shared.value).startswith(sentence) and str(home).startswith(sentence)
     assert "no_such_column" in str(shared.value) and "no_such_column" in str(home)
 
@@ -347,26 +349,26 @@ def test_a_tier3_failure_that_depends_on_a_value_is_explained_by_the_shared_code
     lf = _shared_tier1(raw, locate, memo, "T")
     parts = join_parts("tiny", raw, "C", raw["joins"]["C"], {"T": lf}, schemas_of(raw))
     lf_c = parts.assembler.assemble(parts.steps)
-    _, _, engine, steps = tier3_parts("tiny", raw, "P")
+    _, _, engine, steps = tier3_parts("tiny", raw, "P_t3")
     runner = engine.wrangler()
-    for _, last in tier3_frames(runner, lf_c, steps, "tiny", "P"):
+    for _, last in tier3_frames(runner, lf_c, steps, "tiny", "P_t3"):
         pass                                               # every step is valid on the columns: the failure shows when the table is computed
     with pytest.raises(pl.exceptions.PolarsError) as raw_error:
         last.collect()
-    shared = explain_tier3_failure(raw_error.value, "tiny", "P", runner, steps, lf_c)
+    shared = explain_tier3_failure(raw_error.value, "tiny", "P_t3", runner, steps, lf_c)
     home = _home_error(world.tier3)
     assert str(shared) == str(home) and shared.tip == home.tip
-    assert "The tier 3 of the plot 'P'" in str(shared) and "step 2 ('polars_cast')" in str(shared) and "abc" in str(shared)
+    assert "The tier 3 'P_t3'" in str(shared) and "step 2 ('polars_cast')" in str(shared) and "abc" in str(shared)
     # a failure no prefix of the steps explains: the plot and the engine's sentence, never a step that does not fail
-    without_step = explain_tier3_failure(raw_error.value, "tiny", "P", runner, [KEEP_ALL], lf_c)
-    assert "The tier 3 of the plot 'P'" in str(without_step) and "step 2" not in str(without_step)
+    without_step = explain_tier3_failure(raw_error.value, "tiny", "P_t3", runner, [KEEP_ALL], lf_c)
+    assert "The tier 3 'P_t3'" in str(without_step) and "step 2" not in str(without_step)
 
 
 def test_the_shared_draw_returns_the_checked_figure_and_says_the_plot_engines_error_when_a_plot_cannot_be_drawn(tmp_path):
     import matplotlib.figure
     world = Tier3World(tmp_path / "w")
     raw, engines = world.raw(), PlotEngines()
-    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    table = quiet(world.orch.materialize_plot_table, "tiny", "p_plain", world.anchors, keys=world.keys())
     figure = quiet(draw_plot, engines, raw, "p_plain", table)
     try:
         assert isinstance(figure, matplotlib.figure.Figure) and figure.axes, "the caller gets the figure and owns it"
@@ -388,7 +390,7 @@ def test_the_proof_closes_its_figure_once_more_than_the_draw_does(tmp_path, monk
     `draw_plot` does, and the last close is of the figure `draw_plot` returns."""
     import matplotlib.pyplot as plt
     world = Tier3World(tmp_path / "w")
-    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    table = quiet(world.orch.materialize_plot_table, "tiny", "p_plain", world.anchors, keys=world.keys())
     closed = []
     real_close = plt.close
     monkeypatch.setattr(plt, "close", lambda figure=None: (closed.append(figure), real_close(figure))[1])
@@ -407,8 +409,8 @@ def test_the_shared_draw_hands_the_plot_engine_the_recipe_with_the_plot_defaults
     from utils.plot_render_recipe import plot_render_recipe
     world = Tier3World(tmp_path / "w")
     raw = copy.deepcopy(world.raw())
-    raw["plot_defaults"] = {"theme": "theme_bw"}
-    table = quiet(world.orch.materialize_tier3, "tiny", "p_plain", world.anchors, keys=world.keys())
+    raw["plot_defaults"] = {"theme": "modif_theme_bw"}
+    table = quiet(world.orch.materialize_plot_table, "tiny", "p_plain", world.anchors, keys=world.keys())
     seen = []
 
     class Spy(PlotEngines):
@@ -420,4 +422,4 @@ def test_the_shared_draw_hands_the_plot_engine_the_recipe_with_the_plot_defaults
     (recipe, plot_id, given), = seen
     assert plot_id == "p_plain" and given is table
     assert recipe == plot_render_recipe(raw, "p_plain", raw["analysis_groups"]["g"]["plots"]["p_plain"])
-    assert recipe["plot_defaults"] == {"theme": "theme_bw"} and recipe["plot_engine"] == "python-plotnine" and list(recipe["plots"]) == ["p_plain"]
+    assert recipe["plot_defaults"] == {"theme": "modif_theme_bw"} and recipe["plot_engine"] == "python-plotnine" and list(recipe["plots"]) == ["p_plain"]
