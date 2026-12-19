@@ -61,8 +61,9 @@ def filter_rows_of(nodes: list) -> list:
     return rows
 
 
-def audit_state(plot: str, nodes: list) -> dict:
-    """The part of HOME's state that holds committed audit steps written at the tier 3 of `plot` (a plot id, or its sub-tab id): the one flat list `audit_pipeline`, every step with its place."""
+def audit_state(plot: str, nodes: list, place: str | None = None, for_plot: bool = False) -> dict:
+    """The part of HOME's state that holds committed audit steps for `plot` (a plot id, or its sub-tab id): the one flat list `audit_pipeline`, every step with its place.
+    `place` is the node the steps are written at (default: `T3:<plot>`, the named T3 of that name); `for_plot` marks them as steps for this plot only (`for_plot` key of the node)."""
     plot_id = plot.removeprefix("subtab_")
-    return {"audit_pipeline": [{**n, "place": f"T3:{plot_id}", "created_at": n.get("created_at", f"2026-11-24T10:00:0{i}")}
-                                                      for i, n in enumerate(nodes)]}
+    return {"audit_pipeline": [{**n, "place": place or f"T3:{plot_id}", **({"for_plot": plot_id} if for_plot else {}), "created_at": n.get("created_at", f"2026-11-24T10:00:0{i}")}
+                               for i, n in enumerate(nodes)]}

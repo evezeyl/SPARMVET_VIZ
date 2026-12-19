@@ -1,8 +1,9 @@
 """The data choice of HOME and the two modes, run headless on the real `home_theater.define_server` (slice B, D-0310, D-0311, D-0016, D-0019).
 
 `app/tests/home_harness.py` runs HOME with every part a fake except the recipe, the orchestrator and the keys. `ViewWorld` has two source
-tables (T: its tier 1 keeps score <= 4; M), a join J of them (tier 2 keeps score >= 2) and three plots: `p_table` (on T), `p_join` (on J),
-`p_steps` (on J, its own tier-3 steps: score >= 3 and drop `site`).
+tables (T: its tier 1 keeps score <= 4; M), a join J of them (its named T2 `j_t2` keeps score >= 2) and three plots: `p_table` (on T), `p_join` (on `j_t2`),
+`p_steps` (on the named T3 `p_steps_t3` of J, which reads `j_t2`: score >= 3 and drop `site`). The data choice is Source, T1, `T2:j_t2`, `T3:p_steps_t3`, and `T3` for a plot that
+reads a table or a named T2 (the T3 equals that place).
 
 What is proved:
 - (d) Source, T1, T2, T3 each show the right table for a plot on a table, a plot on a join, a plot with its own tier-3 steps, a table without
@@ -25,6 +26,13 @@ from app.tests.home_harness import Home, ViewWorld, ids
 AUDIT = ("interactivity_enabled", "t3_sandbox_enabled", "comparison_mode_enabled", "session_management_enabled", "export_enabled")
 SCORE_GE_4 = {"column": "score", "op": "ge", "value": 4, "dtype": "Int64", "na": "remove"}
 AUDITED_SCORE_LE_3 = filter_nodes([{"column": "score", "op": "le", "value": 3, "dtype": "Int64", "na": "remove"}])
+T2_VIEW = "T2:j_t2"
+T3_STEPS = "T3:p_steps_t3"
+
+
+def state_for(plot: str, nodes: list) -> dict:
+    """Steps for ONE plot: written at the named T2 the plot reads, with the mark `for_plot` (the audit then makes the place for that plot only)."""
+    return audit_state(plot, nodes, place=T2_VIEW, for_plot=True)
 
 
 @pytest.fixture(autouse=True)
@@ -57,18 +65,18 @@ def test_a_data_choice_shows_the_right_table_for_a_plot_on_a_table_a_plot_on_a_j
     home = Home(world, monkeypatch, flags=("interactivity_enabled",))
     # a plot on a table (T): Source is the file as read (5 rows); T1 the table after its tier-1 step (4 rows); no tier-2 steps: T2 = T1 = T3
     assert ids(table(home, "SRC", "p_table", "T")) == ["s1", "s2", "s3", "s4", "s5"]
-    for view in ("T1", "T2", "T3"):
+    for view in ("T1", "T3"):
         assert ids(table(home, view, "p_table")) == ["s1", "s2", "s3", "s4"], view
     # a plot on a join (J): its sources are T and M; T1 = the join after tier 1, T2 after tier 2 (score >= 2), T3 = T2 (no tier-3 steps)
     assert ids(table(home, "SRC", "p_join", "T")) == ["s1", "s2", "s3", "s4", "s5"]
     assert table(home, "SRC", "p_join", "M").columns == ["sample_id", "site"]
     assert ids(table(home, "T1", "p_join")) == ["s1", "s2", "s3", "s4"] and "site" in table(home, "T1", "p_join").columns
-    assert ids(table(home, "T2", "p_join")) == ["s2", "s3", "s4"]
+    assert ids(table(home, T2_VIEW, "p_join")) == ["s2", "s3", "s4"]
     assert ids(table(home, "T3", "p_join")) == ["s2", "s3", "s4"]
     # a plot with its own tier-3 steps: T1 and T2 as the join's, T3 the plot's own table (score >= 3, `site` dropped)
     assert ids(table(home, "T1", "p_steps")) == ["s1", "s2", "s3", "s4"]
-    assert ids(table(home, "T2", "p_steps")) == ["s2", "s3", "s4"]
-    t3 = table(home, "T3", "p_steps")
+    assert ids(table(home, T2_VIEW, "p_steps")) == ["s2", "s3", "s4"]
+    t3 = table(home, T3_STEPS, "p_steps")
     assert ids(t3) == ["s3", "s4"] and "site" not in t3.columns
 
 
@@ -76,7 +84,7 @@ def test_the_plot_and_the_t3_table_hold_the_same_rows_for_every_plot(world, monk
     home = Home(world, monkeypatch)
     for plot in ("p_table", "p_join", "p_steps"):
         drawn = home.plot(plot)
-        shown = table(home, "T3", plot)
+        shown = table(home, T3_STEPS if plot == "p_steps" else "T3", plot)
         assert drawn.equals(shown), plot
 
 
@@ -90,7 +98,7 @@ def test_the_data_choice_starts_on_t3_and_the_mode_on_exploration_in_the_server(
 
 # -- (a) Exploration: a filter changes the table, never the plot ---------------------------------------------------
 
-@pytest.mark.parametrize("view,source", [("SRC", "T"), ("T1", None), ("T2", None), ("T3", None)])
+@pytest.mark.parametrize("view,source", [("SRC", "T"), ("T1", None), (T2_VIEW, None), ("T3", None)])
 def test_an_exploration_filter_changes_the_table_of_the_view_shown_and_never_the_plot(world, monkeypatch, view, source):
     """MUTATION V1: the plot render applies the exploration filters again (the old "My view"): this fails on the plot rows."""
     home = Home(world, monkeypatch)
@@ -107,7 +115,7 @@ def test_an_exploration_filter_changes_the_table_of_the_view_shown_and_never_the
 
 def test_exploration_draws_the_result_even_when_audited_steps_exist(world, monkeypatch):
     """D-0019, D-0180: Exploration has ONE plot, the Result, with no audited step on it; the audited steps wait in Audit mode."""
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=AUDIT, mode="exploration", home_state=state)
     assert ids(home.plot("p_join")) == ["s2", "s3", "s4"]
     assert ids(table(home, "T3", "p_join")) == ["s2", "s3", "s4"], "the T3 table of Exploration holds no audited step either"
@@ -116,7 +124,7 @@ def test_exploration_draws_the_result_even_when_audited_steps_exist(world, monke
 # -- (f) Audit mode ------------------------------------------------------------------------------------------------
 
 def test_audit_mode_t3_is_the_audited_table_and_the_plot_is_the_audited_plot(world, monkeypatch):
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=AUDIT, mode="audit", home_state=state)
     assert ids(table(home, "T3", "p_join")) == ["s2", "s3"], "T3 of Audit mode: the plot's table after the audited step (score <= 3)"
     assert ids(home.plot("p_join")) == ["s2", "s3"] and home.plot("p_join").equals(table(home, "T3", "p_join"))
@@ -128,13 +136,13 @@ def test_audit_mode_t3_is_the_audited_table_and_the_plot_is_the_audited_plot(wor
     assert ids(home.plot("p_steps")) == ["s3", "s4"]
 
 
-@pytest.mark.parametrize("view", ["T1", "T2"])
-def test_audit_mode_shows_the_original_tables_on_t1_and_t2_where_no_step_changes_them(world, monkeypatch, view):
+@pytest.mark.parametrize("view,node", [("T1", "T1:J"), (T2_VIEW, T2_VIEW)])
+def test_audit_mode_shows_the_original_tables_on_t1_and_t2_where_no_step_changes_them(world, monkeypatch, view, node):
     """Slice 3a: in Audit mode the table shown is the place shown (`T1:J`, `T2:J`), not a data choice. The audited step here is written at the plot's tier 3 only, so the tables of J are the originals."""
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     audit = Home(world, monkeypatch, flags=AUDIT, mode="audit", home_state=state, subtab="subtab_p_join")
     exploration = Home(world, monkeypatch, flags=AUDIT, mode="exploration", home_state=state)
-    audit.show(f"{view}:J")
+    audit.show(node)
     with reactive.isolate():
         shown = audit.outputs["home_data_preview"]().data
     assert shown.equals(table(exploration, view, "p_join"))
@@ -142,20 +150,20 @@ def test_audit_mode_shows_the_original_tables_on_t1_and_t2_where_no_step_changes
 
 def test_audit_mode_ignores_the_data_choice_and_shows_the_audited_result_data_with_nothing_shown(world, monkeypatch):
     """The strip "Table to view" is hidden in Audit mode (slice 3a): a stale choice (here Source) changes nothing, the preview is the Result data (T3) of the open plot, audited."""
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=AUDIT, mode="audit", home_state=state)
     assert ids(table(home, "SRC", "p_join", "T")) == ["s2", "s3"]
 
 
 def test_exploration_filters_do_not_exist_in_audit_mode(world, monkeypatch):
     """A filter that survived in the reactive value (cleared by the effect in the app) changes neither the table nor the plot in Audit mode."""
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=AUDIT, mode="audit", home_state=state)
     row = stamped(home, SCORE_GE_4)
     with reactive.isolate():
         home.filters_applied.set([row])
     assert ids(table(home, "T3", "p_join")) == ["s2", "s3"]
-    home.show("T2:J")
+    home.show(T2_VIEW)
     with reactive.isolate():
         assert ids(home.outputs["home_data_preview"]().data) == ["s2", "s3", "s4"]
     assert ids(home.plot("p_join")) == ["s2", "s3"]
@@ -163,7 +171,7 @@ def test_exploration_filters_do_not_exist_in_audit_mode(world, monkeypatch):
 
 def test_without_the_audit_flag_the_mode_is_exploration_even_if_the_value_says_audit(world, monkeypatch):
     """No audit flag, no Audit mode: a stale value cannot put audited steps on a plot."""
-    state = audit_state("p_join", AUDITED_SCORE_LE_3)
+    state = state_for("p_join", AUDITED_SCORE_LE_3)
     home = Home(world, monkeypatch, flags=("interactivity_enabled",), mode="audit", home_state=state)
     assert ids(home.plot("p_join")) == ["s2", "s3", "s4"] and ids(table(home, "T3", "p_join")) == ["s2", "s3", "s4"]
 
@@ -186,7 +194,7 @@ def test_the_second_list_names_the_source_tables_of_the_open_plot(world, monkeyp
 
 
 def test_the_second_list_is_absent_unless_the_source_is_chosen(world, monkeypatch):
-    home = Home(world, monkeypatch, view="T2")
+    home = Home(world, monkeypatch, view=T2_VIEW)
     with reactive.isolate():
         assert "source_table" not in html(home.outputs["source_table_ui"]())
 
@@ -276,7 +284,7 @@ def test_the_audited_pane_counts_two_decisions_at_one_table_as_two_steps(world, 
 
 def test_the_audited_pane_counts_one_decision_written_at_two_places_as_one_step(world, monkeypatch):
     """MUTATION (seen failing): without the de-duplication by decision id in `_audit_nodes_for` this counts 2 (nodes, not decisions)."""
-    assert "Audited (after 1 step)" in _pane_label(world, monkeypatch, "p_table", ("a", "T1:T"), ("a", "T3:p_table"))
+    assert "Audited (after 1 step)" in _pane_label(world, monkeypatch, "p_join", ("a", "T1:J"), ("a", "T2:j_t2"))
 
 
 def test_the_audited_pane_ignores_a_step_at_a_table_the_plot_is_not_built_from(world, monkeypatch):
@@ -334,7 +342,7 @@ def test_the_audited_pane_says_how_many_steps_reach_the_plot(world, monkeypatch)
     none = Home(world, monkeypatch, flags=AUDIT, mode="audit", subtab="subtab_p_join")
     with reactive.isolate():
         assert "Audited (no steps yet)" in html(none.outputs["plot_cmp_label_p_join"]())
-    one = Home(world, monkeypatch, flags=AUDIT, mode="audit", subtab="subtab_p_join", home_state=audit_state("p_join", AUDITED_SCORE_LE_3))
+    one = Home(world, monkeypatch, flags=AUDIT, mode="audit", subtab="subtab_p_join", home_state=state_for("p_join", AUDITED_SCORE_LE_3))
     with reactive.isolate():
         assert "Audited (after 1 step)" in html(one.outputs["plot_cmp_label_p_join"]())
 
@@ -344,9 +352,9 @@ def test_the_strip_is_absent_without_interactivity(world, monkeypatch):
     assert 'id="home_mode"' not in text and 'id="data_view"' not in text and "theater-header-strip" not in text
 
 
-def test_the_data_choice_has_the_four_values_and_the_old_names_are_gone(world, monkeypatch):
-    text = _strip(Home(world, monkeypatch, flags=AUDIT))
-    for value in ("SRC", "T1", "T2", "T3"):
+def test_the_data_choice_names_the_places_of_the_open_plot_and_the_old_names_are_gone(world, monkeypatch):
+    text = _strip(Home(world, monkeypatch, flags=AUDIT, subtab="subtab_p_steps"))
+    for value in ("SRC", "T1", T2_VIEW, T3_STEPS):
         assert f'value="{value}"' in text
     for old in ("My view", "Raw", "Plot to show", "Data to show", 'id="plot_view"', 'id="tier_toggle"'):
         assert old not in text, old
@@ -394,10 +402,20 @@ def test_the_badge_counts_only_the_filters_of_this_view(world, monkeypatch):
 def test_plus_add_stamps_the_row_with_the_view_it_was_built_on(world, monkeypatch):
     """The real `_filter_add_row` stages the row with the view key of the screen (the same `view_key` the clearing effect uses)."""
     inputs = {"fb_col": "score", "fb_op": "ge", "fb_value": 3}
-    home = Home(world, monkeypatch, view="T2", subtab="subtab_p_join", inputs=inputs)
+    home = Home(world, monkeypatch, view=T2_VIEW, subtab="subtab_p_join", inputs=inputs)
     effects = home.filter_handlers(monkeypatch)
     with reactive.isolate():
         effects["_filter_add_row"]()
         [row] = home.filters_pending.get()
-        assert row["view"] == home.readers["current_view_key"]() == ("tiny", "exploration", "T2", None, ("J", None))
+        assert row["view"] == home.readers["current_view_key"]() == ("tiny", "exploration", T2_VIEW, None, T2_VIEW)
         assert row["column"] == "score" and row["op"] == "ge"
+
+
+def test_the_data_strip_with_no_plot_open_and_no_table_picked_says_what_to_do_and_does_not_fail(world, monkeypatch):
+    """No plot is open yet (the first draw before the tab is known): there is no place to choose from. A radio with no entry raises in the UI library, so the strip says what to do
+    (found by the browser run of `test_demo_without_blueprint`). MUTATION: the guard left out, this raises."""
+    home = Home(world, monkeypatch, subtab="")
+    text = _strip(home)
+    assert 'id="data_view"' not in text and "Open a plot or pick a table" in text
+    open_plot = _strip(Home(world, monkeypatch, subtab="subtab_p_join"))
+    assert 'id="data_view"' in open_plot and "Open a plot or pick a table" not in open_plot

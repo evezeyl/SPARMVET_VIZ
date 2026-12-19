@@ -665,7 +665,7 @@ def define_server(input, output, session, *,
             return orchestrator.materialize_tier2(
                 data_analysis_recipe_id=recipe_id, place_id=place.name, tier1_path=tier1_path_for(anchors, recipe_id, place.table),
                 keys=keys, on_inputs_changed=_tell_inputs_changed)
-        if place.kind == "T3":
+        if place.kind in ("T3", "PS"):
             return orchestrator.materialize_tier3(
                 data_analysis_recipe_id=recipe_id, place_id=place.name, anchors_dir=anchors, keys=keys, on_inputs_changed=_tell_inputs_changed)
         if place.kind == "P":
@@ -683,9 +683,9 @@ def define_server(input, output, session, *,
             kind = _open_graph().node(node).kind
         except Exception:
             return "", ""
-        if choice == "T3" and kind != "T3":
+        if choice == "T3" and kind not in ("T3", "PS"):
             return words, ""
-        return "", (words if kind in ("T2", "T3") else "")
+        return "", (words if kind in ("T2", "T3", "PS") else "")
 
     def _audit_view_state(spec: dict | None, view: str) -> bool | None:
         """For the badge: in Audit mode on a place, True when the view shows the audited table and False when it shows the original (no audit step changes it); None for the Source view, in
@@ -817,6 +817,7 @@ def define_server(input, output, session, *,
             source=lambda t: orchestrator.read_source(recipe_id, t),
             place=lambda node: _original_place_lf(node, keys),
             audited_place=lambda node: audit.place_lazy(recipe_id, node, nodes, plans, _tell_inputs_changed),
+            audited_plot=lambda plot: audit.plot_lazy(recipe_id, plot, nodes, plans, _tell_inputs_changed),
             committed_steps=len(nodes),
             trial_place=_trial_place_reader if with_trial else None)
 
@@ -834,7 +835,7 @@ def define_server(input, output, session, *,
             shown = _audit_viewed_safe()
             if shown is not None and shown.tier == "Source":
                 return "SRC"
-            return shown.tier if shown is not None and shown.tier in ("T1", "T2", "T3") else "T3"
+            return ("T3" if shown.tier == "PS" else shown.tier) if shown is not None and shown.tier in ("T1", "T2", "T3", "PS") else "T3"
         return tables_list.exploration_view(data_view.get(), _picked_table() is not None)
 
     # a handle with the one method the filter handlers call on the data choice
@@ -953,7 +954,7 @@ def define_server(input, output, session, *,
         own, meta = None, None
         if place.kind == "T2":
             own, meta = tier2_path_for(tier1, place.name), TIER2_KEY_META
-        elif place.kind == "T3":
+        elif place.kind in ("T3", "PS"):
             own, meta = tier3_path_for(anchors, recipe_id, place.table, place.name), TIER3_KEY_META
         return stored_table_identity(place.table, recipe_id, view_name, tier1, _unstored_builds[0], own, meta)
 
@@ -2033,6 +2034,7 @@ def define_server(input, output, session, *,
             "T1": ("after tier 1", "T1: the table after the tier-1 steps of the recipe (cleaning, joins)."),
             "T2": ("a named place", "A named place the recipe writes after tier 1; it reads the table before it."),
             "T3": ("a named place", "A named place the recipe writes after a named T2; a plot may read it."),
+            "PS": ("steps for one plot", "The place of the audit steps of one plot: it reads a named T3 and only that plot reads it."),
         }
         try:
             graph, raw = _open_graph(), active_cfg().raw_config
@@ -2049,6 +2051,10 @@ def define_server(input, output, session, *,
                 if entry.hover:
                     tip = f"{tip} ({entry.hover})"
             data_choices[entry.value] = _tier_label(_html.escape(entry.text), sub, _html.escape(tip, quote=True))
+        if not data_choices:
+            # No plot is open yet (the first draw, before the tab is known) or the recipe has no plot: there is no place to choose from. A radio with no entry cannot be drawn (it raises), so
+            # the strip says what to do; this output is drawn again when a plot is open or a table is picked. PROVISIONAL words.
+            return ui.div(ui.tags.span("Open a plot or pick a table to choose what to view.", class_="text-muted spv-strip-label"), class_="theater-header-strip")
         start = "T3"
         try:
             if not picked and plot and graph.has_node(f"P:{plot}"):
@@ -2676,7 +2682,7 @@ def define_server(input, output, session, *,
                 audit_state = None
         else:
             view_value = tables_list.exploration_view(data_view.get(), _picked_table() is not None)
-            view = "SRC" if view_value == "SRC" else (view_value[:2] if view_value[:3] in ("T2:", "T3:") else view_value)
+            view = "SRC" if view_value == "SRC" else ("T3" if view_value[:3] == "PS:" else view_value[:2]) if view_value[:3] in ("T2:", "T3:", "PS:") else view_value
             node = _place_of_choice(spec, view_value)
             equals, place_text = _badge_words(view_value, node)
         try:

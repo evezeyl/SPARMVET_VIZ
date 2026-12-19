@@ -35,6 +35,7 @@ from app.modules.audit_places import plots_below
 from app.modules.audit_place_view import AUDIT, SOURCE, TableFacts, Viewed, viewed
 from app.modules.source_view import BAND_LINE
 from utils.lineage_data import Lineage
+from utils.recipe_tiers import PLACE_KINDS
 from utils.recipe_graph import RecipeGraph
 
 CHOOSE_FIRST = "Choose a place in Path of the data first. Nothing was shown."
@@ -144,7 +145,7 @@ def table_shown_in_panel(shown_place: Optional[str]) -> str:
     """The node of the table shown ("T1:<table>", "T2:<named T2>" or "T3:<named T3>"), or "" when a figure (a plot, `P:<plot>`) is shown or nothing is (Exploration, `audit_shown_place` None). The right panel (`audit_stack`) lists the
     steps of the TABLE then, not of a plot."""
     place = shown_place or ""
-    return place if place[:3] in ("T1:", "T2:", "T3:") else ""
+    return place if place.partition(":")[0] in PLACE_KINDS else ""
 
 
 def plot_kept_above(graph: RecipeGraph, shown_place: Optional[str], held_plot: Optional[str]) -> Optional[str]:

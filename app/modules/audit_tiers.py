@@ -75,7 +75,7 @@ def _own_and_audit(raw: dict, place: str) -> Tuple[list, list]:
     if kind == "T1":
         body = recipe_tiers.collection_body(raw, name)
         return recipe_tiers.author_steps(body, "tier1"), recipe_tiers.audit_steps_of(body, "tier1")
-    if kind in ("T2", "T3"):
+    if kind in recipe_tiers.NAMED_KINDS:
         return recipe_tiers.place_parts(raw, name)
     return [], []
 

@@ -298,7 +298,7 @@ def test_an_audit_filter_at_tier3_of_amr_heatmap_offers_and_uses_not_detected_an
 
 def test_a_tier3_step_a_key_drop_and_a_missing_plot_are_judged_like_any_other_place(world):
     audit = world.audit()
-    with pytest.raises(AuditCopyError, match="no named T3 'no_such_plot'"):
+    with pytest.raises(AuditCopyError, match="no named T3 or place for one plot 'no_such_plot'"):
         audit.run_of(RECIPE_ID, [world.node(place="T3:no_such_plot")], world.plans)
     with pytest.raises(AuditCopyError, match="reason"):
         audit.run_of(RECIPE_ID, [world.node(place="T3:hits_no_hit_labelled", reason="")], world.plans)

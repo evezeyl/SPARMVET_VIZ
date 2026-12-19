@@ -18,6 +18,7 @@ from typing import Callable, Iterable, List, Tuple
 
 from utils import action_names
 from utils.recipe_graph import RecipeGraph
+from utils.recipe_tiers import NAMED_KINDS
 
 # The actions after which a row filter does not change the numbers the aggregation made (D-1520). PROVISIONAL list; widen here.
 AGGREGATING_ACTIONS = frozenset({action_names.GROUP_BY, "polars_group_by_dynamic", "polars_rolling", "step_top_n_other"})
@@ -58,7 +59,7 @@ def readers_notice(graph: RecipeGraph, places: Iterable[str], name_of: Callable[
                 parts.append(f"are built from tables below it: {_names((f'P:{p}' for p in below), name_of)}")
             lines.append(f"{shown}: a step here changes every plot that reads it or is built from it. Plots that " + "; plots that ".join(parts) + ".")
         node = graph.node(place)
-        if node.kind in ("T2", "T3"):
+        if node.kind in NAMED_KINDS:
             t1 = f"T1:{node.table}"
             joined = [c for c in graph.children(t1) if graph.node(c).kind == "T1" and graph.node(c).table != node.table]
             if joined:

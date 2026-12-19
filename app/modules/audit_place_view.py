@@ -72,6 +72,7 @@ from app.modules.audit_places import plots_below
 from app.modules.t3_audit_engine import view_key, viewed_table
 from utils.lineage_data import Lineage
 from utils.recipe_graph import RecipeGraph
+from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS, PLOT_STEPS
 
 SOURCE = "Source"
 # The three states of a table or a plot on screen (the design study of 2026-11-26): the original, the audited (the applied steps) and the trial (a step being tried, not applied).
@@ -151,15 +152,18 @@ class Readers:
     as the orchestrator does). audited_place(node_id): the audit copy's table of that place, or None when no committed audit step changes it (`PlaceAudit.place_lazy`). committed_steps: how
     many audit steps are committed (for the words). trial_place(node_id): optional (None by default); when given and it returns a table, `table_for` returns it with the state "trial" (Audit mode
     only: a step being tried, not applied); when it returns None (the tried step does not change this item) the audited or the original answer is given as before. This module computes no trial:
-    it only reads what it is handed. A figure is drawn from the data of the place its `from:` names, so there is no reader of a plot's own table (a plot owns none, D-1466)."""
+    it only reads what it is handed. A figure is drawn from the data of the place its `from:` names, so there is no reader of a plot's own table (a plot owns none, D-1466).
+    audited_plot(plot): optional; the table a plot reads in the audit copy (`PlaceAudit.plot_lazy`), or None when no step reaches it. A figure shown asks it, because a step for ONE plot
+    is written at a place the audit made for that plot (D-1469), a place the original does not have, so the original place's audited table does not hold that step."""
     source: Callable[[str], Any]
     place: Callable[[str], Any]
     audited_place: Callable[[str], Optional[Any]]
     committed_steps: int = 0
     trial_place: Optional[Callable[[str], Optional[Any]]] = None
+    audited_plot: Optional[Callable[[str], Optional[Any]]] = None
 
 
-STEP_PLACE_PREFIXES = ("T1:", "T2:", "T3:")      # the only ids where an audit step can be written: the tier 1 of a table, a named T2, a named T3 (D-0632, D-0842, D-1456: never a plot)
+STEP_PLACE_PREFIXES = tuple(f"{kind}:" for kind in PLACE_KINDS)      # the only ids where an audit step can be written: the tier 1 of a table, a named T2, a named T3 (D-0632, D-0842, D-1456: never a plot)
 NOT_A_STEP_PLACE = ("The item shown is not a place where an audit step can be written. "
                     "Show the tier 1 of a table, a named T2 or a named T3, then try the step. Nothing was tried.")   # PROVISIONAL words
 
@@ -188,7 +192,7 @@ def _refusal(graph: RecipeGraph, lineage: Lineage, place: str) -> Optional[str]:
     if not graph.has_node(place):
         return f"'{place}' is not a place of this recipe (it may belong to the recipe that was open before)."
     node = graph.node(place)
-    if node.kind in ("T2", "T3") and not node.steps and not graph.is_metadata_node(place):
+    if node.kind in NAMED_KINDS and not node.steps and not graph.is_metadata_node(place):
         before = graph.parents(place)[0]
         return f"The {node.kind} {node.name} has no steps: it is the same as {before}. Choose that place."
     problem = graph.chosen_places_problem([place])
@@ -234,7 +238,7 @@ def viewed(mode: str, data_view: str, source_table: Optional[str], open_plot: Op
         if place is None:
             return Viewed(EXPLORATION, "T3", None, None, open_plot, None, False, True if open_plot else None, nothing_chosen=True, note=STALE_CHOICE_NOTE, choice=data_view)
         kind = graph.node(place).kind
-        return Viewed(EXPLORATION, kind, graph.node(place).table, place, open_plot, plot if kind == "T3" else None, False, True if open_plot else None, data_place=place, choice=data_view)
+        return Viewed(EXPLORATION, kind, graph.node(place).table, place, open_plot, plot if kind in ("T3", "PS") else None, False, True if open_plot else None, data_place=place, choice=data_view)
     refused = []
     valid = []
     for place in dict.fromkeys(chosen_places):
@@ -281,7 +285,8 @@ def table_for(shown: Viewed, readers: Readers) -> Tuple[Any, TableFacts]:
     trial = readers.trial_place(data) if readers.trial_place is not None else None
     if trial is not None:
         return trial, facts(TRIAL, "")
-    audited = readers.audited_place(data)
+    figure = shown.shown_plot if shown.place == f"P:{shown.shown_plot}" else None
+    audited = readers.audited_plot(figure) if figure and readers.audited_plot is not None else readers.audited_place(data)
     if audited is not None:
         return audited, facts(AUDITED, "")
     why = ("No audit step has been added yet, so this is the original table." if readers.committed_steps <= 0
@@ -318,6 +323,8 @@ def view_identity(shown: Viewed, recipe_id: str, columns: Optional[Sequence[Tupl
 
 
 def _where(node) -> str:
+    if node.kind == PLOT_STEPS:
+        return f"the place {node.name} (steps for one plot, tier 3)"
     if node.kind in ("T2", "T3"):
         return f"the named {node.kind} {node.name}"
     return f"the table {node.name} (tier 1)"

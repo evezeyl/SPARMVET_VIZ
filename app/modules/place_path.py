@@ -26,14 +26,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
-from utils import display_names
+from utils import display_names, recipe_tiers
+from utils.step_for_one_plot import made_by_the_audit_for
 from utils.recipe_graph import RecipeGraph
 
 SRC = "SRC"
 T1 = "T1"
 T3_EQUAL = "T3"   # the T3 of a plot that reads a table or a named T2: it equals that place and has no id of its own
 
-TIERS = ("T1", "T2", "T3")
+TIERS = recipe_tiers.PLACE_KINDS      # T1, T2, T3 and PS (the place "steps for this plot")
+STEP_KINDS = ("T3", recipe_tiers.PLOT_STEPS)      # the kinds of node a plot may read last: a named T3 or the place "steps for this plot"
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,7 @@ def is_choice(value: Any) -> bool:
     """True when `value` has the form of a value of the data choice (it may still name a place the recipe does not have: `resolve` says)."""
     if not isinstance(value, str):
         return False
-    return value in (SRC, T1, T3_EQUAL) or (value[:3] in ("T2:", "T3:") and len(value) > 3)
+    return value in (SRC, T1, T3_EQUAL) or (value.partition(":")[0] in recipe_tiers.NAMED_KINDS and len(value.partition(":")[2]) > 0)
 
 
 def path_of(graph: RecipeGraph, node_id: str) -> List[str]:
@@ -83,6 +85,9 @@ def place_text(graph: RecipeGraph, raw: Any, node_id: str) -> str:
     """How the data choice and the lineage name a place: `T1` for a tier 1 (the table is named by the place around it), `T2: <ui_label>` or `T3: <ui_label>` for a named place. The
     `ui_label` is required on a named place (D-1451); a place the recipe writes without one is shown by its id, never by an invented name."""
     node = graph.node(node_id)
+    if node.kind == recipe_tiers.PLOT_STEPS:
+        made = made_by_the_audit_for(raw, node.name)
+        return f"T3: steps for this plot ({made.plot_id if made else node.name})"      # PROVISIONAL words: the plot's name tells two such places apart
     if node.kind in ("T2", "T3"):
         label = str(graph.place_entry(node_id).get("ui_label") or "").strip() or node.name
         return f"{node.kind}: {label}"
@@ -110,7 +115,7 @@ def start_choice(graph: RecipeGraph, plot_id: str) -> str:
     """The value the data choice starts on when a plot is open (259.5a: the T3, the data the plot uses): `T3:<id>` when the plot's `from:` names a named T3, else `T3` (a T3 that equals
     the named T2 or the table the plot names). KeyError for a plot the recipe does not have."""
     node = graph.node(plot_place(graph, plot_id))
-    return f"T3:{node.name}" if node.kind == "T3" else T3_EQUAL
+    return f"{node.kind}:{node.name}" if node.kind in STEP_KINDS else T3_EQUAL
 
 
 def choices(graph: RecipeGraph, raw: Any, plot_id: str) -> List[Choice]:
@@ -121,7 +126,7 @@ def choices(graph: RecipeGraph, raw: Any, plot_id: str) -> List[Choice]:
     out = [_source()]
     out += [_choice_of(graph, raw, n) for n in path]
     read = path[-1]
-    if graph.node(read).kind != "T3":
+    if graph.node(read).kind not in STEP_KINDS:
         equal = place_text(graph, raw, read) if graph.node(read).kind == "T2" else "T1"
         out.append(Choice(T3_EQUAL, "T3", f"T3 = {equal}", read, read, equals=read))
     return out
@@ -133,7 +138,7 @@ def table_choices(graph: RecipeGraph, raw: Any, table: str) -> List[Choice]:
     out = [_source(), _choice_of(graph, raw, f"T1:{table}")]
     for node_id in graph.nodes():
         node = graph.node(node_id)
-        if node.kind in ("T2", "T3") and node.table == table:
+        if node.kind in recipe_tiers.NAMED_KINDS and node.table == table:
             out.append(_choice_of(graph, raw, node_id))
     return out
 
@@ -154,5 +159,5 @@ def resolve(graph: RecipeGraph, plot_id: Optional[str], table: Optional[str], va
     if value == T1:
         return f"T1:{own_table}"
     if value == T3_EQUAL:
-        return path[-1] if plot_id is not None and graph.node(path[-1]).kind != "T3" else None
+        return path[-1] if plot_id is not None and graph.node(path[-1]).kind not in STEP_KINDS else None
     return value if value in path else None

@@ -31,7 +31,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from utils.t3_translator import translate_t3_node
 from utils import display_names
-from utils.recipe_tiers import named_place_index
+from utils.recipe_tiers import PLACE_KINDS, PLOT_STEPS, named_place_index, tier_number
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
 from app.modules.metadata_update import SET_ASIDE
 from utils.audit_copy import AuditCopy, AuditCopyError, add_step, add_step_for_plot, require_reason, start_audit
@@ -168,6 +168,8 @@ def place_words(place: str) -> str:
         return f"Table {name} (tier 1)"
     if tier in ("T2", "T3") and name:
         return f"Place {name} (tier {tier[1:]})"
+    if tier == PLOT_STEPS and name:
+        return f"Steps for one plot {name} (tier 3)"      # PROVISIONAL words
     return str(place)
 
 
@@ -175,13 +177,13 @@ def place_line(place: str, raw: Any) -> str:
     """The place of an audit step as the lineage panel writes a node: "ResFinder: Table, T1", "Multi-resistant samples per country: Place, T3" (the `ui_label` of a named place, the
     shown name of a table, `utils.display_names`). A place the recipe does not have keeps its readable id; an empty or unreadable place is returned as it is. PROVISIONAL words."""
     tier, _, name = (place or "").partition(":")
-    if not name or tier not in ("T1", "T2", "T3"):
+    if not name or tier not in PLACE_KINDS:
         return str(place)
     if tier == "T1":
         return display_names.tagged_name(display_names.shown_name(display_names.shown_names(raw), display_names.TABLE, name), False, 1)
     held = named_place_index(raw).get(name)
     label = display_names.readable_name(held[2].get("ui_label"), name) if held else display_names.readable_name(None, name)
-    return f"{label}: Place, T{tier[1]}"
+    return f"{label}: Place, T{tier_number(tier)}"
 
 
 def place_step_records(graph: RecipeGraph, nodes: Iterable[dict]) -> List[Dict[str, Any]]:
