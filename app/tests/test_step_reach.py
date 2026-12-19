@@ -127,3 +127,31 @@ def test_a_plot_the_recipe_does_not_have_is_a_plain_problem_not_an_exception(rec
     recipe["analysis_groups"]["g"]["plots"].pop("p_3")
     plan = sr.plan_for(recipe, graph, "T3:t3a", "plot:p_3", label, name)
     assert plan.problem and plan.node == ""
+
+
+def test_the_choice_that_counts_is_all_unless_the_control_is_on_the_page(graph):
+    """A control that left the page keeps its last value in the browser; that value must not act (R4 consequence)."""
+    assert sr.effective_choice(graph, ["T3:t3a"], "plot:p_3") == "plot:p_3"
+    assert sr.effective_choice(graph, ["T3:t3b"], "plot:p_b") == sr.ALL      # one reader: no control
+    assert sr.effective_choice(graph, ["T3:t3a", "T1:T"], "plot:p_3") == sr.ALL     # two places: no control
+    assert sr.effective_choice(None, ["T3:t3a"], "plot:p_3") == sr.ALL and sr.effective_choice(graph, [], "x") == sr.ALL
+    assert sr.effective_choice(graph, ["T3:t3a"], None) == sr.ALL and sr.effective_choice(graph, ["T3:t3a"], "") == sr.ALL
+
+
+def test_the_places_of_a_trial_are_the_chosen_ones_else_the_one_shown():
+    assert sr.places_of_trial("T1:T", ["T2:t2a", "T2:t2a", "T3:t3a"]) == ("T2:t2a", "T3:t3a")
+    assert sr.places_of_trial("T1:T", []) == ("T1:T",) and sr.places_of_trial(None, []) == ()
+    assert sr.chosen_of("T1:T") == ["T1:T"] and sr.chosen_of(None) == [] and sr.chosen_of(["a", 3, "b"]) == ["a", "b"]
+
+
+def test_the_plan_sees_the_places_the_audit_already_made(recipe):
+    """A step already written for p_3 means the next step for p_3 goes to its own place: the shape is what `recipe_after` gives."""
+    after = sr.recipe_after(recipe, [{"place": "T3:t3a", "for_plot": "p_3"}])
+    assert after == with_place_for_one_plot(recipe, "p_3")[0]
+    assert after is not recipe and sr.recipe_after(recipe, [{"place": "T1:T"}]) is recipe
+    assert sr.recipe_after(recipe, [{"place": "T3:t3a", "for_plot": "no_such_plot"}]) == recipe
+
+
+def test_a_plot_is_named_by_its_label_else_its_id(recipe):
+    assert sr.plot_label_of(recipe, "no_such_plot") == "no_such_plot"
+    assert sr.plot_label_of(recipe, "p_3")

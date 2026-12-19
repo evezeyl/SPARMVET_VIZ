@@ -11,8 +11,8 @@ When one plot only is built from the place, nothing is offered: the step is writ
 All words are PROVISIONAL (the owner reads them).
 
 # @deps
-# provides: function:readers_of, function:offered, function:choices, function:plot_of_choice, function:choice_problem, function:plan_for, function:reach_sentence, const:ALL, const:ONE_PREFIX, class:ReachPlan
-# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/step_for_one_plot.py (place_for_one_plot, PlacePlan, NoPlaceError, ITSELF, NEW_T2, NEW_T3, NEW_PLOT_STEPS)
+# provides: function:readers_of, function:offered, function:choices, function:plot_of_choice, function:choice_problem, function:plan_for, function:reach_sentence, function:effective_choice, function:chosen_of, function:places_of_trial, function:recipe_after, function:plot_label_of, const:ALL, const:ONE_PREFIX, class:ReachPlan
+# consumes: libs/utils/src/utils/recipe_graph.py (RecipeGraph), libs/utils/src/utils/step_for_one_plot.py (place_for_one_plot, with_place_for_one_plot, PlacePlan, NoPlaceError, ITSELF, NEW_T2, NEW_T3, NEW_PLOT_STEPS)
 # consumed_by: app/handlers/step_bar_handlers.py, app/handlers/trial_handlers.py, app/modules/step_bar.py, app/tests/test_step_reach.py
 # doc: .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3.7, 8.2, 9.3), .claude/knowledge/decision_ledger.md (D-1456, D-1469, D-1475, D-1514, D-1612, D-1613)
 # @end_deps
@@ -22,8 +22,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from utils import recipe_tiers
 from utils.recipe_graph import RecipeGraph
-from utils.step_for_one_plot import ITSELF, NEW_PLOT_STEPS, NEW_T2, NEW_T3, NoPlaceError, place_for_one_plot
+from utils.step_for_one_plot import ITSELF, NEW_PLOT_STEPS, NEW_T2, NEW_T3, NoPlaceError, place_for_one_plot, with_place_for_one_plot
 
 ALL = "all"                    # the default: the step is written at the place and reaches every reader
 ONE_PREFIX = "plot:"           # `plot:<plot id>`: the step is meant for that plot only
@@ -45,7 +46,7 @@ class ReachPlan:
 
 def readers_of(graph: RecipeGraph, place: Optional[str]) -> List[str]:
     """The plots built from `place` (it, or a table below it): the plots a step written there reaches (D-1475), in the order of the recipe. Empty for a node the graph does not have and for a figure."""
-    if not place or not graph.has_node(place) or graph.node(place).kind == "P":
+    if graph is None or not place or not graph.has_node(place) or graph.node(place).kind == "P":
         return []
     return list(graph.plots_reading(place))
 
@@ -136,3 +137,45 @@ def plan_for(recipe: Dict[str, Any], graph: RecipeGraph, place: str, value: Any,
 def reach_sentence(plan: ReachPlan) -> str:
     """The sentence shown under the control and in the panel of the trial: the plan's sentence (a problem is its own sentence)."""
     return plan.sentence
+
+
+def effective_choice(graph: RecipeGraph, places: Sequence[str], value: Any) -> str:
+    """The choice that counts: what the control reports when it is on the page (`offered`), else `ALL`. A control that left the page keeps its last value in the browser; that value must not act."""
+    if offered(graph, places) and isinstance(value, str) and value:
+        return value
+    return ALL
+
+
+def plot_label_of(raw: Dict[str, Any], plot_id: str) -> str:
+    """The name of a plot as the user reads it: its `ui_label`, else its id."""
+    entry = recipe_tiers.plot_entry(raw, plot_id)
+    label = entry.get("ui_label") if isinstance(entry, dict) else None
+    return str(label) if isinstance(label, str) and label.strip() else plot_id
+
+
+def recipe_after(raw: Dict[str, Any], committed: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """The recipe with the places the audit has made for the steps of one plot that are already written (`for_plot` on a committed step): the shape the audit copy has now, with no step in it. Only
+    the SHAPE matters to `plan_for` (a plot that has a place of its own gets its next step there), so no step is checked or run here and no engine plan is needed. A plot the recipe lacks is skipped."""
+    out = raw
+    for node in committed:
+        plot = node.get("for_plot") if isinstance(node, dict) else None
+        if not plot:
+            continue
+        try:
+            out, _plan = with_place_for_one_plot(out, plot)
+        except NoPlaceError:
+            continue
+    return out
+
+
+def chosen_of(value: Any) -> List[str]:
+    """The places chosen in the lineage panel as a list of node ids (the input is one text, a list, or nothing)."""
+    if isinstance(value, str):
+        return [value]
+    return [v for v in (value or []) if isinstance(v, str)]
+
+
+def places_of_trial(shown: Optional[str], chosen: Sequence[str]) -> Tuple[str, ...]:
+    """The places a step would be written at: the places chosen, else the place shown (`audit_try.trial_places` checks them; this is only the shape, for the screen that asks "how many places?")."""
+    picks = tuple(dict.fromkeys(c for c in chosen if c))
+    return picks or ((shown,) if shown else ())

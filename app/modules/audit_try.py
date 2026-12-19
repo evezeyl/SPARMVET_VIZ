@@ -22,7 +22,7 @@ among them (else the refusal of `audit_shown.selection_problem`, slice 3a); that
 Consumed by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/tests/test_audit_try.py. If deleted: HOME's Audit mode has no Try.
 
 # @deps
-# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL
+# provides: class:TrialRecord, function:condition_lines, function:stage_sentence, function:tried_drop_nodes, function:drop_fit_problem, function:drop_condition_lines, function:drops_from_selection, constant:KIND_FILTER, constant:KIND_DROP, function:trial_places, function:fit_problem, function:tried_nodes, function:world_of, function:end_cause, function:panel_model, function:repeat_warnings, function:rows_signature, function:compare_left_label, function:compare_right_label, function:band_trial_line, function:trial_has_state, class:TrialWorld, class:PanelModel, constant:TRY_LABEL, constant:DISCARD_LABEL, constant:PLACE_WARNING
 # consumes: app/modules/audit_shown.py (selection_problem, request_to_show), app/modules/audit_place_view.py (condition_fits, STATE_WORDS, TRIAL), app/modules/audit_trial.py (TrialResult: duck-typed, not imported), app/modules/session_manager.py (make_audit_step), app/modules/t3_audit_engine.py (audit_params_from_row, describe_filter), libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/lineage_data.py
 # consumed_by: app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/step_bar_handlers.py, app/modules/step_bar.py, app/tests/test_audit_try.py
 # doc: .claude/design/spaces/HOME.md sections 2 to 14, .claude/knowledge/decision_ledger.md (D-0650, D-0656, D-0662, D-0669, D-0671)
@@ -48,6 +48,8 @@ TRY_LABEL = "Try"                     # PROVISIONAL
 DISCARD_LABEL = "Discard"             # PROVISIONAL
 TRY_SENTENCE = "Try is a test. To apply, press Add."                                # D-0837, PROVISIONAL
 NOT_CHANGED = "The step you are trying does not change this."                              # PROVISIONAL
+PLACE_WARNING = ("Choose the place with care: where a step belongs depends on the reason for it, and the app cannot choose it for you. Check the place and \"This step reaches\" above "
+                 "before you add the step.")                                              # D-1613, PROVISIONAL
 NO_CONDITION = "Build a condition first: add a row in the Filters panel (+ Add), then press Try."  # PROVISIONAL
 NOTHING_SHOWN = "Show an item first: the step is tried at the place shown. Nothing was tried."   # PROVISIONAL
 TRIAL_WORDS = STATE_WORDS[TRIAL]
@@ -185,10 +187,11 @@ class TrialWorld:
     chosen: Tuple[str, ...]      # the places chosen in the lineage, in the order chosen
     applied: tuple               # `audit_places.nodes_signature` of the applied steps
     session: str                 # the saved file of a restored session (a restore writes it), "" when none
+    reach: str = ""              # the choice "This step reaches" (every reader, or one plot; `step_reach`): "" or `all` is every reader; another choice is another trial
 
 
-def world_of(mode: str, recipe: str, keys: Sequence[str], rows: Iterable[dict], chosen: Sequence[str], applied: tuple, session: str = "") -> TrialWorld:
-    return TrialWorld(mode, recipe or "", tuple(keys), rows_signature(rows), tuple(dict.fromkeys(c for c in chosen if c)), tuple(applied), session or "")
+def world_of(mode: str, recipe: str, keys: Sequence[str], rows: Iterable[dict], chosen: Sequence[str], applied: tuple, session: str = "", reach: str = "") -> TrialWorld:
+    return TrialWorld(mode, recipe or "", tuple(keys), rows_signature(rows), tuple(dict.fromkeys(c for c in chosen if c)), tuple(applied), session or "", "" if reach in ("", "all") else str(reach))
 
 
 @dataclass(frozen=True)
@@ -203,6 +206,7 @@ class TrialRecord:
     serial: int = 0              # the number of this Try (the ids of the marks and of the reason of its panel carry it: a new trial never inherits a stale value of an older one)
     kind: str = "filter"         # "filter" (a condition of the Filters panel) or "drop" (the columns the chooser did not select): the panel's words and the end causes differ
     intended: Tuple[str, ...] = ()   # every place the decision was first tried at (the places of the first Try): a decision is written one place at a time and the trial of the places still pending is recomputed after each Add, so `places` shrinks and this does not; () = `places`
+    reach_line: str = ""         # the sentence of `step_reach` that was true at Try: which place holds the step and which plots it reaches (shown in the panel); "" when the step is not for one plot only
 
 
 def stage_sentence(params: Dict[str, Any]) -> str:
@@ -219,7 +223,7 @@ _END = "The trial ended: it was not applied, not saved and not exported."
 
 
 def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:
-    """None when nothing a trial depends on has changed, else ONE plain sentence for the first thing that did (the order: mode, recipe, data, restored session, applied steps, places chosen, condition).
+    """None when nothing a trial depends on has changed, else ONE plain sentence for the first thing that did (the order: mode, recipe, data, restored session, applied steps, places chosen, plots reached, condition).
     PROVISIONAL words."""
     if then.mode != now.mode:
         return f"You left Audit mode. {_END}"
@@ -233,6 +237,8 @@ def end_cause(then: TrialWorld, now: TrialWorld) -> Optional[str]:
         return f"An audit step was applied or removed. {_END}"
     if then.chosen != now.chosen:
         return f"The places chosen changed. {_END}"
+    if then.reach != now.reach:
+        return f"The choice of the plots this step reaches changed. {_END}"
     if then.rows != now.rows:
         return f"The condition changed. {_END}"
     return None

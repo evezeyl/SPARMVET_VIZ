@@ -3714,6 +3714,11 @@ def define_server(input, output, session, *,
         shown_place=_effective_shown_place,
         columns_at=_columns_at_place,
         home_visits=_home_visits.get,
+        open_graph=_open_graph,
+        recipe_raw=_recipe_raw,
+        committed_nodes=_committed_place_nodes,
+        place_name=_place_name,
+        open_plot=_open_plot_id,
     )
 
     # ── LINEAGE-VIEW-G: the lineage panel of Audit mode (list and map of dots to choose the place of an audit step, D-0629, D-0634) ──
