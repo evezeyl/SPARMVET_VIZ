@@ -942,8 +942,9 @@ def define_server(input, output, session, *,
                 return audited
         return _original_place_lf(node)
 
-    def _identity_of_place(node: str, view_name: str, keys, place_text: str | None = None):
-        """`stored_table_identity` of the place `node` (`P:` is the place its `from:` names): the table, the Tier 1 file and, for a named T2 or named T3, its own file and footer key."""
+    def _identity_of_place(node: str, keys):
+        """`stored_table_identity` of the place `node` (`P:` is the place its `from:` names): the table, the Tier 1 file and, for a named T2 or named T3, its own file and footer key.
+        The place read is the view name of the identity, not the data choice that led to it: the same table read through two choices has ONE identity (B1: the form is not mounted again)."""
         graph = _open_graph()
         if node.startswith("P:"):
             node = graph.plot_from(node.removeprefix("P:"))
@@ -956,7 +957,7 @@ def define_server(input, output, session, *,
             own, meta = tier2_path_for(tier1, place.name), TIER2_KEY_META
         elif place.kind in ("T3", "PS"):
             own, meta = tier3_path_for(anchors, recipe_id, place.table, place.name), TIER3_KEY_META
-        return stored_table_identity(place.table, recipe_id, view_name, tier1, _unstored_builds[0], own, meta)
+        return stored_table_identity(place.table, recipe_id, node, tier1, _unstored_builds[0], own, meta)
 
     def _dialog_table_identity(spec: dict | None, tier: str):
         """Which table `_resolve_active_lf(spec, tier)` reads, for the filter form: the stored table (`stored_table_identity`), or for the
@@ -967,7 +968,7 @@ def define_server(input, output, session, *,
             shown = _audit_viewed_safe()
             if shown is None or shown.nothing_chosen or not shown.data_place:
                 return None
-            base = _identity_of_place(shown.data_place, shown.tier, _data_analysis_recipe_keys())
+            base = _identity_of_place(shown.data_place, _data_analysis_recipe_keys())
             return None if base is None else (base, shown.place, repr(nodes_signature(_committed_place_nodes())))
         # Nothing is asked of the recipe or the keys until there is a plot to identify: with no plot (zero usable recipes) there is no table, so no
         # identity and no log line (found in review: the recipe id used to be read first, and with zero recipes that raised).
@@ -981,7 +982,7 @@ def define_server(input, output, session, *,
             src = _effective_source_table(plot_id)
             return None if src is None else source_table_identity(data_analysis_recipe_id, src, keys.data_analysis_recipe_sha256, keys.data_batch_hash)
         node = f"P:{plot_id}" if tier == "T3" and plot_id is not None else place_path.resolve(_open_graph(), plot_id, table, tier)
-        return None if node is None else _identity_of_place(node, tier, keys)
+        return None if node is None else _identity_of_place(node, keys)
 
     def _spec_discrete_axes(spec: dict | None) -> tuple[set[str], set[str]]:
         """
