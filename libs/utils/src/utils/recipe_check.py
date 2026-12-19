@@ -772,14 +772,14 @@ class _Check:
         t2s = self.named_t2_of.get(table_id, [])
         if "from" not in place:
             self.add("F01", where, f"{name} (a named T3 of {table_id}) does not say what it reads",
-                     f"add from: <a named T2 of {table_id}>" if t2s else f"write these steps as a named T2 of {table_id} (under tier2:, without from:)")
+                     f"add from: <a named T2 of {table_id}>" if t2s else f"write these steps as a named T2 of {table_id} (under tier2:, with from: {table_id})")
             return
         source = place["from"]
         if not self.from_names_a_place(source, f"{where}.from", name):
             return
         if not t2s:
             self.add("F05", f"{where}.from", f"{name} is a third-level place, and {table_id} has no second level: a named T3 reads a named T2 of its own table (D-1470)",
-                     f"write these steps as a named T2 of {table_id} (under tier2:, without from:)")
+                     f"write these steps as a named T2 of {table_id} (under tier2:, with from: {table_id})")
         elif self.place_kind[source] != "t2" or self.place_table[source] != table_id:
             self.add("F05", f"{where}.from", f"{name} is a named T3 of {table_id}: it reads a named T2 of {table_id}, and {source!r} is {self.kind_words(source)}",
                      "write from: " + " or ".join(t2s))
@@ -1568,7 +1568,7 @@ class _Check:
         if table is None:
             return {"plot": pid, "table": "the table it reads", "named_place": "a named place"}
         place = ("a named T3 (under tier3:, with from: one of its named T2s)" if self.named_t2_of.get(table)
-                 else "a named T2 (under tier2:, without from:)")
+                 else "a named T2 (under tier2:, with from: {table_id})")
         return {"plot": pid, "table": table, "named_place": place}
 
     def plot_content(self, plot: dict, path: str) -> None:

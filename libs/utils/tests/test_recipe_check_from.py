@@ -525,3 +525,16 @@ def test_the_advice_on_a_position_step_looks_back_through_the_shared_t3():
     tiers = recipe_check._Tiers("joins.AB", "AB", [{"a": 1}], {"second": ("tier2", [{"b": 1}], None), "shared": ("tier3", [{"c": 1}], "second"), "audit_for_p": ("tier3", [{"d": 1}], "shared")})
     chain, first = tiers.chains()[-1]
     assert [place for place, _path, _steps in chain] == ["T1:AB", "T2:second", "T3:shared", "PS:audit_for_p"] and first == 3
+
+
+def test_the_advice_of_f01_on_a_named_t3_without_a_named_t2_can_be_followed():
+    """A table with no named T2 and a named T3 without from: the advice says to write the steps as a named T2 under tier2: WITH `from:` the table (D-1515);
+    a recipe written as it says passes."""
+    raw = recipe()
+    raw["joins"]["AB"]["tier3"] = {"ab_t3": place("T3")}
+    found = [p for p in check(raw).errors if p.code == "F01" and "ab_t3" in p.text()]
+    assert found and "with from: AB" in found[0].text(), [p.text() for p in check(raw).errors]
+    assert "without from" not in found[0].text()
+    followed = recipe()
+    followed["joins"]["AB"]["tier2"] = {"ab_t3": place("T2", **{"from": "AB"})}
+    assert not [p for p in check(followed).errors if p.code in ("F01", "F05")]

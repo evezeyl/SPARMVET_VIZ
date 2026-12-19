@@ -51,8 +51,8 @@ from utils.recipe_edit import (AddFile, AddKey, Compound, EditRefused, InsertIte
 from utils.recipe_check import actions_at
 from utils.recipe_forms import Form, form_of, place_actions, place_engine, step_form
 
-TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), "named_t2": ("tier2",), "named_t3": ("tier3",)}
-NAMED_HOLDERS = ("named_t2", "named_t3")
+TIERS_OF = {"schema": ("tier1",), "join": ("tier1",), **{holder: (tier,) for holder, tier in recipe_tiers.TIER_OF_HOLDER.items()}}
+NAMED_HOLDERS = tuple(recipe_tiers.TIER_OF_HOLDER)
 SECTIONS = ("data_schemas", "additional_datasets_schemas")
 KINDS_EDITED_IN_A_FORM = ("text", "long_text", "bool", "whole_number", "choice", "text_list")
 

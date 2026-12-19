@@ -117,7 +117,7 @@ def test_every_kind_of_place_offers_the_next_available_tier_and_nothing_else(rec
 
 @pytest.mark.parametrize("place, action, fragment", [
     ("T1:samples", rb.NEW_T3, "not a tier 1"),                  # D-1470: never at the end of a T1
-    ("T1:reads", rb.NEW_T3, "has none: make a named T2 first"),
+    ("T1:reads", rb.NEW_T3, "has none. Make a named T2 first"),
     ("T2:s_clean", rb.NEW_T2, "reads the tier 1"),
     ("T2:s_clean", rb.NEW_JOIN, "not their named places"),
     ("T1:C", rb.NEW_JOIN, "not another join"),                  # J04
@@ -211,8 +211,8 @@ def test_a_new_named_t2_reads_its_table_and_a_new_named_t3_reads_the_named_t2_it
 
 def test_a_new_named_place_needs_a_label_and_a_first_step_and_nothing_is_written_otherwise(rec):
     raw, before = _raw(rec), _tree(rec.parent)
-    for label, steps, text in [("", [HEAD], "ui_label"), ("   ", [HEAD], "ui_label"), (None, [HEAD], "ui_label"),
-                               ("L", [], "F08"), ("L", None, "F08"), ("L", ["not a step"], "F08")]:
+    for label, steps, text in [("", [HEAD], "Give the named T2 a name"), ("   ", [HEAD], "Give the named T2 a name"), (None, [HEAD], "Give the named T2 a name"),
+                               ("L", [], "needs at least one step"), ("L", None, "needs at least one step"), ("L", ["not a step"], "needs at least one step")]:
         with pytest.raises(EditRefused, match=text):
             change_for(rec, rb.new_t2(raw, "T1:reads", "x1", label, steps))
     assert _tree(rec.parent) == before

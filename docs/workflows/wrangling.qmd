@@ -3,28 +3,27 @@
 An independent module that takes raw data and transforms it into a standardized **Polars DataFrame** defined by the data contract.
 
 
-`Polar` is the library of choice.  This module offers different cleaning logics, depending on the data source. **It returns a tidy dataframe as output**.
+`Polars` is the library of choice.  This module offers different cleaning logics, depending on the data source. **It returns a tidy dataframe as output**.
 
 
 `Polars` is massively parallel and memory efficient. When you run a `LazyFrame`, it builds an execution plan that is only executed when you trigger a `.collect()`. Polars breaks the data into "chunks" to process them across all your CPU cores simultaneously (concurrency). This makes it extremely fast for large datasets.
 
-Polars promises no row order unless it is asked for. The actions that can reorder rows (group by, sort, join, unique) need their order parameter in the step (`maintain_order`, `keep`), and sample needs a `seed`. Actions that work by position (head, tail, slice, first, last, row index) use the order of the table at their step, so write a `polars_sort` with `maintain_order: true` before them. When rows tie, `top_k` and `bottom_k` do not promise which tied rows are kept, or in what order. The same input then gives the same rows in the same order on every run (ADR-090). `libs/transformer/tests/test_deterministic_order.py` checks this.
+Polars promises no row order unless it is asked for. The actions that can reorder rows (group by, sort, join, unique) need their order parameter in the step (`maintain_order`, `keep`), and sample needs a `seed`. Actions that work by position (head, tail, slice, first, last, row index) use the order of the table at their step, so write a `polars_sort` with `maintain_order: true` before them. When rows tie, `top_k` and `bottom_k` do not promise which tied rows are kept, or in what order. The same input then gives the same rows in the same order on every run. `libs/transformer/tests/test_deterministic_order.py` checks this.
 
 This layer allows: 
-    - **Staged Pipeline Architecture (ADR-013):** Data analysis recipes are structured in distinct parts: `input_fields` -> tier 1, tier 2 (`tier1:` and `tier2:`, each with its `steps`); the published columns of a join are its last tier-1 step.
-    - **Identity Transformation (ADR-014):** Supports datasets requiring no cleaning (`tier1: []`).
-    - **Wide-to-Long Guard (Phase 12-B):** Automated defensive check in the collection logic of the old BLUEPRINT screen (retired at BP-S21). If a transformation results in an empty dataset, the system triggers a "Null State" UI notification instead of a silent failure.
+    - **Staged Pipeline Architecture:** Data analysis recipes are structured in distinct parts: `input_fields` -> tier 1, tier 2 (`tier1:` and `tier2:`, each with its `steps`); the published columns of a join are its last tier-1 step.
+    - **Identity Transformation:** Supports datasets requiring no cleaning (`tier1` with `steps: []`).
 
 ### The 5-Phase Data Pipeline: The "Prepped Chef" Analogy
 To ensure performance on large datasets, SPARMVET_VIZ uses a tiered transformation strategy. Think of it like a professional kitchen:
 
-1. **Phase 1: Atomic Wrangling (The Prep)** - `DataWrangler` cleans individual ingredients (e.g., trimming fat, washing vegetables).
-2. **Phase 2: Relational Assembly (The Base Stock)** - `DataAssembler` combines ingredients into a massive batch of **Tier 1 Anchor** data.
-3. **Phase 3: Persistence (The Fridge)** - We save the stock to disk as a `.parquet` file. The **Reverse Short-Circuit** rule skips re-chopping if the stock is fresh.
-4. **Phase 4: Summary Layer (The Reduction)** - `Summarizer` takes the stock and reduces it into a **Tier 2 Branch** optimized for a specific functional group of plots.
-5. **Phase 5: UI Reactivity & Audit (The Plating)** - `VizFactory (viz_factory.py)` applies final filters. This is the **Tier 3 Leaf**, gated by the **Audit Gatekeeper (ADR-026)**. No filters can be materialized without a user-provided justification comment.
+1. **Phase 1: Atomic Wrangling (The Prep)** - `DataWrangler (data_wrangler.py)` cleans individual ingredients (e.g., trimming fat, washing vegetables).
+2. **Phase 2: Relational Assembly (The Base Stock)** - `DataAssembler (data_assembler.py)` combines ingredients into a batch of **Tier 1** data.
+3. **Phase 3: Persistence (The Fridge)** - The stock is saved to disk as a `.parquet` file together with a key that says what it was built from. A stored table is used again only while its key still matches the recipe and the data; otherwise it is built again.
+4. **Phase 4: Tier 2 (The Reduction)** - The `steps` of `tier2` take the Tier 1 table and reshape it (for example from wide to long) for the plots that read it. A table with no `tier2` steps is used as it is.
+5. **Phase 5: Tier 3 and Audit (The Plating)** - A plot reads its Tier 2 table plus the steps of its own `tier3`. An audit step you add in Audit mode is written at the place you choose (Tier 1, 2 or 3), and only with a reason you write.
 
-This tiered approach ensures that most "cooking" is done ahead of time, while the final "plating" remains hyper-reactive yet fully audited.
+This tiered approach ensures that most "cooking" is done ahead of time, while the final "plating" remains reactive and every audit step is recorded.
 
 It maintains this **in-memory LazyFrame execution plan** passed up to the Controler/Orchestrator until strictly necessary.
 
@@ -33,7 +32,7 @@ It maintains this **in-memory LazyFrame execution plan** passed up to the Contro
 To ensure the system is both efficient for the engine and predictable for the user, we distinguish between the **Registry** and the **Pipeline**.
 
 ### 1. The Action Registry (Internal Lookup)
-The **Registry** is a Python dictionary (located in `libs/transformer/src/transformer/registry.py`) used by the `DataWrangler (data_wrangler.py)` to map string action names (e.g., `"polars_fill_null"`) to their corresponding implementation functions. This dictionary-based lookup ensures that calling an action is a $O(1)$ operation.
+The **Registry** is a Python dictionary (`AVAILABLE_WRANGLING_ACTIONS` in `libs/transformer/src/transformer/actions/base.py`, read through `libs/transformer/src/transformer/registry.py`) used by the `DataWrangler (data_wrangler.py)` to map string action names (e.g., `"polars_fill_null"`) to their corresponding implementation functions. This dictionary-based lookup ensures that calling an action is a $O(1)$ operation.
 
 Actions are registered using a standard decorator:
 
@@ -63,7 +62,7 @@ The **Wrangling Pipeline** defined in the YAML data analysis recipe is a **Seque
 
 **Standard YAML Format:**
 
-The engine requires the tiered structure (ADR-024). A tier is its own key of the table (or of the join): the key, then the optional `data_engine`, then `steps` with the list. There is no `wrangling:` key and no flat list: the data analysis recipe checker refuses both (`LEGACY-FLAT-WRANGLING-1`; the old container `wrangling:` was removed on 2026-11-17). `tier1:` is mandatory (even if its steps are empty); `tier2:` is optional.
+The engine requires the tiered structure. A tier is its own key of the table (or of the join): the key, then the optional `data_engine`, then `steps` with the list. There is no `wrangling:` key and no flat list: the data analysis recipe checker refuses both (the old container `wrangling:` is gone). `tier1:` is mandatory (even if its steps are empty); `tier2:` is optional.
 
 ```yaml
 tier1:
@@ -83,9 +82,9 @@ tier2:
 
 During the complex relational refactoring of the ST22 pipeline, several critical nuances were discovered:
 
-### 1. The Boolean Shield (ADR-012b)
+### 1. The Boolean Shield
 **Hazard**: YAML parsers interpret unquoted `on:` as boolean `True`.
-**Hack**: Write `'on': [sample_id]` (with quotes). The data analysis recipe checker refuses an unquoted `on`.
+**Hack**: Write `'on': [sample_id]` (with quotes). The data analysis recipe checker reports an unquoted `on` as an error (T07).
 
 ### 2. Cartesian Join Prevention
 **Hazard**: Joining two "Long" datasets (AMR + Virulence) creates row explosion.
@@ -122,7 +121,7 @@ To maintain **Zero-Failure Integrity**, every registered action in `AVAILABLE_WR
 
 - **Pairs**: each action has `{action}_data_analysis_recipe.yaml` and `{action}_test.tsv` in `libs/transformer/tests/data/` (the 1:1:1 law). `test_action_recipe_pairs.py` runs every pair through the real ingestion and wrangler, checks that the action acts and that the result equals the direct Polars call.
 - **Equality with Polars**: `test_polars_actions_equal_polars.py` checks every `polars_` action against the Polars method it wraps, and what the actions refuse.
-- **Evidence by hand**: `debug_wrangler.py` runs one recipe and writes the result as a TSV for `@verify`.
+- **Evidence by hand**: `libs/transformer/tests/debug_wrangler.py` runs one recipe and writes the result as a TSV for you to read.
 
 **Command:**
 ```bash
@@ -131,13 +130,13 @@ PYTHONPATH=. ./.venv/bin/python -m pytest libs/transformer/tests -q
 
 ## Verified Decorator Registry
 
-The full list of atomic decorators (68 on 2026-11-15, read from the registry; it grows as the registry expands, ADR-035) is verified by the pytest files listed above. Below is a rapid overview, grouped by category:
+The full list of atomic decorators (68 today, read from the registry; it grows as the registry expands) is verified by the pytest files listed above. Below is an overview of 41 of them, grouped by category; the complete list is in the Action Gallery linked after the table:
 
 ### Aggregation
 | Action Name | Description |
 |---|---|
 | `polars_group_by` | Group the table and aggregate with named formulas (Polars LazyFrame.group_by(...).agg(...)); `maintain_order` is written in the step so that the groups come out in a fixed order. |
-| `step_top_n_other` | Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically (ADR-090), rows keep their order. Mirrors top_n_other() of the R code of the APEC study. |
+| `step_top_n_other` | Keep the n most frequent values of a column and label every other value `other_label` (a null stays null). Ties are ranked by the value itself, alphabetically; rows keep their order. Mirrors top_n_other() of the R code of the APEC study. |
 
 ### Analytical
 | Action Name | Description |
@@ -232,7 +231,7 @@ The full list of atomic decorators (68 on 2026-11-15, read from the registry; it
 ### Typing
 | Action Name | Description |
 |---|---|
-| `polars_cast` | Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first (Eve, Q1). |
+| `polars_cast` | Change the dtype of the listed columns (Polars Expr.cast). Unlike Polars, a float cast to an integer FAILS when a value has decimals: a truncation is never silent, write a rounding step first. |
 
 👉 **[View the complete Action Gallery with Concrete Examples](../appendix/transformer_actions.qmd)**.
 
@@ -240,7 +239,7 @@ The full list of atomic decorators (68 on 2026-11-15, read from the registry; it
 
 | Component | Role | Input | Output | Location |
 | --- | --- | --- | --- | --- |
-| `DataWrangler (data_wrangler.py)` | Main function that takes raw data and metadata, applies the data contract, reads the YAML `data_wrangling` dictionary, and returns a tidy Polars DataFrame by executing those rules (e.g., `polars_str_split` followed by `polars_explode`). | Raw data (e.g., TSV files) and metadata (e.g., YAML config) | Tidy Polars DataFrame following the data contract | `transformer/data_wrangler.py` |
+| `DataWrangler (data_wrangler.py)` | Main function that takes raw data and metadata, applies the data contract, reads the `steps` of a tier in the YAML recipe, and returns a tidy Polars DataFrame by executing those rules (e.g., `polars_str_split` followed by `polars_explode`). | Raw data (e.g., TSV files) and metadata (e.g., YAML config) | Tidy Polars DataFrame following the data contract | `transformer/data_wrangler.py` |
 | `DataAssembler (data_assembler.py)` | Orchestrates Phase 4 Relational Joins. Connects wrangled datasets (ingredients) using assembly steps. | Multiple wrangled LazyFrames | A unified Polars DataFrame with the columns published by the last step of the join's tier 1. | `transformer/data_assembler.py` |
 
 
@@ -252,13 +251,13 @@ In a large sense, **wrangling** encompasses the entire orchestrated journey from
 The `DataAssembler (data_assembler.py)` orchestrates the vertical integration of disparate sources (e.g., Metadata, MLST, and Virulence). 
 
 ::: {.callout-note}
-### ADR-018: The Unified Transformer Model
+### The Unified Transformer Model
 To ensure homogeneity, both `DataWrangler (data_wrangler.py)` and `DataAssembler (data_assembler.py)` pull from the same `ActionRegistry (registry.py)`. This means any atomic cleaning step (like `polars_str_strip_chars` or `polars_str_split`) is automatically available within an Assembly steps.
 :::
 
 The Assembler is responsible for:
 - Mapping and fetching multiple wrangled datasets from the Ingestor.
-- Performing explicit Polars-based joins (Inner, Left, Outer) using the `polars_join` action (a semi or anti join, `how: semi` or `how: anti`, replaces the old `join_filter`).
+- Performing explicit Polars-based joins (Inner, Left, Outer) using the `polars_join` action (a whitelist join, which keeps the rows that have a match, is `how: semi`; one that keeps the rows without a match is `how: anti`).
 - Writing the order and the keys of every join in the step (`how`, `maintain_order`, `on`): nothing is a hidden default. The data analysis recipe checker refuses a non-key column that both tables of a join carry, because Polars would silently rename one of them.
 - Publishing the columns of the unified dataset with the last step of its tier 1 (a plain `polars_select` or `polars_drop`).
 

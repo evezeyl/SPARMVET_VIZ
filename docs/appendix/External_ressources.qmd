@@ -1,12 +1,12 @@
-# External ressources worth to look at 
+# External resources worth a look
 
 ## Similar apps
 
-- **Microreact:** It uses a "Data Contract" (CSV + Newick tree) - Learn from their CSV structure. #TODO - 
+- **Microreact:** It uses a "Data Contract" (CSV + Newick tree) - Their CSV structure is worth a look.
 
-- **Dash Bio:** (unknown to me) Great for specific plots (Volcano, Manhattan) but lacks the easy multi-page layout of Shiny. #TODO
+- **Dash Bio:** Good for specific plots (Volcano, Manhattan); its page layout is less simple than Shiny's.
 
-- **Galaxy Interactive Tools (GxIT):** Most existing GxITs use R/Shiny. By using **Shiny for Python**, you are at the cutting edge of the Galaxy ecosystem. #TODO
+- **Galaxy Interactive Tools (GxIT):** Most existing GxITs use R/Shiny. SPARMVET_VIZ uses **Shiny for Python**.
 
 
 ## Videos 

@@ -165,7 +165,7 @@ def place_engine(recipe: Any, place: Tuple[str, str, str]) -> Any:
     return recipe.get("data_engine") if isinstance(recipe, dict) else None
 
 
-_NAMED_TIER = {"named_t2": "tier2", "named_t3": "tier3"}
+_NAMED_TIER = recipe_tiers.TIER_OF_HOLDER
 
 
 def _tier_body(recipe: Any, place: Tuple[str, str, str]) -> Any:

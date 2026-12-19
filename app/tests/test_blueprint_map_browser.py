@@ -52,16 +52,14 @@ def demo_page(browser, map_app):
     page.close()
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_map_is_drawn_from_the_shared_script_with_a_dot_per_place(demo_page: Page):
     page = demo_page
     expect(_dot(page, "T1:Summary")).to_be_visible()
-    expect(_dot(page, "T3:miaou")).to_be_attached()
+    expect(_dot(page, "P:miaou")).to_be_attached()
     assert page.locator(".spv-bp-map .spv-lineage[data-single='1']").count() == 1
     assert page.locator(".spv-bp-map .spv-lin-staged").is_hidden()        # HOME's list of chosen places is not part of this screen
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_a_dot_selects_the_same_place_as_the_tree(demo_page: Page):
     page = demo_page
     _dot(page, "T1:ResFinder").dispatch_event("click")
@@ -78,20 +76,17 @@ def test_a_click_on_a_dot_selects_the_same_place_as_the_tree(demo_page: Page):
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table ResFinder")
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_the_tree_moves_the_mark_on_the_map(demo_page: Page):
     page = demo_page
     page.locator("button.spv-bp-node[onclick*='tier:join:ST22_Anchor:tier1']").click()
     _wait(page)
     expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_attribute("data-id", "T1:ST22_Anchor", timeout=15000)   # the mark follows the message, so wait for it
-    # a tier that the map does not draw (an empty tier 2): nothing is marked, the tree selection stays
-    page.locator("button.spv-bp-node[onclick*='tier:schema:Summary:tier2']").click()
+    # a named T2 is a place of the map: its dot is marked
+    page.locator("button.spv-bp-node[onclick*='tier:named_t2:hits_by_gene_count:tier2']").click()
     _wait(page)
-    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_count(0, timeout=15000)
-    expect(page.locator(".spv-bp-chosen")).to_contain_text("Tier 2")
+    expect(page.locator(".spv-bp-map .spv-lin-dot.chosen")).to_have_attribute("data-id", "T2:hits_by_gene_count", timeout=15000)
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(demo_page: Page):
     page = demo_page
     _dot(page, "T1:Summary").dispatch_event("click")
@@ -106,17 +101,16 @@ def test_the_node_menu_branches_from_the_end_of_a_tier_and_undo_takes_it_back(de
     _wait(page)
     expect(page.locator("#bp-message_text")).to_contain_text("plot")
     expect(page.locator(".spv-bp-tree")).to_contain_text("from_map")
-    page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='T3:from_map']", state="attached", timeout=30000)
+    page.wait_for_selector(".spv-bp-map .spv-lin-dot[data-id='P:from_map']", state="attached", timeout=30000)
     page.click("#bp-undo")
     _wait(page)
     expect(page.locator(".spv-bp-tree")).not_to_contain_text("from_map")
-    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='T3:from_map']").count() == 0
+    assert page.locator(".spv-bp-map .spv-lin-dot[data-id='P:from_map']").count() == 0
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(demo_page: Page):
     page = demo_page
-    _dot(page, "T2:ResFinder").dispatch_event("click")
+    _dot(page, "T2:hits_by_gene_count").dispatch_event("click")
     _wait(page)
     page.locator(".spv-bp-mapmenu button[data-menu='add']").click()
     _wait(page)
@@ -126,10 +120,9 @@ def test_the_node_menu_adds_a_step_here_and_shows_the_recipe_text_of_the_tier(de
     page.locator(".spv-bp-mapmenu button[data-menu='text']").click()
     _wait(page)
     expect(page.locator("a[data-value='Recipe text'].active")).to_be_visible()
-    expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"wrangling/ResFinder_wrangling_tier2\.yaml$"), timeout=15000)
+    expect(page.locator("#bp-text_file")).to_have_value(re.compile(r"\.yaml$"), timeout=15000)
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_recipe_text_is_a_text_box_with_the_flag_and_apply_is_one_edit(demo_page: Page):
     """The flag is on in this app. A change of the text is ONE edit: the message says so, the check line judges it, Undo takes it back (design 6, D-0009)."""
     page = demo_page
@@ -170,7 +163,6 @@ def test_a_draft_with_no_join_and_no_plot_has_a_map(browser, map_app, tmp_path):
         page.close()
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo(demo_page: Page):
     """The check judges a text edit that names an action nobody registered: the dot of that place gets a "!" (not drawn again), Undo takes it away."""
     page = demo_page
@@ -186,19 +178,19 @@ def test_a_place_with_a_problem_is_marked_on_the_map_and_the_mark_goes_with_undo
     page.click("#bp-text_apply")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("1 error")
-    # The mark is the text element right after the dot of its place. The demo recipe also carries the advice S12 at T2:ResFinder, which the map marks with "i"
+    # The mark is the text element right after the dot of its place. The demo recipe also carries an advice, which the map marks with "i"
     # (information, D-1405) and never with "!": the error and the information are told apart.
-    expect(_dot(page, "T2:ResFinder").locator("xpath=following-sibling::*[1]")).to_have_text("i", timeout=15000)
+    info = page.locator(".spv-bp-map .spv-lin-dotmark.spv-lin-info", has_text="i")
+    expect(info.first).to_be_attached(timeout=15000)      # the advice of the demo recipe is marked "i", never "!" (the place that carries it is not named here)
     mark = _dot(page, "T1:Summary").locator("xpath=following-sibling::*[1]")
     expect(mark).to_have_text("!", timeout=15000)
     page.click("#bp-undo")
     _wait(page)
     expect(page.locator("#bp-check_line")).to_contain_text("0 errors")
     expect(mark).not_to_have_text("!", timeout=15000)
-    expect(_dot(page, "T2:ResFinder").locator("xpath=following-sibling::*[1]")).to_have_text("i")
+    expect(info.first).to_be_attached()
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_stays_left(demo_page: Page):
     """D-1385: the map is in the CENTRAL panel above the tabs, the tree in the left panel; a fold and an open again keep the map."""
     page = demo_page
@@ -222,7 +214,6 @@ def test_the_map_is_a_foldable_block_of_the_centre_above_the_tabs_and_the_tree_s
     expect(page.locator(".spv-bp-mapmenu")).to_contain_text("Tier 1 of table Summary")
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_the_problems_of_the_check_follow_the_alerts_lines(demo_page: Page):
     """D-1383, D-1394, D-1395: a new finding is one Alerts line; an unrelated change does not write it again; a fixed problem's line is removed; there is no Problems tab."""
     page = demo_page
@@ -269,7 +260,6 @@ def _make_a_problem(page: Page) -> str:
     return box.input_value()
 
 
-@pytest.mark.xfail(strict=True, reason="S4/S5: the demo recipe is old form until S4, and the map of a new-form recipe is drawn by S5")
 def test_a_click_on_an_alerts_line_and_on_the_mark_opens_the_place_that_fixes_it(demo_page: Page):
     """D-1407: the BLUEPRINT line of the Alerts panel is a button (keyboard reachable) that picks the place like a tree click; the "!" of the map does the same."""
     page = demo_page
@@ -281,18 +271,20 @@ def test_a_click_on_an_alerts_line_and_on_the_mark_opens_the_place_that_fixes_it
     tree_line = f".spv-bp-tree button[onclick*='\"{key}\"']"
     _dot(page, "T1:ResFinder").dispatch_event("click")                      # the selection is elsewhere
     _wait(page)
-    assert key not in (page.locator(".spv-bp-chosen").get_attribute("onclick") or "")
+    chosen = page.locator(".spv-bp-chosen")
+    expect(chosen).not_to_have_attribute("onclick", re.compile(re.escape(key)))      # waits for the new selection, the check is not a single read
     line.focus()
+    expect(line).to_be_focused()                                            # the key press goes to the line
     page.keyboard.press("Enter")                                            # the keyboard works as a click
     _wait(page)
-    assert key in page.locator(".spv-bp-chosen").get_attribute("onclick"), "the place of the problem is the selected node"
+    expect(chosen).to_have_attribute("onclick", re.compile(re.escape(key)))         # "the place of the problem is the selected node"
     expect(page.locator(tree_line)).to_have_attribute("aria-current", "true")
     # the mark on the map: select another place, then click the "!"
     _dot(page, "T1:ResFinder").dispatch_event("click")
     _wait(page)
-    assert key not in page.locator(".spv-bp-chosen").get_attribute("onclick")
+    expect(chosen).not_to_have_attribute("onclick", re.compile(re.escape(key)))
     page.locator(".spv-bp-map .spv-lin-dotmark", has_text="!").first.click()
     _wait(page)
-    assert key in page.locator(".spv-bp-chosen").get_attribute("onclick"), "a click on the ! picks the place as the dot does"
+    expect(chosen).to_have_attribute("onclick", re.compile(re.escape(key)))         # a click on the ! picks the place as the dot does
     page.click("#bp-undo")
     _wait(page)

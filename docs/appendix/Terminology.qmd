@@ -1,22 +1,21 @@
 # Terminology Reference
-# Authority: ADR-003, ADR-029b, ADR-091 (names), issue evezeyl/SPARMVET_VIZ#29 (the word "project")
 
 This document defines the authoritative nomenclature for the **SPARMVET_VIZ** platform. To ensure universal schema compatibility, all components use the following generic terminology. The word "project" is not used for the data analysis recipe, because IRIDA and Galaxy have their own projects (groups of samples).
 
 ## Core Operational Units
 
-- **Data analysis recipe**: The top-level unit of analysis. One YAML file (`config/data_analysis_recipes/<id>.yaml`, plus the fragments it includes) that defines the inputs, the tier steps, the joins and the plots. Its identifier is the **data analysis recipe id** (the file name without `.yaml`). Its `info:` block describes it for people (title, description, version, study, contact, anything the author writes) and is shown in the Info panel.
+- **Data analysis recipe**: The top-level unit of analysis. One YAML file (`<id>.yaml` in the recipe folder of the deployment, plus the fragments it includes) that defines the inputs, the tier steps, the joins and the plots. Its identifier is the **data analysis recipe id** (the file name without `.yaml`). Its `info:` block describes it for people (title, description, version, study, contact, anything the author writes) and is shown in the Info panel.
 - **Schema**: The structural definition of a dataset's fields and types. Schemas are defined in the `input_fields` block of each data schema of the data analysis recipe; the published columns of a join are its last tier-1 step.
 - **Collection**: A logical grouping of datasets (e.g., Genotypes + Phenotypes) assembled by one join of the data analysis recipe.
 - **Record**: A single row of data (formerly *Sample*). A record is the atomic unit of analysis and visualization.
-- **Record ID**: The key used to join records across datasets in a collection — not necessarily `sample_id`, and not necessarily unique within one dataset. Some join keys repeat by design: in AMR data, one `sample_id` has many rows, one per gene, so `sample_id` alone is not a record ID for that join — the record ID is whichever column (or combination) the join actually matches on (`rules_data_analysis_recipe_structure.md §7`'s `right_ingredient:`/`'on':`). "Record ID" is the general term for that key; `sample_id`, `gene`, `Accession` etc. are specific examples of it.
+- **Record ID**: The key used to join records across datasets in a collection — not necessarily `sample_id`, and not necessarily unique within one dataset. Some join keys repeat by design: in AMR data, one `sample_id` has many rows, one per gene, so `sample_id` alone is not a record ID for that join — the record ID is whichever column (or combination) the join actually matches on (the `right_ingredient:` and `'on':` of the join step). "Record ID" is the general term for that key; `sample_id`, `gene`, `Accession` etc. are specific examples of it.
 
 ## Technical Components
 
 - **Anchor (Tier 1/2)**: The authoritative, materialized Parquet file representing the joined and cleaned data of one collection.
-- **Leaf (Tier 3)**: The transient, reactive view produced by applying user-defined filters and audit steps in the UI.
+- **Leaf (Tier 3)**: The table a plot reads: the Tier 2 table of its data, plus the plot's own `tier3` steps (audit steps are written there). A plot without such steps reads its Tier 2 table.
 - **Step list**: A serialized YAML sequence of transformation nodes (`steps:` of a join, or `tier1:` / `tier2:` of a data schema).
-- **Audit steps**: The Tier 3 decisions a user sends to audit, each with a reason (`audit_pipeline`).
+- **Audit steps**: The steps a user sends to audit, each with a reason. A step is written at one place (Tier 1, 2 or 3 of a table or plot).
 - **Bootloader (bootloader.py)**: The system initialization engine responsible for path authority, UI app features toggling, and discovery of the data analysis recipes.
 
 ## Configuration
@@ -28,9 +27,9 @@ This document defines the authoritative nomenclature for the **SPARMVET_VIZ** pl
 
 ## UI Elements
 
-- **Home**: The central dashboard workspace where plots and data tables are rendered. All analytical navigation happens here; the former "Analysis Theater" nav mode was eliminated by ADR-043 (Phase 21); there is no separate Viz mode.
+- **Home**: The central dashboard workspace where plots and data tables are rendered. All analytical navigation happens here; there is no separate Viz mode.
 - **`ui_label`**: The one key that names a thing for people: the recipe (`info.ui_label`, optional: the file name is shown when it is missing, with an advice), a table, a join, an input field, a group (its tab and its heading in the export report), a plot (its tab and its heading in the export report), an app features file and the banner of a deployment. The same text is shown in HOME and in the export. `ui_title`, `display_name`, `label` and `deployment_name` no longer exist; the app refuses them with the new name.
 - **Info panel**: The left sidebar panel `data_analysis_recipe_info`. It shows whatever is written under `info:` in the open data analysis recipe. The banner of HOME shows only `info.ui_label` (`branding.show_recipe_name: false` in the deployment file hides it).
-- **Blueprint Architect**: The user space where you build and check a data analysis recipe through forms, with a map of the data, a table and plot preview after each step, and an optional Claude helper. It writes the recipe files; HOME runs them. Gated by `blueprint_enabled`. Its old name, "Wrangle Studio", was retired with the old screen (2026-12). Not part of Test Lab — they are separate, independently gated user spaces.
-- **Test Lab**: The developer-facing environment for record synthesis, environment auditing, and pipeline testing (formerly "Dev Studio"), gated by `test_lab_enabled`.
+- **Blueprint Architect**: The user space where you build and check a data analysis recipe through forms, with a map of the data, a table and plot preview after each step, and an optional Claude helper. It writes the recipe files; HOME runs them. Gated by `blueprint_enabled`. Not part of Test Lab — they are separate, independently gated user spaces.
+- **Test Lab**: A toolbox of independent tools that prepare data files before a recipe is written (for example dummy data made from your own files). Each tool runs once and hands back a file; nothing is kept between runs. Gated by `test_lab_enabled`.
 - **Gallery**: The static reference browser of worked example data analysis recipes, gated by `gallery_enabled`.
