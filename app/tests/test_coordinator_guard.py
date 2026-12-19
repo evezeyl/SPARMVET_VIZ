@@ -65,6 +65,12 @@ def test_agent_models_the_coordinator_may_start(project):
     assert agent(project, "panel-user", "q", model="opus")[0] == 0
 
 
+def test_the_security_viewpoint_is_a_worker_like_the_other_panel_agents(project):
+    assert agent(project, "panel-security", "q")[0] == 0
+    assert agent(project, "panel-security", "q", model="sonnet")[0] == 0
+    assert agent(project, "panel-security", "q", model="fable")[0] == 2
+
+
 def test_a_brief_is_not_checked_for_decisions_any_more(project):
     # D-0791: no Decisions block, no decision number, no NONE-CHECKED line is asked of any brief
     for kind in ("builder", "builder-opus", "reviewer", "scout", "scribe", "panel-architect"):
