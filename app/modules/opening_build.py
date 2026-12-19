@@ -10,10 +10,11 @@ doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-033
 The opening of a recipe in HOME: everything is built and stored by key before the user works (D-0326), no Shiny.
 
 What opening does, in order (`build_plan`, ONE function: a later piece that needs "the plan of every place" reads the same list):
-1. the Tier 1 table of every collection (every join, and every table a plot reads directly);
-2. the Tier 2 table of every collection that has tier-2 steps (a collection without them has T2 = T1: nothing extra is stored);
-3. the Tier 3 table of every plot that has tier-3 steps of its own (D-0343; a plot without them reads its Tier 2: T3 = T2, nothing extra);
-4. every plot drawn once, from its table, with the code HOME draws it with (D-0335): the proof that it draws. The picture is not stored.
+1. the Tier 1 table of every collection (every join, every table a plot reads and every table that holds a named place with steps);
+2. the table of every named T2 that has steps (a named place without steps equals the place it reads, D-1470: nothing extra is stored);
+3. the table of every named T3 that has steps (D-1473);
+4. every plot drawn once, from the table of the place its `from:` names, with the code HOME draws it with (D-0335): the proof that it draws. The picture is not stored and a plot
+   holds no step and no table of its own (D-1426).
 
 A step that cannot be built, or a plot that cannot be drawn, is reported with a plain reason that names the table, tier and step or the plot
 (D-0326, D-0327, D-0766): `OpeningResult.problems`. The caller reports them (HOME keeps the recipe listed and names the plot and the reason).
@@ -37,7 +38,7 @@ import polars as pl
 from app.shared.build import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
-from utils.recipe_tiers import plot_entries, schema_bodies, tier2_steps, tier3_steps
+from utils.recipe_tiers import named_place_index, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
 # (D-0363, "provisional value is large enough"); the warning fires ABOVE it (more than 1,000,000), not at it. The TEXT of the warning (`large_plot_warning`)
@@ -50,44 +51,52 @@ TABLE_KINDS = (TIER1, TIER2, TIER3)
 
 @dataclass(frozen=True)
 class BuildItem:
-    """One thing the opening builds. `ident` is the table (tier 1, tier 2) or the plot (tier 3, plot); `key` is the key the stored table carries (for a
-    plot: the key of the table it reads); `target` is the table a plot reads."""
+    """One thing the opening builds. `ident` is the table (tier 1), the named place (tier 2, tier 3) or the plot (plot); `key` is the key the stored table carries (for a plot: the key
+    of the table it reads); `target` is the TABLE the item belongs to (a plot: the table of the place its `from:` names); `reads` is the name a named place or a plot reads (its
+    `from:`), None for a table."""
     kind: str
     ident: str
     key: str
     target: Optional[str] = None
+    reads: Optional[str] = None
 
     @property
     def is_table(self) -> bool:
         return self.kind in TABLE_KINDS
 
 
+def _plot_reads(raw: dict, entry: dict) -> tuple:
+    """(the name a plot's `from:` writes, the table of the place it names): both None when the plot names nothing."""
+    source = plot_from(entry)
+    return (source, plot_table_of(raw, entry)) if isinstance(source, str) and source else (None, None)
+
+
 def collections_of(raw: dict) -> list[str]:
-    """Every collection the recipe stores: its joins in the order written, then every table a plot reads directly, in plot order, then every source table with tier-2 steps (D-1365)."""
+    """Every collection the recipe stores: its joins in the order written, then every table a plot reads (directly, or through a named place written in it), in plot order, then every
+    source table that holds a named place with steps (D-1365: a table no plot reads is built when it holds a place with steps)."""
     found = list(dict.fromkeys(list((raw.get("joins") or {}).keys())))
     for entry in plot_entries(raw).values():
-        target = entry.get("target_dataset")
+        target = _plot_reads(raw, entry)[1]
         if target and target not in found:
             found.append(target)
-    # D-1365: tier 2 runs on any table, so a source table no plot reads that has tier-2 steps is a collection too (its tier 1 is built, then its tier 2)
-    for sid in schema_bodies(raw):
-        if sid not in found and tier2_steps(raw, sid):
-            found.append(sid)
+    for table in dict.fromkeys(held[1] for held in named_place_index(raw).values()):
+        if table not in found and table in schema_bodies(raw):
+            found.append(table)
     return found
 
 
 def plan_places(raw: dict) -> list[tuple[str, str, Optional[str]]]:
-    """The places the opening builds, in the order it builds them, as (kind, ident, target): the ONE ordering (D-0326, D-0343, D-0335).
+    """The places the opening builds, in the order it builds them, as (kind, ident, table): the ONE ordering (D-0326, D-0343, D-0335).
 
-    Tier 1 of every collection, then Tier 2 of those with tier-2 steps, then Tier 3 of the plots with tier-3 steps of their own, then every plot. A
-    collection or plot without steps of a tier has no place of that tier: its table IS the table before it (T2 = T1, T3 = T2), so nothing extra is built or
-    stored. `build_plan` adds the keys; the plan of every place (`app/modules/plan_composer.py`) reads the same order, so there is no second one."""
+    Tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every plot. A named place without steps has no place of its own: its table IS the
+    table of the place it reads (D-1470), so nothing extra is built or stored. `build_plan` adds the keys; the plan of every place (`app/modules/plan_composer.py`) reads the same order,
+    so there is no second one."""
     collections = collections_of(raw)
-    plots = plot_entries(raw)
+    held = named_place_index(raw)
     places: list[tuple[str, str, Optional[str]]] = [(TIER1, c, None) for c in collections]
-    places += [(TIER2, c, None) for c in collections if tier2_steps(raw, c)]
-    places += [(TIER3, p, e.get("target_dataset")) for p, e in plots.items() if tier3_steps(raw, p)]
-    places += [(PLOT, p, e.get("target_dataset")) for p, e in plots.items()]
+    places += [(TIER2, name, table) for name, (tier, table, _) in held.items() if tier == "tier2" and place_steps(raw, name)]
+    places += [(TIER3, name, table) for name, (tier, table, _) in held.items() if tier == "tier3" and place_steps(raw, name)]
+    places += [(PLOT, p, _plot_reads(raw, e)[1]) for p, e in plot_entries(raw).items()]
     return places
 
 
@@ -95,14 +104,24 @@ def build_plan(raw: dict, keys) -> list[BuildItem]:
     """The list of everything the opening builds, in the order it is built (`plan_places`), with the key of each (D-0326, D-0343, D-0335).
 
     `keys` is the `DataAnalysisRecipeKeys` of the recipe, computed once by the caller."""
-    key_of = {TIER1: keys.tier1_key_of, TIER2: keys.tier2_key_of, TIER3: lambda ident: _plot_key(keys, ident), PLOT: lambda ident: _plot_key(keys, ident)}
-    return [BuildItem(kind, ident, key_of[kind](ident), target) for kind, ident, target in plan_places(raw)]
+    key_of = {TIER1: keys.tier1_key_of, TIER2: keys.place_key_of, TIER3: keys.place_key_of, PLOT: lambda ident: _plot_key(keys, ident)}
+    entries = plot_entries(raw)
+    held = named_place_index(raw)
+    out = []
+    for kind, ident, target in plan_places(raw):
+        reads = None
+        if kind == PLOT:
+            reads = _plot_reads(raw, entries[ident])[0]
+        elif kind in (TIER2, TIER3):
+            reads = held[ident][2].get("from") if kind == TIER3 else target
+        out.append(BuildItem(kind, ident, key_of[kind](ident), target, reads))
+    return out
 
 
 def _plot_key(keys, plot_id: str) -> str:
     try:
         return keys.plot_key_of(plot_id)
-    except KeyError:   # a plot whose target the recipe does not name: it has no key; its build says why
+    except KeyError:   # a plot whose place the recipe does not name: it has no key; its build says why
         return ""
 
 
@@ -152,8 +171,8 @@ def check_store(anchors_dir: Path) -> None:
 
 
 def orphan_tier3_files(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
-    """The stored Tier 3 files of the tables of THIS recipe that no plot of the plan owns: a plot that was taken out of the recipe, or that lost its tier-3 steps,
-    leaves `<recipe id>@<table>__T3_<plot>.parquet` behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
+    """The stored Tier 3 files of the tables of THIS recipe that no named T3 of the plan owns: a named T3 that was taken out of the recipe, or that lost its steps,
+    leaves `<recipe id>@<table>__T3_<named T3>.parquet` behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
 
     Only the files of this recipe are looked at (D-0771): the folder of the stored tables is shared by every recipe of the deployment, and a file that carries
     the id of another recipe, or no recipe id at all, belongs to nobody this opening can speak for. A file named like a table of the plan (a table whose own
@@ -162,7 +181,7 @@ def orphan_tier3_files(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildIt
     items = list(plan)
     owned = {tier3_path_for(anchors_dir, recipe_id, i.target, i.ident).name for i in items if i.kind == TIER3}
     tables = {tier1_path_for(anchors_dir, recipe_id, i.ident) for i in items if i.kind == TIER1}
-    tables |= {tier2_path_for(path) for path in tables}
+    tables |= {tier2_path_for(tier1_path_for(anchors_dir, recipe_id, i.target), i.ident) for i in items if i.kind == TIER2}
     names = {path.name for path in tables}
     found = []
     for table in dict.fromkeys(collections):
@@ -225,6 +244,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     plots_total = sum(1 for i in items if i.kind == PLOT)
     done_tables = done_plots = 0
     failed_tables: set = set()
+    failed_places: set = set()   # named T2 and named T3 that failed: what reads them is skipped
     failed_plots: set = set()
     anchors_dir = Path(anchors_dir)
     told = lambda change: result.inputs_changed.append(change.text)   # noqa: E731
@@ -245,14 +265,14 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
             if item.kind == TIER1:
                 orchestrator.materialize_tier1(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.ident), keys=keys, on_inputs_changed=told)
             elif item.kind == TIER2:
-                if item.ident not in failed_tables:
-                    orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.ident), keys=keys, on_inputs_changed=told)
-            elif item.kind == TIER3:
                 if item.target not in failed_tables:
+                    orchestrator.materialize_tier2(recipe_id, item.ident, tier1_path_for(anchors_dir, recipe_id, item.target), keys=keys, on_inputs_changed=told)
+            elif item.kind == TIER3:
+                if item.target not in failed_tables and item.reads not in failed_places:
                     orchestrator.materialize_tier3(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
             else:
-                if item.target not in failed_tables and item.ident not in failed_plots:
-                    table = orchestrator.materialize_tier3(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
+                if item.target not in failed_tables and item.reads not in failed_places and item.ident not in failed_plots:
+                    table = orchestrator.materialize_plot_table(recipe_id, item.ident, anchors_dir, keys=keys, on_inputs_changed=told)
                     rows = _row_count(table)
                     if rows is not None and rows > large_rows:
                         result.warnings.append(large_plot_warning(item.ident, rows, large_rows))
@@ -271,9 +291,11 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
                 result.problems.append(_plot_problem(item.ident, error))
             else:
                 result.problems.append(_plain(error))
-            if item.kind == TIER1 or item.kind == TIER2:
+            if item.kind == TIER1:
                 failed_tables.add(item.ident)
-            elif item.kind == TIER3:
+            elif item.kind in (TIER2, TIER3):
+                failed_places.add(item.ident)
+            else:
                 failed_plots.add(item.ident)
         if item.is_table:
             done_tables += 1

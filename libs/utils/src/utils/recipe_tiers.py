@@ -186,6 +186,16 @@ def plot_from(entry: Any) -> Any:
     return entry.get("from") if isinstance(entry, dict) else None
 
 
+def plot_table_of(raw: Any, entry: Any) -> Any:
+    """The TABLE whose place a plot entry reads: the table itself when its `from:` names a table, the table a named place is written in when it names a named T2 or named T3
+    (D-1425, D-1455); None when the plot writes no `from:`."""
+    source = plot_from(entry)
+    if not isinstance(source, str) or not source:
+        return None
+    held = named_place_index(raw).get(source)
+    return held[1] if held else source
+
+
 def named_place_index(raw: Any) -> Dict[str, Tuple[str, str, dict]]:
     """{place id: (tier, table id, place)} of every named place of the recipe (tier `tier2` or `tier3`), in the order of the recipe: tables, the metadata,
     then joined tables, tier 2 before tier 3 within a table. An id written twice keeps its first place (the checker refuses the second, N02)."""

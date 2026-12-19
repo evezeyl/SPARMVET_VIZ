@@ -98,7 +98,7 @@ from utils.recipe_graph import Node, RecipeGraph
 Occ = Tuple[str, int, str]          # (node id, number of steps applied, column name)
 PlanOrFailure = Union[Plan, PlanFailure]
 STEP_KINDS = ("filter", "drop")
-LEVEL_OF_KIND = {"DS": SOURCE, "T1": T1, "T2": T2, "T3": T3}
+LEVEL_OF_KIND = {"DS": SOURCE, "T1": T1, "T2": T2, "T3": T3, "P": T3}
 # What a hop says of a step that changes the name of a column or writes its type, values or rows; and the note a change puts under the line (data only)
 HOW_OF_CHANGE = {fx.CHANGE_RENAME: RENAMED, fx.CHANGE_KEY_OTHER_NAME: RENAMED, fx.CHANGE_SUFFIX: RENAMED, fx.CHANGE_CAST: CAST,
                  fx.CHANGE_RECOMPUTE: RECOMPUTED, fx.CHANGE_AGGREGATE: AGGREGATED, fx.CHANGE_GROUP_KEY: GROUPED}
@@ -390,28 +390,28 @@ class LineageIndex:
         self.place_covers: Dict[str, List[str]] = {}
         for nid in g.nodes():
             node = g.node(nid)
-            if node.kind == "T2" and not node.steps:
-                place = self.place_of[f"T1:{node.name}"]       # an empty tier 2 is the table before it (D-0346)
+            if node.kind in ("T2", "T3") and not node.steps:
+                place = self.place_of[g.parents(nid)[0]]       # a named place with no step is the place before it (D-0346, 259.5a)
             else:
                 place = nid
                 self.place_first[place] = nid
                 self.place_covers[place] = []
             self.place_of[nid] = place
             self.place_covers[place].append(nid)
-        # the node whose plan is the place's own table: the tier 1 for a table whose tier 2 is not a place, else the node itself
-        self.place_last = {place: next(n for n in self.place_covers[place] if g.node(n).kind != "T2" or n == place) for place in self.place_first}
+        # the node whose plan is the place's own table: the node the empty named places are folded into (a table's tier 1, or the named place before), else the node itself
+        self.place_last = {place: next(n for n in self.place_covers[place] if g.node(n).kind not in ("T2", "T3") or n == place) for place in self.place_first}
         self.place_order = sorted(self.place_first, key=lambda p: self._order[self.place_first[p]])
         self._plots_below: Dict[str, FrozenSet[str]] = {}
         self._reach: Dict[str, Reach] = {}
         for place in self.place_order:
             first = self.place_first[place]
             nodes = [first] + self.forward(first)
-            plots = frozenset(g.node(n).name for n in nodes if g.node(n).kind == "T3")
+            plots = frozenset(g.node(n).name for n in nodes if g.node(n).kind == "P")
             self._plots_below[place] = plots
         for place in self.place_order:
             first = self.place_first[place]
             nodes = [first] + self.forward(first)
-            tables = {self.place_of[n] for n in nodes if g.node(n).kind in ("T1", "T2")}
+            tables = {self.place_of[n] for n in nodes if g.node(n).kind in ("T1", "T2", "T3")}
             self._reach[place] = Reach(frozenset(p for p in tables if self._plots_below[p]), frozenset(p for p in tables if not self._plots_below[p]),
                                        self._plots_below[place])
 
@@ -594,13 +594,13 @@ class LineageIndex:
 
     @staticmethod
     def _reaches(reach: Reach, place: str) -> bool:
-        return place in reach.tables_with_plot or place in reach.tables_no_plot or (place.startswith("T3:") and place[3:] in reach.plots)
+        return place in reach.tables_with_plot or place in reach.tables_no_plot or (place.startswith("P:") and place[2:] in reach.plots)
 
     def _classify(self, place: str, covers: Tuple[str, ...], reach: Reach, chosen: Set[Occ], lineage: Set[Occ], linked: Set[Occ],
                   costs: Dict[Occ, Tuple[Cost, Optional[_Link], Optional[Occ]]], start_place: Optional[str], default_group: str) -> Union[Line, Gone]:
         last = self.place_last[place]
         tier = self.graph.node(self.place_first[place]).kind
-        kind = "plot" if tier == "T3" else "table"
+        kind = "plot" if tier == "P" else "table"
         end_plan = self.plan_end(last)
         if isinstance(end_plan, PlanFailure):
             reason = Reason(PLAN_FAILED, (("sentence", end_plan.sentence), ("node", end_plan.node or last), ("step", end_plan.step if end_plan.step is not None else -1)))
@@ -648,7 +648,7 @@ class LineageIndex:
         below = {last} | set(self.graph.lineage_back(last))
         found = [d for d in self._dead if d.occ in chosen and d.in_node in below]
         tier = self.graph.node(self.place_first[place]).kind
-        kind = "plot" if tier == "T3" else "table"
+        kind = "plot" if tier == "P" else "table"
         uncertain = sorted((d for d in found if not d.certain), key=lambda d: (self._order[d.in_node], d.ref.step if d.ref else 0))
         if uncertain or not found:
             reason = uncertain[0].reason if uncertain else Reason(CANNOT_FOLLOW, (("node", last),))
@@ -708,9 +708,10 @@ class LineageIndex:
         return self._reading_consequences(self._forward_costs((end[0], end[1], column)))
 
     def plot_places(self, node_id: str, column: str) -> List[Tuple[str, str]]:
-        """The plots' own tables (`T3:<plot>`) built from the end of `node_id` where the column still exists: `(node id, the name the column has there)`, by the CERTAIN links of the
-        walk and with the plan of that table holding the name. Nothing is built after a plot, so a drop written there cannot break a later step or formula; no other kind of place is
-        returned (a later formula that reads the column is never read by the app, D-0356). Read-only; `utils.key_drop` words the way out of a refusal from it (D-0460)."""
+        """The places built from the end of `node_id` that ONLY plots read, where the column still exists: `(node id, the name the column has there)`, by the CERTAIN links of the walk and with
+        the plan of that place holding the name. A plot owns no table in the `from:` form (D-1456: a step never lives on a plot), so the places a drop can be shown to work at are the last places
+        before the figures: nothing but plots is built from them, so a drop written there cannot break a later step or formula (a later formula that reads the column is never read by the app,
+        D-0356). Read-only; `utils.key_drop` words the way out of a refusal from it (D-0460). PROVISIONAL: it replaces "the own table of a plot"."""
         end = self.end(node_id)
         plan = self._plan[end]
         if not isinstance(plan, Plan) or not plan.has(column):
@@ -719,8 +720,9 @@ class LineageIndex:
         found: List[Tuple[str, str]] = []
         for nid in self.forward(node_id):
             node = self.graph.node(nid)
+            kids = self.graph.children(nid)
             there = self._plan[self.end(nid)]
-            if node.kind != "T3" or isinstance(there, PlanFailure):
+            if node.kind not in ("T1", "T2", "T3") or not kids or any(self.graph.node(k).kind != "P" for k in kids) or isinstance(there, PlanFailure):
                 continue
             names = sorted({o[2] for o, cost in reached.items() if cost == 0 and o[0] == nid and o[1] == len(node.steps) and there.has(o[2])})
             if len(names) == 1:
@@ -781,7 +783,7 @@ class LineageIndex:
                         ref = StepRef(nid, k0 + 1, effect.action, f"{node.steps_path}[{k0 + 1}]", step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
                         found.append(Consequence(CLASH_NO_LONGER, self.place_of[nid], ref, FROM_READING,
                                                  (("name", name), ("was_called", name + effect.suffix), ("table", g.node(right_node).name), ("node", nid), ("step", k0 + 1))))
-            if node.kind == "T3" and k0 == len(node.steps) and name in g.plot_columns(node.name):
+            if node.kind == "P" and k0 == len(node.steps) and name in g.plot_columns(node.name):
                 found.append(Consequence(PLOT_USES_COLUMN, self.place_of[nid], None, FROM_READING, (("plot", node.name), ("name", name), ("node", nid))))
         return found
 
@@ -811,7 +813,7 @@ class LineageIndex:
                                       step.get("id") if isinstance(step, dict) and isinstance(step.get("id"), str) else None)
                     found.append(Consequence(BUILD_FAILS, self.place_of[nid], ref, FROM_PLAN, (("sentence", cand.sentence), ("node", nid), ("step", k))))
                     break
-            if node.kind == "T3":
+            if node.kind == "P":
                 cand_end, base_end = self._candidate_end(book, written, nid), self.plan_end(nid)
                 if isinstance(cand_end, Plan) and isinstance(base_end, Plan):
                     for name in g.plot_columns(node.name):
