@@ -69,7 +69,7 @@ def demo(tmp_path_factory):
     clear_data_analysis_recipe_cache()
 
 
-def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key_among_them_tables_no_plot_reads(demo):
+def test_the_option_is_offered_and_reaches_every_table_that_holds_the_key(demo):
     option, tables = demo.option, demo.graph.collections()
     assert option.offered and option.default_on is False and option.warning == rfa.WARNING
     assert [p.table for p in option.places] == [t for t in tables if t not in (*NO_KEY_TABLES, "metadata_schema")], "27 of 30 tables, in graph order (the metadata is not an audit place, D-0632)"

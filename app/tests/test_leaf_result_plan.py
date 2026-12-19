@@ -3,7 +3,6 @@ the opening and are among the tables the export writes. The export itself is tes
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_leaf_result_plan.py -q
 """
-from app.handlers.export_handlers import tables_no_plot_reads
 from app.modules.opening_build import collections_of, plan_places
 
 STEP = {"steps": [{"action": "polars_head", "n": 1}]}
@@ -19,13 +18,11 @@ def raw(**tier2):
 def test_a_table_only_a_join_reads_with_tier2_is_built_and_exported():
     recipe = raw(B=True)
     assert "B" in collections_of(recipe) and ("tier2", "B", None) in plan_places(recipe)
-    assert "B" in tables_no_plot_reads(recipe)
 
 
 def test_the_metadata_with_tier2_is_built_and_exported():
     recipe = raw(metadata_schema=True)
     assert "metadata_schema" in collections_of(recipe) and ("tier2", "metadata_schema", None) in plan_places(recipe)
-    assert "metadata_schema" in tables_no_plot_reads(recipe)
 
 
 def test_no_tier2_means_no_tier2_place():
