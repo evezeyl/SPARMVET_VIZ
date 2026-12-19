@@ -230,7 +230,7 @@ Eve ordered one written deployment specification that covers every case, with a 
 | Order of the change to the named places | one pass per file kind, no reader that accepts old and new keys together (D-0436) | done for the three locations; old keys refused |
 | Access words | read, or read and write; no separate word for a replacement; read protects the consortium recipes; write is in the user directory; a warning when a file name exists, the user deletes the file or chooses a new name (D-0437) | not found as a key (the names `read`/`write` are not in the deployment keys) |
 | Upload and write test | the browser upload is OFF unless the deployment declares a place; the write test at start is off by default and has a security check (the test file may not be tampered with, is not executable) (D-0439, D-0440, D-0441) | not built (Built differs 6, `202612_demo_deployment.yaml:14-19`) |
-| The naming convention of recipes | applied at load; in the worst case recipes are renamed automatically (D-0441, D-0437) | not checked |
+| The naming convention of recipes | DROPPED (D-1552, 2026-12-19; was: applied at load, D-0441, D-0437); nothing is checked | not applicable |
 | When a place is listed again | when a recipe is selected; a normal interactive user decides with the dates (D-0442) | the recipe list is read at start; HOME's recheck is explicit (ADR-107) |
 | Fonts | the specification holds an optional list of the font family names a deployment needs, checked at start (D-0443, option A as the review session reports it) | not found in code (text search of `bootloader.py`, `connector`) |
 | PyPI | maybe, deferred (D-0441) | not built |

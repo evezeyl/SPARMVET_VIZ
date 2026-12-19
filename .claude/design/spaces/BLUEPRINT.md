@@ -910,7 +910,7 @@ GALLERY has no handoff (ADR-093: a user copies YAML by hand). BLUEPRINT's Galler
 | 5 | The recipe graph is one in `libs/utils`; the navigator is rebuilt on it; no shim, no half fix | D-0031, D-0065 | 1.1, 9 |
 | 6 | A save keeps the comments of the recipe file | D-0174 | 1.3 |
 | 7 | BLUEPRINT is an IDE to build recipes; an existing production recipe is not replaced by mistake; comments can be added and are never lost | D-0495, D-0393, D-0394 | 6.1, 6.2 |
-| 8 | A recipe file name is `name_date` (ISO date); an upload under an existing name is refused; overwrite only in the user's own place | D-0390 to D-0394 | 6.1, 6.2 |
+| 8 | DROPPED (D-1552, 2026-12-19): the recipe file name rule `name_date` and the refusal of an upload under an existing name; a better way is the session copy (D-1034) and the export original (D-1292). Was: a recipe file name is `name_date` (ISO date); an upload under an existing name is refused; overwrite only in the user's own place | D-0390 to D-0394 (replaced in part, D-1552) | 6.1, 6.2 |
 | 9 | BLUEPRINT must not disturb HOME's recipes; its recipes are separate | D-0847 | 6.1, 13 |
 | 10 | BLUEPRINT is rebuilt as a whole (D-0885 is a direction, "details open"; D-1105 says what it must do): its map is redone, the user adds steps at T1, T2, T3 and plots, it has its own place and sessions, the elements are added in forms | D-0885, D-1105 | 0.2 |
 | 11 | BLUEPRINT creates and edits drafts that are not production recipes; after validation it exports one; it has sessions | D-1025 (replaces in part D-0848; D-1030 replaced by D-1144) | 6 |

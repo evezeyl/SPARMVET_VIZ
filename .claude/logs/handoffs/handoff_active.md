@@ -13,7 +13,8 @@
 - **Order of work (FROM-KEYWORD-FORMAT, from the progress note):** S0, S1, S2 with S3, S4, S5 with S7, S6, S8, S9. S3 (migration tool for `from:` and the rename) waits for SV and S0b. Merge to dev only after S9.
 - **After from::** HOME-AUDIT-ENTRY-MOVE, then HOME-ONE-MODE-C-DESIGN (option C, D-1529 to D-1534). SETUP-COMPARISON-WITHOUT-INTERACTIVITY-1 (D-1535) is a small independent task.
 - **Waiting for Eve:**
-  - 249.31 to 249.40, 249.45 to 249.52 (249.21 to 249.26, 249.28, 249.30, 249.41 to 249.44 are recorded on 2026-12-19: D-1536 to D-1546; 249.27 is recorded as D-1548, INGEST-HANDLER-DELETE; 249.47 waits for her yes).
+  - 249.31 to 249.40, 249.45 to 249.52 (249.21 to 249.26, 249.28, 249.30, 249.41 to 249.44 are recorded on 2026-12-19: D-1536 to D-1546; 249.27 is recorded as D-1548, INGEST-HANDLER-DELETE; 249.33 and 249.35 are recorded 2026-12-19 (D-1549 to D-1555: pattern answered, TB1b buildable now, TB3 waits for TB1b and TL9; RECIPE-NAME-RULE dropped; WRITE-FIRST-ERROR-1 new; WRITE-TEST-AT-START waits, part 2; scikit-misc D-1556); 249.47 waits for her yes).
+  - D-0435: does the name_date form fall too? (no recipe-name refusal exists in the code today; D-1552 left D-0435 unchanged).
   - Release (D-1547, 2026-12-19): a new release is made when Eve judges we are ready for a new deployment; NEXT-RELEASE in tasks.md is the checklist (preparation only), it waits for her word.
   - The `-n 3` test limit (PROVISIONAL).
   - The agents-at-once goal (D-0287 and D-0935 conflict; the limit of 3 agents).
