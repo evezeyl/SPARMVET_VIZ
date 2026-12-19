@@ -209,3 +209,42 @@ def test_an_audit_step_on_a_named_t2_adds_the_part_a2_and_not_to_s2():
     audited["data_schemas"]["T"]["tier2"]["t2a"]["steps"].append({**STEP_C, "id": "audit_0a1b2c3d_1"})
     key = _keys(audited).place_key_of("t2a")
     assert key.startswith(plain + ".a2") and _keys(audited).place_key_of("t2b") == _keys(raw).place_key_of("t2b")
+
+
+# ---- the place "steps for this plot" of an audit copy (D-1612) ----
+
+AUDIT = {"action": "modif_filter", "column": "group", "op": "ne", "value": "B", "na": "keep", "id": "audit_0a1b2c3d_1", "comment": "not of this study"}
+
+
+def _shared(own=(), shared_audit=()) -> dict:
+    """`_raw` with two plots on the named T3 t3a: p_3 through its own place, p_other directly."""
+    raw = _raw()
+    tier3 = raw["data_schemas"]["T"]["tier3"]
+    tier3["t3a"]["steps"] = [STEP_C, *shared_audit]
+    raw["data_schemas"]["T"]["tier3"] = {"audit_for_p_3": {"ui_label": "steps for this plot", "from": "t3a", "steps": list(own)}, **tier3}      # before its parent in the file: the order must not matter
+    plots = raw["analysis_groups"]["g"]["plots"]
+    plots["p_3"]["from"], plots["p_other"] = "audit_for_p_3", {"ui_label": "p", "from": "t3a"}
+    return raw
+
+
+def test_the_key_of_the_steps_for_one_plot_is_the_key_of_the_shared_t3_then_ap():
+    keys = _keys(_shared([AUDIT]))
+    shared, own = keys.place_key_of("t3a"), keys.place_key_of("audit_for_p_3")
+    assert own.startswith(shared + ".ap") and keys.plot_key_of("p_3") == own and keys.plot_key_of("p_other") == shared
+    assert shared == _keys(_raw()).place_key_of("t3a")                                     # the shared T3 keeps the key it had before the place was made
+    assert _keys(_shared()).place_key_of("audit_for_p_3") == shared                         # no step yet: the shared T3 itself
+    everyone = _keys(_shared(shared_audit=[AUDIT])).place_key_of("t3a")
+    assert everyone.replace(".a3", ".ap") == own and everyone != own                        # the same step for every plot of the T3 is another key
+
+
+def test_a_change_of_the_steps_for_one_plot_changes_the_key_of_that_plot_only():
+    one, two = _keys(_shared([AUDIT])), _keys(_shared([{**AUDIT, "value": "C"}]))
+    assert one.plot_key_of("p_3") != two.plot_key_of("p_3")
+    assert all(one.plot_key_of(p) == two.plot_key_of(p) for p in ("p_other", "p_a", "p_t", "p_j"))
+    assert one.place_key_of("t3b") == two.place_key_of("t3b") and one.tier1_key_of("T") == two.tier1_key_of("T")
+
+
+def test_a_change_of_the_shared_t3_changes_the_key_of_the_steps_for_one_plot_too():
+    one, two = _keys(_shared([AUDIT])), _keys(_shared([AUDIT], shared_audit=[{**AUDIT, "id": "audit_0a1b2c3d_2", "value": "D"}]))
+    assert one.plot_key_of("p_3") != two.plot_key_of("p_3") and one.plot_key_of("p_other") != two.plot_key_of("p_other")
+    assert two.plot_key_of("p_3").startswith(two.plot_key_of("p_other") + ".ap")
