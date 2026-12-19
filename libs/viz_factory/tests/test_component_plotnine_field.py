@@ -127,7 +127,7 @@ def test_a_pass_through_under_a_name_of_another_plotnine_object_is_modified():
 # -- the registry ------------------------------------------------------------------------------------
 
 def test_every_registered_component_has_a_schema():
-    assert len(PLOT_COMPONENTS) >= 261
+    assert len(PLOT_COMPONENTS) >= 260
     assert sorted(set(PLOT_COMPONENTS) - set(COMPONENT_SCHEMAS)) == []
 
 
@@ -270,8 +270,8 @@ def test_every_modif_component_that_can_be_added_to_a_plot_has_its_exact_neighbo
 
     Left out, each with its reason: an element, a position and a guide object are plotnine objects, but plotnine does not add them to a
     plot with `+`; they are the typed value in their slot, written with `name` and `params` (D-0254, D-0277), so no `plotnine_`
-    component is registered for them (15). The four below are open for Eve (see the report of the build)."""
-    no_twin_yet = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
+    component is registered for them (15). The one below waits for its own decision (D-0275); the jitter and sina twins exist since D-1603."""
+    no_twin_yet = {"modif_stat_function"}
     missing = []
     for name, schema in COMPONENT_SCHEMAS.items():
         if schema[FIELD] != "modified" or name in no_twin_yet:

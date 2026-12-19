@@ -36,6 +36,7 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_geom_text": "Text written at the position of each row.",
     "plotnine_geom_label": "Text written at the position of each row, on a background box.",
     "modif_geom_jitter": "Points moved a little at random so that points on top of each other can be seen.",
+    "plotnine_geom_jitter": "Points moved a little at random (you write the seed number).",
     "plotnine_geom_step": "A line that goes in steps, such as a survival curve.",
     "plotnine_geom_segment": "Straight line segments from one position to another.",
     "plotnine_geom_abline": "A straight reference line given by its slope and where it starts.",
@@ -60,6 +61,7 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_geom_ribbon": "A shaded band between a lower and an upper line, such as a confidence interval.",
     "plotnine_geom_rug": "Small ticks along the axes that show where the values are.",
     "modif_geom_sina": "Points spread sideways to follow the shape of the distribution, like a violin made of dots.",
+    "plotnine_geom_sina": "Points spread sideways to follow the shape of the distribution (you write the seed number).",
     "plotnine_geom_spoke": "Short line segments from each point, given by an angle and a length.",
     "plotnine_geom_vline": "A vertical reference line at a value you give.",
     # stats: how the values are computed before they are drawn
@@ -83,6 +85,7 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_stat_qq_line": "Computes the reference line of a quantile-quantile plot.",
     "plotnine_stat_quantile": "Fits lines that follow chosen quantiles of the values.",
     "modif_stat_sina": "Computes the sideways positions that follow the shape of the distribution.",
+    "plotnine_stat_sina": "Computes the sideways positions that follow the shape of the distribution (you write the seed number).",
     "plotnine_stat_sum": "Counts the rows at each pair of values, so crowded positions can be shown.",
     "plotnine_stat_summary_bin": "Cuts the x values into intervals and summarises the y values in each.",
     # labels and annotation
@@ -199,7 +202,6 @@ SUMMARIES: Dict[str, str] = {
     "plotnine_coord_fixed": "Fixes the ratio between the length of one unit of x and one unit of y.",
     "plotnine_coord_equal": "Makes one unit of x as long as one unit of y.",
     "plotnine_coord_trans": "Changes the scale of the axes after the values are computed.",
-    "step_coord_lims": "Zooms the view to the axis limits; the data outside them is kept and still counts in statistics.",
     # positions
     "modif_position_identity": "Draws each element exactly at its position, with no shifting.",
     "modif_position_stack": "Stacks the elements of a group on top of each other.",

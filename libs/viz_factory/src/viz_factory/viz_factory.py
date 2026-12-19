@@ -9,7 +9,7 @@ from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
 from utils.component_names import plotnine_name_of
-from utils.random_layers import is_random_layer, is_seed_value, position_of
+from utils.random_layers import is_random_layer, is_seed_value, position_of, unseeded_exact
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
 from viz_factory.own_defaults import install_owned_defaults
@@ -97,6 +97,10 @@ def _refuse_unseeded_layer(layer_name: str, params: dict, plot_id: str, where: s
     (PROVISIONAL S1, Eve's rule of 2026-11-15, "every seed that is used is written"). A layer that writes nothing
     takes the factory's seed. `VizFactory(random_state=None)` (a factory built without a seed, the handle for tests) is
     not a layer and is not refused. `where` is how an error names the layer (`layer 2 (geom_point)`)."""
+    unseeded = unseeded_exact(layer_name, params)
+    if unseeded:   # D-1603: an exact random component writes its seed; no factory default is given to it
+        raise plot_failure(plot_id, unseeded[0], unseeded[1], layer=where,
+                           evidence={"random_state": params.get("random_state")}, reference="rules_viz_factory.md section 8")
     if "random_state" in params and is_random_layer(layer_name, params):
         _refuse_non_number(where, params["random_state"], plot_id)
 

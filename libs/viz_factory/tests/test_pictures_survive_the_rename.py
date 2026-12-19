@@ -56,7 +56,10 @@ def pixels(recipe):
 
 
 def test_the_record_holds_every_component_once():
-    assert len(BEFORE) == 191 and set(BEFORE) == set(OLD_TO_NEW) == set(OLD_COMPONENT_NAMES)
+    # `step_coord_lims` was never drawn under that name before the rename (it is an alias removed in D-0211, answer 277.1): it is refused with the
+    # new name like `coord_lims`, whose picture is compared with that of `plotnine_coord_cartesian`
+    assert len(BEFORE) == 191 and set(BEFORE) | {"step_coord_lims"} == set(OLD_TO_NEW) == set(OLD_COMPONENT_NAMES)
+    assert OLD_TO_NEW["coord_lims"] == OLD_TO_NEW["step_coord_lims"] == "plotnine_coord_cartesian"
     assert {name for name, entry in BEFORE.items() if entry["sha256"] is None} == NOT_DRAWN
 
 
