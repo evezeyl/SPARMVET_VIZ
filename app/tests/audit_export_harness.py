@@ -2,7 +2,7 @@
 
 # @deps
 # consumes: app/modules/audit_view.py (PlaceAudit)
-# consumed_by: app/tests/test_tier3_reader.py, app/tests/test_export_audited_tables.py
+# consumed_by: app/tests/plot_table_world.py, app/tests/test_export_audited_tables.py
 # @end_deps
 
 `audit_kwargs(world, nodes, in_audit=True)` gives the keyword arguments of `define_export_server` that HOME gives it (`home_state` with the committed nodes, `audited_plot_table`,

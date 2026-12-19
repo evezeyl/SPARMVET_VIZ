@@ -41,7 +41,7 @@ from app.modules.data_analysis_recipe_validator import rejected_recipe_text
 from app.shared.engines import PlotEngines
 from app.modules.opening_build import opening_signature
 from app.src.bootloader import Bootloader
-from app.tests.test_tier3_reader import KEEP_FROM_2, Tier3World
+from app.tests.plot_table_world import KEEP_FROM_2, Tier3World
 
 REPO = Path(__file__).resolve().parents[2]
 
