@@ -185,7 +185,7 @@ def export_for_home(recipe_file: Union[str, Path], target_dir: Union[str, Path],
     stage = Path(tempfile.mkdtemp(prefix=f"{STAGE_PREFIX}{os.getpid()}-", dir=target_dir))
     try:
         built = stage / folder_name
-        data_files, notes = _build(source, recipe_id, today, includes, built, (*default_data_folders(), source.parent, *check.data_folders))
+        data_files, notes = _build(source, recipe_id, today, includes, built, (source.parent, *(check.data_folders or default_data_folders())))
         warnings += notes
         staged = check.home_would_say(built / f"{recipe_id}.yaml")
         if staged.refused:

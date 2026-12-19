@@ -97,18 +97,16 @@ def _plain(value) -> str:
 
 def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[Iterable[str]] = None, *, base: Optional[Union[str, Path]] = None,
                       allowed: Optional[Iterable[Union[str, Path]]] = None, what: str = "example-data file",
-                      none_offered: str = "no example data is offered") -> ExampleData:
+                      none_offered: str = "no example data is offered", import_offered: bool = False) -> ExampleData:
     """Read the example-data file `file` of the template `recipe_id`. `tables`: the tables of the template (data, metadata, additional), so that a listed table the template
     does not have and a table it lists no file for are named; None: every listed table is taken. `base`: the folder a relative path starts at (default: the folder of `file`,
     that is the recipe's own folder, D-1148; a pipeline's file passes the project root); an absolute path and a `~` path ignore it (D-1225).
-    `allowed`: the folders a listed data file may lie in, besides a `base` the caller names (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
-    and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. Never raises for the content of the file: every problem is a
+    `allowed`: the folders a listed data file may lie in, (D-1596; `utils.data_folders`; None: the project folder, that is the folder the app runs from): a file that ends outside them, after `..`
+    and links are followed, is refused with one plain line that names it. Only the caller widens this (the app builds the folders from the deployment); a list cannot. `import_offered`: this app has Data Import, so the refusal line may point to it (D-1596). Never raises for the content of the file: every problem is a
     plain sentence (PROVISIONAL words). `what` and `none_offered` name the file and what follows from a problem of the whole file in those sentences: a pipeline's handoff (W6,
     D-0976) is the same kind of file, read here with its own words ("pipeline data file", "nothing is imported")."""
     file = Path(file)
-    # a `base` the caller names is the root of that reading (the project root of a pipeline's file, the folder a script was told to read from): the caller names it, never the list,
-    # so it is one of the allowed folders; the default base (the folder of the list itself) is not
-    allowed = list(default_data_folders() if allowed is None else allowed) + ([Path(base)] if base is not None else [])
+    allowed = default_data_folders() if allowed is None else tuple(allowed)
     base = file.parent if base is None else Path(base)
     wanted = list(tables) if tables is not None else None
     if not file.is_file():
@@ -155,16 +153,10 @@ def read_example_data(file: Union[str, Path], recipe_id: str, tables: Optional[I
         if not judge_data_path(real, allowed):
             # D-1596: the line names the path as the user wrote it (and where it really ends when that differs)
             shown = text if os.path.normpath(os.path.join(os.fspath(base), os.path.expanduser(text))) == real else f"{text} (which ends at {real})"
-            entries[table] = ExampleEntry(table, text, None, comment, refusal_line(shown))
+            entries[table] = ExampleEntry(table, text, None, comment, refusal_line(shown, import_offered=import_offered))
             continue
-        if ".." in Path(text).parts or path.is_absolute():
-            # a message names the file the short way the app has always named it: from the folder the app runs from when the file is inside it, else without the `..` steps
-            # (the lexical form only when it is the file that was checked: no link in between)
-            if real == here or real.startswith(here + os.sep):
-                path = Path(os.path.relpath(real, here))
-            elif ".." in Path(text).parts:
-                shorter = os.path.normpath(path)
-                path = Path(shorter) if os.path.realpath(shorter) == real else Path(real)
+        # the judged path is the opened path (a link changed between the check and the read has no effect): the entry keeps `real`; the user still sees `text` as written
+        path = Path(real)
         # the record of the origin of a copy: from the folder the app runs from (the project root) when the file lies inside it, else the full path
         from_project = os.path.relpath(real, here) if real == here or real.startswith(here + os.sep) else real
         if not path.is_file():

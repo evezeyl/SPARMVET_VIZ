@@ -134,7 +134,7 @@ def test_a_sibling_folder_is_read_only_when_it_is_allowed(tmp_path):
     project = _world(tmp_path / "bare", with_pyproject=False)
     refused = DataOrchestrator(project / "recipes")
     assert refused.locate_dataset_file("tpl", "A", {}) is None
-    assert "lies outside the folders the app may read data from" in refused.no_file_reason("tpl", "A") and "../data/a.tsv" in refused.no_file_reason("tpl", "A")
+    assert "lies outside the folders this app may read" in refused.no_file_reason("tpl", "A") and "../data/a.tsv" in refused.no_file_reason("tpl", "A")
     allowed = DataOrchestrator(project / "recipes", allowed_data_folders=(project,))
     assert allowed.locate_dataset_file("tpl", "A", {}) is not None
 

@@ -24,8 +24,8 @@ from typing import Iterator, Optional, Sequence, Union
 import polars as pl
 
 from app.shared.build import ReadMemo, SourceFile, duplicate_ids_of, id_report, ingredient_parts
-from utils.errors import IngestionError
 from utils.data_folders import default_data_folders
+from utils.errors import IngestionError
 from utils.example_data import ExampleEntry, example_data_file_of, read_example_data
 
 
@@ -44,7 +44,7 @@ class DraftTableReader:
     def __init__(self, recipe_file: Union[str, Path], data_folders: Sequence[Path] = ()) -> None:
         self.recipe_file = Path(recipe_file)
         # D-1596: where a data file of the draft's example data may lie: the project folder, the draft's own folder (its copies) and what the deployment allows (handed in)
-        self.allowed = (*default_data_folders(), self.recipe_file.parent, *data_folders)
+        self.allowed = (self.recipe_file.parent, *(data_folders or default_data_folders()))
         self.recipe_id = self.recipe_file.stem
         self.memo = ReadMemo()
         self._look_depth = 0
