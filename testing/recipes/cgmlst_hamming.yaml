@@ -137,6 +137,9 @@ joins:
     tier2:
       pairs:
         ui_label: "Isolate pairs, one row per unordered pair"
+        description: >
+          One row per unordered pair. The pair id joins the two isolate ids sorted, with "|" (every id of the
+          large set contains "_", so "_" could collide). Pairs share isolates, so they are not independent.
         from: pairs_with_information
         steps:
           - action: polars_with_columns
@@ -150,6 +153,12 @@ joins:
             exprs: [pair_id, hamming, missing_alleles_pair, species, schema, schema_origin]
       isolates:
         ui_label: "Isolates, one row per isolate with typed and missing alleles"
+        description: >
+          One row per isolate. The cross join with the additional information that was asked for is the left join already
+          made in tier 1 (a cross join is refused by the app). scheme_size = typed + missing alleles of the
+          isolate; it is one value per dataset in both real sets, shown in the data preview, never repaired
+          silently. typed and missing counts are the same for an isolate in all its pairs (0 isolates differ in
+          both sets), so keeping one row per isolate loses nothing here; the step does not report a count.
         from: pairs_with_information
         steps:
           # Stack isolate1/isolate2 and their counts under one column each (two registered steps).
