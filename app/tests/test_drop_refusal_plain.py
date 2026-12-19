@@ -47,7 +47,7 @@ def old_refusal(world, place, column):
     return world.gate.problem(place, [column]) or world.gate.later_use_problem(place, [column])
 
 
-@pytest.mark.parametrize("place", ["T1:ResFinder", "T1:ST22_Anchor", "T2:ST22_Anchor", "T3:amr_heatmap", "T1:QA_AMR_per_sample"])
+@pytest.mark.parametrize("place", ["T1:ResFinder", "T1:ST22_Anchor", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled", "T1:QA_AMR_per_sample"])
 def test_the_same_columns_are_refused_as_before_only_the_words_changed(world, place):
     """The rules of refusal are not changed: for every column of the place `plain_refusal` and the two long sentences agree on whether the drop is refused."""
     for column in columns_at(world, place):
