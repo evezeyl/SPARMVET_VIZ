@@ -762,7 +762,7 @@ A trial in Exploration is lost when you leave (D-1581) and follows you into Audi
 - b. It also ends when you go to another user space (Gallery, BLUEPRINT).
 - c. As D-0311 today: it ends as soon as you look at another table.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): a. A trial stays while she looks at other plots and tables of the same recipe and session, always marked TRIAL on every plot and table it reaches. It ends with Discard, Add, a change of recipe or session, or closing the app. This changes D-0311 for trials.
 
 ### 276. Keep the result of the four import checks in the session record? (task IMPORT-LEGS-IN-SESSION-EVENT; a consequence of dropping D-0435, D-1579; asked 2026-12-19)
 
