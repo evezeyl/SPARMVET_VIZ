@@ -145,6 +145,8 @@ def test_the_accepted_names_of_the_library_agree_with_the_oracle():
     wrong = {}
     for name in EXACT:
         names = accepted_names(name, COMPONENT_SCHEMAS[name])
+        if names is None:        # a function that takes any keyword (plotnine's theme()): there is no list to compare
+            continue
         oracle, _, _ = plotnine_names_and_defaults(name)
         if names != oracle:
             wrong[name] = (sorted(names - oracle), sorted(oracle - names))
@@ -160,108 +162,108 @@ def schema_of(name, **change):
 
 def test_an_overlay_naming_a_parameter_plotnine_does_not_accept_is_an_error_that_names_the_component():
     with pytest.raises(ComponentParameterError, match="geom_point.*'zzz'"):
-        exact_parameters("geom_point", schema_of("geom_point", overlay={"zzz": {"widget": "number", "label": "z"}}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"zzz": {"widget": "number", "label": "z"}}))
 
 
 def test_an_overlay_cannot_state_a_default_or_a_requirement():
     for key, value in (("default", 3), ("required", True)):
         with pytest.raises(ComponentParameterError, match=f"geom_point.*{key}"):
-            exact_parameters("geom_point", schema_of("geom_point", overlay={"size": {"widget": "number", "label": "s", key: value}}))
+            exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"size": {"widget": "number", "label": "s", key: value}}))
 
 
 def test_a_widget_that_contradicts_plotnines_default_is_an_error():
     with pytest.raises(ComponentParameterError, match="geom_point.*'shape'.*'o'"):
-        exact_parameters("geom_point", schema_of("geom_point", overlay={"shape": {"widget": "number", "label": "shape"}}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"shape": {"widget": "number", "label": "shape"}}))
     with pytest.raises(ComponentParameterError, match="geom_point.*'size'"):
-        exact_parameters("geom_point", schema_of("geom_point", overlay={"size": {"widget": "bool", "label": "size"}}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"size": {"widget": "bool", "label": "size"}}))
 
 
 def test_enum_options_must_contain_plotnines_default():
     with pytest.raises(ComponentParameterError, match="geom_point.*'stat'.*identity"):
-        exact_parameters("geom_point", schema_of("geom_point", overlay={"stat": {"widget": "enum", "label": "stat", "options": ["count"]}}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"stat": {"widget": "enum", "label": "stat", "options": ["count"]}}))
 
 
 def test_both_spellings_of_colour_in_one_overlay_are_an_error():
     with pytest.raises(ComponentParameterError, match="geom_point.*twice"):
-        exact_parameters("geom_point", schema_of("geom_point", overlay={"colour": {"widget": "color", "label": "a"},
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"colour": {"widget": "color", "label": "a"},
                                                                         "color": {"widget": "color", "label": "b"}}))
 
 
 def test_the_colour_spelling_of_an_overlay_entry_describes_the_color_parameter():
-    params, _ = exact_parameters("geom_point", schema_of("geom_point", overlay={"colour": {"widget": "color", "label": "Point colour"}}))
+    params, _ = exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"colour": {"widget": "color", "label": "Point colour"}}))
     assert params["color"]["label"] == "Point colour" and "colour" not in params
 
 
 
 def test_an_overlay_may_carry_the_help_line_of_a_parameter():
     """D-1140: an optional `help` per parameter, shown by the forms (`utils.recipe_forms`); it changes nothing that is accepted."""
-    params, _ = exact_parameters("geom_point", schema_of("geom_point", overlay={"size": {"widget": "number", "label": "Point size", "help": "The size of each point"}}))
-    plain, _ = exact_parameters("geom_point", schema_of("geom_point"))
+    params, _ = exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", overlay={"size": {"widget": "number", "label": "Point size", "help": "The size of each point"}}))
+    plain, _ = exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point"))
     assert params["size"]["help"] == "The size of each point"
     assert set(params) == set(plain)
 
 def test_not_exposed_must_name_an_accepted_parameter_and_give_a_reason():
     with pytest.raises(ComponentParameterError, match="geom_point.*'zzz'"):
-        exact_parameters("geom_point", schema_of("geom_point", not_exposed={"zzz": "because"}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", not_exposed={"zzz": "because"}))
     with pytest.raises(ComponentParameterError, match="geom_point.*'size'.*reason"):
-        exact_parameters("geom_point", schema_of("geom_point", not_exposed={"size": " "}))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", not_exposed={"size": " "}))
 
 
 def test_a_listed_not_exposed_parameter_is_left_out_with_its_reason():
-    params, not_exposed = exact_parameters("geom_point", schema_of("geom_point", not_exposed={"size": "a reason that explains it"}))
+    params, not_exposed = exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", not_exposed={"size": "a reason that explains it"}))
     assert "size" not in params and not_exposed["size"] == "a reason that explains it"
     assert {"data", "mapping"} <= set(not_exposed)
 
 
 def test_an_exact_component_without_wraps_or_with_a_wrong_wraps_is_an_error_that_names_it():
     with pytest.raises(ComponentParameterError, match="geom_point.*wraps"):
-        exact_parameters("geom_point", schema_of("geom_point", wraps=[]))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", wraps=[]))
     with pytest.raises(ComponentParameterError, match="geom_point.*cannot be imported"):
-        exact_parameters("geom_point", schema_of("geom_point", wraps=[{"lib": "plotnine", "attr_path": ["geom_nope"]}]))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point", wraps=[{"lib": "plotnine", "attr_path": ["geom_nope"]}]))
 
 
 def test_an_object_whose_signature_cannot_be_read_is_an_error_that_names_the_component(monkeypatch):
     def broken(*args, **kwargs):
         raise ValueError("no signature found")
     monkeypatch.setattr(inspect, "signature", broken)
-    with pytest.raises((ComponentParameterError, ParameterReadError), match="coord_flip"):
-        exact_parameters("coord_flip", schema_of("coord_flip"))
+    with pytest.raises((ComponentParameterError, ParameterReadError), match="plotnine_coord_flip"):
+        exact_parameters("plotnine_coord_flip", schema_of("plotnine_coord_flip"))
 
 
 def test_a_geom_plotnine_cannot_build_is_an_error_that_names_the_component(monkeypatch):
     monkeypatch.setattr(plotnine.geom_point, "to_layer", lambda self: (_ for _ in ()).throw(RuntimeError("boom")))
     with pytest.raises(ComponentParameterError, match="geom_point.*boom"):
-        exact_parameters("geom_point", schema_of("geom_point"))
+        exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point"))
 
 
 # -- the list follows plotnine: it is read, not copied ----------------------------------------------------------------
 
 def test_a_parameter_plotnine_adds_appears_without_any_change_here(monkeypatch):
     monkeypatch.setitem(plotnine.geom_point.DEFAULT_PARAMS, "brand_new_parameter", 7)
-    params, _ = exact_parameters("geom_point", schema_of("geom_point"))
+    params, _ = exact_parameters("plotnine_geom_point", schema_of("plotnine_geom_point"))
     assert params["brand_new_parameter"]["default"] == 7
-    assert "brand_new_parameter" in accepted_names("geom_point", COMPONENT_SCHEMAS["geom_point"])
+    assert "brand_new_parameter" in accepted_names("plotnine_geom_point", COMPONENT_SCHEMAS["plotnine_geom_point"])
 
 
 def test_a_parameter_plotnine_removes_disappears_and_an_overlay_for_it_fails(monkeypatch):
     monkeypatch.delitem(plotnine.geom_boxplot.DEFAULT_PARAMS, "notch")
-    params, _ = exact_parameters("geom_boxplot", schema_of("geom_boxplot"))
+    params, _ = exact_parameters("plotnine_geom_boxplot", schema_of("plotnine_geom_boxplot"))
     assert "notch" not in params
     with pytest.raises(ComponentParameterError, match="geom_boxplot.*'notch'"):
-        exact_parameters("geom_boxplot", schema_of("geom_boxplot", overlay={"notch": {"widget": "bool", "label": "x"}}))
+        exact_parameters("plotnine_geom_boxplot", schema_of("plotnine_geom_boxplot", overlay={"notch": {"widget": "bool", "label": "x"}}))
 
 
 def test_the_widget_follows_a_plain_type_and_stays_open_otherwise():
-    params = COMPONENT_SCHEMAS["geom_point"]["params"]
+    params = COMPONENT_SCHEMAS["plotnine_geom_point"]["params"]
     assert params["na_rm"]["widget"] == "bool" and params["na_rm"]["default"] is False
-    assert COMPONENT_SCHEMAS["coord_cartesian"]["params"]["expand"]["widget"] == "bool"  # plotnine annotates it `bool`
-    breaks = COMPONENT_SCHEMAS["scale_x_log10"]["params"]["breaks"]
+    assert COMPONENT_SCHEMAS["plotnine_coord_cartesian"]["params"]["expand"]["widget"] == "bool"  # plotnine annotates it `bool`
+    breaks = COMPONENT_SCHEMAS["plotnine_scale_x_log10"]["params"]["breaks"]
     assert breaks["widget"] == "string"  # the overlay chose this one; read alone it is `any`, plotnine types it as a union
-    assert COMPONENT_SCHEMAS["scale_x_log10"]["params"]["minor_breaks"]["widget"] == "any"
-    assert COMPONENT_SCHEMAS["scale_color_manual"]["params"]["values"]["required"] is True
+    assert COMPONENT_SCHEMAS["plotnine_scale_x_log10"]["params"]["minor_breaks"]["widget"] == "any"
+    assert COMPONENT_SCHEMAS["plotnine_scale_color_manual"]["params"]["values"]["required"] is True
 
 
 def test_a_function_valued_parameter_is_not_exposed_with_its_reason():
-    schema = COMPONENT_SCHEMAS["scale_x_log10"]
+    schema = COMPONENT_SCHEMAS["plotnine_scale_x_log10"]
     assert "oob" not in schema["params"] and "rescaler" not in schema["params"]
     assert "function" in schema["not_exposed"]["oob"]

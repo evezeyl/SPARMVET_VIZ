@@ -6,7 +6,7 @@ plots:
   main:
     mapping: {}
     layers:
-    - name: geom_rect
+    - name: plotnine_geom_rect
       params:
         xmin: 1
         xmax: 2

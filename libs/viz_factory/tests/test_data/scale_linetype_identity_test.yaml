@@ -12,10 +12,10 @@ plots:
       y: y
       linetype: linetype
     layers:
-    - name: geom_line
+    - name: plotnine_geom_line
       params:
         size: 2
-    - name: scale_linetype_identity
-    - name: theme_minimal
+    - name: plotnine_scale_linetype_identity
+    - name: modif_theme_minimal
       params:
         base_size: 11

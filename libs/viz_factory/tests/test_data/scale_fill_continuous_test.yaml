@@ -12,5 +12,5 @@ plots:
       y: category
       fill: y
     layers:
-    - name: geom_tile
-    - name: scale_fill_continuous
+    - name: plotnine_geom_tile
+    - name: plotnine_scale_fill_continuous

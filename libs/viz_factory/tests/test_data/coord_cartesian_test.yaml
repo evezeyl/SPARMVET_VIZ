@@ -6,8 +6,8 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_point
-    - name: coord_cartesian
+    - name: plotnine_geom_point
+    - name: plotnine_coord_cartesian
       params:
         xlim:
         - 0

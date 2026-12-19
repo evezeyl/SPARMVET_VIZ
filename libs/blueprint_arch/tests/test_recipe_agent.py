@@ -35,14 +35,14 @@ def catalogs(**extra):
             "act_other": {"summary": "Another thing.", "category": "typing", "description": "Another.", "params": {}, "yaml_example": "- action: act_other"},
         },
         "action_engines": {"polars_join": DATA, "act_any": DATA, "act_other": DATA},
-        "components": {"geom_bar", "theme_bw", "labs"}, "themes": {"theme_bw"},
-        "component_engines": {"geom_bar": PLOT, "theme_bw": PLOT, "labs": PLOT},
+        "components": {"plotnine_geom_bar", "modif_theme_bw", "plotnine_labs"}, "themes": {"modif_theme_bw"},
+        "component_engines": {"plotnine_geom_bar": PLOT, "modif_theme_bw": PLOT, "plotnine_labs": PLOT},
         "component_schemas": {
-            "geom_bar": {"summary": "Bars.", "category": "comparison", "description": "Counted bars.", "allow_extra_params": True,
+            "plotnine_geom_bar": {"summary": "Bars.", "category": "comparison", "description": "Counted bars.", "allow_extra_params": True,
                          "params": {"width": {"widget": "number", "label": "Bar width (0-1)", "required": False}},
-                         "yaml_example": "layers:\n  - name: geom_bar"},
-            "theme_bw": {"summary": "A white theme.", "category": "theme", "description": "White background (D-0258).", "params": {}, "yaml_example": ""},
-            "labs": {"summary": "Titles.", "category": "annotation", "description": "Titles.", "params": {}, "yaml_example": ""},
+                         "yaml_example": "layers:\n  - name: plotnine_geom_bar"},
+            "modif_theme_bw": {"summary": "A white theme.", "category": "theme", "description": "White background (D-0258).", "params": {}, "yaml_example": ""},
+            "plotnine_labs": {"summary": "Titles.", "category": "annotation", "description": "Titles.", "params": {}, "yaml_example": ""},
         },
     }
     found.update(extra)
@@ -56,9 +56,9 @@ def recipe():
                                "tier1": {"steps": [{"action": "act_any", "col": "year"}]}, "tier2": {"steps": []}}},
         "joins": {"J": {"ui_label": "J", "ingredients": [{"dataset_id": "A"}], "tier1": {"steps": []}, "tier2": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "target_dataset": "A", "mapping": {"x": "id"},
-                                                                   "layers": [{"name": "geom_bar"}], "theme": "theme_bw",
+                                                                   "layers": [{"name": "plotnine_geom_bar"}], "theme": "theme_bw",
                                                                    "tier3": {"steps": [{"action": "act_other"}]}}}}},
-        "plot_defaults": {"layers": [{"name": "labs"}]},
+        "plot_defaults": {"layers": [{"name": "plotnine_labs"}]},
     }
 
 
@@ -106,14 +106,14 @@ def test_an_entry_without_a_summary_is_refused():
     with pytest.raises(ValueError, match="act_any"):
         action_index(cat, "tier1", DATA)
     cat = catalogs()
-    cat["component_schemas"]["labs"]["summary"] = "  "
-    with pytest.raises(ValueError, match="labs"):
+    cat["component_schemas"]["plotnine_labs"]["summary"] = "  "
+    with pytest.raises(ValueError, match="plotnine_labs"):
         component_index(cat)
 
 
 def test_the_component_index_names_every_component_by_category():
     text = component_index(catalogs())
-    assert "- comparison: geom_bar" in text and "- theme: theme_bw" in text and "- annotation: labs" in text
+    assert "- comparison: plotnine_geom_bar" in text and "- theme: modif_theme_bw" in text and "- annotation: plotnine_labs" in text
 
 
 def test_the_committed_form_holds_every_part():
@@ -141,7 +141,7 @@ def test_a_working_note_is_taken_out_and_real_brackets_stay(raw, expected):
 def test_the_detail_is_what_is_at_the_place_and_nothing_else():
     text = place_detail(catalogs(), recipe(), ("schema", "A", "tier1"))
     assert text.startswith("## This place: data_schemas.A.tier1")
-    assert "### act_any" in text and "### act_other" not in text and "### polars_join" not in text and "### geom_bar" not in text
+    assert "### act_any" in text and "### act_other" not in text and "### polars_join" not in text and "### plotnine_geom_bar" not in text
 
 
 def test_the_detail_holds_the_description_parameters_choices_and_example():
@@ -182,7 +182,7 @@ def test_a_name_inside_a_longer_name_is_not_found():
 def test_a_plot_holds_its_layers_its_theme_and_its_tier3_steps():
     text = place_detail(catalogs(), recipe(), ("plot", "p", "tier3"), "add labs")
     assert text.startswith("## This place: analysis_groups.g.plots.p")
-    for name in ("act_other", "geom_bar", "theme_bw", "labs"):
+    for name in ("act_other", "plotnine_geom_bar", "modif_theme_bw", "plotnine_labs"):
         assert f"### {name}" in text, name
     assert "### act_any" not in text
     assert "(it also takes the other arguments of the plotnine function" in text
@@ -190,7 +190,7 @@ def test_a_plot_holds_its_layers_its_theme_and_its_tier3_steps():
 
 def test_plot_defaults_hold_components_only():
     text = place_detail(catalogs(), recipe(), ("plot_defaults", "", "layers"))
-    assert "### labs" in text and "act_" not in text
+    assert "### plotnine_labs" in text and "act_" not in text
 
 
 def test_an_empty_place_says_so():

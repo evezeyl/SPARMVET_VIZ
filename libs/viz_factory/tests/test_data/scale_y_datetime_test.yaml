@@ -11,11 +11,11 @@ plots:
       x: value
       y: date
     layers:
-    - name: geom_line
-    - name: scale_y_datetime
+    - name: plotnine_geom_line
+    - name: plotnine_scale_y_datetime
       params:
         name: Timeline Vertical
         date_labels: '%b %Y'
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

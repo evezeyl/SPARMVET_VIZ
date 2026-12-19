@@ -6,5 +6,5 @@ plots:
       x: date
       y: value
     layers:
-    - name: geom_point
-    - name: scale_x_timedelta
+    - name: plotnine_geom_point
+    - name: plotnine_scale_x_timedelta

@@ -11,16 +11,16 @@ plots:
       x: group
       y: y
     layers:
-    - name: geom_bar
+    - name: plotnine_geom_bar
       params:
         stat: identity
-    - name: scale_x_discrete
+    - name: plotnine_scale_x_discrete
       params:
         name: Category X
         labels:
         - Alpha
         - Beta
         - Gamma
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

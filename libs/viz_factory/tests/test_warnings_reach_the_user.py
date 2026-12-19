@@ -20,7 +20,7 @@ DF = pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [3.0, 1.0, 2.0], "g": ["a", "b", "
 
 
 def recipe(defaults=None, **spec_more):
-    spec = {"from": "d", "mapping": {"x": "x", "y": "y", "fill": "g"}, "layers": [{"name": "geom_col"}], **spec_more}
+    spec = {"from": "d", "mapping": {"x": "x", "y": "y", "fill": "g"}, "layers": [{"name": "plotnine_geom_col"}], **spec_more}
     return {"plots": {"p": spec}, "plot_defaults": defaults or {}}
 
 

@@ -51,25 +51,25 @@ def _plotnine_rejects(cls, argument):
 
 
 def test_color_and_colour_are_accepted_and_an_invented_name_is_not():
-    assert unknown_arguments("geom_point", ["color", "colour", "alpha", "size"]) == []
-    assert unknown_arguments("geom_point", ["color", BOGUS]) == [BOGUS]
+    assert unknown_arguments("plotnine_geom_point", ["color", "colour", "alpha", "size"]) == []
+    assert unknown_arguments("plotnine_geom_point", ["color", BOGUS]) == [BOGUS]
 
 
 def test_arguments_shipped_recipes_use_are_accepted():
     """The 10 layer parameters of the shipped recipes that are outside the schemas (all valid plotnine arguments)."""
-    used = {"geom_boxplot": ["outlier_alpha"], "geom_line": ["color"], "geom_point": ["color"], "geom_segment": ["color"],
-            "geom_smooth": ["color"], "geom_text": ["color"], "geom_tile": ["color"], "stat_ecdf": ["size"]}
+    used = {"plotnine_geom_boxplot": ["outlier_alpha"], "plotnine_geom_line": ["color"], "plotnine_geom_point": ["color"], "plotnine_geom_segment": ["color"],
+            "plotnine_geom_smooth": ["color"], "plotnine_geom_text": ["color"], "plotnine_geom_tile": ["color"], "plotnine_stat_ecdf": ["size"]}
     for component, names in used.items():
         assert unknown_arguments(component, names) == [], component
 
 
 def test_a_fixed_signature_component_accepts_its_signature_and_its_schema():
-    assert unknown_arguments("coord_flip", ["expand"]) == []
-    assert unknown_arguments("coord_flip", [BOGUS]) == [BOGUS]
+    assert unknown_arguments("plotnine_coord_flip", ["expand"]) == []
+    assert unknown_arguments("plotnine_coord_flip", [BOGUS]) == [BOGUS]
 
 
 def test_a_free_form_component_cannot_be_enumerated_and_flags_nothing():
-    for name in ("annotate", "element_text", "theme_custom"):
+    for name in ("modif_annotate", "modif_element_text", "step_theme_custom"):
         assert allowed_arguments(name) is None
         assert unknown_arguments(name, [BOGUS]) == []
 
@@ -94,8 +94,8 @@ def test_the_catalog_has_every_component_and_is_plain_data():
     catalog = argument_catalog()
     assert set(catalog) == set(COMPONENT_SCHEMAS)
     assert json.loads(json.dumps(catalog)) == catalog
-    assert catalog["geom_point"] == sorted(catalog["geom_point"])
-    assert catalog["annotate"] is None
+    assert catalog["plotnine_geom_point"] == sorted(catalog["plotnine_geom_point"])
+    assert catalog["modif_annotate"] is None
 
 
 # Schema parameters that plotnine refuses (the form offers them and the plot fails): none since issue #88 was fixed.
@@ -114,11 +114,11 @@ def test_the_schema_parameters_of_geoms_and_stats_are_accepted_by_plotnine():
 
 
 def test_a_refused_schema_parameter_is_reported_as_unknown_by_the_checker_data():
-    assert unknown_arguments("geom_text", ["hjust"]) == ["hjust"]
+    assert unknown_arguments("plotnine_geom_text", ["hjust"]) == ["hjust"]
 
 
 def test_a_geom_accepts_the_colour_spelling_in_any_name_and_a_stat_only_as_the_aesthetic():
     """plotnine renames `colour` on the way into a geom (`outlier_colour` works), not into a stat."""
-    assert unknown_arguments("geom_boxplot", ["outlier_colour", "outlier_color", "colour"]) == []
-    assert unknown_arguments("stat_boxplot", ["colour", "color", "outlier_color"]) == []
-    assert unknown_arguments("stat_boxplot", ["outlier_colour"]) == ["outlier_colour"]
+    assert unknown_arguments("plotnine_geom_boxplot", ["outlier_colour", "outlier_color", "colour"]) == []
+    assert unknown_arguments("plotnine_stat_boxplot", ["colour", "color", "outlier_color"]) == []
+    assert unknown_arguments("plotnine_stat_boxplot", ["outlier_colour"]) == ["outlier_colour"]

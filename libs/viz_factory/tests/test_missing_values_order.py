@@ -41,7 +41,7 @@ rows = []
 for level, count in zip(levels, [1, 2, 3, 4, 5]):
     rows += [("c0", level)] * count
 df = pl.DataFrame(rows, schema=["country", "gene"], orient="row")
-spec = {"mapping": {"x": "country", "fill": "gene"}, "layers": [{"name": "geom_bar"}]}
+spec = {"mapping": {"x": "country", "fill": "gene"}, "layers": [{"name": "plotnine_geom_bar"}]}
 plot = VizFactory().render(df, {"plots": {"p": spec}, "plot_defaults": {}}, "p")
 plot.draw()
 d = plot.layers[0].data.sort_values("ymin")
@@ -51,7 +51,7 @@ print("RESULT" + json.dumps([int(round(h)) for h in (d.ymax - d.ymin)]))
 
 def stack_bottom_to_top(df, *, layers=None, fill="gene"):
     """The heights of the segments of the first bar, bottom to top: the table gives each level a different count, so the height names the level."""
-    spec = {"mapping": {"x": "country", "fill": fill}, "layers": layers or [{"name": "geom_bar"}]}
+    spec = {"mapping": {"x": "country", "fill": fill}, "layers": layers or [{"name": "plotnine_geom_bar"}]}
     plot = VizFactory().render(df, {"plots": {"p": spec}, "plot_defaults": {}}, "p")
     plot.draw()
     data = plot.layers[0].data
@@ -137,7 +137,7 @@ def test_recipe_that_declares_the_order_keeps_it():
 
 
 def test_scale_limits_written_in_the_recipe_are_kept():
-    layers = [{"name": "geom_bar"}, {"name": "scale_fill_discrete", "params": {"limits": ["gamma", "beta", "alpha"]}}]
+    layers = [{"name": "plotnine_geom_bar"}, {"name": "plotnine_scale_fill_discrete", "params": {"limits": ["gamma", "beta", "alpha"]}}]
     _, _, plot = stack_bottom_to_top(counted(["alpha", "beta", "gamma", None]), layers=layers)
     assert list(plot.scales.get_scales("fill").final_limits) == ["gamma", "beta", "alpha"]
 

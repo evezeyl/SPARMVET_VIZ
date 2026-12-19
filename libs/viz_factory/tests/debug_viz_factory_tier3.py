@@ -33,7 +33,7 @@ def test_tier3_predicate_pushdown(output: str = None):
                     {"column": "species", "op": "eq", "value": "E. coli"}
                 ],
                 "layers": [
-                    {"name": "geom_col", "params": {"position": "dodge"}}
+                    {"name": "plotnine_geom_col", "params": {"position": "dodge"}}
                 ]
             }
         }

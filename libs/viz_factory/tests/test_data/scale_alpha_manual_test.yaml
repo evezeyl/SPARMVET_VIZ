@@ -12,10 +12,10 @@ plots:
       y: y
       alpha: category
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 5
-    - name: scale_alpha_manual
+    - name: plotnine_scale_alpha_manual
       params:
         values:
           'A': 0.4

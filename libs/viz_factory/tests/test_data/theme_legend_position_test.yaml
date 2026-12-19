@@ -12,10 +12,10 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 5
-    - name: theme_minimal
-    - name: theme_legend_position
+    - name: modif_theme_minimal
+    - name: step_theme_legend_position
       params:
         position: top

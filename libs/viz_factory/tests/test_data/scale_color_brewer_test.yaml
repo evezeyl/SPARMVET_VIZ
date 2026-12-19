@@ -12,13 +12,13 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 10
-    - name: scale_color_brewer
+    - name: plotnine_scale_color_brewer
       params:
         palette: Set1
         type: qual
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

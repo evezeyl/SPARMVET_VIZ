@@ -12,9 +12,9 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 6
-    - name: scale_color_hue
+    - name: modif_scale_color_hue
       params:
         h: [0.15, 1.0]

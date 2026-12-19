@@ -6,7 +6,7 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_violin
+    - name: plotnine_geom_violin
       params:
         stat: stat_ydensity
     mapping:

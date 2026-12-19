@@ -16,5 +16,5 @@ plots:
       xmin: xmin
       xmax: xmax
     layers:
-    - name: geom_errorbarh
+    - name: plotnine_geom_errorbarh
       params: {}

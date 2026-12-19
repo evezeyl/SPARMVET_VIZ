@@ -10,11 +10,11 @@ plots:
     mapping:
       x: value
     layers:
-    - name: geom_histogram
+    - name: plotnine_geom_histogram
       params:
         bins: 10
         fill: steelblue
         color: white
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

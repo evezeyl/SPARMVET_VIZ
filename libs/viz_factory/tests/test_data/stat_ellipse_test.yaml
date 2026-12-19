@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: stat_ellipse
+    - name: plotnine_stat_ellipse
       params: {}

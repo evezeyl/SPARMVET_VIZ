@@ -11,6 +11,6 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
-    - name: facet_null
-    - name: theme_minimal
+    - name: plotnine_geom_point
+    - name: plotnine_facet_null
+    - name: modif_theme_minimal

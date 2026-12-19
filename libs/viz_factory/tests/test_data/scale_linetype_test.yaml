@@ -13,5 +13,5 @@ plots:
       linetype: category
       group: category
     layers:
-    - name: geom_line
-    - name: scale_linetype
+    - name: plotnine_geom_line
+    - name: plotnine_scale_linetype

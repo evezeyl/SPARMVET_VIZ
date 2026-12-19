@@ -10,9 +10,9 @@ plots:
     mapping:
       x: x
     layers:
-    - name: geom_step
+    - name: plotnine_geom_step
       params:
         stat: stat_ecdf
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 11

@@ -13,13 +13,13 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: position_nudge
+    - name: modif_position_nudge
       params:
         x: 0.1
         y: 2
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

@@ -41,23 +41,24 @@ import yaml
 matplotlib.use("Agg")
 
 import viz_factory  # noqa: F401  (importing it registers the components)
+from utils.component_names import is_family, plotnine_name_of
 from utils.random_layers import ALWAYS_RANDOM, is_random_layer
 from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
 from viz_factory.viz_factory import VizFactory
 
 # Explicit layers for what the example cannot draw
 EXPLICIT = {
-    "stat_summary / mean_se": [{"name": "stat_summary", "params": {"fun_data": "mean_se"}}],
-    "stat_summary / mean_cl_boot": [{"name": "stat_summary", "params": {"fun_data": "mean_cl_boot"}}],
-    "stat_summary_bin / mean_se": [{"name": "stat_summary_bin", "params": {"fun_data": "mean_se", "bins": 5}}],
-    "stat_summary_bin / mean_cl_boot": [{"name": "stat_summary_bin", "params": {"fun_data": "mean_cl_boot", "bins": 5}}],
-    "geom_pointrange with stat summary / mean_cl_boot": [{"name": "geom_pointrange", "params": {"stat": "summary", "fun_data": "mean_cl_boot"}}],
-    "geom_point with position jitter": [{"name": "geom_point", "params": {"position": "jitter"}}],
-    "geom_point with position jitterdodge": [{"name": "geom_point", "params": {"position": "jitterdodge"}}],
+    "stat_summary / mean_se": [{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_se"}}],
+    "stat_summary / mean_cl_boot": [{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_cl_boot"}}],
+    "stat_summary_bin / mean_se": [{"name": "plotnine_stat_summary_bin", "params": {"fun_data": "mean_se", "bins": 5}}],
+    "stat_summary_bin / mean_cl_boot": [{"name": "plotnine_stat_summary_bin", "params": {"fun_data": "mean_cl_boot", "bins": 5}}],
+    "geom_pointrange with stat summary / mean_cl_boot": [{"name": "plotnine_geom_pointrange", "params": {"stat": "summary", "fun_data": "mean_cl_boot"}}],
+    "geom_point with position jitter": [{"name": "plotnine_geom_point", "params": {"position": "jitter"}}],
+    "geom_point with position jitterdodge": [{"name": "plotnine_geom_point", "params": {"position": "jitterdodge"}}],
 }
 EXPLICIT_RANDOM = {name for name in EXPLICIT if "cl_boot" in name or "jitter" in name}
 # components that arrange or label a plot and draw no data of their own (some wrap no single plotnine object)
-LAYOUT_ONLY = ("facet_", "guide_", "theme_", "coord_", "scale_", "element_", "annotate")
+LAYOUT_ONLY_FAMILIES = ("facet", "guide", "theme", "coord", "scale", "element")
 MAPPINGS = (
     {"x": "g", "y": "v"}, {"x": "g", "y": "v", "fill": "h", "color": "h"}, {"x": "v", "y": "w"}, {"x": "v"},
     {"x": "v", "y": "w", "ymin": "v", "ymax": "w", "xmin": "v", "xmax": "w", "xend": "w", "yend": "w",
@@ -68,7 +69,7 @@ BOOT = {"fun_data": "mean_cl_boot"}
 STATS = sorted(n[len("stat_"):] for n in dir(_plotnine_stats) if n.startswith("stat_") and n != "stat_")
 POSITIONS = sorted(n[len("position_"):] for n in dir(_plotnine_positions) if n.startswith("position_"))
 # the bootstrap randomises the interval (ymin, ymax), which geom_point does not draw: use geom_pointrange
-CARRIER = {"summary": "geom_pointrange", "summary_bin": "geom_pointrange"}
+CARRIER = {"summary": "plotnine_geom_pointrange", "summary_bin": "plotnine_geom_pointrange"}
 # The parameters a statistic needs to be built. A binned summary is random only when the bootstrap is named (plotnine's
 # default function for it is not the bootstrap), so it is built both ways.
 EXTRA_PARAMS = {"summary_bin": {"bins": 20}}         # few points per bin, so that the bootstrap interval differs
@@ -143,15 +144,15 @@ def _work(task):
 def layers_of(name):
     example = COMPONENT_SCHEMAS[name].get("yaml_example")
     layers = yaml.safe_load(example)["layers"] if example else [{"name": name}]
-    if not any(layer["name"].startswith(("geom_", "stat_")) for layer in layers):
-        layers = [{"name": "geom_point"}] + layers
+    if not any(is_family(layer["name"], "geom", "stat") for layer in layers):
+        layers = [{"name": "plotnine_geom_point"}] + layers
     for layer in layers:  # the example may write a seed (the recipe form): the scan is about what the factory does without one
         (layer.get("params") or {}).pop("random_state", None)
     return layers
 
 
 def geom_components():
-    return sorted(n for n in PLOT_COMPONENTS if n.startswith("geom_") and n not in ALWAYS_RANDOM)
+    return sorted(n for n in PLOT_COMPONENTS if is_family(n, "geom") and plotnine_name_of(n) not in ALWAYS_RANDOM)
 
 
 def _tasks():
@@ -159,11 +160,11 @@ def _tasks():
     trio = (0, 0, 1)
     tasks = []
     for name in sorted(PLOT_COMPONENTS):
-        tasks.append((("component", name), layers_of(name), MAPPINGS, trio, name.startswith("theme_")))
+        tasks.append((("component", name), layers_of(name), MAPPINGS, trio, is_family(name, "theme")))
     for label, layers in EXPLICIT.items():
         tasks.append((("explicit", label), layers, MAPPINGS, trio, False))
     for kind, name, label, extra in SCAN_CASES:
-        carrier = CARRIER.get(name, "geom_point")
+        carrier = CARRIER.get(name, "plotnine_geom_point")
         for spelling in SPELLINGS:
             params = spelled({kind: name, **extra}, spelling)
             tasks.append((("parameter", kind, label, spelling, carrier, tuple(sorted(params.items()))),
@@ -199,7 +200,7 @@ def test_most_components_are_built_and_every_other_one_uses_no_random_number(res
     for name in undrawn:
         wraps = COMPONENT_SCHEMAS.get(name, {}).get("wraps") or []
         if not wraps:
-            assert name.startswith(LAYOUT_ONLY), f"{name} cannot be built and wraps no plotnine object: check it by hand"
+            assert is_family(name, *LAYOUT_ONLY_FAMILIES) or name == "modif_annotate", f"{name} cannot be built and wraps no plotnine object: check it by hand"
             continue
         wrapped = importlib.import_module(wraps[0]["lib"])
         for attr in wraps[0]["attr_path"]:
@@ -211,7 +212,7 @@ def test_most_components_are_built_and_every_other_one_uses_no_random_number(res
 def test_the_components_found_random_are_exactly_the_ones_the_factory_seeds(results):
     """A seeded random component gives another plot with another seed; one that does not use the seed does not (and is
     not random, or it fails the next test)."""
-    found = {name for name, trio in _components(results).items() if trio is not None and trio[0] != trio[2]}
+    found = {plotnine_name_of(name) for name, trio in _components(results).items() if trio is not None and trio[0] != trio[2]}
     found |= {key[1] for key, trio in results.items() if key[0] == "explicit" and trio is not None and trio[0] != trio[2]}
     assert found == set(ALWAYS_RANDOM) | EXPLICIT_RANDOM
 
@@ -226,7 +227,7 @@ def test_a_non_random_case_is_not_flagged(results):
     explicit = {key[1]: trio for key, trio in results.items() if key[0] == "explicit"}
     for label in ("stat_summary / mean_se", "stat_summary_bin / mean_se"):
         assert explicit[label][0] == explicit[label][1] == explicit[label][2], f"{label} is not random"
-    for name in ("geom_point", "geom_bar"):
+    for name in ("plotnine_geom_point", "plotnine_geom_bar"):
         trio = _components(results)[name]
         assert trio[0] == trio[1] == trio[2], f"{name} is not random"
 

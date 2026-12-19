@@ -12,13 +12,13 @@ plots:
       y: y
       label: label
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         color: blue
-    - name: geom_text
+    - name: plotnine_geom_text
       params:
         nudge_y: 1
         size: 10
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

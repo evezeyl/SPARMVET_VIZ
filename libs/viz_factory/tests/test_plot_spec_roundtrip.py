@@ -12,6 +12,7 @@ Run with:
 """
 from __future__ import annotations
 
+from utils.component_names import is_family
 import pytest
 
 from viz_factory.plot_config_resolver import (
@@ -27,7 +28,7 @@ from viz_factory.plot_config_resolver import (
 
 def _geom_names(spec: dict) -> list[str]:
     return [l["name"] for l in spec.get("layers", [])
-            if l.get("name", "").startswith(("geom_", "stat_"))]
+            if is_family(l.get("name", ""), "geom", "stat")]
 
 
 def _is_render_equivalent(a: dict, b: dict) -> bool:
@@ -47,7 +48,7 @@ class TestNormaliseMeta:
     def test_unknown_keys_moved_to_meta(self):
         spec = {
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
             "family": "Distribution",
             "pattern": "1 Numeric, 1 Categorical",
             "difficulty": "Simple",
@@ -69,12 +70,12 @@ class TestNormaliseMeta:
         assert result["_meta"]["family"] == "Distribution"
 
     def test_no_unknown_keys_no_meta(self):
-        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "geom_point", "params": {}}]}
+        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "plotnine_geom_point", "params": {}}]}
         result = normalise_plot_spec(spec)
         assert "_meta" not in result
 
     def test_empty_meta_not_attached(self):
-        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "geom_point", "params": {}}]}
+        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "plotnine_geom_point", "params": {}}]}
         result = normalise_plot_spec(spec)
         assert "_meta" not in result
 
@@ -82,7 +83,7 @@ class TestNormaliseMeta:
         spec = {
             "target_dataset": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
-            "layers": [{"name": "geom_boxplot", "params": {}}],
+            "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
             "theme": "theme_light",
             "facet_by": "Country",
             "palette": "sparmvet_brand",
@@ -107,7 +108,7 @@ class TestNormaliseIdempotency:
     def test_idempotent_canonical_form(self):
         spec = {
             "mapping": {"x": "Year", "fill": "Country"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
         }
         once = normalise_plot_spec(spec)
         twice = normalise_plot_spec(once)
@@ -116,7 +117,7 @@ class TestNormaliseIdempotency:
     def test_idempotent_with_meta(self):
         spec = {
             "mapping": {"x": "x_col", "y": "y_col"},
-            "layers": [{"name": "geom_point", "params": {}}],
+            "layers": [{"name": "plotnine_geom_point", "params": {}}],
             "family": "Correlation",
         }
         once = normalise_plot_spec(spec)
@@ -133,7 +134,7 @@ class TestSerialisePlotSpec:
         """Serialised form uses mapping: not flat x/y/fill."""
         normalised = normalise_plot_spec({
             "mapping": {"x": "Year", "y": "count"},
-            "layers": [{"name": "geom_point", "params": {}}],
+            "layers": [{"name": "plotnine_geom_point", "params": {}}],
         })
         out = serialise_plot_spec(normalised)
         assert "mapping" in out
@@ -146,7 +147,7 @@ class TestSerialisePlotSpec:
         """Serialised canonical spec never contains factory_id."""
         normalised = normalise_plot_spec({
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
         })
         out = serialise_plot_spec(normalised)
         assert "factory_id" not in out
@@ -155,7 +156,7 @@ class TestSerialisePlotSpec:
         """Layers are preserved through normalise→serialise."""
         normalised = normalise_plot_spec({
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
         })
         out = serialise_plot_spec(normalised)
         assert "layers" in out
@@ -164,7 +165,7 @@ class TestSerialisePlotSpec:
     def test_meta_expanded_to_top_level(self):
         normalised = normalise_plot_spec({
             "mapping": {"x": "species", "y": "value"},
-            "layers": [{"name": "geom_violin", "params": {}}],
+            "layers": [{"name": "plotnine_geom_violin", "params": {}}],
             "family": "Distribution",
             "difficulty": "Intermediate",
         })
@@ -176,7 +177,7 @@ class TestSerialisePlotSpec:
     def test_no_tier_keys_in_layer_output(self):
         normalised = normalise_plot_spec({
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_bar", "params": {}, "_tier": "L4"}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}, "_tier": "L4"}],
         })
         out = serialise_plot_spec(normalised)
         for layer in out.get("layers", []):
@@ -188,7 +189,7 @@ class TestSerialisePlotSpec:
         assert out.get("layers") == []
 
     def test_optional_fields_only_when_present(self):
-        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "geom_point", "params": {}}]}
+        spec = {"mapping": {"x": "Year"}, "layers": [{"name": "plotnine_geom_point", "params": {}}]}
         out = serialise_plot_spec(normalise_plot_spec(spec))
         assert "theme" not in out
         assert "facet_by" not in out
@@ -198,7 +199,7 @@ class TestSerialisePlotSpec:
     def test_optional_fields_included_when_set(self):
         spec = {
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_point", "params": {}}],
+            "layers": [{"name": "plotnine_geom_point", "params": {}}],
             "theme": "theme_light",
             "facet_by": "Country",
             "palette": "viridis",
@@ -212,7 +213,7 @@ class TestSerialisePlotSpec:
         spec = {
             "target_dataset": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
-            "layers": [{"name": "geom_boxplot", "params": {}}],
+            "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
         }
         out = serialise_plot_spec(normalise_plot_spec(spec))
         assert list(out.keys())[0] == "target_dataset"
@@ -227,7 +228,7 @@ class TestRoundTrip:
         """serialise(normalise(canonical_spec)) re-normalises to a render-equivalent spec."""
         raw = {
             "mapping": {"x": "Year", "fill": "Country"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
         }
         step1 = normalise_plot_spec(raw)
         step2 = serialise_plot_spec(step1)
@@ -237,7 +238,7 @@ class TestRoundTrip:
     def test_round_trip_heatmap(self):
         raw = {
             "mapping": {"x": "Gene", "y": "Sample", "fill": "value"},
-            "layers": [{"name": "geom_tile", "params": {}}],
+            "layers": [{"name": "plotnine_geom_tile", "params": {}}],
         }
         step1 = normalise_plot_spec(raw)
         step2 = serialise_plot_spec(step1)
@@ -247,7 +248,7 @@ class TestRoundTrip:
     def test_round_trip_with_meta(self):
         raw = {
             "mapping": {"x": "sample_id", "y": "total_reads"},
-            "layers": [{"name": "geom_boxplot", "params": {}}],
+            "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
             "family": "Distribution",
             "pattern": "1 Numeric, 1 Categorical",
             "difficulty": "Simple",
@@ -266,7 +267,7 @@ class TestRoundTrip:
         raw = {
             "target_dataset": "FastP",
             "mapping": {"x": "sample_id", "y": "total_reads"},
-            "layers": [{"name": "geom_boxplot", "params": {}}],
+            "layers": [{"name": "plotnine_geom_boxplot", "params": {}}],
             "theme": "theme_light",
         }
         step1 = normalise_plot_spec(raw)
@@ -281,9 +282,9 @@ class TestRoundTrip:
         raw = {
             "mapping": {"x": "Year", "fill": "Country"},
             "layers": [
-                {"name": "geom_bar", "params": {}},
-                {"name": "position_dodge", "params": {}},
-                {"name": "labs", "params": {"title": "Test Plot"}},
+                {"name": "plotnine_geom_bar", "params": {}},
+                {"name": "modif_position_dodge", "params": {}},
+                {"name": "plotnine_labs", "params": {"title": "Test Plot"}},
             ],
         }
         step1 = normalise_plot_spec(raw)
@@ -300,7 +301,7 @@ class TestRoundTrip:
         """Serialising and re-normalising a canonical spec is idempotent; no geom duplication."""
         raw = {
             "mapping": {"x": "Year"},
-            "layers": [{"name": "geom_bar", "params": {}}],
+            "layers": [{"name": "plotnine_geom_bar", "params": {}}],
         }
         serialised = serialise_plot_spec(normalise_plot_spec(raw))
         assert "factory_id" not in serialised

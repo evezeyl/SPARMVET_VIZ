@@ -12,13 +12,13 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: guide_ncol
+    - name: step_guide_ncol
       params:
         mapping: color
         ncol: 1
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

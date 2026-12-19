@@ -6,8 +6,8 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_point
-    - name: element_rect
+    - name: plotnine_geom_point
+    - name: modif_element_rect
       params:
         fill: lightgray
         target: panel_background

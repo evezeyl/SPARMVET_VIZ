@@ -36,34 +36,34 @@ def failure(layers, mapping=None, **more):
 
 
 def test_the_wanted_message_for_a_value_that_is_not_a_number():
-    error = failure([{"name": "geom_point", "params": {"size": "big"}}])
-    assert str(error) == ("Plot 'p', layer 1 (geom_point): the value 'big' for 'size' is not a number. "
+    error = failure([{"name": "plotnine_geom_point", "params": {"size": "big"}}])
+    assert str(error) == ("Plot 'p', layer 1 (plotnine_geom_point): the value 'big' for 'size' is not a number. "
                           "Fix: write a number, for example size: 3.")
 
 
 def test_the_same_for_a_theme_argument_that_fails_while_the_plot_is_built():
-    error = failure([{"name": "geom_point"}, {"name": "theme_bw", "params": {"base_size": "huge"}}])
-    assert "layer 2 (theme_bw)" in str(error) and "'huge' for 'base_size' is not a number" in str(error)
+    error = failure([{"name": "plotnine_geom_point"}, {"name": "modif_theme_bw", "params": {"base_size": "huge"}}])
+    assert "layer 2 (modif_theme_bw)" in str(error) and "'huge' for 'base_size' is not a number" in str(error)
 
 
 def test_a_wrong_argument_name_gets_the_close_name():
-    error = failure([{"name": "geom_point", "params": {"colr": "red"}}])
-    assert "'colr' is not an argument of geom_point" in str(error) and "Fix: write color" in str(error)
+    error = failure([{"name": "plotnine_geom_point", "params": {"colr": "red"}}])
+    assert "'colr' is not an argument of plotnine_geom_point" in str(error) and "Fix: write color" in str(error)
 
 
 def test_a_mapping_key_that_the_geom_needs_names_the_layer_that_needs_it():
-    error = failure([{"name": "geom_point"}], mapping={"x": "x", "yy": "y"})
-    assert "layer 1 (geom_point)" in str(error)
+    error = failure([{"name": "plotnine_geom_point"}], mapping={"x": "x", "yy": "y"})
+    assert "layer 1 (plotnine_geom_point)" in str(error)
     assert "'y'" in str(error) and "mapping" in str(error).split("Fix:")[1]
 
 
 def test_a_component_that_is_not_registered_is_in_the_same_form():
     error = failure([{"name": "geom_pont"}])
-    assert "layer 1 (geom_pont)" in str(error) and "write geom_point" in str(error)
+    assert "layer 1 (geom_pont)" in str(error) and "write plotnine_geom_point" in str(error)
 
 
 def test_a_column_that_does_not_exist_is_in_the_same_form():
-    error = failure([{"name": "geom_point"}], mapping={"x": "x", "y": "vv"})
+    error = failure([{"name": "plotnine_geom_point"}], mapping={"x": "x", "y": "vv"})
     assert str(error).startswith("Plot 'p': ") and "'vv'" in str(error)
 
 
@@ -75,19 +75,19 @@ def test_a_plot_that_is_not_in_the_recipe_is_in_the_same_form():
 
 def test_a_wrong_plot_engine_is_in_the_same_form():
     with pytest.raises(VisualizationError) as error:
-        VizFactory().render(DF, {**recipe([{"name": "geom_point"}]), "plot_engine": "python-ggplot2"}, "p")
+        VizFactory().render(DF, {**recipe([{"name": "plotnine_geom_point"}]), "plot_engine": "python-ggplot2"}, "p")
     assert FORM.match(str(error.value)), str(error.value)
 
 
 def test_a_draw_failure_in_a_later_layer_names_that_layer_not_the_first():
-    error = failure([{"name": "geom_point"}, {"name": "geom_line", "params": {"size": "big"}}])
-    assert "layer 2 (geom_line)" in str(error) and "'size'" in str(error)
+    error = failure([{"name": "plotnine_geom_point"}, {"name": "plotnine_geom_line", "params": {"size": "big"}}])
+    assert "layer 2 (plotnine_geom_line)" in str(error) and "'size'" in str(error)
 
 
 # -- draw_checked draws once and returns the figure ---------------------------------------------------------------
 
 def test_draw_checked_returns_the_figure_and_draws_once(monkeypatch):
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point"}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point"}]), "p")
     calls = []
     real = ggplot.draw
     monkeypatch.setattr(ggplot, "draw", lambda self, *a, **k: calls.append(1) or real(self, *a, **k))
@@ -96,10 +96,10 @@ def test_draw_checked_returns_the_figure_and_draws_once(monkeypatch):
 
 
 def test_draw_checked_raises_the_one_form_for_a_plot_the_factory_built():
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point", "params": {"size": "big"}}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point", "params": {"size": "big"}}]), "p")
     with pytest.raises(VisualizationError) as error:
         draw_checked(plot)
-    assert "layer 1 (geom_point)" in str(error.value)
+    assert "layer 1 (plotnine_geom_point)" in str(error.value)
 
 
 def test_draw_checked_gives_a_plot_not_built_by_the_factory_a_plain_message():
@@ -110,14 +110,14 @@ def test_draw_checked_gives_a_plot_not_built_by_the_factory_a_plain_message():
 
 
 def test_a_good_plot_draws_the_same_through_draw_checked_and_save():
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point"}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point"}]), "p")
     assert isinstance(draw_checked(plot), Figure)
 
 
 # -- the error shown in the place of the plot (HOME) -------------------------------------------------------------
 
 def test_show_draw_errors_draws_the_message_instead_of_raising_and_reports_it():
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point", "params": {"size": "big"}}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point", "params": {"size": "big"}}]), "p")
     seen = []
     shown = show_draw_errors(plot, on_error=seen.append)
     figure = shown.draw(show=False)
@@ -128,20 +128,20 @@ def test_show_draw_errors_draws_the_message_instead_of_raising_and_reports_it():
 
 
 def test_show_draw_errors_keeps_a_good_plot_unchanged_and_silent():
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point"}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point"}]), "p")
     seen = []
     figure = show_draw_errors(plot, on_error=seen.append).draw(show=False)
     assert seen == [] and isinstance(figure, Figure)
 
 
 def test_the_error_figure_survives_the_save_path_that_shiny_uses(tmp_path):
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point", "params": {"size": "big"}}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point", "params": {"size": "big"}}]), "p")
     show_draw_errors(plot).save(tmp_path / "e.png", width=4, height=3, dpi=50, verbose=False)
     assert (tmp_path / "e.png").stat().st_size > 0
 
 
 def test_without_show_draw_errors_saving_a_failing_plot_raises(tmp_path):
-    plot = VizFactory().render(DF, recipe([{"name": "geom_point", "params": {"size": "big"}}]), "p")
+    plot = VizFactory().render(DF, recipe([{"name": "plotnine_geom_point", "params": {"size": "big"}}]), "p")
     with pytest.raises(VisualizationError):
         plot.save(tmp_path / "never.png", verbose=False)
     assert not (tmp_path / "never.png").exists()
@@ -149,11 +149,11 @@ def test_without_show_draw_errors_saving_a_failing_plot_raises(tmp_path):
 
 def test_a_text_for_an_argument_whose_default_is_a_number_is_not_called_not_a_number_without_proof():
     # scale_color_brewer's `palette` has the default 1 and also takes a name: 'Set1' needs `type: qual`, it is not "not a number".
-    error = failure([{"name": "geom_point", "params": {}}, {"name": "scale_color_brewer", "params": {"palette": "Set1"}}],
+    error = failure([{"name": "plotnine_geom_point", "params": {}}, {"name": "plotnine_scale_color_brewer", "params": {"palette": "Set1"}}],
                     mapping={"x": "x", "y": "y", "color": "g"})
     assert "is not a number" not in str(error)
 
 
 def test_a_keyword_refused_deeper_inside_plotnine_is_not_blamed_on_the_layer():
-    error = failure([{"name": "geom_point"}, {"name": "theme_custom", "params": {"axis_text_x": {"angle": 45}}}])
-    assert "is not an argument of theme_custom" not in str(error)
+    error = failure([{"name": "plotnine_geom_point"}, {"name": "step_theme_custom", "params": {"axis_text_x": {"angle": 45}}}])
+    assert "is not an argument of step_theme_custom" not in str(error)

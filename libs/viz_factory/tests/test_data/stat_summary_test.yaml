@@ -6,7 +6,7 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_pointrange
+    - name: plotnine_geom_pointrange
       params:
         stat: stat_summary
     mapping:

@@ -12,15 +12,15 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 10
-    - name: scale_color_manual
+    - name: plotnine_scale_color_manual
       params:
         values:
           A: '#FF0000'
           B: '#00FF00'
           C: '#0000FF'
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

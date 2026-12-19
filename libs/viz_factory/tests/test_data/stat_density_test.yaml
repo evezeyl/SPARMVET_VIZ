@@ -6,7 +6,7 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_density
+    - name: plotnine_geom_density
       params:
         stat: stat_density
     mapping:

@@ -11,7 +11,7 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
-    - name: ylab
+    - name: plotnine_geom_point
+    - name: modif_ylab
       params:
         label: Measurement

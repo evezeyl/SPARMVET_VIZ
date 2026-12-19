@@ -27,7 +27,7 @@ def df():
 
 def render(df, aes_name, column, palette):
     recipe = {"plots": {"p": {"mapping": {"x": "x", "y": "y", aes_name: column},
-                              "layers": [{"name": "geom_point", "params": {"shape": "o", "size": 4}}]}},
+                              "layers": [{"name": "plotnine_geom_point", "params": {"shape": "o", "size": 4}}]}},
               "plot_defaults": {"palette": palette}}
     plot = VizFactory().render(df, recipe, "p")
     return plot

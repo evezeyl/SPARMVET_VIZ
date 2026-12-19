@@ -21,7 +21,7 @@ MISSING = "NoSuchFontXyz"
 
 
 def render(*layers):
-    spec = {"from": "d", "mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, *layers]}
+    spec = {"from": "d", "mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point"}, *layers]}
     return VizFactory().render(DF, {"plots": {"p": spec}, "plot_defaults": {}}, "p")
 
 
@@ -30,7 +30,7 @@ def font_warnings(plot):
 
 
 def test_a_missing_base_family_is_a_warning_with_the_font_asked_for_and_the_font_used():
-    plot = render({"name": "theme_bw", "params": {"base_family": MISSING}})
+    plot = render({"name": "modif_theme_bw", "params": {"base_family": MISSING}})
     found = font_warnings(plot)
     assert len(found) == 1 and found[0].severity == "warning"
     assert MISSING in found[0].problem and "DejaVu Sans" in found[0].problem and found[0].problem.startswith("Plot 'p': ")
@@ -39,14 +39,14 @@ def test_a_missing_base_family_is_a_warning_with_the_font_asked_for_and_the_font
 
 
 def test_a_missing_family_in_an_element_text_of_theme_custom_is_a_warning():
-    plot = render({"name": "theme_custom", "params": {"axis_text_x": {"name": "element_text", "params": {"family": MISSING}}}})
+    plot = render({"name": "step_theme_custom", "params": {"axis_text_x": {"name": "modif_element_text", "params": {"family": MISSING}}}})
     found = font_warnings(plot)
     assert len(found) == 1 and MISSING in found[0].problem and "axis_text_x" in found[0].problem
     draw_checked(plot)
 
 
 def test_an_installed_font_is_no_warning():
-    assert font_warnings(render({"name": "theme_bw", "params": {"base_family": "DejaVu Serif"}})) == []
+    assert font_warnings(render({"name": "modif_theme_bw", "params": {"base_family": "DejaVu Serif"}})) == []
 
 
 def test_no_theme_setting_is_no_warning():
@@ -54,8 +54,8 @@ def test_no_theme_setting_is_no_warning():
 
 
 def test_the_same_missing_font_in_two_places_is_reported_once_per_place_and_not_for_installed_ones():
-    plot = render({"name": "theme_bw", "params": {"base_family": MISSING}},
-                  {"name": "theme_custom", "params": {"axis_text_x": {"name": "element_text", "params": {"family": "DejaVu Serif"}}}})
+    plot = render({"name": "modif_theme_bw", "params": {"base_family": MISSING}},
+                  {"name": "step_theme_custom", "params": {"axis_text_x": {"name": "modif_element_text", "params": {"family": "DejaVu Serif"}}}})
     found = font_warnings(plot)
     assert len(found) == 1 and MISSING in found[0].problem
 
@@ -72,7 +72,7 @@ def test_a_missing_font_is_found_without_reading_any_log():
 
 
 def text_layer(family):
-    return {"name": "theme_custom", "params": {"text": {"name": "element_text", "params": {"family": family}}}}
+    return {"name": "step_theme_custom", "params": {"text": {"name": "modif_element_text", "params": {"family": family}}}}
 
 
 def test_a_missing_family_on_the_general_setting_text_is_told_once_not_once_per_setting():
@@ -82,7 +82,7 @@ def test_a_missing_family_on_the_general_setting_text_is_told_once_not_once_per_
 
 
 def test_two_different_missing_fonts_are_two_warnings():
-    plot = render(text_layer(MISSING), {"name": "theme_custom", "params": {"axis_text_x": {"name": "element_text", "params": {"family": "OtherGoneFont"}}}})
+    plot = render(text_layer(MISSING), {"name": "step_theme_custom", "params": {"axis_text_x": {"name": "modif_element_text", "params": {"family": "OtherGoneFont"}}}})
     found = font_warnings(plot)
     assert len(found) == 2
     assert any(MISSING in w.problem for w in found) and any("OtherGoneFont" in w.problem for w in found)
