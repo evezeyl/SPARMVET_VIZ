@@ -54,10 +54,10 @@ def test_the_demo_has_the_expected_nodes_and_no_file_and_no_metadata(world):
     _, _, graph, _, lin = world
     # RECIPES-CONSOLIDATE-ST22 (2026-11-29): 29 tables (it was 27): -1 Detailed_summary (removed), +3 PlasmidFinder, PlasmidFinder_with_metadata and the look-up AMR_phenotype_reference; 20 plots (+3: the two
     # multi-resistance plots and the plasmid plot); the joins ResFinder_with_metadata and PlasmidFinder_with_metadata are read by plots now, so 4 tables are leaves (it was 6)
-    assert Counter(n.kind for n in lin.nodes) == {"T1": 25, "T3": 20, "T2": 7, "result": 4}
+    assert Counter(n.kind for n in lin.nodes) == {"T1": 25, "P": 20, "T2": 9, "T3": 4, "result": 4}
     assert not any(n.id.startswith("DS:") or n.name == META for n in lin.nodes)
-    assert lin.metadata_table == META and len(lin.edges) == 53   # +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
-    assert [n.name for n in lin.nodes if n.kind == "T3"] == graph.plots()
+    assert lin.metadata_table == META and len(lin.edges) == 59   # (the from: form, named places and figures as P nodes) 53 before, +5: AMR_phenotype_reference and PlasmidFinder into their joins, PlasmidFinder_with_metadata into its plot, ResFinder_with_metadata into the two plots, and none for Detailed_summary (it had no arrow)
+    assert [n.name for n in lin.nodes if n.kind == "P"] == graph.plots()      # a figure is a P node, never a step place (D-1456)
     tagged = [n.name for n in lin.nodes if n.brings_metadata]
     assert len(tagged) == 12 and "PlasmidFinder_with_metadata" in tagged and "ST22_Anchor" in tagged and "ResFinder" not in tagged
 
@@ -83,8 +83,8 @@ def test_the_four_tables_nobody_reads_are_leaves_that_can_be_chosen(world):
 
 def test_the_independent_graphs_and_their_original_parents(world):
     lin = world[4]
-    # 56 nodes: the big graph has 40 (it was 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
-    assert [len(c.nodes) for c in lin.components] == [6, 1, 40, 3, 3, 3]
+    # 56 nodes: the big graph has 45 now (the named places and the figures are nodes; it was 40, 37: +the look-up AMR_phenotype_reference and the two multi-resistance plots), PlasmidFinder has a graph of its own (3: the table, its join, its plot), Detailed_summary (1) is gone
+    assert [len(c.nodes) for c in lin.components] == [6, 1, 45, 4, 3, 3]
     big = lin.components[2]
     assert big.parents == tuple(f"T1:{t}" for t in ("FastP", "Quast", "Bracken", "ResFinder", "MLST", "VirulenceFinder", "APEC_STEC_virulence_genes", "AMR_phenotype_reference")) and big.first_places == big.parents
     assert lin.components[3].parents == ("T1:PlasmidFinder",)
@@ -95,11 +95,11 @@ def test_the_independent_graphs_and_their_original_parents(world):
 def test_a_place_reaches_each_result_by_its_paths_with_the_steps_on_them(world):
     lin = world[4]
     reach = lin.reach["T1:ResFinder"]
-    assert reach.results == ("T3:multi_resistance_by_country", "T3:multi_resistance_by_source", "T3:amr_heatmap", "T3:virulence_bar", "T3:virulence_variants", "T3:qa_amr_genes_per_sample", "T3:qa_fanout_rows_per_sample")
-    heat = reach.paths["T3:amr_heatmap"]
-    assert [p.nodes for p in heat] == [("T2:ResFinder", "T3:amr_heatmap")] and [s.node for s in heat[0].steps][:2] == ["T2:ResFinder", "T2:ResFinder"] and heat[0].steps[-1].node == "T3:amr_heatmap"
-    via_join = reach.paths["T3:virulence_bar"]
-    assert via_join[0].nodes == ("T1:ST22_Anchor", "T2:ST22_Anchor", "T3:virulence_bar")
+    assert reach.results == ("P:multi_resistance_by_country", "P:multi_resistance_by_source", "P:amr_heatmap", "P:virulence_bar", "P:virulence_variants", "P:qa_amr_genes_per_sample", "P:qa_fanout_rows_per_sample")
+    heat = reach.paths["P:amr_heatmap"]
+    assert [p.nodes for p in heat] == [("T2:hits_by_gene_count", "T3:hits_no_hit_labelled", "P:amr_heatmap")] and [s.node for s in heat[0].steps][:2] == ["T2:hits_by_gene_count", "T2:hits_by_gene_count"] and heat[0].steps[-1].node == "T3:hits_no_hit_labelled"
+    via_join = reach.paths["P:virulence_bar"]
+    assert via_join[0].nodes == ("T1:ST22_Anchor", "T2:hits_by_virulence_count", "T3:virulence_genes_per_sample", "P:virulence_bar")
     assert "polars_join: left with ResFinder on sample_id" in [s.text for s in via_join[0].steps]
     # the step lines carry the join kind and the other table
     assert all(s.text for p in via_join for s in p.steps)
@@ -114,7 +114,7 @@ def test_the_columns_are_the_engines_plan_and_equal_the_table_really_built(world
         assert node.columns == book.get(node.id, node.n_steps).columns          # the plan itself, at the end of the node's steps
     marker = [n for n, _ in lin.node("T1:ResFinder").columns if n.endswith("_not_in_original_data")]
     assert marker == ["ResFinder_not_in_original_data"]                      # a marker column of the completion is a column like another
-    assert lin.node("T2:ResFinder").columns == book.get("T2:ResFinder", 2).columns
+    assert lin.node("T2:hits_by_gene_count").columns == book.get("T2:hits_by_gene_count", 2).columns
 
 
 def test_without_the_book_no_column_is_given(world):
@@ -126,11 +126,12 @@ def test_the_metadata_is_never_offered_as_a_place(world):
     _, _, graph, book, lin = world
     holds = [c for c, _ in book.get(f"T1:{META}", 0).columns if c == "sample_id"]
     assert holds                                                              # the metadata does hold the column the step is about
-    for place in (f"T1:{META}", f"T2:{META}"):
+    for place in (f"T1:{META}",):
         outcome = request_to_show(place, [], graph, lin)
         assert outcome.place is None and recipe_tiers.METADATA_NOT_A_PLACE in outcome.problem, outcome
         places, problem = trial_places("T1:ResFinder", [place], graph, lin)
         assert places == () and problem, "a trial is never written at the metadata"
+    assert request_to_show(f"T2:{META}", [], graph, lin).place is None      # the metadata has no named place in this recipe: there is nothing to show
     assert request_to_show("T1:ResFinder", [], graph, lin).place == "T1:ResFinder"
     assert trial_places("T1:ResFinder", [], graph, lin) == (("T1:ResFinder",), "")
 
