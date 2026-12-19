@@ -85,9 +85,10 @@ def set_view(page: Page, view: str) -> None:
         assert not area.count() or "No figure" not in area.inner_text(), (
             "A table is shown and no figure is: name the plot whose table the test needs with show_plot(page, '<plot id>').")
         return
-    page.locator(f"#data_view input[value={view}]").check(force=True)
+    # quoted: a place id such as `T2:<id>` holds a colon (the choices are place ids, `place_path.choices`)
+    page.locator(f'#data_view input[value="{view}"]').check(force=True)
     wait_shiny(page)
-    expect(page.locator(f"#data_view input[value={view}]")).to_be_checked()
+    expect(page.locator(f'#data_view input[value="{view}"]')).to_be_checked()
 
 
 def show_plot(page: Page, plot_id: str) -> None:
