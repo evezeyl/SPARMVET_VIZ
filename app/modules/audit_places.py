@@ -16,7 +16,7 @@ a key dropped where a later join reads it, a place that does not exist).
 Consumed by: app/handlers/audit_stack.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_view.py (the run of the copy), app/tests/test_audit_places.py. If deleted: no audit step can be written at a place.
 
 # @deps
-# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
+# provides: function:audit_comment, function:steps_by_place_yaml, function:place_line, function:plots_below, function:nodes_reaching_plot, function:steps_changing_table, function:steps_changing_place, function:place_nodes, function:audit_copy_for, function:node_facts, function:nodes_signature, function:place_words, function:place_step_records, function:nodes_reaching_node, class:PlaceLine, class:PlaceLines
 # consumes: app/modules/metadata_update.py (SET_ASIDE: S7, a step set aside is not applied), libs/utils/src/utils/display_names.py (place_line), libs/utils/src/utils/recipe_graph.py (RecipeGraph: places, below, chosen_places_problem, lineage_back), libs/utils/src/utils/plan_book.py (PlanBook, Plan), libs/utils/src/utils/audit_copy.py (start_audit, add_step), libs/utils/src/utils/t3_translator.py (translate_t3_node), app/modules/renamed_keys.py (audit_step_defect, FIX_IN_APP)
 # consumed_by: app/handlers/audit_stack.py, app/handlers/trial_handlers.py, app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/session_manager.py, app/modules/audit_view.py, app/tests/test_audit_places.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/design/studies/whole_picture_2026-11/PATHS_AND_DERIVED_AGREED.md
@@ -29,7 +29,7 @@ from datetime import datetime
 import json
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from utils.t3_translator import translate_t3_node
+from utils.t3_translator import UntranslatableNode, translate_t3_node
 from utils import display_names
 from utils.recipe_tiers import PLACE_KINDS, PLOT_STEPS, named_place_index, tier_number
 from app.modules.renamed_keys import FIX_IN_APP, audit_step_defect
@@ -128,6 +128,14 @@ def audit_comment(node: dict) -> str:
     return "; ".join(parts)
 
 
+def node_facts(node: dict) -> dict:
+    """What an error about the audit step `node` carries (`AuditCopyError`): its id, its place, the reason given for it, the step in a few words and the plot it was sent for (PROVISIONAL words)."""
+    params = node.get("params") or {}
+    words = str(node.get("node_type") or "step") + (" " + ", ".join(f"{k}: {v}" for k, v in params.items()) if isinstance(params, dict) and params else "")
+    return {"step_id": None if node.get("id") is None else str(node["id"]), "place": node.get("place") or None, "reason": node.get("reason") or None,
+            "step_words": words, "plots": [node["for_plot"]] if node.get("for_plot") else []}
+
+
 def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[PlanBook] = None) -> AuditCopy:
     """The audit copy of a recipe that holds one audit step for each action of each node, at the place of the node, in the order of the list.
 
@@ -142,16 +150,20 @@ def audit_copy_for(original_raw: dict, nodes: Iterable[dict], plans: Optional[Pl
         defect = audit_step_defect(node)
         if defect:                                   # a step the app cannot apply is refused with a plain message, never skipped (the one rule of the list and the files)
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ""
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.")
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {defect}. Fix: {FIX_IN_APP}.", **node_facts(node))
         try:
             for step in translate_t3_node(node):
                 if node.get("for_plot"):      # "this plot only" (D-1469): the place is the one the plot is the only reader of, else the empty place the audit makes (PROVISIONAL key of the node)
                     add_step_for_plot(audit, node["for_plot"], step, audit_comment(node), plans)
                 else:
                     add_step(audit, node["place"], step, audit_comment(node), plans)
+        except UntranslatableNode as untranslatable:     # the step it concerns travels with the error (the export fills its notice from it)
+            for key, value in node_facts(node).items():
+                setattr(untranslatable, key, value)
+            raise
         except AuditCopyError as problem:   # say which step it is: the export writes this sentence into its ERROR.txt
             reason = f', reason: "{node["reason"]}"' if node.get("reason") else ", no reason"
-            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}") from problem
+            raise AuditCopyError(f"The audit step {number} (id {node.get('id', '?')}{reason}) at {place_words(node.get('place', ''))} is refused: {problem}", **node_facts(node)) from problem
     return audit
 
 

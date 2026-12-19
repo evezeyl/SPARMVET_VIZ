@@ -14,6 +14,7 @@ from __future__ import annotations
 # provides: constant:EXPORT_READY_TEXTS, constant:EXPORT_PANEL_FIELDS, constant:EXPORT_WATCHED_FIELDS, function:define_export_server, output:system_tools_ui, output:export_bundle_download, function:_build_methods_section, function:data_file_records, function:data_file_lines (S5: the data files read, by original name, date and hash)
 # consumes: app/modules/metadata_update.py (set_aside_nodes: S7, the steps set aside are listed and never applied), libs/utils/src/utils/filter_words.py (value_text, no_value_words: the words of a filter step, one function), app/src/www/export_ready.js (D-0270: greys the Export button until the echo of _confirm_export_inputs matches the screen), app/modules/export_fields_store.py (D-0288, D-0291, D-0296: the Export fields remembered per session, in memory only; defaults D-0294), libs/utils/src/utils/error_notice.py (notice — VERIF-FIX-2), app/modules/session_manager.py, libs/viz_factory/src/viz_factory/viz_factory.py, libs/utils/src/utils/recipe_structure.py (build_plot_lineage, recipe_structure_of_file: the lineage graph, ADR-074), app/modules/audit_places.py (place_step_records, place_words, plots_below), libs/utils/src/utils/recipe_tiers.py (plot_targets, schema_bodies: the tables no plot reads, D-0457), libs/utils/src/utils/table_keys.py (audit_steps_hash: D-1330, canonical_hash, engine_fingerprint — REPRO-PROV-1; place_keys: the key recorded per place, the same function the orchestrator uses, D-0240; tier2_steps, tier3_steps: which tables and plots have steps; DataAnalysisRecipeKeys.plot_key_of: the key of the table a plot reads), app/modules/session_import.py (the ONE reader of an import, through session_handlers; the Import control of the Export panel only hands it the file), app/modules/session_part.py (steps_check: C4; build_temporary_session: D-1321; SESSION_PART_DIR; the writer itself is SessionManager.write_session_part, one writer for the bundle and the session zip, D-1317), app/modules/plot_seeds.py (SEED-HOLDS-1), app/modules/plot_issue_reporter.py (plot_warning_text — D-0269), libs/viz_factory/src/viz_factory/checked_plot.py (plot_warnings — D-0269), polars, shiny, app/modules/session_manager.py (add_event: the event export, S4), app/shared/build.py (tier1_path_for)
 # consumes: app/modules/audit_steps_table.py (step_facts, readme_line: what, where, why, rows removed, samples removed, plots and date of each audit step in README.txt, report.qmd and audit_steps.yaml, D-1320, D-1335), app/modules/export_names.py (bundle_label, folder_names, plot_file, render_name, figure_id: the names made from ids and labels; letters kept, a collision guard for the table folders), app/modules/audit_add.py (coverage_sentences, decisions: README.txt, report.qmd and audit_steps.yaml say for each decision the places written and not written and flag a partial decision, D-0782), app/modules/id_check_run.py (run_id_checks, export_log_text: id_log.yaml of the bundle, D-0575, D-0582), libs/utils/src/utils/engines.py (plot_engine_slot — the engine handed to the plot library, D-0237), app/modules/engine_record.py (engine_record, failed_plot_record: the `engines` part of effective_run.yaml, D-0248)
+# consumes: app/modules/export_lineage.py (lineage_of_recipe: the nodes and edges of lineage_graph.json, FROM-EXPORT-FIX), app/modules/export_fault.py (export_fault_text, ZipMemberCollision: the plain line of a machine fault and of two members of one name), app/modules/session_register.py (recipe_file_words: no machine path in README.txt and report.qmd, D-1460)
 #            reactive.Value:session_processing_issues (DIAG-RUNTIME-AUDIT-1 — included in report.qmd Processing Issues section)
 # consumed_by: app/handlers/home_theater.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-045, .claude/knowledge/architecture_decisions.md#ADR-051, .claude/knowledge/architecture_decisions.md#ADR-094 (plot-render error stub now includes the library's fix text), .claude/knowledge/architecture_decisions.md#ADR-097, .claude/design/export_specification.md, .claude/design/reproducible_export_design.md
@@ -22,12 +23,13 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import logging
 import os
 import tempfile
 import zipfile
 from pathlib import Path
 
-from app.modules.session_register import portable_path
+from app.modules.session_register import portable_path, recipe_file_words
 
 from shiny import reactive, render, ui
 
@@ -35,6 +37,8 @@ from app.modules import app_versions as _app_versions
 from app.modules.recipe_start import recipe_choice
 from app.modules.temp_folder import temporary_folder
 from app.shared.write_failure import WriteFailure
+from app.modules.export_fault import ZipMemberCollision, export_fault_text
+from app.modules.export_lineage import lineage_of_recipe
 from app.modules.program_run import run_group
 from app.modules.export_names import bundle_label, figure_id, folder_names, plot_file, plot_picture_error_member, plot_picture_member, render_name
 from app.modules import export_places as _ep
@@ -245,7 +249,7 @@ def build_export_provenance(
         # W2: the recipe the view RAN, the session's flat copy of its template: `orchestrator.recipe_file`
         _mp = orchestrator.recipe_file(data_analysis_recipe_id) if orchestrator is not None else bootloader.available_data_analysis_recipes.get(data_analysis_recipe_id)
         if _mp:
-            data_analysis_recipe_path_str = str(_mp)
+            data_analysis_recipe_path_str = recipe_file_words(_mp, getattr(bootloader, "project_root", None))      # D-1460: the path from the project root, else the file name; never an absolute path
             data_analysis_recipe_name = Path(str(_mp)).stem
         _ran_on = orchestrator.recipe_run(data_analysis_recipe_id) if orchestrator is not None else None
         if _ran_on is not None:
@@ -665,6 +669,8 @@ class FingerprintedZip:
         self.sha256: dict[str, str] = {}
 
     def writestr(self, name, data, *args, **kwargs):
+        if name in self.sha256:        # the one place where members are added: a second member of one name would shadow the first (FROM-EXPORT-FIX point 4)
+            raise ZipMemberCollision(str(name))
         raw = data.encode("utf-8") if isinstance(data, str) else bytes(data)
         self._archive.writestr(name, data, *args, **kwargs)
         self.sha256[name] = hashlib.sha256(raw).hexdigest()
@@ -968,6 +974,17 @@ def define_export_server(input, output, session, *,
             with reactive.isolate():
                 _notify("\u274c " + _write_failure.text, type="error", duration=None)
             yield blocked_export_zip(_write_failure.text)
+        except ZipMemberCollision as _collision:      # FROM-EXPORT-FIX 4: two files of one name are refused with the plain line, never a zip with a shadowed table
+            with reactive.isolate():
+                _notify("\u274c " + _collision.text, type="error", duration=None)
+            yield blocked_export_zip(_collision.text)
+        except Exception as _fault:      # FROM-EXPORT-FIX 1: a fault of the machine or an unexpected one is told in one plain line, never a failed download with no word
+            _fault_text, _machine = export_fault_text(_fault)
+            if not _machine:
+                logging.getLogger(__name__).exception("The export stopped for an unexpected fault")      # a programming error stays in the log
+            with reactive.isolate():
+                _notify("\u274c " + _fault_text, type="error", duration=None)
+            yield blocked_export_zip(_fault_text)
 
     async def _export_bundle_body():
         """
@@ -1175,6 +1192,16 @@ def define_export_server(input, output, session, *,
 
         def _safe_ds_name(ds_key: str) -> str:
             return _folder_of.get(ds_key) or folder_names([ds_key])[ds_key]
+
+        # FROM-EXPORT-FIX 4: two places that would write one file name are refused before anything is written, with both places named (the zip writer refuses it too, as the last guard)
+        _collisions = _ep.colliding_members(_graph0, _safe_ds_name, _audit_graph_files)
+        if _collisions:
+            _member, _whats = next(iter(_collisions.items()))
+            _collision = ZipMemberCollision(_member, tuple(_whats))
+            with reactive.isolate():
+                _notify("\u274c " + _collision.text, type="error", duration=None)
+            yield blocked_export_zip(_collision.text)
+            return
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_DEFLATED) as _archive:
@@ -1513,72 +1540,13 @@ def define_export_server(input, output, session, *,
             _lineage_per_plot: dict[str, list[str]] = {}
             _lineage_ok = False
             try:
-                from utils.recipe_structure import (
-                    build_plot_lineage as _bpl,
-                    recipe_structure_of_file as _rsf,
-                )
+                from utils.recipe_structure import recipe_structure_of_file as _rsf
                 _mnf_path_obj = orchestrator.recipe_file(data_analysis_recipe_id)      # W2: the recipe the view ran (the session's copy)
                 if _mnf_path_obj:
                     _mnf_str = str(_mnf_path_obj)
                     _mnf_structure = _rsf(_mnf_str)  # the recipe is loaded once for all plots
-                    for _pid, _pspec in all_plots:
-                        _steps = _bpl(_pid, _mnf_str, _mnf_structure)
-                        if not _steps:
-                            continue
-                        _plot_nids: list[str] = []
-                        for _s in _steps:
-                            _nid = f"{_s['schema_id']}__{_s['type']}"
-                            if _nid not in _lineage_nodes:
-                                _lineage_nodes[_nid] = {
-                                    "id": _nid,
-                                    "type": _s["type"],
-                                    "schema_id": _s["schema_id"],
-                                    "label": _s["label"],
-                                    "rel": _s.get("rel", ""),
-                                }
-                            _plot_nids.append(_nid)
-                        _lineage_per_plot[_pid] = _plot_nids
-                        # Derive DAG edges from step sequence.
-                        # Gateway = first join node (if present) else plot_spec.
-                        # All data_source / wrangling nodes connect into the gateway.
-                        _join_s = next(
-                            (_s for _s in _steps if _s["type"] == "join"), None
-                        )
-                        _plot_s = next(
-                            (_s for _s in _steps if _s["type"] == "plot_spec"), None
-                        )
-                        _gw = _join_s or _plot_s
-                        _ei = 0
-                        while _ei < len(_steps):
-                            _es = _steps[_ei]
-                            _en = f"{_es['schema_id']}__{_es['type']}"
-                            if _es["type"] == "data_source":
-                                _nxt = _steps[_ei + 1] if _ei + 1 < len(_steps) else None
-                                if (
-                                    _nxt
-                                    and _nxt["type"] == "wrangling"
-                                    and _nxt["schema_id"] == _es["schema_id"]
-                                ):
-                                    _wn = f"{_nxt['schema_id']}__{_nxt['type']}"
-                                    _lineage_edges.add((_en, _wn))
-                                    if _gw:
-                                        _gwn = f"{_gw['schema_id']}__{_gw['type']}"
-                                        if _wn != _gwn:
-                                            _lineage_edges.add((_wn, _gwn))
-                                    _ei += 2
-                                else:
-                                    if _gw:
-                                        _gwn = f"{_gw['schema_id']}__{_gw['type']}"
-                                        if _en != _gwn:
-                                            _lineage_edges.add((_en, _gwn))
-                                    _ei += 1
-                            elif _es["type"] == "join" and _plot_s:
-                                _lineage_edges.add(
-                                    (_en, f"{_plot_s['schema_id']}__{_plot_s['type']}")
-                                )
-                                _ei += 1
-                            else:
-                                _ei += 1
+                    # FROM-EXPORT-FIX 6: the nodes are the places of the recipe and its plots, the edges are the edges of the recipe graph (app/modules/export_lineage.py)
+                    _lineage_nodes, _lineage_edges, _lineage_per_plot = lineage_of_recipe(_mnf_structure, _mnf_str, [_p for _p, _ in all_plots])
 
                     if _lineage_nodes:
                         import json as _json
@@ -1596,8 +1564,10 @@ def define_export_server(input, output, session, *,
                                 "lineage for this export. "
                                 "Nodes are deduplicated by schema_id+type — a dataset "
                                 "shared by multiple plots appears only once. "
+                                "Every place of the recipe is a node, also a place that no plot reads; "
+                                "the edges are the edges of the recipe graph. "
                                 "Edge direction: upstream → downstream "
-                                "(data_source → wrangling → join → plot_spec)."
+                                "(data_source → wrangling → join → named place → plot_spec)."
                             ),
                         }
                         zf.writestr(

@@ -21,7 +21,7 @@ a table or a named place by its `from:` (D-1425); the graph refuses the old form
 from __future__ import annotations
 
 # @deps
-# provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:sibling_map, function:build_plot_lineage
+# provides: function:recipe_structure, function:recipe_structure_of_file, class:RecipeStructure, function:sibling_map, function:build_plot_lineage, function:build_place_lineage
 # consumes: libs/utils/src/utils/recipe_tiers.py, libs/utils/src/utils/recipe_graph.py, libs/utils/src/utils/recipe_loader.py
 # consumed_by: app/handlers/export_handlers.py
 # doc: .claude/knowledge/architecture_decisions.md#ADR-074, .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 3, 7.1)
@@ -413,9 +413,26 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
     # ── Trace backward: the tables come from the recipe graph, the files from the sibling map ──────────────────
     if structure is None:
         structure = recipe_structure_of_file(data_analysis_recipe_path)
-    target_dataset = structure.table_of(plot_id)
-    read_node = structure.from_of(plot_id)
+    steps = _chain_steps(structure, structure.from_of(plot_id), data_analysis_recipe_path)
+    steps.append({"step": len(steps) + 1, "type": "plot_spec", "schema_id": plot_id, "label": plot_label, "rel": ""})
+    return steps
+
+
+def build_place_lineage(node_id: str, data_analysis_recipe_path: str, structure: Optional[RecipeStructure] = None) -> list[dict]:
+    """The same backward trace as `build_plot_lineage`, ending at the place `node_id` (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>`) and with no plot at its end: for a place that no plot reads
+    (the export draws every place of the recipe, FROM-EXPORT-FIX point 6). [] when the node is not a place of the graph."""
+    if structure is None:
+        structure = recipe_structure_of_file(data_analysis_recipe_path)
+    if structure.graph is None or not structure.graph.has_node(node_id) or structure.graph.node(node_id).kind not in recipe_tiers.PLACE_KINDS:
+        return []
+    return _chain_steps(structure, node_id, data_analysis_recipe_path)
+
+
+def _chain_steps(structure: RecipeStructure, read_node: Optional[str], data_analysis_recipe_path: str) -> list[dict]:
+    """The steps from the data sources through the wrangling and the join of the table, then each named place down to `read_node` (the step dict shape of `build_plot_lineage`)."""
     ctx_map = sibling_map(data_analysis_recipe_path, structure)
+    found = structure.graph.node(read_node) if structure.graph is not None and read_node is not None and structure.graph.has_node(read_node) else None
+    target_dataset = (found.table or found.name) if found is not None else None      # a T1 node is its own table
     steps: list[dict] = []
 
     def _step(type_: str, schema_id: str, label: str, rel: str = "") -> dict:
@@ -482,6 +499,5 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
 
         for node in _place_steps():
             steps.append(_step("wrangling", node.name, _place_label(node), _place_rel(node.name)))
-
-    steps.append(_step("plot_spec", plot_id, plot_label))
     return steps
+

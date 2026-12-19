@@ -71,6 +71,8 @@ class AuditRunError(Exception):
         super().__init__(message)
         self.step_id = step_id
         self.place = place
+        self.later: List["AuditRunError"] = []      # `explain_failure`: the other steps of the same lineage that fail by themselves, judged without this one
+        self.found_after: Optional[str] = None      # the id of the step that was found first, when this step was found after it
 
 
 @dataclass(frozen=True)
@@ -389,8 +391,8 @@ class _Run:
             if plain == str(error):
                 raise error
             raise AuditRunError(plain) from error                                   # an error that no audit step causes still never shows the engine's plan
-        culprit = candidates[0] if len(candidates) == 1 else self.first_failing(candidates, attempt)
-        why = short_engine_text(error, limit=900) + (f" ({error.tip})" if getattr(error, "tip", None) else "")   # one line, without the engine's plan (D-0450: a step that cannot be applied ends as a plain error)
+        culprit, own = (candidates[0], error) if len(candidates) == 1 else (self.first_failing_with_error(candidates, attempt) or (None, error))
+        why = short_engine_text(own, limit=900) + (f" ({own.tip})" if getattr(own, "tip", None) else "")   # one line, without the engine's plan (D-0450: a step that cannot be applied ends as a plain error)
         if culprit is None:
             ids = ", ".join(f"{m.step_id} at {m.place}" for m in candidates)
             raise AuditRunError(f"An audit step cannot be applied; it is one of these, which together cannot be applied: {ids}. The engine says: {why}") from error
@@ -409,6 +411,11 @@ class _Run:
             shutil.rmtree(scratch, ignore_errors=True)
 
     def first_failing(self, candidates: List[AuditStep], attempt) -> Optional[AuditStep]:
+        found = self.first_failing_with_error(candidates, attempt)
+        return None if found is None else found[0]
+
+    def first_failing_with_error(self, candidates: List[AuditStep], attempt) -> Optional[Tuple[AuditStep, BaseException]]:
+        """The first of `candidates` (added to the original one after the other, in order) whose adding makes `attempt` fail, with the error it gives; None when none does."""
         scratch = Path(tempfile.mkdtemp(prefix=".audit_probe_", dir=self.audit_dir))
         try:
             for count in range(1, len(candidates) + 1):
@@ -416,11 +423,32 @@ class _Run:
                 loaded = loaded_from_resolved(self.original, probe, self.plans)
                 try:
                     attempt(loaded, self.orch.compute_data_analysis_recipe_keys(self.recipe_id, loaded=loaded), scratch, [])
-                except Exception:
-                    return candidates[count - 1]
+                except Exception as error:
+                    return candidates[count - 1], error
             return None
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
+
+    def later_failures(self, first_step_id: Optional[str], places: List[str], attempt) -> List["AuditRunError"]:
+        """Every other audit step of `places` that fails by itself, found after the step `first_step_id` (FROM-EXPORT-FIX point 2): the search goes on with the table as it was BEFORE
+        the steps already found, so a later step is judged without them. Each is an `AuditRunError` that names the step and its place and says which step was found first. Steps that
+        only filter rows and drop columns make no column for a later step, so a step judged without an earlier one is judged on the table it would have had; when no step can be named for
+        what still fails, the search stops there (the caller says nothing more than it knows)."""
+        if first_step_id is None:
+            return []
+        gone = {first_step_id}
+        found: List[AuditRunError] = []
+        while True:
+            remaining = [m for m in all_audit_steps(self.audit_raw) if m.place in places and m.step_id not in gone]
+            hit = self.first_failing_with_error(remaining, attempt) if remaining else None
+            if hit is None:
+                return found
+            step, error = hit
+            why = short_engine_text(error, limit=900) + (f" ({error.tip})" if getattr(error, "tip", None) else "")
+            later = AuditRunError(f"The audit step {step.step_id} at {step.place} cannot be applied: {why}", step.step_id, step.place)
+            later.found_after = first_step_id
+            found.append(later)
+            gone.add(step.step_id)
 
     def plot_places(self, plot_id: str) -> List[str]:
         """The places whose audit steps can break a plot: every place it is built from, the place its `from:` names included (an audit step there can take away a column that the plot needs).
@@ -542,14 +570,16 @@ def explain_failure(orchestrator: DataOrchestrator, recipe_id: str, audit_recipe
     def attempt(loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out: Path, changed: List[str]) -> None:
         graph = run.graph_of(loaded)
         target = graph.plot_from(plot) if plot else node
-        if not graph.has_node(target):            # a recipe tried with fewer steps does not hold a place that only a later step made: nothing fails there
-            return
+        while not graph.has_node(target):         # a recipe tried with fewer steps does not hold a place that only a later step made: what it starts from is read (a failure there is a failure)
+            target = run.graph.parents(target)[0]
         run.copy_table(graph.node(target).table, loaded, keys, out, changed)
         run.place_frame(target, loaded, keys, out).collect_schema()
 
     try:
         run.refuse(error, places, attempt)
     except BaseException as refused:             # `refuse` always raises: the named step, or the error as it was
+        if isinstance(refused, AuditRunError) and refused.step_id:
+            refused.later = run.later_failures(refused.step_id, places, attempt)      # every other step of the same lineage that fails by itself, judged without the first one
         return refused
     return error
 

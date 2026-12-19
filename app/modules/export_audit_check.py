@@ -32,6 +32,7 @@ class StepFailure:
     step_words: str = ""
     reason: str = ""
     plots: List[str] = field(default_factory=list)
+    found_after: Optional[str] = None      # the id of the step found first, when this one was found after it and judged without it (FROM-EXPORT-FIX point 2)
 
 
 def is_step_fault(error: BaseException) -> bool:
@@ -60,8 +61,12 @@ def failure_of(error: BaseException, audit_recipe: dict, graph: RecipeGraph, plo
     step_id = getattr(error, "step_id", None)
     place = getattr(error, "place", None) or fallback_place
     found = next((s for s in all_audit_steps(audit_recipe) if s.step_id == step_id), None) if step_id else None
-    return StepFailure(step_id, place, str(error), step_words(found.step) if found else "", str(found.step.get("comment", "")) if found else "",
-                       plots_of_place(graph, place, plot_ids))
+    # an error raised while the copy was made (`audit_places.audit_copy_for`) carries the step it concerns as data: the copy has no step then to read the words from
+    words = step_words(found.step) if found else str(getattr(error, "step_words", None) or "")
+    reason = str(found.step.get("comment", "")) if found else str(getattr(error, "reason", None) or "")
+    plots = plots_of_place(graph, place, plot_ids)
+    own_plots = [p for p in getattr(error, "plots", None) or [] if p in list(plot_ids)]
+    return StepFailure(step_id, place, str(error), words, reason, own_plots or plots, getattr(error, "found_after", None))
 
 
 def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callable[[], object]]], explain: Callable[[BaseException, Optional[str], Optional[str]], BaseException],
@@ -79,10 +84,11 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
             named = explain(error, node, plot)
             place = node or (graph.plot_from(plot) if plot else None)
             item = failure_of(named, audit_recipe, graph, plot_ids, place)
-            key = (item.step_id, item.place) if item.step_id else (None, item.place, item.message)
-            if key not in seen:
-                seen.add(key)
-                failures.append(item)
+            for found in [item, *(failure_of(later, audit_recipe, graph, plot_ids, place) for later in getattr(named, "later", None) or [])]:
+                key = (found.step_id, found.place) if found.step_id else (None, found.place, found.message)
+                if key not in seen:
+                    seen.add(key)
+                    failures.append(found)
     return failures
 
 
@@ -92,6 +98,8 @@ def blocked_audit_notice(failures: List[StepFailure]) -> str:
     lines = ["EXPORT NOT CREATED", "", "An audit step cannot run on its table, so nothing was exported.", ""]
     for number, item in enumerate(failures, start=1):
         lines.append(f"Audit step {number}: {item.step_id or 'not named (see the engine words below)'}")
+        if item.found_after:
+            lines.append(f"  Found after step {item.found_after}: this step was judged without it, on the table as it was before that step.")
         if item.step_words:
             lines.append(f"  The step: {item.step_words}")
         if item.reason:
@@ -100,6 +108,9 @@ def blocked_audit_notice(failures: List[StepFailure]) -> str:
         lines.append(f"  The plots it concerns: {', '.join(item.plots) if item.plots else 'none found'}")
         lines.append(f"  The engine says: {item.message}")
         lines.append("")
+    if any(item.found_after for item in failures):
+        lines += ["Every step above fails by itself, on its own place. A step that is marked as found after another was judged without that other step: audit steps only filter rows and drop columns,",
+                  "so the table it was judged on is the table as it was before the earlier step. The steps are listed in the order they were found.", ""]
     lines += ["What it means: the table, the plot and the recipe that the export writes would not agree, or the recipe would stop.",
               "In a scientific export that must never happen silently, so nothing was exported.", "",
               "What to do: remove the step named above from the audit list (right panel), check the plots, export again."]
