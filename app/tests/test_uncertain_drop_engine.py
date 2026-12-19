@@ -91,6 +91,9 @@ def shipped(recipe_id):
     return orch, loaded, graph, compose_plan_book(orch, recipe_id, loaded, graph)
 
 
+HEAD = {"action": "polars_head", "n": 1000}   # a harmless step: it gives a plot a named T3 of its own to write at
+
+
 def world(tmp_path, tables, schemas, joins=None, plots=None):
     return World(tmp_path, tables, schemas, joins, plots)
 
@@ -144,16 +147,16 @@ def test_a_drop_after_an_unpivot_names_a_column_that_is_no_longer_there_and_ends
 
 
 def test_the_error_of_a_failed_audit_step_is_one_line_without_the_engines_plan_while_the_engine_itself_prints_its_plan(tmp_path):
-    """Review point 3 of 2026-11-21, a direct test with the real engine: an audit step written at a plot (where HOME writes a drop) that names a column the plot's table does not have fails
+    """Review point 3 of 2026-11-21, a direct test with the real engine: an audit step written at the last place before a plot, its named T3 (where HOME writes a drop) that names a column the plot's table does not have fails
     when the plot's table is collected, and the engine's own text then holds its plan on several lines. The error the run gives (`short_engine_text` in `audit_run`) is the step, the
     place and the column, in one line. MUTATION AR1 (the run puts `str(error)` back) fails here."""
-    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": []}, "B": {}}, {}, {"Q": plot("T")})
-    assert w.facts("T3:Q", "nope") is not None and not w.facts("T3:Q", "nope").uncertain, "a plot is never refused: the engine says the column is missing"
-    audit = w.copy_with("T3:Q", step_drop("nope"))
+    w = world(tmp_path, {"T": T, "B": B}, {"T": {"tier1": []}, "B": {}}, {}, {"Q": plot("T", tier3=[HEAD])})
+    assert w.facts("T3:Q_t3", "nope") is not None and not w.facts("T3:Q_t3", "nope").uncertain, "the last place before a figure is never refused: the engine says the column is missing"
+    audit = w.copy_with("T3:Q_t3", step_drop("nope"))
     engine_text = w.audit_built(audit).error
     assert engine_text and "Resolved plan" in engine_text and "\n" in engine_text, "the premise: the engine's own text carries its plan"
     text = str(run_error(w, audit))
-    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3:Q cannot be applied: ") and '"nope"' in text
+    assert text.startswith("The audit step audit_1a2b3c4d_1 at T3:Q_t3 cannot be applied: ") and '"nope"' in text
     assert "Resolved plan" not in text and "\n" not in text and len(text) < 600, text
 
 
@@ -265,7 +268,7 @@ def test_a_drop_of_a_column_a_join_does_not_read_keeps_the_joined_table_and_chan
     audit = w.copy_with("T1:T", step_drop("a"))
     after = w.audit_built(audit)
     assert not after.error
-    for table in ("T1:T", "T1:J", "T3:P"):
+    for table in ("T1:T", "T1:J", "P:P"):
         assert lost_and_rest(before.tables[table], after.tables[table]) == ({"a"}, set(), True), table
 
 
@@ -303,7 +306,7 @@ def test_the_steps_after_a_drop_end_as_a_plain_error_where_they_need_the_column_
         return
     assert not after.error
     assert lost_and_rest(before.tables["T2:T_t2"], after.tables["T2:T_t2"]) == ({dropped}, set(), True)
-    assert "T3:Q" in changed_tables(before, after)
+    assert "P:Q" in changed_tables(before, after)
 
 
 def test_a_describe_after_a_drop_is_followed_and_gives_the_intended_table_with_the_column_gone_from_the_statistics(tmp_path):
