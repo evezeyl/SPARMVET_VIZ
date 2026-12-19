@@ -105,7 +105,7 @@ def test_form_of_holds_values_choices_and_problems():
     plot = form_of("plot", raw["analysis_groups"]["g"]["plots"]["p"], recipe=raw, catalogs=catalogs())
     assert plot.field("from").choices == ("A", "J", "a_two")          # tables, joined tables and named places: one name space (D-1463)
     assert form_of("join", raw["joins"]["J"], recipe=raw).field("from").choices == ("A",)
-    assert plot.field("theme").choices == ("theme_bw",)
+    assert plot.field("theme").choices == ("modif_theme_bw",)
     assert plot.field("taxonomy").choices[0][0] == spec()["gallery"]["axes"][0]
     assert form_of("field", {"type": "String"}).field("categories").applies_to == ("Enum",)
 

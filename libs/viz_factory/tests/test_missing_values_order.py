@@ -10,7 +10,6 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/viz_factory/tests/test_missi
 import hashlib
 import inspect
 import json
-import os
 import subprocess
 import sys
 
@@ -20,6 +19,7 @@ import pytest
 
 matplotlib.use("Agg")
 
+from app.tests.subprocess_env import app_env
 from viz_factory import group_order
 from viz_factory.group_order import ordered_id_var, ordered_multitype_sort
 from viz_factory.viz_factory import VizFactory
@@ -70,7 +70,7 @@ def counted(levels):
 def test_same_picture_in_every_process():
     """Fallback: the stack is the same in 13 processes (7 of them flip with plotnine's own fallback) with different hash seeds, the missing values at the bottom, the real values in code order."""
     answers = {}
-    env_base = dict(os.environ)
+    env_base = app_env()      # the sources of this checkout, not of the main one
     for seed in SEEDS:  # one process at a time: the machine may be busy
         env = {**env_base, "PYTHONHASHSEED": str(seed)}
         done = subprocess.run([sys.executable, "-c", WORKER], env=env, capture_output=True, text=True, timeout=300)

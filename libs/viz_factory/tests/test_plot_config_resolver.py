@@ -154,9 +154,9 @@ class TestDedupeLayers:
             {"name": "modif_element_text", "params": {"target": "axis_text_x", "rotation": 0, "size": 10}},  # overrides
         ]
         result = _dedupe_layers(layers)
-        x_layers = [l for l in result if l["name"] == "element_text"
+        x_layers = [l for l in result if l["name"] == "modif_element_text"
                     and l["params"].get("target") == "axis_text_x"]
-        y_layers = [l for l in result if l["name"] == "element_text"
+        y_layers = [l for l in result if l["name"] == "modif_element_text"
                     and l["params"].get("target") == "axis_text_y"]
         assert len(x_layers) == 1
         assert x_layers[0]["params"]["rotation"] == 0   # last wins
@@ -650,13 +650,13 @@ class TestResolvePlotConfigProvenanceCompleteness:
     def test_provenance_has_mandatory_keys(self):
         result = resolve_plot_config({}, {}, None)
         for key in ("mapping", "palette", "facet_by",
-                    "labels", "modif_guides", "filters", "theme"):
+                    "labels", "guides", "filters", "theme"):
             assert key in result["_provenance"], f"missing provenance key: {key}"
 
     def test_default_provenance_all_l1(self):
         result = resolve_plot_config({}, {}, None)
         for key in ("mapping", "palette", "facet_by",
-                    "labels", "modif_guides", "filters"):
+                    "labels", "guides", "filters"):
             assert result["_provenance"][key] == "L1", (
                 f"expected L1 for {key}, got {result['_provenance'][key]}"
             )
@@ -735,7 +735,7 @@ class TestComputeOptimisationLayer:
         df = pd.DataFrame({"x_col": vals})
         layers = compute_optimisation_layer({}, {"mapping": {"x": "x_col"}}, df)
         for layer in layers:
-            assert layer["name"] == "element_text"
+            assert layer["name"] == "modif_element_text"
 
 
 class TestL3SuppressedByL4:
@@ -758,7 +758,7 @@ class TestL3SuppressedByL4:
         result = resolve_plot_config(raw_spec, {}, df)
 
         x_et = [l for l in result["layers"]
-                if l["name"] == "element_text" and l["params"].get("target") == "axis_text_x"]
+                if l["name"] == "modif_element_text" and l["params"].get("target") == "axis_text_x"]
         assert len(x_et) == 1
         assert x_et[0]["params"]["rotation"] == 0   # L4 wins; L3 deduped away
 
@@ -775,6 +775,6 @@ class TestL3SuppressedByL4:
         result = resolve_plot_config(raw_spec, {}, df)
 
         x_et = [l for l in result["layers"]
-                if l["name"] == "element_text" and l["params"].get("target") == "axis_text_x"]
+                if l["name"] == "modif_element_text" and l["params"].get("target") == "axis_text_x"]
         assert len(x_et) == 1
         assert x_et[0]["params"]["rotation"] == 45

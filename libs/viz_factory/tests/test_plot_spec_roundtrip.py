@@ -160,7 +160,7 @@ class TestSerialisePlotSpec:
         })
         out = serialise_plot_spec(normalised)
         assert "layers" in out
-        assert out["layers"][0]["name"] == "geom_bar"
+        assert out["layers"][0]["name"] == "plotnine_geom_bar"
 
     def test_meta_expanded_to_top_level(self):
         normalised = normalise_plot_spec({
@@ -291,11 +291,11 @@ class TestRoundTrip:
         step2 = serialise_plot_spec(step1)
         step3 = normalise_plot_spec(step2)
         # geom_bar still present
-        assert "geom_bar" in _geom_names(step3)
+        assert "plotnine_geom_bar" in _geom_names(step3)
         # extra layers still present
         layer_names = [l["name"] for l in step3.get("layers", [])]
-        assert "position_dodge" in layer_names
-        assert "labs" in layer_names
+        assert "modif_position_dodge" in layer_names
+        assert "plotnine_labs" in layer_names
 
     def test_serialise_then_normalise_stable(self):
         """Serialising and re-normalising a canonical spec is idempotent; no geom duplication."""
@@ -307,7 +307,7 @@ class TestRoundTrip:
         assert "factory_id" not in serialised
         # Re-normalising adds nothing new (geom already in layers)
         renormalised = normalise_plot_spec(serialised)
-        geom_bars = [l for l in renormalised.get("layers", []) if l["name"] == "geom_bar"]
+        geom_bars = [l for l in renormalised.get("layers", []) if l["name"] == "plotnine_geom_bar"]
         assert len(geom_bars) == 1
 
 
