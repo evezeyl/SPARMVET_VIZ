@@ -34,7 +34,6 @@ from utils.recipe_graph import build_graph, places_of
 
 RECIPES = Path("testing/recipes")
 SHIPPED = sorted(p for p in RECIPES.glob("*.yaml") if not p.name.endswith(".data.yaml"))
-MAP_S5 = pytest.mark.xfail(strict=True, reason="S5: the shared lineage layout (utils.lineage_layout.view_data) does not know a plot node (`P:`) yet; outside slice S7")
 
 
 def _model(tmp_path, recipe: Path):
@@ -48,7 +47,6 @@ def demo(tmp_path):
     return _model(tmp_path, write_source(tmp_path / "src", CLEAN))
 
 
-@MAP_S5
 def test_the_data_of_the_map_is_the_shared_layout_of_the_shared_lineage(demo):
     raw = demo.raw()
     expected = view_data(lineage_of(raw, declared_plan_book(build_graph(raw))))
