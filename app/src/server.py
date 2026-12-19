@@ -1,13 +1,13 @@
 # engine: python-polars (reads the stored tier 1 table with a Polars Parquet scan)
 # @deps
 # provides: server (Shiny server function)
-# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.handlers.ingestion_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
+# consumes: shiny, polars, pathlib, app.src.bootloader, app.modules.orchestrator, app.modules.orchestrator_helpers, app.modules.session_manager, utils.config_loader, app.shared.engines (PlotEngines: the plot engine chosen per plot), app.shared.notices (make_notifier), app.modules.test_lab_studio (gated: test_lab_enabled), app.modules.gallery_viewer, app.modules.app_features_validator, app.modules.sidebar_validator, app.modules.deployment_error, app.handlers.home_theater, app.handlers.audit_stack, app.handlers.gallery_handlers, app.blueprint.helper_tab (HelperPanel: the Claude helper's tab of the new BLUEPRINT screen, BP-S20)
 # consumed_by: app.src.main
 # doc: ADR-045, ADR-003, ADR-094 §6 closure (issue #38 — active_cfg() empty-state stand-in)
 # @end_deps
 # app/src/server.py — Thin Orchestrator (ADR-045, Phase 22)
-# ~250 lines at most (rules_app_structure.md section 3): shared state, shared calcs, shared utils,
-# five define_server() delegations.
+# Wiring only (rules_app_structure.md section 3): shared state, shared calcs, shared utils,
+# define_server() delegations.
 # No business logic. No @render.* or @reactive.* here.
 
 from shiny import reactive
@@ -271,12 +271,3 @@ def server(input, output, session):
             safe_input=_safe_input,
             gallery_state=gallery_state,
         )
-
-    # Ingestion & app features switching
-    from app.handlers.ingestion_handlers import define_server as _define_ingestion_server
-    _define_ingestion_server(
-        input, output, session,
-        bootloader=bootloader,
-        current_app_features=current_app_features,
-        safe_input=_safe_input,
-    )

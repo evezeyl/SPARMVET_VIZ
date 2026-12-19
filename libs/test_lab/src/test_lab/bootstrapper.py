@@ -2,7 +2,7 @@
 # @deps
 # provides: DataAnalysisRecipeBootstrapper class (bootstrap, id_cleaning_steps) — infers TSV schemas
 #           and writes data analysis recipe YAML fragments (analysis_groups, joins, a tier file per table: tier1: !include, D-0250)
-# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py (infer_fields, read_text_table, sanitize_name)
+# consumes: polars, pathlib, typing, yaml, re (stdlib/third-party), libs/utils/src/utils/engines.py, libs/utils/src/utils/field_suggest.py (infer_fields, read_text_table, sanitize_name), libs/utils/src/utils/read_note.py (require_columns)
 # consumed_by: libs/test_lab/tests/test_bootstrapper.py
 # @end_deps
 import polars as pl
@@ -14,6 +14,7 @@ import re
 
 from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.field_suggest import infer_fields, read_text_table, sanitize_name
+from utils.read_note import require_columns
 from utils.example_data import example_data_file_of, example_data_text
 from utils.recipe_check import spec as recipe_spec
 
@@ -66,7 +67,9 @@ class DataAnalysisRecipeBootstrapper:
     @staticmethod
     def fields_of(tsv_path):
         """`(input_fields, candidate keys)` of a file: the shared suggestion (`utils.field_suggest`), then this old scaffold's own mark of the columns named like an id."""
-        fields, pk_candidates = infer_fields(read_text_table(tsv_path))
+        frame = read_text_table(tsv_path)
+        require_columns(tsv_path, frame.width)          # a comma file read as one column is refused, not scaffolded (TL-READ-DELIM-1; retires with TL10)
+        fields, pk_candidates = infer_fields(frame)
         for key in fields:
             if key in ENTITY_ID_NAMES:
                 fields[key]["is_entity_id"] = True

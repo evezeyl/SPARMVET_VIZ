@@ -33,7 +33,7 @@ FOLDER_ALLOWED = {
 }
 # `get_location("data_analysis_recipes")` is the same folder: allowed where the folder (not a recipe file of a view) is the point
 LOCATION_ALLOWED = {
-    "src/bootloader.py", "src/server.py", "handlers/ingestion_handlers.py", "handlers/home_theater.py",
+    "src/bootloader.py", "src/server.py", "handlers/home_theater.py",
 }
 # `load_data_analysis_recipe(<argument>)`: the argument must come from `recipe_file` / `run`, except in these places (the recipe on disk is the point there)
 LOAD_ALLOWED = {
@@ -189,3 +189,32 @@ def test_the_shared_store_and_the_run_folder_are_named_nowhere():
             if re.search(r'["\'](data_hashed|recipe_copies)["\'/]', _code(line)):
                 bad.append(f"app/{rel}:{number}: {line.strip()}")
     assert not bad, "the shared store and the run folder are gone (D-1034):\n" + "\n".join(bad)
+
+
+# D-1548: the recipe upload handler is deleted (no control reached it). Only these files may read an uploaded file's `datapath`; each is a decided way in.
+UPLOAD_READERS_ALLOWED = {
+    "blueprint/screen.py": "BLUEPRINT's own uploads (a draft's files)",
+    "handlers/session_handlers.py": "the import of a session zip or an export bundle (ONE reader: session_import)",
+    "handlers/data_import_handlers.py": "HOME's Data Import (data and metadata files of the open recipe)",
+    "handlers/test_lab_handlers.py": "TEST_LAB tools (read the user's files, write only downloads)",
+    "modules/test_lab_studio.py": "TEST_LAB tools",
+}
+
+
+def test_no_code_reads_an_upload_outside_the_decided_ways():
+    """A new upload handler (the kind that copied a recipe into the recipe folder) must be argued here, not slip in."""
+    bad = []
+    for rel, lines in _sources():
+        if rel in UPLOAD_READERS_ALLOWED:
+            continue
+        for number, line in enumerate(lines, 1):
+            if re.search(r"""\[\s*["']datapath["']\s*\]""", _code(line)):
+                bad.append(f"app/{rel}:{number}: {line.strip()}")
+    assert not bad, "an upload is read outside the decided ways (D-1548); decide it first:\n" + "\n".join(bad)
+
+
+def test_the_deleted_recipe_upload_handler_stays_deleted():
+    assert not (APP / "handlers" / "ingestion_handlers.py").exists()
+    for rel, lines in _sources():
+        for number, line in enumerate(lines, 1):
+            assert not re.search(r"\b(btn_ingest|file_ingest)\b", _code(line)), f"app/{rel}:{number}"

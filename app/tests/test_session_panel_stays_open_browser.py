@@ -22,9 +22,12 @@ from shiny.run import ShinyAppProc
 
 from app.tests.browser_view import open_plot, set_mode, show_place, show_plot, wait_shiny
 from app.tests.conftest import shiny_app  # noqa: F401
+
 from app.tests.test_lineage_view_browser import _open_panel
 from app.tests.test_shiny_smoke import (
     _INTERACTIVE_APP_FEATURES, _load_data_analysis_recipe, _wait_session_groups_open, _wait_shiny)
+
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
 
 LAUNCH = os.environ.get("SPARMVET_APP_FEATURES", "developer")
 NEEDS_AUDIT = pytest.mark.skipif(LAUNCH not in _INTERACTIVE_APP_FEATURES or LAUNCH == "pipeline-exploration-simple", reason="needs the audit")

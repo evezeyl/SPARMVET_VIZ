@@ -29,7 +29,7 @@ TRY_BUTTON = "Try"
 NEEDS_CONDITION = "Add a condition row first (in the Filters panel on the left: column, operator, value, then + Add), then press Try."
 CONDITION_HINT = "No condition yet. Build it in the Filters panel on the left (column, operator, value, then + Add)."
 CONDITION_EDIT_HINT = "To change it, remove a row or reset in the Filters panel on the left."
-NEEDS_PLACE_FOR_DROP = "Show a table or a plot's Result data (T3) in Path of the data first: columns are dropped at the item shown."   # PROVISIONAL (D-0878: a drop is offered at T1, T2 and T3)
+NEEDS_PLACE_FOR_DROP = "Show a table (T1 or T2) or a plot's Result data (T3) in Path of the data first: columns are dropped at the item shown."   # PROVISIONAL (D-0878: a drop is offered at T1, T2 and T3)
 DROP_PLACE_PREFIXES = ("T1:", "T2:", "T3:")                  # the places a column drop is offered at (D-0878); the metadata is never a place (D-0632)
 NEEDS_DESELECTED = "Deselect the columns to drop in the column chooser below the bar, then press Try."
 

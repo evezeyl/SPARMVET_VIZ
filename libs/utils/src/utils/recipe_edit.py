@@ -533,12 +533,15 @@ def add_key(text: str, path: Sequence[PathPart], key: PathPart, value: Any, befo
         for k_node, _v in node.value:
             if k_node.value == before:
                 at = _line_start(doc.text, k_node.start_mark.index)
+                key_col = doc.col(k_node.start_mark.index)
                 while at > 0:
                     prev = _line_start(doc.text, at - 1)
-                    if not doc.text[prev:at].lstrip().startswith("#"):
+                    line = doc.text[prev:at]
+                    # a comment indented deeper than the key is the trailing comment of the section above: it stays with that section
+                    if not line.lstrip().startswith("#") or len(line) - len(line.lstrip(" ")) > key_col:
                         break
                     at = prev
-                piece = _block({key: value}, doc.col(k_node.start_mark.index), doc.nl)
+                piece = _block({key: value}, key_col, doc.nl)
                 return _finish(doc, at, at, piece, intended, "add")
     last_key, last_value = node.value[-1]
     at = _line_end(doc.text, doc.content_end(last_value))

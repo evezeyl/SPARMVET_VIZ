@@ -100,6 +100,14 @@ def _new_layout():
         class_="spv-bp-start")
 
 
+def _read_line(info: TableInfo):
+    """What the read of a file says: the separator it used and the columns it got, and a caution on one column (TL-READ-DELIM-1; the words are `utils.read_note`, PROVISIONAL)."""
+    note = info.note
+    if note is None:
+        return ui.div()
+    return ui.div(note.sentence, class_="spv-bp-note spv-bp-bad" if note.caution else "spv-bp-note")
+
+
 def _add_table_layout():
     """"Add a table from a data file" on an open recipe (D-1381): one data file, checked as for a new recipe; the table id and the id column are the user's, the proposed types can be changed."""
     return ui.div(
@@ -513,6 +521,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                     for c in info.columns]
             parts.append(ui.div(
                 ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
+                _read_line(info),
                 ui.input_text(f"tid_{k}", "Table id", value=info.table_id, width="220px"),
                 ui.input_select(f"idcol_{k}", "Column that holds the id of each row", choices={"": "Choose..."} | {"__none__": "This table has no id column"} | {c.header: c.header for c in info.columns},
                                 width="320px"),
@@ -697,6 +706,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                 for c in info.columns]
         return ui.div(
             ui.div(ui.strong(info.file.name), f" ({info.rows} rows)", class_="spv-bp-h"),
+            _read_line(info),
             (ui.div("The recipe calls this table 'metadata_schema'.", class_="spv-bp-note") if kind == KIND_METADATA
              else ui.input_text("add_table_id", "Table id", value=info.table_id, width="220px")),
             (ui.div("Additional data takes no part in the completion of the ids: no id column is asked.", class_="spv-bp-note") if kind == KIND_ADDITIONAL

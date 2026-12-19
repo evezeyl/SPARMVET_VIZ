@@ -6,6 +6,7 @@ Written 2026-11-28. The full rules for the agents are in [agent_dispatch_howto.m
 1. New session. Choose the model in the drop-down (see the rule of thumb below) and the effort.
 2. Type `-coordinate` (a Fable session does it by itself). This turns on the guard: the coordinator cannot edit files, only workers can.
 3. Say: "read `tmpAI/coordinator/STATE_NOW.md` and continue" (a new session starts from files, not from chat).
+   The coordinator also reads `.claude/workflows/eve-test-env.md` (how it watches the machine so that memory does not run out: one heavy task at a time, a status line, a monitor).
 4. Workers always run on their own model, set in `.claude/agents/`: scout and scribe Haiku, builder, reviewer and panels Sonnet, `builder-opus` Opus (only when a task is tagged `opus`). The coordinator's model and effort do not change them.
 
 ## Which model coordinates (rule of thumb; PROVISIONAL, not measured)

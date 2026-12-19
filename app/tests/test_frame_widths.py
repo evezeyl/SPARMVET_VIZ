@@ -71,3 +71,22 @@ def test_right_panel_open(space, mode, audit, expected):
 def test_leaving_audit_mode_closes_the_panel_again():
     assert fw.right_panel_open("Home", "audit", True) is True
     assert fw.right_panel_open("Home", "exploration", True) is False
+
+
+def test_help_modal_size_is_one_shiny_accepts():
+    import re
+    from shiny import ui
+    annotation = str(ui.modal.__annotations__["size"])
+    allowed = re.findall(r"'(\w+)'", annotation)
+    assert allowed, annotation
+    assert fw.HELP_MODAL_SIZE in allowed
+    assert "lg" not in allowed
+
+
+def test_every_space_has_a_label_and_the_navigation_and_help_use_it():
+    assert set(fw.SPACE_LABELS) == {fw.HOME, fw.BLUEPRINT, fw.GALLERY, fw.TEST_LAB}
+    assert "Wrangle Studio" not in fw.SPACE_LABELS.values()
+    src = Path("app/handlers/home_theater.py").read_text(encoding="utf-8")
+    assert "frame_widths.SPACE_LABELS[frame_widths.BLUEPRINT]" in src
+    assert 'title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help"' in src
+    assert "frame_widths.HELP_MODAL_SIZE" in src and 'size="lg"' not in src

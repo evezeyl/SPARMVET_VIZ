@@ -205,9 +205,15 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
         reader = csv.reader(handle, delimiter="\t", quotechar='"')
         width = None
         previous_end = 0
+        first_blank = None          # the line of the first blank line of the blank lines that end the file (D-1486)
         for row in reader:
             start = previous_end + 1
             previous_end = reader.line_num
+            if not row:
+                if first_blank is None:
+                    first_blank = start
+                continue
+            first_blank = None
             if width is None:
                 width = len(row)
                 continue
@@ -223,6 +229,12 @@ def check_row_widths(path: Path, dataset_name: str, file_name: str) -> None:
                     f"field(s), the header has {width}.",
                     tip="Check that every row has as many tab-separated fields as the header line (an empty value still needs its tab), "
                         "and that no tab was lost in that row. The app does not fill a short row in for you.")
+        # a blank line is not a row; the one that ends the last line is not even a line here, but a SECOND blank line at the end is read as a row of
+        # missing values by Polars, so it is refused with its line (D-1486, consistent with D-1434)
+        if first_blank is not None and width is not None and reader.line_num >= first_blank and first_blank > 1:
+            raise IngestionError(
+                f"The file '{file_name}' (table '{dataset_name}') ends with a blank line that is not part of the table: line {first_blank} is empty.",
+                tip="Delete the empty line(s) at the end of the file, so that the last line is the last row of the table. The app does not drop it for you.")
 
 
 def validate_read(lf: pl.LazyFrame, dataset_name: str, file_name: str, path: Optional[Path] = None) -> None:

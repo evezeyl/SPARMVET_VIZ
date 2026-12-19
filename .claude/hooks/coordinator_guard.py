@@ -37,7 +37,7 @@ from pathlib import Path
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 WORKERS = {
     "scout", "scribe", "builder", "builder-opus", "reviewer",
-    "panel-scientist", "panel-architect", "panel-developer", "panel-user", "panel-statistician",
+    "panel-scientist", "panel-architect", "panel-developer", "panel-user", "panel-statistician", "panel-security",
 }
 CHEAP_MODELS = {"haiku", "sonnet"}
 # Panel viewpoints may run on opus when the call names it (Eve, 2026-11-25: sonnet is the default from the agent
@@ -71,6 +71,10 @@ def _program_is_work(tokens: list, raw: str) -> bool:
         return False
     name = tokens[i].rsplit("/", 1)[-1]
     args = tokens[i + 1:]
+    # Eve 2026-12-19: the one read-only script a coordinator may run from Bash, as the FIRST argument and as a path of the
+    # repository itself (relative to the project folder). Anything else with python stays work.
+    if re.fullmatch(r"python[0-9.]*", name) and args and re.fullmatch(r"(\./)?assets/scripts/machine_monitor\.py", args[0]):
+        return False
     if name in ("pytest", "py.test", "ruff", "playwright") or re.fullmatch(r"python[0-9.]*", name):
         return True
     if (name == "quarto" and "render" in args) or (name == "shiny" and "run" in args) or (name in ("pip", "pip3") and "install" in args):

@@ -418,3 +418,21 @@ def test_add_key_before_a_key_that_is_not_there_adds_at_the_end_and_before_the_f
     assert list(yaml.safe_load(re_.add_key(text, (), "z", 1, "id").text)) == ["z", "id", "joins"]
     with pytest.raises(EditRefused):
         re_.add_key(text, (), "joins", 1, "id")                           # a key that is there is still refused
+
+
+# -- add_key before a key: an indented trailing comment stays with its own section (D-1484)
+
+TRAILING = """\
+a:
+  x: 1
+  # trailing comment of a
+# comment above b
+b:
+  y: 2
+"""
+
+
+def test_add_key_before_a_key_leaves_the_indented_trailing_comment_of_the_section_above():
+    edit = re_.add_key(TRAILING, (), "n", 5, before="b")
+    assert edit.text == TRAILING.replace("# comment above b\n", "n: 5\n# comment above b\n")
+    assert read(edit.text)["n"] == 5

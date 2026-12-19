@@ -7,7 +7,7 @@
 """Pure helper functions and constants shared across server.py and all handler modules.
 
 These are plain utilities that carry no Shiny state and no reactive logic.
-They live here rather than in server.py to keep that file within the 250-line cap.
+They live here rather than in server.py, which holds wiring only.
 """
 
 

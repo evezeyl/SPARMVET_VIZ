@@ -86,7 +86,7 @@ def test_a_file_that_is_not_a_confirmed_type_is_not_used(tmp_path):
     bs = make(tmp_path, {"r1": {"amr.tsv": AMR1, "other.tsv": "x\n1\n"}, "r2": {"amr.tsv": AMR2}})
     s = stack(bs, ["amr.tsv"], "sample_id")
     assert [t.name for t in s.types] == ["amr.tsv"]
-    assert any(n.kind == "one_batch_only" and n.file == "other.tsv" for n in s.notes)
+    assert [(u.batch, u.file) for u in s.unmatched] == [("r1", "other.tsv")]         # TB1b: a file no pattern took is listed (and in the log), not a warning
 
 
 # ---- columns and order ----------------------------------------------------------------------------------------------------------

@@ -11,8 +11,12 @@ from playwright.sync_api import Page
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
+import pytest
+
 from app.tests.test_shiny_session_restore import OPEN_RECIPE, SAVED_REASON, _RECORD_NOTICES
 from app.tests.test_shiny_smoke import _wait_shiny
+
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
 
 ANSWERS_THE_SESSION_LIST = True      # this module clicks the buttons of the list by hand (`example_data_page.SESSION_LIST_FLAG`)
 

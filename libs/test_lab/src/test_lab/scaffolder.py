@@ -3,7 +3,7 @@
 # provides: DataAnalysisRecipeScaffolder class (scaffold, dataset_id, column_slug, field_slugs) — generates a data
 #           analysis recipe ZIP with data analysis recipe fragments (input_fields, a tier file per table and per join) and a master YAML.
 #           joins pre-filled with ingredients: format; 'on': quoted; each tier is its own key, tier1: !include of a file with steps (D-0250).
-# consumes: polars, pathlib, typing, yaml, re, io, zipfile (stdlib/third-party), libs/utils/src/utils/field_suggest.py
+# consumes: polars, pathlib, typing, yaml, re, io, zipfile (stdlib/third-party), libs/utils/src/utils/field_suggest.py, libs/utils/src/utils/read_note.py
 #           test_lab.bootstrapper (DataAnalysisRecipeBootstrapper, IncludeRef, represent_include)
 # consumed_by: libs/test_lab/tests/test_scaffolder.py, app/modules/test_lab_studio.py
 # @end_deps
@@ -21,6 +21,7 @@ from utils.engines import DATA_ENGINE, PLOT_ENGINE
 from utils.example_data import EXAMPLE_DATA_SUFFIX, example_data_text
 
 from utils.field_suggest import sanitize_name
+from utils.read_note import require_columns
 from test_lab.bootstrapper import DataAnalysisRecipeBootstrapper, IncludeRef, represent_include
 
 
@@ -94,7 +95,9 @@ class DataAnalysisRecipeScaffolder:
 
     def field_slugs(self, tsv_path) -> List[str]:
         """The columns of a data file under the names the scaffolded recipe gives them, in the order of the file."""
-        return [self.column_slug(col) for col in pl.read_csv(tsv_path, separator='\t', n_rows=0).columns]
+        columns = pl.read_csv(tsv_path, separator='\t', n_rows=0).columns
+        require_columns(tsv_path, len(columns))         # a comma file read as one column is refused (TL-READ-DELIM-1; retires with TL10)
+        return [self.column_slug(col) for col in columns]
 
     # ------------------------------------------------------------------
     # Internal helpers

@@ -65,6 +65,12 @@ def test_agent_models_the_coordinator_may_start(project):
     assert agent(project, "panel-user", "q", model="opus")[0] == 0
 
 
+def test_the_security_viewpoint_is_a_worker_like_the_other_panel_agents(project):
+    assert agent(project, "panel-security", "q")[0] == 0
+    assert agent(project, "panel-security", "q", model="sonnet")[0] == 0
+    assert agent(project, "panel-security", "q", model="fable")[0] == 2
+
+
 def test_a_brief_is_not_checked_for_decisions_any_more(project):
     # D-0791: no Decisions block, no decision number, no NONE-CHECKED line is asked of any brief
     for kind in ("builder", "builder-opus", "reviewer", "scout", "scribe", "panel-architect"):
@@ -121,3 +127,41 @@ def test_a_word_of_work_in_a_branch_name_or_a_path_is_not_work(project, command)
 def test_the_program_of_work_is_still_refused(project, command):
     assert run(project, "Bash", {"command": command})[0] == 2, command
 
+
+
+MONITOR = "assets/scripts/machine_monitor.py"
+
+
+@pytest.mark.parametrize("command", [
+    f"./.venv/bin/python {MONITOR}",
+    f"./.venv/bin/python {MONITOR} --leftovers",
+    f"PYTHONPATH=. ./.venv/bin/python {MONITOR}",
+    f"PYTHONPATH=. ./.venv/bin/python ./{MONITOR} --leftovers",
+    f"../../../.venv/bin/python {MONITOR} --leftovers",
+    f"./.venv/bin/python {MONITOR}; git status",
+])
+def test_the_machine_monitor_may_run_from_bash(project, command):
+    assert run(project, "Bash", {"command": command})[0] == 0
+
+
+@pytest.mark.parametrize("command", [
+    "./.venv/bin/python assets/scripts/other_script.py",
+    f"./.venv/bin/python assets/scripts/other_script.py {MONITOR}",
+    f"./.venv/bin/python -c 'import os' {MONITOR}",
+    "./.venv/bin/python -c 'print(1)'",
+    f"./.venv/bin/python /tmp/elsewhere/{MONITOR}",
+    f"./.venv/bin/python ../other/{MONITOR}",
+    f"./.venv/bin/python -m {MONITOR}",
+    f"./.venv/bin/python {MONITOR}; ./.venv/bin/python -m pytest app/tests",
+    f"./.venv/bin/python {MONITOR} && ./.venv/bin/python assets/scripts/other_script.py",
+    f"./.venv/bin/python {MONITOR} | ./.venv/bin/python assets/scripts/other_script.py",
+    f"./.venv/bin/python {MONITOR} > app/out.txt",
+    f"./.venv/bin/python {MONITOR} | tee app/out.txt",
+    f"./.venv/bin/python {MONITOR} && pytest",
+])
+def test_nothing_else_comes_in_with_the_machine_monitor(project, command):
+    assert run(project, "Bash", {"command": command})[0] == 2
+
+
+def test_the_monitor_output_may_go_to_tmpai(project):
+    assert run(project, "Bash", {"command": f"./.venv/bin/python {MONITOR} > tmpAI/status.txt"})[0] == 0

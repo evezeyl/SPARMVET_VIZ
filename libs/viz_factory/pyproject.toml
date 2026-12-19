@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "SPARMVET_VIZ viz_factory library"
 dependencies = [
     "plotnine>=0.14.0",
+    "scikit-misc>=0.5.3",
     "polars>=1.0.0",
     "pandas>=2.0.0",
     "pyyaml>=6.0.0",

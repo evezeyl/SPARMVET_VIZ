@@ -5,6 +5,7 @@ All links are relative: click them in VS Code. Last updated 2026-12-04. When a s
 ## 1. Start here
 - [DEMO CHEAT SHEET: commands, clicks and words for the demo (keep open)](DEMO_CHEATSHEET.md)
 - [Cheatsheet: the words you type](CHEATSHEET.md)
+- [Small tasks for Cline: ready prompts, order, what to check](CLINE_TASKS.md)
 - [How to run a coordinator session, and which model](HOW_TO_COORDINATE.md)
 - [The demo sequence (the hour, block by block)](DEMO_SEQUENCE.md)
 - [Demo timeline: Friday to Monday](DEMO_TIMELINE.md)

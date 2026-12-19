@@ -7151,7 +7151,6 @@
 									"height": 10
 								}
 							],
-							"fillColor": "$gray6",
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
@@ -7644,7 +7643,6 @@
 									"height": 10
 								}
 							],
-							"fillColor": "$gray6",
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
@@ -8137,7 +8135,6 @@
 									"height": 10
 								}
 							],
-							"fillColor": "$gray6",
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
@@ -8630,7 +8627,6 @@
 									"height": 10
 								}
 							],
-							"fillColor": "$gray6",
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
@@ -41167,11 +41163,11 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 183.5,
+											"left": 186,
 											"top": 128.5,
-											"width": 229,
+											"width": 243,
 											"height": 13,
-											"text": "Navigate the lineage via the TubeMap"
+											"text": "Navigate the lineage via the centre map"
 										},
 										{
 											"_type": "LabelView",
@@ -41205,9 +41201,9 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 178.5,
+									"left": 181,
 									"top": 121.5,
-									"width": 240.2041015625,
+									"width": 253.47705078125,
 									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht+RwSqy0uqw="
@@ -41303,7 +41299,7 @@
 							"containerChangeable": true,
 							"left": 128.5,
 							"top": 106,
-							"width": 339,
+							"width": 358,
 							"height": 56,
 							"showProperty": false,
 							"nameCompartment": {
@@ -41481,7 +41477,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 494,
+									"left": 513,
 									"top": 142,
 									"height": 13,
 									"alpha": -0.5235987755982988,
@@ -41502,7 +41498,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 497,
+									"left": 516,
 									"top": 156,
 									"height": 13,
 									"alpha": -0.7853981633974483,
@@ -41523,7 +41519,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 490,
+									"left": 509,
 									"top": 115,
 									"height": 13,
 									"alpha": 0.5235987755982988,
@@ -41572,7 +41568,7 @@
 								"$ref": "AAAAAAGht+RvVqwPC3g="
 							},
 							"lineStyle": 3,
-							"points": "703:485;601:134;469:134",
+							"points": "703:485;601:134;488:134",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGht+RwU6zuzYM="
@@ -42133,7 +42129,7 @@
 											"top": 300.5,
 											"width": 246,
 											"height": 13,
-											"text": "Design a join in the Joint Designer pane"
+											"text": "Add or edit a join in the form of its step"
 										},
 										{
 											"_type": "LabelView",
@@ -42169,7 +42165,7 @@
 									"parentStyle": true,
 									"left": 170,
 									"top": 293.5,
-									"width": 257.0380859375,
+									"width": 256,
 									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht+Rx4638oR4="
@@ -42610,11 +42606,11 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 213,
+											"left": 225.5,
 											"top": 386.5,
-											"width": 170,
+											"width": 229,
 											"height": 13,
-											"text": "Preview the result on Apply"
+											"text": "See the table and plot after each step"
 										},
 										{
 											"_type": "LabelView",
@@ -42648,9 +42644,9 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 208,
+									"left": 220.5,
 									"top": 379.5,
-									"width": 180.0029296875,
+									"width": 239.72802734375,
 									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht+Rym67N0uo="
@@ -42746,7 +42742,7 @@
 							"containerChangeable": true,
 							"left": 170.5,
 							"top": 364,
-							"width": 255,
+							"width": 339,
 							"height": 56,
 							"showProperty": false,
 							"nameCompartment": {
@@ -42924,7 +42920,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 452,
+									"left": 536,
 									"top": 400,
 									"height": 13,
 									"alpha": -0.5235987755982988,
@@ -42945,7 +42941,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 455,
+									"left": 539,
 									"top": 414,
 									"height": 13,
 									"alpha": -0.7853981633974483,
@@ -42966,7 +42962,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 448,
+									"left": 532,
 									"top": 373,
 									"height": 13,
 									"alpha": 0.5235987755982988,
@@ -43015,7 +43011,7 @@
 								"$ref": "AAAAAAGht+RvVqwPC3g="
 							},
 							"lineStyle": 3,
-							"points": "680:485;601:392;427:392",
+							"points": "680:485;601:392;511:392",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGht+Rypq8rkBs="
@@ -43091,11 +43087,11 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 198.5,
+											"left": 209,
 											"top": 472.5,
-											"width": 199,
+											"width": 250,
 											"height": 13,
-											"text": "Validate the data analysis recipe"
+											"text": "Check the recipe: what HOME would say"
 										},
 										{
 											"_type": "LabelView",
@@ -43129,9 +43125,9 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 193.5,
+									"left": 204,
 									"top": 465.5,
-									"width": 209.4306640625,
+									"width": 260.6689453125,
 									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht+Rzaa+8dQQ="
@@ -43227,7 +43223,7 @@
 							"containerChangeable": true,
 							"left": 150,
 							"top": 450,
-							"width": 296,
+							"width": 368,
 							"height": 56,
 							"showProperty": false,
 							"nameCompartment": {
@@ -43405,7 +43401,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 472,
+									"left": 544,
 									"top": 486,
 									"height": 13,
 									"alpha": -0.5235987755982988,
@@ -43426,7 +43422,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 475,
+									"left": 547,
 									"top": 500,
 									"height": 13,
 									"alpha": -0.7853981633974483,
@@ -43447,7 +43443,7 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 468,
+									"left": 540,
 									"top": 459,
 									"height": 13,
 									"alpha": 0.5235987755982988,
@@ -43496,7 +43492,7 @@
 								"$ref": "AAAAAAGht+RvVqwPC3g="
 							},
 							"lineStyle": 3,
-							"points": "625:488;601:478;447:478",
+							"points": "625:488;601:478;519:478",
 							"showVisibility": true,
 							"nameLabel": {
 								"$ref": "AAAAAAGht+Rzd7AmQw0="
@@ -43579,7 +43575,7 @@
 											"top": 574,
 											"width": 383,
 											"height": 13,
-											"text": "Edit the recipe as raw YAML (escape hatch)"
+											"text": "Read the recipe text (edit needs the flag)"
 										},
 										{
 											"_type": "LabelView",
@@ -44062,7 +44058,7 @@
 											"top": 662.5,
 											"width": 194,
 											"height": 13,
-											"text": "Undo the last change (not built)"
+											"text": "Undo or redo the last change"
 										},
 										{
 											"_type": "LabelView",
@@ -44090,9 +44086,9 @@
 											"parentStyle": true,
 											"left": 34.5,
 											"top": 30,
-											"width": 131,
+											"width": 444.83740234375,
 											"height": 13,
-											"text": "{status=\"planned\"}",
+											"text": "{status=\"implemented\", code=\"app/blueprint/screen_model.py:ScreenModel\"}",
 											"horizontalAlignment": 1
 										}
 									],
@@ -44101,7 +44097,7 @@
 									"parentStyle": true,
 									"left": 240.5,
 									"top": 655.5,
-									"width": 204.9873046875,
+									"width": 204,
 									"height": 25,
 									"stereotypeLabel": {
 										"$ref": "AAAAAAGht+R07bH2eLg="
@@ -44197,7 +44193,6 @@
 									"height": 10
 								}
 							],
-							"fillColor": "$gray6",
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
@@ -45528,7 +45523,7 @@
 											"top": 938.5,
 											"width": 272,
 											"height": 13,
-											"text": "Import or export the recipe file"
+											"text": "Import a recipe, export it for HOME"
 										},
 										{
 											"_type": "LabelView",
@@ -47279,7 +47274,7 @@
 											"top": 126,
 											"width": 428,
 											"height": 13,
-											"text": "Map of the data (foldable block, top of the centre)",
+											"text": "Map of the data (foldable, top of centre)",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -47389,7 +47384,7 @@
 											"top": 266,
 											"width": 428,
 											"height": 13,
-											"text": "Work tabs: Table, Plot, Recipe text (no Problems tab)",
+											"text": "Work tabs: Table, Plot, Recipe text",
 											"horizontalAlignment": 0,
 											"wordWrap": true
 										}
@@ -48169,8 +48164,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 588.513671875,
-											"top": 117,
+											"left": 45,
+											"top": 467,
 											"width": 393.818359375,
 											"height": 13,
 											"text": "screen.py"
@@ -48207,8 +48202,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 583.513671875,
-									"top": 110,
+									"left": 40,
+									"top": 460,
 									"width": 403.818359375,
 									"height": 25,
 									"stereotypeLabel": {
@@ -48288,8 +48283,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 563.513671875,
-							"top": 110,
+							"left": 20,
+							"top": 460,
 							"width": 422.818359375,
 							"height": 60,
 							"showProperty": false,
@@ -48350,8 +48345,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 57.65087890625,
-											"top": 27,
+											"left": 565,
+											"top": 467,
 											"width": 445.83740234375,
 											"height": 13,
 											"text": "screen_model.py"
@@ -48388,8 +48383,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 52.65087890625,
-									"top": 20,
+									"left": 560,
+									"top": 460,
 									"width": 455.83740234375,
 									"height": 25,
 									"stereotypeLabel": {
@@ -48469,8 +48464,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 32.65087890625,
-							"top": 20,
+							"left": 540,
+							"top": 460,
 							"width": 474.83740234375,
 							"height": 60,
 							"showProperty": false,
@@ -48531,8 +48526,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 65.236328125,
-											"top": 207,
+											"left": 45,
+											"top": 567,
 											"width": 430.66650390625,
 											"height": 13,
 											"text": "settings.py"
@@ -48569,8 +48564,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 60.236328125,
-									"top": 200,
+									"left": 40,
+									"top": 560,
 									"width": 440.66650390625,
 									"height": 25,
 									"stereotypeLabel": {
@@ -48650,8 +48645,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 40.236328125,
-							"top": 200,
+							"left": 20,
+							"top": 560,
 							"width": 459.66650390625,
 							"height": 60,
 							"showProperty": false,
@@ -48712,8 +48707,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 45,
-											"top": 117,
+											"left": 565,
+											"top": 567,
 											"width": 471.13916015625,
 											"height": 13,
 											"text": "new_recipe_flow.py"
@@ -48750,8 +48745,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 40,
-									"top": 110,
+									"left": 560,
+									"top": 560,
 									"width": 481.13916015625,
 									"height": 25,
 									"stereotypeLabel": {
@@ -48831,8 +48826,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 20,
-							"top": 110,
+							"left": 540,
+							"top": 560,
 							"width": 500.13916015625,
 							"height": 60,
 							"showProperty": false,
@@ -48893,8 +48888,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 83.29541015625,
-											"top": 297,
+											"left": 45,
+											"top": 667,
 											"width": 394.54833984375,
 											"height": 13,
 											"text": "map_panel.py"
@@ -48931,8 +48926,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 78.29541015625,
-									"top": 290,
+									"left": 40,
+									"top": 660,
 									"width": 404.54833984375,
 									"height": 25,
 									"stereotypeLabel": {
@@ -49012,8 +49007,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 58.29541015625,
-							"top": 290,
+							"left": 20,
+							"top": 660,
 							"width": 423.54833984375,
 							"height": 60,
 							"showProperty": false,
@@ -49074,8 +49069,8 @@
 											},
 											"font": "Arial;13;1",
 											"parentStyle": true,
-											"left": 575.13916015625,
-											"top": 267,
+											"left": 565,
+											"top": 667,
 											"width": 420.5673828125,
 											"height": 13,
 											"text": "helper_tab.py"
@@ -49112,8 +49107,8 @@
 									],
 									"font": "Arial;13;0",
 									"parentStyle": true,
-									"left": 570.13916015625,
-									"top": 260,
+									"left": 560,
+									"top": 660,
 									"width": 430.5673828125,
 									"height": 25,
 									"stereotypeLabel": {
@@ -49193,8 +49188,8 @@
 							"font": "Arial;13;0",
 							"parentStyle": false,
 							"containerChangeable": true,
-							"left": 550.13916015625,
-							"top": 260,
+							"left": 540,
+							"top": 660,
 							"width": 449.5673828125,
 							"height": 60,
 							"showProperty": false,
@@ -49238,8 +49233,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 59,
+									"left": 548,
+									"top": 36,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -49260,8 +49255,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 74,
+									"left": 561,
+									"top": 29,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 30,
@@ -49282,8 +49277,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 535,
-									"top": 29,
+									"left": 521,
+									"top": 51,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -49302,7 +49297,7 @@
 								"$ref": "AAAAAAGign2hjgA1uwo="
 							},
 							"lineStyle": 3,
-							"points": "692:109;535:50;508:50",
+							"points": "252:459;535:50;760:459",
 							"showVisibility": true,
 							"showProperty": false,
 							"nameLabel": {
@@ -49337,8 +49332,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 536,
-									"top": 208,
+									"left": 547,
+									"top": 202,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -49359,8 +49354,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 538,
-									"top": 223,
+									"left": 559,
+									"top": 211,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 30,
@@ -49381,8 +49376,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 533,
-									"top": 179,
+									"left": 522,
+									"top": 185,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -49401,7 +49396,7 @@
 								"$ref": "AAAAAAGign2hjgA1uwo="
 							},
 							"lineStyle": 3,
-							"points": "651:171;535:200;501:204",
+							"points": "263:459;535:200;272:559",
 							"showVisibility": true,
 							"showProperty": false,
 							"nameLabel": {
@@ -49436,8 +49431,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 149,
+									"left": 548,
+									"top": 126,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -49458,8 +49453,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 164,
+									"left": 561,
+									"top": 119,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 30,
@@ -49480,8 +49475,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 535,
-									"top": 119,
+									"left": 521,
+									"top": 141,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -49500,7 +49495,7 @@
 								"$ref": "AAAAAAGign2hjgA1uwo="
 							},
 							"lineStyle": 3,
-							"points": "563:140;535:140;521:140",
+							"points": "258:459;535:140;772:559",
 							"showVisibility": true,
 							"showProperty": false,
 							"nameLabel": {
@@ -49535,8 +49530,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 329,
+									"left": 546,
+									"top": 323,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -49557,8 +49552,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 534,
-									"top": 344,
+									"left": 558,
+									"top": 333,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 30,
@@ -49579,8 +49574,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 535,
-									"top": 299,
+									"left": 523,
+									"top": 304,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -49599,7 +49594,7 @@
 								"$ref": "AAAAAAGign2hjgA1uwo="
 							},
 							"lineStyle": 3,
-							"points": "733:171;535:320;483:320",
+							"points": "286:459;535:320;256:659",
 							"showVisibility": true,
 							"showProperty": false,
 							"nameLabel": {
@@ -49634,8 +49629,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 533,
-									"top": 268,
+									"left": 546,
+									"top": 263,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 15,
@@ -49656,8 +49651,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 531,
-									"top": 283,
+									"left": 557,
+									"top": 273,
 									"height": 13,
 									"alpha": 1.5707963267948966,
 									"distance": 30,
@@ -49678,8 +49673,8 @@
 									"visible": false,
 									"font": "Arial;13;0",
 									"parentStyle": false,
-									"left": 536,
-									"top": 239,
+									"left": 523,
+									"top": 244,
 									"height": 13,
 									"alpha": -1.5707963267948966,
 									"distance": 15,
@@ -49698,7 +49693,7 @@
 								"$ref": "AAAAAAGign2hmQDVt2E="
 							},
 							"lineStyle": 3,
-							"points": "549:262;535:260;501:256",
+							"points": "747:659;535:260;276:559",
 							"showVisibility": true,
 							"showProperty": false,
 							"nameLabel": {
@@ -49727,8 +49722,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmAJzxZA="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 28,
+									"top": 28,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "screen",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49736,8 +49738,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmAJzxZA="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 28,
+									"top": 43,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49745,15 +49754,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmAJzxZA="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 28,
+									"top": 66,
+									"width": 74.4326171875,
+									"height": 52,
+									"text": "The screen: tree, map block, tabs, forms",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 40,
-							"top": 40,
+							"left": 20,
+							"top": 20,
+							"width": 90.4326171875,
+							"height": 145,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEmAJ0nr8="
 							},
@@ -49780,8 +49798,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmwJ8WSc="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 278,
+									"top": 28,
+									"width": 87.4326171875,
+									"height": 13,
+									"text": "screen_model",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49789,8 +49814,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmwJ8WSc="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 278,
+									"top": 43,
+									"width": 87.4326171875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49798,15 +49830,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEmwJ8WSc="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 278,
+									"top": 66,
+									"width": 87.4326171875,
+									"height": 52,
+									"text": "One open draft: tree, steps, forms, undo",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 300,
-							"top": 40,
+							"left": 270,
+							"top": 20,
+							"width": 103.4326171875,
+							"height": 145,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEmwJ91So="
 							},
@@ -49833,8 +49874,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnQKFghk="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 528,
+									"top": 28,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "map_panel",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49842,8 +49890,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnQKFghk="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 528,
+									"top": 43,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49851,15 +49906,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnQKFghk="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 528,
+									"top": 66,
+									"width": 74.4326171875,
+									"height": 52,
+									"text": "The map, a foldable block of the centre",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 560,
-							"top": 40,
+							"left": 520,
+							"top": 20,
+							"width": 90.4326171875,
+							"height": 158,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEnQKGtII="
 							},
@@ -49886,8 +49950,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEngKOEEw="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 778,
+									"top": 28,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "helper_tab",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49895,8 +49966,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEngKOEEw="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 778,
+									"top": 43,
+									"width": 74.4326171875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49904,15 +49982,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEngKOEEw="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 778,
+									"top": 66,
+									"width": 74.4326171875,
+									"height": 52,
+									"text": "The Claude tab, the last tab of the centre",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 820,
-							"top": 40,
+							"left": 770,
+							"top": 20,
+							"width": 90.4326171875,
+							"height": 171,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEngKPio8="
 							},
@@ -49939,8 +50026,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnwKXyTM="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 28,
+									"top": 238,
+									"width": 88.91162109375,
+									"height": 13,
+									"text": "check_service",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49948,8 +50042,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnwKXyTM="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 28,
+									"top": 253,
+									"width": 88.91162109375,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -49957,15 +50058,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEnwKXyTM="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 28,
+									"top": 276,
+									"width": 88.91162109375,
+									"height": 52,
+									"text": "The check after each change; to Alerts",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 40,
-							"top": 170,
+							"left": 20,
+							"top": 230,
+							"width": 104.91162109375,
+							"height": 145,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEnwKY8uw="
 							},
@@ -49992,8 +50102,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKgvJg="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 278,
+									"top": 238,
+									"width": 100.46435546875,
+									"height": 13,
+									"text": "preview_service",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50001,8 +50118,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKgvJg="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 278,
+									"top": 253,
+									"width": 100.46435546875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50010,15 +50134,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKgvJg="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 278,
+									"top": 276,
+									"width": 100.46435546875,
+									"height": 26,
+									"text": "Table and plot of a half-built recipe",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 300,
-							"top": 170,
+							"left": 270,
+							"top": 230,
+							"width": 116.46435546875,
+							"height": 145,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEoAKhBZM="
 							},
@@ -50045,8 +50178,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKp4gw="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 528,
+									"top": 238,
+									"width": 91.78076171875,
+									"height": 13,
+									"text": "export_service",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50054,8 +50194,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKp4gw="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 528,
+									"top": 253,
+									"width": 91.78076171875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50063,15 +50210,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoAKp4gw="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 528,
+									"top": 276,
+									"width": 91.78076171875,
+									"height": 52,
+									"text": "Export for HOME, only if HOME would open it",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 560,
-							"top": 170,
+							"left": 520,
+							"top": 230,
+							"width": 107.78076171875,
+							"height": 171,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEoQKq26Y="
 							},
@@ -50098,8 +50254,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoQKyPYY="
 									},
-									"font": "Arial;13;0",
-									"parentStyle": true
+									"fillColor": "$blue4",
+									"font": "Arial;13;1",
+									"parentStyle": true,
+									"left": 778,
+									"top": 238,
+									"width": 80.20263671875,
+									"height": 13,
+									"text": "recipe_agent",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50107,8 +50270,15 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoQKyPYY="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 778,
+									"top": 253,
+									"width": 80.20263671875,
+									"height": 13,
+									"text": "[Component]",
+									"wordWrap": true
 								},
 								{
 									"_type": "LabelView",
@@ -50116,15 +50286,24 @@
 									"_parent": {
 										"$ref": "AAAAAAGig+AEoQKyPYY="
 									},
+									"fillColor": "$blue4",
 									"font": "Arial;13;0",
-									"parentStyle": true
+									"parentStyle": true,
+									"left": 778,
+									"top": 276,
+									"width": 80.20263671875,
+									"height": 52,
+									"text": "The recipe agent: instructions, edit form",
+									"wordWrap": true
 								}
 							],
 							"fillColor": "$blue4",
 							"font": "Arial;13;0",
 							"parentStyle": false,
-							"left": 820,
-							"top": 170,
+							"left": 770,
+							"top": 230,
+							"width": 96.20263671875,
+							"height": 132,
 							"nameLabel": {
 								"$ref": "AAAAAAGig+AEoQKz5bc="
 							},
@@ -118238,19 +118417,6 @@
 										},
 										{
 											"_type": "C4Relationship",
-											"_id": "AAAAAAGht1WA7NqiIqw=",
-											"_parent": {
-												"$ref": "AAAAAAGht0v7StOSMzc="
-											},
-											"source": {
-												"$ref": "AAAAAAGht0v7StOSMzc="
-											},
-											"target": {
-												"$ref": "AAAAAAGht1V8C9mD+xc="
-											}
-										},
-										{
-											"_type": "C4Relationship",
 											"_id": "AAAAAAGiNbPnaAQLOLQ=",
 											"_parent": {
 												"$ref": "AAAAAAGht0v7StOSMzc="
@@ -119223,82 +119389,6 @@
 											},
 											"descriptionLabel": {
 												"$ref": "AAAAAAGht1V8ANl78I4="
-											}
-										},
-										{
-											"_type": "C4ComponentView",
-											"_id": "AAAAAAGht1V8TdmN7Vo=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V699lBFc0="
-											},
-											"model": {
-												"$ref": "AAAAAAGht1V8C9mD+xc="
-											},
-											"subViews": [
-												{
-													"_type": "LabelView",
-													"_id": "AAAAAAGht1V8TdmOCFw=",
-													"_parent": {
-														"$ref": "AAAAAAGht1V8TdmN7Vo="
-													},
-													"fillColor": "$blue4",
-													"font": "Arial;13;1",
-													"parentStyle": true,
-													"left": 2358,
-													"top": 198,
-													"width": 219,
-													"height": 13,
-													"text": "ingestion_handlers",
-													"wordWrap": true
-												},
-												{
-													"_type": "LabelView",
-													"_id": "AAAAAAGht1V8TdmPf6Q=",
-													"_parent": {
-														"$ref": "AAAAAAGht1V8TdmN7Vo="
-													},
-													"fillColor": "$blue4",
-													"font": "Arial;13;0",
-													"parentStyle": true,
-													"left": 2358,
-													"top": 213,
-													"width": 219,
-													"height": 26,
-													"text": "[Component: app/handlers/ingestion_handlers.py]",
-													"wordWrap": true
-												},
-												{
-													"_type": "LabelView",
-													"_id": "AAAAAAGht1V8TdmQ2Uc=",
-													"_parent": {
-														"$ref": "AAAAAAGht1V8TdmN7Vo="
-													},
-													"fillColor": "$blue4",
-													"font": "Arial;13;0",
-													"parentStyle": true,
-													"left": 2358,
-													"top": 249,
-													"width": 219,
-													"height": 26,
-													"text": "Data analysis recipe file import button.",
-													"wordWrap": true
-												}
-											],
-											"fillColor": "$blue4",
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"left": 2350,
-											"top": 190,
-											"width": 235,
-											"height": 115,
-											"nameLabel": {
-												"$ref": "AAAAAAGht1V8TdmOCFw="
-											},
-											"technologyLabel": {
-												"$ref": "AAAAAAGht1V8TdmPf6Q="
-											},
-											"descriptionLabel": {
-												"$ref": "AAAAAAGht1V8TdmQ2Uc="
 											}
 										},
 										{
@@ -121275,81 +121365,6 @@
 											},
 											"technologyLabel": {
 												"$ref": "AAAAAAGiFjoxdVAjnIk="
-											}
-										},
-										{
-											"_type": "C4RelationshipView",
-											"_id": "AAAAAAGiFjoxdlAoxNw=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V699lBFc0="
-											},
-											"model": {
-												"$ref": "AAAAAAGht1WA7NqiIqw="
-											},
-											"subViews": [
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxdlAp9ug=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxdlAoxNw="
-													},
-													"model": {
-														"$ref": "AAAAAAGht1WA7NqiIqw="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 2201,
-													"top": 149,
-													"alpha": 1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxdlAoxNw="
-													},
-													"edgePosition": 1,
-													"wordWrap": true
-												},
-												{
-													"_type": "EdgeLabelView",
-													"_id": "AAAAAAGiFjoxdlAq8dA=",
-													"_parent": {
-														"$ref": "AAAAAAGiFjoxdlAoxNw="
-													},
-													"model": {
-														"$ref": "AAAAAAGht1WA7NqiIqw="
-													},
-													"visible": false,
-													"font": "Arial;13;0",
-													"parentStyle": false,
-													"left": 2189,
-													"top": 172,
-													"width": 7.2236328125,
-													"height": 13,
-													"alpha": -1.5707963267948966,
-													"distance": 15,
-													"hostEdge": {
-														"$ref": "AAAAAAGiFjoxdlAoxNw="
-													},
-													"edgePosition": 1,
-													"text": "[]",
-													"wordWrap": true
-												}
-											],
-											"font": "Arial;13;0",
-											"parentStyle": false,
-											"head": {
-												"$ref": "AAAAAAGht1V8TdmN7Vo="
-											},
-											"tail": {
-												"$ref": "AAAAAAGht1V7IdlF9XE="
-											},
-											"lineStyle": 1,
-											"points": "2046:118;2349:211",
-											"descriptionLabel": {
-												"$ref": "AAAAAAGiFjoxdlAp9ug="
-											},
-											"technologyLabel": {
-												"$ref": "AAAAAAGiFjoxdlAq8dA="
 											}
 										},
 										{
@@ -128899,38 +128914,6 @@
 								},
 								{
 									"_type": "C4Component",
-									"_id": "AAAAAAGht1V8C9mD+xc=",
-									"_parent": {
-										"$ref": "AAAAAAGhty/3u8EeQ5w="
-									},
-									"name": "ingestion_handlers",
-									"tags": [
-										{
-											"_type": "Tag",
-											"_id": "AAAAAAGht1V8ItmG5XQ=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V8C9mD+xc="
-											},
-											"name": "status",
-											"kind": "string",
-											"value": "implemented"
-										},
-										{
-											"_type": "Tag",
-											"_id": "AAAAAAGht1V8ONmJfAw=",
-											"_parent": {
-												"$ref": "AAAAAAGht1V8C9mD+xc="
-											},
-											"name": "code",
-											"kind": "string",
-											"value": "app/handlers/ingestion_handlers.py"
-										}
-									],
-									"technology": "app/handlers/ingestion_handlers.py",
-									"description": "Data analysis recipe file import button."
-								},
-								{
-									"_type": "C4Component",
 									"_id": "AAAAAAGht1V8VdmYrRk=",
 									"_parent": {
 										"$ref": "AAAAAAGhty/3u8EeQ5w="
@@ -131730,6 +131713,8 @@
 													"left": 338,
 													"top": 66,
 													"width": 184,
+													"height": 26,
+													"text": "The screen: tree, map block, tabs, forms",
 													"wordWrap": true
 												}
 											],
@@ -131804,6 +131789,8 @@
 													"left": 48,
 													"top": 216,
 													"width": 184,
+													"height": 26,
+													"text": "One open draft: tree, steps, forms, undo",
 													"wordWrap": true
 												}
 											],
@@ -131878,6 +131865,8 @@
 													"left": 338,
 													"top": 216,
 													"width": 184,
+													"height": 26,
+													"text": "The map, a foldable block of the centre",
 													"wordWrap": true
 												}
 											],
@@ -131952,6 +131941,8 @@
 													"left": 628,
 													"top": 216,
 													"width": 184,
+													"height": 26,
+													"text": "The Claude tab, the last tab of the centre",
 													"wordWrap": true
 												}
 											],
@@ -132026,6 +132017,8 @@
 													"left": 28,
 													"top": 366,
 													"width": 184,
+													"height": 26,
+													"text": "The check after each change; to Alerts",
 													"wordWrap": true
 												}
 											],
@@ -132100,6 +132093,8 @@
 													"left": 258,
 													"top": 366,
 													"width": 184,
+													"height": 26,
+													"text": "Table and plot of a half-built recipe",
 													"wordWrap": true
 												}
 											],
@@ -132174,6 +132169,8 @@
 													"left": 488,
 													"top": 366,
 													"width": 184,
+													"height": 26,
+													"text": "Export for HOME, only if HOME would open it",
 													"wordWrap": true
 												}
 											],
@@ -132248,6 +132245,8 @@
 													"left": 718,
 													"top": 366,
 													"width": 184,
+													"height": 26,
+													"text": "The recipe agent: instructions, edit form",
 													"wordWrap": true
 												}
 											],

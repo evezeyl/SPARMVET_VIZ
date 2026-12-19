@@ -42,7 +42,6 @@ When you choose a recipe in HOME, a similar check of that recipe's data runs: a 
 | :--- | :--- | :--- | :--- | :--- |
 | `ExcelHandler (excel_handler.py)` | Authoritative Normalization | `.xlsx` | `.tsv` (Location 1) | `libs/ingestion/` |
 | `DataIngestor (ingestor.py)` | Gatekeeper / Validator | `.tsv` | `pl.LazyFrame` | `libs/ingestion/` |
-| `handle_ingest (ingestion_handlers.py)` | UI Ingestion Orchestrator | Multi-file Upload | Segregated FS | `app/handlers/` |
 
 
 ## Reasons behind the choices made

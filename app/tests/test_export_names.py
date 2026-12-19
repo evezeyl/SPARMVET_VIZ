@@ -29,6 +29,7 @@ import zipfile
 
 import pytest
 
+from app.modules.program_run import run_group
 from app.modules import export_names as en
 from app.tests.test_cache_chain import World, bump
 from app.tests.test_export_download_path import _download_function, _run
@@ -239,7 +240,7 @@ def test_the_pdf_report_of_a_recipe_with_the_nordic_letters_in_its_ids_renders_a
     (work / "report.qmd").write_text(qmd, encoding="utf-8")
     assert all(ord(c) < 128 for c in re.findall(r"_render/\S+?\.png", qmd)[0]), "the figure files are named in ASCII"
     monkeypatch.undo()
-    result = subprocess.run(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, capture_output=True, text=True, timeout=600)
+    result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", "pdf"], cwd=work, encoding="utf-8", timeout=600)
     assert (work / "report.pdf").exists(), result.stderr[-2000:]
     text = subprocess.run(["pdftotext", "report.pdf", "-"], cwd=work, capture_output=True, text=True, check=True).stdout
     for letter_id in ids:

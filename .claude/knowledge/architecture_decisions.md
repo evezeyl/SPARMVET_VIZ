@@ -1343,6 +1343,8 @@ The "All except" choice captures the justification-plot case directly without re
 
 > **SUPERSEDED in part (ADR-102, decided by Eve 2026-11-14, `tasks.md` JOIN-KEY-TYPES-1, built `bddaf76a`):** the section "Join key normalisation" and the rationale "`String` cast before join is the safe common denominator" no longer hold: a join keeps the types the recipe declares, and differing types fail with a message. Path C ("legacy fallback") and "all schemas as ingredients" are listed as silent paths to remove (`recipe_format_spec.md` section 16, J04, issue #76; not built). Path A, Path B and the ordering law stay.
 
+> **Status 2026-12-19:** Path C is built as a refusal: an id that is neither a join nor a schema of the recipe fails with a message (`DataOrchestrator.materialize_tier1`); no other table is built in its place.
+
 **Status:** IMPLEMENTED — `app/modules/orchestrator.py`, discovered and fixed in session 7.
 
 ### Problem
@@ -5096,6 +5098,8 @@ Note 2026-11-15 (Eve): **[Superseded in part by ADR-108 (C7 confirmed by D-1324;
 
 > **Status note (2026-11-20, ledger D-0350):** BUILT in part. Slice A: a key per stored table, the plot's T3 reader, the audit copy in memory. Slice B: Exploration with the data choice Source | T1 | T2 | T3 (D-0310 supersedes the "Raw and Result" choice of point 1), Audit mode with Compare, the flag rule of point 8 (fatal, D-0018). Refined on 2026-11-20 by D-0310 to D-0347: filters cleared on a view change (D-0311); old and other-recipe sessions refused (D-0312, D-0317); one undo control "Remove step" (D-0314); the audit log (D-0315); the dialog: all places ticked, table and picture changed, distinct tables with their reach, the lineage walk (D-0316, D-0318, D-0337, D-0346, D-0347); the entity key and the join columns (D-0313); only filters and drops (D-0322); the audit recipe file: folder, comments kept, id counter, `info.audit_of`, `audit_comment`, `audit_steps`, tamper check, audit record (D-0319, D-0320, D-0321, D-0328, D-0329, D-0331, D-0332, D-0333, D-0339, D-0340); places by the engine's plan (D-0325); the build at opening (D-0326, D-0334, D-0335, D-0336, D-0343); exploration never changes a plot (D-0327); the export of an audit (D-0324). NOT BUILT: the audit recipe file and its record, the new dialog and its walk, the opening build, the export of an audit.
 
+> **Status 2026-12-19:** the opening build (`app/modules/opening_build.py`) and the audit log (`app/modules/audit_log.py`) are built, and an export carries the session with its audit steps; no audit recipe file is written (ADR-108, D-1292). `.claude/design/home_audit_what_is_true_now.md` says what is built.
+
 > **[HISTORICAL title words, 2026-11-14: "four levels of audit step" no longer holds. A step is written at T1 or T2 of a table or at T3 of a plot, on the nodes the user ticks (point 12, 2026-11-12, and ADR-105).]**
 
 **Status:** ACCEPTED in principle by @evezeyl (2026-11-11). **Not built.** Items marked [confirm] in
@@ -5328,6 +5332,7 @@ Note 2026-11-15 (Eve): row order: the user is informed; warnings are clearly dis
 - **Form of point 4.** (DECIDED 2026-11-15, Eve, N3 (a): see the dated note below: one error, the anti-join on the same key; every other case a warning with the row numbers.) Record 1: proposal D9 (`.claude/design/decisions_2026-11-14/proposals_for_eve.md`:115-126, 2026-11-14): fail with a plain message, recommended by all three viewpoints; whether a real self-join on different keys is allowed is left to Eve. Record 2: the build on `task/join-flags` (`b27f89e4`, merged as `af5560a9`): the step runs as written, with advice J12. No record of Eve choosing between them was found.
 - D7 (one join-key rule in `libs/utils`, or three copies with parity tests) and D8 (confirm the refusal J10) are listed as open in channel M72.
 - Path C of ADR-050 and "all schemas as ingredients" are listed as silent paths to remove (`recipe_format_spec.md` section 16, J04, issue #76); not built. **[2026-11-14 after review: this item waits for no choice of Eve. A silent path is an error by ADR-104 point 1; only the build is missing.]**
+> **Status 2026-12-19:** the silent Path C of ADR-050 is built as a refusal (`DataOrchestrator.materialize_tier1`: an id that is neither a join nor a schema of the recipe fails with a message; see the status line at ADR-050). "All schemas as ingredients" was not checked in this pass.
 
 **Consequences.** The 14 baseline records changed only by the type of `sample_id`; no joined table or plot changed (`tasks.md` JOIN-KEY-TYPES-1). Statements of the removed cast remain in rule and knowledge files (DOC-JOIN-CAST-1).
 **2026-11-15 (Eve, channel M94, N3, decided (a)):** a table anti-joined with itself on the same key is an ERROR (always empty); every other join of a table with itself runs with a warning that gives the row numbers when the step runs. Not built yet.

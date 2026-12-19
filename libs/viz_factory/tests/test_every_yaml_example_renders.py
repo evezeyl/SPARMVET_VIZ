@@ -39,9 +39,7 @@ TABLE = pl.DataFrame({
 })
 
 # components whose example cannot be judged on this table, with the reason
-NOT_JUDGED = {
-    "plotnine_geom_smooth": "the example asks for loess, which needs scikit-misc (not installed)",
-}
+NOT_JUDGED = {}      # geom_smooth's loess needs scikit-misc, a declared dependency since 2026-12-19
 # components whose own example fails today: the defect, found by this test
 KNOWN_DEFECTS = {
     "plotnine_scale_size_datetime": "plotnine's own scale_size_datetime fails on a date-time column (ValueError: object of too small depth)",

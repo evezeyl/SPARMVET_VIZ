@@ -180,7 +180,7 @@ body { background-color: #d1d1d1; margin: 0 !important; padding: 0 !important; }
 .theater-container-main .nav-pills .nav-link:not(.active) { color: #345beb !important; }
 .theater-container-main .nav-tabs  .nav-link              { color: #345beb !important; }
 #btn_revert_sync, #restore_session, #btn_reset_sync,
-#btn_reset_theater, #btn_ingest {
+#btn_reset_theater {
     background-color: #345beb !important; border-color: #345beb !important;
     color: white !important; font-weight: 600 !important; height: 32px !important;
     display: flex !important; align-items: center !important; justify-content: center !important;
