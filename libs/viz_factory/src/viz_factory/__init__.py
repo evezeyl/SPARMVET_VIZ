@@ -5,5 +5,7 @@ from viz_factory.facets import __init__
 from viz_factory.coords import __init__
 from viz_factory.positions import __init__
 from viz_factory.guides import __init__
+from viz_factory import plotnine_parity  # noqa: F401  (the exact components: twins, parity, spellings)
+from viz_factory import old_names  # noqa: F401  (the table old name -> new name, generated from the registry)
 from viz_factory.viz_factory import VizFactory
 from viz_factory import summaries  # noqa: F401  (the one-line summary of every component; after all components, D-1154)

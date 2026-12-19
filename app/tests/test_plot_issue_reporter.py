@@ -29,7 +29,7 @@ class FakeSession:
             callback()
 
 
-def entry(problem="Plot 'p', layer 1 (geom_point): bad. Fix: good.", location="render(plot_id='p')", severity="error"):
+def entry(problem="Plot 'p', layer 1 (plotnine_geom_point): bad. Fix: good.", location="render(plot_id='p')", severity="error"):
     return {"component": "VizFactory", "problem": problem, "location": location, "severity": severity, "timestamp": "2026-11-15T10:00:00"}
 
 

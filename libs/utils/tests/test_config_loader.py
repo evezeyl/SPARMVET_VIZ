@@ -45,7 +45,7 @@ def test_flat_plots_at_root_raises(tmp_path):
             mapping:
               x: col_a
             layers:
-              - name: geom_bar
+              - name: plotnine_geom_bar
                 params: {}
         analysis_groups:
           group_a:
@@ -57,7 +57,7 @@ def test_flat_plots_at_root_raises(tmp_path):
                 mapping:
                   x: col_a
                 layers:
-                  - name: geom_bar
+                  - name: plotnine_geom_bar
                     params: {}
     """)
     with pytest.raises(SystemExit) as exc_info:
@@ -85,7 +85,7 @@ def test_valid_analysis_groups_no_flat_plots(tmp_path):
                 mapping:
                   x: col_a
                 layers:
-                  - name: geom_bar
+                  - name: plotnine_geom_bar
                     params: {}
     """)
     cm = ConfigManager(str(data_analysis_recipe))
@@ -111,7 +111,7 @@ def test_the_plot_entry_is_the_plot_config_and_a_spec_key_is_not_unnested(tmp_pa
                 ui_label: Plot A
                 target_dataset: my_schema
                 mapping: {x: col_a}
-                layers: [{name: geom_bar, params: {}}]
+                layers: [{name: plotnine_geom_bar, params: {}}]
               plot_old:
                 ui_label: Plot old
                 spec: {target_dataset: my_schema, mapping: {x: col_a}, layers: []}
@@ -143,7 +143,7 @@ def test_a_tier_file_that_holds_only_steps_is_not_unnested_into_a_bare_list(tmp_
           group_a:
             ui_label: Group A
             plots:
-              plot_a: {ui_label: Plot A, target_dataset: my_schema, mapping: {x: id}, layers: [{name: geom_bar}]}
+              plot_a: {ui_label: Plot A, target_dataset: my_schema, mapping: {x: id}, layers: [{name: plotnine_geom_bar}]}
     """)
     schema = ConfigManager(str(path)).raw_config["data_schemas"]["my_schema"]
     assert schema["tier1"] == {"steps": [{"action": "polars_sort", "by": ["id"]}]}
@@ -167,7 +167,7 @@ def test_a_file_that_holds_only_output_fields_is_not_unwrapped_and_the_strict_lo
           group_a:
             ui_label: Group A
             plots:
-              plot_a: {ui_label: Plot A, target_dataset: A, mapping: {x: id}, layers: [{name: geom_bar}]}
+              plot_a: {ui_label: Plot A, target_dataset: A, mapping: {x: id}, layers: [{name: plotnine_geom_bar}]}
     """)
     assert ConfigManager(str(path)).raw_config["data_schemas"]["A"]["output_fields"] == {"output_fields": {"id": {"type": "String"}}}
     _, problems = load_recipe(path)

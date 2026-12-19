@@ -129,7 +129,7 @@ def minimal_plot(target: str, mapping: Mapping[str, str], layers: Optional[Itera
         "ui_label": label if label is not None else f"Plot of {target}",
         "target_dataset": target,
         "mapping": dict(mapping),
-        "layers": copy.deepcopy(list(layers)) if layers is not None else [{"name": "geom_bar"}],
+        "layers": copy.deepcopy(list(layers)) if layers is not None else [{"name": "plotnine_geom_bar"}],
     }
     if tier3 is not None:
         plot["tier3"] = {"steps": copy.deepcopy(list(tier3))}

@@ -11,10 +11,10 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: coord_lims
+    - name: step_coord_lims
       params:
         xlim:
         - 0
@@ -22,6 +22,6 @@ plots:
         ylim:
         - 10
         - 20
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

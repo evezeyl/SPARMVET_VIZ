@@ -18,7 +18,7 @@ from viz_factory.plot_config_resolver import _VALID_PLOT_DEFAULTS_KEYS, resolve_
 from viz_factory.viz_factory import VizFactory
 
 REMOVED = ["default_font_family", "facet_panel_spacing", "legend_position", "optimisation"]
-POINT = {"name": "geom_point", "params": {}}
+POINT = {"name": "plotnine_geom_point", "params": {}}
 DF = pl.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0]})
 
 

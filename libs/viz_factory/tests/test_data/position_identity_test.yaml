@@ -6,7 +6,7 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         position: position_identity
     mapping:

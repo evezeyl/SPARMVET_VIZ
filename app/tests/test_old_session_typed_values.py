@@ -49,7 +49,7 @@ def views(nodes):
     return {
         "home table": _apply_filter_rows(FRAME.lazy(), rows).collect()["s"].to_list(),
         "bundle": audited_frame(FRAME.lazy(), filter_nodes(rows)).collect()["s"].to_list(),
-        "plot": home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "geom_col", "params": {}}]})["s"].to_list(),
+        "plot": home_plot_data(FRAME.lazy(), rows, {"mapping": {"x": "s", "y": "n"}, "layers": [{"name": "plotnine_geom_col", "params": {}}]})["s"].to_list(),
         "re-run": lf.collect()["s"].to_list(),
     }
 

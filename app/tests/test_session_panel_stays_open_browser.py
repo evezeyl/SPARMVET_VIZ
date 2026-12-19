@@ -38,7 +38,7 @@ def _seed(tmp_path):
     manager = SessionManager(bootloader.get_location("user_data"))
     recipe = tmp_path / f"{LABEL}.yaml"
     recipe.write_text(f"id: {LABEL}\nanalysis_groups:\n  g:\n    label: G\n    plots:\n      p:\n        label: P\n        spec:\n          target_dataset: C\n"
-                      "          mapping: {x: a}\n          layers:\n            - name: geom_bar\n")
+                      "          mapping: {x: a}\n          layers:\n            - name: plotnine_geom_bar\n")
     data = tmp_path / f"{LABEL}.tsv"
     data.write_text("a\tb\n1\t2\n")
     msig = SessionManager.compute_data_analysis_recipe_sha256(recipe)

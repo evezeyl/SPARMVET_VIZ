@@ -91,7 +91,7 @@ def test_the_gate_needs_the_engine_coverage_and_a_recipe_checked_without_it_is_n
 def recipe(**changes):
     raw = minimal_recipe("r", schemas={"A": minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id",
                                                          tier1=[{"action": "polars_head", "n": 5}], label='a')},
-                         plots={"p": minimal_plot("A", {"x": "v"}, [{"name": "geom_point"}])})
+                         plots={"p": minimal_plot("A", {"x": "v"}, [{"name": "plotnine_geom_point"}])})
     for key, value in changes.items():
         raw[key] = value
     return raw
@@ -353,7 +353,7 @@ TABLE = pl.DataFrame({"x": ["a", "b", "a"]})
 
 
 def plot_recipe(**plots):
-    base = {"target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}], "ui_label": "P"}
+    base = {"target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}], "ui_label": "P"}
     return {"plot_engine": "python-plotnine", "plot_defaults": {}, "plots": {pid: {**base, **own} for pid, own in plots.items()}}
 
 

@@ -13,13 +13,13 @@ plots:
       ymin: lower
       ymax: upper
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 3
         color: red
-    - name: geom_errorbar
+    - name: plotnine_geom_errorbar
       params:
         width: 0.2
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

@@ -6,7 +6,7 @@ output_fields: []
 plots:
   test_plot:
     layers:
-    - name: geom_histogram
+    - name: plotnine_geom_histogram
       params:
         bins: 10
         stat: stat_bin

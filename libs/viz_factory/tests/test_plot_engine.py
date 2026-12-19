@@ -15,7 +15,7 @@ from utils.errors import VisualizationError
 from viz_factory.viz_factory import VizFactory
 
 DF = pl.DataFrame({"x": [1, 2, 3], "y": [3, 1, 2]})
-PLOT = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}]}
+PLOT = {"mapping": {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point"}]}
 
 
 def recipe(**more):

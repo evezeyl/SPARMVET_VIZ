@@ -43,7 +43,7 @@ def whole_app():
     (WORK / "t.tsv").write_text("sample_id\tn\tw\n" + "".join(f"{a}\t{b}\t{c}\n" for a, b, c in rows), encoding="utf-8")
     schema = minimal_schema({"sample_id": "String", "n": "Int64", "w": "Float64"}, entity_key="sample_id", label='t')
     schema["description"] = "One row per sample."
-    plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
+    plot = minimal_plot("t", {"x": "sample_id"}, [{"name": "plotnine_geom_bar", "params": {}}], label="Samples")
     plot["description"] = "Samples."
     recipe = minimal_recipe("whole", label="Whole", schemas={"t": schema}, plots={"whole_plot": plot})
     recipe["info"]["description"] = "A table with a whole-number column, for a browser test."

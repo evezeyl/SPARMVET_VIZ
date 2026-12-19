@@ -14,13 +14,13 @@ plots:
       color: group
       fill: subgroup
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: position_jitterdodge
+    - name: modif_position_jitterdodge
       params:
         jitter_width: 0.1
         dodge_width: 0.75
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

@@ -11,8 +11,8 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_line
-    - name: scale_x_continuous
+    - name: plotnine_geom_line
+    - name: modif_scale_x_continuous
       params:
         name: Adjusted X Axis
         breaks:
@@ -24,6 +24,6 @@ plots:
         limits:
         - 0
         - 10
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

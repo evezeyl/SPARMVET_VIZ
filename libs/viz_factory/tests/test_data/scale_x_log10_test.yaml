@@ -11,10 +11,10 @@ plots:
       x: y
       y: x
     layers:
-    - name: geom_line
-    - name: scale_x_log10
+    - name: plotnine_geom_line
+    - name: plotnine_scale_x_log10
       params:
         name: Log Scale X
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

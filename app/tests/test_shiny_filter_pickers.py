@@ -62,7 +62,7 @@ def typed_app():
         entity_key="sample_id", null_values=[""],
         tier1=[{"action": "polars_with_columns", "named_exprs": {"span": "pl.col('stop') - pl.col('start')"}}], label='typed')
     schema["description"] = "One row per sample, a column of every type."
-    plot = minimal_plot("typed", {"x": "sample_id"}, [{"name": "geom_bar", "params": {}}], label="Samples")
+    plot = minimal_plot("typed", {"x": "sample_id"}, [{"name": "plotnine_geom_bar", "params": {}}], label="Samples")
     plot["description"] = "One bar per sample."
     recipe = minimal_recipe("typed", label="Typed", schemas={"typed": schema}, plots={"typed_plot": plot})
     recipe["info"]["description"] = "A table with a column of every type, for a browser test."

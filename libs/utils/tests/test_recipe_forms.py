@@ -32,7 +32,7 @@ def catalogs(**extra):
                                 },
                     "act_plot": {"params": {}}},
         "action_engines": {"polars_join": DATA, "act_any": DATA, "act_plot": PLOT},
-        "components": {"geom_bar"}, "component_engines": {"geom_bar": PLOT}, "themes": {"theme_bw"},
+        "components": {"plotnine_geom_bar"}, "component_engines": {"plotnine_geom_bar": PLOT}, "themes": {"modif_theme_bw"},
         "component_schemas": {"geom_bar": {"params": {"width": {"widget": "number", "label": "Width", "required": False}}}},
     }
     found.update(extra)
@@ -50,7 +50,7 @@ def recipe(tier_engine=None):
                                "tier2": {"a_two": {"ui_label": "A two", "steps": [{"action": "act_any", "col": "sample_id"}]}}}},
         "joins": {"J": {"ui_label": "J", "from": ["A"], "tier1": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "g", "plots": {"p": {"ui_label": "p", "from": "A", "mapping": {"x": "sample_id"},
-                                                                   "layers": [{"name": "geom_bar"}]}}}},
+                                                                   "layers": [{"name": "plotnine_geom_bar"}]}}}},
     }
 
 
@@ -105,7 +105,7 @@ def test_form_of_holds_values_choices_and_problems():
     plot = form_of("plot", raw["analysis_groups"]["g"]["plots"]["p"], recipe=raw, catalogs=catalogs())
     assert plot.field("from").choices == ("A", "J", "a_two")          # tables, joined tables and named places: one name space (D-1463)
     assert form_of("join", raw["joins"]["J"], recipe=raw).field("from").choices == ("A",)
-    assert plot.field("theme").choices == ("theme_bw",)
+    assert plot.field("theme").choices == ("modif_theme_bw",)
     assert plot.field("taxonomy").choices[0][0] == spec()["gallery"]["axes"][0]
     assert form_of("field", {"type": "String"}).field("categories").applies_to == ("Enum",)
 
@@ -210,7 +210,7 @@ def test_step_form_reads_the_registry_entry():
 
 
 def test_layer_form_reads_the_registry_entry():
-    form = layer_form("geom_bar", {"name": "geom_bar", "params": {"width": 0.5, "nope": 1}}, catalogs=catalogs())
+    form = layer_form("geom_bar", {"name": "plotnine_geom_bar", "params": {"width": 0.5, "nope": 1}}, catalogs=catalogs())
     assert form.field("width").value == 0.5 and form.field("width").widget in WIDGETS
     assert form.extra_keys == ("nope",)
     with pytest.raises(ValueError):
@@ -223,7 +223,7 @@ def test_layer_form_reads_the_registry_entry():
 
 SAMPLES = {"text": "a name", "long_text": "line one\nline two", "bool": False, "whole_number": 7, "choice": "A",
            "text_list": ["NA", "-"], "mapping": {"x": "col"}, "element": {"ui_label": "x"}, "elements": {"a": {"type": "String"}},
-           "element_list": [{"name": "geom_bar"}], "table_list": ["A", "B"],
+           "element_list": [{"name": "plotnine_geom_bar"}], "table_list": ["A", "B"],
            "steps": [{"action": "act_any", "col": "x"}], "params": {"width": 0.5}, "taxonomy": {"family": "Ranking"},
            "completion": {"marker": "A_not_in_original_data", "meaning": "m"}, "fixed": 1, "free": ["a", {"b": 1}]}
 

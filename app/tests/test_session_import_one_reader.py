@@ -97,7 +97,7 @@ analysis_groups:
         target_dataset: C
         mapping: {x: group}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}
 """).replace("DATA/", str(self.data_dir) + "/"))
         list_data(entry, base=self.data_dir)

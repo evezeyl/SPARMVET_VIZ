@@ -85,7 +85,7 @@ analysis_groups:
         description: "d"
         target_dataset: classes
         mapping: {{x: sample_id}}
-        layers: [{{name: geom_bar, params: {{}}}}]
+        layers: [{{name: plotnine_geom_bar, params: {{}}}}]
 """
     path = folder / "recipe.yaml"
     path.write_text(text, encoding="utf-8")

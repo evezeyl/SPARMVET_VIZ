@@ -12,12 +12,12 @@ plots:
       y: y
       size: group
     layers:
-    - name: geom_point
-    - name: scale_size_discrete
+    - name: plotnine_geom_point
+    - name: plotnine_scale_size_discrete
       params:
         range:
         - 2
         - 12
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

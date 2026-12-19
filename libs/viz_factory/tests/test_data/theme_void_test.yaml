@@ -12,9 +12,9 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 5
-    - name: theme_void
+    - name: modif_theme_void
       params:
         base_size: 11

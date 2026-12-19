@@ -13,6 +13,7 @@ orchestrator and a real tiny recipe; the pure builder and the dispatcher's recor
 
 Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_engine_record.py -q
 """
+from utils.component_names import is_family
 import io
 import zipfile
 
@@ -61,7 +62,7 @@ def effective_run(tmp_path, monkeypatch, edit=None, steps_tier2=(), world_hook=N
 
 def add_plot(text: str, plot_id: str, extra: str = "") -> str:
     """A second plot `plot_id` in the group, reading the same join; `extra` is more lines of its entry."""
-    return text.rstrip("\n") + f"\n      {plot_id}:\n        ui_label: {plot_id}\n        target_dataset: C\n{extra}        mapping: {{x: group}}\n        layers:\n          - name: geom_bar\n            params: {{}}\n"
+    return text.rstrip("\n") + f"\n      {plot_id}:\n        ui_label: {plot_id}\n        target_dataset: C\n{extra}        mapping: {{x: group}}\n        layers:\n          - name: plotnine_geom_bar\n            params: {{}}\n"
 
 
 # --- what the real export writes ------------------------------------------------------------------------------------------------
@@ -92,21 +93,21 @@ def test_the_versions_of_the_libraries_of_the_engines_used_are_recorded_as_insta
 def test_a_plot_with_its_own_engine_and_one_with_its_own_theme_are_recorded_as_such(tmp_path, monkeypatch):
     def edit(text):
         text = add_plot(text, "q", "        plot_engine: python-plotnine\n")
-        return text.replace("          - name: geom_bar\n            params: {}\n      q:",
-                            "          - name: geom_bar\n            params: {}\n          - name: theme_bw\n            params: {base_size: 14}\n      q:")
+        return text.replace("          - name: plotnine_geom_bar\n            params: {}\n      q:",
+                            "          - name: plotnine_geom_bar\n            params: {}\n          - name: modif_theme_bw\n            params: {base_size: 14}\n      q:")
     run = effective_run(tmp_path, monkeypatch, edit)
     plots = run["engines"]["plots"]
     assert plots["q"]["plot_engine"] == "python-plotnine"
     assert {"component": "theme_bw", "params": {"base_size": 14}, "from": "the plot entry"} in plots["p"]["theme"]["components"]
     assert plots["p"]["theme"]["plotnine_default"]["applies"] is False
-    assert plots["q"]["theme"]["components"] == [] or all(not c["component"].startswith("theme_") for c in plots["q"]["theme"]["components"])
+    assert plots["q"]["theme"]["components"] == [] or all(not is_family(c["component"], "theme") for c in plots["q"]["theme"]["components"])
 
 
 def test_a_plot_with_no_theme_records_the_default_of_plotnine_honestly(tmp_path, monkeypatch):
     run = effective_run(tmp_path, monkeypatch)
     theme = run["engines"]["plots"]["p"]["theme"]
-    assert theme["plotnine_default"] == {"applies": True, "name": "theme_gray"}
-    assert [c for c in theme["components"] if c["component"].startswith("theme_")] == []
+    assert theme["plotnine_default"] == {"applies": True, "name": "modif_theme_gray"}
+    assert [c for c in theme["components"] if is_family(c["component"], "theme")] == []
 
 
 def test_a_plot_that_failed_is_recorded_without_a_theme_and_the_record_is_still_written(tmp_path, monkeypatch):
@@ -205,7 +206,7 @@ def test_the_versions_are_those_of_the_engines_that_appear_in_the_record_only():
 
 def test_the_dispatcher_records_the_engine_it_used_and_the_theme_of_the_plot_it_drew():
     import polars as pl
-    recipe = {"plot_engine": "python-plotnine", "plots": {"p": {"mapping": {"x": "x"}, "layers": [{"name": "geom_bar", "params": {}}]}}}
+    recipe = {"plot_engine": "python-plotnine", "plots": {"p": {"mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}
     dispatcher = PlotEngines()
     plot = dispatcher.render(pl.DataFrame({"x": ["a", "b"]}), recipe, "p")
     record = dispatcher.record_of(plot, recipe, "p")

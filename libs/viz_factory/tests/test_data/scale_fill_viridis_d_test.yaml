@@ -4,5 +4,5 @@ plots:
   plot1:
     mapping: {x: category, y: x, fill: category}
     layers:
-      - name: geom_col
-      - name: scale_fill_viridis_d
+      - name: plotnine_geom_col
+      - name: step_scale_fill_viridis_d

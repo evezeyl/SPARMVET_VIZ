@@ -14,7 +14,7 @@ def small():
             "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "B"}],
                             "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]}}},
             "analysis_groups": {"g": {"ui_label": "G", "plots": {
-                "P": {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}],
+                "P": {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}],
                       "tier3": {"steps": [{"action": "polars_sort", "by": ["id"], "maintain_order": True}]}}}}}}
 
 

@@ -8,5 +8,5 @@ plots:
       x: date
       y: value
     layers:
-    - name: geom_point
-    - name: scale_y_date
+    - name: plotnine_geom_point
+    - name: plotnine_scale_y_date

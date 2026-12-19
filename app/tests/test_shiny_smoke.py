@@ -685,7 +685,7 @@ class TestSessionListRefresh:
             f"id: {label}\n"
             "analysis_groups:\n  g:\n    label: G\n    plots:\n      p:\n        label: P\n"
             "        spec:\n          target_dataset: C\n          mapping: {x: a}\n"
-            "          layers:\n            - name: geom_bar\n"
+            "          layers:\n            - name: plotnine_geom_bar\n"
         )
         data = tmp_path / f"{label}.tsv"
         data.write_text("a\tb\n1\t2\n")

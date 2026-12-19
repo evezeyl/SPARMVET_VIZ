@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: stat_bindot
+    - name: plotnine_stat_bindot
       params: {}

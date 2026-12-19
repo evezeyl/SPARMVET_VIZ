@@ -9,5 +9,5 @@ plots:
       y: y
       group: category
     layers:
-    - name: geom_sina
+    - name: modif_geom_sina
       params: {}

@@ -7,5 +7,5 @@ plots:
     mapping:
       sample: y
     layers:
-    - name: stat_qq_line
+    - name: plotnine_stat_qq_line
       params: {}

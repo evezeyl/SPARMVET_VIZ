@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_dotplot
+    - name: plotnine_geom_dotplot
       params: {}

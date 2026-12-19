@@ -12,12 +12,12 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 10
-    - name: scale_color_discrete
+    - name: plotnine_scale_color_discrete
       params:
         name: Group Type
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

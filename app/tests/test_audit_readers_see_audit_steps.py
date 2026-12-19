@@ -27,7 +27,7 @@ HAND_MADE_JOIN = {"action": "polars_join", "right_ingredient": "B", "on": ["k"],
 
 
 def raw_with(tier2=None, tier3=None, tier1=None):
-    plot = {"target_dataset": "T", "mapping": {"x": "v"}, "layers": [{"name": "geom_bar"}]}
+    plot = {"target_dataset": "T", "mapping": {"x": "v"}, "layers": [{"name": "plotnine_geom_bar"}]}
     if tier3 is not None:
         plot["tier3"] = tier3
     table = {"tier1": tier1 if tier1 is not None else {"steps": []}}

@@ -285,7 +285,7 @@ def _schema(cols):
 
 
 def _plot(target):
-    return {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "geom_bar", "params": {}}]}
+    return {"target_dataset": target, "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}
 
 
 def _recipe(joins, plots):

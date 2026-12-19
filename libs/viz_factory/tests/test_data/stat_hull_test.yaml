@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: stat_hull
+    - name: plotnine_stat_hull
       params: {}

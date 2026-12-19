@@ -69,7 +69,7 @@ def plotted(*join_steps):
 
     def table():
         return {"source": {"type": "local_tsv", "path": "x.tsv"}, "input_fields": {c: {"type": "String"} for c in names}, "tier1": {"steps": []}}
-    entry = {"target_dataset": "J", "mapping": {"x": "year"}, "layers": [{"name": "geom_bar"}]}
+    entry = {"target_dataset": "J", "mapping": {"x": "year"}, "layers": [{"name": "plotnine_geom_bar"}]}
     return {"data_schemas": {"A": table(), "R": table()}, "joins": {"J": {"ingredients": [{"dataset_id": "A"}, {"dataset_id": "R"}], "tier1": {"steps": list(join_steps)}}},
             "analysis_groups": {"g": {"plots": {"p1": dict(entry), "p2": dict(entry)}}}}
 

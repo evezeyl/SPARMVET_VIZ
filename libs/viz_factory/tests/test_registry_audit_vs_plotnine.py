@@ -34,12 +34,14 @@ matplotlib.use("Agg")
 
 import viz_factory  # noqa: F401  (registers the components)
 from test_every_yaml_example_renders import NOT_JUDGED, TABLE, layers_of, shape_of
+from utils.component_names import plotnine_name_of
 from utils.errors import VisualizationError
 from viz_factory.parameters import accepted_names, canonical_name, is_layer
 from viz_factory.registry import COMPONENT_SCHEMAS, PLOT_COMPONENTS
 
 DF = TABLE.to_pandas()
-REGISTERED = set(PLOT_COMPONENTS)
+# the plotnine objects some component stands for (an own `step_` component stands for none)
+REGISTERED = {plotnine_name_of(n) for n, s in COMPONENT_SCHEMAS.items() if s["plotnine"] != "own"}
 PLOTNINE = set(plotnine.__all__)
 
 # ---- A. what is not registered ------------------------------------------------------------------------------------
@@ -52,7 +54,7 @@ NOT_COMPONENTS = {
     "stage": "an expression inside a mapping; a recipe maps columns only",
     "arrow": "an argument object of geom_segment and geom_path; a recipe holds data, not objects",
     "as_labeller": "turns a function into a labeller; a recipe holds no function",
-    "ggplot": "the plot itself, built by the factory from `target_dataset` and `mapping`",
+    "ggplot": "the plot itself, built by the factory from `from` and `mapping`",
     "ggsave": "saving a file; the export does it",
     "qplot": "a shortcut that builds a whole plot",
     "save_as_pdf_pages": "saving a file; the export does it",
@@ -60,57 +62,52 @@ NOT_COMPONENTS = {
     "theme_set": "sets a session default theme; the factory keeps none (a recipe names its theme)",
     "theme_update": "changes a session default theme; the factory keeps none",
 }
-# Names plotnine spells twice (identity alias, `colour`, `grey`): the other spelling IS registered, this one is not.
-SPELLINGS_OF_REGISTERED = {
+# Names plotnine spells twice (identity alias, `colour`, `grey`): both spellings are registered, each exact (D-0213).
+SPELLINGS = {
     "geom_bin2d": "geom_bin_2d", "stat_bin2d": "stat_bin_2d", "theme_grey": "theme_gray",
     **{f"scale_colour_{k}": f"scale_color_{k}" for k in (
         "brewer", "cmap", "cmap_d", "continuous", "discrete", "distiller", "gradient", "gradient2", "gradientn", "hue", "identity", "manual")},
 }
-# Real gaps: a plotnine component that no registered name covers. Decision of Eve needed on the group (question Q3).
+# Real gaps: a plotnine object that no component stands for, each with its reason. The 28 others of the 30 of D-0212 are registered.
 KNOWN_MISSING = {
-    "annotation_logticks": "annotation: log ticks on the axes",
-    "annotation_stripes": "annotation: alternating stripes",
-    "expand_limits": "a layer that widens the scale limits",
     "geom_map": "needs geopandas (not installed)",
     "label_both": "a labeller, the value of facet `labeller`; a recipe writes its name",
     "label_context": "a labeller, the value of facet `labeller`; a recipe writes its name",
     "label_value": "a labeller, the value of facet `labeller`; a recipe writes its name",
     "labeller": "builds a labeller from functions; a recipe holds no function",
-    "lims": "scale limits for several aesthetics at once (removes data outside)",
-    "stat_pointdensity": "the stat of geom_pointdensity, which is registered",
-    "theme": "the plotnine `theme()`; the project offers theme_custom for it",
-    "watermark": "a layer that draws an image over the plot",
-    "xlim": "scale limits of x (removes data outside)",
-    "ylim": "scale limits of y (removes data outside)",
-    "scale_stroke": "the stroke scale (the continuous one is registered)",
-    "scale_size_radius": "a size scale",
-    **{f"scale_{a}_{k}": "datetime, ordinal or desaturate variant" for a in ("alpha", "size") for k in ("datetime", "ordinal")
-       if f"scale_{a}_{k}" in PLOTNINE},
-    **{f"scale_{a}_{k}": "datetime, ordinal, desaturate, gray or grey variant" for a in ("color", "colour", "fill")
-       for k in ("datetime", "ordinal", "desaturate", "gray", "grey") if f"scale_{a}_{k}" in PLOTNINE},
+    "xlim": "its limits are positional arguments (`xlim(*limits)`); a recipe passes keywords (open for Eve)",
+    "ylim": "its limits are positional arguments (`ylim(*limits)`); a recipe passes keywords (open for Eve)",
 }
 
 
 def test_every_plotnine_name_is_classified():
-    classified = REGISTERED | set(NOT_COMPONENTS) | set(SPELLINGS_OF_REGISTERED) | set(KNOWN_MISSING)
+    classified = REGISTERED | set(NOT_COMPONENTS) | set(KNOWN_MISSING)
     assert sorted(PLOTNINE - classified) == [], "a plotnine object that is neither registered nor classified: classify it"
 
 
 def test_the_lists_hold_names_plotnine_has_and_the_registry_lacks():
-    for group in (NOT_COMPONENTS, SPELLINGS_OF_REGISTERED, KNOWN_MISSING):
+    for group in (NOT_COMPONENTS, KNOWN_MISSING):
         assert set(group) <= PLOTNINE
         assert not set(group) & REGISTERED, "a name that is registered is still listed as missing"
-    assert set(SPELLINGS_OF_REGISTERED.values()) <= REGISTERED
+
+
+def test_both_spellings_of_the_15_pairs_are_registered_and_exact():
+    assert len(SPELLINGS) == 15
+    for other, registered in SPELLINGS.items():
+        assert other in PLOTNINE and registered in PLOTNINE
+        for spelling in (other, registered):
+            assert COMPONENT_SCHEMAS[f"plotnine_{spelling}"]["plotnine"] == "exact", spelling
 
 
 def test_the_numbers_of_the_audit():
-    assert len(PLOTNINE) == 232 and len(REGISTERED & PLOTNINE) == 169
-    assert (len(NOT_COMPONENTS), len(SPELLINGS_OF_REGISTERED), len(KNOWN_MISSING)) == (13, 15, 35)
+    assert len(PLOTNINE) == 232 and len(REGISTERED & PLOTNINE) == 212
+    assert (len(NOT_COMPONENTS), len(KNOWN_MISSING)) == (13, 7)
+    assert len(PLOTNINE) == len(REGISTERED & PLOTNINE) + len(NOT_COMPONENTS) + len(KNOWN_MISSING)
 
 
 def test_a_missing_spelling_is_an_alias_or_the_same_signature_as_the_registered_one():
     import inspect
-    for other, registered in SPELLINGS_OF_REGISTERED.items():
+    for other, registered in SPELLINGS.items():
         a, b = getattr(plotnine, other), getattr(plotnine, registered)
         if a is b:
             continue
@@ -121,33 +118,33 @@ def test_a_missing_spelling_is_an_alias_or_the_same_signature_as_the_registered_
 
 # name -> (what it is, the plotnine call it makes or None). The verdict of the audit; the evidence is in the design file.
 OWN = {
-    "facet_rows": ("one-call convenience", "facet_grid(rows=...)"),
-    "facet_cols": ("one-call convenience", "facet_grid(cols=...)"),
-    "coord_lims": ("one-call convenience", "coord_cartesian(xlim, ylim)"),
-    "guide_title": ("one-call convenience", "guides(<aes>=guide_legend(title=...))"),
-    "guide_ncol": ("one-call convenience", "guides(<aes>=guide_legend(ncol=...))"),
-    "guide_nrow": ("one-call convenience", "guides(<aes>=guide_legend(nrow=...))"),
-    "guide_reverse": ("one-call convenience", "guides(<aes>=guide_legend(reverse=...))"),
-    "guide_direction": ("one-call convenience", "guides(<aes>=guide_legend(direction=...))"),
-    "guide_none": ("one-call convenience", "guides(<aes>=False)"),
-    "guide_label": ("broken, cannot work today", "guide_legend(labels=...) which plotnine refuses"),
-    "theme_legend_position": ("one-call convenience", "theme(legend_position=...)"),
-    "theme_custom": ("one-call convenience", "theme(**settings), with dict -> element conversion"),
-    "scale_color_viridis_c": ("one-call convenience", "scale_color_cmap(cmap_name=...)"),
-    "scale_color_viridis_d": ("one-call convenience", "scale_color_cmap_d(cmap_name=...)"),
-    "scale_fill_viridis_c": ("one-call convenience", "scale_fill_cmap(cmap_name=...)"),
-    "scale_fill_viridis_d": ("one-call convenience", "scale_fill_cmap_d(cmap_name=...)"),
-    "theme_dashboard": ("project preset", "theme_bw(base_size=14)"),
-    "theme_publication": ("project preset", "theme_classic(base_size=11)"),
-    "facet_labeller": ("setter on the facet already on the plot", None),
-    "facet_margins": ("setter on the facet already on the plot", None),
-    "facet_scales": ("setter on the facet already on the plot", None),
-    "facet_space": ("setter on the facet already on the plot", None),
+    "step_facet_rows": ("one-call convenience", "facet_grid(rows=...)"),
+    "step_facet_cols": ("one-call convenience", "facet_grid(cols=...)"),
+    "step_coord_lims": ("one-call convenience", "coord_cartesian(xlim, ylim)"),
+    "step_guide_title": ("one-call convenience", "guides(<aes>=guide_legend(title=...))"),
+    "step_guide_ncol": ("one-call convenience", "guides(<aes>=guide_legend(ncol=...))"),
+    "step_guide_nrow": ("one-call convenience", "guides(<aes>=guide_legend(nrow=...))"),
+    "step_guide_reverse": ("one-call convenience", "guides(<aes>=guide_legend(reverse=...))"),
+    "step_guide_direction": ("one-call convenience", "guides(<aes>=guide_legend(direction=...))"),
+    "step_guide_none": ("one-call convenience", "guides(<aes>=False)"),
+    "step_guide_label": ("broken, cannot work today", "guide_legend(labels=...) which plotnine refuses"),
+    "step_theme_legend_position": ("one-call convenience", "theme(legend_position=...)"),
+    "step_theme_custom": ("one-call convenience", "theme(**settings), with dict -> element conversion"),
+    "step_scale_color_viridis_c": ("one-call convenience", "scale_color_cmap(cmap_name=...)"),
+    "step_scale_color_viridis_d": ("one-call convenience", "scale_color_cmap_d(cmap_name=...)"),
+    "step_scale_fill_viridis_c": ("one-call convenience", "scale_fill_cmap(cmap_name=...)"),
+    "step_scale_fill_viridis_d": ("one-call convenience", "scale_fill_cmap_d(cmap_name=...)"),
+    "step_theme_dashboard": ("project preset", "theme_bw(base_size=14)"),
+    "step_theme_publication": ("project preset", "theme_classic(base_size=11)"),
+    "step_facet_labeller": ("setter on the facet already on the plot", None),
+    "step_facet_margins": ("setter on the facet already on the plot", None),
+    "step_facet_scales": ("setter on the facet already on the plot", None),
+    "step_facet_space": ("setter on the facet already on the plot", None),
 }
 
 
 def test_the_names_that_plotnine_does_not_have_are_the_22_with_a_verdict():
-    own_in_registry = {n for n in REGISTERED if not hasattr(plotnine, n)}
+    own_in_registry = {n for n in PLOT_COMPONENTS if not hasattr(plotnine, plotnine_name_of(n))}
     assert own_in_registry == set(OWN)
     assert {n for n, s in COMPONENT_SCHEMAS.items() if s["plotnine"] == "own"} == set(OWN)
     assert len(OWN) == 22
@@ -160,14 +157,14 @@ def test_no_plotnine_name_equals_an_own_name_even_under_the_other_spelling():
     def spellings(name):
         return {name, name.replace("color", "colour"), name.replace("colour", "color"), name.replace("gray", "grey"), name.replace("grey", "gray")}
     for name in OWN:
-        assert not spellings(name) & PLOTNINE, name
+        assert not spellings(plotnine_name_of(name)) & PLOTNINE, name
     text = ""
     for module in pkgutil.walk_packages(plotnine.__path__, "plotnine."):
         spec = module.module_finder.find_spec(module.name)
         if spec and spec.origin and spec.origin.endswith(".py"):
             text += open(spec.origin, encoding="utf-8").read()
     for name in OWN:
-        assert not re.search(rf"\b(def|class)\s+{name}\b", text), f"plotnine defines {name}"
+        assert not re.search(rf"\b(def|class)\s+{plotnine_name_of(name)}\b", text), f"plotnine defines {name}"
 
 
 def test_every_own_component_says_so_and_says_what_it_calls():
@@ -179,10 +176,10 @@ def test_every_own_component_says_so_and_says_what_it_calls():
 
 
 @pytest.mark.parametrize("name, sentence", [
-    ("coord_lims", "the same call as coord_cartesian"),
-    ("scale_color_viridis_c", "calls scale_color_cmap"),
-    ("theme_dashboard", "theme_bw with `base_size` 14"),
-    ("theme_publication", "theme_classic with `base_size` 11"),
+    ("step_coord_lims", "the same call as coord_cartesian"),
+    ("step_scale_color_viridis_c", "calls scale_color_cmap"),
+    ("step_theme_dashboard", "theme_bw with `base_size` 14"),
+    ("step_theme_publication", "theme_classic with `base_size` 11"),
 ])
 def test_the_stated_call_is_the_call_made(name, sentence):
     assert sentence in COMPONENT_SCHEMAS[name]["description"]
@@ -237,7 +234,7 @@ def build(name, params, direct):
     for layer in ([{"name": base}] if base else []) + layers:
         if layer["name"] == name:
             spec = copy.deepcopy(params)
-            p = p + getattr(plotnine, name)(**spec) if direct else PLOT_COMPONENTS[name](p, spec)
+            p = p + getattr(plotnine, plotnine_name_of(name))(**spec) if direct else PLOT_COMPONENTS[name](p, spec)
         else:
             p = PLOT_COMPONENTS[layer["name"]](p, copy.deepcopy(layer.get("params") or {}))
     return p
@@ -260,7 +257,7 @@ def example_params(name):
 
 
 def test_there_are_exact_components_to_audit():
-    assert len(EXACT) == 123
+    assert len(EXACT) == 193
 
 
 @pytest.mark.parametrize("name", EXACT)
@@ -271,7 +268,7 @@ def test_exact_with_its_example_gives_the_same_plot_as_plotnine(name):
         assert through[1] == direct[1]
         return
     assert snapshot(through[1]) == snapshot(direct[1]), f"{name}: the registry builds another plot than plotnine"
-    if is_layer(getattr(plotnine, name)):
+    if is_layer(getattr(plotnine, plotnine_name_of(name))):
         # a geom or a stat: what it draws is its computed table (the picture of a density costs seconds and adds nothing to it)
         assert attempt(lambda: drawn_data(through[1])) == attempt(lambda: drawn_data(direct[1])), f"{name}: other drawn data than plotnine"
     elif name not in NOT_JUDGED:
@@ -290,8 +287,11 @@ def test_exact_with_no_parameter_gives_the_same_object_or_the_same_error_as_plot
 
 
 # no parameter, and plotnine refuses: the parameters plotnine needs are required in the schema too
-REQUIRED = {"scale_color_gradientn": "colors", "scale_fill_gradientn": "colors", "scale_color_manual": "values", "scale_fill_manual": "values",
-            "scale_alpha_manual": "values", "scale_size_manual": "values", "scale_shape_manual": "values", "scale_linetype_manual": "values"}
+REQUIRED = {"plotnine_scale_color_gradientn": "colors", "plotnine_scale_fill_gradientn": "colors", "plotnine_scale_colour_gradientn": "colors",
+            "plotnine_scale_color_manual": "values", "plotnine_scale_fill_manual": "values", "plotnine_scale_colour_manual": "values",
+            "plotnine_scale_alpha_manual": "values", "plotnine_scale_size_manual": "values", "plotnine_scale_shape_manual": "values",
+            "plotnine_scale_linetype_manual": "values", "plotnine_annotate": "geom", "plotnine_watermark": "filename",
+            "plotnine_xlab": "label", "plotnine_ylab": "label"}
 
 
 def test_the_components_that_need_a_parameter_say_so():
@@ -300,15 +300,15 @@ def test_the_components_that_need_a_parameter_say_so():
 
 
 # defaults plotnine has and the form cannot show (not a plain value): listed, never silent
-UNSHOWN_DEFAULTS = {"nan": 36, "{}": 8, "after_stat": 14, "(-inf, inf)": 4}
+UNSHOWN_DEFAULTS = {"nan": 51, "{}": 8, "after_stat": 14, "(-inf, inf)": 4}
 
 
-def test_the_defaults_the_form_does_not_show_are_the_audited_62():
+def test_the_defaults_the_form_does_not_show_are_the_audited_77():
     import inspect
     from viz_factory.parameters import is_layer
     counts = {"nan": 0, "{}": 0, "after_stat": 0, "(-inf, inf)": 0}
     for name in EXACT:
-        obj = getattr(plotnine, name)
+        obj = getattr(plotnine, plotnine_name_of(name))
         if is_layer(obj):
             layer = obj().to_layer()
             defaults = {**layer.stat.DEFAULT_AES, **layer.stat.DEFAULT_PARAMS, **layer.geom.DEFAULT_AES, **layer.geom.DEFAULT_PARAMS}
@@ -327,18 +327,19 @@ def test_the_defaults_the_form_does_not_show_are_the_audited_62():
 
 # ---- D. what a modified component is to plotnine -------------------------------------------------------------------
 
-# a plotnine element, position or guide object cannot be added to a plot in plotnine: the component adapts it to a plot step
-NOT_ADDABLE = ["element_blank", "element_line", "element_rect", "element_text", "guide_colorbar", "guide_colourbar", "guide_legend",
-               "position_dodge", "position_dodge2", "position_fill", "position_identity", "position_jitter", "position_jitterdodge",
-               "position_nudge", "position_stack"]
+# a plotnine element, position or guide object is a plotnine object that plotnine does not add to a plot with `+` (it is the typed value in its slot,
+# D-0254, D-0277): the component adapts it to a plot step
+NOT_ADDABLE = ["modif_element_blank", "modif_element_line", "modif_element_rect", "modif_element_text", "modif_guide_colorbar", "modif_guide_colourbar", "modif_guide_legend",
+               "modif_position_dodge", "modif_position_dodge2", "modif_position_fill", "modif_position_identity", "modif_position_jitter", "modif_position_jitterdodge",
+               "modif_position_nudge", "modif_position_stack"]
 # equal to the direct plotnine call when the change it makes is not used
-SAME_WHEN_UNUSED = ["annotate", "facet_grid", "geom_jitter", "geom_sina", "ggtitle", "guides", "scale_alpha", "scale_color_hue", "scale_fill_hue",
-                    "scale_size", "scale_size_area", "scale_x_continuous", "scale_y_continuous", "stat_sina", "theme_538", "theme_bw",
-                    "theme_classic", "theme_dark", "theme_gray", "theme_light", "theme_linedraw", "theme_matplotlib", "theme_minimal",
-                    "theme_seaborn", "theme_tufte", "theme_void", "theme_xkcd", "xlab", "ylab"]
-DIFFERENT = ["stat_identity"]
+SAME_WHEN_UNUSED = ["modif_annotate", "modif_facet_grid", "modif_geom_jitter", "modif_geom_sina", "modif_ggtitle", "modif_guides", "modif_scale_alpha", "modif_scale_color_hue", "modif_scale_fill_hue",
+                    "modif_scale_size", "modif_scale_size_area", "modif_scale_x_continuous", "modif_scale_y_continuous", "modif_stat_sina", "modif_theme_538", "modif_theme_bw",
+                    "modif_theme_classic", "modif_theme_dark", "modif_theme_gray", "modif_theme_light", "modif_theme_linedraw", "modif_theme_matplotlib", "modif_theme_minimal",
+                    "modif_theme_seaborn", "modif_theme_tufte", "modif_theme_void", "modif_theme_xkcd", "modif_xlab", "modif_ylab"]
+DIFFERENT = ["modif_stat_identity"]
 # a recipe text for `fun` is blocked for now (D-0274): no recipe example of it exists, so it is pinned by its own test below
-BLOCKED_TEXT = ["stat_function"]
+BLOCKED_TEXT = ["modif_stat_function"]
 
 
 def test_the_three_groups_are_the_modified_components():
@@ -368,17 +369,21 @@ def test_these_modified_components_give_another_plot_than_plotnine(name):
 
 
 def test_stat_function_refuses_a_text_where_plotnine_takes_a_function():
-    p = ggplot(DF, aes(**shape_of("stat_function", layers_of("stat_function"))[1]))
-    through = attempt(lambda: PLOT_COMPONENTS["stat_function"](p, {"fun": "lambda x: x"}))
+    p = ggplot(DF, aes(**shape_of("modif_stat_function", layers_of("modif_stat_function"))[1]))
+    through = attempt(lambda: PLOT_COMPONENTS["modif_stat_function"](p, {"fun": "lambda x: x"}))
     assert through[0] == "error" and "blocked for now" in str(through[1])
-    assert attempt(lambda: PLOT_COMPONENTS["stat_function"](p, {"fun": lambda x: x}))[0] == "ok"
+    assert attempt(lambda: PLOT_COMPONENTS["modif_stat_function"](p, {"fun": lambda x: x}))[0] == "ok"
 
 
-def test_no_exact_plotnine_object_is_registered_next_to_a_modified_one_today():
-    exact_wrapped = {tuple(s["wraps"][0]["attr_path"]) for s in COMPONENT_SCHEMAS.values() if s["plotnine"] == "exact" and s.get("wraps")}
-    with_neighbour = [n for n, s in COMPONENT_SCHEMAS.items()
-                      if s["plotnine"] == "modified" and s.get("wraps") and tuple(s["wraps"][0]["attr_path"]) in exact_wrapped]
-    assert with_neighbour == []
+def test_every_modified_component_with_a_plot_object_has_its_exact_neighbour_except_the_four_left_open():
+    """D-0091, D-0210: an exact `plotnine_<name>` is registered next to a `modif_<name>`. Not registered, each for a reason:
+    the 15 whose plotnine object is a typed value in its slot, not a layer (NOT_ADDABLE; D-0254, D-0277) and four that are open for Eve: the factory seeds
+    geom_jitter, geom_sina and stat_sina by name (D-0056), so a twin would not be plotnine's own call, and stat_function
+    waits for its own decision (D-0275)."""
+    open_for_eve = {"modif_geom_jitter", "modif_geom_sina", "modif_stat_sina", "modif_stat_function"}
+    without = {n for n, s in COMPONENT_SCHEMAS.items()
+               if s["plotnine"] == "modified" and "plotnine_" + plotnine_name_of(n) not in PLOT_COMPONENTS}
+    assert without == set(NOT_ADDABLE) | open_for_eve
 
 
 # ---- the checker must be able to fail ------------------------------------------------------------------------------
@@ -399,10 +404,10 @@ HIDDEN_IN_FORM_TOTAL = 165
 HIDDEN_COMPONENTS = 21
 # of those, the ones a recipe cannot pass even when it writes them: the component sends every key it does not know to `theme(...)`, which refuses it
 CANNOT_BE_WRITTEN = {
-    "theme_matplotlib": ["fname", "rc", "use_defaults"],
-    "theme_seaborn": ["context", "font", "font_scale", "style"],
-    "theme_tufte": ["ticks"],
-    "theme_xkcd": ["length", "randomness", "scale", "stroke_color", "stroke_size"],
+    "modif_theme_matplotlib": ["fname", "rc", "use_defaults"],
+    "modif_theme_seaborn": ["context", "font", "font_scale", "style"],
+    "modif_theme_tufte": ["ticks"],
+    "modif_theme_xkcd": ["length", "randomness", "scale", "stroke_color", "stroke_size"],
 }
 FUNCTION_OR_TABLE = {"rescaler", "oob", "data", "mapping"}
 
@@ -452,7 +457,7 @@ def test_a_hidden_parameter_is_written_through_the_component_unless_it_is_one_of
                 if base:  # noqa: B023 -- called in the same loop iteration, no late binding
                     p = PLOT_COMPONENTS[base](p, {})  # noqa: B023 -- called in the same loop iteration, no late binding
                 spec = {parameter: copy.deepcopy(value)}  # noqa: B023 -- called in the same loop iteration, no late binding
-                if name == "stat_function":  # noqa: B023 -- called in the same loop iteration, no late binding
+                if name == "modif_stat_function":  # noqa: B023 -- called in the same loop iteration, no late binding
                     spec["fun"] = lambda x: x
                 if direct:
                     return p + getattr(plotnine, COMPONENT_SCHEMAS[name]["wraps"][0]["attr_path"][-1])(**spec)  # noqa: B023 -- called in the same loop iteration, no late binding
@@ -466,16 +471,16 @@ def test_a_hidden_parameter_is_written_through_the_component_unless_it_is_one_of
 
 def run_layers(mapping, layers):
     from viz_factory.viz_factory import VizFactory, draw_checked
-    figure = draw_checked(VizFactory().render(TABLE, {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": layers}}}, "p"))
+    figure = draw_checked(VizFactory().render(TABLE, {"plots": {"p": {"from": "d", "mapping": mapping, "layers": layers}}}, "p"))
     return [t.get_text() for axis in figure.axes for t in axis.get_xticklabels()]
 
 
 DEFECTS = {
-    "theme_seaborn offers base_size and refuses it": ("theme_seaborn", {"base_size": 12}),
-    "theme_matplotlib offers base_size and refuses it": ("theme_matplotlib", {"base_size": 12}),
-    "theme_seaborn style cannot be reached": ("theme_seaborn", {"style": "whitegrid"}),
-    "theme_seaborn context cannot be reached": ("theme_seaborn", {"context": "talk"}),
-    "theme_matplotlib rc cannot be reached": ("theme_matplotlib", {"rc": {"axes.grid": True}}),
+    "theme_seaborn offers base_size and refuses it": ("modif_theme_seaborn", {"base_size": 12}),
+    "theme_matplotlib offers base_size and refuses it": ("modif_theme_matplotlib", {"base_size": 12}),
+    "theme_seaborn style cannot be reached": ("modif_theme_seaborn", {"style": "whitegrid"}),
+    "theme_seaborn context cannot be reached": ("modif_theme_seaborn", {"context": "talk"}),
+    "theme_matplotlib rc cannot be reached": ("modif_theme_matplotlib", {"rc": {"axes.grid": True}}),
 }
 
 
@@ -483,13 +488,13 @@ DEFECTS = {
 @pytest.mark.xfail(strict=True, reason="defect of the audit: the wrapper sends every key to theme(), which refuses it (not fixed here)")
 def test_defect_the_theme_setting_works(label):
     name, params = DEFECTS[label]
-    run_layers({"x": "x", "y": "y"}, [{"name": "geom_point"}, {"name": name, "params": params}])
+    run_layers({"x": "x", "y": "y"}, [{"name": "plotnine_geom_point"}, {"name": name, "params": params}])
 
 
 TEXT_AS_LIST = {
-    "labels: abc on a continuous scale": ("scale_x_continuous", {"breaks": [10, 50, 90], "labels": "abc"}, {"x": "x", "y": "y"}),
-    "limits: abc on a brewer scale": ("scale_color_brewer", {"limits": "abc"}, {"x": "x", "y": "y", "color": "g"}),
-    "breaks: abc on a manual scale": ("scale_color_manual", {"values": ["red", "blue", "green"], "breaks": "abc"}, {"x": "x", "y": "y", "color": "g"}),
+    "labels: abc on a continuous scale": ("modif_scale_x_continuous", {"breaks": [10, 50, 90], "labels": "abc"}, {"x": "x", "y": "y"}),
+    "limits: abc on a brewer scale": ("plotnine_scale_color_brewer", {"limits": "abc"}, {"x": "x", "y": "y", "color": "g"}),
+    "breaks: abc on a manual scale": ("plotnine_scale_color_manual", {"values": ["red", "blue", "green"], "breaks": "abc"}, {"x": "x", "y": "y", "color": "g"}),
 }
 
 
@@ -498,12 +503,12 @@ TEXT_AS_LIST = {
 def test_defect_a_text_where_a_list_is_meant_is_refused(label):
     name, params, mapping = TEXT_AS_LIST[label]
     with pytest.raises(VisualizationError):
-        run_layers(mapping, [{"name": "geom_point"}, {"name": name, "params": params}])
+        run_layers(mapping, [{"name": "plotnine_geom_point"}, {"name": name, "params": params}])
 
 
 def test_defect_guide_label_fails_on_every_use_and_says_so():
     with pytest.raises(VisualizationError, match="guide_label cannot work"):
-        run_layers({"x": "x", "y": "y", "color": "g"}, [{"name": "geom_point"}, {"name": "guide_label", "params": {"mapping": "color", "labels": ["a"]}}])
+        run_layers({"x": "x", "y": "y", "color": "g"}, [{"name": "plotnine_geom_point"}, {"name": "step_guide_label", "params": {"mapping": "color", "labels": ["a"]}}])
 
 
 # ---- what a description says must be true ---------------------------------------------------------------------------

@@ -1,0 +1,5717 @@
+{
+ "annotate": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "annotate",
+       "params": {
+        "geom": "text",
+        "label": "n=42",
+        "x": 2020,
+        "y": 80
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cbd3088ff5dacae87f54747ac32479d533f3669452ee96338fc3c3ed326c9322",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_cartesian": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_cartesian",
+       "params": {
+        "xlim": [
+         0,
+         100
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "8a8dd94756873b80f9c2d006cdc2a30c90293b62e125c077b0d7f065a16bb420",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_equal": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_equal"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "983b20745115ab8fb67ef097a5f96585df7e68f6e10786e2745907e409a35472",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_fixed": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_fixed",
+       "params": {
+        "ratio": 1
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "983b20745115ab8fb67ef097a5f96585df7e68f6e10786e2745907e409a35472",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_flip": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_flip"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "097f86e236db2326e843a9f775206513bd89eca5a4be9cfe8dfd6ad29692f38f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_lims": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_lims",
+       "params": {
+        "xlim": [
+         0,
+         100
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "8a8dd94756873b80f9c2d006cdc2a30c90293b62e125c077b0d7f065a16bb420",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "coord_trans": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "coord_trans",
+       "params": {
+        "x": "log10"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "82e6b2fd58d7e6dc968878984d7dab3bd50a9117582c3d3a16521b9a3c351633",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "element_blank": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "element_blank",
+       "params": {
+        "target": "panel_grid_minor"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e2c7a2a43bbcf85e5446ebd2b3c75c41b1345fc417e2da594038da366625a12f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "element_line": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "element_line",
+       "params": {
+        "colour": "#eeeeee",
+        "target": "panel_grid_major"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f3e546d7f1416c56d5e7f5987f212d3d603470fb27e478a2de10b0b7c0a53f2c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "element_rect": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "element_rect",
+       "params": {
+        "fill": "white",
+        "target": "panel_background"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7c7e164d9fbf70019a049f9ad92a5bdf56ba25b2e875426de35d58ba36296154",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "element_text": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "element_text",
+       "params": {
+        "angle": 45,
+        "hjust": 1,
+        "target": "axis_text_x"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d6d063f9601d3920fab9480d6be21b5e91fcb18b257d7d795fb092be08147171",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_cols": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_cols",
+       "params": {
+        "facets": "Year"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6331151f451dca24be902c9b1d4a902dfb9c61653300ebdf2e7bb3f4f59b0ac8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_grid": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_grid",
+       "params": {
+        "cols": "Country",
+        "rows": "Year"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "0f7028de5cbc0f3d593f2c9a15f51d2be6fcc9862c22a93c3cfe12c766c4e2d4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_labeller": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "Country"
+       }
+      },
+      {
+       "name": "facet_labeller",
+       "params": {
+        "labeller": "label_both"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "42fa9487205929ce09cd484366e9a171b494c365094d56570930901333349142",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_margins": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_grid",
+       "params": {
+        "cols": "Year",
+        "rows": "Country"
+       }
+      },
+      {
+       "name": "facet_margins",
+       "params": {
+        "margins": true
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "43c3657593e40700dd7b825e468656193b2430fdec48e0386970a41e77cab36a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_null": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_null"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_rows": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_rows",
+       "params": {
+        "facets": "Country"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d5adc2c995111165fb5c34155476a27b977252f99fa0e738f40de6722599e13a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_scales": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "Country"
+       }
+      },
+      {
+       "name": "facet_scales",
+       "params": {
+        "scales": "free_y"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e4a84bed178c0ad7ecd0d3b3b0d0e132ba914dc71717462395202d0ddaab41e4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_space": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_grid",
+       "params": {
+        "cols": "Year",
+        "rows": "Country",
+        "scales": "free_y"
+       }
+      },
+      {
+       "name": "facet_space",
+       "params": {
+        "space": "free_y"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9c72da56b4977ab3f6ff2e1d23821743bd9b9643077080eba4ca4c39e32ecfae",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "facet_wrap": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "facet_wrap",
+       "params": {
+        "facets": "Country",
+        "ncol": 3
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "3b5f38defbbcf6201e796d69eaa2b3239b55572717f5e6ed97f45bc8f64c8bb2",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_abline": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_abline",
+       "params": {
+        "intercept": 0,
+        "slope": 1
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4391ddb09bb2a3a4ebfe75bf1a0001651cdc3bbf343c478fe73a65c3e7d9269a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_area": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_area"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "ff1e02d4b3e172502a5b7e5499497a3a198c5f8c51d5a8b32a1113e71eaf66cb",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_bar": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_bin_2d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bin_2d",
+       "params": {
+        "bins": 30
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6f8ab10c5fd591233af31f4461ead17aded5ecce1ca20db6fd6e8d75ee553d88",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_blank": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_blank"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "da0364bb5a7348cffaa505ba801a2b45fb3a35afd64d9698373bf2ab0a5b9c40",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_boxplot": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_boxplot"
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "74dd70ecb6286d03732ac5ea1813fba134b2f71669db7fafb43973b83d1d58ba",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_col": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_col"
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "eeb467cfcc3ef5e22a20f2ab0ec9cab5709a8bbb95517b580b6df2b81eaf92bc",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_count": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_count"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4fa115039b2cf863b50d84ba67f791905b43f46e411fe864aa71573a53441e93",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_crossbar": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_crossbar",
+       "params": {
+        "width": 0.2
+       }
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "y",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c23053cd1b1bd5ed7b0b3d73457d2603a3a887506f33f1a1f2ea0f7225193812",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_density": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_density"
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "26e1e8b1b942f921e3f8b8a340f099a775f25ae2beea0fb9ff21f35ed9b9e427",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_density_2d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_density_2d"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2cb22dd78595b31c14c375cf5a8d0378585d1992803f0d65c3979fb9e0efea4e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_dotplot": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_dotplot",
+       "params": {
+        "binwidth": 1
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "5de086fd2c6dc17774c166f6236128e91e98f3c97fad0815c969d650082ae961",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_errorbar": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_errorbar",
+       "params": {
+        "width": 0.2
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "61431d7b2517d36b0816ff54873ca1fedd2266e850a201211a6258aecff07ee1",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_errorbarh": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_errorbarh",
+       "params": {
+        "height": 0.2
+       }
+      }
+     ],
+     "mapping": {
+      "xmax": "xhi",
+      "xmin": "xlo",
+      "y": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "47cbfd93a3230b295070f51c13c232f6ef1636b0ddbb1c4e7cce472d4d98b213",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_freqpoly": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_freqpoly",
+       "params": {
+        "bins": 30
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7079f9837973e28cc2f375c95e75011b0ddba7b8ec8bfd3d2f07ed48762df5ef",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_histogram": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_histogram",
+       "params": {
+        "bins": 30
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9d9ade0be977ed08733e8e1fb35d200f8a64c4cafa8070c03af233cfd2fd159b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_hline": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_hline",
+       "params": {
+        "yintercept": 90
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "fa9b498b7e14e10fabf00f2110ab5c1fabfe45e5aa8b181d465320179b249feb",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_jitter": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_jitter",
+       "params": {
+        "height": 0,
+        "width": 0.2
+       }
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "da1f443e7c91361be47cd96d80d56e74aecc0fc7d8e3820d48512c08df03dc86",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_label": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_label",
+       "params": {
+        "size": 8
+       }
+      }
+     ],
+     "mapping": {
+      "label": "lab",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c105722f4b9f0f7946f4ccaede89632fb248adaae702483e2928e13ecab127c0",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_line": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_line"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9684fdca82de98fd9c20155a0ee37804291f2a01b310ca77ac9b4ecb2e75ad5b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_linerange": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_linerange"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6782feb20c5c4a14d8775e926bd921d482c690ebcc9c87ce3d3695385e976e5b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_path": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_path"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "3c33df12aae68db911db1730fd1e302aac90479cb01fe3f95c29cfe80f4a892f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_point": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_pointdensity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_pointdensity"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e65375ad619c19b1aa1e6c860a300c76f1341b45c42f1fe1ebf69d13a80301a5",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_pointrange": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_pointrange"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "3c085941cc26d97de2069e9a27462cc885ac4930d50ca4c43e9db0321cc9ad8c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_polygon": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_polygon"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "296a6e16823d257f72373c029242c51b5769f12ee9d530eec5dafca55681644b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_qq": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_qq"
+      }
+     ],
+     "mapping": {
+      "sample": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "3614b5b49d4ba5d4ed5925716e624e3b7582070764a8d0234e538360114c61b7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_qq_line": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_qq"
+      },
+      {
+       "name": "geom_qq_line"
+      }
+     ],
+     "mapping": {
+      "sample": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "dcc02d3cff9fa372c0a1fc2332e6159cecb46ffcc8fbab4f16a206fca020b4a2",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_quantile": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_quantile",
+       "params": {
+        "quantiles": [
+         0.25,
+         0.5,
+         0.75
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a51722cb9a59246dd51840fdb9584f9a243a985e3332dc319b292f7e4411510b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_raster": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_raster"
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "Year",
+      "y": "s"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f8d2ff0649d6dec5e3d7383ce758d3bf9b48186347adda61063f23007cf7700e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_rect": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_rect"
+      }
+     ],
+     "mapping": {
+      "xmax": "xhi",
+      "xmin": "xlo",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a631ad718d019bcb3eae5d32d0e2989a9b14d8efb28b01e37cebff7dcd22770d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_ribbon": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_ribbon",
+       "params": {
+        "alpha": 0.3
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y",
+      "ymax": "hi",
+      "ymin": "lo"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "766f8cd72d37c8bd6f00c12fb8917d97f3c0d628c082f0e755a0d042ee613171",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_rug": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_rug",
+       "params": {
+        "alpha": 0.3
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c55802fc5871840fd790353e0e1cd51682f59e241d0b1a8bfabbc7511d36375a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_segment": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_segment"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "xend": "xe",
+      "y": "y",
+      "yend": "ye"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "b888603fc5763f76f088dc4e0624039b3502eedd74e5928477e3e1dccb5f4025",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_sina": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_sina",
+       "params": {
+        "random_state": 0
+       }
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9dbde137924ebbe35bf36e1612c094f7930a370480818f6731e913c927a863b4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_smooth": {
+  "field": "exact",
+  "not_drawn": "the example asks for loess, which needs scikit-misc (not installed)",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_smooth",
+       "params": {
+        "method": "loess"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": null
+ },
+ "geom_spoke": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_spoke"
+      }
+     ],
+     "mapping": {
+      "angle": "s",
+      "radius": "s",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "822b954c5ef8717850034bdba83b415b4be06e5153c357712ad82a6b88f754b6",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_step": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_step"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "854ac6a5ea3fe99203d8b181e05ef0f5c87e433a7a7dc5e228d0a4d7ab55c465",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_text": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_text",
+       "params": {
+        "size": 8
+       }
+      }
+     ],
+     "mapping": {
+      "label": "lab",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "76079859d6f60a68970bf7b2d7db20cd80ecd9dc0d956bb7597cd6464bcebc26",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_tile": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_tile"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "681e22863f10151d70eb2149409bd0553e7095eeaf7884969ebd35f06c386b9b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_violin": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_violin"
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "47ea2298f74d39494087b1dfa33979befd55b7d6a1012fe9273c41d721cca943",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "geom_vline": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_vline",
+       "params": {
+        "xintercept": 2020
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "39858c8996645c2a42c5f72b79a07686171015d60a9c25fdbf9dfa05263337f8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "ggtitle": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "ggtitle",
+       "params": {
+        "title": "AMR prevalence by year"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "485c050c33890bfeefbb861109a91d5ee25bc3768526c661af7b3f112d73999d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_colorbar": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_colorbar",
+       "params": {
+        "mapping": "fill"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_colourbar": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_colourbar",
+       "params": {
+        "mapping": "fill"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_direction": {
+  "field": "own",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_direction",
+       "params": {
+        "direction": "horizontal",
+        "mapping": "fill"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6d9d0363418fc246df7ec4ec0ef0e0a002ccd5535403172655a46e5679b0e5d4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_label": {
+  "field": "own",
+  "not_drawn": "calls guide_legend(labels=...), which plotnine refuses",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_label",
+       "params": {
+        "labels": [
+         "Susceptible",
+         "Resistant"
+        ],
+        "mapping": "fill"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": null
+ },
+ "guide_legend": {
+  "field": "modified",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_legend",
+       "params": {
+        "mapping": "fill",
+        "nrow": 2
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_ncol": {
+  "field": "own",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_ncol",
+       "params": {
+        "mapping": "fill",
+        "ncol": 3
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_none": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_none",
+       "params": {
+        "mapping": "fill"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_nrow": {
+  "field": "own",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_nrow",
+       "params": {
+        "mapping": "fill",
+        "nrow": 2
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_reverse": {
+  "field": "own",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_reverse",
+       "params": {
+        "mapping": "fill",
+        "reverse": true
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guide_title": {
+  "field": "own",
+  "note": "drawn by the code before the rename. Not reproduced: the six guide_ hashes were re-recorded (a9771e0eb) because the code before the rename draws the values here today, in every order tried; the first recording is not explained (which libraries it imported was not recorded).",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guide_title",
+       "params": {
+        "mapping": "fill",
+        "title": "Resistance class"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "ad5f7e78fdcfd9ed47420ae0db0012c3d53420ac496cbcd4deace865b1bebe5b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "guides": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "guides",
+       "params": {
+        "color": "legend",
+        "fill": "colorbar"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "labs": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "labs",
+       "params": {
+        "fill": "Resistance",
+        "title": "My Plot Title",
+        "x": "Year",
+        "y": "Count"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f4e48ab9bbfd127d04a0e12c1b0a2df396857d678720dd3731f3e633c5a3005c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_dodge": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      },
+      {
+       "name": "position_dodge"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_dodge2": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      },
+      {
+       "name": "position_dodge2",
+       "params": {
+        "padding": 0.1
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_fill": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      },
+      {
+       "name": "position_fill"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "03aaac64f1e641d40a6e0dce192392a9da224668558358230299fee60a03ebff",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_identity": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      },
+      {
+       "name": "position_identity"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_jitter": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "position_jitter",
+       "params": {
+        "width": 0.2
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "46ff2e31ac48a285a94dff4464d45e41fa91ce57d138752f871d6c790bf21bf7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_jitterdodge": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "position_jitterdodge",
+       "params": {
+        "dodge_width": 0.75
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "64817842897dd9954138fcc8c748495d628e76f9a31fa4a546ef787ab2a743c5",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_nudge": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_text"
+      },
+      {
+       "name": "position_nudge",
+       "params": {
+        "y": 0.5
+       }
+      }
+     ],
+     "mapping": {
+      "label": "lab",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "00277c16c8ef8d06167500d65c7639573f2d401ace9fd0fed56ce1c26a5da323",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "position_stack": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_bar"
+      },
+      {
+       "name": "position_stack"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_alpha": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_alpha",
+       "params": {
+        "range": [
+         0.3,
+         1.0
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "alpha": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "fcdb6571ae667af2519cb29a2debf03221eef63c22b53150b1bade3a50fa6d62",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_alpha_continuous": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_alpha_continuous",
+       "params": {
+        "range": [
+         0.2,
+         1.0
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "alpha": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "822f8cfd251052f68c0a2f57d49d97512d66044f9b8b79a20bffa5a279e0d4a7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_alpha_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_alpha_discrete"
+      }
+     ],
+     "mapping": {
+      "alpha": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "fd5161439fdb5ae5ad71c8f697616c573849bf9303d68c15a591463162e1ffbc",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_alpha_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_alpha_identity"
+      }
+     ],
+     "mapping": {
+      "alpha": "s",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4304b35c41ce141a6ca91b1a5dd98146eccea87ae3474125bfd91924a2deada9",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_alpha_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_alpha_manual",
+       "params": {
+        "values": [
+         0.3,
+         0.6,
+         1.0
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "alpha": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "23ac610dafefa03c99f8d48c8f7b86ad379d1c2528de97b797bcc55c8500e301",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_brewer": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_brewer",
+       "params": {
+        "palette": "Set1",
+        "type": "qual"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d34e41f1a75e41df7960a8ed5febdcb76615d4935b1becc2629a47e8f642b839",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_cmap": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_cmap",
+       "params": {
+        "cmap_name": "viridis"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d1eed20d9890e2c44bc7dbb3766e1e2b1923f96d65711fadaa9773f264d153ec",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_cmap_d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_cmap_d",
+       "params": {
+        "cmap_name": "tab10"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "80eb28b29f72ea384edbddce96fae046af0bee6b7515feeffdf444795ce5a636",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_continuous": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_continuous"
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d1eed20d9890e2c44bc7dbb3766e1e2b1923f96d65711fadaa9773f264d153ec",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_discrete"
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "caf3c028f308caef1738f40f1b12022a27d7c6b443b74dcfa0548fa1c6d961f7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_distiller": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_distiller",
+       "params": {
+        "palette": "Blues"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2260c8413aa53a1cf60dc8b324deabbc490cf809e42a010d954da91075b44285",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_gradient": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_gradient",
+       "params": {
+        "high": "#56B1F7",
+        "low": "#132B43"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6a56d06423c84a49f4df0e5724531c6cda878161dc13195ee10745b66c895622",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_gradient2": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_gradient2",
+       "params": {
+        "high": "red",
+        "low": "blue",
+        "mid": "white",
+        "midpoint": 0
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c86427a251d89c87ce935df340f73e42f6d45dd0c38dd2b90a324d96e5fc0ef9",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_gradientn": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_gradientn",
+       "params": {
+        "colors": [
+         "blue",
+         "white",
+         "red"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "72069cd211784b82df3f3ce166426fc55ce113de98ca3afe966e9a2823f00005",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_hue": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_hue",
+       "params": {
+        "h": [
+         0,
+         360
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f3896d6db6522ee4c8af9c89e71469cbc72227b8e635b5ba9f773d5be54deea2",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_identity"
+      }
+     ],
+     "mapping": {
+      "colour": "colr",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a98db2f439c96273c1189f832743e1a0876d85677dfc4b564fae35faf314277c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_manual",
+       "params": {
+        "values": [
+         "#345beb",
+         "#10a395",
+         "#ffc107"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "156b263ef102a39cd982a51c1933e2d13d05f10b4d9b525a18900b5db469d0a2",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_viridis_c": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_viridis_c",
+       "params": {
+        "option": "viridis"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d1eed20d9890e2c44bc7dbb3766e1e2b1923f96d65711fadaa9773f264d153ec",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_color_viridis_d": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_color_viridis_d",
+       "params": {
+        "option": "viridis"
+       }
+      }
+     ],
+     "mapping": {
+      "color": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "be2b7dbde15fb078bd3f374ca3eb6dd062fce2ce4fe3831667961a6c9c686ee7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_brewer": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_brewer",
+       "params": {
+        "palette": "Set2",
+        "type": "qual"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "74383fb4e9e25067d10f2b6d28079d8804fc1cdb90de2de899901c9ab8fa6013",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_cmap": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_cmap",
+       "params": {
+        "cmap_name": "plasma"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7eea5ba7cdea9b1acd25ad538bfe4247111fd7589ae6425b3920e91c19dafc96",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_cmap_d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_cmap_d",
+       "params": {
+        "cmap_name": "Set2"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "74383fb4e9e25067d10f2b6d28079d8804fc1cdb90de2de899901c9ab8fa6013",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_continuous": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_continuous"
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "67d7f41acba6082adaa3ba98ae31f2876b43a06b1c57f418546c966e0a95d55d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_discrete"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a773fa6571c9337b4d26666612439d65ee0d2e76702f6e369c5659b27301dc7a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_distiller": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_distiller",
+       "params": {
+        "palette": "RdYlBu",
+        "type": "div"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f005d4a718652e09439ad073d87bb03a84bdf3eb3d15f42c94173db36ecc697e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_gradient": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_gradient",
+       "params": {
+        "high": "#345beb",
+        "low": "white"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "624478d9a1499964360ebe96c65a6eb7cd82003bca92f8a4864a9e840e768ede",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_gradient2": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_gradient2",
+       "params": {
+        "high": "red",
+        "low": "blue",
+        "mid": "white",
+        "midpoint": 0
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "02c4fb075cec2e6b2c44d58376e5e5d45e286999fbfd0fff9a396eb6af26f53c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_gradientn": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_gradientn",
+       "params": {
+        "colors": [
+         "blue",
+         "white",
+         "red"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "ad613ba289762f6a14fbb15555486dc129797a84c72e1e64ddbd955ed901a89a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_hue": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_hue"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a773fa6571c9337b4d26666612439d65ee0d2e76702f6e369c5659b27301dc7a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_identity"
+      }
+     ],
+     "mapping": {
+      "fill": "colr",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7f17a01c5c3e8e1e37f405b16794e825b3f836f4d8bf92e51082968f78406325",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_manual",
+       "params": {
+        "values": [
+         "#345beb",
+         "#10a395",
+         "#ffc107"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f68a57e6fb6c19b89335c35ca85dbb01b683a947c91cff34a273492060d20bf9",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_viridis_c": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_viridis_c",
+       "params": {
+        "option": "viridis"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "67d7f41acba6082adaa3ba98ae31f2876b43a06b1c57f418546c966e0a95d55d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_fill_viridis_d": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_fill_viridis_d",
+       "params": {
+        "option": "viridis"
+       }
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e20ef404adc42a5ed7c0069fb40d3f2a5f6628fd571e86e67bd1ed00e8673f08",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_linetype": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_linetype"
+      }
+     ],
+     "mapping": {
+      "linetype": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_linetype_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_linetype_discrete"
+      }
+     ],
+     "mapping": {
+      "linetype": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_linetype_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_linetype_identity"
+      }
+     ],
+     "mapping": {
+      "linetype": "lt",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_linetype_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_linetype_manual",
+       "params": {
+        "values": [
+         "solid",
+         "dashed",
+         "dotted"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "linetype": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_shape": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_shape"
+      }
+     ],
+     "mapping": {
+      "shape": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c04f0da0c50a87644160cd3f08130884ee7998fe8bc0a4040ff4513762990ae8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_shape_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_shape_discrete"
+      }
+     ],
+     "mapping": {
+      "shape": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c04f0da0c50a87644160cd3f08130884ee7998fe8bc0a4040ff4513762990ae8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_shape_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_shape_identity"
+      }
+     ],
+     "mapping": {
+      "shape": "shp",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "eba89a20064943483ef21c7f06f1d90bc56af57b7e2269f49a142268ef500b7b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_shape_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_shape_manual",
+       "params": {
+        "values": [
+         "o",
+         "s",
+         "^"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "shape": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "673889921ae940c37f132bc0263e8a6c53bef6a33f8f4aac0cf3fcac1f318bd6",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size",
+       "params": {
+        "range": [
+         1,
+         8
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "size": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a8d05393c4477d56c01feb6eed789a7a6f7244be4bbcc101e64590845799aba6",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size_area": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size_area",
+       "params": {
+        "max_size": 10
+       }
+      }
+     ],
+     "mapping": {
+      "size": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9f047bd144da78a8c4668f77af88eb5f42b04442b65e42c7fc941ada6a6c482f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size_continuous": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size_continuous",
+       "params": {
+        "range": [
+         1,
+         10
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "size": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a7fe9506b38ac0e220c1bbe5c4949d6db052d8b8b90634d1b42e048e8c4869d8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size_discrete"
+      }
+     ],
+     "mapping": {
+      "size": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "32e2965b6a864d4b59cd37dbaa5fe7f16457eeac923acb8a6831b09ef078b136",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size_identity"
+      }
+     ],
+     "mapping": {
+      "size": "s",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "63d5bc6db66ac57dc9dd7417a47b30fc9ccb0cfc5abffdf8841882bcc0edb6f1",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_size_manual": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_size_manual",
+       "params": {
+        "values": [
+         2,
+         4,
+         8
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "size": "g",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "1921bb829d9605012efe81a0dce855428e571531420a5a5f8fd67147fab90df4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_stroke_continuous": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_stroke_continuous",
+       "params": {
+        "range": [
+         0.5,
+         2.0
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "stroke": "v",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9abe202a6c60a76607cf541fb8ffce8960adf7af1414601cbfef1ecf5532d5f1",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_stroke_identity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_stroke_identity"
+      }
+     ],
+     "mapping": {
+      "stroke": "s",
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f76a25ba1b160000175b51d0122d806a875db59900e8006013040b739cee6653",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_continuous": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_continuous",
+       "params": {
+        "breaks": [
+         0,
+         25,
+         50,
+         75,
+         100
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "v",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f9ea43432959a1258888fe3f8192cb2bb96470f9b6c5bae5662c601edbe8a64e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_date": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_date",
+       "params": {
+        "date_labels": "%Y"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "d",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "5941a422434bba239490fa96b2deb7700c11f068fe3a4502728630b246a61280",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_datetime": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_datetime",
+       "params": {
+        "date_labels": "%Y-%m"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "dtm",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4a0c11f7c56c211197c032c82cfb1f7644fe0b1e5dc576e8d3a37a36cc664eed",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_discrete",
+       "params": {
+        "limits": [
+         "cat_a",
+         "cat_b",
+         "cat_c"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e3d6339cf9d8df65114cd3b6dff4342e8b430583e33e213492de8c9901e8ed0a",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_log10": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_log10"
+      }
+     ],
+     "mapping": {
+      "x": "v",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7675cdded18136fbffaa0cada8be7082e0e49cf039ec2400207b6f458b54def0",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_reverse": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_reverse"
+      }
+     ],
+     "mapping": {
+      "x": "v",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a18771da944ffed9c217c75af75e1857142e91995397a5cf94288bcd047b365f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_sqrt": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_sqrt"
+      }
+     ],
+     "mapping": {
+      "x": "v",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "836b9f84be541544698784904bc370ba2eaf0162e586957130e64ddf18c96b21",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_symlog": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_symlog"
+      }
+     ],
+     "mapping": {
+      "x": "v",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "da99409149152375af9d9effd88d4f92df15fd681756c5b811b7492f315076e7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_x_timedelta": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_x_timedelta"
+      }
+     ],
+     "mapping": {
+      "x": "td",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "be314dacda785dbb0264f174c8dc9d1eaacd2d7fd0911a2dd6dc12d693048592",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_continuous": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_continuous",
+       "params": {
+        "limits": [
+         0,
+         100
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4d6f5fd377e772e8cdd2b2b8fbd44cddd3e74fd4098079e8d5ab364b7354c4b8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_date": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_date",
+       "params": {
+        "date_labels": "%Y"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "d"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9825d0745ee39df99b7df736b15b26cbc808f3aed77eeb6057d4aff3a9615211",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_datetime": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_datetime",
+       "params": {
+        "date_labels": "%Y-%m"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "dtm"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "efa47c7d01b3dbd136ab92f1d6d844854dafe086286f2265db091260c1752270",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_discrete": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_discrete",
+       "params": {
+        "limits": [
+         "low",
+         "medium",
+         "high"
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e62aa7aedb8447982dda5af7d1bdb7b6fc25bb1553e8882face5be466f343a32",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_log10": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_log10"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d268f7fd7e94372de5b32d6752108ea9ee20dc714e20e2f1e51ddc2a8a03a514",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_reverse": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_reverse"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2fedb07e8e3b9fb948dad9c0a90e0f235b7411655d3dbae2912b4e38a294a8e1",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_sqrt": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_sqrt"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "5557a7d9060170a9afb1c2e869e4a92b85ad943e8b45d22e500a98ff0c75de1b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_symlog": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_symlog"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a255d2f2d64d7686fb19b499e683eaa0a918c62de6f536b1146f4356dc734aee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "scale_y_timedelta": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "scale_y_timedelta"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "td"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "6eb56627808dab5d93efb22c2b987b0031e318907baded0f54193bbbfa93c0a9",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_bin": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_bin",
+       "params": {
+        "bins": 20
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "b8cebae9f9f988a21e576ba98043a21e70785295d58998016cd0f8381505038c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_bin_2d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_bin_2d",
+       "params": {
+        "bins": 20
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "713860bf3a13d2cda2c5b9370bd2501f06f5d8e4b261e2750dabbcd99f3ec365",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_bindot": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_bindot",
+       "params": {
+        "binwidth": 1
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c54cb0e97342a359c718b9289000bc2b31a149e0ea50d8a6ef6743fbd8522d5e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_boxplot": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_boxplot"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "f6b9a356246150e43eb1c8ba9e77ab01a7618322e4a931a594d9acff886f5aa8",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_count": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_count"
+      }
+     ],
+     "mapping": {
+      "fill": "g",
+      "x": "g"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "cca28dda195b742019a5128b16e85c46665528389e02fe5826579560c87c0eee",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_density": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_density",
+       "params": {
+        "adjust": 1.5
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "0f0a28c0765525d6d77ec30ec4d84ec62ecc709bfb0e8e44f4ac22342890865f",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_density_2d": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_density_2d",
+       "params": {
+        "contour": true
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2cb22dd78595b31c14c375cf5a8d0378585d1992803f0d65c3979fb9e0efea4e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_ecdf": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_ecdf"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "10beb43590408e4b821990f621aae8ad95e0a8ec084d3e669a3121616b56cb3e",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_ellipse": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_ellipse",
+       "params": {
+        "level": 0.95
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "a7be033526b22298fcbb31578f6def6739bc16fe1475f03d5743fd84789a983d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_function": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_line"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9684fdca82de98fd9c20155a0ee37804291f2a01b310ca77ac9b4ecb2e75ad5b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_hull": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_hull"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c70b109f21ff100b53e9ea64c1f05b6095c56c5737f51433ca6843a8e08fd2dc",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_identity": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_identity"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "da0364bb5a7348cffaa505ba801a2b45fb3a35afd64d9698373bf2ab0a5b9c40",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_qq": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_qq",
+       "params": {
+        "distribution": "norm"
+       }
+      }
+     ],
+     "mapping": {
+      "sample": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "3614b5b49d4ba5d4ed5925716e624e3b7582070764a8d0234e538360114c61b7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_qq_line": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_qq_line"
+      }
+     ],
+     "mapping": {
+      "sample": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "47901f8d745dcd9f75ef590fd0b635dd64efe314d9ab33cb8c40e955ca2a86ab",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_quantile": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_quantile",
+       "params": {
+        "quantiles": [
+         0.1,
+         0.5,
+         0.9
+        ]
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "10645e7ca78c39462984dc580c1b70c94b68bece0e9e45e20877117c5e724058",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_sina": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_sina",
+       "params": {
+        "random_state": 0
+       }
+      }
+     ],
+     "mapping": {
+      "x": "g",
+      "y": "v"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "9dbde137924ebbe35bf36e1612c094f7930a370480818f6731e913c927a863b4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_smooth": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_smooth",
+       "params": {
+        "method": "lm"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "09f7f02c43a13395e8eb217acafde2112e5904e83e6fb57dd7af6cfdb95d73f3",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_sum": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_sum"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "4fa115039b2cf863b50d84ba67f791905b43f46e411fe864aa71573a53441e93",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_summary": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_summary",
+       "params": {
+        "fun_data": "mean_se"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e93e57fc533806e3583027ae0be3e0f29d420948dcc0e8a929bf31915c4d8ddf",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_summary_bin": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_summary_bin",
+       "params": {
+        "bins": 20,
+        "fun_data": "mean_se"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "309918fc0814146efb841082505ea48d4dfb93a67af9f1a8d1581cee088203ec",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_unique": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_unique"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "stat_ydensity": {
+  "field": "exact",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "stat_ydensity",
+       "params": {
+        "scale": "width"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "938e00887c2f3aea18451d18477b8caf871f6db209c9c7e5ded8d7e7a2c7fb0c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_538": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_538"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c7271049518856f347d7a43c72a55d3d68c7b192a0f8c69f372f32deba53d2ad",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_bw": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_bw"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7c2aaf920b5d063880b2c27ea4fa0a28992c5650bf8b2bb84bb5b7164f9516cc",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_classic": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_classic"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c49cf078826c5fdb2e28fc82bd1f340cf2ce002b48c2a4d069a822b029f5fcaf",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_custom": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_custom",
+       "params": {
+        "axis_text_x": {
+         "name": "element_text",
+         "params": {
+          "angle": 45,
+          "hjust": 1
+         }
+        }
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d6d063f9601d3920fab9480d6be21b5e91fcb18b257d7d795fb092be08147171",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_dark": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_dark"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2a03d077933374037c0fdb30dfff1125e0e5c8c33620d93eca90f9dbfd59c4a7",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_dashboard": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_dashboard"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7d400bfe66bf6848a5e06f89cbabd8522c233d224e1a87b388eb4c91d01b0910",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_gray": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_gray"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_legend_position": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_legend_position",
+       "params": {
+        "position": "bottom"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d8832ebd953fb75a152e11193c35113c06194a5fe8a5782b2af3eb0d3eabf967",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_light": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_light"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "b6b6f00fb79c82eb9e781112ed2329be44b622cb7cadf43b82e875d4b012c14d",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_linedraw": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_linedraw"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7227a4f0dfa3db7c2e3e08c9a5bc5a64c3f50a3ac3567458282e43033d505f1c",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_matplotlib": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_matplotlib"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "04d36d1f79f8566e56df330130a16f75dacdfbdb5d9aebcefbcfc79585898f6b",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_minimal": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_minimal"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "94960a20122cc4b84d8c756030acb89dc57a4e95bf42a2811dbbfc22cc87c263",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_publication": {
+  "field": "own",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_publication"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "c49cf078826c5fdb2e28fc82bd1f340cf2ce002b48c2a4d069a822b029f5fcaf",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_seaborn": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_seaborn"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "115023b41095a92dbfba42897bf561d6cbb18401a5b30fd8b39acef45d5b4e15",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_tufte": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_tufte"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "7c7e164d9fbf70019a049f9ad92a5bdf56ba25b2e875426de35d58ba36296154",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_void": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_void"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "e43e5bcb4531fe2b7ab6f298a7d61a190ae073b93714e9937bda9b6f4b28b598",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "theme_xkcd": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "theme_xkcd"
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "d13178ef08263dd07a00562fdfe9005dee7caab534b425dd481505105bab3648",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "xlab": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "xlab",
+       "params": {
+        "label": "Year of isolation"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "2722cb5f0b9ef5dd8c756b6a187f52c9e8f762e3e01d9dea9871102f54896ae6",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ },
+ "ylab": {
+  "field": "modified",
+  "recipe": {
+   "plots": {
+    "p": {
+     "layers": [
+      {
+       "name": "geom_point"
+      },
+      {
+       "name": "ylab",
+       "params": {
+        "label": "Number of isolates"
+       }
+      }
+     ],
+     "mapping": {
+      "x": "x",
+      "y": "y"
+     },
+     "target_dataset": "d"
+    }
+   }
+  },
+  "sha256": "79cb1389fbeb135e7b053596976b445669b8d779106f86716a4edaa954fa9db4",
+  "shape": [
+   480,
+   640,
+   4
+  ]
+ }
+}

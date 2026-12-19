@@ -11,5 +11,5 @@ plots:
       x: group
       fill: group
     layers:
-    - name: geom_bar
-    - name: scale_fill_hue
+    - name: plotnine_geom_bar
+    - name: modif_scale_fill_hue

@@ -22,12 +22,12 @@ from viz_gallery.taxonomy import (display_axes, example_name, example_taxonomy, 
 RECIPE = "data_analysis_recipe.yaml"
 AXES = ["family", "pattern", "difficulty", "geom", "show", "sample_size"]
 TAXONOMY = {"family": "Ranking", "pattern": "1 Numeric, 1 Categorical", "difficulty": "Simple", "show": "ranking", "sample_size": "any"}
-SPEC = {"mapping": {"x": "species", "y": "value"}, "layers": [{"name": "labs", "params": {"title": "T"}}, {"name": "geom_col", "params": {}}]}
+SPEC = {"mapping": {"x": "species", "y": "value"}, "layers": [{"name": "plotnine_labs", "params": {"title": "T"}}, {"name": "plotnine_geom_col", "params": {}}]}
 META = "## My Plot\n\n> an old strip\n\n### Suitability\nUse it to compare.\n"
 PNG = b"\x89PNG\r\n\x1a\n"
 # the info fields the gallery profile requires (GP08), neutral test values; the Gallery shows them
 INFO = {"contact": "tester@example.org", "source_url": "https://example.org/source", "submission_date": "2026-01-01"}
-CATALOGS = {"actions": {}, "components": {"geom_col", "labs"}, "component_arguments": {"geom_col": None, "labs": None}}
+CATALOGS = {"actions": {}, "components": {"plotnine_geom_col", "plotnine_labs"}, "component_arguments": {"plotnine_geom_col": None, "plotnine_labs": None}}
 
 
 def _recipe(name="my_plot", gallery="assets/gallery_data", **changes):
@@ -61,8 +61,8 @@ def test_the_six_axes_come_from_the_specification_in_order():
 
 def test_the_geom_is_the_first_geom_or_stat_layer():
     assert first_geom(SPEC) == "geom_col"
-    assert first_geom({"layers": [{"name": "stat_ecdf"}, {"name": "geom_point"}]}) == "stat_ecdf"
-    assert first_geom({"layers": [{"name": "labs"}, {"name": "theme_minimal"}]}) == ""
+    assert first_geom({"layers": [{"name": "plotnine_stat_ecdf"}, {"name": "plotnine_geom_point"}]}) == "stat_ecdf"
+    assert first_geom({"layers": [{"name": "plotnine_labs"}, {"name": "modif_theme_minimal"}]}) == ""
     assert first_geom({}) == "" and first_geom(None) == ""
 
 
@@ -252,7 +252,7 @@ def test_an_empty_gallery_gives_an_empty_index(tmp_path):
 
 def test_the_catalogs_are_passed_to_the_checker_and_the_coverage_says_so(tmp_path):
     _write_example(tmp_path, "my_plot")
-    catalogs = {"components": {"geom_col"}, "component_arguments": {"geom_col": None}}
+    catalogs = {"components": {"plotnine_geom_col"}, "component_arguments": {"plotnine_geom_col": None}}
     examples = GalleryManager(str(tmp_path)).check_examples(catalogs)
     assert examples.coverage == {"structure", "components"}
     assert any("[PS04]" in reason and "labs" in reason for reason in examples.rejected["my_plot"])
@@ -304,13 +304,13 @@ def test_a_submission_with_an_unknown_layer_name_is_refused_and_leaves_nothing(t
     """The same catalogs as the app: a layer name that is not a registered component is not called valid (D-0050)."""
     monkeypatch.chdir(tmp_path)
     manager = GalleryManager("assets/gallery_data")
-    spec = {**SPEC, "layers": [{"name": "labs", "params": {"title": "T"}}, {"name": "geom_colum", "params": {}}]}
+    spec = {**SPEC, "layers": [{"name": "plotnine_labs", "params": {"title": "T"}}, {"name": "geom_colum", "params": {}}]}
     with pytest.raises(ValueError, match="geom_colum"):
         _submit(manager, tmp_path, plot_spec=spec)
     assert list(Path("assets/gallery_data").iterdir()) == []
 
 
-@pytest.mark.parametrize("catalogs", [{}, {"actions": {}}, {"components": {"geom_col", "labs"}}], ids=["none", "no-components", "no-actions"])
+@pytest.mark.parametrize("catalogs", [{}, {"actions": {}}, {"components": {"plotnine_geom_col", "plotnine_labs"}}], ids=["none", "no-components", "no-actions"])
 def test_a_check_that_did_not_cover_the_actions_and_the_components_is_refused(tmp_path, monkeypatch, catalogs):
     monkeypatch.chdir(tmp_path)
     manager = GalleryManager("assets/gallery_data")

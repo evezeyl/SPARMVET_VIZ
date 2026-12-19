@@ -46,7 +46,7 @@ def recipe() -> dict:
     a = minimal_schema({"sample_id": "String", "v": "Float64"}, entity_key="sample_id", label='A')
     b = minimal_schema({"sample_id": "String", "w": "Int64", "g": "String"}, entity_key="sample_id", label='B')
     j = minimal_join(["A", "B"], [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left", "maintain_order": "left_right"}])
-    plots = {"p": {"ui_label": "P", "target_dataset": "J", "mapping": {"x": "sample_id"}, "layers": [{"name": "geom_bar"}]}}
+    plots = {"p": {"ui_label": "P", "target_dataset": "J", "mapping": {"x": "sample_id"}, "layers": [{"name": "plotnine_geom_bar"}]}}
     return minimal_recipe("r", schemas={"A": a, "B": b}, joins={"J": j}, plots=plots)
 
 

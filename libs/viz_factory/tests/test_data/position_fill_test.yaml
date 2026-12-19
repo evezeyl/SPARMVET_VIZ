@@ -15,11 +15,11 @@ plots:
       fill: group
       color: subgroup
     layers:
-    - name: geom_bar
+    - name: plotnine_geom_bar
       params:
         stat: identity
         width: 0.8
-    - name: position_fill
-    - name: theme_bw
+    - name: modif_position_fill
+    - name: modif_theme_bw
       params:
         base_size: 14

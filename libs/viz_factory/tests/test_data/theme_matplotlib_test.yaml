@@ -9,5 +9,5 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_point
-    - name: theme_matplotlib
+    - name: plotnine_geom_point
+    - name: modif_theme_matplotlib

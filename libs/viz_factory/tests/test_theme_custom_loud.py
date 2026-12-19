@@ -19,12 +19,12 @@ DF = pl.DataFrame({"x": [1.0, 2.0, 3.0], "y": [3.0, 1.0, 2.0], "g": ["a", "b", "
 
 
 def plot(layer, mapping=None):
-    spec = {"target_dataset": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "geom_point"}, layer]}
+    spec = {"from": "d", "mapping": mapping or {"x": "x", "y": "y"}, "layers": [{"name": "plotnine_geom_point"}, layer]}
     return VizFactory().render(DF, {"plots": {"p": spec}}, "p")
 
 
 def custom(**settings):
-    return {"name": "theme_custom", "params": settings}
+    return {"name": "step_theme_custom", "params": settings}
 
 
 def test_an_unknown_element_name_is_refused_naming_setting_name_choices_and_closest():
@@ -34,7 +34,7 @@ def test_an_unknown_element_name_is_refused_naming_setting_name_choices_and_clos
     assert "axis_text_x" in text and "'element_texxt'" in text
     for existing in ("element_text", "element_line", "element_rect", "element_blank"):
         assert existing in text
-    assert "write name: element_text" in text   # the closest match
+    assert "write name: modif_element_text" in text   # the closest match
 
 
 def test_an_unknown_element_name_with_no_close_match_lists_the_choices():
@@ -45,19 +45,19 @@ def test_an_unknown_element_name_with_no_close_match_lists_the_choices():
 
 def test_element_blank_with_parameters_is_refused_not_ignored():
     with pytest.raises(VisualizationError) as raised:
-        plot(custom(axis_text_x={"name": "element_blank", "params": {"size": 9}})).draw()
+        plot(custom(axis_text_x={"name": "modif_element_blank", "params": {"size": 9}})).draw()
     assert "element_blank" in str(raised.value) and "size" in str(raised.value)
 
 
 def test_a_valid_element_blank_still_draws():
-    plot(custom(panel_grid_minor={"name": "element_blank"})).draw()
-    plot(custom(panel_grid_minor={"name": "element_blank", "params": {}})).draw()
+    plot(custom(panel_grid_minor={"name": "modif_element_blank"})).draw()
+    plot(custom(panel_grid_minor={"name": "modif_element_blank", "params": {}})).draw()
 
 
 @pytest.mark.parametrize("value", [
     {"params": {"size": 9}},                                  # no name
-    {"name": "element_text", "params": [1]},                  # params not a mapping
-    {"name": "element_text", "params": {"sizee": 9}},         # a parameter the element does not have
+    {"name": "modif_element_text", "params": [1]},                  # params not a mapping
+    {"name": "modif_element_text", "params": {"sizee": 9}},         # a parameter the element does not have
 ])
 def test_the_other_bad_element_dicts_are_refused_loudly_by_plotnine(value):
     with pytest.raises(VisualizationError) as raised:
@@ -67,20 +67,20 @@ def test_the_other_bad_element_dicts_are_refused_loudly_by_plotnine(value):
 
 def test_a_named_theme_given_an_element_dict_points_to_theme_custom():
     with pytest.raises(VisualizationError) as raised:
-        plot({"name": "theme_bw", "params": {"axis_text_x": {"name": "element_text", "params": {"size": 9}}}}).draw()
+        plot({"name": "modif_theme_bw", "params": {"axis_text_x": {"name": "modif_element_text", "params": {"size": 9}}}}).draw()
     text = str(raised.value)
-    assert "Suggestion:" in text and "theme_custom" in text
+    assert "Suggestion:" in text and "step_theme_custom" in text
 
 
 def test_theme_custom_with_a_plotnine_refusal_gets_no_theme_custom_suggestion():
     with pytest.raises(VisualizationError) as raised:
-        plot(custom(axis_textt_x={"name": "element_text", "params": {"size": 9}})).draw()
+        plot(custom(axis_textt_x={"name": "modif_element_text", "params": {"size": 9}})).draw()
     assert "Suggestion:" not in str(raised.value)
 
 
 def legend_side(position):
     """Where the drawn legend sits against the panel: top, bottom, left, right, or none when no legend is drawn."""
-    figure = plot({"name": "theme_legend_position", "params": {"position": position}}, {"x": "x", "y": "y", "color": "g"}).draw()
+    figure = plot({"name": "step_theme_legend_position", "params": {"position": position}}, {"x": "x", "y": "y", "color": "g"}).draw()
     figure.canvas.draw()
     renderer = figure.canvas.get_renderer()
     panel = figure.axes[0].get_window_extent(renderer)

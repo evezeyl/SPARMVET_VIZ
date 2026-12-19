@@ -12,13 +12,13 @@ plots:
       y: y
       color: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 10
-    - name: scale_color_distiller
+    - name: plotnine_scale_color_distiller
       params:
         palette: Spectral
         type: div
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

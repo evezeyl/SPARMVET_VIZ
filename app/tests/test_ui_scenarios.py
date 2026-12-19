@@ -40,7 +40,7 @@ class TestUIScenarios(unittest.TestCase):
         df = pl.DataFrame({"sample_id": [1, 2], "growth": [0.5, 0.8]})
 
         def recipe(mapping):
-            return {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": [{"name": "geom_point"}]}},
+            return {"plots": {"p": {"target_dataset": "d", "mapping": mapping, "layers": [{"name": "plotnine_geom_point"}]}},
                     "plot_defaults": {}}
 
         with self.assertRaises(VisualizationError) as raised:

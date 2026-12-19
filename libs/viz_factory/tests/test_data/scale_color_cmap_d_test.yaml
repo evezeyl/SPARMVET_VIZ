@@ -4,5 +4,5 @@ plots:
   plot1:
     mapping: {x: x, y: y, color: category}
     layers:
-      - name: geom_point
-      - name: scale_color_cmap_d
+      - name: plotnine_geom_point
+      - name: plotnine_scale_color_cmap_d

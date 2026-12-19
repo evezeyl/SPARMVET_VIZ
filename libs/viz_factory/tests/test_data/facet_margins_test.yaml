@@ -11,13 +11,13 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 6
-    - name: facet_grid
+    - name: modif_facet_grid
       params:
         facets: row_group ~ col_group
         margins: true
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

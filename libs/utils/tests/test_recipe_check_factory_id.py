@@ -33,6 +33,6 @@ def test_factory_id_in_a_plot_entry_is_refused():
 def test_factory_id_in_a_layer_is_refused():
     raw = copy.deepcopy(valid())
     layers = plot_of(raw).setdefault("layers", [])
-    layers.append({"name": "geom_bar", "factory_id": "bar_logic"})
+    layers.append({"name": "plotnine_geom_bar", "factory_id": "bar_logic"})
     found = [p for p in problems(raw) if p.severity == "E" and "factory_id" in (p.message + p.path)]
     assert found, [(p.code, p.path, p.message) for p in problems(raw)]

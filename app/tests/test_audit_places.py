@@ -38,8 +38,8 @@ def small():
                             "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": "id", "how": "left"}]},
                             "tier2": {"steps": [{"action": "polars_sort", "by": ["id"], "maintain_order": True}]}}},
             "analysis_groups": {"g": {"ui_label": "G", "plots": {
-                "P": {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}]},
-                "Q": {"target_dataset": "X", "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}]}}}}}
+                "P": {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}]},
+                "Q": {"target_dataset": "X", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}]}}}}}
 
 
 def test_plots_below_lists_each_plot_once_in_the_order_of_the_recipe():
@@ -86,7 +86,7 @@ def test_the_rule_of_places_covers_a_table_and_the_plot_below_it_together():
 
 def test_two_plots_on_one_table_are_two_separate_places_and_may_be_chosen_together():
     raw = small()
-    raw["analysis_groups"]["g"]["plots"]["P2"] = {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "geom_col"}]}
+    raw["analysis_groups"]["g"]["plots"]["P2"] = {"target_dataset": "J", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_col"}]}
     graph = build_graph(raw)
     assert graph.chosen_places_problem(["T3:P", "T3:P2"]) is None
     assert graph.chosen_places_problem(["T3:P", "T1:X"]) is None, "a plot and a table that is not above it are separate decisions' places"

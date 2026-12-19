@@ -4,9 +4,11 @@ import polars as pl
 from plotnine import ggplot, aes
 from typing import Dict, Any, List
 # Explicit imports to ensure registration occurs
+from viz_factory.old_names import OLD_COMPONENT_NAMES, old_name_refusal
 from viz_factory.registry import get_component
 from viz_factory.plot_config_resolver import (
     _VALID_PLOT_DEFAULTS_KEYS, BATCHED_COMPONENTS, default_titles, resolve_plot_config, spec_key_names, unknown_spec_keys)
+from utils.component_names import plotnine_name_of
 from utils.random_layers import is_random_layer, is_seed_value, position_of
 from viz_factory.font_check import font_problems, family_text, settings_text
 from viz_factory.group_order import install_deterministic_groups
@@ -60,6 +62,7 @@ def _generator(seed):
     return np.random.RandomState(int(seed))
 
 
+# plotnine objects the factory seeds by name (the component is `modif_<name>`; D-0056, ADR-090)
 JITTER_COMPONENTS = ("geom_jitter", "position_jitter", "position_jitterdodge")
 
 
@@ -79,7 +82,7 @@ def _seed_random_components(layer_name: str, params: dict, random_state) -> dict
         params["position"] = position_jitter(random_state=_generator(params.pop("random_state", random_state)))
     elif position == "position_jitterdodge":
         params["position"] = position_jitterdodge(random_state=_generator(params.pop("random_state", random_state)))
-    elif layer_name in JITTER_COMPONENTS and not (layer_name == "geom_jitter" and "position" in params):
+    elif plotnine_name_of(layer_name) in JITTER_COMPONENTS and not (plotnine_name_of(layer_name) == "geom_jitter" and "position" in params):
         params["random_state"] = _generator(params.get("random_state", random_state))
     elif is_random_layer(layer_name, params):
         # sina and a bootstrapped summary: the seed is a parameter of the stat
@@ -347,7 +350,7 @@ class VizFactory:
             where = layer_label(tier, number, str(layer_name))
 
             if not layer_name:
-                raise plot_failure(plot_id, "a layer has no name", "write name: geom_point (or another component) for every layer",
+                raise plot_failure(plot_id, "a layer has no name", "write name: plotnine_geom_point (or another component) for every layer",
                                    layer=where)
             if layer_name not in BATCHED_COMPONENTS:
                 _refuse_unseeded_layer(layer_name, layer_params, plot_id, where)
@@ -357,6 +360,11 @@ class VizFactory:
             except ValueError as exc:
                 all_registered = list(__import__("viz_factory.registry", fromlist=["PLOT_COMPONENTS"]).PLOT_COMPONENTS.keys())
                 matches = difflib.get_close_matches(layer_name, all_registered, n=1, cutoff=0.6)
+                renamed = old_name_refusal(layer_name)
+                if renamed is not None:   # the old name of a renamed component: the new name, from the table (D-0091), not from similarity
+                    raise plot_failure(plot_id, renamed[0], renamed[1].removeprefix("Suggestion: ").rstrip(".").capitalize(),
+                                       layer=where, evidence={"layer_name": layer_name, "new_name": OLD_COMPONENT_NAMES[layer_name]},
+                                       reference="rules_viz_factory.md §1") from exc
                 raise plot_failure(
                     plot_id, f"'{layer_name}' is not a registered plot component",
                     f"write {matches[0]}" if matches else "write the name of a registered component (see libs/viz_factory/README.md)",

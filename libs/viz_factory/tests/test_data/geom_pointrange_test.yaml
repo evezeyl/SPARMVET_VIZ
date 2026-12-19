@@ -13,11 +13,11 @@ plots:
       ymin: lower
       ymax: upper
     layers:
-    - name: geom_pointrange
+    - name: plotnine_geom_pointrange
       params:
         color: '#4B0082'
         size: 1
         show_legend: false
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

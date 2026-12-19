@@ -18,6 +18,7 @@ Consumed by: gallery_manager.py, app/modules/gallery_viewer.py, app/handlers/gal
 """
 from typing import Any, Dict, List, Optional, Tuple
 
+from utils.component_names import is_family, plotnine_name_of
 from utils.recipe_check import spec
 
 DERIVED_AXIS = "geom"
@@ -34,8 +35,8 @@ def first_geom(plot_spec: Any) -> str:
     layers = plot_spec.get("layers") if isinstance(plot_spec, dict) else None
     for layer in layers if isinstance(layers, list) else []:
         name = layer.get("name") if isinstance(layer, dict) else None
-        if isinstance(name, str) and name.startswith(("geom_", "stat_")):
-            return name
+        if isinstance(name, str) and is_family(name, "geom", "stat"):
+            return plotnine_name_of(name)
     return ""
 
 

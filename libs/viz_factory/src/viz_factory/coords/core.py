@@ -14,7 +14,7 @@ from plotnine import (
 from viz_factory.registry import register_plot_component
 
 
-@register_plot_component("coord_cartesian", ui_schema={
+@register_plot_component("plotnine_coord_cartesian", renamed_from="coord_cartesian", ui_schema={
     "label": "Cartesian coordinates",
     "category": "coord",
     "context": ["plot"],
@@ -28,14 +28,14 @@ from viz_factory.registry import register_plot_component
         "expand": {"widget": "bool", "label": "Add padding around data"},
     },
     "description": "Set axis limits without dropping out-of-range data points; prefer over scale limits when zooming in without removing outliers.",
-    "yaml_example": "layers:\n  - name: coord_cartesian\n    params:\n      xlim: [0, 100]",
+    "yaml_example": "layers:\n  - name: plotnine_coord_cartesian\n    params:\n      xlim: [0, 100]",
 })
 def handle_coord_cartesian(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standard Cartesian coordinate system."""
     return p + coord_cartesian(**spec)
 
 
-@register_plot_component("coord_flip", ui_schema={
+@register_plot_component("plotnine_coord_flip", renamed_from="coord_flip", ui_schema={
     "label": "Flip coordinates (x ↔ y)",
     "category": "coord",
     "context": ["plot"],
@@ -45,14 +45,14 @@ def handle_coord_cartesian(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "overlay": {},
     "description": "Swap x and y axes; use for horizontal bar charts or when x-axis labels are long and overlap vertically.",
-    "yaml_example": "layers:\n  - name: coord_flip",
+    "yaml_example": "layers:\n  - name: plotnine_coord_flip",
 })
 def handle_coord_flip(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Flipped Cartesian coordinates (x becomes y)."""
     return p + coord_flip(**spec)
 
 
-@register_plot_component("coord_fixed", ui_schema={
+@register_plot_component("plotnine_coord_fixed", renamed_from="coord_fixed", ui_schema={
     "label": "Fixed aspect ratio",
     "category": "coord",
     "context": ["plot"],
@@ -66,14 +66,14 @@ def handle_coord_flip(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Force a fixed aspect ratio between x and y units; use for scatter plots where equal-unit scaling matters (e.g. geographic or spatial data).",
-    "yaml_example": "layers:\n  - name: coord_fixed\n    params:\n      ratio: 1",
+    "yaml_example": "layers:\n  - name: plotnine_coord_fixed\n    params:\n      ratio: 1",
 })
 def handle_coord_fixed(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Cartesian coordinates with fixed aspect ratio."""
     return p + coord_fixed(**spec)
 
 
-@register_plot_component("coord_equal", ui_schema={
+@register_plot_component("plotnine_coord_equal", renamed_from="coord_equal", ui_schema={
     "label": "Equal aspect ratio (1:1)",
     "category": "coord",
     "context": ["plot"],
@@ -86,14 +86,14 @@ def handle_coord_fixed(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Enforce 1:1 aspect ratio (equivalent to coord_fixed with ratio=1); use when x and y share the same unit scale.",
-    "yaml_example": "layers:\n  - name: coord_equal",
+    "yaml_example": "layers:\n  - name: plotnine_coord_equal",
 })
 def handle_coord_equal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Shortcut for fixed coordinates with 1:1 ratio."""
     return p + coord_equal(**spec)
 
 
-@register_plot_component("coord_trans", ui_schema={
+@register_plot_component("plotnine_coord_trans", renamed_from="coord_trans", ui_schema={
     "label": "Transformed coordinates",
     "category": "coord",
     "context": ["plot"],
@@ -108,32 +108,32 @@ def handle_coord_equal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "ylim": {"widget": "string", "label": "Y limits as [min, max]"},
     },
     "description": "Apply a non-linear transformation to x or y after statistics are computed; unlike log scales, this preserves the geometry but changes axis spacing.",
-    "yaml_example": "layers:\n  - name: coord_trans\n    params:\n      x: log10",
+    "yaml_example": "layers:\n  - name: plotnine_coord_trans\n    params:\n      x: log10",
 })
 def handle_coord_trans(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Transformed Cartesian coordinates."""
     return p + coord_trans(**spec)
 
 
-@register_plot_component("coord_lims", ui_schema={
-    "label": "Coordinate limits (strict clip)",
+@register_plot_component("step_coord_lims", renamed_from="coord_lims", ui_schema={
+    "label": "Coordinate limits (zoom, no data removed)",
     "category": "coord",
     "context": ["plot"],
-    "tags": ["coord", "limits", "zoom", "clip", "xlim", "ylim"],
+    "tags": ["coord", "limits", "zoom", "xlim", "ylim"],
     "wraps": [{"lib": "plotnine", "attr_path": ["coord_cartesian"]}],
     "plotnine": "own",
     "allow_extra_params": False,
     "params": {
-        "xlim": {"widget": "string", "label": "X limits as [min, max] (strict — clips data)", "required": False},
+        "xlim": {"widget": "string", "label": "X limits as [min, max] (zoom: data outside is kept, only the view is cut)", "required": False},
         "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
     },
-    "description": "Set axis limits that also drop data outside the range (unlike coord_cartesian); use when out-of-range points should not influence statistics. Not in plotnine: the same call as coord_cartesian under another name (limits that do not remove data).",
-    "yaml_example": "layers:\n  - name: coord_lims\n    params:\n      xlim: [0, 100]",
+    "description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
+    "yaml_example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]",
 })
 def handle_coord_lims(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
-    Strict coordinate-level limits.
-    Prevents data clipping that occurs with scale_x_continuous(limits=...).
+    Coordinate-level limits: zoom the view only. Data outside the range is kept (unlike
+    scale_x_continuous(limits=...), which removes it before statistics).
     """
-    # Use coord_cartesian for strict limits without clipping
+    # coord_cartesian cuts the view and removes no data
     return p + coord_cartesian(**spec)

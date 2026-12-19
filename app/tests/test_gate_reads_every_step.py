@@ -35,7 +35,7 @@ def test_the_count_finds_steps_in_the_new_shape_and_in_the_old_shapes():
 
 def test_the_count_is_zero_where_nothing_is_a_step():
     assert count_steps_written({}) == 0
-    assert count_steps_written({"layers": [{"name": "geom_point"}], "input_fields": {"a": {"type": "String"}}}) == 0
+    assert count_steps_written({"layers": [{"name": "plotnine_geom_point"}], "input_fields": {"a": {"type": "String"}}}) == 0
     assert count_steps_written("action") == 0
     assert count_steps_written([{"name": "x"}, "action"]) == 0
 

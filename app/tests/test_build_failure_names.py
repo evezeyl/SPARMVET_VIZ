@@ -78,7 +78,7 @@ analysis_groups:
         target_dataset: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 {tier3}""")
         list_data(self.recipes / "tiny.yaml", base=self.data_dir)      # W5: the file is listed in the example-data file

@@ -11,12 +11,12 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: facet_cols
+    - name: step_facet_cols
       params:
         facets: col_group
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

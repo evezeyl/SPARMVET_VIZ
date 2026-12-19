@@ -40,20 +40,20 @@ def render_bytes(factory, df, layers, mapping=None) -> str:
 
 
 JITTER_ROUTES = {
-    "position string on a geom": ([{"name": "geom_point", "params": {"position": "jitter"}}], None),
-    "geom_jitter": ([{"name": "geom_jitter", "params": {}}], None),
-    "position_jitter layer": ([{"name": "geom_point"}, {"name": "position_jitter"}], None),
-    "jitterdodge on a geom": ([{"name": "geom_point", "params": {"position": "jitterdodge"}}], {"x": "g", "y": "v", "fill": "h"}),
-    "geom_sina": ([{"name": "geom_sina"}], None),
-    "stat_sina": ([{"name": "stat_sina"}], None),
-    "bootstrapped summary": ([{"name": "stat_summary", "params": {"fun_data": "mean_cl_boot"}}], None),
-    "geom_point with stat sina": ([{"name": "geom_point", "params": {"stat": "sina"}}], None),
-    "position written position_jitter": ([{"name": "geom_point", "params": {"position": "position_jitter"}}], None),
-    "position written position_jitterdodge": ([{"name": "geom_point", "params": {"position": "position_jitterdodge"}}], {"x": "g", "y": "v", "fill": "h"}),
-    "stat written stat_sina": ([{"name": "geom_point", "params": {"stat": "stat_sina"}}], None),
-    "stat written stat_summary": ([{"name": "geom_pointrange", "params": {"stat": "stat_summary"}}], None),
-    "summary with no function named (plotnine's default is the bootstrap)": ([{"name": "stat_summary"}], None),
-    "bootstrapped summary on a geom": ([{"name": "geom_pointrange", "params": {"stat": "summary", "fun_data": "mean_cl_boot"}}], None),
+    "position string on a geom": ([{"name": "plotnine_geom_point", "params": {"position": "jitter"}}], None),
+    "geom_jitter": ([{"name": "modif_geom_jitter", "params": {}}], None),
+    "position_jitter layer": ([{"name": "plotnine_geom_point"}, {"name": "modif_position_jitter"}], None),
+    "jitterdodge on a geom": ([{"name": "plotnine_geom_point", "params": {"position": "jitterdodge"}}], {"x": "g", "y": "v", "fill": "h"}),
+    "geom_sina": ([{"name": "modif_geom_sina"}], None),
+    "stat_sina": ([{"name": "modif_stat_sina"}], None),
+    "bootstrapped summary": ([{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_cl_boot"}}], None),
+    "geom_point with stat sina": ([{"name": "plotnine_geom_point", "params": {"stat": "sina"}}], None),
+    "position written position_jitter": ([{"name": "plotnine_geom_point", "params": {"position": "position_jitter"}}], None),
+    "position written position_jitterdodge": ([{"name": "plotnine_geom_point", "params": {"position": "position_jitterdodge"}}], {"x": "g", "y": "v", "fill": "h"}),
+    "stat written stat_sina": ([{"name": "plotnine_geom_point", "params": {"stat": "stat_sina"}}], None),
+    "stat written stat_summary": ([{"name": "plotnine_geom_pointrange", "params": {"stat": "stat_summary"}}], None),
+    "summary with no function named (plotnine's default is the bootstrap)": ([{"name": "plotnine_stat_summary"}], None),
+    "bootstrapped summary on a geom": ([{"name": "plotnine_geom_pointrange", "params": {"stat": "summary", "fun_data": "mean_cl_boot"}}], None),
 }
 
 
@@ -74,27 +74,27 @@ def test_a_different_factory_seed_gives_a_different_arrangement(df, route):
 
 
 @pytest.mark.parametrize("layers", [
-    [{"name": "geom_sina", "params": {"random_state": 5}}],
-    [{"name": "stat_summary", "params": {"fun_data": "mean_cl_boot", "random_state": 5}}],
+    [{"name": "modif_geom_sina", "params": {"random_state": 5}}],
+    [{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_cl_boot", "random_state": 5}}],
 ])
 def test_a_seed_written_on_sina_or_a_bootstrapped_summary_wins_over_the_factory_seed(df, layers):
     assert render_bytes(VizFactory(random_state=1), df, layers) == render_bytes(VizFactory(random_state=2), df, layers)
 
 
 def test_random_state_zero_repeats_on_sina(df):
-    layers = [{"name": "geom_sina", "params": {"random_state": 0}}]
+    layers = [{"name": "modif_geom_sina", "params": {"random_state": 0}}]
     assert len({render_bytes(VizFactory(random_state=None), df, layers) for _ in range(RENDERS)}) == 1
 
 
 def test_a_layer_can_set_its_own_seed(df):
-    mine = [{"name": "geom_point"}, {"name": "position_jitter", "params": {"random_state": 123}}]
+    mine = [{"name": "plotnine_geom_point"}, {"name": "modif_position_jitter", "params": {"random_state": 123}}]
     a = render_bytes(VizFactory(random_state=1), df, mine)
     b = render_bytes(VizFactory(random_state=2), df, mine)
     assert a == b, "a seed set on the layer wins over the factory seed"
 
 
 def test_plots_without_randomness_are_unchanged_by_the_seed(df):
-    layers = [{"name": "geom_boxplot"}]
+    layers = [{"name": "plotnine_geom_boxplot"}]
     assert render_bytes(VizFactory(), df, layers) == render_bytes(VizFactory(random_state=99), df, layers)
 
 
@@ -103,11 +103,11 @@ def test_plots_without_randomness_are_unchanged_by_the_seed(df):
 
 @pytest.mark.parametrize("written", [None, "random", " Random ", "abc", 1.5])
 @pytest.mark.parametrize("layers", [
-    [{"name": "geom_point"}, {"name": "position_jitter", "params": {"random_state": "?"}}],
-    [{"name": "geom_point", "params": {"position": "jitter", "random_state": "?"}}],
-    [{"name": "geom_jitter", "params": {"random_state": "?"}}],
-    [{"name": "geom_sina", "params": {"random_state": "?"}}],
-    [{"name": "stat_summary", "params": {"fun_data": "mean_cl_boot", "random_state": "?"}}],
+    [{"name": "plotnine_geom_point"}, {"name": "modif_position_jitter", "params": {"random_state": "?"}}],
+    [{"name": "plotnine_geom_point", "params": {"position": "jitter", "random_state": "?"}}],
+    [{"name": "modif_geom_jitter", "params": {"random_state": "?"}}],
+    [{"name": "modif_geom_sina", "params": {"random_state": "?"}}],
+    [{"name": "plotnine_stat_summary", "params": {"fun_data": "mean_cl_boot", "random_state": "?"}}],
 ])
 def test_a_recipe_that_writes_null_or_random_is_refused_with_the_fix(df, layers, written):
     import copy
@@ -124,21 +124,21 @@ def test_a_recipe_that_writes_null_or_random_is_refused_with_the_fix(df, layers,
 def test_the_factory_handle_for_tests_stays_a_factory_can_be_unseeded_for_all_its_jitter(df):
     """VizFactory(random_state=None) is the library handle for a test that needs a different arrangement each time;
     it is not a recipe key. Kept on purpose (S1)."""
-    layers = [{"name": "geom_point", "params": {"position": "jitter"}}]
+    layers = [{"name": "plotnine_geom_point", "params": {"position": "jitter"}}]
     hashes = {render_bytes(VizFactory(random_state=None), df, layers) for _ in range(RENDERS)}
     assert len(hashes) > 1
 
 
 def test_seed_zero_really_seeds_the_arrangement(df):
     """plotnine treats random_state=0 as no seed; a generator object makes 0 work (ADR-090)."""
-    layers = [{"name": "geom_point"}, {"name": "position_jitter", "params": {"random_state": 0}}]
+    layers = [{"name": "plotnine_geom_point"}, {"name": "modif_position_jitter", "params": {"random_state": 0}}]
     assert len({render_bytes(VizFactory(random_state=None), df, layers) for _ in range(RENDERS)}) == 1
 
 
 def test_the_default_seed_is_the_number_zero(df):
     """Written as the literal: a test that compares with DEFAULT_RANDOM_STATE cannot see the constant change."""
     assert DEFAULT_RANDOM_STATE == 0 and VizFactory().default_random_state == 0
-    for layers in ([{"name": "geom_point", "params": {"position": "jitter"}}], [{"name": "geom_sina"}],
-                   [{"name": "geom_point", "params": {"stat": "sina"}}]):
+    for layers in ([{"name": "plotnine_geom_point", "params": {"position": "jitter"}}], [{"name": "modif_geom_sina"}],
+                   [{"name": "plotnine_geom_point", "params": {"stat": "sina"}}]):
         written = [dict(layer, params={**layer.get("params", {}), "random_state": 0}) for layer in layers]
         assert render_bytes(VizFactory(), df, layers) == render_bytes(VizFactory(random_state=None), df, written)

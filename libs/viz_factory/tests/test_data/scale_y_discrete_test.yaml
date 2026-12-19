@@ -11,12 +11,12 @@ plots:
       x: y
       y: group
     layers:
-    - name: geom_bar
+    - name: plotnine_geom_bar
       params:
         stat: identity
-    - name: scale_y_discrete
+    - name: plotnine_scale_y_discrete
       params:
         name: Category Y
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

@@ -50,7 +50,7 @@ class ThreePlots(Wide):
 
         keep_v = '{action: modif_filter, column: color, op: eq, value: red, na: remove}'
         keep_b = '{action: modif_filter, column: group, op: eq, value: B, na: remove}'
-        plot = "        mapping: {x: group}\n        layers:\n          - name: geom_bar\n            params: {}\n"
+        plot = "        mapping: {x: group}\n        layers:\n          - name: plotnine_geom_bar\n            params: {}\n"
         entry.write_text(("""id: tiny
 info: {ui_label: Tiny}
 data_engine: python-polars

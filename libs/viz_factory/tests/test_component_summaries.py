@@ -25,11 +25,11 @@ def test_the_engine_help_of_every_wrapped_component_resolves(name):
     assert help_of["summary"] and help_of["description"]
 
 
-def test_the_engine_help_of_all_191_components_resolves():
+def test_the_engine_help_of_every_component_resolves():
     """One test over the whole registry: a component that wraps a plotnine object has its help; the few that wrap none say so (`wraps` is empty)."""
-    assert len(PLOT_COMPONENTS) == 191
+    assert len(PLOT_COMPONENTS) >= 261
     no_wrap = sorted(name for name in PLOT_COMPONENTS if not COMPONENT_SCHEMAS[name].get("wraps"))
     empty = [name for name in PLOT_COMPONENTS if name not in no_wrap and not engine_help_of_component(name)["engine_help"].strip()]
     assert empty == [], f"no engine help for: {empty}"
-    assert no_wrap == ["facet_labeller", "facet_margins", "facet_scales", "facet_space", "stat_identity"]
+    assert no_wrap == ["modif_stat_identity", "step_facet_labeller", "step_facet_margins", "step_facet_scales", "step_facet_space"]
     assert all(engine_help_of_component(name)["engine_help"] == "" for name in no_wrap)

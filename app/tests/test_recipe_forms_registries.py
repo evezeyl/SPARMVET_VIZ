@@ -46,9 +46,9 @@ def _base():
                         "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "B", "on": ["sample_id"], "how": "left",
                                              "maintain_order": "left_right"}]}, "tier2": {"steps": []}}},
         "analysis_groups": {"g": {"ui_label": "g", "description": "d", "plots": {
-            "pa": {"ui_label": "pa", "description": "d", "target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}],
+            "pa": {"ui_label": "pa", "description": "d", "target_dataset": "A", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}],
                    "tier3": {"steps": []}},
-            "pj": {"ui_label": "pj", "description": "d", "target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "geom_bar"}]}}}},
+            "pj": {"ui_label": "pj", "description": "d", "target_dataset": "J", "mapping": {"x": "x"}, "layers": [{"name": "plotnine_geom_bar"}]}}}},
     }
 
 

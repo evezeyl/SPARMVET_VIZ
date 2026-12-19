@@ -42,7 +42,7 @@ analysis_groups:
         target_dataset: A
         mapping: {x: a}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
 """
 
 

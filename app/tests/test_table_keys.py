@@ -92,8 +92,8 @@ def recipe() -> dict:
         "data_schemas": {"A": schema(), "B": schema(), "X": schema(tier2=[FILTER_A])},
         "joins": {"J": join("A", "B", tier2=[FILTER_A])},
         "analysis_groups": {"g": {"ui_label": "G", "plots": {
-            "pj": {"target_dataset": "J", "mapping": {"x": "group"}, "layers": [{"name": "geom_bar", "params": {}}]},
-            "px": {"target_dataset": "X", "mapping": {"x": "group"}, "layers": [{"name": "geom_bar", "params": {}}]}}}},
+            "pj": {"target_dataset": "J", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]},
+            "px": {"target_dataset": "X", "mapping": {"x": "group"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}]}}}},
     }
 
 

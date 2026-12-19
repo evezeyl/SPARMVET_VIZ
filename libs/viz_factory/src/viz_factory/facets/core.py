@@ -43,16 +43,16 @@ def _facet_before(p: ggplot, component: str, setting: str, grid_only: bool):
     if facet is None or isinstance(facet, facet_null):
         raise CannotAct(
             f"{component} changes the {setting} of the facet written before it, and no facet is written before it",
-            f"write {'facet_grid' if grid_only else 'facet_wrap or facet_grid'} first, then {component} after it "
+            f"write {'modif_facet_grid' if grid_only else 'plotnine_facet_wrap or modif_facet_grid'} first, then {component} after it "
             f"(or give {setting} in the facet itself)")
     if grid_only and not isinstance(facet, facet_grid):
         raise CannotAct(
-            f"{component} changes the {setting} of a facet_grid, and the facet written before it is a facet_wrap, which has no {setting}",
-            "use facet_grid instead of facet_wrap")
+            f"{component} changes the {setting} of a modif_facet_grid, and the facet written before it is a plotnine_facet_wrap, which has no {setting}",
+            "use modif_facet_grid instead of plotnine_facet_wrap")
     return copy.copy(facet)
 
 
-@register_plot_component("facet_wrap", ui_schema={
+@register_plot_component("plotnine_facet_wrap", renamed_from="facet_wrap", ui_schema={
     "label": "Facet wrap (1D panels)",
     "category": "facet",
     "context": ["plot"],
@@ -68,14 +68,14 @@ def _facet_before(p: ggplot, component: str, setting: str, grid_only: bool):
         "dir": {"widget": "enum", "label": "Fill direction", "options": ["h", "v"]},
     },
     "description": "Wrap a 1D sequence of panels by a single variable into a 2D grid; the default faceting choice when you have one grouping variable. You write a column name, a list of names or `~ a + b`; the library hands plotnine a list of exact column names, because plotnine cut a name with a space (`~Collection year` became the column `Collection`).",
-    "yaml_example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n      ncol: 3",
+    "yaml_example": "layers:\n  - name: plotnine_facet_wrap\n    params:\n      facets: Country\n      ncol: 3",
 })
 def handle_facet_wrap(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standard individual panel wrapping."""
     return p + facet_wrap(**spec)
 
 
-@register_plot_component("facet_grid", ui_schema={
+@register_plot_component("modif_facet_grid", renamed_from="facet_grid", ui_schema={
     "label": "Facet grid (2D panels)",
     "category": "facet",
     "context": ["plot"],
@@ -93,7 +93,7 @@ def handle_facet_wrap(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "margins": {"widget": "bool", "label": "Show margin (total) panels", "required": False, "default": False},
     },
     "description": "Arrange panels in a 2D grid defined by row and column variables; use when cross-tabulating two categorical variables. Differs from plotnine: `facets` may be written as a formula `rows ~ cols` (a dot means none); it is split into `rows` and `cols`.",
-    "yaml_example": "layers:\n  - name: facet_grid\n    params:\n      rows: Year\n      cols: Country",
+    "yaml_example": "layers:\n  - name: modif_facet_grid\n    params:\n      rows: Year\n      cols: Country",
 })
 def handle_facet_grid(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -120,7 +120,7 @@ def handle_facet_grid(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _built("facet_grid", lambda: facet_grid(**spec))
 
 
-@register_plot_component("facet_rows", ui_schema={
+@register_plot_component("step_facet_rows", renamed_from="facet_rows", ui_schema={
     "label": "Facet rows (vertical stack)",
     "category": "facet",
     "context": ["plot"],
@@ -134,7 +134,7 @@ def handle_facet_grid(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                    "default": "fixed", "options": ["fixed", "free", "free_x", "free_y"]},
     },
     "description": "Facet into a single column of rows by one variable; shorthand alternative to facet_grid with only a rows variable. Not in plotnine: facet_grid with only rows; the column to split by is `facets`.",
-    "yaml_example": "layers:\n  - name: facet_rows\n    params:\n      facets: Country",
+    "yaml_example": "layers:\n  - name: step_facet_rows\n    params:\n      facets: Country",
 })
 def handle_facet_rows(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Shortcut for vertical-only stacking in a grid."""
@@ -144,7 +144,7 @@ def handle_facet_rows(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _built("facet_grid", lambda: facet_grid(rows=facet_variables(row_var, _columns(p)), **spec))
 
 
-@register_plot_component("facet_cols", ui_schema={
+@register_plot_component("step_facet_cols", renamed_from="facet_cols", ui_schema={
     "label": "Facet cols (horizontal layout)",
     "category": "facet",
     "context": ["plot"],
@@ -158,7 +158,7 @@ def handle_facet_rows(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                    "default": "fixed", "options": ["fixed", "free", "free_x", "free_y"]},
     },
     "description": "Facet into a single row of columns by one variable; shorthand alternative to facet_grid with only a cols variable. Not in plotnine: facet_grid with only columns; the column to split by is `facets`.",
-    "yaml_example": "layers:\n  - name: facet_cols\n    params:\n      facets: Year",
+    "yaml_example": "layers:\n  - name: step_facet_cols\n    params:\n      facets: Year",
 })
 def handle_facet_cols(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Shortcut for horizontal-only stacking in a grid."""
@@ -168,7 +168,7 @@ def handle_facet_cols(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _built("facet_grid", lambda: facet_grid(cols=facet_variables(col_var, _columns(p)), **spec))
 
 
-@register_plot_component("facet_null", ui_schema={
+@register_plot_component("plotnine_facet_null", renamed_from="facet_null", ui_schema={
     "label": "Facet null (single panel)",
     "category": "facet",
     "context": ["plot"],
@@ -178,7 +178,7 @@ def handle_facet_cols(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "overlay": {},
     "description": "Explicitly remove faceting; use to clear a default facet in a downstream T3 override without rebuilding the full plot spec.",
-    "yaml_example": "layers:\n  - name: facet_null",
+    "yaml_example": "layers:\n  - name: plotnine_facet_null",
 })
 def handle_facet_null(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """
@@ -189,7 +189,7 @@ def handle_facet_null(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + facet_null(**spec)
 
 
-@register_plot_component("facet_scales", ui_schema={
+@register_plot_component("step_facet_scales", renamed_from="facet_scales", ui_schema={
     "label": "Facet scales (override)",
     "category": "facet",
     "context": ["plot"],
@@ -202,19 +202,19 @@ def handle_facet_null(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                    "default": "fixed", "options": ["fixed", "free", "free_x", "free_y"]},
     },
     "description": "Control whether axis scales are fixed or free across facet panels; use 'free_x' or 'free_y' when panels have very different ranges. Not in plotnine: changes the `scales` setting of the facet already on the plot (plotnine sets it inside facet_wrap or facet_grid); with no facet before it the plot is refused, with the fix.",
-    "yaml_example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n  - name: facet_scales\n    params:\n      scales: free_y",
+    "yaml_example": "layers:\n  - name: plotnine_facet_wrap\n    params:\n      facets: Country\n  - name: step_facet_scales\n    params:\n      scales: free_y",
 })
 def handle_facet_scales(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to modify facet scales (free, free_x, free_y)."""
     scales = spec.get('scales', spec.get('value', 'fixed'))
     if scales not in ("fixed", "free", "free_x", "free_y"):
         raise CannotAct(f"facet_scales does not know the value '{scales}'", "write fixed, free, free_x or free_y")
-    facet = _facet_before(p, "facet_scales", "scales", grid_only=False)
+    facet = _facet_before(p, "step_facet_scales", "scales", grid_only=False)
     facet.free = {"x": scales in ("free", "free_x"), "y": scales in ("free", "free_y")}
     return p + facet
 
 
-@register_plot_component("facet_space", ui_schema={
+@register_plot_component("step_facet_space", renamed_from="facet_space", ui_schema={
     "label": "Facet space (panel spacing)",
     "category": "facet",
     "context": ["plot"],
@@ -227,19 +227,19 @@ def handle_facet_scales(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                   "default": "fixed", "options": ["fixed", "free", "free_x", "free_y"]},
     },
     "description": "Allocate panel space proportionally to data range when scales are free; combine with facet_scales to size panels by their content. Not in plotnine: changes the `space` setting of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
-    "yaml_example": "layers:\n  - name: facet_grid\n    params:\n      rows: Country\n      cols: Year\n      scales: free_y\n  - name: facet_space\n    params:\n      space: free_y",
+    "yaml_example": "layers:\n  - name: modif_facet_grid\n    params:\n      rows: Country\n      cols: Year\n      scales: free_y\n  - name: step_facet_space\n    params:\n      space: free_y",
 })
 def handle_facet_space(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to modify facet space (fixed, free)."""
     space = spec.get('space', spec.get('value', 'fixed'))
     if space not in ("fixed", "free", "free_x", "free_y"):
         raise CannotAct(f"facet_space does not know the value '{space}'", "write fixed, free, free_x or free_y")
-    facet = _facet_before(p, "facet_space", "space", grid_only=True)
+    facet = _facet_before(p, "step_facet_space", "space", grid_only=True)
     facet.space = space
     return p + facet
 
 
-@register_plot_component("facet_labeller", ui_schema={
+@register_plot_component("step_facet_labeller", renamed_from="facet_labeller", ui_schema={
     "label": "Facet labeller",
     "category": "facet",
     "context": ["plot"],
@@ -251,7 +251,7 @@ def handle_facet_space(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "labeller": {"widget": "string", "label": "Labeller function name (e.g. 'label_both')", "required": True},
     },
     "description": "Set the labeller function for facet strip labels; use label_both to show 'variable: value' format in strips. Not in plotnine: sets the labeller of the facet already on the plot (plotnine sets it inside facet_wrap or facet_grid); with no facet before it the plot is refused, with the fix.",
-    "yaml_example": "layers:\n  - name: facet_wrap\n    params:\n      facets: Country\n  - name: facet_labeller\n    params:\n      labeller: label_both",
+    "yaml_example": "layers:\n  - name: plotnine_facet_wrap\n    params:\n      facets: Country\n  - name: step_facet_labeller\n    params:\n      labeller: label_both",
 })
 def handle_facet_labeller(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Set the strip labeller on a copy of the facet written before."""
@@ -259,12 +259,12 @@ def handle_facet_labeller(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     labeller = spec.get('labeller', spec.get('value'))
     if labeller not in ("label_value", "label_both", "label_context"):
         raise CannotAct(f"facet_labeller does not know the labeller '{labeller}'", "write label_value, label_both or label_context")
-    facet = _facet_before(p, "facet_labeller", "labeller", grid_only=False)
+    facet = _facet_before(p, "step_facet_labeller", "labeller", grid_only=False)
     facet.labeller = as_labeller(labeller)
     return p + facet
 
 
-@register_plot_component("facet_margins", ui_schema={
+@register_plot_component("step_facet_margins", renamed_from="facet_margins", ui_schema={
     "label": "Facet margins (totals)",
     "category": "facet",
     "context": ["plot"],
@@ -276,10 +276,10 @@ def handle_facet_labeller(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "margins": {"widget": "bool", "label": "Show margin (total) panels", "required": False, "default": True},
     },
     "description": "Add marginal panels that aggregate across a facet dimension; rarely needed \u2014 use for totals/grand-total rows in grid facets. Not in plotnine: sets `margins` of the facet already on the plot (plotnine sets it inside facet_grid); with no facet_grid before it the plot is refused, with the fix.",
-    "yaml_example": "layers:\n  - name: facet_grid\n    params:\n      rows: Country\n      cols: Year\n  - name: facet_margins\n    params:\n      margins: true",
+    "yaml_example": "layers:\n  - name: modif_facet_grid\n    params:\n      rows: Country\n      cols: Year\n  - name: step_facet_margins\n    params:\n      margins: true",
 })
 def handle_facet_margins(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Helper to set facet margins."""
-    facet = _facet_before(p, "facet_margins", "margins", grid_only=True)
+    facet = _facet_before(p, "step_facet_margins", "margins", grid_only=True)
     facet.margins = spec.get('margins', spec.get('value', True))
     return p + facet

@@ -42,6 +42,7 @@ import yaml
 
 from utils import action_names, recipe_tiers
 from utils.action_names import TIER1_ONLY
+from utils.component_names import is_family, plotnine_name_of
 from utils.random_layers import is_random_layer, is_seed_value
 from utils.engines import ENGINES
 from utils.filter_values import FilterValueError, check_filter
@@ -176,6 +177,7 @@ def actions_at(tier: str, engine: Any, catalogs: dict) -> Tuple[str, ...]:
 def _plotnine_note(name: str, kinds: dict) -> str:
     """What a plot component is to plotnine (ADR-106 V1), added to a message about its arguments so the maker knows where to look."""
     kind = kinds.get(name)
+    name = plotnine_name_of(name)   # plotnine's own name of the object, not the prefixed name of the component
     if kind == "exact":
         return f" (exactly plotnine's {name}: its arguments are plotnine's)"
     if kind == "modified":
@@ -1537,7 +1539,7 @@ class _Check:
         if isinstance(layers, list):
             self.layers(layers, f"{path}.layers", plot_engine=self.effective_engine("plot_engine", plot))
         elif "layers" in plot:
-            self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: geom_point}]")
+            self.add("PS03", f"{path}.layers", "layers is a list", "write layers: [{name: plotnine_geom_point}]")
         mapping = plot.get("mapping")
         if isinstance(mapping, dict) and "facet_by" in mapping and facet_variable_problems(mapping["facet_by"]):
             shown = ", ".join(repr(r) for r in facet_variable_problems(mapping["facet_by"]))
@@ -1560,14 +1562,14 @@ class _Check:
         for index, layer in enumerate(layers, start=1):
             where = f"{path}[{index}]"
             if not isinstance(layer, dict) or "name" not in layer:
-                self.add("PS04", where, "a layer is {name: <component>, params: {...}}", "write - {name: geom_point}")
+                self.add("PS04", where, "a layer is {name: <component>, params: {...}}", "write - {name: plotnine_geom_point}")
                 continue
             self.unknown_keys("layer", layer, where, "PS04")
             if "comment" in layer and not isinstance(layer["comment"], str):
                 self.add("CM01", f"{where}.comment", "a comment is text", "write text")
             name = layer["name"]
             self.check_engine_of("component", name, plot_engine, where, "layer")
-            has_geom = has_geom or (isinstance(name, str) and name.startswith(("geom_", "stat_")))
+            has_geom = has_geom or (isinstance(name, str) and is_family(name, "geom", "stat"))
             if isinstance(name, str):
                 # PS06: a text that plotnine evaluates as Python (smoother formula, facet variable, function string); needs no catalogue
                 for param, what, suggestion in layer_text_problems(name, layer.get("params"), None):
@@ -1575,10 +1577,14 @@ class _Check:
             if components is None:
                 continue
             if not isinstance(name, str):
-                self.add("PS04", f"{where}.name", "the name of a layer is a component name (text)", "write - {name: geom_point}")
+                self.add("PS04", f"{where}.name", "the name of a layer is a component name (text)", "write - {name: plotnine_geom_point}")
                 continue
             if name not in components:
                 close = difflib.get_close_matches(str(name), list(components), n=1, cutoff=0.6)
+                renamed = (self.catalogs or {}).get("old_components", {}).get(name)
+                if renamed:   # the old name of a renamed component: the new name comes from the table, not from text similarity (D-0091)
+                    self.add("PS04", f"{where}.name", f"{name!r} is the old name of the plot component {renamed!r}: every plot component now starts with plotnine_, modif_ or step_", f"write {renamed}")
+                    continue
                 self.add("PS04", f"{where}.name", f"{name!r} is not a registered plot component", f"write {close[0]}" if close else "choose a registered component")
                 continue
             allowed = arguments.get(name)
@@ -1600,7 +1606,7 @@ class _Check:
                         self.add("PS04", f"{where}.params.{key}", f"{key} is not an argument of {name}{_plotnine_note(name, kinds)}",
                                  f"write {close[0]}" if close else "remove it")
         if needs_geom and not has_geom:
-            self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: geom_point}")
+            self.add("PS03", path, "no geom or stat layer", "add a layer such as {name: plotnine_geom_point}")
 
     def plot_defaults(self, raw: dict) -> None:
         defaults = raw.get("plot_defaults")
@@ -1630,7 +1636,7 @@ class _Check:
             if isinstance(defaults["layers"], list):
                 self.layers(defaults["layers"], "plot_defaults.layers", needs_geom=False, plot_engine=self.raw.get("plot_engine"))
             else:
-                self.add("PS03", "plot_defaults.layers", "layers is a list", "write layers: [{name: theme_bw}]")
+                self.add("PS03", "plot_defaults.layers", "layers is a list", "write layers: [{name: modif_theme_bw}]")
 
     # -- gallery profile
     def gallery(self, raw: dict) -> None:

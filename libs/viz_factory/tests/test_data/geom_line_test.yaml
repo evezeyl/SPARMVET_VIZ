@@ -12,9 +12,9 @@ plots:
       y: y
       color: group
     layers:
-    - name: geom_line
+    - name: plotnine_geom_line
       params:
         size: 1
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

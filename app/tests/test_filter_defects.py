@@ -118,7 +118,7 @@ def _num():
 
 
 def _plot(lf, rows):
-    recipe = {"plots": {"p": {"mapping": {"x": "s"}, "layers": [{"name": "geom_bar", "params": {}}],
+    recipe = {"plots": {"p": {"mapping": {"x": "s"}, "layers": [{"name": "plotnine_geom_bar", "params": {}}],
                               "filters": rows}}}
     return VizFactory().render(lf, recipe, "p").data["s"].to_list()
 

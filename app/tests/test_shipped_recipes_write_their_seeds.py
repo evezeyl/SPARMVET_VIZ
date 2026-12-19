@@ -64,6 +64,6 @@ def test_no_random_layer_without_a_number_written(path):
 
 def test_the_reader_finds_what_it_looks_for(tmp_path):
     f = tmp_path / "r.yaml"
-    f.write_text("plots:\n  p:\n    layers:\n      - {name: geom_jitter}\n      - {name: geom_sina, params: {random_state: null}}\n"
-                 "      - {name: geom_point, params: {position: jitter, random_state: 0}}\n      - {name: geom_bar}\n")
-    assert unseeded(f) == ["layer 1 (geom_jitter): random_state is None", "layer 2 (geom_sina): random_state is None"]
+    f.write_text("plots:\n  p:\n    layers:\n      - {name: modif_geom_jitter}\n      - {name: modif_geom_sina, params: {random_state: null}}\n"
+                 "      - {name: plotnine_geom_point, params: {position: jitter, random_state: 0}}\n      - {name: plotnine_geom_bar}\n")
+    assert unseeded(f) == ["layer 1 (modif_geom_jitter): random_state is None", "layer 2 (modif_geom_sina): random_state is None"]

@@ -61,7 +61,7 @@ class SchemaWorld:
         target_dataset: T
         mapping: {x: group}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}""" if plot_t else ""
         entry = self.recipes / "tiny.yaml"
         entry.write_text(f"""id: tiny
@@ -93,7 +93,7 @@ analysis_groups:
         target_dataset: C
         mapping: {{x: group}}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {{}}
 """)
         list_data(entry, base=self.data_dir)      # W5 (D-0967): the file is listed in the example-data file

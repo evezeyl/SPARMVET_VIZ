@@ -13,15 +13,15 @@ plots:
       color: group
       fill: subgroup
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: guide_legend
+    - name: modif_guide_legend
       params:
         mapping: color
         nrow: 1
         title: Horizontal Legend
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14
         legend_position: bottom

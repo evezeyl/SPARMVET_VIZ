@@ -220,7 +220,7 @@ def _world(tmp_path: Path, *, listed: bool = True, declared_exists: bool = True)
                 target_dataset: A
                 mapping: {x: country}
                 layers:
-                  - name: geom_bar
+                  - name: plotnine_geom_bar
         """))
     if listed:
         (recipes / "proj.data.yaml").write_text("recipe_id: proj\ntables:\n  A: {path: ../declared/a.tsv}\n")

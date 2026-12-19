@@ -19,7 +19,7 @@ import viz_factory  # noqa: F401
 from viz_factory.registry import COMPONENT_SCHEMAS
 from viz_factory.viz_factory import VizFactory, draw_checked
 
-NAMES = ["stat_summary", "stat_summary_bin"]
+NAMES = ["plotnine_stat_summary", "plotnine_stat_summary_bin"]
 _rng = np.random.RandomState(2)
 TABLE = pl.DataFrame({"x": _rng.rand(30) * 100, "y": _rng.rand(30) * 100})
 

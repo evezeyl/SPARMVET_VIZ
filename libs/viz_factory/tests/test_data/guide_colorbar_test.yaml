@@ -12,14 +12,14 @@ plots:
       y: y
       color: y
     layers:
-    - name: geom_point
+    - name: plotnine_geom_point
       params:
         size: 8
-    - name: guide_colorbar
+    - name: modif_guide_colorbar
       params:
         mapping: color
         nbin: 5
         title: Binned Colorbar
-    - name: theme_bw
+    - name: modif_theme_bw
       params:
         base_size: 14

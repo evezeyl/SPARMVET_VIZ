@@ -43,7 +43,7 @@ _THEME_BASE_PARAMS = {
 }
 
 
-@register_plot_component("theme_gray", ui_schema={
+@register_plot_component("modif_theme_gray", renamed_from="theme_gray", ui_schema={
     "label": "Theme gray (ggplot2 default)",
     "category": "theme",
     "context": ["plot"],
@@ -53,13 +53,13 @@ _THEME_BASE_PARAMS = {
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "ggplot2 default theme with grey panel background and white gridlines; familiar to R users but less clean than theme_bw for publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_gray",
+    "yaml_example": "layers:\n  - name: modif_theme_gray",
 })
 def handle_theme_gray(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_gray, spec)
 
 
-@register_plot_component("theme_bw", ui_schema={
+@register_plot_component("modif_theme_bw", renamed_from="theme_bw", ui_schema={
     "label": "Theme black & white",
     "category": "theme",
     "context": ["plot"],
@@ -69,13 +69,13 @@ def handle_theme_gray(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Black-and-white theme with white background and dark gridlines; a good default for publications and reports. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_bw",
+    "yaml_example": "layers:\n  - name: modif_theme_bw",
 })
 def handle_theme_bw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_bw, spec)
 
 
-@register_plot_component("theme_linedraw", ui_schema={
+@register_plot_component("modif_theme_linedraw", renamed_from="theme_linedraw", ui_schema={
     "label": "Theme linedraw",
     "category": "theme",
     "context": ["plot"],
@@ -85,13 +85,13 @@ def handle_theme_bw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Theme with white background and black lines/ticks only; the cleanest monochrome option for print output. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_linedraw",
+    "yaml_example": "layers:\n  - name: modif_theme_linedraw",
 })
 def handle_theme_linedraw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_linedraw, spec)
 
 
-@register_plot_component("theme_light", ui_schema={
+@register_plot_component("modif_theme_light", renamed_from="theme_light", ui_schema={
     "label": "Theme light",
     "category": "theme",
     "context": ["plot"],
@@ -101,13 +101,13 @@ def handle_theme_linedraw(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Light grey axes and gridlines on white background; a clean default that is lighter than theme_bw \u2014 use for dashboard or web output. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_light",
+    "yaml_example": "layers:\n  - name: modif_theme_light",
 })
 def handle_theme_light(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_light, spec)
 
 
-@register_plot_component("theme_minimal", ui_schema={
+@register_plot_component("modif_theme_minimal", renamed_from="theme_minimal", ui_schema={
     "label": "Theme minimal",
     "category": "theme",
     "context": ["plot"],
@@ -117,13 +117,13 @@ def handle_theme_light(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Minimal theme with no background annotations; maximises data-ink ratio \u2014 use for clean figures in manuscripts. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_minimal",
+    "yaml_example": "layers:\n  - name: modif_theme_minimal",
 })
 def handle_theme_minimal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_minimal, spec)
 
 
-@register_plot_component("theme_classic", ui_schema={
+@register_plot_component("modif_theme_classic", renamed_from="theme_classic", ui_schema={
     "label": "Theme classic (axes only)",
     "category": "theme",
     "context": ["plot"],
@@ -133,13 +133,13 @@ def handle_theme_minimal(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Classic axes-only theme (no gridlines, no panel border background); the standard for journal figures in many life-science journals. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_classic",
+    "yaml_example": "layers:\n  - name: modif_theme_classic",
 })
 def handle_theme_classic(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_classic, spec)
 
 
-@register_plot_component("theme_void", ui_schema={
+@register_plot_component("modif_theme_void", renamed_from="theme_void", ui_schema={
     "label": "Theme void (no axes, no grid)",
     "category": "theme",
     "context": ["plot"],
@@ -149,13 +149,13 @@ def handle_theme_classic(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Empty theme with no axes or background; use for network plots, map layers, or any visualisation that supplies its own spatial context. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_void",
+    "yaml_example": "layers:\n  - name: modif_theme_void",
 })
 def handle_theme_void(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_void, spec)
 
 
-@register_plot_component("theme_dark", ui_schema={
+@register_plot_component("modif_theme_dark", renamed_from="theme_dark", ui_schema={
     "label": "Theme dark",
     "category": "theme",
     "context": ["plot"],
@@ -165,13 +165,13 @@ def handle_theme_void(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Dark grey panel background; use for screen display when a dark UI background makes a dark plot less jarring. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_dark",
+    "yaml_example": "layers:\n  - name: modif_theme_dark",
 })
 def handle_theme_dark(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_dark, spec)
 
 
-@register_plot_component("theme_538", ui_schema={
+@register_plot_component("modif_theme_538", renamed_from="theme_538", ui_schema={
     "label": "Theme FiveThirtyEight (538)",
     "category": "theme",
     "context": ["plot"],
@@ -181,13 +181,13 @@ def handle_theme_dark(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "FiveThirtyEight-style theme with soft gridlines and custom fonts; use for editorial data journalism aesthetics. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_538",
+    "yaml_example": "layers:\n  - name: modif_theme_538",
 })
 def handle_theme_538(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_538, spec)
 
 
-@register_plot_component("theme_matplotlib", ui_schema={
+@register_plot_component("modif_theme_matplotlib", renamed_from="theme_matplotlib", ui_schema={
     "label": "Theme matplotlib (default)",
     "category": "theme",
     "context": ["plot"],
@@ -197,13 +197,13 @@ def handle_theme_538(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Matplotlib default theme; use when visual consistency with Python matplotlib output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_matplotlib",
+    "yaml_example": "layers:\n  - name: modif_theme_matplotlib",
 })
 def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_matplotlib, spec)
 
 
-@register_plot_component("theme_seaborn", ui_schema={
+@register_plot_component("modif_theme_seaborn", renamed_from="theme_seaborn", ui_schema={
     "label": "Theme seaborn",
     "category": "theme",
     "context": ["plot"],
@@ -213,13 +213,13 @@ def handle_theme_matplotlib(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Seaborn-style theme with whitegrid aesthetic; use when visual consistency with seaborn output is needed. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_seaborn",
+    "yaml_example": "layers:\n  - name: modif_theme_seaborn",
 })
 def handle_theme_seaborn(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_seaborn, spec)
 
 
-@register_plot_component("theme_tufte", ui_schema={
+@register_plot_component("modif_theme_tufte", renamed_from="theme_tufte", ui_schema={
     "label": "Theme Tufte (minimalist data-ink)",
     "category": "theme",
     "context": ["plot"],
@@ -229,13 +229,13 @@ def handle_theme_seaborn(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "Edward Tufte's minimalist theme with no gridlines and axis spines removed; use for highly data-dense tables-as-charts. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_tufte",
+    "yaml_example": "layers:\n  - name: modif_theme_tufte",
 })
 def handle_theme_tufte(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_tufte, spec)
 
 
-@register_plot_component("theme_xkcd", ui_schema={
+@register_plot_component("modif_theme_xkcd", renamed_from="theme_xkcd", ui_schema={
     "label": "Theme xkcd (hand-drawn style)",
     "category": "theme",
     "context": ["plot"],
@@ -245,13 +245,13 @@ def handle_theme_tufte(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "allow_extra_params": False,
     "params": _THEME_BASE_PARAMS,
     "description": "xkcd webcomic-style hand-drawn theme; use for informal or illustrative figures only \u2014 not for scientific publications. Differs from plotnine: `base_size` and `base_family` go to the theme; every other key is added on top of it as a `theme()` setting, so one layer sets the theme and its details.",
-    "yaml_example": "layers:\n  - name: theme_xkcd",
+    "yaml_example": "layers:\n  - name: modif_theme_xkcd",
 })
 def handle_theme_xkcd(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + _apply_theme_safely(theme_xkcd, spec)
 
 
-@register_plot_component("theme_dashboard", ui_schema={
+@register_plot_component("step_theme_dashboard", renamed_from="theme_dashboard", ui_schema={
     "label": "Theme dashboard (SPARMVET)",
     "category": "theme",
     "context": ["plot"],
@@ -264,14 +264,14 @@ def handle_theme_xkcd(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "base_family": {"widget": "string", "label": "Base font family", "required": False},
     },
     "description": "SPARMVET custom dashboard theme tuned for app display; it is not applied unless a recipe names it (without a theme the figure uses plotnine's own default, D-0258). Not in plotnine: theme_bw with `base_size` 14 unless given; other keys are added as `theme()` settings.",
-    "yaml_example": "layers:\n  - name: theme_dashboard",
+    "yaml_example": "layers:\n  - name: step_theme_dashboard",
 })
 def handle_theme_dashboard(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     spec.setdefault("base_size", 14)
     return p + _apply_theme_safely(theme_bw, spec)
 
 
-@register_plot_component("theme_publication", ui_schema={
+@register_plot_component("step_theme_publication", renamed_from="theme_publication", ui_schema={
     "label": "Theme publication (classic, small font)",
     "category": "theme",
     "context": ["plot"],
@@ -284,14 +284,14 @@ def handle_theme_dashboard(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "base_family": {"widget": "string", "label": "Base font family", "required": False},
     },
     "description": "SPARMVET custom publication theme with minimal gridlines and increased font sizes; use when preparing figures for manuscripts. Not in plotnine: theme_classic with `base_size` 11 unless given; other keys are added as `theme()` settings.",
-    "yaml_example": "layers:\n  - name: theme_publication",
+    "yaml_example": "layers:\n  - name: step_theme_publication",
 })
 def handle_theme_publication(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     spec.setdefault("base_size", 11)
     return p + _apply_theme_safely(theme_classic, spec)
 
 
-@register_plot_component("theme_legend_position", ui_schema={
+@register_plot_component("step_theme_legend_position", renamed_from="theme_legend_position", ui_schema={
     "label": "Legend position",
     "category": "theme",
     "context": ["plot"],
@@ -304,7 +304,7 @@ def handle_theme_publication(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                      "default": "right", "options": ["top", "bottom", "left", "right", "none"]},
     },
     "description": "Move the legend to a named position (top, bottom, left, right, none); use as a lightweight alternative to a full theme_custom call. Not in plotnine: calls theme(legend_position=position) with `position` (right when absent).",
-    "yaml_example": "layers:\n  - name: theme_legend_position\n    params:\n      position: bottom",
+    "yaml_example": "layers:\n  - name: step_theme_legend_position\n    params:\n      position: bottom",
 })
 def handle_theme_legend_position(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     pos = spec.get("position", "right")
@@ -316,7 +316,7 @@ _ELEMENT_BUILDERS = {"element_text": element_text, "element_line": element_line,
                      "element_rect": element_rect, "element_blank": element_blank}
 
 
-@register_plot_component("theme_custom", ui_schema={
+@register_plot_component("step_theme_custom", renamed_from="theme_custom", ui_schema={
     "label": "Custom theme (element dict)",
     "category": "theme",
     "context": ["plot"],
@@ -326,7 +326,7 @@ _ELEMENT_BUILDERS = {"element_text": element_text, "element_line": element_line,
     "allow_extra_params": True,
     "params": {},
     "description": "Arbitrary theme() override; use to adjust any individual theme element when none of the named themes or element_* layers provide enough control. Not in plotnine: calls theme(**params); a value written as {name: element_text, params: {...}} (also element_line, element_rect, element_blank) is turned into that element, any other value is passed on as it is.",
-    "yaml_example": "layers:\n  - name: theme_custom\n    params:\n      axis_text_x:\n        name: element_text\n        params: {angle: 45, hjust: 1}",
+    "yaml_example": "layers:\n  - name: step_theme_custom\n    params:\n      axis_text_x:\n        name: element_text\n        params: {angle: 45, hjust: 1}",
 })
 def handle_theme_custom(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     theme_kwargs = {}
@@ -355,7 +355,7 @@ def handle_theme_custom(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + theme(**theme_kwargs)
 
 
-@register_plot_component("element_text", ui_schema={
+@register_plot_component("modif_element_text", renamed_from="element_text", ui_schema={
     "label": "Element text (theme override)",
     "category": "theme",
     "context": ["plot"],
@@ -375,7 +375,7 @@ def handle_theme_custom(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "vjust": {"widget": "number", "label": "Vertical justification (0–1)", "required": False},
     },
     "description": "Customise a specific text element (axis labels, title, strip text); use inside theme_custom or directly to rotate axis text or change font size. Differs from plotnine: plotnine's element_text only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: element_text\n    params:\n      target: axis_text_x\n      angle: 45\n      hjust: 1",
+    "yaml_example": "layers:\n  - name: modif_element_text\n    params:\n      target: axis_text_x\n      angle: 45\n      hjust: 1",
 })
 def handle_element_text(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standalone theme text modifier. Requires 'target'."""
@@ -386,7 +386,7 @@ def handle_element_text(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + theme(**{target: element_text(**spec)})
 
 
-@register_plot_component("element_line", ui_schema={
+@register_plot_component("modif_element_line", renamed_from="element_line", ui_schema={
     "label": "Element line (theme override)",
     "category": "theme",
     "context": ["plot"],
@@ -402,7 +402,7 @@ def handle_element_text(p: ggplot, spec: Dict[str, Any]) -> ggplot:
                      "options": ["solid", "dashed", "dotted", "dotdash", "longdash", "twodash"]},
     },
     "description": "Customise a specific line element (gridlines, axis lines); use to change gridline colour, thickness, or linetype for a particular theme element. Differs from plotnine: plotnine's element_line only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: element_line\n    params:\n      target: panel_grid_major\n      colour: '#eeeeee'",
+    "yaml_example": "layers:\n  - name: modif_element_line\n    params:\n      target: panel_grid_major\n      colour: '#eeeeee'",
 })
 def handle_element_line(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standalone theme line modifier. Requires 'target'."""
@@ -413,7 +413,7 @@ def handle_element_line(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + theme(**{target: element_line(**spec)})
 
 
-@register_plot_component("element_rect", ui_schema={
+@register_plot_component("modif_element_rect", renamed_from="element_rect", ui_schema={
     "label": "Element rect (theme override)",
     "category": "theme",
     "context": ["plot"],
@@ -428,7 +428,7 @@ def handle_element_line(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "size": {"widget": "number", "label": "Border line width", "required": False},
     },
     "description": "Customise a specific rectangle element (panel background, legend background); use to change background fills or border colours. Differs from plotnine: plotnine's element_rect only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: element_rect\n    params:\n      target: panel_background\n      fill: white",
+    "yaml_example": "layers:\n  - name: modif_element_rect\n    params:\n      target: panel_background\n      fill: white",
 })
 def handle_element_rect(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standalone theme rect modifier. Requires 'target'."""
@@ -439,7 +439,7 @@ def handle_element_rect(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + theme(**{target: element_rect(**spec)})
 
 
-@register_plot_component("element_blank", ui_schema={
+@register_plot_component("modif_element_blank", renamed_from="element_blank", ui_schema={
     "label": "Element blank (remove element)",
     "category": "theme",
     "context": ["plot"],
@@ -451,7 +451,7 @@ def handle_element_rect(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "target": {"widget": "string", "label": "Theme target to remove (e.g. axis_text_x, panel_grid)", "required": True},
     },
     "description": "Remove a theme element entirely (make it invisible); use to hide axis lines, gridlines, or strip backgrounds. Differs from plotnine: plotnine's element_blank only builds the element; here `target` names the theme setting (for example axis_text_x) the element is applied to, and without `target` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: element_blank\n    params:\n      target: panel_grid_minor",
+    "yaml_example": "layers:\n  - name: modif_element_blank\n    params:\n      target: panel_grid_minor",
 })
 def handle_element_blank(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Standalone theme blank modifier. Requires 'target'."""
@@ -480,7 +480,7 @@ def _read_text(name: str, spec: Dict[str, Any], key: str, example: str, allowed:
     return spec[key]
 
 
-@register_plot_component("xlab", ui_schema={
+@register_plot_component("modif_xlab", renamed_from="xlab", ui_schema={
     "label": "X-axis label",
     "category": "annotation",
     "context": ["plot"],
@@ -492,7 +492,7 @@ def _read_text(name: str, spec: Dict[str, Any], key: str, example: str, allowed:
         "label": {"widget": "string", "label": "X-axis label text", "required": True},
     },
     "description": "Set the x-axis label; a shorthand alternative to using labs with an x= parameter. Differs from plotnine: the text is read from the key `label`; without it, or with any other key, the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: xlab\n    params:\n      label: Year of isolation",
+    "yaml_example": "layers:\n  - name: modif_xlab\n    params:\n      label: Year of isolation",
 })
 def handle_xlab(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Set the x-axis label.
@@ -500,11 +500,11 @@ def handle_xlab(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     Spec is {"label": "..."}; a missing key fails (VIZ-STANDARD-1, V6).
     """
     from plotnine import xlab
-    label = _read_text("xlab", spec, "label", "Year of isolation", ("label",))
+    label = _read_text("modif_xlab", spec, "label", "Year of isolation", ("label",))
     return p + xlab(label)
 
 
-@register_plot_component("ylab", ui_schema={
+@register_plot_component("modif_ylab", renamed_from="ylab", ui_schema={
     "label": "Y-axis label",
     "category": "annotation",
     "context": ["plot"],
@@ -516,16 +516,16 @@ def handle_xlab(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "label": {"widget": "string", "label": "Y-axis label text", "required": True},
     },
     "description": "Set the y-axis label; a shorthand alternative to using labs with a y= parameter. Differs from plotnine: the text is read from the key `label`; without it, or with any other key, the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: ylab\n    params:\n      label: Number of isolates",
+    "yaml_example": "layers:\n  - name: modif_ylab\n    params:\n      label: Number of isolates",
 })
 def handle_ylab(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Set the y-axis label."""
     from plotnine import ylab
-    label = _read_text("ylab", spec, "label", "Number of isolates", ("label",))
+    label = _read_text("modif_ylab", spec, "label", "Number of isolates", ("label",))
     return p + ylab(label)
 
 
-@register_plot_component("ggtitle", ui_schema={
+@register_plot_component("modif_ggtitle", renamed_from="ggtitle", ui_schema={
     "label": "Plot title (ggtitle)",
     "category": "annotation",
     "context": ["plot"],
@@ -538,19 +538,19 @@ def handle_ylab(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "subtitle": {"widget": "string", "label": "Subtitle (below title)", "required": False},
     },
     "description": "Set the plot title and optional subtitle; a shorthand alternative to labs(title=..., subtitle=...). Differs from plotnine: the title is read from the key `title` (plotnine's own argument name) and the optional `subtitle`; without `title`, or with any other key, the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: ggtitle\n    params:\n      title: AMR prevalence by year",
+    "yaml_example": "layers:\n  - name: modif_ggtitle\n    params:\n      title: AMR prevalence by year",
 })
 def handle_ggtitle(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Set the plot title (and optional subtitle)."""
     from plotnine import ggtitle
-    title = _read_text("ggtitle", spec, "title", "AMR prevalence by year", ("title", "subtitle"))
+    title = _read_text("modif_ggtitle", spec, "title", "AMR prevalence by year", ("title", "subtitle"))
     subtitle = spec.get("subtitle")
     if subtitle:
         return p + ggtitle(title, subtitle=subtitle)
     return p + ggtitle(title)
 
 
-@register_plot_component("annotate", ui_schema={
+@register_plot_component("modif_annotate", renamed_from="annotate", ui_schema={
     "label": "Annotate (free-form layer)",
     "category": "annotation",
     "context": ["plot"],
@@ -573,7 +573,7 @@ def handle_ggtitle(p: ggplot, spec: Dict[str, Any]) -> ggplot:
         "alpha": {"widget": "number", "label": "Opacity (0–1)", "required": False},
     },
     "description": "Add a single annotation geometry (text, rect, segment) at specified coordinates without a data source; use for static annotations like significance brackets. Differs from plotnine: the geom is named by the key `geom` and every other key is an argument of that geom; without `geom` the plot fails with a message.",
-    "yaml_example": "layers:\n  - name: annotate\n    params:\n      geom: text\n      x: 2020\n      y: 80\n      label: 'n=42'",
+    "yaml_example": "layers:\n  - name: modif_annotate\n    params:\n      geom: text\n      x: 2020\n      y: 80\n      label: 'n=42'",
 })
 def handle_annotate(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Add a free-form annotation layer (text, segment, rect, etc.).

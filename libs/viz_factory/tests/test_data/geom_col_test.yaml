@@ -12,9 +12,9 @@ plots:
       y: count
       fill: category
     layers:
-    - name: geom_col
+    - name: plotnine_geom_col
       params:
         show_legend: false
-    - name: theme_minimal
+    - name: modif_theme_minimal
       params:
         base_size: 11

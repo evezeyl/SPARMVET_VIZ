@@ -6,6 +6,7 @@
 # doc: .claude/rules/rules_data_engine.md
 # @end_deps
 from viz_factory import VizFactory
+from utils.component_names import is_family
 import polars as pl
 import yaml
 import argparse
@@ -122,10 +123,10 @@ def main():
 
         default_layers = []
         for l in layers_spec:
-            if not l["name"].startswith("position_"):
+            if not is_family(l["name"], "position"):
                 l_copy = copy.deepcopy(l)
                 # Only force baseline for GEOM layers
-                if l["name"].startswith("geom_"):
+                if is_family(l["name"], "geom"):
                     if "params" not in l_copy:
                         l_copy["params"] = {}
                     l_copy["params"]["position"] = baseline_pos
@@ -144,7 +145,7 @@ def main():
         p_applied = factory.render(df, data_analysis_recipe, args.plot_id)
         # Identify applied position for the title
         applied_pos = [l["name"]
-                       for l in layers_spec if l["name"].startswith("position_")]
+                       for l in layers_spec if is_family(l["name"], "position")]
         pos_title = applied_pos[0] if applied_pos else "APPLIED"
         p_applied = p_applied + labs(title=f"[APPLIED: {pos_title}]")
         applied_tmp = output_path.replace(".png", "_applied_tmp.png")

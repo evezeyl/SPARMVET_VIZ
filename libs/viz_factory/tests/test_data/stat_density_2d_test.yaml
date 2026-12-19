@@ -8,5 +8,5 @@ plots:
       x: x
       y: y
     layers:
-    - name: stat_density_2d
+    - name: plotnine_stat_density_2d
       params: {}

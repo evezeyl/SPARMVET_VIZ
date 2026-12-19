@@ -208,7 +208,7 @@ def test_a_copy_of_an_inline_plot_says_that_comments_are_not_copied(store):
     session = store.new("inl", "Inline")
     session.apply(AddKey(("data_schemas",), "A", minimal_schema({"id": "String"}, table_id="A")))
     session.branch("new_plot", "T1:A", new_id="p1", group="g", group_label="G")          # written as a file; make an inline one by hand
-    inline = {"ui_label": "Inline plot", "target_dataset": "A", "mapping": {"x": "id"}, "layers": [{"name": "geom_bar"}]}
+    inline = {"ui_label": "Inline plot", "target_dataset": "A", "mapping": {"x": "id"}, "layers": [{"name": "plotnine_geom_bar"}]}
     session.apply(AddKey(("analysis_groups", "g", "plots"), "p2", inline))
     change = session.change(session.branch_edit("copy_plot", "T3:p2", new_id="p3"))
     assert any("not copied" in n for n in change.notes)

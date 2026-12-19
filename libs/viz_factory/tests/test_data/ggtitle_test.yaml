@@ -11,8 +11,8 @@ plots:
       x: x
       y: y
     layers:
-    - name: geom_point
-    - name: ggtitle
+    - name: plotnine_geom_point
+    - name: modif_ggtitle
       params:
         title: DECO-2 Smoke Test
         subtitle: ggtitle wrapper

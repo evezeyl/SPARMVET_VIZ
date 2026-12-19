@@ -11,6 +11,7 @@ COMPONENT_SCHEMAS, and that the 7 annotated components from BP-SCHEMA-1 have:
 Run from project root:
     PYTHONPATH=. .venv/bin/python -m pytest libs/viz_factory/tests/test_component_schemas.py -v
 """
+from utils.component_names import is_family, plotnine_name_of
 import pytest
 
 # Importing viz_factory runs its __init__.py, which imports all sub-packages
@@ -23,8 +24,8 @@ from viz_factory.registry import COMPONENT_SCHEMAS
 
 # Components annotated with ui_schema in BP-SCHEMA-1
 ANNOTATED_COMPONENTS = [
-    "geom_boxplot", "geom_point", "geom_line", "geom_bar",
-    "geom_histogram", "geom_tile", "labs",
+    "plotnine_geom_boxplot", "plotnine_geom_point", "plotnine_geom_line", "plotnine_geom_bar",
+    "plotnine_geom_histogram", "plotnine_geom_tile", "plotnine_labs",
 ]
 
 SEMANTIC_CATEGORIES = {
@@ -101,19 +102,19 @@ class TestSemanticCorrectness:
                 f"'{name}' has non-semantic category '{cat}' (should be in {sorted(SEMANTIC_CATEGORIES)})"
 
     def test_geom_boxplot_is_distribution(self):
-        assert COMPONENT_SCHEMAS["geom_boxplot"]["category"] == "distribution"
+        assert COMPONENT_SCHEMAS["plotnine_geom_boxplot"]["category"] == "distribution"
 
     def test_geom_point_is_correlation(self):
-        assert COMPONENT_SCHEMAS["geom_point"]["category"] == "correlation"
+        assert COMPONENT_SCHEMAS["plotnine_geom_point"]["category"] == "correlation"
 
     def test_geom_bar_is_comparison(self):
-        assert COMPONENT_SCHEMAS["geom_bar"]["category"] == "comparison"
+        assert COMPONENT_SCHEMAS["plotnine_geom_bar"]["category"] == "comparison"
 
     def test_geom_line_is_evolution(self):
-        assert COMPONENT_SCHEMAS["geom_line"]["category"] == "evolution"
+        assert COMPONENT_SCHEMAS["plotnine_geom_line"]["category"] == "evolution"
 
     def test_labs_is_annotation(self):
-        assert COMPONENT_SCHEMAS["labs"]["category"] == "annotation"
+        assert COMPONENT_SCHEMAS["plotnine_labs"]["category"] == "annotation"
 
 
 # ── Parameter coverage — key plotnine kwargs must be present ──────────────────
@@ -121,35 +122,35 @@ class TestSemanticCorrectness:
 class TestParameterCoverage:
 
     def test_geom_boxplot_core_params(self):
-        params = COMPONENT_SCHEMAS["geom_boxplot"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_boxplot"]["params"]
         for key in ("alpha", "fill", "color", "size", "width", "notch",
                     "linetype", "position", "stat"):
             assert key in params, f"geom_boxplot missing param '{key}'"
 
     def test_geom_boxplot_has_outlier_controls(self):
-        params = COMPONENT_SCHEMAS["geom_boxplot"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_boxplot"]["params"]
         for key in ("outlier_color", "outlier_shape", "outlier_size"):
             assert key in params, f"geom_boxplot missing outlier param '{key}'"
 
     def test_geom_point_core_params(self):
-        params = COMPONENT_SCHEMAS["geom_point"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_point"]["params"]
         for key in ("alpha", "color", "fill", "size", "shape", "stroke", "na_rm"):
             assert key in params, f"geom_point missing param '{key}'"
 
     def test_geom_line_has_linetype_controls(self):
-        params = COMPONENT_SCHEMAS["geom_line"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_line"]["params"]
         for key in ("linetype", "lineend", "linejoin"):
             assert key in params, f"geom_line missing param '{key}'"
 
     def test_geom_bar_has_stat_options(self):
-        params = COMPONENT_SCHEMAS["geom_bar"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_bar"]["params"]
         assert "stat" in params
         assert "options" in params["stat"]
         assert "count" in params["stat"]["options"]
         assert "identity" in params["stat"]["options"]
 
     def test_geom_bar_has_position_options(self):
-        params = COMPONENT_SCHEMAS["geom_bar"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_bar"]["params"]
         assert "position" in params
         assert "options" in params["position"]
         for pos in ("stack", "dodge", "fill"):
@@ -157,24 +158,24 @@ class TestParameterCoverage:
                 f"geom_bar position options missing '{pos}'"
 
     def test_geom_histogram_has_binning_params(self):
-        params = COMPONENT_SCHEMAS["geom_histogram"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_histogram"]["params"]
         assert "bins" in params
         assert "binwidth" in params
 
     def test_geom_tile_has_size_params(self):
-        params = COMPONENT_SCHEMAS["geom_tile"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_geom_tile"]["params"]
         assert "width" in params
         assert "height" in params
 
     def test_labs_covers_all_standard_aesthetics(self):
-        params = COMPONENT_SCHEMAS["labs"]["params"]
+        params = COMPONENT_SCHEMAS["plotnine_labs"]["params"]
         for aes in ("title", "subtitle", "caption", "x", "y",
                     "fill", "colour", "size", "shape", "alpha"):
             assert aes in params, f"labs missing standard aesthetic param '{aes}'"
 
     def test_all_geoms_have_alpha(self):
         """Every geom should expose alpha (opacity) control."""
-        geom_names = [c for c in ANNOTATED_COMPONENTS if c.startswith("geom_")]
+        geom_names = [c for c in ANNOTATED_COMPONENTS if is_family(c, "geom")]
         for name in geom_names:
             assert "alpha" in COMPONENT_SCHEMAS[name]["params"], \
                 f"'{name}' missing 'alpha' param"
@@ -184,17 +185,17 @@ class TestParameterCoverage:
 
 class TestWrapsField:
 
-    @pytest.mark.parametrize("comp_name", [c for c in ANNOTATED_COMPONENTS if c != "labs"])
+    @pytest.mark.parametrize("comp_name", [c for c in ANNOTATED_COMPONENTS if c != "plotnine_labs"])
     def test_wraps_references_plotnine(self, comp_name):
         wraps = COMPONENT_SCHEMAS[comp_name]["wraps"]
         assert any(w.get("lib") == "plotnine" for w in wraps), \
             f"'{comp_name}' wraps must reference plotnine lib"
 
-    @pytest.mark.parametrize("comp_name", [c for c in ANNOTATED_COMPONENTS if c != "labs"])
+    @pytest.mark.parametrize("comp_name", [c for c in ANNOTATED_COMPONENTS if c != "plotnine_labs"])
     def test_wraps_attr_path_matches_component_name(self, comp_name):
         wraps = COMPONENT_SCHEMAS[comp_name]["wraps"]
         for w in wraps:
             if w.get("lib") == "plotnine":
                 path = w.get("attr_path", [])
-                assert comp_name in path, \
+                assert plotnine_name_of(comp_name) in path, \
                     f"'{comp_name}' wraps attr_path should contain '{comp_name}'"
