@@ -86,7 +86,7 @@ def test_an_older_or_newer_format_is_refused_as_a_whole(tmp_path):
     reg = sr.new_register("rec", "r", _files(tmp_path))
     folder = tmp_path / reg["session_id"]
     folder.mkdir()
-    for version, word in ((9, "older"), (11, "newer"), (None, "older")):      # W4a: format 10 (D-1024); a format-9 session is older
+    for version, word in ((9, "older"), (12, "newer"), (None, "older")):      # the format is 11 now (D-1460); format 9 is older, 12 is newer
         data = {**reg, "schema_version": version}
         (folder / "session.json").write_text(json.dumps(data))
         with pytest.raises(sr.LegacySessionError, match=word):
