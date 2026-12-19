@@ -1,7 +1,7 @@
 """Reshuffle belongs to Audit mode (D-0341, D-0019, D-0327): in Exploration the button is not shown and no pin is applied.
 
 "The Reshuffle button of a plot with a random layer is offered only in Audit mode; in Exploration it is not shown, and the plot of Exploration is the
-recipe's plot." The pin is an audit step (`home_state["t3_plot_overrides"]`, passed to the render as `seed_pin`). Headless on the real HOME:
+recipe's plot." The pin is an audit step (`home_state["plot_overrides"]`, passed to the render as `seed_pin`). Headless on the real HOME:
 
 - with a pin stored, the Exploration plot is drawn with NO override and equals the "Original" pane of Compare; the audited plot of Audit mode is
   drawn with the pin;
@@ -32,7 +32,7 @@ def _fresh_cache():
 
 
 def home(tmp_path, monkeypatch, mode, pinned, plot="p_jitter"):
-    state = {"t3_plot_overrides": dict(PIN)} if pinned else {}
+    state = {"plot_overrides": dict(PIN)} if pinned else {}
     return Home(ViewWorld(tmp_path), monkeypatch, flags=AUDIT, mode=mode, subtab=f"subtab_{plot}", home_state=state)
 
 
@@ -83,5 +83,5 @@ def test_the_click_pins_nothing_in_exploration_and_pins_in_audit_mode(tmp_path, 
         h = home(tmp_path / mode, monkeypatch, mode, pinned=False, plot="p_table")
         with reactive.isolate():
             h.effects["_handle_reshuffle"]()
-            overrides = h.home_state.get().get("t3_plot_overrides", {})
+            overrides = h.home_state.get().get("plot_overrides", {})
         assert (("subtab_p_table" in overrides) and "random_state" in overrides["subtab_p_table"]) is pinned, mode

@@ -45,7 +45,7 @@ def _assembly(tmp_path, key=KEY, version=SESSION_FORMAT_VERSION, recipe="tiny", 
 
 def _t3(key=KEY, version=SESSION_FORMAT_VERSION):
     data = {"session_id": key, "saved_at": "2026-11-02T10:00:00",
-            "audit_pipeline": [], "t3_plot_overrides": {}}
+            "audit_pipeline": [], "plot_overrides": {}}
     if version is not None:
         data["schema_version"] = version
     return data
@@ -81,7 +81,7 @@ def test_both_writers_write_the_number_and_no_view_value(sm, tmp_path):
     """MUTATION F4 fails here."""
     _register(sm, tmp_path)
     t = sm.write_t3_ghost(KEY, audit_steps=[])
-    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 10
+    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 11
     raw = json.loads(t.read_text())
     assert raw["schema_version"] == SESSION_FORMAT_VERSION
     assert "tier_toggle" not in raw and "tier_toggle" not in sm.list_t3_ghosts(KEY)[0]

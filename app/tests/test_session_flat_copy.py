@@ -141,7 +141,7 @@ def test_the_flat_copy_gives_the_same_table_keys_and_rebuilds_nothing(world):
 def test_a_session_opened_from_a_template_that_is_then_edited_keeps_its_rows_and_plot(world):
     first = _view(world.recipes, world.manager)
     register = _sync(first, world.manager)
-    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 10
+    assert register["schema_version"] == sr.SESSION_FORMAT_VERSION == 11
     record = sr.copy_record(register)
     assert record and record["stored"] and register["data_analysis_recipe_sha256"] == record["sha256"] == first.recipe_run(DEMO).sha256
     rows_before = _rows(first, world.anchors)

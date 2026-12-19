@@ -11,14 +11,14 @@ import inspect
 from app.handlers import session_handlers
 from app.handlers.session_handlers import view_after_delete
 
-STATE = {"session_id": "s_1", "audit_pipeline": [{"id": "a"}], "audit_saves_count": 3, "t3_plot_overrides": {"p": {"seed": 1}},
+STATE = {"session_id": "s_1", "audit_pipeline": [{"id": "a"}], "audit_saves_count": 3, "plot_overrides": {"p": {"seed": 1}},
          "t3_ghost_file": "x.json", "t3_ghost_saved_at": "t", "active_group_tab": "g"}
 
 
 def test_open_session_deleted_clears_steps_and_keeps_the_rest():
     out = view_after_delete(STATE, ["s_0", "s_1"])
     assert out["session_id"] == "" and out["audit_pipeline"] == [] and out["audit_saves_count"] == 0
-    assert out["t3_plot_overrides"] == {} and out["t3_ghost_file"] is None and out["t3_ghost_saved_at"] is None
+    assert out["plot_overrides"] == {} and out["t3_ghost_file"] is None and out["t3_ghost_saved_at"] is None
     assert out["active_group_tab"] == "g"
     assert STATE["audit_pipeline"], "the input state must not be changed"
 

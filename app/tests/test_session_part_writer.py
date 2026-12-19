@@ -67,7 +67,7 @@ def export(world, monkeypatch, nodes, manager=None, session_id="", overrides=Non
     """The bundle of one export: `(members {name below the folder of the export: bytes}, everything the generator yielded)`."""
     view = world.orch.compute_data_analysis_recipe_keys("tiny")
     kwargs = audit_kwargs(world, nodes, in_audit=in_audit)
-    state = {"audit_pipeline": list(nodes), "session_id": session_id, "t3_plot_overrides": dict(overrides or {})}
+    state = {"audit_pipeline": list(nodes), "session_id": session_id, "plot_overrides": dict(overrides or {})}
     kwargs["home_state"] = SimpleNamespace(get=lambda: state)
     kwargs["session_manager"] = manager
     yielded = _run(_download_function(world, view, [], monkeypatch, flags=FLAGS, **kwargs))
@@ -151,7 +151,7 @@ def test_a_bundle_with_no_saved_session_holds_a_session_part_built_at_export_and
     assert len(saves) == 1, "the audit steps of the view are saved in the session built at export"
     import json
     saved = json.loads(members[saves[0]])
-    assert saved["audit_steps_sha256"] == audit_steps_hash(saved["audit_pipeline"], saved["t3_plot_overrides"])
+    assert saved["audit_steps_sha256"] == audit_steps_hash(saved["audit_pipeline"], saved["plot_overrides"])
     assert [s["id"] for s in saved["audit_pipeline"]] == [nodes[0]["id"]]
     run = yaml.safe_load(members["effective_run.yaml"])
     assert run["session_part"]["built_at_export"] is True and run["session_part"]["folder"] == f"session/{sid}"
@@ -271,7 +271,7 @@ def test_steps_check_cases():
             return self.saves
 
     node = [{"id": "x"}]
-    save = {"audit_pipeline": node, "t3_plot_overrides": {}, "saved_at": "2026-12-14T10:00:00"}
+    save = {"audit_pipeline": node, "plot_overrides": {}, "saved_at": "2026-12-14T10:00:00"}
     assert session_part.steps_check(None, "s", node, {})[0] == "temporary"
     assert session_part.steps_check(Manager({}, [save]), "", node, {})[0] == "temporary", "no session id"
     assert session_part.steps_check(Manager(None, [save]), "s", node, {})[0] == "temporary", "no register"
@@ -320,7 +320,7 @@ def test_after_a_reshuffle_saved_as_the_handler_saves_it_the_export_is_made_and_
     saved = [step("T1:T")]
     manager, sid = make_session(world, saved, overrides={})
     pins = {"p": {"random_state": 5}}
-    assert save_audit_session({"session_id": sid, "audit_pipeline": saved, "t3_plot_overrides": pins}, manager) is None
+    assert save_audit_session({"session_id": sid, "audit_pipeline": saved, "plot_overrides": pins}, manager) is None
     members, _ = export(world, monkeypatch, saved, manager, sid, overrides=pins)
     assert "EXPORT_NOT_CREATED.txt" not in members
     newest = manager.list_t3_ghosts(sid)[0]
@@ -345,7 +345,7 @@ def _saves_on_disk(manager, sid):
 
 def _reshuffle(manager, sid, steps, seed):
     from app.modules.audit_session_save import save_audit_session
-    state = {"session_id": sid, "audit_pipeline": steps, "t3_plot_overrides": {"p": {"random_state": seed}}}
+    state = {"session_id": sid, "audit_pipeline": steps, "plot_overrides": {"p": {"random_state": seed}}}
     assert save_audit_session(state, manager, from_reshuffle=True) is None
 
 
@@ -358,7 +358,7 @@ def test_two_reshuffles_leave_one_save_with_the_last_seed(tmp_path):
     files = _saves_on_disk(manager, sid)
     assert len(files) == 2, "the save of the step stays, the two reshuffles are ONE save"
     newest = manager.list_t3_ghosts(sid)[0]
-    assert newest["t3_plot_overrides"] == {"p": {"random_state": 22}}
+    assert newest["plot_overrides"] == {"p": {"random_state": 22}}
     register = json.loads((manager.root / sid / "session.json").read_text())
     assert sorted(Path(s).name for a in register["audits"] for s in a["saves"]) == files, "the register names exactly the files on disk"
 
@@ -370,7 +370,7 @@ def test_a_reshuffle_never_replaces_the_save_of_a_step_and_a_step_after_it_start
     _reshuffle(manager, sid, [step("T1:T")], 5)
     assert set(first) < set(_saves_on_disk(manager, sid)) and len(_saves_on_disk(manager, sid)) == 2
     two_steps = [step("T1:T"), step("T1:U", reason="second")]
-    assert save_audit_session({"session_id": sid, "audit_pipeline": two_steps, "t3_plot_overrides": {"p": {"random_state": 5}}}, manager) is None
+    assert save_audit_session({"session_id": sid, "audit_pipeline": two_steps, "plot_overrides": {"p": {"random_state": 5}}}, manager) is None
     _reshuffle(manager, sid, two_steps, 6)
     assert len(_saves_on_disk(manager, sid)) == 4, "the save of the step stays between the two reshuffles' saves: nothing is replaced"
     assert len(manager.list_t3_ghosts(sid)) == 4
@@ -389,7 +389,7 @@ def test_after_a_metadata_update_with_saving_on_the_newest_save_equals_the_view_
     view = list(result.nodes)
     assert view[0].get("remeasured"), "the re-applied step carries the new measure: the view differs from the older save"
     assert session_part.steps_check(manager, sid, view, {})[0] == "refused", "before the save the newest save is the older one"
-    assert save_audit_session({"session_id": sid, "audit_pipeline": view, "t3_plot_overrides": {}}, manager) is None
+    assert save_audit_session({"session_id": sid, "audit_pipeline": view, "plot_overrides": {}}, manager) is None
     assert session_part.steps_check(manager, sid, view, {})[0] == "real"
     # the wiring: the handler's effect saves after it sets the new state (read from the source)
     src = (Path(__file__).resolve().parents[1] / "handlers" / "metadata_update_handlers.py").read_text()

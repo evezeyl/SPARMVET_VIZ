@@ -113,11 +113,11 @@ def canonical_hash(obj: Any) -> str:
     return hash_text(json.dumps(obj, sort_keys=True, default=str, separators=(",", ":")))
 
 
-def audit_steps_hash(audit_pipeline: list | None, t3_plot_overrides: dict | None) -> str:
+def audit_steps_hash(audit_pipeline: list | None, plot_overrides: dict | None) -> str:
     """The ONE hash of the audit steps of a session (D-1330): the audit steps plus the Reshuffle seed pins, both as the session file stores them
-    (`audit_pipeline` and `t3_plot_overrides`, unfiltered). Save, export and restore all call this; no other code computes it.
+    (`audit_pipeline` and `plot_overrides`, unfiltered). Save, export and restore all call this; no other code computes it.
     The stored value of an old session stays valid because the content hashed is the one the save always hashed."""
-    return canonical_hash({"audit_pipeline": audit_pipeline or [], "t3_plot_overrides": t3_plot_overrides or {}})
+    return canonical_hash({"audit_pipeline": audit_pipeline or [], "plot_overrides": plot_overrides or {}})
 
 
 def key_part(label: str, *material: str) -> str:

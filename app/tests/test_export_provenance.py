@@ -33,7 +33,7 @@ def prov_t3(audit_steps=None, t3_aesthetic_overrides=None):
         preset="web", dpi=300, all_plots=[],
         tiers_exported=["T1"], data_analysis_recipe_sha="m" * 64, data_sha="d" * 64,
         bootloader=SimpleNamespace(available_data_analysis_recipes={}), stage_keys=None,
-        audit_pipeline=audit_steps, t3_plot_overrides=t3_aesthetic_overrides,
+        audit_pipeline=audit_steps, plot_overrides=t3_aesthetic_overrides,
     )
 
 
@@ -43,24 +43,24 @@ def png() -> bytes:
     return out.getvalue()
 
 
-def test_the_keys_of_the_export_are_recorded_per_dataset():
-    keys = {"C": {"tier1_key": T1, "tier2_key": tier2_key(T1, STEPS, "python-polars")}}
-    p = prov(keys, [("p", {"target_dataset": "C"})])
+def test_the_keys_of_the_export_are_recorded_per_table_and_per_place():
+    keys = {"C": {"tier1_key": T1, "place_keys": {"c_t2": tier2_key(T1, STEPS, "python-polars")}}}
+    p = prov(keys, [("p", {"from": "C"})])
     assert p["stage_keys"] == keys
     assert p["decision_hashes"] == {"C": T1}          # kept for older readers of the bundle
     assert p["data_analysis_recipe_sha256"] == "m" * 64 and p["data_batch_hash"] == "d" * 64
 
 
-def test_a_join_without_tier2_steps_has_an_empty_tier2_key():
-    p = prov({"C": {"tier1_key": T1, "tier2_key": ""}}, [("p", {"target_dataset": "C"})])
-    assert p["stage_keys"]["C"]["tier2_key"] == ""
+def test_a_table_without_named_places_has_no_place_keys():
+    p = prov({"C": {"tier1_key": T1, "place_keys": {}}}, [("p", {"from": "C"})])
+    assert p["stage_keys"]["C"]["place_keys"] == {}
 
 
-def test_two_datasets_keep_their_own_tier2_key():
+def test_two_tables_keep_their_own_keys():
     k2 = tier2_key(T1, STEPS, "python-polars")
-    keys = {"C": {"tier1_key": T1, "tier2_key": k2}, "D": {"tier1_key": "b" * 64, "tier2_key": ""}}
-    p = prov(keys, [("p", {"target_dataset": "C"}), ("q", {"target_dataset": "D"})])
-    assert p["stage_keys"]["C"]["tier2_key"] == k2 and p["stage_keys"]["D"]["tier2_key"] == ""
+    keys = {"C": {"tier1_key": T1, "place_keys": {"c_t2": k2}}, "D": {"tier1_key": "b" * 64, "place_keys": {}}}
+    p = prov(keys, [("p", {"from": "C"}), ("q", {"from": "D"})])
+    assert p["stage_keys"]["C"]["place_keys"]["c_t2"] == k2 and p["stage_keys"]["D"]["place_keys"] == {}
     assert p["stage_keys"]["C"]["tier1_key"] == T1 and p["stage_keys"]["D"]["tier1_key"] == "b" * 64   # a key per table (ADR-101)
 
 
@@ -69,24 +69,18 @@ def test_no_keys_given_still_builds_the_provenance():
     assert p["stage_keys"] == {} and p["decision_hashes"] == {}
 
 
-def test_png_carries_both_keys():
-    k2 = tier2_key(T1, STEPS, "python-polars")
-    p = prov({"C": {"tier1_key": T1, "tier2_key": k2}}, [("p", {"target_dataset": "C"})])
+def test_png_carries_the_table_key_of_the_plot():
+    p = prov({"C": {"tier1_key": T1, "place_keys": {}}}, [("p", {"from": "C"})])
+    p["plot_keys"] = {"p": "k" * 64}
     info = Image.open(io.BytesIO(_embed_png_provenance(png(), p, "p", "C"))).text
-    assert info["sparmvet:tier1_key"] == T1 and info["sparmvet:tier2_key"] == k2
+    assert info["sparmvet:tier1_key"] == T1 and info["sparmvet:table_key"] == "k" * 64 and "sparmvet:tier2_key" not in info
 
 
-def test_png_of_a_dataset_without_tier2_has_no_tier2_key_field():
-    p = prov({"C": {"tier1_key": T1, "tier2_key": ""}}, [("p", {"target_dataset": "C"})])
-    info = Image.open(io.BytesIO(_embed_png_provenance(png(), p, "p", "C"))).text
-    assert info["sparmvet:tier1_key"] == T1 and "sparmvet:tier2_key" not in info
-
-
-def test_svg_carries_both_keys():
-    k2 = tier2_key(T1, STEPS, "python-polars")
-    p = prov({"C": {"tier1_key": T1, "tier2_key": k2}}, [("p", {"target_dataset": "C"})])
+def test_svg_carries_the_table_key_of_the_plot():
+    p = prov({"C": {"tier1_key": T1, "place_keys": {}}}, [("p", {"from": "C"})])
+    p["plot_keys"] = {"p": "k" * 64}
     svg = _embed_svg_provenance(b'<svg xmlns="http://www.w3.org/2000/svg"></svg>', p, "p", "C").decode()
-    assert f"sparmvet:tier1_key={T1}" in svg and f"sparmvet:tier2_key={k2}" in svg
+    assert f"sparmvet:tier1_key={T1}" in svg and f"sparmvet:table_key={'k' * 64}" in svg
 
 
 class TestAuditStepsSha256:

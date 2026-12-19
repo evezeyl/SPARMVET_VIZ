@@ -1078,7 +1078,7 @@ def define_server(input, output, session, *,
             # Audit mode carries it; the Exploration plot is the recipe's plot and equals the "Original" pane of Compare, whatever is stored.
             _t3_overrides = (
                 (home_state.get() if home_state is not None else {})
-                .get("t3_plot_overrides", {})
+                .get("plot_overrides", {})
                 .get(this_subtab)
             ) if in_audit_plot else None
 
@@ -1251,11 +1251,11 @@ def define_server(input, output, session, *,
                 return
             new_seed = secrets.randbits(31)
             hs = home_state.get()
-            overrides = dict(hs.get("t3_plot_overrides", {}))
+            overrides = dict(hs.get("plot_overrides", {}))
             plot_overrides = dict(overrides.get(_this_subtab, {}))
             plot_overrides["random_state"] = new_seed
             overrides[_this_subtab] = plot_overrides
-            home_state.set({**hs, "t3_plot_overrides": overrides})
+            home_state.set({**hs, "plot_overrides": overrides})
             _save_pins_of_session()
 
         @output(id=f"plot_seed_{_bid(p_id)}")
@@ -1294,13 +1294,13 @@ def define_server(input, output, session, *,
             if not clicks:
                 return
             hs = home_state.get()
-            overrides = dict(hs.get("t3_plot_overrides", {}))
+            overrides = dict(hs.get("plot_overrides", {}))
             plot_overrides = {k: v for k, v in (overrides.get(_this_subtab) or {}).items() if k != "random_state"}
             if plot_overrides:
                 overrides[_this_subtab] = plot_overrides
             else:
                 overrides.pop(_this_subtab, None)
-            home_state.set({**hs, "t3_plot_overrides": overrides})
+            home_state.set({**hs, "plot_overrides": overrides})
             _save_pins_of_session()
 
         @output(id=f"plot_badge_{_bid(p_id)}")
@@ -2163,7 +2163,7 @@ def define_server(input, output, session, *,
     # come back, otherwise the view starts with none. Nothing is lost: a step is saved in its own session when it is applied (D-0302; D-0317). One mechanism for a recipe change and a data
     # change (before S1 two: one per recipe, and none for a change of data, found by `app/tests/test_audit_steps_survive_recipe_change.py` and by the pinning test of the gap). A change of the
     # metadata only is the SAME session: the steps stay (the metadata is updatable, M723 to M726). The words are PROVISIONAL.
-    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "t3_plot_overrides": the seed pins}
+    _steps_set_aside: dict = {}      # where the steps belong (`_steps_identity`) -> {"audit_pipeline": the applied steps, "plot_overrides": the seed pins}
     # W2: every session runs on its own flat copy of its template, so steps set aside for a session come back on the copy they were made on (the view runs that session's copy again).
     _steps_recipe = {"id": None}     # the recipe the last sync saw
 
@@ -2193,7 +2193,7 @@ def define_server(input, output, session, *,
             return after, 0, prev_recipe      # the view had no session id (a failed registration) and now gets one for the SAME recipe on the SAME main data: the steps stay
         leaving = list(cur.get("audit_pipeline", []) or [])
         n = len({node.get("id") for node in place_nodes(leaving)})
-        # the seed pins (`t3_plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
+        # the seed pins (`plot_overrides`, by plot id) belong to the session as the steps do: two recipes may share a plot id (D-0771, D-1168)
         after = _steps_swap(after, {**cur, "audit_pipeline": leaving}, _steps_set_aside, prev_key, new_key, n)
         return after, n, prev_recipe
 
@@ -3571,9 +3571,6 @@ def define_server(input, output, session, *,
         notification_log=notification_log,
         session_processing_issues=session_processing_issues,
         view_keys=_data_analysis_recipe_keys,
-        audited_plot_table=_audited_t3_lf,
-        in_audit=_in_audit,
-        audit_run=_audit_run_for_export,
         session_manager=session_manager,
     )
 
