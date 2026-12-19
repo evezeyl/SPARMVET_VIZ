@@ -85,7 +85,6 @@ def _home_problems(path: Path):
     return gate.validate_data_analysis_recipe(path, "run", True, name_check=name_problem)
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_what_home_would_say_is_the_gate_of_home_on_every_recipe(cases, service):
     """Equal on every shipped, retest, Gallery and faulty recipe: the refusal, the problems, and (when HOME opens it) the problems of the data."""
     refused = opened = 0
@@ -105,7 +104,6 @@ def test_what_home_would_say_is_the_gate_of_home_on_every_recipe(cases, service)
     assert refused >= 5 and opened >= 30, (refused, opened)      # the record has refused recipes (faulty variants) and many that open
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_the_comparison_is_caught_when_the_service_forgets_home_rules(cases):
     """Break once: a service that asks the gate without HOME's rules (home_gate off and no rule of the names) differs on the long-name variant."""
     long_name = next(p for n, p in cases.items() if "v_long_name_" in n)
@@ -114,7 +112,6 @@ def test_the_comparison_is_caught_when_the_service_forgets_home_rules(cases):
     assert not CheckService(name_check=None).home_would_say(long_name).refused      # the forgotten rule is a different verdict: the equality test above would fail on it
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_the_comparison_is_caught_when_the_data_check_is_skipped(cases, service, monkeypatch):
     missing = next(p for n, p in cases.items() if n.endswith("v_data_missing_file"))
     assert service.home_would_say(missing).data_problems
@@ -122,7 +119,6 @@ def test_the_comparison_is_caught_when_the_data_check_is_skipped(cases, service,
     assert service.home_would_say(missing).data_problems == ()
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_a_check_that_cannot_run_is_a_refusal_as_in_home(cases, service, monkeypatch):
     ok = cases["testing/recipes/3_test_no_joins.yaml"]
     monkeypatch.setattr(cs, "check_data", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
@@ -145,7 +141,6 @@ def test_home_only_rules_are_in_the_verdict_and_not_in_the_build_check(tmp_path,
     assert [str(p) for p in verdict.problems] == [str(p) for p in _home_problems(path)]
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_a_refused_verdict_keeps_the_advices_as_warnings_and_no_data_problems(cases, service, monkeypatch):
     """The slots of HomeVerdict are named: a refusal has no data problems, its advices are in `warnings`, a failed check sets `check_failed`."""
     monkeypatch.setattr(cs, "advice_warnings", lambda path: ("an advice",))
@@ -157,7 +152,6 @@ def test_a_refused_verdict_keeps_the_advices_as_warnings_and_no_data_problems(ca
     assert failed.refused and failed.data_problems == () and "an advice" in failed.warnings and "boom" in failed.check_failed
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it runs over the shipped recipes and the Gallery, which are still written in the old form until slice S4 rewrites them")
 def test_the_words_of_the_verdict(cases, service):
     ok = service.home_would_say(cases["testing/recipes/3_test_no_joins.yaml"])
     assert not ok.refused and ok.text.startswith("HOME would open this recipe")

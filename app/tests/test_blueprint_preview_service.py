@@ -179,7 +179,6 @@ def test_a_broken_draft_gives_homes_error_at_the_same_step(tmp_path, case):
     assert any(isinstance(f, PreviewFailed) and f.kind == "recipe" for f in failed), "the broken draft fails somewhere, as the recipe's fault"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: the shipped demo recipe is still written in the old form until slice S4 rewrites it")
 def test_every_join_and_named_place_of_the_demo_recipe_is_homes_table(tmp_path):
     store = DraftStore(tmp_path / "blueprint")
     session = quiet(store.import_recipe, DEMO).session

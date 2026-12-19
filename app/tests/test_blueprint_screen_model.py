@@ -170,7 +170,6 @@ def _small_model(tmp_path):
     return ScreenModel(session, BlueprintSettings(tmp_path / "bp", name_check=name_problem))
 
 
-@pytest.mark.xfail(strict=True, reason="S2/S4: HOME's engine loader (transformer data_wrangler) still reads a tier in the old form and refuses a named place; outside slice S7")
 def test_export_for_home_writes_a_dated_folder_only_when_home_would_open_the_recipe(tmp_path):
     from datetime import date
     model = _small_model(tmp_path)

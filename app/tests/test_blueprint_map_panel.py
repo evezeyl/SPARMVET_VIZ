@@ -74,7 +74,6 @@ def test_every_place_of_the_recipe_is_reachable_from_the_tree(demo):
         assert key is not None and key in on_tree, f"{place} is not on the tree"
 
 
-@pytest.mark.xfail(strict=True, reason="S4: the shipped recipes are still written in the old form until slice S4 rewrites them")
 @pytest.mark.parametrize("recipe", SHIPPED, ids=lambda p: p.stem)
 def test_every_place_of_every_shipped_recipe_is_reachable_from_the_tree(tmp_path, recipe):
     try:
