@@ -79,7 +79,7 @@ def check_reads(reads: Iterable[Tuple[str, Optional[str], Optional[str], Callabl
             named = explain(error, node, plot)
             place = node or (graph.plot_from(plot) if plot else None)
             item = failure_of(named, audit_recipe, graph, plot_ids, place)
-            key = (item.step_id, item.place, item.message)
+            key = (item.step_id, item.place) if item.step_id else (None, item.place, item.message)
             if key not in seen:
                 seen.add(key)
                 failures.append(item)
