@@ -271,7 +271,6 @@ def test_the_walk_asks_nothing_of_a_plan_it_was_not_given():
     assert Plan.of([]).names == ()
 
 
-@pytest.mark.xfail(strict=True, reason="S6: utils.audit_copy.add_step still reads T2:<id> as a table and T3:<id> as a plot")
 def test_the_audit_copy_accepts_every_place_the_walk_offers():
     seen = 0
     for name, recipe, tables, node, column, scope, walk in all_walks():

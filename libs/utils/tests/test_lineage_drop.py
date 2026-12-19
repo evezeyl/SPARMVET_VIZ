@@ -549,7 +549,6 @@ def test_a_key_that_a_join_reads_only_through_a_link_the_plan_contradicts_is_gre
     assert refusal and refusal.startswith("The app cannot YET follow the column 'lab' at T1:B") and "step 2 of T1:J may read it as a join key" in refusal
 
 
-@pytest.mark.xfail(strict=True, reason="S6: utils.audit_copy.add_step still reads T2:<id> as a table and T3:<id> as a plot; it must accept a named T2 and T3 for the walk and the gate to agree there")
 def test_L029_the_walk_and_add_step_agree_at_a_named_t3():
     from utils.audit_copy import add_step, start_audit
     recipe, tables = counting_plot()
