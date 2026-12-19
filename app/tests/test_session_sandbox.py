@@ -146,7 +146,7 @@ def test_an_upload_lands_in_the_session_folder(world):
     assert held.path == copy, "the view reads the session's own copy"                                      # MUTATION M2 fails here
     assert not [p for p in (view.intake_dir / session_data.DATA_FOLDER).glob("*") if p.is_file()], "the intake copy is removed once the session holds it"
     assert not (world.app / "data_hashed").exists() and not (world.app / "recipe_copies").exists(), "there is no shared store any more (D-1034)"
-    assert sr.read_register(folder)["schema_version"] == 10
+    assert sr.read_register(folder)["schema_version"] == 11
 
 
 def test_a_file_read_by_two_tables_of_one_session_is_copied_once(world):

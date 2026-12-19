@@ -81,7 +81,7 @@ def test_both_writers_write_the_number_and_no_view_value(sm, tmp_path):
     """MUTATION F4 fails here."""
     _register(sm, tmp_path)
     t = sm.write_t3_ghost(KEY, audit_steps=[])
-    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 10
+    assert json.loads((sm.root / KEY / "session.json").read_text())["schema_version"] == SESSION_FORMAT_VERSION == 11
     raw = json.loads(t.read_text())
     assert raw["schema_version"] == SESSION_FORMAT_VERSION
     assert "tier_toggle" not in raw and "tier_toggle" not in sm.list_t3_ghosts(KEY)[0]

@@ -449,7 +449,7 @@ def test_stored_register_key_names(sm, tmp_path):
     raw = json.loads((sm.root / sid / "session.json").read_text())
     assert {"schema_version", "session_id", "revision", "data_analysis_recipe_id", "data_analysis_recipe_sha256", "main_data", "metadata_versions",
             "current_metadata_version", "audits", "current_audit", "events", "recipe_copy"} <= set(raw) and "recipe_snapshots" not in raw
-    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 10
+    assert raw["schema_version"] == SESSION_FORMAT_VERSION == 11
 
 
 def test_stored_t3_ghost_key_names(sm, tmp_path):

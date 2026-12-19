@@ -547,8 +547,7 @@ def _embed_png_provenance(
             "sparmvet:data_batch_hash": prov.get("data_batch_hash", ""),
             "sparmvet:decision_hash": prov.get("decision_hashes", {}).get(dataset_key, ""),
             "sparmvet:tier1_key": prov.get("stage_keys", {}).get(dataset_key, {}).get("tier1_key", ""),
-            "sparmvet:tier2_key": prov.get("stage_keys", {}).get(dataset_key, {}).get("tier2_key", ""),
-            "sparmvet:tier3_key": prov.get("plot_keys", {}).get(plot_id, ""),
+            "sparmvet:table_key": prov.get("plot_keys", {}).get(plot_id, ""),      # the key of the table this plot was drawn from, at the place it reads (S6)
             "sparmvet:git_commit": prov.get("git_commit", ""),
             "sparmvet:created_at": prov.get("created_at", ""),
         }
@@ -583,8 +582,7 @@ def _embed_svg_provenance(
             f"sparmvet:data_batch_hash={prov.get('data_batch_hash', '')}",
             f"sparmvet:decision_hash={prov.get('decision_hashes', {}).get(dataset_key, '')}",
             f"sparmvet:tier1_key={prov.get('stage_keys', {}).get(dataset_key, {}).get('tier1_key', '')}",
-            f"sparmvet:tier2_key={prov.get('stage_keys', {}).get(dataset_key, {}).get('tier2_key', '')}",
-            *([f"sparmvet:tier3_key={prov['plot_keys'][plot_id]}"] if plot_id in prov.get("plot_keys", {}) else []),
+            *([f"sparmvet:table_key={prov['plot_keys'][plot_id]}"] if plot_id in prov.get("plot_keys", {}) else []),
             f"sparmvet:git_commit={prov.get('git_commit', '')}",
             f"sparmvet:created_at={prov.get('created_at', '')}",
         ])
@@ -1741,14 +1739,15 @@ def define_export_server(input, output, session, *,
                     f"| Tier 1 key ({_qp(_ds_k)}) | {_qc(_k['tier1_key'], True)} | "
                     "Key of the Tier 1 parquet of this table: engine and version, the definition of the table and of what it reads, the data files it reads |"
                 )
-                _dh_qmd_rows.append(
-                    f"| Tier 2 key ({_qp(_ds_k)}) | {_qc(_k['tier2_key'] or 'none (T2 equals T1)', True)} | "
-                    "Key of the Tier 2 parquet: Tier 1 key and the tier2 steps of the table (a join, or a table a plot reads directly) |"
-                )
+                for _place_id, _place_key in (_k.get("place_keys") or {}).items():
+                    _dh_qmd_rows.append(
+                        f"| Key of the place {_qp(_place_id)} ({_qp(_ds_k)}) | {_qc(_place_key, True)} | "
+                        "Key of the stored table of this named place: the key of the place before it and the steps of the place |"
+                    )
             for _pk, _pkey in prov.get("plot_keys", {}).items():
                 _dh_qmd_rows.append(
-                    f"| Tier 3 key ({_qp(_pk)}) | {_qc(_pkey, True)} | "
-                    "Key of the table this plot reads: the key of its Tier 2 table and the tier3 steps of the plot (written only for a plot that has tier3 steps) |"
+                    f"| Table key of the plot ({_qp(_pk)}) | {_qc(_pkey, True)} | "
+                    "Key of the table this plot reads: the key of the place it reads (a table, a named T2 or a named T3) |"
                 )
             if _dh_qmd_rows:
                 pass
