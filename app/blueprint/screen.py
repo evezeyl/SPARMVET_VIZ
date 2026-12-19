@@ -1204,6 +1204,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
                     ui.input_text("br_id", f"Id of the named {kind} (letters, digits, _ or -; one name space with the tables and the joins)", width="100%"),
                     ui.input_text("br_label", "Name (shown wherever the place is picked)", width="100%"),
                     ui.input_select("br_action", "First step", choices={"": "Choose an action..."} | {a: m.action_label(a) for a in actions}, width="100%"),
+                    ui.input_text("br_why", "Why (write it when the steps of this place repeat those of another place, for example one named T3 for each plot)", width="100%"),
                     ui.div("The parameters of the step are written next, in the form of the new place; the check says what is still missing.", class_="spv-bp-nodenote")]
         elif action == "new_join":
             sel = sel_of(m)
@@ -1246,7 +1247,7 @@ def blueprint_server(input, output, session, settings: BlueprintSettings):
             params.update(group=group, group_label=label, label=label)
         elif action in ("new_t2", "new_t3"):
             first = str(val("br_action", "") or "")
-            params.update(label=str(val("br_label", "") or "").strip(), steps=[{"action": first}] if first else [])
+            params.update(label=str(val("br_label", "") or "").strip(), steps=[{"action": first}] if first else [], why=str(val("br_why", "") or "").strip() or None)
         elif action == "new_join":
             params.update(others=list(val("br_with", []) or []), label=label)
         result = m.branch(sel, action, **params)

@@ -282,6 +282,15 @@ def test_a_new_named_place_needs_its_label_and_a_first_step_and_passes_the_check
     assert isinstance(model.undo(), Done) and model.selection("tier:named_t2:t_head:tier2") is None
 
 
+def test_a_new_named_place_keeps_the_reason_it_was_given_and_writes_none_without_one(model):
+    sel = _named(model, "tier:schema:T:tier1")
+    step = {"action": "polars_head", "n": 2}
+    assert isinstance(model.branch(sel, "new_t2", new_id="t_a", label="A", steps=[step], why="the same steps as t_clean, for the plot a (D-1615)"), Done)
+    assert model.raw()["data_schemas"]["T"]["tier2"]["t_a"]["why"] == "the same steps as t_clean, for the plot a (D-1615)"
+    assert isinstance(model.branch(sel, "new_t2", new_id="t_b", label="B", steps=[step], why=None), Done)
+    assert "why" not in model.raw()["data_schemas"]["T"]["tier2"]["t_b"]
+
+
 # -- every offer and every form of the screen writes a recipe that the checker accepts ------------------------------------------------------------------------
 
 def _error_codes(model):

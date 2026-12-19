@@ -10,7 +10,7 @@ screen asks: only what is on screen is computed). `draw(plot_id)` draws the plot
 ONE BUILD (D-1137). Every table is built by the parts of `app/shared/build.py` that HOME's orchestrator calls: `ingredient_parts` (the read as HOME reads it: the
 declared types, the full read check, the completion of the ids; the engine and the steps of tier 1), `join_parts` and its assembler, `tier2_parts`, `tier3_parts`
 and `tier3_frames`, `draw_plot`, and the failure explanations `explain_*_failure` (the table, the tier and the step, D-0176). What this module adds is only
-the order HOME builds in (a source table, or the ingredients then the join; then tier 2; then tier 3) and a prefix of the steps of a tier, the way the failure
+the order HOME builds in (a source table, or the tables of `from:` then the join; then tier 2; then tier 3) and a prefix of the steps of a tier, the way the failure
 explanations already run one. `app/tests/test_blueprint_preview_service.py` compares the tables with HOME's build on the same files.
 
 ITS OWN FOLDER (D-1144; the trial-folder pattern of `app/modules/audit_trial.py`). The full table of a tier is stored in `<session>/preview/` with the names of
@@ -26,7 +26,7 @@ preview that fails says why and nothing else changes.
 
 PROVISIONAL (the builder's, MINE in the design; the owner has not seen them): the number of rows shown (100, the design's PROPOSAL), the names, every sentence,
 that the folder is emptied when the service starts (two services on one session would empty each other's tables: one service per open session), that a join
-has no step 0 (before its first step there are only its ingredients, each previewed by its own name), and that the tables are stored on disk rather than kept
+has no step 0 (before its first step there are only the tables of its `from:`, each previewed by its own name), and that the tables are stored on disk rather than kept
 in memory (measured on the demo recipe, `app/tests/debug_preview_cost.py`: the write adds about 30 ms to a first look, a second look reads the stored table in
 about 45 ms, and the store is the one HOME uses; `.claude/design/spaces/BLUEPRINT.md` section 4, Built state).
 
@@ -142,7 +142,7 @@ class _Tier:
     prefix: Callable[[int], pl.LazyFrame]
     full: Callable[[], tuple]                      # () -> (the stored table, its key)
     explain: Callable[[BaseException], Exception]
-    first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only its ingredients, each previewed by its own name)
+    first: int = 0      # the first step that has a table: 1 for a join (before its first step there are only the tables of its `from:`, each previewed by its own name)
 
     @property
     def actions(self) -> tuple:
@@ -231,7 +231,7 @@ class PreviewService:
         raise _Refused(f"A place has tier 1, 2 or 3, not {tier!r}.", "Choose the tier 1 of a table or a join, a named T2 or a named T3.")
 
     def _tier1(self, raw: dict, rid: str, keys: DataAnalysisRecipeKeys, name: str) -> _Tier:
-        """Tier 1 of a join (its ingredients first, each through its own tier 1) or of a source table: HOME's order (`DataOrchestrator._materialize_tier1`)."""
+        """Tier 1 of a join (the tables of its `from:` first, each through its own tier 1) or of a source table: HOME's order (`DataOrchestrator._materialize_tier1`)."""
         schemas = schemas_of(raw)
         spec = (raw.get("joins") or {}).get(name)
         locate, memo = self.reader.locate, self.reader.memo
@@ -262,20 +262,20 @@ class PreviewService:
                     raise explain(exc) from exc
             return _Tier(steps, prefix, full, explain)
 
-        ingredients = {}
+        read_tables = {}
         for ds in join_from(spec):
-            if ds in schemas and ds not in ingredients:
+            if ds in schemas and ds not in read_tables:
                 with _at(ds, 1):
                     source, engine, steps = ingredient_parts(ds, schemas[ds], raw, locate, memo)
-                    ingredients[ds] = engine.wrangler().run(source, copy.deepcopy(steps))
+                    read_tables[ds] = engine.wrangler().run(source, copy.deepcopy(steps))
         with _at(name, 1):
-            parts = join_parts(rid, raw, name, spec, ingredients, schemas)
+            parts = join_parts(rid, raw, name, spec, read_tables, schemas)
 
         def prefix(k: int) -> pl.LazyFrame:
             return parts.new_assembler().assemble(copy.deepcopy(parts.steps[:k]))
 
         def explain(exc: BaseException) -> Exception:
-            return explain_join_failure(exc, rid, raw, name, parts, ingredients, schemas, locate, memo)
+            return explain_join_failure(exc, rid, raw, name, parts, read_tables, schemas, locate, memo)
 
         def full() -> tuple:
             key = keys.tier1_key_of(name)
@@ -475,7 +475,7 @@ def _step_of(place: Place, count: int, first: int = 0) -> int:
     first = min(first, count)
     if not isinstance(place.step, int) or isinstance(place.step, bool) or not first <= place.step <= count:
         if first and place.step == 0:
-            raise _Refused(f"The join '{place.name}' has no table before its first step: its tables are its ingredients.",
+            raise _Refused(f"The join '{place.name}' has no table before its first step: its tables are those of its `from:`.",
                            f"Preview each ingredient by its own name, or choose a step from 1 to {count}.")
         raise _Refused(f"The tier {place.tier} of '{place.name}' has {count} step(s); there is no step {place.step!r}.",
                        f"Choose a step from {first}{' (before the first step)' if not first else ''} to {count}.")

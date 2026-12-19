@@ -1,28 +1,21 @@
 # User preferences
 
 ::: {.callout-warning}
-## Implementation Deferred
+## Not built
 
-The per-session style-override design described below is **not implemented**. There is no
-`UserPreferences` class, no "Style configuration" object, and no deep-merge loader anywhere in
-the codebase (`grep -rn "user_preferences\|UserPreferences\|StyleConfiguration"` over `app/`,
-`libs/`, `config/` returns zero hits). `ui_implementation_contract.md` itself marks this
-section `[Implementation Deferred] ... Not implemented yet.` The design is kept here as a
-forward plan, not as documentation of current behaviour — it may change before it is built.
-There is no shipped equivalent today: the T3 `aesthetic_override` audit node was removed
-(D-0665, D-1304); the colours and themes of a plot are the recipe's alone.
+Per-session style overrides are **not part of the app**. There is no style configuration object that a
+user can set. The colours and themes of a plot are written in the recipe only, and a user cannot change
+them in a session. This page keeps the plan for a possible later version; it may change before it is built.
 :::
 
-User preferences can be used to overwrite some plotting defaults. Based on priority settings, user preferences have higher priority than **data analysis recipe and schema** configurations.
-
-User preferences are defined by the user during their session (e.g., "I want the bars to be Blue instead of Red"). This is handled via **Dependency Injection**, passing a `Style configuration` object as an optional argument to the **VizFactory (viz_factory.py)**.
-
-The configuration loader handles User Preferences by performing a **deep merge/update** against the default data analysis recipe Configuration. However, **it explicitly blocks any overrides applied to the `input_fields` or `output_fields`**, ensuring the core Data Contract remains immutable via visual preferences.
+The plan: user preferences could overwrite some plotting defaults (for example "I want the bars to be Blue
+instead of Red"). They would have a higher priority than the settings of the **data analysis recipe and
+schema**. A preference would never change the `input_fields` of a recipe, so the data stays the same.
 
 ### Ghost Save (autosave of the working state)
-Per **ADR-031**, the working state is saved by events, not by a timer (corrected 2026-11-07: an earlier version of this page described a debounced save every two minutes that was never built).
+The working state is saved by events, not by a timer.
 
-1. **When**: the audit steps are written on every **Confirm and add** (one per place) and on every removal of a step (there is no Apply in Audit mode any more); the T1/T2 assembly record is written when the data analysis recipe is assembled and again when the data analysis recipe or the data changes. Nothing is written on an intermediate edit that was not applied.
+1. **When**: the audit steps are written on every **Confirm and add** (one per place) and on every removal of a step. Nothing is written on an edit that was not added.
 2. **Whether**: the app features file switches it on or off (`automation.ghost_save.enabled`; off for the `qa` file so that tests are deterministic).
-3. **Where**: the **user data** location of the deployment (`user_data`, under `sessions/<session id>/`).
-4. **Recovery**: the session panel lists the saved sessions; **Restore** loads the assembly and offers the saved audit states. A session written before the configuration rename is listed with the command that converts it.
+3. **Where**: the **user data** location of the deployment (`user_data`, in the folder `SPARMVET-VIZ_APP/sessions/`, one folder per session).
+4. **Recovery**: the session panel lists the saved sessions; **Restore** loads a session with its audit steps.

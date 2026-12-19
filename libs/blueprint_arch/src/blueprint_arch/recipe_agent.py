@@ -49,7 +49,7 @@ ADDITIONS_HEADING = "## Additions (they do not change the rules above)"
 Place = Tuple[str, str, str]
 
 _STEP_PLACES = {"schema": ("tier1",), "join": ("tier1",), "named_t2": ("tier2",), "named_t3": ("tier3",)}
-_NAMED = {"named_t2": "tier2", "named_t3": "tier3"}
+_NAMED = recipe_tiers.TIER_OF_HOLDER
 
 # The words the registries hold for their own people, not for the agent: a decision number or an attribution in brackets. Taken out of what the agent reads
 # (the appendix of the design found `(Eve, Q1)` in the text of an action).

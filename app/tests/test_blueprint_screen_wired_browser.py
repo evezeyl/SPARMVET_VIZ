@@ -48,7 +48,6 @@ def test_the_screen_comes_back_as_it_was_after_a_visit_to_home(shiny_app, page: 
     expect(page.locator("#bp-check_line")).to_contain_text("errors")
 
 
-@pytest.mark.xfail(strict=True, reason="S4: it opens a shipped recipe, still in the old form until slice S4 rewrites it")
 def test_an_alerts_line_of_blueprint_is_in_blueprints_alerts_only_and_a_button(shiny_app, page: Page):
     _open_app(page, shiny_app.url)
     _to(page, "Blueprint Architect")

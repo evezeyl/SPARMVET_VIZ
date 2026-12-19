@@ -1,4 +1,4 @@
-# The Data Contract (ADR-013)
+# The Data Contract
 
 This document is your step-by-step guide to understanding the central dogma of the SPARMVET-VIZ platform: **The Data Contract**.
 
@@ -28,7 +28,7 @@ info:
 ## Step 2: The Staged Pipeline Architecture
 
 ::: {.callout-important}
-### ADR-013 (superseded in part by data analysis recipe format 1): the data schema
+### The data schema
 Every data schema separates ingestion from transformation:
 
 1. **`input_fields`**: the columns the app reads from the source file (Rich Dictionary). Only the columns written here are read; a column declared but missing from the file stops the load.
@@ -37,7 +37,7 @@ Every data schema separates ingestion from transformation:
 There is no `output_fields` and no `final_contract` any more. The published columns of a table are the last step of its tier 1, a plain `polars_select` (or `polars_drop`), so every column change is a visible step.
 :::
 
-### The Rich Dictionary Format (ADR-041)
+### The Rich Dictionary Format
 
 `input_fields` is a **Rich Dictionary**: a dict of `{slug: {properties}}`. The `slug` is the internal name. `type` is required and is a Polars type name that a text file can hold (`String`, `Int64`, `Float64`, `Boolean`, `Date`, `Categorical`, ...). `original_name` is the exact column header in the source file; it is optional and only needed when the header differs from the slug.
 
@@ -91,7 +91,7 @@ tier1:
 
 ---
 
-## Step 2b: Optionality Resilience (ADR-100)
+## Step 2b: Optionality Resilience
 
 The platform is designed to be resilient to partial data:
 
@@ -213,7 +213,7 @@ sample_id:
 
 ---
 
-## Step 7: Type Resilience & YAML Quirks (ADR-042)
+## Step 7: Type Resilience & YAML Quirks
 
 - **YAML Reserved Words**: The word `on` is a reserved boolean in YAML. Always quote it as a key: `'on': [sample_id]`, or use `left_on`/`right_on`.
 - **Numeric text columns**: Columns containing numeric-looking text (e.g. `"90.5"`) are read as numbers when the field declares `type: Float64` (or another numeric Polars type). A text the type cannot read stops the load and names the value.

@@ -22,7 +22,6 @@ REPO = HERE.parents[1]
 FOLDER = REPO / "tmpAI" / "browser_state" / "blueprint_map_app"
 DEMO = REPO / "testing" / "recipes" / "1_test_data_ST22_dummy.yaml"
 
-pytestmark = pytest.mark.xfail(strict=True, reason="S4: every test opens a shipped recipe, still in the old form until slice S4 rewrites it")
 
 map_app = create_app_fixture(str(HERE / "blueprint_map_app.py"), scope="module")
 

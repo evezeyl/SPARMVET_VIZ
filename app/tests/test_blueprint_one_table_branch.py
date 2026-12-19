@@ -55,5 +55,5 @@ def test_the_branch_from_a_joined_table_makes_no_join(tmp_path):
     m = _model(tmp_path)
     joined = m.selection("tier:join:C:tier1")
     result = m.branch(joined, "new_join", new_id="again", others=["T"], label="A", description="a")
-    assert isinstance(result, Refused) and "J04" in result.text
+    assert isinstance(result, Refused) and "not another join" in result.text
     assert "again" not in (m.raw().get("joins") or {})

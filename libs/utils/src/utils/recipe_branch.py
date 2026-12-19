@@ -179,17 +179,16 @@ def offers_at(raw: Any, place: str) -> Dict[str, Optional[str]]:
         offers[NEW_T3] = None
     elif node.kind == "T1":
         if recipe_tiers.named_places(_table_body(raw, node.name), "tier2"):
-            offers[NEW_T3] = f"A named T3 reads a named T2, not a tier 1: branch from the end of a named T2 of {node.name} (D-1470)."
+            offers[NEW_T3] = f"A named T3 reads a named T2, not a tier 1: branch from the end of a named T2 of {node.name}."
         else:
-            offers[NEW_T3] = (f"A named T3 reads a named T2, and {node.name} has none: make a named T2 first (the next level after tier 1), "
-                              "then a named T3 from it (D-1470).")
+            offers[NEW_T3] = (f"A named T3 reads a named T2, and {node.name} has none. Make a named T2 first, then a named T3 from it.")
     else:
-        offers[NEW_T3] = "Nothing reads a named T3 but a plot: there is no fourth tier (D-1428)."
+        offers[NEW_T3] = "After a named T3 only a plot can follow; there is no fourth tier."
     # a new join reads the tier 1 of source tables
     if node.kind != "T1":
         offers[NEW_JOIN] = "A join reads the tier 1 of its tables, not their named places: branch from the tier 1 end of a table."
     elif node.collection_kind != "schema":
-        offers[NEW_JOIN] = "A join joins source tables, not another join (check J04): branch from a table."
+        offers[NEW_JOIN] = "A join joins tables of the recipe, not another join. Branch from a table."
     else:
         offers[NEW_JOIN] = None
     offers[NEW_PLOT] = None                      # a plot reads any end of a tier (D-1425); it only draws
@@ -265,10 +264,10 @@ def _new_place(raw: Any, place: str, action: str, kind: str, new_id: str, label:
     if problem:
         raise EditRefused(problem)
     if not isinstance(label, str) or not label.strip():
-        raise EditRefused(f"Give the named {kind} a name that HOME shows where a place is picked (its ui_label): a named place is written only with one (F07).")
+        raise EditRefused(f"Give the named {kind} a name. HOME shows it where a place is chosen.")
     chosen = [dict(step) for step in (steps or ()) if isinstance(step, dict)]
     if not chosen:
-        raise EditRefused(f"A named {kind} is written only with steps (F08): give its first step, then write the others in the place.")
+        raise EditRefused(f"A named {kind} needs at least one step. Choose its first step; you can add the others after.")
     table = _table_of(end)
     reads = table if kind == "T2" else end.name
     entry = minimal_named_place(kind, reads, chosen, label.strip(), why=why.strip() if isinstance(why, str) and why.strip() else None)
@@ -310,7 +309,7 @@ def new_join(raw: Any, place: str, new_id: str, others: Sequence[str] = (), *, l
         raise EditRefused("A join joins at least two tables: choose the other table(s). To write steps on one table, make a named T2 of it (New T2).")
     for other in chosen:
         if other == end.name or chosen.count(other) > 1:
-            raise EditRefused(f"The table '{other}' is listed twice; list each table once (check J04).")
+            raise EditRefused(f"The table '{other}' is listed twice; list each table once.")
         if other not in candidates:
             raise EditRefused(f"'{other}' is not a table of this recipe. A join joins tables; the tables are: {', '.join(candidates) or 'none'}.")
     rid = _recipe_id(raw)
