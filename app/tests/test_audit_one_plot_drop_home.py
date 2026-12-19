@@ -42,7 +42,6 @@ def filter_node(plot="p_steps"):
     return {**make_audit_step("filter_row", {"column": "group", "op": "ne", "value": "A", "na": "keep"}, reason="group A is a test group", place=PLACE), "for_plot": plot}
 
 
-@pytest.mark.xfail(strict=True, reason="S6: the key-drop check of utils.audit_copy reads the plan book of the original (no entry for the place the audit made); the fix is the S6 branch")
 def test_a_drop_for_one_plot_is_run_and_only_that_plot_changes(world):
     audit = PlaceAudit(world.orch, world.anchors, world.audit_dir)
     nodes = [drop_node()]
@@ -51,7 +50,6 @@ def test_a_drop_for_one_plot_is_run_and_only_that_plot_changes(world):
     assert audit.plot_lazy(RECIPE_ID, "p_steps2", nodes, world.plans) is None
 
 
-@pytest.mark.xfail(strict=True, reason="S6: the key-drop check of utils.audit_copy reads the plan book of the original (no entry for the place the audit made); the fix is the S6 branch")
 def test_a_filter_and_a_drop_for_one_plot_together(world):
     audit = PlaceAudit(world.orch, world.anchors, world.audit_dir)
     nodes = [filter_node(), drop_node()]
@@ -60,7 +58,6 @@ def test_a_filter_and_a_drop_for_one_plot_together(world):
     assert audit.plot_lazy(RECIPE_ID, "p_steps2", nodes, world.plans) is None
 
 
-@pytest.mark.xfail(strict=True, reason="S6: the key-drop check of utils.audit_copy reads the plan book of the original (no entry for the place the audit made); the fix is the S6 branch")
 def test_try_then_add_of_a_drop_for_one_plot_says_the_place_and_the_plot(world, tmp_path):
     audit = PlaceAudit(world.orch, world.anchors, world.audit_dir)
     trial = PlaceTrial(world.orch, audit, tmp_path / "audit_trial")

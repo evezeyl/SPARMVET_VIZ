@@ -264,7 +264,10 @@ class PlaceTrial:
             audited_run = self.audited.run_of(recipe_id, applied_list, plans) if applied_list else None
             assert run is not None
             original = load_data_analysis_recipe(self.orch.recipe_file(recipe_id))
-            effects, reaches, changed, pairs = self._compare(build_graph(original.raw), run, audited_run, [n["place"] for n in tried_list])
+            # the graph of the COPY: a step for one plot is written at a place the audit made (D-1469, D-1612), which the original does not have; the place such a step reaches is
+            # the place its plot reads in the copy, so the readers of the shared place are not told that the step reaches them
+            graph = run.context.graph if run.context is not None else build_graph(original.raw)
+            effects, reaches, changed, pairs = self._compare(graph, run, audited_run, [graph.plot_from(n["for_plot"]) if n.get("for_plot") else n["place"] for n in tried_list])
         except AUDIT_ERRORS as error:
             self.discard()
             result = TrialResult(signature, error=_plain(str(error)))
