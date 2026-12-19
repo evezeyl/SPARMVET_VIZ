@@ -688,7 +688,7 @@ def stack(batches: Sequence[Batch], types, id_column: str, *, missing_ok: Iterab
         cs = []
         for c in tm.cells:
             link = lambda f, batch=c.batch: (batch, f) in matching.links
-            ref = lambda f, batch=c.batch: _file_ref(matching.paths[(batch, f)], f, link(f))
+            ref = lambda f, batch=c.batch, link=link: _file_ref(matching.paths[(batch, f)], f, link(f))
             # the file taken: the size and SHA-256 of the bytes that were parsed (read once), never of a second read
             taken_ref = None
             if c.taken:
