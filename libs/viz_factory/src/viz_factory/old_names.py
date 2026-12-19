@@ -5,7 +5,7 @@ Before the rename a component was written as plotnine writes it (`geom_point`, `
 `plotnine_`, `modif_` or `step_`. An old name is not accepted next to the new one: it is refused with the new name, where it
 is written (the recipe check, the build of a plot, the registry). The table is GENERATED from the registry: each renamed
 component carries the name it had (`renamed_from` of its decorator), so a component cannot be renamed without leaving its
-old name here. `tests/test_old_component_names.py` proves that every old name of the 191 components is covered.
+old name here. `tests/test_old_component_names.py` proves that every old name of the 190 components (and the removed alias) is covered.
 
 # @deps
 # provides: constant:OLD_COMPONENT_NAMES, function:old_name_refusal
@@ -21,7 +21,7 @@ from viz_factory.registry import COMPONENT_OLD_NAMES
 
 def old_component_names() -> Dict[str, str]:
     """old name -> new name, for every registered component that was renamed."""
-    return {old: new for new, old in COMPONENT_OLD_NAMES.items()}
+    return {old: new for new, olds in COMPONENT_OLD_NAMES.items() for old in olds}
 
 
 OLD_COMPONENT_NAMES: Dict[str, str] = old_component_names()

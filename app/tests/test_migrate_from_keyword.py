@@ -1,0 +1,210 @@
+"""The script `assets/scripts/migrate_from_keyword.py` and its mapping file (FROM-KEYWORD-FORMAT slice S3; DESIGN.md 11.4, 11.5).
+
+The rules of the text edit itself are tested in `libs/utils/tests/test_from_migration.py`. Here: the script's safety (nothing is written without --apply,
+never on dev or main, the report is a new file under tmpAI/, Eve's private recipes are skipped), the one table of old component names of `libs/viz_factory`,
+the mapping file against the S0 mapping, and the shipped recipes migrated on COPIES and read by the app's checker.
+
+Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_migrate_from_keyword.py -q
+"""
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from utils.from_migration import migrate_recipe
+from utils.recipe_check import check_recipe
+from viz_factory.old_names import old_component_names
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "assets" / "scripts" / "migrate_from_keyword.py"
+MAPPING = ROOT / "app" / "tests" / "golden" / "from_migration_mapping.yaml"
+S0_MAPPING = ROOT / "app" / "tests" / "golden" / "from_s0_mapping.yaml"
+
+
+def _script():
+    spec = importlib.util.spec_from_file_location("migrate_from_keyword", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+cli = _script()
+
+OLD_RECIPE = """\
+id: r
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+data_schemas:
+  A:
+    ui_label: A
+    source:
+      type: local_tsv
+    input_fields:
+      k: {original_name: k, type: String}
+    tier1:
+      steps: []
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p:
+        ui_label: P
+        target_dataset: A
+        layers:
+          - name: geom_col
+"""
+
+
+ENV = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ROOT), *sorted(str(p) for p in (ROOT / "libs").glob("*/src"))])}
+
+
+def project(tmp_path: Path, branch: str = "build") -> Path:
+    """A git repository with one recipe in the old form, on the given branch."""
+    subprocess.run(["git", "init", "-q", "-b", branch, str(tmp_path)], check=True)
+    (tmp_path / "recipes").mkdir()
+    (tmp_path / "recipes" / "r.yaml").write_text(OLD_RECIPE, encoding="utf-8")
+    (tmp_path / "tmpAI").mkdir()
+    return tmp_path
+
+
+def run_cli(tmp_path: Path, *args: str):
+    return subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), *args],
+                          capture_output=True, text=True, cwd=tmp_path, env=ENV)
+
+
+class TestSafety:
+    def test_help_works_and_says_what_it_does(self):
+        done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True, env=ENV)
+        assert done.returncode == 0 and "--apply" in done.stdout and "Without --apply nothing is written" in done.stdout
+
+    def test_nothing_is_written_without_apply(self, tmp_path):
+        project(tmp_path)
+        done = run_cli(tmp_path, "recipes")
+        assert done.returncode == 0 and "CHANGES" in done.stdout
+        assert (tmp_path / "recipes" / "r.yaml").read_text(encoding="utf-8") == OLD_RECIPE
+
+    def test_apply_writes_on_a_build_branch_and_a_second_run_changes_nothing(self, tmp_path):
+        project(tmp_path)
+        assert run_cli(tmp_path, "recipes", "--apply").returncode == 0
+        text = (tmp_path / "recipes" / "r.yaml").read_text(encoding="utf-8")
+        assert "target_dataset" not in text and "from: A" in text and "plotnine_geom_col" in text
+        again = run_cli(tmp_path, "recipes", "--apply")
+        assert "0 file(s) to write" in again.stdout
+
+    @pytest.mark.parametrize("branch", ["dev", "main"])
+    def test_apply_is_refused_on_dev_and_main(self, tmp_path, branch):
+        project(tmp_path, branch)
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 2 and "REFUSED" in done.stderr
+        assert (tmp_path / "recipes" / "r.yaml").read_text(encoding="utf-8") == OLD_RECIPE
+
+    def test_the_report_is_a_new_file_under_tmpai(self, tmp_path):
+        project(tmp_path)
+        assert run_cli(tmp_path, "recipes", "--report", str(tmp_path / "tmpAI" / "r.txt")).returncode == 0
+        assert "CHANGES" in (tmp_path / "tmpAI" / "r.txt").read_text(encoding="utf-8")
+        assert run_cli(tmp_path, "recipes", "--report", str(tmp_path / "tmpAI" / "r.txt")).returncode == 2           # exists: refused
+        outside = run_cli(tmp_path, "recipes", "--report", str(tmp_path / "elsewhere.txt"))
+        assert outside.returncode == 2 and not (tmp_path / "elsewhere.txt").exists()
+
+    def test_a_private_recipe_is_skipped_by_name_and_never_read(self, tmp_path):
+        project(tmp_path)
+        private = tmp_path / "recipes" / "app_surveillance_private.yaml"
+        private.write_text("id: app_surveillance_private\nSECRET: [unclosed\n", encoding="utf-8")       # unreadable on purpose: reading it would be refused
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert "app_surveillance" not in done.stdout and private.read_text(encoding="utf-8").startswith("id: app_surveillance_private")
+
+    def test_an_example_data_file_is_not_a_recipe(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "r.data.yaml").write_text("recipe_id: r\ntables: {}\n", encoding="utf-8")
+        assert "1 recipe file(s)" in run_cli(tmp_path, "recipes").stdout
+
+    def test_a_refused_recipe_is_listed_with_its_reason_and_not_written(self, tmp_path):
+        project(tmp_path)
+        text = OLD_RECIPE.replace("tier1:\n      steps: []\n", "tier1:\n      steps: []\n    tier2:\n      steps:\n        - action: polars_head\n          n: 2\n")
+        (tmp_path / "recipes" / "r.yaml").write_text(text, encoding="utf-8")
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert "REFUSED" in done.stdout and "needs a name" in done.stdout
+        assert (tmp_path / "recipes" / "r.yaml").read_text(encoding="utf-8") == text
+
+    def test_the_mapping_key_of_a_recipe_and_a_gallery_example(self, tmp_path):
+        assert cli.mapping_key(tmp_path / "testing" / "recipes" / "x.yaml", tmp_path) == "testing/recipes::x"
+        assert cli.mapping_key(tmp_path / "assets" / "gallery_data" / "bar" / "data_analysis_recipe.yaml", tmp_path) == "assets/gallery_data::bar"
+
+
+class TestComponentNames:
+    """The names come from the ONE table of the registry; there is no second list."""
+
+    def test_every_old_name_of_the_registry_is_renamed_to_its_new_name(self, tmp_path):
+        old = old_component_names()
+        assert len(old) > 150
+        bad = []
+        for name, new in sorted(old.items()):
+            path = tmp_path / f"{name}.yaml"
+            path.write_text(OLD_RECIPE.replace("geom_col", name), encoding="utf-8")
+            out = migrate_recipe(path, None, old)
+            text = out.files.get(path, "")
+            if out.refused or f"name: {new}\n" not in text:
+                bad.append((name, new, out.refused))
+        assert bad == []
+
+    def test_both_names_of_the_removed_coord_lims_become_the_exact_component(self):
+        old = old_component_names()
+        assert old["coord_lims"] == "plotnine_coord_cartesian" and old["step_coord_lims"] == "plotnine_coord_cartesian"
+
+    def test_the_script_hands_in_the_registry_table_and_does_not_keep_one(self):
+        source = SCRIPT.read_text(encoding="utf-8")
+        assert "old_component_names" in source and "plotnine_geom_col" not in source
+
+
+class TestMappingFile:
+    def test_every_recipe_with_places_in_the_s0_mapping_has_the_same_places_in_the_new_one(self):
+        new = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
+        s0 = yaml.safe_load(S0_MAPPING.read_text(encoding="utf-8"))
+        merged = {}
+        for merge in s0.get("join_merges") or []:
+            for table in merge["joins"]:
+                merged[table] = merge["into"]
+        for key, entry in s0["recipes"].items():
+            wanted = sorted((p["kind"], merged.get(p["table"], p["table"])) for p in (entry.get("places") or {}).values() if p["kind"] != "none")
+            got = sorted((p["kind"], p["table"]) for p in ((new.get(key) or {}).get("places") or {}).values())
+            assert got == wanted, key
+
+    def test_the_names_of_the_places_of_a_recipe_are_unique_and_inside_the_budget(self):
+        new = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
+        for key, entry in new.items():
+            names = list(entry.get("places", {})) + [m["into"] for m in entry.get("join_merges", [])]
+            assert len(names) == len(set(names)), key
+            assert all(len(n) <= 60 for n in names), key                  # a T2 is stored in three folders: the name budget (PLACE_NAMES.md)
+
+
+SHIPPED = ["testing/recipes/1_test_data_ST22_dummy", "testing/recipes/cgmlst_hamming", "testing/recipes/figshare_integration",
+           "testing/recipes/retest/retest_tier2", "app/tests/equality/recipes/1_test_data_ST22_dummy_dirty"]
+
+
+@pytest.mark.parametrize("name", SHIPPED)
+def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_path, name):
+    """The recipe is copied with the folder it includes from, migrated by the real mapping, loaded by the app's loader and judged by the checker: no error."""
+    source = ROOT / name
+    folder = tmp_path / source.parent.name
+    folder.mkdir()
+    shutil.copy(str(source) + ".yaml", folder)
+    if source.is_dir() or (source.parent / source.name).is_dir():
+        shutil.copytree(source.parent / source.name, folder / source.name)
+    mapping = yaml.safe_load(MAPPING.read_text(encoding="utf-8"))["recipes"]
+    key = cli.mapping_key(ROOT / (name + ".yaml"), ROOT)
+    copy = folder / (source.name + ".yaml")
+    out = migrate_recipe(copy, mapping.get(key), old_component_names())
+    assert out.refused is None
+    for path, text in out.files.items():
+        path.write_text(text, encoding="utf-8")
+    # the checker of the format (the structure, the registries); the gate's second half, `engine_load_problems`, still reads the form before `from:` in
+    # libs/transformer/data_wrangler.py:73 (S4: "a tier holds data_engine and steps only") and is not asked here
+    from app.shared.gate import checker_problems
+    problems = checker_problems(copy, "run", False)
+    assert problems == [], [str(p)[:200] for p in problems]

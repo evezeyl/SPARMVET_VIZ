@@ -2,7 +2,7 @@
 from typing import Dict, Any
 
 # @deps
-# provides: component:coord_cartesian, component:coord_flip, component:coord_fixed, component:coord_equal, component:coord_trans, component:coord_lims
+# provides: component:coord_cartesian, component:coord_flip, component:coord_fixed, component:coord_equal, component:coord_trans
 # consumed_by: any YAML plot spec using these component names, libs/viz_factory/src/viz_factory/viz_factory.py (via registry)
 # doc: .claude/rules/rules_viz_factory.md
 # @end_deps
@@ -14,7 +14,7 @@ from plotnine import (
 from viz_factory.registry import register_plot_component
 
 
-@register_plot_component("plotnine_coord_cartesian", renamed_from="coord_cartesian", ui_schema={
+@register_plot_component("plotnine_coord_cartesian", renamed_from=("coord_cartesian", "coord_lims", "step_coord_lims"), ui_schema={
     "label": "Cartesian coordinates",
     "category": "coord",
     "context": ["plot"],
@@ -114,26 +114,3 @@ def handle_coord_trans(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     """Transformed Cartesian coordinates."""
     return p + coord_trans(**spec)
 
-
-@register_plot_component("step_coord_lims", renamed_from="coord_lims", ui_schema={
-    "label": "Coordinate limits (zoom, no data removed)",
-    "category": "coord",
-    "context": ["plot"],
-    "tags": ["coord", "limits", "zoom", "xlim", "ylim"],
-    "wraps": [{"lib": "plotnine", "attr_path": ["coord_cartesian"]}],
-    "plotnine": "own",
-    "allow_extra_params": False,
-    "params": {
-        "xlim": {"widget": "string", "label": "X limits as [min, max] (zoom: data outside is kept, only the view is cut)", "required": False},
-        "ylim": {"widget": "string", "label": "Y limits as [min, max]", "required": False},
-    },
-    "description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
-    "yaml_example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]",
-})
-def handle_coord_lims(p: ggplot, spec: Dict[str, Any]) -> ggplot:
-    """
-    Coordinate-level limits: zoom the view only. Data outside the range is kept (unlike
-    scale_x_continuous(limits=...), which removes it before statistics).
-    """
-    # coord_cartesian cuts the view and removes no data
-    return p + coord_cartesian(**spec)

@@ -494,6 +494,24 @@ def handle_jitter(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + geom_jitter(**spec)
 
 
+@register_plot_component("plotnine_geom_jitter", ui_schema={
+    "label": "Jittered points (exact plotnine)",
+    "category": "distribution",
+    "context": ["plot"],
+    "tags": ["jitter", "scatter", "overplot", "spread", "distribution"],
+    "wraps": [{"lib": "plotnine", "attr_path": ["geom_jitter"]}],
+    "plotnine": "exact",
+    "allow_extra_params": True,
+    "overlay": {
+        "random_state": {"widget": "number", "label": "Seed (a whole number; the recipe must write it)"},
+    },
+    "description": "Scatter points with random position noise. Exactly plotnine's geom_jitter, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_geom_jitter, which brings its own default seed.",
+    "yaml_example": "layers:\n  - name: plotnine_geom_jitter\n    params:\n      random_state: 1",
+})
+def plotnine_geom_jitter(p: ggplot, spec: Dict[str, Any]) -> ggplot:
+    return p + geom_jitter(**spec)
+
+
 @register_plot_component("plotnine_geom_step", renamed_from="geom_step", ui_schema={
     "label": "Step line",
     "category": "evolution",
@@ -1026,6 +1044,24 @@ def handle_sina(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + geom_sina(**spec)
 
 
+@register_plot_component("plotnine_geom_sina", ui_schema={
+    "label": "Sina plot (exact plotnine)",
+    "category": "distribution",
+    "context": ["plot"],
+    "tags": ["sina", "violin", "jitter", "points", "distribution"],
+    "wraps": [{"lib": "plotnine", "attr_path": ["geom_sina"]}],
+    "plotnine": "exact",
+    "allow_extra_params": True,
+    "overlay": {
+        "random_state": {"widget": "number", "label": "Seed (a whole number; the recipe must write it)"},
+    },
+    "description": "Jittered points constrained to the density shape (like violin + jitter). Exactly plotnine's geom_sina, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_geom_sina, which brings its own default seed.",
+    "yaml_example": "layers:\n  - name: plotnine_geom_sina\n    params:\n      random_state: 1",
+})
+def plotnine_geom_sina(p: ggplot, spec: Dict[str, Any]) -> ggplot:
+    return p + geom_sina(**spec)
+
+
 @register_plot_component("plotnine_geom_spoke", renamed_from="geom_spoke", ui_schema={
     "label": "Spoke (angle + radius segments)",
     "category": "annotation",
@@ -1482,6 +1518,24 @@ def handle_stat_quantile(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     "yaml_example": "layers:\n  - name: modif_stat_sina\n    params:\n      random_state: 0",
 })
 def handle_stat_sina(p: ggplot, spec: Dict[str, Any]) -> ggplot:
+    return p + stat_sina(**spec)
+
+
+@register_plot_component("plotnine_stat_sina", ui_schema={
+    "label": "Stat: sina (exact plotnine)",
+    "category": "distribution",
+    "context": ["plot"],
+    "tags": ["stat", "sina", "jitter", "violin", "density"],
+    "wraps": [{"lib": "plotnine", "attr_path": ["stat_sina"]}],
+    "plotnine": "exact",
+    "allow_extra_params": True,
+    "overlay": {
+        "random_state": {"widget": "number", "label": "Seed (a whole number; the recipe must write it)"},
+    },
+    "description": "Compute density-constrained jitter for sina plots. Exactly plotnine's stat_sina, so it brings no seed of its own: write `random_state: <a number>` (required; the same number gives the same picture, another number another one), or use modif_stat_sina, which brings its own default seed.",
+    "yaml_example": "layers:\n  - name: plotnine_stat_sina\n    params:\n      random_state: 1",
+})
+def plotnine_stat_sina(p: ggplot, spec: Dict[str, Any]) -> ggplot:
     return p + stat_sina(**spec)
 
 

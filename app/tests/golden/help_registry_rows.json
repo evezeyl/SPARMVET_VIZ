@@ -1673,13 +1673,6 @@
   "YAML Example": "layers:\n  - name: plotnine_coord_trans\n    params:\n      x: log10"
  },
  {
-  "Category": "coord",
-  "Description": "Set the axis limits by zooming the view: data outside the range is NOT removed and still counts in statistics and fitted lines (use a scale limit to remove data). Not in plotnine: the same call as coord_cartesian under another name.",
-  "Name": "`step_coord_lims`",
-  "Type": "component",
-  "YAML Example": "layers:\n  - name: step_coord_lims\n    params:\n      xlim: [0, 100]"
- },
- {
   "Category": "position",
   "Description": "Do not adjust point positions (default for most geoms); use explicitly only when overriding a stacked or dodged default. Differs from plotnine: plotnine's position_* is an argument of a geom; here the position is set on the last layer already added to the plot, so it must come after its geom (with no layer before it the plot fails with a message).",
   "Name": "`modif_position_identity`",

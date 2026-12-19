@@ -2,7 +2,7 @@
 
 `app/tests/golden/from_s0b_pictures.json` holds the decoded RGBA pixels (size and sha256) of the picture of every plot of the shipped recipe sets
 (testing/recipes, its retest folder, the equality copies, the fixtures; 43 plots, 3 of them recorded as the failure they have today) drawn by the
-app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (191). The 34 Gallery
+app's own path at the standard size (960 x 600), and of the picture of the `yaml_example` of every registered plot component (190). The 34 Gallery
 pictures are in `from_s0_golden.json` (test_golden_s0.py). The table values hold the tables only: a rename that writes other arguments, or an exact
 plotnine component with other defaults in place of a shortcut, moves a picture and no table, so this test compares pixels.
 
@@ -70,8 +70,8 @@ def test_the_baseline_covers_the_plots_and_the_components(expected):
     assert len(drawn) == 40            # the three others are the failures recorded in from_s0_golden.json (bad_select, broken_header, simple_recipe)
     assert all((p["width"], p["height"]) == (960, 600) for p in drawn)
     assert not [p for p in drawn if p.get("deterministic") is False]
-    assert len(expected["components"]) == 191
-    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 190       # guide_label has its known defect; geom_smooth (loess) is drawn since scikit-misc is a dependency
+    assert len(expected["components"]) == 190
+    assert len([c for c in expected["components"].values() if "rgba_sha256" in c]) == 189       # guide_label has its known defect; geom_smooth (loess) is drawn since scikit-misc is a dependency
     assert "rgba_sha256" in expected["components"]["geom_smooth"], "geom_smooth is judged: its default (loess) is drawn"
     assert "scikit-misc" in expected["versions"]
     assert not [c for c in expected["components"].values() if c.get("deterministic") is False]
