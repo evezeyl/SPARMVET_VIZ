@@ -398,3 +398,42 @@ def test_a_ragged_file_is_refused_with_the_line_as_home_says_it(tmp_path, conten
     with pytest.raises(ScaffoldRefused) as at_scaffold:
         scaffold("b", [TableChoice(f, None)], [], tmp_path / "o")
     assert at_scaffold.value.reason == home.error and written(tmp_path / "o") == []
+
+
+# -- TL-READ-DELIM-1: a read says its separator and columns; one column gets a caution
+
+def test_a_comma_file_is_never_read_as_one_column_silently(tmp_path):
+    f = tmp_path / "amr.csv"
+    f.write_text("id,gene\n1,a\n2,b\n", encoding="utf-8")
+    info = read_tables([f])[0]
+    assert len(info.columns) == 1
+    assert info.note is not None and info.note.looks_like == ","
+    assert "gave 1 column" in info.note.sentence and "comma" in info.note.sentence
+
+
+def test_a_tab_file_has_a_read_line_and_no_caution(tmp_path):
+    f = tmp_path / "t.tsv"
+    f.write_text("id\tgene\n1\ta\n", encoding="utf-8")
+    note = read_tables([f])[0].note
+    assert note.caution is None and note.columns == 2 and "a tab" in note.said
+
+
+def test_one_real_column_is_cautioned_not_refused(tmp_path):
+    f = tmp_path / "ids.tsv"
+    f.write_text("id\nA1\nA2\n", encoding="utf-8")
+    info = read_tables([f])[0]
+    assert info.rows == 2 and info.note.caution and info.note.looks_like is None
+
+
+def test_an_empty_file_is_refused(tmp_path):
+    f = tmp_path / "e.tsv"
+    f.write_text("", encoding="utf-8")
+    with pytest.raises(ScaffoldRefused):
+        read_tables([f])
+
+
+def test_the_caution_reaches_the_notes_of_the_draft(tmp_path):
+    f = tmp_path / "amr.tsv"
+    f.write_text("id,gene\n1,a\n", encoding="utf-8")
+    result = scaffold("d", [TableChoice(f, None)], [], tmp_path / "out")
+    assert any("gave 1 column" in n and "comma" in n for n in result.notes)
