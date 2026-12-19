@@ -264,9 +264,15 @@ class Bootloader:
         # Leftovers older than a short age are removed; a recent file may be a write in progress by another process.
         from transformer.anchor import remove_orphan_temporaries, remove_tables_of_other_version, remove_tables_without_separator
         from app.shared.build import STORED_SEPARATOR
+        from app.shared.write_failure import write_failure_text
         anchors = self.get_app_folder("tables")
-        for removed in remove_orphan_temporaries(anchors):
-            print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
+        # D-1553: the clean-up is not needed to run. A store folder that cannot be read or cleaned gives ONE plain line here and the app goes on; the first action that needs the
+        # store says it again with the real cause (`opening_build.check_store`). A wrong cause is never named: the line carries the system's own reason.
+        try:
+            for removed in remove_orphan_temporaries(anchors):
+                print(f"[Bootloader] Removed the leftover temporary file of a killed writer: tables/{removed}")
+        except OSError as error:
+            print("[Bootloader] " + write_failure_text("The clean-up of the stored tables (leftover files of a killed writer)", anchors, error, reading=True) + " The app starts anyway.")
 
         # 5b. Tried audit steps (the review of a step before it is applied): the trial folders are scratch, never read after a restart; a process killed in the middle leaves them here.
         # Scratch only: whatever goes wrong here (an unreadable folder, a link, an import) must never stop the start.
@@ -289,7 +295,11 @@ class Bootloader:
         # start finds none (they are gone), and a folder with nothing stored, or only tables of this version, says nothing.
         self._stored_tables_notice_lock = threading.Lock()
         self._stored_tables_notice: str | None = None
-        old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+        try:
+            old_tables = remove_tables_of_other_version(anchors, CACHE_VERSION_META, ENGINE_CACHE_VERSION)
+        except OSError as error:
+            old_tables = []
+            print("[Bootloader] " + write_failure_text("The clean-up of the stored tables (tables of another cache version)", anchors, error, reading=True) + " The app starts anyway.")
         if old_tables:
             print(f"[Bootloader] Removed {len(old_tables)} stored table(s) of another cache version (they are rebuilt when a recipe "
                   f"is opened): {', '.join('tables/' + name for name in old_tables)}")
@@ -297,7 +307,11 @@ class Bootloader:
         # 6b. Stored tables of the older naming (no recipe id in the file name, D-0771): they belong to no recipe and cannot be served; removed once, here and in the
         # audit folder, and again when a recipe is opened (`opening_build.run_opening`). A second start finds none.
         for folder_key in ("tables", "audit_tables"):
-            unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            try:
+                unnamed = remove_tables_without_separator(self.get_app_folder(folder_key), STORED_SEPARATOR)
+            except OSError as error:
+                print("[Bootloader] " + write_failure_text(f"The clean-up of the stored tables ({folder_key})", self.get_app_folder(folder_key), error, reading=True) + " The app starts anyway.")
+                continue
             if unnamed:
                 print(f"[Bootloader] Removed {len(unnamed)} stored table(s) of the older naming (the recipe id was not in the file name; they are rebuilt when a recipe "
                       f"is opened): {', '.join(folder_key + '/' + name for name in unnamed)}")

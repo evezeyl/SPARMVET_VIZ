@@ -846,7 +846,7 @@
 ## `app/modules/temp_folder.py`
 - **Role:** `ref`
 - **provides:** `function:temporary_folder`, `function:remove_folder`
-- **consumed_by:** `app/handlers/export_handlers.py`, `app/tests/test_temp_folder.py`
+- **consumed_by:** `app/handlers/export_handlers.py`, `app/modules/session_import.py`, `app/tests/test_temp_folder.py`
 
 ## `app/modules/template_notice.py`
 - **Role:** `ref`
@@ -924,6 +924,13 @@
 - **consumes:** `shiny.ui`, `datetime`
 - **consumed_by:** `app/src/server.py`, `app/handlers/session_handlers.py`, `app/handlers/audit_stack.py`, `app/handlers/home_theater.py`, `app/handlers/filter_and_audit_handlers.py`, `app/handlers/export_handlers.py`, `app/handlers/data_import_handlers.py`, `app/handlers/example_data_handlers.py`, `app/handlers/lineage_handlers.py`, `app/handlers/metadata_update_handlers.py`, `app/handlers/recipe_gate_handlers.py`, `app/handlers/session_list_handlers.py`, `app/handlers/template_notice_handlers.py`, `app/handlers/trial_handlers.py`, `app/handlers/result_lines_handlers.py`, `app/tests/test_result_lines.py`, `app/tests/test_alert_lines_sync.py`, `app/tests/blueprint_map_app.py`, `app/blueprint/screen.py (through app/src/server.py)`, `app/handlers/home_theater.py (alert_row)`
 - **doc:** `.claude/rules/ui_implementation_contract.md#result-lines-of-the-panels`
+
+## `app/shared/write_failure.py`
+- **Role:** `info`
+- **provides:** `function:write_failure_text`, `function:reason_words`, `class:WriteFailure`
+- **consumes:** `libs/utils/src/utils/error_notice.py (notice)`, `libs/utils/src/utils/build_failure.py (MACHINE_ERRNOS)`
+- **consumed_by:** `app/modules/temp_folder.py`, `app/modules/session_manager.py`, `app/handlers/export_handlers.py`, `app/src/bootloader.py`, `app/tests/test_write_first_error.py`
+- **doc:** `.claude/knowledge/decision_ledger.md (D-1553: every first write gives a plain error`, `no switch`, `no write test at start; D-0050 no silent error)`
 
 ## `app/src/bootloader.py`
 - **Role:** `ref`

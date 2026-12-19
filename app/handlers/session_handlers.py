@@ -421,6 +421,12 @@ def define_session_server(input, output, session, *,
             # D-0743: the same recipe on the same main data is the SAME session; no keep-both, no replace (the user reuses it, or deletes it first)
             _notify(f"❌ {exc.text}", type="error", duration=20)
             return
+        except OSError as e:
+            # D-1553: a write that failed says its place and its real cause in plain words (a WriteFailure already holds its line)
+            from app.shared.write_failure import WriteFailure, write_failure_text
+            _notify("❌ " + (e.text if isinstance(e, WriteFailure) else write_failure_text("The imported session", session_manager.root, e)),
+                    type="error", duration=None)
+            return
         except Exception as e:
             _notify(f"❌ Import failed: {e}", type="error", duration=12)
             return
