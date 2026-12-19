@@ -940,13 +940,13 @@ def define_export_server(input, output, session, *,
         which is what the echo below compares with the screen (D-0270)."""
         if not bootloader.is_enabled("export_enabled"):
             return
-        safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs
+        recipe = safe_input(input, EXPORT_RECIPE_SELECTOR, None)     # a dependency: the work of a recipe switch is done when this runs, so the key below is the key of THIS recipe
         safe_input(input, "export_page_ready", 0)           # a dependency: the page asks again after its handlers exist
         key = _key_now.get()
         with reactive.isolate():
             changed = key != _shown["key"]
             _shown["key"] = key
-            message = {"key": key}
+            message = {"key": key, "recipe": recipe}      # the page must know whose key it is: while the selector shows another recipe, a choice is not of this session
             if changed and key:
                 _fields_store.begin_session(key)
                 message["values"] = {**_fields_store.fields_for(key), EXPORT_LABEL_FIELD: EXPORT_LABEL_DEFAULT}
