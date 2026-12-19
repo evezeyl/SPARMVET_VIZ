@@ -73,48 +73,50 @@ def test_only_one_cause_is_named_when_two_things_change_at_once():
 
 # ---- D-0505, D-0506: the filter belongs to the table, not to the plot ----------------------------------------------------------------------
 
-def test_the_table_of_a_view_is_named_by_the_data_choice_and_the_plot_s_target():
-    assert viewed_table("SRC", "J", "p1", False) is None, "Source: the source table is its own part of the key"
-    assert viewed_table("T1", "J", "p1", True) == ("J", None)
-    assert viewed_table("T2", "J", "p1", True) == ("J", None), "tier-3 steps do not change T1 or T2"
-    assert viewed_table("T3", "J", "p1", False) == ("J", None)
-    assert viewed_table("T3", "J", "p1", True) == ("J", "p1"), "a plot with its own tier-3 steps reads its own table"
+def test_the_table_of_a_view_is_named_by_the_node_of_the_place_shown():
+    assert viewed_table("SRC", "T1:J") is None, "Source: the source table is its own part of the key"
+    assert viewed_table("T1", "T1:J") == "T1:J"
+    assert viewed_table("T2:j2", "T2:j2") == "T2:j2", "a named T2 is its own table"
+    assert viewed_table("T3", "T3:j3") == "T3:j3", "the T3 that equals a place is that place"
+    assert viewed_table("T3", None) is None, "no place can be named: no table (never another one)"
 
 
-def _key(plot, has_steps=False, target="J", view="T3", source="meta"):
-    return view_key("r", "exploration", view, source, viewed_table(view, target, plot, has_steps))
+def _key(plot, place="T3:j3", view="T3", source="meta"):
+    """`plot` is the plot open: it is no part of the key (a plot owns no table, D-1466); only the place it reads is."""
+    return view_key("r", "exploration", view, source, viewed_table(view, place))
 
 
 def test_two_plots_on_one_table_share_the_key_and_clear_nothing():
     a, b = _key("p1"), _key("p2")
     assert a == b
     assert view_change_notice(a, b, n_pending=2, n_applied=2) is None
-    for view in ("T1", "T2"):
-        assert _key("p1", True, view=view) == _key("p2", True, view=view), "T1 and T2 never depend on tier-3 steps"
-    assert _key("p1", view="SRC") == _key("p2", target="T", view="SRC"), "on Source the plot does not matter"
+    for view in ("T1", "T2:j2"):
+        assert _key("p1", view=view) == _key("p2", view=view), "a plot is no part of the key"
+    assert _key("p1", view="SRC") == _key("p2", place="T1:T", view="SRC"), "on Source the plot does not matter"
 
 
 def test_two_plots_on_two_tables_clear_with_the_cause_named():
-    a, b = _key("p1"), _key("p3", target="T")
+    a, b = _key("p1"), _key("p3", place="T3:other")
     assert a != b
     text = view_change_notice(a, b, n_pending=1, n_applied=0)
     assert text and "you opened a plot that reads another table" in text and "Audited steps are kept" in text
 
 
-def test_a_plot_with_its_own_tier_3_steps_is_another_table_than_its_neighbour():
-    plain, own, own2 = _key("p1"), _key("p4", True), _key("p5", True)
-    assert plain != own and own != own2
-    assert "reads another table" in view_change_notice(plain, own, 1, 0)
+def test_two_plots_that_read_one_named_place_share_the_key_and_a_plot_of_another_place_does_not():
+    shared = _key("p1"), _key("p2")
+    assert shared[0] == shared[1], "D-1466: several plots read one place; the filter belongs to the place"
+    assert _key("p1") != _key("p4", place="T3:j3b")
+    assert "reads another table" in view_change_notice(_key("p1"), _key("p4", place="T3:j3b"), 1, 0)
 
 
 def test_the_data_choice_stays_in_the_key_even_when_the_tables_are_equal():
-    """T2 equals T1 for a target with no tier-2 steps, but a change of the viewed tier clears (D-0311)."""
-    assert _key("p1", view="T1") != _key("p1", view="T2")
-    assert "data you view" in view_change_notice(_key("p1", view="T1"), _key("p1", view="T2"), 1, 0)
+    """a T3 with no steps equals the place before it, but a change of the viewed tier clears (D-0311)."""
+    assert _key("p1", place="T1:J", view="T1") != _key("p1", place="T1:J", view="T3")
+    assert "data you view" in view_change_notice(_key("p1", place="T1:J", view="T1"), _key("p1", place="T1:J", view="T3"), 1, 0)
 
 
 def test_a_filter_built_on_one_plot_is_applied_on_a_plot_of_the_same_table_and_not_on_another_table():
     row = staged_filter_row("score", "ge", 4, "Int64", False, view=_key("p1"))
     assert rows_built_on([row], _key("p2")) == [row]
-    assert rows_built_on([row], _key("p3", target="T")) == []
-    assert rows_built_on([row], _key("p4", True)) == []
+    assert rows_built_on([row], _key("p3", place="T3:other")) == []
+    assert rows_built_on([row], _key("p4", place="T3:j3b")) == []

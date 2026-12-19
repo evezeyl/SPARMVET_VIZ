@@ -3,7 +3,7 @@
 Eve, 2026-11-20 (D-0358): "it should be refused by place because eg. we can have aggregations by count in a plot where the key does not matter ... it will depends where - so its
 a modulation of ealier decisions - worth case if a user removes the wrong column then the dependent steps wont work and there will be error / no plot". Before, `join_keys`
 refused a column by its NAME for the whole recipe (every column that any join reads as a key, at every place). Now a drop of column `c` at place `p` (the end of the node `p`:
-`T1:<table>`, `T2:<table>` or `T3:<plot>`) is refused when a join step later, in a table built from `p`, reads that column as a key, the column being followed forward by the
+`T1:<table>`, `T2:<named T2>` or `T3:<named T3>`) is refused when a join step later, in a table built from `p`, reads that column as a key, the column being followed forward by the
 links of the lineage walk (a rename, a key under another name and the suffix of a clash included, never the name alone: `LineageIndex.drop_facts`). Where no later join reads
 it (a plot's own steps: nothing is built from a plot), the drop is allowed; if a later step needs the column all the same, that step fails at the build and the user is told
 before confirming (the consequences of a drop, in the walk).
@@ -67,7 +67,6 @@ class DropGate:
         self.error: Optional[str] = None
         self._index: Optional[LineageIndex] = None
         self._with_plan = plans is not None
-        self._plot_targets = recipe_tiers.plot_targets(raw) if isinstance(raw, dict) else set()
         self._shown = shown_names(raw) if isinstance(raw, dict) else {}
         try:
             self.graph = build_graph(recipe_tiers.without_audit_steps(raw) if isinstance(raw, dict) else raw)
@@ -166,19 +165,22 @@ class DropGate:
             ways = self.ways_out(place, facts.column)
             if not ways:
                 continue
-            shown = ", ".join(f"the plot {self._node_name(p)}" + (f" (the column is called {n!r} there)" if n != facts.column else "") for p, n in ways[:3])
+            shown = ", ".join(f"the place {self._node_name(p)}" + (f" (the column is called {n!r} there)" if n != facts.column else "") for p, n in ways[:3])
             more = f" and {len(ways) - 3} more" if len(ways) > 3 else ""
-            advice.append(f"for {facts.column!r} write the drop at the table of a plot instead, for example {shown}{more}")
+            advice.append(f"for {facts.column!r} write the drop at the last place before a plot instead, for example {shown}{more}")
         return f" Suggestion: {'; '.join(advice)}. {SCOPE_CLAUSE}" if advice else ""
 
     def _node_name(self, node: str) -> str:
         """The name the user sees for a node id (`T1:ResFinder`, `T3:amr_heatmap`): the recipe's own label, without the tier tag."""
         _tier, _, ident = str(node).partition(":")
-        return shown_name(self._shown, PLOT if str(node).startswith("T3:") else TABLE, ident)
+        if self.graph is not None and self.graph.has_node(str(node)) and self.graph.node(str(node)).kind in recipe_tiers.NAMED_KINDS:
+            return str(self.graph.place_entry(str(node)).get("ui_label") or "").strip() or ident      # a named place is named by its own ui_label
+        return shown_name(self._shown, PLOT if str(node).startswith("P:") else TABLE, self.graph.node(str(node)).table if self.graph is not None and self.graph.has_node(str(node)) and self.graph.node(str(node)).kind == "T1" else ident)
 
     def _refusal_sentence(self, place: str, parts: List[Tuple[str, str]]) -> str:
-        tier = place[1] if len(place) > 1 and place[1].isdigit() else "1"
-        where = f"{self._node_name(place)} ({kind_tag(place.startswith('T3:'))}, {short_tag(int(tier))})"
+        kind = place.partition(":")[0]
+        tier = recipe_tiers.tier_number(kind) if kind in recipe_tiers.TIER_OF_KIND else 1
+        where = f"{self._node_name(place)} ({kind_tag(False)}, {short_tag(int(tier))})"
         names = ", ".join(repr(c) for c, _ in parts)
         if len(parts) == 1:
             return f"Cannot drop {names} at {where}: it {parts[0][1]}."

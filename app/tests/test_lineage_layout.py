@@ -183,14 +183,14 @@ def test_the_headings_are_true_in_the_demo_where_a_level_mixes_tiers(world):
         kinds = {(n["kind"], n["table_kind"]) for n in members}
         pure_original = all(k in (("T1", "original"), ("result", "original")) for k in kinds)
         if all(k == ("source", "source") for k in kinds):
-            assert h["text"] == "Source files"
+            assert h["text"] == "As received"
         elif pure_original:
-            assert h["text"] == "Original tables"
+            assert h["text"] == "App start (T1)"
         else:
             assert h["text"].startswith("Level "), "a column that holds anything but the tier 1 of original tables is not given a tier name"
         assert "Tier" not in h["text"] and "Plot" not in h["text"]
         assert "not a tier" in h["title"]
-    assert heads[0]["text"] == "Source files" and heads[1]["text"] == "Original tables" and heads[2]["text"] == "Level 2"
+    assert heads[0]["text"] == "As received" and heads[1]["text"] == "App start (T1)" and heads[2]["text"] == "Level 2"
     mixed = next(h for h in heads if h["text"] == "Level 2")["title"]
     assert "Result data of plots (T3)" in mixed and "T1 of joined tables" in mixed and "T2 of original tables" in mixed, "what the column really holds is listed"
     assert any(len({(n["kind"], n["table_kind"]) for n in ms}) > 1 for ms in columns.values()), "the demo does have a mixed column (the reason for the wording)"
@@ -204,9 +204,9 @@ def test_the_headings_of_a_layout_around_a_place_are_true_for_that_layout(world)
         for h in data["heads"][place]:
             members = [by[i] for i, p in pos.items() if p[0] == h["x"]]
             kinds = {(n["kind"], n["table_kind"]) for n in members}
-            if h["text"] == "Source files":
+            if h["text"] == "As received":
                 assert all(k == ("source", "source") for k in kinds)
-            elif h["text"] == "Original tables":
+            elif h["text"] == "App start (T1)":
                 assert all(k in (("T1", "original"), ("result", "original")) for k in kinds)
             else:
                 assert h["text"].startswith("Level ")
@@ -216,7 +216,7 @@ def test_a_small_recipe_without_a_join_has_two_columns(world):
     book = None
     bare = lineage_of(load_data_analysis_recipe(RECIPES / "3_test_no_joins.yaml").raw, book)
     data = view_data(bare)
-    assert [h["text"] for h in data["heads"][""]][:2] == ["Source files", "Original tables"]
+    assert [h["text"] for h in data["heads"][""]][:2] == ["As received", "App start (T1)"]
     assert len(data["heads"][""]) in (3, 4) and "Result data of a plot (T3)" in data["heads"][""][2]["title"]
 
 
@@ -275,7 +275,7 @@ def test_a_line_is_a_plain_name_the_word_table_or_plot_data_and_a_short_tier_tag
     assert t2["line"].endswith(": Table, T2")
     for n in data["nodes"]:
         assert n["line"].startswith(n["shown"] + ": ") and "table after its tier" not in n["line"] and "(tier" not in n["line"]
-        assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "Table, T2", "Result data, T3", "Source file", "Figure")
+        assert n["line"].split(": ")[1].split(" [")[0] in ("Table, T1", "Table, T2", "Result data, T3", "As received", "Figure")
 
 
 def test_the_name_without_a_label_is_the_id_with_spaces_and_the_same_name_is_in_the_text_area(world):
@@ -439,12 +439,12 @@ def test_every_original_table_but_the_metadata_has_a_source_file_node_at_the_sta
     pos = data["layouts"][""]
     sources = [n for n in data["nodes"] if n["kind"] == "source"]
     assert [n["id"] for n in sources] == [ds for ds, _t1, _shown in lin.sources] and len(sources) == sum(n.table_kind == "original" for n in lin.nodes if n.kind in ("T1", "result"))
-    assert "DS:metadata_schema" not in by and by["DS:ResFinder"]["line"] == "ResFinder: Source file"
+    assert "DS:metadata_schema" not in by and by["DS:ResFinder"]["line"] == "ResFinder: As received"
     assert {by["DS:Summary"]["id"], by["DS:Summary_quality"]["id"]} <= set(by), "two tables that read one file each have their own source dot"
     assert min(p[0] for p in pos.values()) == pos["DS:ResFinder"][0] and all(pos[n["id"]][0] == pos["DS:ResFinder"][0] for n in sources), "the source files are the first column"
     for n in sources:
         assert [e for e in data["edges"] if e[0] == n["id"]] == [[n["id"], "T1:" + n["name"]]]
-        assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "source file, read-only"
+        assert n["shape"] == "square" and n["cls"] == "viewonly" and not n["choosable"] and n["viewable"] and n["show_place"] == n["id"] and n["tag"] == "As received, read-only"
     figures = [n for n in data["nodes"] if n["kind"] == "figure"]
     assert len(figures) == sum(n.kind == "T3" for n in lin.nodes)
     for f in figures:

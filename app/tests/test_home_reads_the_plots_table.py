@@ -89,15 +89,19 @@ def test_the_rows_signature_of_the_filter_form_is_equal_across_a_change_of_view_
         assert sign("p_steps", "T3") != sign("p_plain", "T3")
 
 
-def test_stored_table_identity_puts_the_plot_key_in_only_when_it_differs_from_the_tables_key(tmp_path):
+def test_stored_table_identity_holds_the_key_of_the_place_file_and_none_without_a_place(tmp_path):
     import polars as pl
-    from app.shared.build import TIER1_KEY_META
+    from app.shared.build import TIER1_KEY_META, TIER3_KEY_META
     t1 = tmp_path / "t.parquet"
     pl.DataFrame({"a": [1]}).write_parquet(t1, metadata={TIER1_KEY_META: "k1"})
-    same = stored_table_identity("T3", "t", "r", "vk", t1, 0, plot_key="K2", table_key="K2")
-    other = stored_table_identity("T3", "t", "r", "vk", t1, 0, plot_key="K3", table_key="K2")
-    assert same[-1] is None and other[-1] == "K3"
-    assert same == stored_table_identity("T2", "t", "r", "vk", t1, 0, plot_key="K2", table_key="K2")
+    t3 = tmp_path / "t3.parquet"
+    pl.DataFrame({"a": [1]}).write_parquet(t3, metadata={TIER3_KEY_META: "K3"})
+    plain = stored_table_identity("t", "r", "vk", t1, 0)
+    placed = stored_table_identity("t", "r", "vk", t1, 0, t3, TIER3_KEY_META)
+    pl.DataFrame({"a": [1]}).write_parquet(t3, metadata={TIER3_KEY_META: "K4"})
+    other = stored_table_identity("t", "r", "vk", t1, 0, t3, TIER3_KEY_META)
+    assert plain[-2] is None and placed[-2] == "K3" and other[-2] == "K4" and placed != other, "a place file rewritten under another key is another table"
+    assert stored_table_identity("t", "r", "vk", t1, 0, tmp_path / "missing.parquet", TIER3_KEY_META)[-2] is None, "a place with no steps stores nothing: its rows are the tier 1's (D-1470)"
 
 
 def test_the_plot_and_the_original_pane_of_compare_are_drawn_from_the_plots_table_in_every_data_choice(tmp_path, monkeypatch):

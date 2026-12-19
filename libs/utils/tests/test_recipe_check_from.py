@@ -1,4 +1,4 @@
-"""The `from:` form of a recipe (FROM-KEYWORD-FORMAT slice S1): the check codes F01 to F09, N02 over places, J16 and J17 on `from:`,
+"""The `from:` form of a recipe (FROM-KEYWORD-FORMAT slice S1): the check codes F01 to F09 and F12, N02 over places, J16 and J17 on `from:`,
 and the six cases A to F of the study (`.claude/design/studies/from_keyword_2026-12/DESIGN.md` section 5.2).
 
 Each code has a refusal and an accepted case. Every code was broken once in its source line and a test here failed (report of slice S1).
@@ -371,3 +371,157 @@ def test_f04_can_fail(monkeypatch):
     assert "F04" in codes(raw)
     monkeypatch.setattr(recipe_check, "_cycles", lambda reads: [])
     assert "F04" not in codes(raw)
+
+
+# ---- the place "steps for this plot" (D-1612): only the audit writes it ----
+
+def test_a_person_may_not_write_the_place_the_audit_makes_for_one_plot():
+    from utils.audit_place_id import audit_place_id
+    raw = recipe(p=plot("AB"))
+    raw["joins"]["AB"]["tier2"] = {audit_place_id("p"): place("steps for this plot", **{"from": "AB"})}
+    assert "AU05" in codes(raw), "the id of an audit place is refused in a recipe written by a person"
+    raw["joins"]["AB"]["tier2"] = {"counted": place("Counted", **{"from": "AB"})}
+    assert "AU05" not in codes(raw)
+
+
+AUDIT_STEP = {"action": "modif_filter", "column": "v", "op": "ge", "value": 1.0, "na": "remove", "id": "audit_0a1b2c3d_1", "comment": "below the detection limit"}
+AUDIT_CATALOGS = {**CATALOGS, "actions": {**CATALOGS["actions"], "modif_filter": {"params": {
+    "column": {"widget": "column_selector", "required": True}, "op": {"widget": "string", "required": True}, "value": {"widget": "string", "required": True},
+    "na": {"widget": "enum", "options": ["keep", "remove"], "required": True}}}}}
+
+
+def with_steps_for_one_plot(**change) -> dict:
+    """The recipe of the one allowed shape (D-1612): the named T3 `shared` that plots p and q read, and the place of p beside it. `change`: keys of that place to write otherwise (None: left out)."""
+    raw = recipe(p=plot("audit_for_p"), q=plot("shared"))
+    raw["info"]["audit_of"] = "r_original"
+    mine = {"ui_label": "steps for this plot", "from": "shared", "steps": [dict(AUDIT_STEP)], **change}
+    raw["joins"]["AB"]["tier2"] = {"second": place("Second", **{"from": "AB"})}
+    raw["joins"]["AB"]["tier3"] = {"shared": place("Shared", **{"from": "second"}), "audit_for_p": {k: v for k, v in mine.items() if v is not None}}
+    return raw
+
+
+def judged(raw, profile="audit"):
+    return check_recipe(raw, profile, catalogs=AUDIT_CATALOGS).errors
+
+
+def test_the_steps_for_one_plot_are_accepted_between_a_shared_t3_and_one_plot_in_an_audit_recipe():
+    assert judged(with_steps_for_one_plot()) == []
+    both = with_steps_for_one_plot()          # each of the two plots has its own place: the T3 is still read by two plots, through them
+    both["joins"]["AB"]["tier3"]["audit_for_q"] = {"ui_label": "steps for this plot", "from": "shared", "steps": [{**AUDIT_STEP, "id": "audit_0a1b2c3d_2"}]}
+    both["analysis_groups"]["g"]["plots"]["q"]["from"] = "audit_for_q"
+    assert judged(both) == []
+
+
+@pytest.mark.parametrize("profile", ["run", "build", "gallery"])
+def test_the_steps_for_one_plot_are_refused_outside_an_audit_recipe(profile):
+    found = [p for p in judged(with_steps_for_one_plot(), profile) if "tier3.audit_for_p" in p.path]
+    assert [p.code for p in found] == ["AU05"]
+
+
+def _only_this_plot(raw):
+    raw["analysis_groups"]["g"]["plots"]["q"]["from"] = "second"
+
+
+def _second_plot(raw):
+    raw["analysis_groups"]["g"]["plots"]["q2"] = plot("audit_for_p")
+
+
+def _no_plot(raw):
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "shared"
+
+
+def _other_id(raw):
+    tier3 = raw["joins"]["AB"]["tier3"]
+    tier3["audit_for_q"] = tier3.pop("audit_for_p")
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "audit_for_q"
+
+
+def _number_for_nothing(raw):
+    tier3 = raw["joins"]["AB"]["tier3"]
+    tier3["audit_for_p_2"] = tier3.pop("audit_for_p")
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "audit_for_p_2"
+
+
+def _reads(name):
+    return lambda raw: raw["joins"]["AB"]["tier3"]["audit_for_p"].update({"from": name})
+
+
+def _t3_of_another_table(raw):
+    raw["data_schemas"]["A"]["tier2"] = {"a2": place("A2", **{"from": "A"})}
+    raw["data_schemas"]["A"]["tier3"] = {"a3": place("A3", **{"from": "a2"})}
+    _reads("a3")(raw)
+
+
+def _nested(raw):
+    raw["joins"]["AB"]["tier3"]["audit_for_q"] = {"ui_label": "steps for this plot", "from": "shared", "steps": [{**AUDIT_STEP, "id": "audit_0a1b2c3d_2"}]}
+    raw["analysis_groups"]["g"]["plots"]["q"]["from"] = "audit_for_q"
+    raw["analysis_groups"]["g"]["plots"]["q2"] = plot("shared")
+    _reads("audit_for_q")(raw)
+
+
+REFUSED = {
+    "the parent is a table": (_reads("AB"), "F12", "is a joined table; it may read only a named T3 of its own table AB"),
+    "the parent is a T3 of another table": (_t3_of_another_table, "F12", "is a named T3 of A; it may read only a named T3 of its own table AB"),
+    "the parent is the place of another plot": (_nested, "F12", "is the place of another plot"),
+    "only this plot reads the parent": (_only_this_plot, "F12", "is read by the plot 'p' only"),
+    "a second plot reads it": (_second_plot, "F12", "is read by 2 plots: 'p', 'q2'"),
+    "no plot reads it": (_no_plot, "F12", "no plot reads"),
+    "the id of another plot": (_other_id, "F12", "is not the id of the place of the plot 'p'"),
+    "a number with nothing in the way": (_number_for_nothing, "F12", "is not the id of the place of the plot 'p'"),
+}
+
+
+@pytest.mark.parametrize("name", REFUSED)
+def test_every_other_shape_is_refused_with_one_plain_message(name):
+    change, code, words = REFUSED[name]
+    raw = with_steps_for_one_plot()
+    change(raw)
+    found = [p for p in judged(raw)]
+    assert [p.code for p in found] == [code], [p.text() for p in found]
+    assert words in found[0].message and found[0].fix
+
+
+@pytest.mark.parametrize("change, code", [({"ui_label": None}, "F07"), ({"ui_label": "  "}, "F07"), ({"steps": []}, "F08"), ({"from": None}, "F01"), ({"from": "nowhere"}, "F03"),
+                                          ({"from": ["shared"]}, "F03"), ({"steps": [dict(STEP)]}, "F12")])
+def test_the_steps_for_one_plot_need_a_name_a_step_of_the_audit_and_a_parent(change, code):
+    assert [p.code for p in judged(with_steps_for_one_plot(**change))] == [code]
+
+
+@pytest.mark.parametrize("reader", ["a named T3", "a joined table"])
+def test_no_other_place_may_read_the_steps_of_one_plot(reader):
+    raw = with_steps_for_one_plot()
+    if reader == "a named T3":
+        raw["joins"]["AB"]["tier3"]["third"] = place("Third", **{"from": "audit_for_p"})
+    else:
+        raw["joins"]["AB2"] = {"ui_label": "AB2", "description": "x", "from": ["A", "audit_for_p"],
+                               "tier1": {"steps": [{"action": "polars_join", "right_ingredient": "audit_for_p", "on": "id", "how": "left"}]}}
+    found = judged(raw)
+    assert [p.code for p in found if "which nothing else may read" in p.message or reader == "a joined table"][:1] == ["F05"], [p.text() for p in found]
+
+
+def test_the_id_with_a_number_is_accepted_when_a_table_has_the_plain_one():
+    raw = with_steps_for_one_plot()
+    raw["data_schemas"]["audit_for_p"] = table("audit_for_p")
+    tier3 = raw["joins"]["AB"]["tier3"]
+    tier3["audit_for_p_2"] = tier3.pop("audit_for_p")
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "audit_for_p_2"
+    assert "F12" not in [p.code for p in judged(raw)]
+
+
+def test_the_place_the_one_function_makes_is_the_place_the_check_accepts():
+    """`utils.step_for_one_plot` writes it, F12 judges it: the two know the same shape."""
+    from utils.recipe_tiers import named_place_index
+    from utils.step_for_one_plot import with_place_for_one_plot
+    raw = with_steps_for_one_plot()
+    raw["analysis_groups"]["g"]["plots"]["p"]["from"] = "shared"
+    del raw["joins"]["AB"]["tier3"]["audit_for_p"]
+    made, plan = with_place_for_one_plot(raw, "p")
+    named_place_index(made)[plan.place_id][2]["steps"].append(dict(AUDIT_STEP))
+    assert judged(made) == [] and made == with_steps_for_one_plot()
+
+
+def test_the_advice_on_a_position_step_looks_back_through_the_shared_t3():
+    """The chain of a place "steps for this plot" is tier 1, the named T2, the shared named T3, then its own steps (`_Tiers.chains`)."""
+    tiers = recipe_check._Tiers("joins.AB", "AB", [{"a": 1}], {"second": ("tier2", [{"b": 1}], None), "shared": ("tier3", [{"c": 1}], "second"), "audit_for_p": ("tier3", [{"d": 1}], "shared")})
+    chain, first = tiers.chains()[-1]
+    assert [place for place, _path, _steps in chain] == ["T1:AB", "T2:second", "T3:shared", "PS:audit_for_p"] and first == 3

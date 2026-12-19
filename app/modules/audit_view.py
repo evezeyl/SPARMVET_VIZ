@@ -6,13 +6,13 @@ T3 table, the filter dialog, the results bundle) asks this one object, so they c
 
 - No place node: nothing is built, the audit folder is removed when it exists (a stored table that cannot be served today is not left for a later bug,
   `rules_verification_testing.md` section 9) and every plot reads its original table (the answer is None).
-- Place nodes (tier 1, tier 2 or tier 3): the run is made once per (recipe, data, nodes); a plot no step reaches reads its original table (None) even when a step beside it cannot be applied (that error is shown at the plots that step reaches); a plot a step reaches (written at its own tier 3 or at a table it is built from) reads the lazy table of the copy.
+- Place nodes (tier 1, tier 2 or tier 3): the run is made once per (recipe, data, nodes); a plot no step reaches reads its original table (None) even when a step beside it cannot be applied (that error is shown at the plots that step reaches); a plot a step reaches (written at the place its `from:` names or at a place it is built from) reads the lazy table of the copy.
 - A step that cannot be applied raises `AuditRunError`, naming the step and its place: never skipped (D-0102). The caller shows it in the place of the plot.
 
 Pure of Shiny. Consumed by: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/tests/test_audit_view.py.
 
 # @deps
-# provides: class:PlaceAudit (run_of, plot_lazy, table_lazy, affected_plots, forget), constant:AUDIT_ERRORS
+# provides: class:PlaceAudit (run_of, plot_lazy, place_lazy, affected_plots, forget), constant:AUDIT_ERRORS
 # consumes: app/modules/audit_places.py (audit_copy_for, nodes_signature), app/modules/audit_run.py (run_audit, AuditRun), libs/utils/src/utils/table_keys.py (load_data_analysis_recipe), app/modules/orchestrator.py (DataOrchestrator)
 # consumed_by: app/handlers/home_theater.py, app/handlers/export_handlers.py, app/modules/audit_trial.py, app/tests/test_audit_view.py
 # doc: .claude/design/spaces/HOME.md sections 8, 11, 13, .claude/knowledge/architecture_decisions.md#adr-101
@@ -74,7 +74,7 @@ class PlaceAudit:
 
     def plot_lazy(self, recipe_id: str, plot_id: str, nodes: Iterable[dict], plans: Optional[PlanBook] = None,
                   told: Optional[Callable[[InputsChanged], None]] = None) -> Optional[Any]:
-        """The table `plot_id` reads in the copy, a Polars lazy frame (typed `Any`: this file names no engine); None when there is no copy or no step reaches the plot (neither at its own tier 3 nor at a table it is built from): it then reads its original table."""
+        """The table `plot_id` reads in the copy, a Polars lazy frame (typed `Any`: this file names no engine); None when there is no copy or no step reaches the plot (at no place its `from:` names or is built from): it then reads its original table."""
         listed = list(nodes)
         if listed and not self._some_step_reaches(recipe_id, listed, plot_id):
             return None                       # no step reaches this plot: it reads its original table, and a step that cannot run elsewhere is not its error
@@ -86,17 +86,17 @@ class PlaceAudit:
                 told(InputsChanged(text))
         return run.plot_table(plot_id, told)
 
-    def table_lazy(self, recipe_id: str, table: str, tier: str, nodes: Iterable[dict], plans: Optional[PlanBook] = None,
+    def place_lazy(self, recipe_id: str, node: str, nodes: Iterable[dict], plans: Optional[PlanBook] = None,
                    told: Optional[Callable[[InputsChanged], None]] = None) -> Optional[Any]:
-        """The AUDITED table `table` at `tier` ("T1" or "T2") in the copy, a Polars lazy frame (the table HOME's T1 and T2 views show in Audit mode and the export writes beside the
-        original, D-0622, D-0619); None when no committed step is written at a place the table is built from at that tier, or when the copy leaves the table as it is: the view then shows
+        """The AUDITED table of the place `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`) in the copy, a Polars lazy frame (the table HOME's views show in Audit mode and the export writes
+        beside the original, D-0622, D-0619); None when no committed step is written at a place the node is built from, or when the copy leaves the table as it is: the view then shows
         the original. As `plot_lazy`, a step that cannot run is not the error of a table it does not reach."""
         listed = list(nodes)
         if not listed:
             return None
         try:
             graph = build_graph(load_data_analysis_recipe(self.orch.recipe_file(recipe_id)).raw)
-            if all(graph.has_node(n.get("place") or "") for n in listed) and not nodes_reaching_node(graph, listed, f"{tier}:{table}"):
+            if all(graph.has_node(n.get("place") or "") for n in listed) and graph.has_node(node) and not nodes_reaching_node(graph, listed, node):
                 return None
         except (RecipeGraphError, KeyError):
             pass                              # the graph cannot be made: the run says why
@@ -106,10 +106,10 @@ class PlaceAudit:
         for text in run.inputs_changed:
             if told is not None:
                 told(InputsChanged(text))
-        return run.audited_table_lazy(table, tier)
+        return run.place_lazy(node, told)
 
     def _some_step_reaches(self, recipe_id: str, nodes: List[dict], plot_id: str) -> bool:
-        """Whether any committed step is written at a place the plot is built from (its own tier 3 or a table above it). A step at a place the recipe does not have counts as
+        """Whether any committed step is written at a place the plot is built from (the place its `from:` names or a place above it). A step at a place the recipe does not have counts as
         reaching every plot, so that the error of that step is shown and never silenced. When the recipe's graph cannot be made, the answer is yes (the run then says why)."""
         try:
             graph = build_graph(load_data_analysis_recipe(self.orch.recipe_file(recipe_id)).raw)

@@ -11,7 +11,7 @@ plot reads. Choosing the table the open plot reads is following (pick None), so 
 
 FOLLOW-UP (D-1410, D-1413 to D-1416, D-1420): with a table picked the plot area draws NO plot: it lists the plots built from the table (its whole lineage, also after joins) as buttons, a click opens the plot's tab
 with its own table, and with none it says "No plot for this table". A click on the tab of the open plot ends the pick. T3 is not greyed: a table has a T3 only where steps are written there, and
-none can be written yet, so T3 equals T2 and the table shown is T2's (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
+none can be written yet, so the table shown is the table itself (`exploration_view`). The Source choice names the source tables that feed the picked table (D-1414). The words below are PROVISIONAL.
 
 # @deps
 # provides: class:TableEntry, function:tables_listed, function:marked_table, function:pick_from_choice, function:valid_pick, function:no_plot_reads, function:exploration_view, constant:NO_PLOT_WORDS, function:plots_of_table, function:plot_buttons, constant:PICK_PLOTS_WORDS, constant:T3_SAME_WORDS
@@ -31,7 +31,7 @@ from utils.recipe_graph import RecipeGraph
 NO_PLOT_WORDS = "No plot for this table"     # D-0808, D-0867: her words, exact
 METADATA_LABEL = "Metadata"                   # PROVISIONAL words
 PICK_PLOTS_WORDS = "Plots built from this table (click one to open it):"               # PROVISIONAL words
-T3_SAME_WORDS = "no steps of its own: T3 shows T2"                                      # PROVISIONAL words
+T3_SAME_WORDS = "a table has no Result data of its own: T3 shows the table"                                      # PROVISIONAL words
 AUDIT_NOTE = "In Audit mode a table is chosen in Path of the data."                    # PROVISIONAL words
 
 
@@ -102,5 +102,6 @@ def plot_buttons(raw: Any, plots: Sequence[str]) -> list:
 
 
 def exploration_view(view: str, picked: bool) -> str:
-    """The data choice the readers use in Exploration: the user's choice, except that T3 reads as T2 while a table is picked (a table has no Result data of its own)."""
-    return "T2" if picked and view == "T3" else view
+    """The data choice the readers use in Exploration: the user's choice, except that T3 reads as T1 while a table is picked (a table has no Result data of its own: T3 is the place a plot
+    reads, D-1425, and no plot is open)."""
+    return "T1" if picked and view == "T3" else view

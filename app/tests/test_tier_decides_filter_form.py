@@ -104,7 +104,7 @@ class TestRowsSignatureFollowsTheViewShown:
 
     def _sig(self, t1, tier, nodes):
         # The same call as the handler: the audited steps count on T3 in Audit mode only (`_signal_dialog_table`); `tier` here is the view.
-        return dialog_rows_signature(stored_table_identity(tier, "t", "recipe", "vk", t1, 0), nodes if tier == "T3" else [])
+        return dialog_rows_signature((stored_table_identity("t", "recipe", "vk", t1, 0) if tier == "T1" else stored_table_identity("t", "recipe", "vk", t1, 0, tier2_path_for(t1), TIER2_KEY_META)), nodes if tier == "T3" else [])
 
     def test_audit_t3_with_the_step_differs_from_t1_and_t2_and_without_tier2_the_two_are_the_same_table(self, stored):
         nodes = [_step("sample_id", "not_in", ["s1"])]

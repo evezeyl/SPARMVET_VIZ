@@ -141,19 +141,19 @@ def table_shown_lines(name: str, plot_names: Sequence[str]) -> tuple:
 
 
 def table_shown_in_panel(shown_place: Optional[str]) -> str:
-    """The node of the table shown ("T1:<table>" or "T2:<table>"), or "" when a plot is shown or nothing is (Exploration, `audit_shown_place` None). The right panel (`audit_stack`) lists the
+    """The node of the table shown ("T1:<table>", "T2:<named T2>" or "T3:<named T3>"), or "" when a figure (a plot, `P:<plot>`) is shown or nothing is (Exploration, `audit_shown_place` None). The right panel (`audit_stack`) lists the
     steps of the TABLE then, not of a plot."""
     place = shown_place or ""
-    return place if place[:3] in ("T1:", "T2:") else ""
+    return place if place[:3] in ("T1:", "T2:", "T3:") else ""
 
 
 def plot_kept_above(graph: RecipeGraph, shown_place: Optional[str], held_plot: Optional[str]) -> Optional[str]:
     """The plot that stays above while a TABLE is shown (D-1423): the plot that was open (`held_plot`) when the table shown lies in its lineage (that plot is built from the table), else None
     (the plot area then says what the table's own plots are, or that there is none, as for every other choice). None when no plot is held, when a plot is shown, or when the plot is not in the
     recipe any more (a change of recipe)."""
-    if not held_plot or not shown_place or shown_place.startswith("T3:"):
+    if not held_plot or not shown_place or shown_place.startswith("P:"):
         return None
-    if not graph.has_node(f"T3:{held_plot}") or not graph.has_node(shown_place):
+    if not graph.has_node(f"P:{held_plot}") or not graph.has_node(shown_place):
         return None
     return held_plot if held_plot in plots_below(graph, [shown_place]) else None
 

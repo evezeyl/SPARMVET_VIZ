@@ -93,7 +93,10 @@ def _stored(folder, t1_key="k1", t2_key=None, rows=("a", "b", "c"), t2_rows=None
 
 
 def _identity(t1, tier="T2", unstored=0, view_key="vk"):
-    return stored_table_identity(tier, "t", "recipe", view_key, t1, unstored)
+    """`T1`: the stored tier 1 table; `T2` and `T3`: the stored table of a named place that sits beside it (`tier2_path_for`; a named T3 reads the same footer chain, D-1473)."""
+    if tier == "T1":
+        return stored_table_identity("t", "recipe", view_key, t1, unstored)
+    return stored_table_identity("t", "recipe", view_key, t1, unstored, tier2_path_for(t1), TIER2_KEY_META)
 
 
 def _rows_after(parquet, nodes):
@@ -202,9 +205,9 @@ class TestRowsSignatureOfTheStoredTable:
         """A doubt is never equal: a missing file, a file with no key, a plot with no collection, a Tier 1 table read with no identity."""
         keyless = tmp_path / "keyless.parquet"
         pl.DataFrame({"era": ["a"]}).write_parquet(keyless)
-        for identity in (stored_table_identity("T2", "t", "r", "vk", tmp_path / "missing.parquet", 0),
-                         stored_table_identity("T2", "t", "r", "vk", keyless, 0),
-                         stored_table_identity("T2", None, "r", "vk", keyless, 0), None):
+        for identity in (stored_table_identity("t", "r", "vk", tmp_path / "missing.parquet", 0),
+                         stored_table_identity("t", "r", "vk", keyless, 0),
+                         stored_table_identity(None, "r", "vk", keyless, 0), None):
             assert identity is None
             assert dialog_rows_signature(identity, []) != dialog_rows_signature(identity, [])
 

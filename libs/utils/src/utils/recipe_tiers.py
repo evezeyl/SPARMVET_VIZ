@@ -8,6 +8,10 @@ table reads the tier 1 of the tables of its `from: [A, B]`, the first is the bas
 named T3, D-1425) and holds no steps (D-1426). Tables, joined tables, named T2s and named T3s share ONE name space (D-1463). `named_places`, `join_from`,
 `plot_from`, `named_place_index`, `place_steps` and `place_parts` read this form.
 
+THE NODE "steps for this plot" (D-1514, D-1612; only the audit writes it). One more kind of named place, written under `tier3` beside the named T3 it reads: its id is that of an audit place
+(`utils.audit_place_id`), its `from:` names a named T3 of the same table, and one plot reads it. `plot_steps_places` is the ONE reading that tells it from a named T3 and `place_kind` gives the
+kind of any named place (`T2`, `T3`, `PS`). Whether a recipe may hold one is the checker's (F12, AU05).
+
 DEPRECATED (FROM-KEYWORD-FORMAT, 2026-12-18): `tier2_steps`, `tier2_parts`, `tier3_steps`, `tier3_parts` and `plot_targets` read the form
 before `from:` (a single `tier2.steps` per table, a plot's own `tier3`, `target_dataset`), which the checker refuses (F02, F06). They stay only until their
 callers in `app/` move to the readers of the places (the keys of `table_keys` and the build of `app/shared/build.py` already read the places, S2). Removal task: FROM-KEYWORD-FORMAT slices S5, S6 (HOME, export).
@@ -24,14 +28,16 @@ an audit step stands after every own step, `audit_before_own` finds one that doe
 `TWO_LIST_REMOVED`).
 
 # @deps
-# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
+# provides: constant:NAMED_TIERS, constant:RESERVED_PLACE_NAMES, function:is_old_tier_form, function:named_places, function:join_from, function:plot_from, function:named_place_index, function:collection_bodies_in_order, constant:PLOT_STEPS, constant:NAMED_KINDS, constant:PLACE_KINDS, constant:TIER_OF_KIND, function:plot_steps_places, function:place_kind, function:place_node, function:tier_number, function:place_steps, function:place_parts, constant:AUDIT_ID, constant:OLD_AUDIT_LIST, constant:OLD_AUDIT_REASON, constant:TWO_LIST_REMOVED, function:is_audit_step, function:author_steps, function:audit_steps_of, function:audit_before_own, function:old_form_places, function:tier2_parts, function:tier3_parts, function:without_audit_steps, function:audit_step_places, function:collection_body, function:tier2_steps, function:step_list, function:plot_entries, function:plot_entry, function:tier3_steps, function:plot_targets, function:without_named_places, function:without_data_engines, function:collection_bodies, function:schema_bodies, function:joins_reading, function:tier2_unseen_words, function:tables_hidden_from_joins
 # consumed_by: libs/utils/src/utils/table_keys.py, app/modules/engine_record.py (collection_body, step_list), app/modules/orchestrator.py (plot_entry, tier3_steps; collection_body), libs/utils/src/utils/recipe_check.py, libs/utils/tests/test_recipe_tiers.py, app/tests/test_schema_tier2.py, app/tests/test_tier2_unseen_by_joins.py, app/blueprint/screen_model.py (joins_reading, tier2_unseen_words)
 # doc: .claude/design/recipe_format_spec.md (DEC16, D-1365, X4), .claude/design/studies/from_keyword_2026-12/DESIGN.md (sections 2, 3), .claude/knowledge/architecture_decisions.md#adr-089
 # @end_deps
 """
 import copy
 import re
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+from utils.audit_place_id import is_audit_place_id
 
 # The sections that hold schemas. They share one id space with the joins (S02, X1).
 SCHEMA_SECTIONS = ("data_schemas", "additional_datasets_schemas")
@@ -186,6 +192,16 @@ def plot_from(entry: Any) -> Any:
     return entry.get("from") if isinstance(entry, dict) else None
 
 
+def plot_table_of(raw: Any, entry: Any) -> Any:
+    """The TABLE whose place a plot entry reads: the table itself when its `from:` names a table, the table a named place is written in when it names a named T2 or named T3
+    (D-1425, D-1455); None when the plot writes no `from:`."""
+    source = plot_from(entry)
+    if not isinstance(source, str) or not source:
+        return None
+    held = named_place_index(raw).get(source)
+    return held[1] if held else source
+
+
 def named_place_index(raw: Any) -> Dict[str, Tuple[str, str, dict]]:
     """{place id: (tier, table id, place)} of every named place of the recipe (tier `tier2` or `tier3`), in the order of the recipe: tables, the metadata,
     then joined tables, tier 2 before tier 3 within a table. An id written twice keeps its first place (the checker refuses the second, N02)."""
@@ -208,6 +224,41 @@ def collection_bodies_in_order(raw: Any) -> Dict[str, Any]:
     for join_id, body in (joins.items() if isinstance(joins, dict) else []):
         found.setdefault(join_id, body)
     return found
+
+
+# The kinds of place as the recipe graph names them (the prefix of a node id): the tier 1 of a table, a named T2, a named T3, and the place "steps for this plot" (PROVISIONAL prefix `PS`).
+PLOT_STEPS = "PS"
+NAMED_KINDS = ("T2", "T3", PLOT_STEPS)
+PLACE_KINDS = ("T1",) + NAMED_KINDS
+TIER_OF_KIND = {"T1": "tier1", "T2": "tier2", "T3": "tier3", PLOT_STEPS: "tier3"}     # the key of the table the steps of a place are written under
+
+
+def plot_steps_places(body: Any) -> Dict[str, str]:
+    """{place id: the named T3 it reads} of the places "steps for this plot" of one table (D-1612): a place under `tier3` whose id is that of an audit place and whose `from:` names a named T3 of
+    the same table. A named T3 the audit made for one plot (it reads a named T2) is a named T3, not one of these; neither is a place that reads another audit place (never nested)."""
+    tier3 = named_places(body, "tier3")
+    return {name: place["from"] for name, place in tier3.items()
+            if is_audit_place_id(name) and isinstance(place.get("from"), str) and place["from"] in tier3 and not is_audit_place_id(place["from"])}
+
+
+def place_kind(raw: Any, place_id: str) -> Optional[str]:
+    """The kind of a named place: `T2`, `T3` or `PS` (the place "steps for this plot"); None when the recipe has no such named place."""
+    held = named_place_index(raw).get(place_id)
+    if held is None:
+        return None
+    if held[0] == "tier2":
+        return "T2"
+    return PLOT_STEPS if place_id in plot_steps_places(collection_bodies_in_order(raw).get(held[1])) else "T3"
+
+
+def place_node(raw: Any, source: str) -> str:
+    """The graph node a `from:` value names: `T2:`, `T3:` or `PS:` and the id for a named place, `T1:` and the id for anything else (a table)."""
+    return f"{place_kind(raw, source) or 'T1'}:{source}"
+
+
+def tier_number(kind: str) -> int:
+    """The tier a kind of node is written in, as a number for the words the user reads: 1, 2 or 3 (a place "steps for this plot" is of tier 3)."""
+    return int(TIER_OF_KIND[kind][-1])
 
 
 def place_steps(raw: Any, place_id: str) -> list:
