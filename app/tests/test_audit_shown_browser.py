@@ -155,10 +155,10 @@ def test_path_of_the_data_is_open_on_entering_audit_and_nothing_shown_means_the_
     page.locator("#acc_lineage").wait_for(timeout=30_000)
     assert page.locator("#acc_lineage .accordion-collapse.show").count() == 1, "open when Audit mode is entered"
     page.wait_for_selector("#lineage_root .spv-lin-line", timeout=30_000)
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Result data, T3", timeout=30_000)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Figure", timeout=30_000)      # the figure line of the lineage (`line_text`): the figure shows the table the plot reads
     wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)
-    expect(_line(page, "T3:amr_heatmap")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
-    expect(_line(page, "T3:amr_heatmap").locator(".spv-lin-shown")).to_have_text("shown")
+    expect(_line(page, "P:amr_heatmap")).to_have_class(re.compile(r"\bshown\b"), timeout=30_000)
+    expect(_line(page, "P:amr_heatmap").locator(".spv-lin-shown")).to_have_text("shown")
     assert "Original Recipe" in _band(page)
 
 
@@ -190,7 +190,7 @@ def test_choosing_changes_nothing_and_show_changes_the_preview_the_title_the_cho
                            arg=[c for c in tables["ResFinder"].columns], timeout=30_000)
     assert "Viewing: T1" in page.locator("#home_data_preview_badge").inner_text()
     expect(_line(page, "T1:ResFinder")).to_have_class(re.compile(r"\bshown\b"))
-    expect(_line(page, "T3:amr_heatmap")).not_to_have_class(re.compile(r"\bshown\b"))
+    expect(_line(page, "P:amr_heatmap")).not_to_have_class(re.compile(r"\bshown\b"))
     assert page.locator(f"#lineage_root .spv-lin-dot[data-id='T1:ResFinder']").evaluate("e => e.parentNode.querySelectorAll('.spv-lin-shownmark').length") >= 1
     # D-1423: the plot open (AMR Heatmap) is built from this table, so it stays above and a line says which is which (the tests of the plot area are in `test_audit_one_plot_browser.py`)
     expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot: AMR Heatmap. Table below: ResFinder: Table, T1", timeout=30_000)
@@ -203,10 +203,10 @@ def test_a_table_no_plot_reads_and_a_plot_node_are_shown_with_their_own_words(re
     show_place(page, "T1:Quality_metrics")
     expect(page.locator("#shown_band_ui")).to_contain_text("No plot reads this table.", timeout=30_000)
     wait_preview_rows(page, tables["Quality_metrics"].height, timeout=60_000)
-    show_place(page, "T3:mlst_bar")
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST", timeout=30_000)
-    assert "Result data, T3" in _band(page)
-    expect(page.locator("#home_data_preview_title")).to_contain_text("Result data, T3", timeout=15_000)
+    show_place(page, "P:mlst_bar")      # the figure of the plot: its node is `P:<plot>`
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: MLST Bar: Figure", timeout=30_000)
+    assert "MLST Bar: Figure" in _band(page)
+    expect(page.locator("#home_data_preview_title")).to_contain_text("MLST Bar: Figure", timeout=15_000)
     # slice 3b: the plot shown is the open plot (there are no tabs in Audit mode), so a step may be written at it
     expect(page.locator(".spv-audit-plot-area")).to_contain_text("Plot shown: MLST Bar", timeout=30_000)
     expect(page.locator("#filter_controls_ui")).not_to_contain_text("show the Result data (T3)", timeout=15_000)
@@ -295,7 +295,7 @@ def test_leaving_audit_mode_forgets_the_shown_item_and_entering_it_again_shows_t
     expect(page.locator("#shown_band_ui")).to_have_count(0)
     expect(page.locator("#acc_lineage")).to_have_count(0)
     set_mode(page, "audit")
-    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Result data, T3", timeout=30_000)
+    expect(page.locator("#shown_band_ui")).to_contain_text("Shown: AMR Heatmap: Figure", timeout=30_000)
     wait_preview_rows(page, tables["amr_heatmap"].height, timeout=60_000)
 
 

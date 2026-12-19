@@ -27,6 +27,11 @@ from app.tests.test_filters_cleared_on_recipe_change import _choose_column_firml
 from app.tests.test_shiny_smoke import (_load_data_analysis_recipe, _navigate_to_mlst_plot, _open_filters_panel, _choose_fb_op, _wait_shiny)
 
 NOTICE = "#shiny-notification-panel"
+# The places the plots read (their `from:`): a figure is only seen and is never a place for a step (D-1456), so a step for a plot is written at the place it reads.
+HEATMAP_PLACE = "T3:hits_no_hit_labelled"          # the named T3 `amr_heatmap` reads
+HEATMAP_WORDS = 'Gene hits, an empty gene shown as "no hit" (for the heatmap): Place, T3'
+RESFINDER_T2 = "T2:hits_by_gene_count"             # the named T2 of ResFinder (the table of the heatmap)
+RESFINDER_T2_WORDS = "Resistance gene hits with the gene count of their sample, most genes first: Place, T2"
 REASON = "keep only the hits with an identity below 99 for this check"
 
 
@@ -156,12 +161,15 @@ def test_the_export_holds_the_audited_table_the_step_with_its_place_and_a_recipe
         assert not any(n.endswith("EXPORT_NOT_CREATED.txt") for n in names), "the export was refused"
         errors = {n: z.read(n).decode() for n in names if n.endswith("_ERROR.txt")}
         assert not errors, errors
-        table = next(z.read(n).decode() for n in names if n.endswith("/T3_data_amr_heatmap.tsv"))
-        assert len(table.strip().splitlines()) - 1 == expected["amr_after"], "the data file of the plot is the audited table of HOME"
-        beside = next(z.read(n).decode() for n in names if n.endswith("/T3_data_mlst_bar.tsv"))      # D-1269: every plot has a T3 file
+        # a plot has no file of its own (S6): the table it reads is the file of its place, `T3_<id>.tsv` and, as a step changed it, `T3_<id>_audited.tsv`
+        assert not any("T3_data_" in n for n in names), "the removed file of a plot is not written"
+        table = next(z.read(n).decode() for n in names if n.endswith("/T3_hits_no_hit_labelled_audited.tsv"))
+        assert len(table.strip().splitlines()) - 1 == expected["amr_after"], "the audited file of the place the plot reads is the audited table of HOME"
+        beside = next(z.read(n).decode() for n in names if n.endswith("/T2_samples_with_era.tsv"))      # the place `mlst_bar` reads: no step reaches it, so it has no audited file
         # mlst_bar reads the join MLST_with_metadata, which has tier-2 steps (a filter on the year): its table is NOT MLST's T1, so the original is the table the plot reads built
         # with no audit step (`expected["mlst"]`, `materialize_tier3`, the same read as HOME's plot)
-        assert len(beside.strip().splitlines()) - 1 == expected["mlst"], "a plot beside the place holds the original table it reads (not audited)"
+        assert len(beside.strip().splitlines()) - 1 == expected["mlst"], "the place of a plot beside holds the original table it reads (not audited)"
+        assert not any(n.endswith("/T2_samples_with_era_audited.tsv") for n in names)
         original = next(z.read(n).decode() for n in names if n.endswith("/ResFinder/T1.tsv"))
         assert len(original.strip().splitlines()) - 1 == expected["amr_before"], "the T1 file of the table is the table as the recipe builds it"
         # owner, 2026-11-24 (PROVISIONAL form): an export made in Audit mode also writes the audited table beside the original, for the table the step changes
@@ -244,6 +252,7 @@ def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the
     _amr_plot(page)
     set_view(page, "T3")
     wait_preview_rows(page, expected["amr_before"], timeout=30_000)
+    show_place(page, HEATMAP_PLACE, keep_chosen=False)       # the table the plot reads: a figure alone offers no step (D-1456)
     expect(page.locator("#step_try")).to_have_count(1, timeout=15_000)
     page.locator("#preview_col_selector-selectized, #preview_col_selector").first.wait_for(state="attached", timeout=10_000)
     before = page.evaluate("() => Object.keys(document.getElementById('preview_col_selector').selectize.options)")
@@ -251,7 +260,7 @@ def test_a_column_drop_at_the_result_data_of_the_plot_is_tried_and_added_and_the
     drop_columns(page, ["overlap"], "overlap is not used by this check")
     try:
         expect(page.locator("#audit_nodes_tier3")).to_contain_text("Drop Column", timeout=20_000)
-        expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at AMR Heatmap: Result data, T3")
+        expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {HEATMAP_WORDS}")
         wait_preview_rows(page, expected["amr_before"], timeout=60_000)          # a drop changes columns, never rows
         page.wait_for_function("() => !Object.keys(document.getElementById('preview_col_selector').selectize.options).includes('overlap')", timeout=20_000)
     finally:
@@ -269,14 +278,15 @@ def test_a_filter_at_tier2_of_resfinder_changes_the_plot_that_reads_that_tier2_a
     _amr_plot(page)
     set_view(page, "T3")
     wait_preview_rows(page, expected["amr_before"], timeout=30_000)
-    _add_step_at(page, "T2:ResFinder")
-    expect(page.locator("#audit_nodes_tier3")).to_contain_text("Written at ResFinder: Table, T2", timeout=10_000)
+    _add_step_at(page, RESFINDER_T2)
+    expect(page.locator("#audit_nodes_tier3")).to_contain_text(f"Written at {RESFINDER_T2_WORDS}", timeout=10_000)
     try:
         wait_preview_rows(page, expected["amr_after"], timeout=60_000)
         expect(page.locator("#plot_badge_amr_heatmap")).to_contain_text("its table changed", timeout=20_000)
-        show_place(page, "T2:ResFinder")
-        wait_preview_rows(page, expected["amr_after"], timeout=30_000)       # D-0622: the T2 view shows the audited tier 2
-        expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T2, audited", timeout=20_000)
+        show_place(page, RESFINDER_T2)
+        wait_preview_rows(page, expected["amr_after"], timeout=30_000)       # D-0622: the view of the named T2 shows the audited place
+        expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T2: Resistance gene hits", timeout=20_000)      # the badge names a named place `T2: <ui_label>` (`place_text`)
+        expect(page.locator("#home_data_preview_badge")).to_contain_text("audited", timeout=20_000)
         show_place(page, "T1:ResFinder")
         wait_preview_rows(page, expected["amr_before"], timeout=30_000)      # a step at tier 2 leaves tier 1 as it is
         expect(page.locator("#home_data_preview_badge")).to_contain_text("Viewing: T1, original", timeout=20_000)
