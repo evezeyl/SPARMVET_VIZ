@@ -256,6 +256,9 @@ def test_included_files_keep_their_relative_paths(tmp_path, check):
     assert len(fragments) < len([r for r in original if r.startswith("1_test_data_ST22_dummy/")]), "only what the recipe includes, not the whole folder"
     assert result.data_files and (result.folder / result.data_files[0]).is_file()
     assert gate.validate_data_analysis_recipe(result.folder / "d.yaml", "run", True, name_check=name_problem) == []
+    # a machine path would tell others the folder names of the user's computer: no text file of the bundle holds the absolute root of the project
+    holding = [rel for rel in exported if rel.endswith((".yaml", ".md", ".txt", ".json")) and str(ROOT) in (result.folder / rel).read_text(encoding="utf-8", errors="replace")]
+    assert holding == []
 
 
 def test_the_exported_copy_is_judged_again_by_homes_name_rule_in_the_stage(tmp_path):
