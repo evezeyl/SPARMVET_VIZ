@@ -31,6 +31,13 @@ class _Trial:
         self.discards += 1
 
 
+
+class _NoPlaces:
+    """A graph stand-in that has no place: the readers block of the panel is then empty, the test is about what the panel depends on."""
+    def has_node(self, node):
+        return False
+
+
 def _world(monkeypatch, trial=None, save_session=None, committed=None, extra_inputs=(), **overrides):
     found, notes = {}, []
     monkeypatch.setattr(render, "ui", lambda fn=None, **k: fn if fn else (lambda f: f))
@@ -195,7 +202,7 @@ def _drop_world(monkeypatch, columns=(("identity", "Float64"), ("length", "Int64
         later_use = later_use or (lambda place, columns: None)
         # the handler asks ONE question since the walk of 2026-12-05 (finding 7): `plain_refusal` = the join key / not followed answer first, then the later use (the same order as `problem` and `later_use_problem`)
         monkeypatch.setattr(trial_handlers.key_drop, "DropGate", lambda raw, plans: SimpleNamespace(plain_refusal=lambda place, columns: gate(place, columns) or later_use(place, columns)))
-    w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: object(), lineage_calc=lambda: (object(), ""),
+    w = _world(monkeypatch, trial=trial, shown_place=lambda: shown, columns_at=lambda p: list(columns), open_graph=lambda: _NoPlaces(), lineage_calc=lambda: (object(), ""),
                recipe_raw=(lambda: {}) if gate is not None else None)
     _flush()
     return w
