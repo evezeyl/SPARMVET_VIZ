@@ -61,10 +61,14 @@ The full list of tools is in `.claude/rules/rules_toolchain.md`.
 The headless tests (no browser), which every change must pass:
 
 ```bash
-PYTHONPATH=. ./.venv/bin/python -m pytest libs app/tests \
-  $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 4 -q
+PYTHONPATH=. ./.venv/bin/python assets/scripts/run_capped.py --heavy -- ./.venv/bin/python -m pytest libs app/tests \
+  $(./.venv/bin/python assets/scripts/list_browser_tests.py --headless-ignores) -n 3 -q
 ```
 
+`run_capped.py` runs the tests with a memory limit (8 GB by default) so that a runaway test cannot take the whole computer, and
+`--heavy` lets only one big run go at a time on the machine. On a system without `systemd` (for example macOS, Windows or a
+container) it says so and runs the command without the limit; the tests are the same. For one or a few test files leave out `--heavy`
+and `-n 3`.
 Browser tests are slower and need a running app; the exact commands are in
 `.claude/rules/rules_verification_testing.md` (section 8). Run only the files of the area you changed.
 A new behaviour needs a test that fails without it.

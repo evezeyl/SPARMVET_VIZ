@@ -159,13 +159,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.24 **AUDIT-FOLDER-WARNING-AND-DOCS** (yes/no): no audit recipe file exists any more (D-1292). Keep only the warning text in the Session docs? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): old premise (no audit folder, D-1280, D-1292): rewrite the task to keep only the warning text in the Session docs. READING, flagged: she said old tasks that do not fit are rewritten or dropped.
 
 249.25 **STUDY-RECIPE-VERSIONS** (yes/no): sessions keep their own copy (D-1034) and the export holds the original (D-1292). Close the study? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close STUDY-RECIPE-VERSIONS (deprecated: D-1034 session keeps its own copy, D-1292 export holds the original; scout-verified).
 
 249.26 **STUDY-RECIPE-PLACES** (yes/no): still wanted after the BLUEPRINT rebuild (D-1144)? Recommend: close; re-ask if a need appears.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close STUDY-RECIPE-PLACES (deprecated: D-1144 overtook it; re-ask only if a need appears).
 
 #### BLUEPRINT and TEST_LAB
 
@@ -173,10 +173,10 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
    Your answer: ______
 
 249.28 **TESTLAB-REVIEW-1**: TEST_LAB is rebuilt (D-1187, TL1 to TL10). Close the 15 fixes the rebuild covers and list the rest as new TL tasks? (yes/no) Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close the 15 fixes of TESTLAB-REVIEW-1 that the rebuild (D-1187, TL1 to TL10) covers; list the rest as new TL tasks (scout-verified; the coordinator lists which are covered). READING, flagged.
 
 249.30 **BLUEPRINT-GLOBAL-PICTURE-1** (yes/no): maybe moot (the design is now `spaces/BLUEPRINT.md`). Close? Recommend: yes.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): close BLUEPRINT-GLOBAL-PICTURE-1 (deprecated: the design is `spaces/BLUEPRINT.md`, D-1260).
 
 249.31 **BP-FORM-THEME-FIELDS**: it depended on the old form line. Rewrite on the new BLUEPRINT forms, or keep until you see the theme snippet? Recommend: rewrite on the new forms.
    Your answer: ______
@@ -210,13 +210,13 @@ Items 249.29 and 249.34 of the list were dropped because the ledger already answ
 #### Release and deployment
 
 249.41 **Three branches built, not merged**: `task/bp-after-s21` (retires cytoscape and dagre), `task/release-anthropic-zip` (Windows long paths), `task/alerts-per-space`. Merge order? Recommend: bp-after-s21, then alerts-per-space, then release-anthropic-zip with its tests.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): drop `task/bp-after-s21` and `task/alerts-per-space` from the list (the branches do not exist, scout-verified from .git; coordinator to confirm with git). Only `task/release-anthropic-zip` remains; its merge status is checked with git before any merge.
 
 249.42 **V1-B-RENAME and VIZ-PARITY-30-1** (yes/no): 43 plotnine names are still not registered; the impact list waits for your yes. Read it and say yes or no.
    Your answer (Eve, 2026-12-18): yes. She accepts the impact list (`.claude/design/viz_rename_impact_2026-11-15.md`: 191 components, 123 `plotnine_`, 46 `modif_`, 22 `step_`; about 3,284 lines to change) and the rename is built TOGETHER with the `from:` change, in one migration of the recipes (a). Pictures must stay identical (a test proves it); old names refused with 'did you mean'.
 
 249.43 **INTERPRETER-ONE-PYTHON-1, ONE-PYTHON-TOMBSTONE-1, ONE-PYTHON-RULE-WORDING-1**: the branch `task/one-python` is gone and the code still needs `runtime.python_interpreter`. Options: rebuild now / drop / keep waiting. Recommend: rebuild after the release work; the rule wording needs your word.
-   Your answer: ______
+   Your answer (Eve, 2026-12-19): old: the branch `task/one-python` is gone (deleted by D-1047); drop the branch references. The decision D-0263 (remove the interpreter key) is still not built (`app/src/bootloader.py:1159`); the rule wording still needs her word. READING, flagged; to ask later.
 
 249.44 **VIZ-RENAME-BUILD-ORDER** (yes/no): the condition "before BLUEPRINT writes recipes" is overtaken. Drop the condition and wait only for your yes on the impact list? Recommend: yes.
    Your answer (Eve, 2026-12-18): yes. The condition 'before BLUEPRINT writes recipes' is dropped; the rename is built together with the `from:` change (see 249.42).
@@ -647,6 +647,36 @@ Either way, a bundle made before the change keeps its old names.
 Recommendation: a. A bundle then has one scheme.
 
 Your answer (Eve, 2026-12-18): a. Rename all the export file names the same way as the named places, in the same `from:` change: no `_data` in any name (for example `<table>/T1.tsv`, `T2_<name>.tsv`, `T3_<name>.tsv`, audited files `T1_audited.tsv` and so on, exact form to be settled by the builder with the tests); a bundle made before the change keeps its old names.
+
+### 266. One mode, no Exploration/Audit toggle: the study's questions (asked 2026-12-19; study `tmpAI/panel/one_mode/STUDY.md`)
+
+The panel rejects B as worded (a plot that shows a change the export cannot reproduce). Scientist and user recommend C: one screen, no toggle; a trial acts live on the table and the plot, is marked TRIAL inside the figure and on a band with three states in words; it is lost when you leave; save, Restore, export, report and stored keys read only the added steps. The architect agrees C is reachable and says to build it AFTER the `from:` slices and the entry move. 5k of 259 stays parked until (a) and (c).
+- (a) May a plot on screen show a change that is not recorded, if it is marked TRIAL inside the figure and never saved or exported? (the real choice between A, the present two modes, and C)
+  Your answer (Eve, 2026-12-19) to (a): C. One screen, no toggle; a trial acts live on the table and the plot and is marked TRIAL inside the figure and in the band; it is lost when she leaves. She asks, and the answer is yes: a step added in audit is recorded and the live view shows it applied (band 'Audited: N steps recorded'); a new trial is tried on top of the audited result.
+- (b) The order: C after `from:` and the entry move (recommended), or earlier.
+  Your answer (Eve, 2026-12-19) to (b): a. C is built AFTER the `from:` slices and the entry move (one big change at a time, so the identical-results check stays clear).
+- (c) With the audit off (simple, web-demo), may the user still filter?
+  Your answer (Eve, 2026-12-19) to (c): c. With the audit off the user may still filter, but only as a trial: it is lost when she leaves, and the screen must say plainly that it will NOT be exported or saved (marked TRIAL in the figure and the band, with that sentence). READING, flagged: the parked rule 259.5k (setup with interactivity off and comparison on is refused) was not discussed; asked next.
+- (d) By default, does the screen show the original tables or the audited ones?
+  Your answer (Eve, 2026-12-19) to (d): the audited result is shown by default (the band says 'Audited: N steps recorded'); the original stays one click away in Compare (Original | Audited).
+- (e) Does "User verified" (D-0670) stay?
+  Your answer (Eve, 2026-12-19) to (e): a. The "User verified" mark stays (a checkbox per place on a trial; written in the audit log and on the step card; it does not block adding). Can be dropped after her testing if heavy.
+
+Your answer (Eve, 2026-12-19): all five points answered above: (a) C, (b) after `from:` and the entry move, (c) filtering allowed as a trial only when the audit is off, clearly marked not exported or saved, (d) audited result by default, original in Compare, (e) "User verified" stays. Also 259.5k decided: a setup file with interactivity off and comparison on is REFUSED at start, with one plain line naming the two flags.
+
+### 267. The last `from:` points (asked 2026-12-19; the build waits for (a), (c), (d), (e))
+
+- (a) Confirm the reading of D-1469: ONE shared named T2 (`samples_one_row`, the shared `polars_unique`) and one named T3 per ST22 multi-resistance plot reading it. The data-science review found this the only consistent reading.
+  Your answer (Eve, 2026-12-19): a. D-1469 is read as: ONE shared named T2 (`samples_one_row`) and one named T3 per plot reading it (not two T2s).
+- (b) An audit row step placed after an aggregation leaves the counts stale (the counts are not recomputed). Options a to d are in the study, section 8.2.
+  Your answer (Eve, 2026-12-19): a only: the screen INFORMS, nothing is refused. Her reasons: removing a whole group (for example a year with 2 samples among others with 200 and more, for a nicer plot, with the reason written and said in the article) is legitimate and the plot is drawn after the step. Her rule for users: where the step goes depends on the removal REASON; if you want to remove a sample id, remove it as EARLY as possible; to remove groups from the figure, the place before the plot is right. The line says that the numbers already computed (n, interval, label) are not computed again, and points to the earlier place for removing samples; it goes into the recipe-maker and audit guide too.
+- (c) D-1462: the two cgmlst joins `typing_qc` and `pairs` have the same ingredients and an identical tier 1. The study merges them into one joined table `pairs_with_information`. Do you confirm the merge?
+  Your answer (Eve, 2026-12-19): yes, merge `typing_qc` and `pairs` into one joined table with two named T2s (`isolates`, `pairs`), but the results must be TOTALLY IDENTICAL: the sha256 and the values of both tables (and every plot built from them) are the same before and after, row order included; if not, the merge is reverted and the two tables stay. The constant key `k` workaround stays (her remark: cgMLST was a special case because it had no id).
+- (d) The retest recipe `retest_tier2` has two joins `Result` and `All_samples` with the same ingredients and an empty tier 1. Merge or keep two tables?
+  Your answer (Eve, 2026-12-19): a. Keep the two tables of `retest_tier2` (a deliberate retest case: with and without a tier 2 step). Her REQUIREMENT, for every recipe: after the whole migration (`from:`, the rename, the merges) every recipe produces the same results as before: same values, hashes, row order and plot pictures, checked by tests.
+- (e) The recipe format version stays 1 (D-0469), but the spec header says a change of keys changes the version. Keep 1 and correct the header sentence, or raise the version to 2?
+
+Your answer (Eve, 2026-12-19): 267 is answered point by point above: (a) a; (b) a only (inform, nothing refused); (c) merge, results totally identical; (d) a, keep two tables; (e) a: the recipe format version stays 1 (D-0469) and the sentence in the spec header is corrected (the old recipes are refused by F02 and F06 with the new form named).
 
 ## Counts
 
