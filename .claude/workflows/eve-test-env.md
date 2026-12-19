@@ -20,13 +20,13 @@ The status line reads: level, available memory, swap free, /tmp, load, pytest, s
 |---|---|---|
 | Heavy tasks at once, whole machine | 1; beside it at most one medium task and any light ones; never a browser run beside the headless suite | confirmed, D-0935 |
 | Before a heavy task starts | 1-minute load below 6 | confirmed, D-0935 |
-| Memory before a heavy task starts | available memory at least the memory limit of the run plus 3 GB (default 8 GB + 3 GB = 11 GB); `run_capped.py` refuses otherwise | confirmed, Eve 2026-12-19: replaces "2 GiB of swap OR 8 GiB of RAM free" |
-| Swap | does not count as free memory, and swap in use alone raises no alarm: it is compressed RAM (zram; on 2026-12-18 5.4 GB of swap data took 2.2 GB of RAM) | confirmed, Eve 2026-12-19 |
-| Level WARN (`machine_monitor.py`) | available memory below 8 GB; /tmp above 50 %; load 14 or more in both the 1-minute and the 5-minute value (a processor peak alone is no alarm; swap alone is no alarm, it is zram) | confirmed, Eve 2026-12-19 (the /tmp 50 % is D-1249) |
-| Level STOP | available memory below 6 GB (D-0287); /tmp above 75 % | confirmed, Eve 2026-12-19 (6 GB is D-0287) |
+| Memory before a heavy task starts | available memory at least the memory limit of the run plus 3 GB (default 8 GB + 3 GB = 11 GB); `run_capped.py` refuses otherwise | confirmed, Eve 2026-12-19 (D-1526): replaces "2 GiB of swap OR 8 GiB of RAM free" |
+| Swap | does not count as free memory, and swap in use alone raises no alarm: it is compressed RAM (zram; on 2026-12-18 5.4 GB of swap data took 2.2 GB of RAM) | confirmed, Eve 2026-12-19 (D-1526) |
+| Level WARN (`machine_monitor.py`) | available memory below 8 GB; /tmp above 50 %; load 14 or more in both the 1-minute and the 5-minute value (a processor peak alone is no alarm; swap alone is no alarm, it is zram) | confirmed, Eve 2026-12-19 (the /tmp 50 % is D-1249; D-1526) |
+| Level STOP | available memory below 6 GB (D-0287); /tmp above 75 % | confirmed, Eve 2026-12-19 (6 GB is D-0287; D-1526) |
 | Headless suite | `-n 3` at most (before 2026-12-19: `-n 4`; PROVISIONAL, Eve has not been asked), load below 10; browser tests one process at a time | `rules_verification_testing.md` section 8 |
 | Agents at once | 3, 5 for read-only work; one Fable agent | `CLAUDE.md` section 2.1 |
-| Cleaning | a leftover process, worktree or scratch folder of this repository is stopped or removed without asking when its work is finished AND merged into `dev` (no uncommitted file), with one line to say so; otherwise kept and Eve is asked; a running test scope of another session is never stopped; pausing Insync is Eve's choice | confirmed D-0935, refined by Eve 2026-12-19 |
+| Cleaning | a leftover process, worktree or scratch folder of this repository is stopped or removed without asking when its work is finished AND merged into `dev` (no uncommitted file), with one line to say so; otherwise kept and Eve is asked; a running test scope of another session is never stopped; pausing Insync is Eve's choice. The results of big test runs (time and tokens spent) are not deleted before they are used; small things that are easily redone are not asked about (D-1534) | confirmed D-0935, refined by D-1528 (Eve 2026-12-19; the coordinator's guard hook lets one read-only script pass, D-1527) |
 | A browser flake | noted with the load at the time before it is called a flake | confirmed, D-0935 |
 
 All numbers of the monitor are PROVISIONAL in the sense that Eve may change them; they live in ONE place, `THRESHOLDS` of the script. Also: ledger D-0285 (xdist only for tests that can run in parallel; no duplicate full runs; targeted runs per change; for browser tests D-0798, section 6).

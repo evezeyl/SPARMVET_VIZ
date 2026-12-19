@@ -1637,7 +1637,7 @@ summaries (Q9) and `stat_function` (D-0275, D-1501) stay deferred. The numbers o
 d3128480, a3b78c99). Answers 263, 264, 265, 249.42 and 249.44 (2026-12-18, evening) are in the table below: an S1
 follow-up (named T2 `from:` required, F10, F12), two new slices (S0b, the picture baseline; SV, the registry rename)
 and one migration for `from:` and the rename (11.5). What is still OPEN touches only small, named parts, which wait
-for her answer and are NOT built before it: question 267 (a) to (e), DECIDED by D-1519 to D-1525 (section 0), N4 (where the node of 263 is
+for her answer and are NOT built before it. Question 267 is DECIDED (D-1519 to D-1525, section 0); N4 to N7 wait for her answer: N4 (where the node of 263 is
 written: S6 builds the node after it), N5, N6 (the rename points: SV removes no shortcut before she has seen the
 list), N7. Question 250 is answered (D-1480, S7).
 
