@@ -4,7 +4,7 @@ Status: written 2026-11-16 by task DECISION-RULES-1 from the ledger of the revie
 
 ## What this file is
 
-The one place where every decision of Eve has a NUMBER that a script can read (`D-0001`, `D-0002`, ...). A brief quotes numbers from here (`.claude/workflows/decision_compliance.md`); the hook `.claude/hooks/coordinator_guard.py` refuses a builder or a reviewer call whose brief cites a number that does not exist; `assets/scripts/decision_ledger.py` reads this file (`list`, `check D-0001 ...`).
+The one place where every decision of Eve has a NUMBER that a script can read (`D-0001`, `D-0002`, ...). Every agent checks this file itself for what is decided about its task (`.claude/workflows/decision_compliance.md`). Briefs no longer quote decisions, and no hook checks the numbers in a brief (`D-0791`). `assets/scripts/decision_ledger.py` reads this file (`list`, `check D-0001 ...`): its `check` says whether a number exists, not whether it is still in force. **Before you rely on an old line, look for its number in "Superseded lines" at the end of this file.**
 
 ## Line format
 
@@ -1771,105 +1771,109 @@ D-1604 | 2026-12-19 | Data files: no new deployment key for data folders (278 an
 
 Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-questions-review_scout.md`). Nobody rewrote the lines below; each one names the line that replaces it or replaces it in part.
 
+Checked 2026-12-19: the marks were compared with the old line and the line that replaces it. Wrong marks were corrected in place ("Corrected 2026-12-19"); missing ones were added in the lists at the end. "Replaced in full" = do not build from the old line. "In part" = the mark says what still holds. These lines wait for an answer of Eve, so their mark (or its absence) was left as it was: D-0097, D-0172, D-0314, D-0333, D-0390, D-0437, D-0438, D-0722, D-0848.
+
 - D-0088 (re-base part): replaced in part by D-0712 and D-0662. Its "broken step blocks the export" part is built as a stop of one part with ERROR.txt.
 - D-0315 (export part): replaced in part by D-0478 and D-0673.
 - D-0316, D-0359, D-0451: replaced by D-0675.
 - D-0302 (Apply and pending steps): replaced in part by D-0672.
 - D-0501 (dialog parts): replaced in part by the place model (D-0675); "zero rows removed = wrong place" stands.
 - D-0534: replaced by D-0771.
-- D-0637 ("NOT decided" part): replaced by D-0773.
-- D-0700: replaced in part by D-0712.
+- D-0637: replaced in part by D-0773 (its "NOT decided" part is now decided) and D-1166 (TEST_LAB is no longer left alone). What still holds: a recipe with the metadata and only look-up tables is refused, and so is a joined table that lists the metadata without joining it. (Corrected 2026-12-19.)
+- D-0700: replaced in full by D-0712 (steps made on one dataset are never carried to other data) and D-0713 (other data is a new session; only the metadata can be updated in the same session). (Corrected 2026-12-19.)
 - D-0730: replaced by D-0744.
-- D-0346 (dialog tick lines): the dialog is gone (D-0675); the principle "an empty tier is not a place" is not yet confirmed by Eve (open point, not replaced).
+- D-0346 (dialog tick lines): replaced in part: the dialog is gone (D-0675). What still holds: a step on a shared table reaches everything below it. For the empty tier see the later mark of D-0346 (D-0818). (Corrected 2026-12-19.)
 - D-0669 (a step tried at several places is written at all of them at once): replaced by D-0782 (one place at a time, "Confirm and add").
 - D-0670 (the ticks of "User verified" before Add): the tick goes away, replaced in part by D-0782; its log entry stays.
-- D-0663 (the step bar as the one entry): replaced in part by D-0782 and D-0778 (the reason box and Add in the right panel).
+- D-0663 (the step bar as the one entry): replaced in part by D-0782 and D-0778, then D-1490 and D-1491: the condition and Try are in the left Filters panel, the reason and Add in the right panel, the centre keeps one information line. What still holds: there is one single way to create a step. (Corrected 2026-12-19.)
 - D-0314 (removal of all copies of a decision by its id): replaced by D-0780 and D-0782 (removal per place).
 - D-0125 (quoting part only: briefs quote ledger lines word for word): lifted by D-0791. The rest of D-0125 stands.
-- D-0156 (quoting part only: the Decisions block of the gated agents): lifted by D-0791.
-- D-0159 (quoting part only: the hook accepts only numbers marked as decided): lifted by D-0791.
-- D-1028 (2026-12-03, for after the demo only): changed by D-1043 (a new session on a changed template without deleting the old one, after the demo). For the demo D-1028 stands (D-1044). Superseded in part by D-1061 (the old session is no longer deleted).
-- D-0166 (quoting part only: the hook checks the quoted words of each number): lifted by D-0791.
+- D-0156 (the Decisions block of the gated agents): replaced in full by D-0791; no brief is checked for quoted decisions. (Corrected 2026-12-19.)
+- D-0159 (the hook accepts only numbers marked as decided): replaced in full by D-0791, as a hook check. Its principle still holds (`decision_compliance.md` section 5): only lines that are DECIDED and taken by EVE count. (Corrected 2026-12-19.)
+- D-1028 (a changed template asks the user to delete the old session): replaced in full by D-1061 (the old session stays on disk, unchanged) and D-1043; its "for the demo" part is past (D-1293). Do not build a request to delete a session. (Corrected 2026-12-19.)
+- D-0166 (the hook checks the quoted words of each number): replaced in full by D-0791. (Corrected 2026-12-19.)
 - D-0172 (multi-resistance: more than one distinct phenotype): replaced by D-0792 (2026-11-29).
 - D-0685 (the logs setting `locations.logs`, required for a shared deployment): replaced by D-0894 (2026-12-01).
-- D-0502 (the left panels start from the fixed list at a change of user space): replaced at a return to HOME by D-0938 (2026-12-02); a first visit of a space still opens the fixed list.
+- D-0502 (what the user has open stays open when HOME draws itself again): in force. D-0938 adds the return to HOME from another user space; it replaces nothing in D-0502. (Corrected 2026-12-19.)
 - D-0848 (BLUEPRINT edits the template, in part only): replaced in part by D-1025 (2026-12-03, item 64: BLUEPRINT edits templates and gets sessions; the export of a validated recipe to a production template is decided as a direction, details open). The rest of D-0848 stands.
 - D-0720 (the copy part: "copied into the app's store", reuse by content and the index): replaced in part by D-1034 (2026-12-03): the copy goes into the session's own folder. The rest of D-0720 stands.
 - D-0722 (a stored file or recipe snapshot is deleted only when no session refers to it): replaced in full by D-1034 (2026-12-03): deleting a session deletes its folder; no reference count.
 - D-0931 (a session deletes only the stored files no other session or recipe uses; "the same bytes kept once"): replaced in full by D-1034 (2026-12-03).
 - D-0966 (every data file is "copied into the app's store and referred to by the session"): replaced in part by D-1034 (2026-12-03): copied into the session's own folder. The rest of D-0966 stands.
 - D-0975 (the flat recipe copy "kept in the store", with a run file beside it): replaced in part by D-1034 (2026-12-03): one file in the session folder, named by the template id, record and run file at once. The flat-file rule stands.
-- D-0735 (the words "this needs the store"): replaced in part by D-1034 (2026-12-03): a small session reopens from its own folder.
 - D-0744 (the words "stored data file" and "stored"): wording replaced in part by D-1034 (2026-12-03) for the store; the decision that the hash is not checked at each read stands.
 - D-0994 and D-0997 (the 10 GB total of "all sessions and stored items together"): replaced in part by D-1034 (2026-12-03): the total counts the session folders with their own copies; the shared Parquet cache stays outside; the numbers stand.
 - D-0981 (the export carries everything a Restore needs): replaced in part by D-1034 (2026-12-03): the zip is the session folder. The rest of D-0981 stands.
 - D-1119 (the second download source, in part): replaced in part by D-1127 (2026-12-10): the mirror release is removed. The rest of D-1119 stands.
-- D-0494 (the coordinator may build and adapt BLUEPRINT now, in part): replaced in part by D-0896 (2026-12-01: BLUEPRINT and TEST_LAB stay deferred) and D-1104 (2026-12-07: study of the refactor first). The rest of D-0494 stands.
+- D-0494 (the coordinator may build and adapt BLUEPRINT now): replaced in part. What still holds: BLUEPRINT is adapted to the recipe specification. Its order of work is past: D-0896 and D-1104 deferred BLUEPRINT, and D-1166 lifted that deferral. (Corrected 2026-12-19.)
 - D-1133 (BLUEPRINT reuses HOME's code, in part): replaced in part by D-1136 (2026-12-10): BLUEPRINT reuses the recipe specification and the shared libraries, not HOME's code, and is built without importing HOME. The rest of D-1133 stands.
 - D-0329 and D-0332 (the two-list form of the audit recipe: `audit_steps` beside `steps`, with `audit_comment`): replaced by D-1280 (2026-12-12).
 - D-0541 and D-0354 (the keys `audit_steps` and `audit_comment`): replaced in part by D-1280 (2026-12-12). The rest of each stands.
-- D-0810 (the heading "Original Tables" of the map column): replaced in part by D-1282 (2026-12-12): the heading is "App start (T1)". The rest of D-0810 stands.
+- D-0810 (the headings of the map columns): replaced in part by D-1282 ("App start (T1)" instead of "Original Tables") and D-1281 ("Level N" only for a column that mixes tiers). What still holds: each column has a heading with a hover text. (Corrected 2026-12-19.)
 - D-1178 (HOME warns on capitals and invisible look-alikes only): replaced in part by D-1287 (2026-12-12): HOME warns on every kind the shared check finds. The rule that HOME changes no id and recommends TEST_LAB stands.
 - D-1279 (letters allowed everywhere, in part): refined by D-1286 (2026-12-12): for ids the letters are limited to the portable set. Nothing is replaced; D-1284 and D-1285 refine it for sorting and exported tables.
 - D-1133 (TEST_LAB after BLUEPRINT, in part): replaced in part by D-1166 (2026-12-10): BLUEPRINT and TEST_LAB both go ahead now. The rest of D-1133 stands.
-- D-0896 (BLUEPRINT and TEST_LAB stay deferred, in part): replaced in part by D-1166 (2026-12-10). The rest of D-0896 stands.
-- D-1104 (study of the refactor first, deferral of BLUEPRINT and TEST_LAB, in part): replaced in part by D-1166 (2026-12-10). The rest of D-1104 stands.
+- D-0896 (BLUEPRINT and TEST_LAB stay deferred): replaced in full by D-1166 (2026-12-10): both go ahead. (Corrected 2026-12-19.)
+- D-1104 (study of the refactor first, BLUEPRINT and TEST_LAB deferred): replaced in full by D-1166 (2026-12-10): both go ahead; the study is done. (Corrected 2026-12-19.)
 - D-1098 (the release uses only HOME and GALLERY, in part): replaced in part by D-1158 (TEST_LAB is for scientists and developers, gated by the deployment) and D-1166 (2026-12-10). The rest of D-1098 stands.
 - D-0622 (the second sentence, "the full audit recipe can be exported and run independently"): replaced in part by D-1311 (2026-12-13): the export is applied again by import; no independent rerun of an audit. The first sentence stands.
 - D-1291 (the reading of "the recipe must work on its own"): refined by D-1311 (its comments are understandable without the audit steps file) and D-1312 (the date in the comment is the day only). The rest of D-1291 stands.
 - D-1077 (the cgMLST demo recipe ships without its data, in part): replaced in part by D-1207 (2026-12-11): from the next release the invented example data ships; until then the release ships without data. The rest of D-1077 stands.
 - D-1183 (the merge and push rule of the coordinator, in part): replaced in part by D-1208 (2026-12-11): the coordinator pushes `dev` to Eve's fork after a reviewed merge; the part "Eve does every push" no longer holds. The rest of D-1183 stands.
-- D-1156 (the check that an example-data file stays inside the project, in part): replaced in part by D-1225 (2026-12-11): paths may be relative or absolute, with no check of a project boundary. The rest of D-1156 stands.
-- D-0769 (the part "keep an archive folder in the repository"): replaced in part by D-1255 and D-1256 (2026-12-12; obsolete files are removed from the repository and kept in git history). The rest of D-0769 stands.
+- D-1156 (an example-data path stays inside the project): replaced in part by D-1225 and then by D-1596 and D-1604 (2026-12-19). Now: a data file must lie in the project folder, in a folder that the deployment's `locations` name, or in the folder of the pipeline data file; a path outside is refused. (D-1225 had removed every boundary; that no longer holds.) What still holds: a path may go up with `..`, the shipped data stays in `testing/data`, a BLUEPRINT export writes its own `data/` folder. (Corrected 2026-12-19.)
+- D-0769 (the part "keep an archive folder in the repository"): replaced in part by D-1255 and D-1256 (2026-12-12; obsolete files are removed from the repository and kept in git history) and by D-1573 (a replaced decision leaves the ledger and the ADR log, in one migration that is not done yet). What still holds: search for everything that still says the old thing, and fix or report it. (Corrected 2026-12-19.)
 - D-0088 (re-base part, again): replaced in part by D-1270 (2026-12-12), with D-0712, D-0954, D-0958 and D-1060. The part "a broken step blocks the export" stands.
-- D-0192 (the recipe left out of the publication part): replaced in part by D-1267 (2026-12-12).
-- D-0977 (the audit recipe written to its own folder `audit_recipe/`): replaced in part by D-1268 (2026-12-12): one recipe in the final audited part.
+- D-0192 (which export mode holds the recipe): replaced in full by D-1267 (the export always holds the original recipe), D-1315 (one bundle, no modes) and D-1292 (no audited recipe file). (Corrected 2026-12-19.)
 - D-0034 (H1, the `columns` rule for `modif_filter`): replaced in part by D-1274 (recorded 2026-12-12).
-- D-1271 (the acknowledgment class): replaced in part by D-1272 (2026-12-12).
+- D-1271 (the acknowledgment class): replaced in full by D-1272 (no acknowledgment is asked) and D-1296 (changed audit steps are refused). (Corrected 2026-12-19.)
 - D-0643 and D-0660 (the "not decided" of R, D, E and Rec): replaced in part by D-1276 (2026-12-12). The "not decided" of c and A stands.
-- D-1328 (the cleaning step for ANT(3''), in part): replaced in part by D-1333 (2026-12-14: no step; a note in the recipe's description says that reading removes the leading spaces and tabs). The rest of D-1328 stands.
+- D-1328 (the cleaning step for ANT(3'')): replaced in full by D-1333 (2026-12-14): no cleaning step; a note in the recipe's description says that reading removes the leading spaces and tabs. (Corrected 2026-12-19.)
 - D-0097 (per-table overview and its steps list): replaced in part by D-1277 (2026-12-12). Its sample counts and its check line stand.
-- D-0810 (the headings "Original Tables" and "Level N"): replaced in part by D-0859 (2026-11-30: T1, T2 and T3 for the node names and hover texts; built for these; the column headings stay open, question 187). D-0891 (its reading "already decided by D-0810") is not a decision: D-0859 is the later one.
+- D-0810 (the headings "Original Tables" and "Level N"): replaced in part by D-0859 (2026-11-30: T1, T2 and T3 for the node names and hover texts; built for these; the column headings were decided later, D-1281 and D-1282). D-0891 (its reading "already decided by D-0810") is not a decision: D-0859 is the later one.
 - D-0346 (the principle that an empty tier is not a place, "not yet confirmed"): replaced in part by D-0818 (2026-11-29: the T2 of a join with no tier-2 steps is a place, and a step there writes its tier 2). The rest of D-0346 stands.
 - D-1264 (the list D1 to D14 as the O7 she accepted): corrected in part by D-1278 (2026-12-12).
 - D-0038 (`derive_categories`): a consequence of D-0037 (where Polars can do it, the Polars action; `step_` is only `step_top_n_other`). No replacement; no new line.
 - Ledger note at line 699 (display labels of columns; "Q-A1 waits for the display-label decision"): the decision was taken later (D-0406, D-0468); the question is an agent's choice with no effect on results. No replacement line.
-- D-0083 and D-0189 (the audit history log is optional): replaced in part by D-0478 (2026-11-22: adding the log to the export is not optional any more, "a revision of my rule"), widened by D-0673 and D-0679 (every export). The rest of each stands. (CONSOL-LEDGER-MARKS, 2026-12-12)
+- D-0083 (the audit history log): replaced in part by D-0478 (adding the log to the export is not optional any more), widened by D-0673 and D-0679 (every export). What still holds: who and when are recorded, in a separate log. (Corrected 2026-12-19.)
+- D-0189 (the audit history is an option): replaced in full by D-0478, D-0673 and D-0679. (Corrected 2026-12-19.)
 - D-0333 (the audit history stays optional in the bundle): replaced in part by D-0478 (its relation names this part). The rest stands. (2026-12-12)
-- D-0324 (the original recipe "may" be added as baseline): replaced in part by D-0389 ("may" becomes "must"). The rest stands. (2026-12-12)
-- D-0187 and D-0188 (the recipe, audit or original, in mode 1): replaced in part by D-0192 (the recipe is removed from mode 1; mode 2 keeps it); D-0192 is itself replaced in part by D-1267 (see above). The rest of each stands. (2026-12-12)
-- D-0013 (the two export modes and the single opt-in tick of ADR-097): replaced in part by D-0298 (the two ticks "Publication" and "Reproducibility", one button); refined by D-0192 (where the recipe goes in the two modes). The rest stands. (2026-12-12)
-- D-0293 (the reproducibility tick is removed): replaced in part by D-0295 (the two export modes stay and the mode choice is not removed; its relation says so). The rest stands. (2026-12-12)
-- D-0301 (the warning next to the "Reproducibility" tick; the model of an option with a tick): replaced in part by D-0981 for the session zip only (no tick, everything a Restore needs is carried). It stays for the bundle's Reproducibility tick. (2026-12-12)
+- D-0324 (the export holds the audit recipe as the recipe that made the figures): replaced in full by D-1292 (no audited recipe file is written; the original recipe and the audit steps are exported) and D-1315 (one bundle that always holds everything). (Corrected 2026-12-19.)
+- D-0187 (which recipe goes into which export mode): replaced in full by D-1292 (no audited recipe file) and D-1315 (no modes). (Corrected 2026-12-19.)
+- D-0188 (the steps file in the two modes): replaced in part by D-1315 (no modes). What still holds: when the user only explored, the export has no audit steps file, or one that says that nothing was changed. (Corrected 2026-12-19.)
+- D-0013 (the two export modes and the tick of ADR-097): replaced in part by D-1315 (one bundle, no tick; D-0298 and its two ticks are gone too), D-1292 (no audited recipe file) and D-1296 (changed audit steps are refused at import). What still holds: `effective_run.yaml` is always written. (Corrected 2026-12-19.)
+- D-0293 (the reproducibility part is always in the bundle, no tick): replaced in full by D-0295, which called it a misreading. D-1315 decided the same content later: cite D-1315. (Corrected 2026-12-19.)
+- D-0301 (the short warning about the raw data): replaced in part by D-0981 and D-1315: there is no tick any more. What still holds: one short line beside the export button, no confirmation box, no extra click. (Corrected 2026-12-19.)
 - D-0317 (second half: the warning that lets the user continue stays for the same recipe with a different data batch): replaced in part by D-0712 (other data is a new session; steps are never carried to other data) with D-0711 and D-0716 (a Restore uses the data that were used; a session is a register). The first half (a session of another recipe is refused) stands. (2026-12-12)
-- D-0045 (imported data stored by dataset id in its own folder): replaced in part, where the copy is kept, by D-0720 and then D-1034 (the copy is in the session's own folder). "The user's own file is never touched" stands. (2026-12-12)
+- D-0045 (imported data stored by dataset id in its own folder): replaced in full by D-0720 and then D-1034 (the copy is in the session's own folder). That the app never changes the user's own file is D-0720, not D-0045. (Corrected 2026-12-19.)
 - D-0947 (a restored session runs on its kept copy of the recipe): refined by D-0954 (every session works on its own copy; the recipe list serves as templates). Not replaced. (2026-12-12)
 - D-0701 (how a session brings its data: not decided): replaced in part by D-0711 (its relation says so). (2026-12-12)
 - D-0849 (the user presses Restore before the demo, HOME reopens the last session after the demo): replaced by D-0950 (the user always presses Restore). (2026-12-12)
 - D-0932 and D-0943 (the numbers of the growth limits): replaced in part by D-0994 (10 GB and 20 sessions). The rest stands. (2026-12-12)
-- D-0999 (one session per recipe and exact set of data files): changed by D-1062 (one session per template content and main data). (2026-12-12)
-- D-0823 (the session format is number 8): replaced in part by D-0978 (number 9) and then D-1024 (number 10). The renames of the steps file and the saves stand. (2026-12-12)
-- D-0978 (the session format number 9): replaced in part by D-1024 (number 10). (2026-12-12)
+- D-0999 (one session per recipe and exact set of data files): replaced in full by D-1062 (the template content and the main data), D-1325 (different audit steps make different sessions) and D-1339 (the app does not ask to delete a duplicate). (Corrected 2026-12-19.)
+- D-0823 (the names `audit_steps.yaml` and `audits/<id>/audit_<time>.json`; old names are refused): in force. It states no session format number; that number is 10 (D-1024). (Corrected 2026-12-19.)
+- D-0978 (the session format number 9): replaced in full by D-1024 (number 10; older sessions are refused, not converted). (Corrected 2026-12-19.)
 - D-0836 (every session restorable: deferred): replaced by D-0966 (every data file a session uses is imported into the session; it "completes D-0836"), confirmed by D-1001 and placed in the session's own folder by D-1034. (2026-12-12)
 - D-0721 (the session keeps a snapshot of the recipe's files by hash in the store; a recipe fix reaches an old session only through "update"): replaced in part by D-0975 and D-1034 (one flat file in the session folder); the "update" act is deferred by D-0958. (2026-12-12)
-- D-0723 (the same recipe and main data reopen the same register, with no choice offered): replaced in part by D-1057 and D-1058 (the app never opens a session by itself; it lists the sessions of the template) and D-1062 (identity is the template content and the main data). (2026-12-12)
+- D-0723 (the same recipe and main data reopen the same session by themselves; the user is asked to delete the other): replaced in full by D-1057 and D-1058 (the app never opens a session by itself; it lists the sessions of the template), D-1062 with D-1325 (what makes two sessions the same) and D-1339 (the app never asks to delete one). (Corrected 2026-12-19.)
 - D-1030 (the question of where BLUEPRINT keeps its sessions is deferred): replaced by D-1144 (its relation says so). (2026-12-12)
 - D-0762 (a default data opens when the recipe names one, for development and the demo): replaced in part by D-0967 (a recipe holds no data path; D-0967 "reconsiders D-0762") and D-1057 (choosing a template never loads data by itself). The rule "the user chooses a recipe, then chooses the data" stands. (2026-12-12)
 - D-0434 (no copy of the user's file): replaced in part by D-0720 (the "no copy" part only; its relation says so), then D-1034. (2026-12-12)
-- D-0281 (an imported session zip with an existing key: replace, keep both or cancel): replaced in part by D-0743 (an import equal to a stored session is refused; "keep both" is not offered for it). (2026-12-12)
+- D-0281 (an imported session zip with an existing key: replace, keep both or cancel): replaced in part by D-0743 and then D-1325 and D-1339: the import of a duplicate (same recipe, same main data, same audit steps) is refused; when the audit steps differ, the user can keep both. What still holds: an import never overwrites silently. (Corrected 2026-12-19.)
 - D-0283 (the values of the size limit of the session zip): replaced in part by D-0972 (500 MB) and D-0973 (2 GB unpacked); the mechanism of D-0283 stays. (2026-12-12)
-- D-0735 (the small session reopens by itself): replaced in part by D-1057 and D-1058 (the app never opens a session by itself; the user chooses it in the list of the template). Complements the earlier mark on this line. (2026-12-12)
+- D-0735 (the small session reopens by itself): replaced in full by D-1057 and D-1058 (the app never opens a session by itself; the user chooses it in the list of the template) and D-1034 (no shared store). (Corrected 2026-12-19.)
 - D-1036 (agent-only line, PROVISIONAL): its relation note "point 5 conflicts with D-0744" is wrong: point 5 repeats D-0744 and conflicts with nothing. Points 1 and 2 (the metadata versions and the recorded paths inside the session folder) follow from D-1034 and D-0981 and are not Eve's own words. (2026-12-12)
 - D-0034 (DEC22: axis titles from the field label): replaced in part by D-0360 and D-0253 (figure text only in `labs`; the label is for the view of the tables). The rest stands. (2026-12-12)
 - D-0035 (DEC30: no path engine change): replaced in part by D-0967 and D-0968 (a recipe holds no data path, no fallback on an unseen path), with D-1022 and D-1225 (the example-data file and its paths). DEC27 is replaced by D-0057 (already in its relation). The rest stands. (2026-12-12)
 - D-0253 (the key `ui_title` and the report fallback to `ui_label`): replaced in part by D-0409 (its relation says so) and D-0484 (`ui_title` removed). The rest stands. (2026-12-12)
 - D-0078 (only the anti-join of a table with itself is an error): replaced in part by D-0183 (its relation says so). (2026-12-12)
 - D-0016 (the Apply/Cancel dialog with a reason): replaced in part by D-0672 (steps are tried and added one at a time, no separate Apply) and D-0782 (one place at a time, "Confirm and add"). The separation of exploration and audit stands. (2026-12-12)
-- D-0019 (Exploration has ONE plot): refined by D-0180 (one plot view in Exploration) and D-0802 (Exploration keeps its own tab; it does not follow the plot shown in Audit mode). Not replaced. (2026-12-12)
+- D-0019 (one plot in Exploration, which never changes): replaced in part by D-1581: a trial in Exploration also changes the plot, marked TRIAL. What still holds: one plot view in Exploration (D-0180) with its own tab (D-0802). (Corrected 2026-12-19.)
 - D-0022 (the tick lines of the dialog): replaced in part by D-0675 and D-0662 (the scope is the place chosen in "Path of the data"; no dialog with ticks). The two step kinds stand. (2026-12-12)
 - D-0026 (three levels of check: info, warning, block): refined by D-0095 and D-0149 (audit signals are warnings or information, never a block; warn only when there is a problem). Not replaced. (2026-12-12)
-- D-0425, D-0426 and D-0427 (the data paths in the shipped recipes as defaults; the data the deployment declares; the opening stops when it is absent): replaced in part by D-0967 and D-0968 (a recipe holds no data path; a data file is either found in the session or imported, never an unseen fall-back). (2026-12-12)
-- Demo conditions lifted by D-1293 (2026-12-13; the demo is done; the rest of each line stands): D-0271 (Blueprint theme builder after the demo), D-0690 and D-0694 (recipe switch PARKED after the demo; see also D-1292, its future is left to EXPORT-AS-SESSION-DESIGN), D-0686 and D-0976 and D-1048 (Galaxy and shared-deployment studies after the demo), D-0797 (small checks postponed until after the demo), D-0800 ("nothing new until the demo"), D-0804 (several chosen places, after the demo), D-0820 and D-0821 (trial sentences, after the demo), D-0824 (release versioning), D-0825 and D-0742 (tag question), D-0830 and D-0831 (Gallery axes and Chart type words, timing already replaced by D-0895), D-0834 (index-file point), D-0841 (step-bar order revisited after the demo test), D-0844 (full joins, timing already replaced by D-0887 and D-0897), D-0853 to D-0859 and D-0860 and D-0862 and D-0868 and D-0872 (lineage and recipe-hiding items after the demo), D-0875 and D-0881 and D-0885 (deployment automation, licence review, BLUEPRINT rebuild study), D-0954 and D-0957 (session workspace build), D-0964 (release readiness), D-1029 and D-1031 and D-1043 (template version, deployment study, new session without deleting the old), D-1038 (old notices deleted after the refactoring planned after the demo), D-1051 (export writes `<id>_audit.data.yaml`: its demo timing is lifted; its content may be changed by the audit-recipe decision of 2026-12-13), D-1070 and D-1071 (packaging), D-1028 (the "for the demo" part is past). (2026-12-13)
+- D-0425 (data paths in the shipped recipes as defaults): replaced in part by D-0967 and D-0968 (a recipe holds no data path). What still holds: the deployment decides which folders a data path may reach (D-1596, D-1604). (Corrected 2026-12-19.)
+- D-0426 (the data the deployment declares): replaced in part by D-0967 and D-0968 (a data file is found in the session or imported). What still holds: the app never takes other data silently. (Corrected 2026-12-19.)
+- D-0427 (the opening stops with a plain reason when the data is absent and the user has no way to select data): in force. Where the user can upload, waiting for the file is normal (D-0764). (Corrected 2026-12-19.)
+- Demo conditions lifted by D-1293 (2026-12-13; the demo is done; the rest of each line stands, unless another mark says otherwise): D-0271 (Blueprint theme builder after the demo), D-0690 and D-0694 (recipe switch PARKED after the demo; see also D-1292, its future is left to EXPORT-AS-SESSION-DESIGN), D-0686 and D-0976 and D-1048 (Galaxy and shared-deployment studies after the demo), D-0797 (small checks postponed until after the demo), D-0800 ("nothing new until the demo"), D-0804 (several chosen places, after the demo), D-0820 and D-0821 (trial sentences, after the demo), D-0824 (release versioning), D-0825 and D-0742 (tag question), D-0830 and D-0831 (Gallery axes and Chart type words, timing already replaced by D-0895), D-0834 (index-file point), D-0841 (step-bar order revisited after the demo test), D-0844 (full joins, timing already replaced by D-0887 and D-0897), D-0853 to D-0859 and D-0860 and D-0862 and D-0868 and D-0872 (lineage and recipe-hiding items after the demo), D-0875 and D-0881 and D-0885 (deployment automation, licence review, BLUEPRINT rebuild study), D-0954 and D-0957 (session workspace build), D-0964 (release readiness), D-1029 and D-1031 and D-1043 (template version, deployment study, new session without deleting the old), D-1038 (old notices deleted after the refactoring planned after the demo), D-1051 (export writes `<id>_audit.data.yaml`: its demo timing is lifted; its content may be changed by the audit-recipe decision of 2026-12-13), D-1070 and D-1071 (packaging), D-1028 (the "for the demo" part is past). (2026-12-13)
 - D-0602 (the Excel converter and the LAB "for now stays in developer"): the "stays in developer" part is replaced in part by D-1158 (the TEST_LAB tools are for scientists and developers, gated by the deployment). The converter stays TEST_LAB's. (2026-12-12)
 - D-0830 (the Gallery axes study "after the demo"): the timing is replaced by D-0895 (moved before the demo; its relation names it). D-0892 refines it. (2026-12-12)
 - D-0036 (DEC41, the Polars methods that have no action yet are deferred): replaced in part by D-1261 (they start now, each as a `polars_` action; its relation names it). The rest stands. (2026-12-12)
@@ -1878,10 +1882,10 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-0492 (the reproducibility bundle with `original/` and `final_audited/` and the audit recipe in `final_audited/`): replaced in part by D-1292 (2026-12-13), where it asks for an audit recipe file. The data stored once stands, as far as the session format keeps it.
 - D-1272 (an import verification only informs): replaced in part by D-1296 (2026-12-13): audit steps that do not match their hash are refused at restore and at import. The rest stands.
 - D-1286 (the portable set of characters for ids, group ids): replaced in part by D-1305 (2026-12-13), for group ids only. The rest stands.
-- D-1157 (a study of multi-user deployments "starts when there is capacity"): replaced in part by D-1301 (2026-12-13): the study is needed now. The rest stands.
+- D-1157 (the users of a deployment and the Claude helper): replaced in part by D-1301 (the study of multi-user deployments is needed now) and D-1300 (with no `users: one` the app starts with the helper off and says why; it does not refuse to start). What still holds: `users: one` or `many`, and the list of allowed helpers. (Corrected 2026-12-19.)
 - D-0525 and D-0496 (the design of `from:` first): refined by D-1302 (2026-12-13: form 3 is added, designed first with examples). Nothing replaced.
 - D-0298 (the two ticks "Publication" and "Reproducibility" and one Export button): replaced by D-1315 (2026-12-13): one bundle export with no ticks; the separate selection export is D-1316. (2026-12-13)
-- D-0743 (an import equal to a stored session is refused, "keep both" not offered): changed by D-1325 (2026-12-13): a duplicate has the same recipe, the same main data AND the same audit steps; when the audit steps differ, the user can keep both. (2026-12-13)
+- D-0743 (an import equal to a stored session is refused): replaced in full by D-1325 and D-1339: a duplicate has the same recipe, the same main data AND the same audit steps; its import is refused; when the audit steps differ, the user can keep both. (Corrected 2026-12-19.)
 - D-1062 (one session per template content and main data): refined by D-1325 (2026-12-13): two sessions for one recipe and data are allowed when their audit steps differ. (2026-12-13)
 - D-1325 and D-0999 (a duplicate session is refused; one session per recipe and data): changed in part by D-1339 (2026-12-15): no check at save; identical sessions that arise otherwise stay, both listed, the user picks, the app says they are identical; only the import still refuses a duplicate. The built rule that refuses to run identical sessions and asks the user to delete the extra ones is changed by it. (2026-12-15)
 - D-1317 (each import button accepts either zip): changed in part by D-1342 (2026-12-15): each import button accepts only its own kind of zip and refuses the other with a plain line. The one reader and the four buttons stand. (2026-12-15)
@@ -1889,12 +1893,12 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-1353 point (4) ("if cheap", linked columns): replaced by D-1359 (2026-12-16): linked columns are built now, every real combination of a group at least once. (2026-12-16)
 - D-1286 and D-1306 (which characters names may hold; a space refused in ids): refined by D-1343 (2026-12-15): the principle is that a name is allowed unless it causes a problem on an operating system or in the command-line use of exported files; the final list comes from the study and may change them. Nothing replaced yet. (2026-12-15)
 - D-0771 (plot id snake_case, check P03): refined in part by D-1344 (2026-12-15): a hyphen in a plot id is allowed in the interim; a space stays refused. (2026-12-15)
-- D-1230 (output types of batch stacking matched by exact file name): replaced in part by D-1549 (2026-12-19): the user selects the files by a name pattern, not every file of a folder; the matching by exact file name stays.
+- D-1230 (output types of batch stacking matched by exact file name): replaced in part by D-1549 and D-1554 (2026-12-19): an output type is a name pattern that the user chooses, not an exact file name. What still holds: a warning when the matching fails, so that the user can correct the files. (Corrected 2026-12-19.)
 - D-0390 (recipe file name name_date, and refusal of an upload under an existing name): replaced in full by D-1552 (2026-12-19): the rule is dropped; the handler that carried it is deleted by D-1548.
 - D-0437 (naming convention of recipes, part of the access line): replaced in part by D-1552 (2026-12-19): the naming part is dropped; the access words stay.
 - D-0441 (point b, the naming convention): replaced in part by D-1552 (2026-12-19): point b is dropped; points a (write test off by default) and c (PyPI deferred) stay.
-- D-1029 (the version label of a template is part of the session identity; its label rule): replaced in part by D-1537 (2026-12-19): the label rule is dropped; D-1062 (content decides the session) stands; `info.version` is an optional free label. (2026-12-19)
-- D-1529 (HOME option C: one screen, no toggle; recorded from a misreading of answer 266 a): replaced by D-1580 (the switch stays) with D-1581, D-1582 and D-1583 (2026-12-19). D-1529 is a mistaken line: nothing it said about "no toggle" holds; the reopened lines D-0016, D-0018, D-0019, D-0311, D-0327, D-0341, D-0361, D-0365 and D-0663 stand as the new lines say (D-0327 and D-0361 in part; the others unchanged).
+- D-1029 (the version label of a template is part of the session identity): replaced in full by D-1537 (2026-12-19) with D-1062: the content decides the session; `info.version` is an optional free label. (Corrected 2026-12-19.)
+- D-1529 (HOME option C: one screen, no toggle; recorded from a misreading of answer 266 a): replaced by D-1580 (the switch stays) with D-1581, D-1582 and D-1583 (2026-12-19). D-1529 is a mistaken line: nothing it said about "no toggle" holds; the reopened lines D-0016, D-0018, D-0019, D-0311, D-0327, D-0341, D-0361, D-0365 and D-0663 stand as the new lines say (D-0327, D-0361, D-0019 and, since D-1599, D-0311 in part; the others unchanged).
 - D-1530 (order of the build, 266 b): stands (her answer 266 b stands); read "C" as the design task HOME-TRIAL-IN-EXPLORATION-DESIGN (2026-12-19).
 - D-1531 (audit off: trial-only filtering, shown as not exported or saved, 266 c): stands (her answer 266 c stands); it now rests on D-1581 (a trial in Exploration). "Until C is built" reads: until the trial is built.
 - D-1532 (the audited result by default, original in Compare, 266 d): stands; restated in D-1582.
@@ -1906,3 +1910,76 @@ Recorded by the scribe from the review of the old questions (`tmpAI/reports/old-
 - D-1226 (the table of where absolute paths are allowed): replaced in part by D-1596 (2026-12-19) for data listings: a listed file outside the allowed folders is refused. The ban on hard-coded machine paths in code stands.
 - D-0311 (exploration filters are cleared when the viewed tier changes): replaced in part by D-1599 (2026-12-19), for trials only: a trial stays across tables and plots of the same recipe and session. A filter that is not a trial still follows D-0311.
 - D-0737 (Cline is not used until she says otherwise): replaced by D-1601 (2026-12-19).
+
+### Still in force (another line or an older mark makes them look replaced; checked 2026-12-19)
+
+- D-0146 (audit steps are added at the end of the T1, T2 or T3 list): in force. D-0332, which had changed the place in the file, is replaced by D-1280; D-1294 repeats the order and the recipe check refuses any other order (ST16).
+- D-0358 (the drop of a key column is refused by place, not by name): in force, confirmed by D-0861. D-0843, which had changed it, is replaced by D-0861. One sentence is gone: the app no longer lets a later step fail, it refuses the drop and says why (D-0927). The refusal by place is not built yet.
+- D-0161 (it confirms the relayed lines): in force; it only names a replacement (D-0140 by D-0141).
+- D-0698 (the structure of a recipe is checked at start, its data at upload): in force. D-0762 says "supersedes part of D-0698", but the words it changes are not in D-0698.
+- D-0994 (10 GB and 20 sessions): in force, read with D-0997 (the 10 GB are a total) and D-1172 (a warning, never a refusal).
+- D-1216 (batch stacking adds a column `batch`; it stops when a file already has one): in force. D-1254 names it, but decides only the order of the steps.
+- D-1294 (an audit step stands after the recipe's own steps; any other order is refused): in force and built. Its relation says that D-0332 is replaced, not D-1294.
+- D-1490 (the filter form and Try are in the left Filters panel; the column drop keeps its own Try): in force. D-1491 replaced only an agent's reading about the reason and Add.
+
+### Added 2026-12-19: replaced in full
+
+- D-0001 (two choices "Data to show" and "Plot to show", Compare with "My view"): replaced by D-0179, D-0180 and D-0310. That plots never show T1 is kept by D-0179.
+- D-0032 (missing values in a filter): replaced by D-0042.
+- D-0127: replaced by D-0128. D-0140: replaced by D-0141.
+- D-0182 (no length limit for worker reports): replaced by D-0734.
+- D-0295 (the two export modes stay): replaced by D-0298 and then D-1315 (one bundle, no modes, no ticks).
+- D-0297 (the drop of a join key is refused): replaced by D-0358 and D-0861 (refused by place, with the reason).
+- D-0305 (the BLUEPRINT button "Add plot wrangling"): replaced by D-0306 (what tier 3 is, BLUEPRINT builds the whole recipe); the old screen with the button is removed.
+- D-0414 (one dialog with tick lines for all tables): replaced by D-0415 and D-0675. The wish behind it is kept by "remove from all the data" (D-0415).
+- D-0432 (a replaced file is kept as a dated copy): replaced by D-0434 (no copy), see D-0433.
+- D-0435 (the import of a bundle asks for a dated recipe name): replaced by D-1579 (dropped as a whole).
+- D-0449 (a line that the app cannot trace may be ticked, with a warning): replaced by D-0460 (red, not tickable). The fact it names stays true: a column that a step melts must be removed before the unpivot.
+- D-0648 (the dialog as a confirmation of the chosen place): replaced by D-0662 and D-0675 (there is no dialog; the scope is the place chosen).
+- D-0800, D-0883, D-0887, D-0895, D-0933 and D-0957 (orders and timing around the demo): past; the demo is done (D-1293).
+- D-0843 (a drop of a needed key is only warned about): replaced by D-0861 (refused, with the reason).
+- D-1436 (one line of the data-changed notice goes): replaced by D-1485 (both lines stay).
+- D-1455 (a named T2 writes no `from:`): replaced by D-1515 (it writes `from: <table>`).
+
+### Added 2026-12-19: replaced in part
+
+- D-0004 (the random seed): by D-0056. Gone: an empty or random seed that gives a new picture at each draw. What still holds: the same data and recipe give the same rows and the same picture; the default seed is 0.
+- D-0009 (every recipe is checked at start): by D-0184, then D-0698. Now: the structure is checked at start, the data when it is uploaded. What still holds: a failing recipe shows its reason and the contact.
+- D-0184 (a recipe is checked only when it is selected): by D-0698, for the structure, which is checked at start. What still holds: a failing recipe names its contact.
+- D-0014 (filters and "My view"): by D-0179 and D-0327 (there is no "My view"). What still holds: only audited steps are permanent.
+- D-0024 (the three tiers defined alike): by D-0025, the key formula only.
+- D-0034 (the recipe format), two points that had no mark: the field `is_entity_key` is now `is_entity_id` (D-0562), and a tier is its own key with `steps:` in it, not `steps.tier3` (D-0250).
+- D-0051 (the names of the plot components): by D-0091. Gone: "no rename".
+- D-0063 and D-0539 (a T3 belongs to one plot): by D-1419 (a T3 may be shared by several plots) and D-1426 (a plot holds no data steps). What still holds: BLUEPRINT may write tier 3; shared steps stand in shared tiers so that they are calculated once.
+- D-0064 (no size limit): by D-0283, for an imported session zip only.
+- D-0154 (no length limit): by D-0734, for worker reports only. Briefs have no length limit.
+- D-0205 (the same ids across the datasets of dummy data): by D-1159. Gone: a random subset per file.
+- D-0243 (named themes): by D-0256. Gone: a theme copied into the recipe. What still holds: several themes; a maker who wants another look writes `theme_custom`.
+- D-0327 (an exploration filter never changes a plot): by D-1581: a trial in Exploration also changes the plots, marked TRIAL. What still holds: a trial is never exported, stored, saved or part of a key.
+- D-0343 and D-1269 (one T3 file per plot): by D-1426 and D-1458 (one file per named place that holds steps). This comes with the `from:` build.
+- D-0361 (exploration filters are cleared at the switch to Audit): by D-1583: a trial in progress follows the user into Audit. Other exploration filters are still cleared.
+- D-0371 (which drops are refused): by D-0927 (an audit drop is refused when a later step or a plot reads the column). What still holds: the recipe's own steps may drop a column.
+- D-0408 (the recipe's name key): by D-0410 and D-0470: the key is `info.ui_label`, and it is optional. What still holds: `info` is a free block with few checked keys.
+- D-0410 (the check of `info.ui_label`): by D-0470 (when it is missing: an advice, not an error) and D-0459 (the ledger is not reworded).
+- D-0411, point 3 (no setting for the recipe banner): by D-0470 (a setting may show or hide it; no other text).
+- D-0420 (where studies are kept): by D-0421 (the folder is `.claude/design/studies/`).
+- D-0573 (errors in the metadata ids): by D-0585 (the app adds a missing id and marks the line). What still holds: a metadata line with no id is an error of the file.
+- D-0574 (the user confirms the added lines): by D-0582 (a warning with "I have read this", which does not block). What still holds: the recipe states the meaning; the log holds what was added.
+- D-0604, one point (the three metadata lines with no id stay in `demo_abromics`): by D-0624 (they are removed).
+- D-0634 (the colours of the lineage view): by D-0898 and D-0916: a colour shows the meaning (editable, read-only, not followed, chosen), not the tier. Its dialog is gone (D-0675).
+- D-0656 (the meaning of "User verified"): by D-0662, that point only.
+- D-0747 (identical rows in the demo data): by D-0751: they are removed from the data file, not by a recipe step. What still holds: the app names duplicate rows and warns.
+- D-0776: by D-0787, the wording only ("no hit").
+- D-0844, D-0860 and D-1043: only their timing around the demo (D-0895, D-1293).
+- D-0914 (two recipes with one id): by D-0923, how it is checked. What still holds: no two recipes with the same id.
+- D-0934: by D-0939, the UML part only. What still holds: superseded decisions are not read as rules.
+- D-0935 (when a heavy test run may start): by D-1526 (available memory at least the run's limit plus 3 GB; swap does not count). What still holds: one heavy run at a time.
+- D-1247 (the stacking tool does no cleaning): by D-1254. Gone: the advice to clean each batch before stacking.
+- D-1260 (one design page per subject): by D-1573. Gone: "replaced lines are marked" (they leave in one migration, not done yet).
+- D-1267 (the export always holds the original recipe): by D-1315. Gone: the two parts of the export.
+- D-1386 (the map script in a shared folder): by D-1396, the folder only (`app/src/www/`). What still holds: it is tested in HOME and BLUEPRINT.
+- D-1397 and D-1410 (the T3 of a table with no plot): by D-1419 and D-1420: a table has a T3 only when steps are written there, and it is not greyed then. What still holds: the "Tables" section in HOME's left panel.
+- D-1424 (every place says what it reads with `from:`): by D-1453: a source table writes none.
+- D-1429 (several named T2 and T3 per table): by D-1470: no named T3 on a table with no named T2.
+- D-1437 (relative data paths "to be considered"): by D-1460: they are changed in the same format change, if possible.
+- D-1581 (how long a trial lasts): by D-1599: it stays while the user looks at other plots and tables, and ends with Discard, Add, a change of recipe or session, or closing the app.
