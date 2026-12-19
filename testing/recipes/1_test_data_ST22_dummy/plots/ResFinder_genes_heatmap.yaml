@@ -1,34 +1,26 @@
 ui_label: "AMR Heatmap"
 description: "Heatmap showing AMR gene presence across samples."
 taxonomy: {"family": "Correlation", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Intermediate"}
-target_dataset: ResFinder
-tier3:
-  steps:
-  # an entity with no ResFinder line, and a sample whose hits are all below the thresholds (status "no hit", D-0776), has no gene: its tile sits under
-  # the category "no hit" on the gene axis, not under an empty gene (D-0623). The two kinds are the same thing for this recipe and share the one tile (D-0788).
-  # Only this plot's table changes: ResFinder's tier 1 and tier 2 (and the status "no hit" they hold) feed other tables and stay as they are.
-  - action: polars_fill_null
-    columns: [gene]
-    value: no hit
+from: hits_no_hit_labelled
 layers:
-- name: geom_tile
+- name: plotnine_geom_tile
   params:
     color: white
     size: 0.1
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_x
     angle: 90
     hjust: 1
     vjust: 0.5
     size: 8
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_y
     size: 4
-- name: theme_minimal
+- name: modif_theme_minimal
   params: {}
-- name: labs
+- name: plotnine_labs
   params:
     title: AMR Genes Presence by Category
 mapping:

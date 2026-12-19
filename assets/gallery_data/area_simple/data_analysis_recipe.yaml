@@ -32,11 +32,11 @@ analysis_groups:
         description: >-
           Drawn with geom_area; x is year, y is cumulative_resistant.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric', difficulty: Simple, show: trend, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: cumulative_resistant}
         layers:
-          - {name: geom_area, params: {alpha: 0.6, fill: '#2196f3'}}
-          - {name: geom_line, params: {color: '#1565c0', size: 1.0}}
-          - name: labs
+          - {name: plotnine_geom_area, params: {alpha: 0.6, fill: '#2196f3'}}
+          - {name: plotnine_geom_line, params: {color: '#1565c0', size: 1.0}}
+          - name: plotnine_labs
             params: {x: Year, y: Cumulative resistant isolates (n), title: Resistant isolates recorded since 2018}
-          - {name: theme_minimal, params: {}}
+          - {name: modif_theme_minimal, params: {}}

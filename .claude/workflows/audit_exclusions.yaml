@@ -64,10 +64,6 @@ parity_coverage:
       reason: "Was removed/renamed in plotnine. Registration kept for backwards compat until confirmed safe to remove."
       review_trigger: "Check plotnine changelog — confirm it is gone or find the new name."
 
-    - name: coord_lims
-      reason: "Not present in installed plotnine 0.15.3. Kept pending changelog review."
-      review_trigger: "Upgrade plotnine and confirm status."
-
     - name: facet_cols
       reason: "facet_cols/rows/labeller/margins/scales/space are plotnine internal helpers, not public API in 0.15.3."
       review_trigger: "Upgrade plotnine and re-check what's exported."

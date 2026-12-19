@@ -1,5 +1,7 @@
 
 # tier2: aggregation / sorting for cross-dataset visualizations
+ui_label: "Gene hits per sample, most virulence genes first"
+from: ST22_Anchor
 steps:
   # 1. The number of DIFFERENT virulence genes of the sample, for sorting (Eve, 2026-12-01: count genes, not rows; this table has one row per
   # sample, virulence gene and AMR gene hit, so counting rows made a sample with more AMR hits look more virulent, issue #67)

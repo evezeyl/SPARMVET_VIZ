@@ -42,13 +42,9 @@ data_schemas:
         ui_label: v
     tier1:
       steps: []
-    tier2:
-      steps: []
 joins:
   modif_join_where:
-    ingredients:
-    - dataset_id: modif_join_where
-    - dataset_id: modif_join_where_right
+    from: [modif_join_where, modif_join_where_right]
     tier1:
       steps:
       - action: modif_join_where
@@ -56,5 +52,3 @@ joins:
         predicates:
         - pl.col('v') >= pl.col('lo')
         - pl.col('v') <= pl.col('hi')
-    tier2:
-      steps: []

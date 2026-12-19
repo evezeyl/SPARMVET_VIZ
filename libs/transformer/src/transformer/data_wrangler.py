@@ -14,7 +14,7 @@ from transformer.registry import get_action_function
 from utils.step_migration import removed_action_catalog
 from utils.action_names import JOIN
 from utils.errors import TransformationError, DataAnalysisRecipeError
-from utils.recipe_tiers import OLD_AUDIT_LIST, TWO_LIST_REMOVED
+from utils.recipe_tiers import NAMED_TIERS, OLD_AUDIT_LIST, TWO_LIST_REMOVED, named_places
 from utils.pipeline_error import PipelineError
 
 
@@ -67,6 +67,11 @@ class DataWrangler:
                 tip=f"Write {tier}: {{steps: [...]}} (the list under steps). Rewrite tool: {tool}.")
         if OLD_AUDIT_LIST in held:
             raise DataAnalysisRecipeError(f"{tier} has the key {OLD_AUDIT_LIST}, which is not used any more.", tip=TWO_LIST_REMOVED)
+        if tier in NAMED_TIERS and named_places(body, tier):
+            # A table's tier 2 or tier 3 holds NAMED places (the `from:` form), read by the one reader of the form in utils; the engine runs one place at a time.
+            raise DataAnalysisRecipeError(
+                f"{tier} of this table holds named places ({', '.join(named_places(body, tier))}); the engine reads one place at a time.",
+                tip=f"Hand in one place as {{{tier}: {{data_engine?, steps}}}} (app.shared.build builds it from the place).")
         extra = sorted(k for k in held if k not in ("data_engine", "steps"))
         if extra:
             raise DataAnalysisRecipeError(

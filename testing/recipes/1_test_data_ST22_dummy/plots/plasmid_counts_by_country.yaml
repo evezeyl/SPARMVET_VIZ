@@ -1,46 +1,18 @@
 ui_label: "Plasmid Prevalence by Country"
 description: "Counts SAMPLES, not plasmid hits: each bar is the number of samples in which a plasmid type was found (the best hit per sample and plasmid; a plasmid with identity of 90 or less or overlap of 80 or less is not a hit), one panel per country with the number of samples of the country (all samples of the metadata, 42 in the demo data). A sample with no plasmid hit is not hidden: it counts in the bar 'no plasmid hit' of its country; a sample with no country in the metadata is the panel 'no country'. A sample can have several plasmid types, so the bars of a panel do not add up to the number of samples. The counts are built in the plot's own tier 3 (from the table PlasmidFinder_with_metadata), so no other plot or table is changed."
-target_dataset: PlasmidFinder_with_metadata
-tier3:
-  steps:
-  - action: polars_fill_null
-    comment: "A sample with no plasmid hit has no plasmid name: it is told as its own bar, so it stays visible (D-0623)."
-    columns: [plasmid_name]
-    value: no plasmid hit
-  - action: polars_fill_null
-    comment: "A sample with no country in the metadata is not hidden: it is its own panel, told as no country (the metadata file is not changed)."
-    columns: [country]
-    value: no country
-  - action: polars_with_columns
-    comment: "n: the samples of the country (every sample has at least one line, a no-hit line included)."
-    named_exprs:
-      country_n: pl.col('sample_id').n_unique().over('country')
-  - action: polars_group_by
-    comment: "The number of samples of each country in which the plasmid type is found."
-    by: [country, country_n, plasmid_name]
-    maintain_order: true
-    named_aggs:
-      n_samples: pl.col('sample_id').n_unique()
-  - action: polars_with_columns
-    comment: "The panel title: the country and its number of samples."
-    named_exprs:
-      country_label: pl.format('{} ({} samples)', pl.col('country'), pl.col('country_n'))
-  - action: polars_sort
-    comment: "Alphabetical order of the country and of the plasmid type (the groups are not ranked)."
-    by: [country, plasmid_name]
-    maintain_order: true
-theme: theme_light
+from: plasmid_counts
+theme: modif_theme_light
 layers:
-- name: geom_col
+- name: plotnine_geom_col
   params: {}
-- name: element_text
+- name: modif_element_text
   params:
     target: axis_text_x
     angle: 90
     hjust: 1
     vjust: 0.5
     size: 7
-- name: labs
+- name: plotnine_labs
   params:
     title: Samples with each plasmid type, by Country
     caption: "Each bar counts samples, not hits;\na sample can have several plasmid types. Samples with no plasmid hit are in the bar 'no plasmid hit'."

@@ -74,7 +74,7 @@ def project(tmp_path: Path, branch: str = "build") -> Path:
 
 
 def run_cli(tmp_path: Path, *args: str):
-    return subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), *args],
+    return subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), *args],
                           capture_output=True, text=True, cwd=tmp_path, env=ENV)
 
 
@@ -117,7 +117,8 @@ class TestSafety:
         private = tmp_path / "recipes" / "app_surveillance_private.yaml"
         private.write_text("id: app_surveillance_private\nSECRET: [unclosed\n", encoding="utf-8")       # unreadable on purpose: reading it would be refused
         done = run_cli(tmp_path, "recipes", "--apply")
-        assert "app_surveillance" not in done.stdout and private.read_text(encoding="utf-8").startswith("id: app_surveillance_private")
+        assert "SKIPPED app_surveillance_private.yaml" in done.stdout and "--only" in done.stdout and "--include-private" in done.stdout    # the message names the command
+        assert "SECRET" not in done.stdout + done.stderr and private.read_text(encoding="utf-8").startswith("id: app_surveillance_private")
 
     def test_an_example_data_file_is_not_a_recipe(self, tmp_path):
         project(tmp_path)
@@ -208,3 +209,286 @@ def test_a_shipped_recipe_migrated_on_a_copy_is_read_and_checked_by_the_app(tmp_
     from app.shared.gate import checker_problems
     problems = checker_problems(copy, "run", False)
     assert problems == [], [str(p)[:200] for p in problems]
+
+
+class TestPrivateRecipe:
+    """The recipe that is kept out of git: never opened by a normal run; migrated only when the person names that one file with --include-private."""
+
+    PRIVATE = "app_surveillance_x.yaml"
+
+    def private_project(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / self.PRIVATE).write_text(OLD_RECIPE.replace("id: r", "id: app_surveillance_x"), encoding="utf-8")
+        return tmp_path / "recipes" / self.PRIVATE
+
+    def test_a_normal_run_never_opens_it(self, tmp_path, monkeypatch):
+        private = self.private_project(tmp_path)
+        opened = []
+        real_open = open
+        monkeypatch.setattr("builtins.open", lambda f, *a, **k: (opened.append(str(f)), real_open(f, *a, **k))[1])
+        for name in ("read_text", "read_bytes", "open"):
+            real = getattr(Path, name)
+            monkeypatch.setattr(Path, name, (lambda real: lambda self, *a, **k: (opened.append(str(self)), real(self, *a, **k))[1])(real))
+        monkeypatch.chdir(tmp_path)
+        cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "recipes", "--apply"])
+        cli.main(["--project-root", str(tmp_path), "--mapping", str(tmp_path / "none.yaml"), "--only", str(private)])
+        assert any(path.endswith("r.yaml") for path in opened)                 # the proof works: the other recipe was opened
+        assert not any(self.PRIVATE in path for path in opened)
+
+    def test_include_private_needs_only(self, tmp_path):
+        self.private_project(tmp_path)
+        done = run_cli(tmp_path, "recipes", "--include-private")
+        assert done.returncode == 2 and "--only" in done.stderr
+
+    def test_named_with_the_flag_it_is_shown_side_by_side_and_changes_nothing_without_apply(self, tmp_path):
+        private = self.private_project(tmp_path)
+        done = run_cli(tmp_path, "--only", str(private), "--include-private")
+        assert done.returncode == 0 and "old (left) | new (right)" in done.stdout and "target_dataset" in done.stdout and "from: A" in done.stdout
+        assert "target_dataset" in private.read_text(encoding="utf-8")
+
+    def test_applied_it_is_migrated_with_a_copy_of_the_original_beside_it_even_on_dev(self, tmp_path):
+        subprocess.run(["git", "init", "-q", "-b", "dev", str(tmp_path)], check=True)
+        (tmp_path / "recipes").mkdir()
+        (tmp_path / "tmpAI").mkdir()
+        private = tmp_path / "recipes" / self.PRIVATE
+        private.write_text(OLD_RECIPE.replace("id: r", "id: app_surveillance_x"), encoding="utf-8")
+        done = run_cli(tmp_path, "--only", str(private), "--include-private", "--apply")
+        assert done.returncode == 0, done.stderr
+        assert "from: A" in private.read_text(encoding="utf-8")
+        assert (tmp_path / "recipes" / (self.PRIVATE + ".before-from")).read_text(encoding="utf-8").count("target_dataset") == 1
+
+    def test_without_the_flag_the_one_named_file_is_skipped_with_the_command(self, tmp_path):
+        private = self.private_project(tmp_path)
+        done = run_cli(tmp_path, "--only", str(private), "--apply")
+        assert done.returncode == 0 and "--include-private" in done.stdout and "target_dataset" in private.read_text(encoding="utf-8")
+
+
+class TestRecipesTogether:
+    def shared(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "r.yaml").unlink()
+        tier = tmp_path / "recipes" / "t2.yaml"
+        tier.write_text("steps:\n  - action: polars_head\n    n: 2\n", encoding="utf-8")
+        for name in ("r1", "r2"):
+            text = OLD_RECIPE.replace("id: r", f"id: {name}").replace("    tier1:\n      steps: []\n", "    tier1:\n      steps: []\n    tier2: !include 't2.yaml'\n")
+            (tmp_path / "recipes" / f"{name}.yaml").write_text(text, encoding="utf-8")
+        return tier
+
+    def mapping(self, tmp_path, label2):
+        entry = lambda label: {"places": {"first_rows": {"kind": "named_t2", "table": "A", "ui_label": label, "from": "A", "take": {"tier2_of": "A"}}}}
+        path = tmp_path / "map.yaml"
+        path.write_text(yaml.safe_dump({"recipes": {"recipes::r1": entry("same"), "recipes::r2": entry(label2)}}), encoding="utf-8")
+        return path
+
+    def test_an_included_file_that_would_get_two_different_texts_refuses_both_recipes(self, tmp_path):
+        tier = self.shared(tmp_path)
+        before = {p: p.read_text(encoding="utf-8") for p in (tmp_path / "recipes").glob("*.yaml")}
+        done = subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), "--mapping", str(self.mapping(tmp_path, "other")), "recipes", "--apply"],
+                              capture_output=True, text=True, cwd=tmp_path, env=ENV)
+        assert done.stdout.count("REFUSED") == 2 and "two different new texts" in done.stdout
+        assert {p: p.read_text(encoding="utf-8") for p in (tmp_path / "recipes").glob("*.yaml")} == before
+
+    def test_an_included_file_that_gets_the_same_text_from_both_is_written_once(self, tmp_path):
+        self.shared(tmp_path)
+        done = subprocess.run([sys.executable, str(SCRIPT), "--project-root", str(tmp_path), "--mapping", str(self.mapping(tmp_path, "same")), "recipes", "--apply"],
+                              capture_output=True, text=True, cwd=tmp_path, env=ENV)
+        assert done.returncode == 0 and "REFUSED" not in done.stdout, done.stdout + done.stderr
+
+    def test_a_pending_write_is_reported_in_a_dry_run_and_finished_by_apply(self, tmp_path):
+        project(tmp_path)
+        from utils import from_migration as fm
+        recipe_path = tmp_path / "recipes" / "r.yaml"
+        out = migrate_recipe(recipe_path, None, old_component_names())
+        real, calls = os.replace, {"n": 0}
+
+        def stopping(src, dst):
+            calls["n"] += 1
+            if calls["n"] == 2:
+                raise OSError("stop")
+            return real(src, dst)
+        os.replace = stopping
+        try:
+            with pytest.raises(OSError):
+                fm.write_outcome(recipe_path, out.files, out.order)
+        finally:
+            os.replace = real
+        assert fm.pending_file(recipe_path).exists() and "target_dataset" in recipe_path.read_text(encoding="utf-8")
+        assert "PENDING" in run_cli(tmp_path, "recipes").stdout
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 0 and "finished the interrupted write" in done.stdout
+        assert "from: A" in recipe_path.read_text(encoding="utf-8") and not fm.pending_file(recipe_path).exists()
+
+
+STARTER_RECIPE = """\
+id: r
+spec_version: 1
+data_engine: python-polars
+plot_engine: python-plotnine
+data_schemas:
+  S1:
+    ui_label: S1
+    source:
+      type: local_tsv
+    input_fields:
+      a: {original_name: a, type: String}
+    tier1:
+      steps: []
+joins:
+  J:
+    ui_label: J
+    ingredients:
+      - dataset_id: S1
+    tier1:
+      steps: []
+    tier2:
+      steps:
+        - action: polars_unique
+          subset: [a]
+analysis_groups:
+  g:
+    ui_label: G
+    plots:
+      p1:
+        ui_label: P1
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+      p2:
+        ui_label: P2
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_sort
+              by: [a]
+        layers:
+          - name: geom_bar
+      p3:
+        ui_label: P3
+        target_dataset: J
+        tier3:
+          steps:
+            - action: polars_head
+              n: 3
+        layers:
+          - name: geom_bar
+"""
+
+
+class TestStarterMapping:
+    """`--write-mapping`: a recipe that needs names is refused with the command, and the command writes proposals Eve can edit."""
+
+    def setup(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "recipes" / "r.yaml").write_text(STARTER_RECIPE, encoding="utf-8")
+        return tmp_path / "recipes" / "r.yaml"
+
+    def test_the_refusal_prints_the_command_that_writes_the_starter(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        done = run_cli(tmp_path, str(recipe))
+        assert "REFUSED" in done.stdout and "--write-mapping" in done.stdout and "--only" in done.stdout
+
+    def test_the_starter_names_every_place_with_its_steps_and_shares_identical_steps(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        done = run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert done.returncode == 0, done.stderr
+        text = (tmp_path / "start.yaml").read_text(encoding="utf-8")
+        assert "PROPOSAL" in text and "polars_sort" in text and "polars_head" in text and "why: ''" in text
+        places = yaml.safe_load(text)["recipes"]["recipes::r"]["places"]
+        assert len(places) == 3                                           # the tier 2, the steps shared by p1 and p2, the steps of p3 alone
+        shared = [p for p in places.values() if p.get("same_as")]
+        assert len(shared) == 1 and shared[0]["take"]["plot"] == "p1" and shared[0]["same_as"][0]["plot"] == "p2"
+
+    def test_it_never_overwrites_a_file_and_needs_only(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        (tmp_path / "start.yaml").write_text("mine\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert done.returncode == 2 and (tmp_path / "start.yaml").read_text(encoding="utf-8") == "mine\n"
+        assert run_cli(tmp_path, str(recipe), "--write-mapping", str(tmp_path / "x.yaml")).returncode == 2
+
+    def test_a_recipe_that_needs_no_name_writes_nothing(self, tmp_path):
+        project(tmp_path)
+        done = run_cli(tmp_path, "--only", str(tmp_path / "recipes" / "r.yaml"), "--write-mapping", str(tmp_path / "start.yaml"))
+        assert "needs no name" in done.stdout and not (tmp_path / "start.yaml").exists()
+
+    def test_an_empty_why_is_refused_and_a_filled_starter_migrates_the_recipe(self, tmp_path):
+        recipe = self.setup(tmp_path)
+        run_cli(tmp_path, "--only", str(recipe), "--write-mapping", str(tmp_path / "start.yaml"))
+        empty = run_cli(tmp_path, "--only", str(recipe), "--mapping", str(tmp_path / "start.yaml"))
+        assert "REFUSED" in empty.stdout and "why" in empty.stdout and "shared_" in empty.stdout
+        filled = (tmp_path / "start.yaml").read_text(encoding="utf-8").replace("why: ''", "why: 'sorted once for two plots'")
+        (tmp_path / "start2.yaml").write_text(filled, encoding="utf-8")
+        done = run_cli(tmp_path, "--only", str(recipe), "--mapping", str(tmp_path / "start2.yaml"), "--apply")
+        assert done.returncode == 0, done.stdout + done.stderr
+        data = yaml.safe_load(recipe.read_text(encoding="utf-8"))
+        plots = data["analysis_groups"]["g"]["plots"]
+        assert set(plots) == {"p1", "p2", "p3"} and plots["p1"]["from"] == plots["p2"]["from"] != plots["p3"]["from"]
+        assert (tmp_path / "recipes" / "r.yaml.before-from").exists()
+
+
+class TestSecondReviewCli:
+    """Points 1 to 3, 4 and 6 of the second review, through the script."""
+
+    def test_a_named_mapping_file_that_does_not_exist_is_refused(self, tmp_path):
+        project(tmp_path)
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "tipo.yaml")
+        assert done.returncode == 2 and "tipo.yaml does not exist" in done.stderr and "Traceback" not in done.stderr
+
+    def test_a_mapping_without_the_key_of_the_recipe_is_refused_with_the_keys_it_has(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  recipes::typo:\n    places: {}\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert done.returncode == 2 and "recipes::r" in done.stderr and "recipes::typo" in done.stderr
+
+    def test_broken_yaml_in_the_mapping_names_the_file_and_the_line_without_a_traceback(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  a: [unclosed\n  b: 1\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert done.returncode == 2 and "m.yaml is not valid YAML: line" in done.stderr and "Traceback" not in done.stderr
+
+    def test_a_mistyped_id_in_the_mapping_refuses_the_recipe_naming_it(self, tmp_path):
+        project(tmp_path)
+        (tmp_path / "m.yaml").write_text("recipes:\n  recipes::r:\n    plots:\n      pp:\n        from: A\n", encoding="utf-8")
+        done = run_cli(tmp_path, "--only", "recipes/r.yaml", "--mapping", "m.yaml")
+        assert "REFUSED" in done.stdout and "'pp'" in done.stdout
+
+    def test_an_earlier_backup_refuses_in_the_dry_run_and_with_apply_and_nothing_changes(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        (tmp_path / "recipes" / "r.yaml.before-from").write_text("older\n", encoding="utf-8")
+        dry = run_cli(tmp_path, "recipes")
+        assert "REFUSED" in dry.stdout and "r.yaml.before-from exists already" in dry.stdout
+        done = run_cli(tmp_path, "recipes", "--apply")
+        assert done.returncode == 1 and "nothing was written" in done.stdout
+        assert recipe.read_text(encoding="utf-8") == OLD_RECIPE
+        assert (tmp_path / "recipes" / "r.yaml.before-from").read_text(encoding="utf-8") == "older\n"
+
+    def test_a_read_only_recipe_is_refused_plainly(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        os.chmod(recipe, 0o444)
+        try:
+            if os.access(recipe, os.W_OK):
+                pytest.skip("this account ignores file rights")
+            done = run_cli(tmp_path, "recipes", "--apply")
+            assert "read-only" in done.stdout and recipe.read_text(encoding="utf-8") == OLD_RECIPE
+            assert not (tmp_path / "recipes" / "r.yaml.before-from").exists()
+        finally:
+            os.chmod(recipe, 0o644)
+
+    def test_the_rights_of_a_private_recipe_stay_after_apply(self, tmp_path):
+        project(tmp_path)
+        recipe = tmp_path / "recipes" / "r.yaml"
+        os.chmod(recipe, 0o600)
+        assert run_cli(tmp_path, "recipes", "--apply").returncode == 0
+        assert recipe.stat().st_mode & 0o777 == 0o600
+        assert (tmp_path / "recipes" / "r.yaml.before-from").stat().st_mode & 0o777 == 0o600
+
+    def test_the_closing_line_says_what_was_and_was_not_done(self, tmp_path):
+        project(tmp_path)
+        assert "written: 2 file(s)" not in run_cli(tmp_path, "recipes", "--apply").stdout
+        again = run_cli(tmp_path, "recipes", "--apply")
+        assert "nothing to write" in again.stdout and "written: 0" not in again.stdout

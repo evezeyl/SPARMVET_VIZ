@@ -61,9 +61,7 @@ joins:
   main_collection:
     ui_label: "main collection"
     description: Joins primary data with metadata.
-    ingredients:
-    - dataset_id: primary_data
-    - dataset_id: metadata_schema
+    from: [primary_data, metadata_schema]
     tier1:
       steps:
       - action: polars_join
@@ -72,7 +70,7 @@ joins:
         how: left
         maintain_order: left_right
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   Overview:
@@ -83,7 +81,7 @@ analysis_groups:
         ui_label: "Value By Group"
         description: "Distribution of measurement values per group."
         taxonomy: {"family": "Distribution", "pattern": "1 Numeric, 2 Categorical", "difficulty": "Beginner"}
-        target_dataset: main_collection
+        from: main_collection
         mapping:
           x: group
           y: value

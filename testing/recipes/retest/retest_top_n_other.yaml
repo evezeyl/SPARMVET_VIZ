@@ -32,21 +32,16 @@ data_schemas:
           other_label: Other
           new_column: variant_top3
           count_distinct: sample_id     # EDIT HERE (test 2): delete this line, then reload
-    tier2:
-      steps: []
 
 joins:
   Variants_joined:
     ui_label: "Variants joined"
-    ingredients:
-      - dataset_id: Variants
+    from: [Variants]
     tier1:
-      steps: []
-    tier2:
       steps: []
 
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   retest:
@@ -54,8 +49,8 @@ analysis_groups:
     plots:
       variants_bar:
         ui_label: "Rows per grouped variant"
-        target_dataset: Variants_joined
+        from: Variants_joined
         mapping: {x: variant_top3}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}

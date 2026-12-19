@@ -29,21 +29,16 @@ data_schemas:
       steps:
         - action: polars_select
           exprs: [sample_id, gene, phenotype]      # EDIT HERE (RT-31): change phenotype to predicted_phenotype
-    tier2:
-      steps: []
 
 joins:
   Genes_joined:
     ui_label: "Genes joined"
-    ingredients:
-      - dataset_id: Genes
+    from: [Genes]
     tier1:
-      steps: []
-    tier2:
       steps: []
 
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   retest:
@@ -51,8 +46,8 @@ analysis_groups:
     plots:
       bad_select_genes_bar:
         ui_label: "Genes"
-        target_dataset: Genes_joined
+        from: Genes_joined
         mapping: {x: gene}
         layers:
-          - name: geom_bar
+          - name: plotnine_geom_bar
             params: {}
