@@ -30,7 +30,7 @@ Command line instead of VS Code: `claude --agent coordinator` (the agent file re
 
 All agents follow `.claude/workflows/agent_principles.md` (verify, transparent and reproducible science, inform the user and do not choose for them, no half fixes or shims, tests that can fail, check what is decided). The viewpoints and the `reviewer` use the method of `.claude/workflows/design_review_personas.md`.
 
-Machine limits and how many heavy tasks may run at once: `.claude/workflows/eve-test-env.md`. Every test command a worker runs goes through `assets/scripts/run_capped.py` (memory limit); a heavy suite (headless, the browser files of a merge, the full browser run) with `--heavy`, so that at most ONE worker runs a heavy suite at a time on the machine, over all sessions (memory crash of 2026-12-18). The coordinator still starts no second heavy task by itself; the lock is the safety net, not a reason to queue several.
+Machine limits, how many heavy tasks may run at once and the coordinator's steps to watch the machine (at the start of a session and after a compaction: read the page, run `assets/scripts/machine_monitor.py`, `--leftovers`, `--watch` through the Monitor tool; at each check-in: the status line): `.claude/workflows/eve-test-env.md` section 1. Every test command a worker runs goes through `assets/scripts/run_capped.py` (memory limit); a heavy suite (headless, the browser files of a merge, the full browser run) with `--heavy`, so that at most ONE worker runs a heavy suite at a time on the machine, over all sessions (memory crash of 2026-12-18). The coordinator still starts no second heavy task by itself; the lock is the safety net, not a reason to queue several.
 
 ## 3. Which model and effort for which task
 
