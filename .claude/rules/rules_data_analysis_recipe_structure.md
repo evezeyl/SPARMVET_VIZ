@@ -119,7 +119,7 @@ After the load, `_normalise_yaml_boolean_keys` (`libs/utils/src/utils/config_loa
 
 ## 8. `analysis_groups` Structure (Data analysis recipe-Driven Home Theater)
 
-Root-level `plots:` is a `ConfigurationError` (the loader refuses it): declare all plots inside `analysis_groups:`.
+Root-level `plots:` is refused by the loader with an error that says to use `analysis_groups:`; declare all plots inside `analysis_groups:`.
 
 The `analysis_groups` top-level key defines the groups and plots rendered in the Home Theater (Phase 21-B). **This is the ONLY authoring format for plots.**
 
@@ -160,7 +160,7 @@ Reserve `description:` for longer prose; use `ui_label:` for short emoji-rich ta
 
 ### Plot spec file structure (`plots/<plot_id>.yaml`)
 
-`factory_id` is refused by the recipe check (code P01; D-1222).
+`factory_id` is refused by the recipe check (P01, unknown key; D-1222).
 
 Plot specs use a grammar-of-graphics format (ADR-083): explicit `geom_*` layers in `layers:`, all aesthetics in a `mapping:` block.
 

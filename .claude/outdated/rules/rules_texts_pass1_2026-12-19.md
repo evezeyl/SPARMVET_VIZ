@@ -1,4 +1,4 @@
-First line: this is the OLD wording of the rule and knowledge texts changed by RULES-TEXTS-UP-TO-DATE pass 1 (2026-12-19); the live files hold the new wording. An archive, never read as current rules (`.claude/outdated/README.md`).
+This is the OLD wording of the rule and knowledge texts changed by RULES-TEXTS-UP-TO-DATE pass 1 (2026-12-19); the live files hold the new wording. An archive, never read as current rules (`.claude/outdated/README.md`).
 
 ## A1: .claude/rules/rules_agent_role_bioscientist.md
 Old text:

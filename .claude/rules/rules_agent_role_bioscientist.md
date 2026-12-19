@@ -155,7 +155,7 @@ steps:
 
 ### 3-C. Plot specs (in `plots/<plot_id>.yaml`)
 
-`factory_id` is refused by the recipe check (code P01; D-1222).
+`factory_id` is refused by the recipe check (P01, unknown key; D-1222).
 
 Use grammar-of-graphics format (ADR-083): explicit `geom_*` layer first, all aesthetics under `mapping:`.
 
