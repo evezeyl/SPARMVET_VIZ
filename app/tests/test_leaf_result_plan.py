@@ -9,22 +9,27 @@ from app.modules.opening_build import collections_of, plan_places
 STEP = {"steps": [{"action": "polars_head", "n": 1}]}
 
 
-def raw(**tier2):
-    body = lambda name: {"tier1": {"steps": []}, **({"tier2": STEP} if name in tier2 else {})}
+def raw(**with_t2):
+    """Tables A, B and the metadata; a name given as `B=True` gets a named tier 2 `B_t2` with a step."""
+    def body(name):
+        held = {"tier1": {"steps": []}}
+        if name in with_t2:
+            held["tier2"] = {f"{name}_t2": {"from": name, **STEP}}
+        return held
     return {"data_schemas": {"A": body("A"), "B": body("B")}, "metadata_schema": body("metadata_schema"),
-            "joins": {"J": {"ingredients": [{"dataset_id": "B"}], "tier1": {"steps": []}}},
-            "analysis_groups": {"g": {"plots": {"p": {"target_dataset": "J"}}}}}
+            "joins": {"J": {"from": ["A", "B"], "tier1": {"steps": []}}},
+            "analysis_groups": {"g": {"ui_label": "G", "plots": {"p": {"ui_label": "P", "from": "J"}}}}}
 
 
 def test_a_table_only_a_join_reads_with_tier2_is_built_and_exported():
     recipe = raw(B=True)
-    assert "B" in collections_of(recipe) and ("tier2", "B", None) in plan_places(recipe)
+    assert "B" in collections_of(recipe) and ("tier2", "B_t2", "B") in plan_places(recipe)
     assert "B" in tables_no_plot_reads(recipe)
 
 
 def test_the_metadata_with_tier2_is_built_and_exported():
     recipe = raw(metadata_schema=True)
-    assert "metadata_schema" in collections_of(recipe) and ("tier2", "metadata_schema", None) in plan_places(recipe)
+    assert "metadata_schema" in collections_of(recipe) and ("tier2", "metadata_schema_t2", "metadata_schema") in plan_places(recipe)
     assert "metadata_schema" in tables_no_plot_reads(recipe)
 
 
