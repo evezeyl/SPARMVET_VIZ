@@ -26,10 +26,11 @@ The data engine (tiers, keys, the opening build), the plot engine, data matching
 |---|---|---|
 | Data analysis template | A recipe as the deployment lists it. HOME runs a session's own copy of it (D-0954, D-0955) | |
 | Entity, key, attribute | The unit an id identifies (a sample, a site), the column that identifies it (it repeats in long tables), a descriptive column. Data-agnostic: "sample" is only an example (D-0512) | |
-| T1, T2, T3 | The tiers of a table: after its tier 1 steps, after its tier 2 steps, and the Result data (T3) of a plot. An empty tier equals the one before (D-0179, D-0343) | |
-| Result data (T3) | The last data table, the data that arrives at a plot (D-0662) | plot data, the plot's table |
-| The table the plot reads | T1, T2 or T3, depending on which tiers have steps (D-0646) | the plot's table |
-| Place | Where an audit step is written: a table at T1, at T2, or the Result data (T3) of a plot (D-0662) | scope by plot ("This plot only", "All plots") |
+| T1, named T2, named T3 | The places of a table: T1 is the table after its tier 1 steps; a named T2 is a table the recipe makes from it with its own steps; a named T3 reads a named T2 and has steps of its own. The recipe names each T2 and T3 (`ui_label` is required) and a table may have several (D-1426, D-1451) | tier 3 of a plot |
+| The figure of a plot | The picture. A plot entry holds no steps: it reads one place with `from:` (a T1, a named T2 or a named T3). No step is written at a figure (D-1426) | Result data (T3) as a place, plot data |
+| The table the plot reads | The place its `from:` names (D-1425, D-0646) | the plot's table |
+| Place | Where an audit step is written: the T1 of a table, a named T2, or a named T3 (D-0662, D-1466) | scope by plot ("This plot only", "All plots") |
+| Steps for this plot | A place the audit makes beside a named T3 that other plots also read, so that a step meant for one plot reaches that plot only. Only an audit step makes it, never the recipe maker (D-1612) | |
 | Places chosen; what the step reaches | The places the user picks in "Path of the data"; what is built from them, shown as information (D-0662) | |
 | Exploration filter | A filter that changes only the table viewed; never saved, never exported (D-0327) | preview filter that changes a plot |
 | Audit step, trial | A step added with a reason; a step being tried (D-0837) | My view (gone, D-0179) |
@@ -49,7 +50,7 @@ The tiers are a way to do each logical step once: shared steps sit early, and pl
 **What HOME does not do.**
 
 - HOME does not build or edit templates or plot specifications. In Audit mode it adds filter and drop steps to a copy of the recipe; the original is never touched (D-0102, D-0120, D-0143). Small aesthetic audit changes on the plot are deferred (D-0145).
-- An audit step changes data before the plot, never the plot's own steps (D-0120, D-0662).
+- An audit step changes data before the plot; a plot holds no steps of its own to change (D-0120, D-0662, D-1426).
 - HOME does not clean data. It never changes an id; the recipe's own `strip` may trim spaces at the ends of an id, and the app is to warn about every kind of look-alike id that the shared check finds, with a pointer to TEST_LAB (D-0593 to D-0596, D-0946, D-0996, D-1178 as replaced in part by D-1287; that warning is not built, section 19). Cleaning lives in TEST_LAB (D-0596).
 - HOME does not generate test data (TEST_LAB) or browse examples (GALLERY). There is no in-app handoff between user spaces: what moves between them moves as a file (a template, an export, a session zip), and GALLERY hands nothing into HOME (D-0008, ADR-093; `developer_workflow.md` section 7).
 - HOME shows no raw code: an audit step is a named action, never formula text built from user values (D-0023).
@@ -155,8 +156,8 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 **"Table to view"** (D-0310, D-0311; built). The data choice of the open plot: Source, T1, T2 or T3. With a table picked in the Tables section (below), the choice applies to that table.
 
 **The Tables section** (D-1397 to D-1400; built 2026-12-17, branch `task/exploration-tables`; words PROVISIONAL). A panel "Tables" in the LEFT panel (panel type `tables` in `config/ui/sidebars/home_standard_left.yaml`, shown under the flag `interactivity_enabled`, the gate of the data choice; `tables_list_ui`, `app/modules/tables_list.py`) lists every table of the recipe: the data tables, the additional tables, the joins and the metadata (D-1399). Tables only: no plot is listed, and the plot tabs stay. Under each name a line says "read by <plots>" or "no plot reads it". The radio marks the table the open plot reads; a plot tab click shows that plot's own table and the list marks it again (D-1398). A table picked from the list does not stay under another plot: a click on a plot tab (the tab changes) ends the pick, and so does a click on the tab of the plot already open (D-1415; `app/src/www/tab_reclick.js` sends `tab_reclick`, `_end_pick_on_reclick`). Choosing the table the open plot reads is following, not a pick. **With a table picked the plot area draws no plot** (D-1413, D-1416; built 2026-12-18, branch `task/tables-list-followup`; words PROVISIONAL): it lists the plots built from the table (its whole lineage, also after joins) as buttons named by the plot tabs, a click opens that plot's tab (its group, then the tab) with the plot's own table and ends the pick, and with no plot in the lineage it says "No plot for this table". No plot opens without a click. **T3 is not greyed** (D-1410, D-1420): a table has a T3 only where steps are written at it, none can be yet, so T3 equals T2 and the table shown is T2's; no empty entry is written; named T3s (D-1419) wait for question 248. **Source** lists the source files that feed the picked table, read-only (D-1414). This is the Tables list in Exploration only; it does not conflict with D-1423 (Audit mode: a double click on a table of the open plot's lineage keeps the plot above), which acts on the map in Audit mode, where the Tables list is not drawn.
-- A picked table that no plot reads: the plot area is the empty holder "No plot for this table" (D-1397, D-0808, D-0867; not an error), the data preview is that table and its title names it; T3 is greyed (a table has no Result data).
-- Source, T1 and T2 apply to the picked table with the same readers as for the table of a plot (`_resolve_active_lf` with the table in place of the plot's `target_dataset`). Source names the source tables that feed the picked table. A pick, like the data choice, clears the exploration filters with the notice of D-0311 (the key of the view holds the table).
+- A picked table that no plot reads: the plot area is the empty holder "No plot for this table" (D-1397, D-0808, D-0867; not an error), the data preview is that table and its title names it; T3 is greyed ("a table has no Result data of its own: T3 shows the table", `tables_list.py`).
+- Source, T1 and T2 apply to the picked table with the same readers as for the table of a plot (`_resolve_active_lf` with the table in place of the table the plot's `from:` names). Source names the source tables that feed the picked table. A pick, like the data choice, clears the exploration filters with the notice of D-0311 (the key of the view holds the table).
 - Viewing is exploration (D-0327): nothing changes a plot, a stored table or the export (D-1402: the README gets no new line).
 - Audit mode: the panel only says that tables are chosen in "Path of the data" (the metadata is not a place there, D-1400, decided again with the lineage review). Exploration keeps the pick while Audit mode is open, as it keeps the data choice (HOM-08); it is not saved in a session.
 - PROVISIONAL readings, the closest rule where no decision speaks (Eve confirms): a picked table that some plot reads (directly or through a join, the metadata included) keeps the open plot in the plot area, and the title of the preview names the table; T3 chosen before the pick reads as T2 while a table is picked, and the strip draws T2 then; the list and the strip are on the return list of `home_return.py`.
@@ -164,9 +165,9 @@ A recipe bug and a file problem cannot yet be told apart in every case: a step t
 | Choice | The data preview shows |
 |---|---|
 | Source | A source table as read from the file; a second list "Source table" picks which one |
-| T1 | The table the open plot reads, after tier 1 |
-| T2 | After tier 2 (equal to T1 when the table has no tier 2 steps) |
-| T3 | The Result data (T3): what the plot is drawn from |
+| T1 | The T1 of the table the open plot reads |
+| T2 | The named T2 on the path of the open plot (equal to T1 when the path has none) |
+| T3 | The table the open plot is drawn from: the place its `from:` names; it equals T1 or the named T2 when the plot reads that place (the choice then says "the table the plot shows") |
 
 Plots never show T1 (D-0001).
 
@@ -240,15 +241,15 @@ The same preview serves both modes. In Exploration it shows the table of "Table 
 The model, in six sentences (D-0662, D-0675, D-0553):
 
 1. An audit step is applied in data, never in a plot.
-2. Where it is applied is a place: a table at T1, at T2, or the Result data (T3) of a plot.
+2. Where it is applied is a place: the T1 of a table, a named T2 or a named T3. Never a figure.
 3. The scope of a step is the place or places the user chooses in "Path of the data". Nothing else says where a step goes (D-0531).
 4. What is built from a place follows by the recipe and is shown as information; it is not chosen and not ticked.
-5. At most one place on a path. Several places only for independent histories: the first places of several original tables (D-0547, D-0549, D-0555). A step wanted in several plots separately means choosing the Result data (T3) of each.
+5. At most one place on a path. Several places only for independent histories: the first places of several original tables (D-0547, D-0549, D-0555). A step wanted in one plot only is made with the choice "This step reaches" (section 11).
 6. What the user verifies is the table at the place.
 
 **Two kinds of step** (D-0022, D-0322). A condition on rows (filter by a value or a list of values) and a column drop. A removal by key is the third kind the check of an audit recipe allows (D-0322).
 
-**One mechanism at every tier** (D-0535, D-0541, D-0618; built). Every step is a node with its place (`T1:<table>`, `T2:<table>`, `T3:<plot>`). A step is added at the end of its tier (D-0146, D-0355). Steps run tier 1, then tier 2, then tier 3, and inside a tier in the order added (D-0096).
+**One mechanism at every tier** (D-0535, D-0541, D-0618; built). Every step is a node with its place (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, or the place "steps for this plot"). A step is added at the end of its tier (D-0146, D-0355). Steps run tier 1, then tier 2, then tier 3, and inside a tier in the order added (D-0096).
 
 **The audit copy** (D-0040, D-0102, D-0135, D-0954, D-0977; built). HOME builds an audit copy of the session's recipe from the applied steps and reads its tables. The original steps are never changed or removed there (D-0102). The audit copy's file form belongs to the export document (`export_specification.md` section 4).
 
@@ -270,7 +271,7 @@ The model, in six sentences (D-0662, D-0675, D-0553):
 
 In Audit mode only, a collapsible panel "Path of the data" below the mode row; it is open on entering Audit mode (D-0629, D-0644, D-0655; built, words and colours PROVISIONAL). It is never drawn without the audit flag.
 
-**The list** (D-0645, D-0866; built). Grouped by independent graph, in data-flow order (a table before what is built from it, plots last). One line per node: a plain name with a short tag ("Summary: Table, T1", "AMR Heatmap: Result data, T3", "Source file" (to be \"As received\", D-1282), "Figure"), "no plot" for a result table no plot reads, the number of its graph, and "[+ meta]" for a table that takes the metadata in. Names come from the recipe's `ui_label`, else the id with underscores as spaces; equal names get the id in brackets.
+**The list** (D-0645, D-0866; built). Grouped by independent graph, in data-flow order (a table before what is built from it, plots last). One line per node: a plain name with a short tag ("Summary: Table, T1", "AMR Heatmap: Result data, T3" for the figure of a plot (the words of `display_names.py`), a named place as "T2: <ui_label>" or "T3: <ui_label>", "Source file" (to be \"As received\", D-1282), "Figure"), "no plot" for a result table no plot reads, the number of its graph, and "[+ meta]" for a table that takes the metadata in. Names come from the recipe's `ui_label`, else the id with underscores as spaces; equal names get the id in brackets.
 
 **The map** (D-0629, D-0634, D-0898, D-0916, D-0925, D-0926; built). One dot per node, arrows left to right. A square is a table, a circle is a figure.
 
@@ -285,7 +286,7 @@ In Audit mode only, a collapsible panel "Path of the data" below the mode row; i
 
 Each meaning is said once, in the legend above the list (D-0854, D-0916; built). A hover or keyboard focus shows an outline and changes no colour (D-0926). Colours and sizes: `rules_css_style_spec.md` section 9g.
 
-**"As received" files and figures** (D-0631, D-0842, D-0899; the name D-1282; built under the name "source file"). The grey dots (the file as the pipeline delivered it) are at the start, one per original table, with an arrow into tier 1; the metadata is not drawn as its own source. A figure is a grey circle after its Result data. Neither can be chosen; each has its own "Show".
+**"As received" files and figures** (D-0631, D-0842, D-0899; the name D-1282; built under the name "source file"). The grey dots (the file as the pipeline delivered it) are at the start, one per original table, with an arrow into tier 1; the metadata is not drawn as its own source. A figure is a grey circle after the place it reads. Neither can be chosen; each has its own "Show".
 
 **Headings** (D-1281, D-1282, D-0859; **Built differs**, task LINEAGE-NAMING-SPACING-1). A map column that holds only the tier 1 of original tables is headed "App start (T1)"; a column that mixes tiers is headed "Level N" (a column is a level, not a tier: a joined table's tier 1 and an original table's tier 2 can share one). The dots keep T1, T2, T3 in their names and hover texts (D-0859, built for these since 2026-12-01). The hover texts of D-1282 (wording PROVISIONAL): "The file as the pipeline delivered it. It cannot be changed." for "As received", and "The first tables made from the input files. Your audit steps can start here." for "App start (T1)". The same words apply wherever these two things are named (map, list, legend, hover texts, user book). D-1281 refines D-0859 and D-0810 for the headings; D-1282 replaces in part D-0810 (the heading "Original Tables"). Built today: "Source files", "Original tables" and "Level N" (`libs/utils/src/utils/lineage_layout.py:239`).
 
@@ -315,7 +316,7 @@ How the lineage is computed (the walk, the readings of a step, renames) belongs 
 
 **Several chosen places** (D-0803, D-0890; built, words PROVISIONAL). The first clicked is shown; the band says "First clicked shown, N other places not shown. Select individually to show." The user shows one place at a time to verify it.
 
-**The item shown** (D-0653, D-0655; built). A table node shows its table (audited where an applied step changes it, original otherwise). A plot node shows its Result data (T3). With nothing shown, the table the open plot reads is shown. Every reader of "the table on screen" asks one reader (`audit_place_view`): the preview, its title and badge, the column chooser, the filter form, the band.
+**The item shown** (D-0653, D-0655; built). A table node shows its table (audited where an applied step changes it, original otherwise). A plot node shows the figure, and the table below it is the table the plot reads (the place its `from:` names). With nothing shown, the table the open plot reads is shown. Every reader of "the table on screen" asks one reader (`audit_place_view`): the preview, its title and badge, the column chooser, the filter form, the band.
 
 **The band** (D-0806; built, words PROVISIONAL). An amber line above the preview names the item shown and its state. The three states are always in words: "Original Recipe", "Audited: Steps applied to Recipe", "TRIAL: Nothing applied, saved, nor exported." It also says "No plot reads this table.", or that the open plot is not built from it. After a Restore it says "Restored session: N audit steps are applied." until the user shows something.
 
@@ -325,10 +326,10 @@ How the lineage is computed (the walk, the readings of a step, renames) belongs 
 |---|---|
 | A plot | "Plot shown: <name>", the audited plot, its badge, Reshuffle when the plot has a random layer, and Compare |
 | A table in the lineage of the plot that was open (D-1423; built, words PROVISIONAL) | The plot stays above (with its Compare), the table is shown below in the data preview, and one line says which is which: "Plot: <name>. Table below: <table>, on the way to this plot." The plot is forgotten when a table outside its lineage is shown, a plot is shown, or Audit mode is left |
-| A table plots are built from (not in the lineage of the plot that was open) | A note: "No figure: <name> is a table, not the Result data (T3) of a plot.", the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
+| A table plots are built from (not in the lineage of the plot that was open) | A note: "No figure: <name> is a table, not the Result data (T3) of a plot." (PROVISIONAL words as the code has them, `audit_shown.py`), the plots built from it named as information, and "To see a figure, choose a plot in Path of the data and press Show." |
 | A table no plot is built from | An empty plot holder, muted and centred: "No plot for this table". Not an error (D-0867, D-0877; `rules_css_style_spec.md` section 17) |
 
-D-0850 point 1 (a table shows a plot only when it is that plot's own target table) is not built; D-0877 keeps the note for a table with plots. The words are kept short and judged in the UI (D-0809).
+D-0850 point 1 (a table shows a plot only when it is the table that plot reads) is not built; D-0877 keeps the note for a table with plots. The words are kept short and judged in the UI (D-0809).
 
 **The plot shown is the open plot** (built). Every reader of "the open plot" (the filter form, the trial, the column chooser, the badge, the right panel) reads it. While a table is shown no plot is open for them; the plot area may still keep the last plot above for a table of its lineage (D-1423: `home_theater._track_held_plot`, `audit_shown.plot_kept_above`; a step written at the table is the table's, not the plot's).
 
@@ -347,7 +348,7 @@ D-0850 point 1 (a table shows a plot only when it is that plot's own target tabl
 1. The band (section 10).
 2. The switch "Step to create": "Condition on rows" or "Drop columns". One kind at a time (D-0672).
 3. The step in words: the staged rows, or the columns the chooser does not select.
-4. The one button "Try". When it cannot be tried it is off, with one plain sentence: no row staged; no table or Result data shown for a drop; no column deselected (D-0840, D-0878).
+4. The one button "Try". When it cannot be tried it is off, with one plain sentence: no row staged; no table shown for a drop; no column deselected (D-0840, D-0878).
 5. The fold-out of the answer (the places, what the step does there, "Discard"); it can be folded and scrolls inside 40 % of the window.
 
 **Which plots a step reaches** (D-1456, D-1469, D-1475, D-1514, D-1612, D-1613; built on branch `task/from-one-plot`, words PROVISIONAL). When the step is meant for ONE place and two or more plots are built from it, the bar shows the control "This step reaches": "Every plot that reads this table (N)" (the default, with the plots listed by name in the line under it before the step is added) or "Only <plot>". One plain line says which place will hold the step, before Try and again in the trial panel: the place itself when the plot is its only reader, else the next empty tier before the plot (a named T2, then a named T3), the place "steps for this plot" only when the plot reads a named T3 that other plots read. With a figure shown and nothing chosen, Try is off, the line says what to do and one click ("Show the table this plot reads") reaches the table; there is no new panel. The app never chooses or moves a step for the user. The rule (place and sentence) is one pure function, `app/modules/step_reach.py`, over `utils.step_for_one_plot`; the control follows R4 (it is mounted from a choice read isolated and is on the list of `home_return`). The step is stored with the plot it is for (`for_plot` on the step), so Save, Restore, import and the export carry it, and the hash of the steps changes when that plot changes.
@@ -412,9 +413,9 @@ The flow reads left to right (D-0778; built): build and Try on the left, check t
 
 ## 13. The right panel: Pipeline Audit
 
-**It follows the item shown** (D-0657, D-0779, D-0807; built). A plot: "My Adjustments - <name>" with the steps it is built from, at any tier. A table: its heading as the lineage writes it, with the steps written at that table or above it on its path.
+**It follows the item shown** (D-0657, D-0779, D-0807; built). A plot: "My Adjustments — <name>" with the steps of the places on the path to the place it reads. A table: its heading as the lineage writes it, with the steps written at that table or above it on its path.
 
-**One accordion per tier** (D-0779, D-0647; built). A table at T1 has Tier 1; at T2, Tiers 1 and 2; a plot, the tiers of the table it reads and its own Tier 3. A panel holds the recipe's own steps of that tier (violet), then the audit steps written there (another colour, under "My adjustments" in bold blue). The title counts both: "Tier 2 (3 recipe steps, 1 audit step)". All open when drawn; what the user folds is kept when the panel redraws.
+**One accordion per tier** (D-0779, D-0647; built). A table at T1 has Tier 1; a named place has the places that lead to it ("Tier 1", "T2: <ui_label>", "T3: <ui_label>"); a plot, the places on the path to the place it reads (`audit_tiers.py`). A panel holds the recipe's own steps of that tier (violet), then the audit steps written there (another colour, under "My adjustments" in bold blue). The title counts both. All open when drawn; what the user folds is kept when the panel redraws.
 
 **An audit step card** (D-0670, D-0681, D-0782, D-0920; built, words PROVISIONAL). "Written at <name>: Table, T1" (and for a table how many plots are built from there); the condition in words; the reason; "User verified (time, initials)" or "not marked as verified"; a line when its decision is written at some places only ("Written at 1 of 3 places of this decision; not at: ..."); a bin. When the decision is written at several places, the card says so before the bin is used (D-0920). A filter on a join key carries a key warning on its card and in the report; the operator is kept as the user chose it, never turned into its opposite (ADR-049 as amended, contract section 12g.3 and 12g.5, `app/handlers/audit_stack.py:352`; built).
 
@@ -601,11 +602,11 @@ The handler map and the ownership table are in `rules_ui_dashboard.md` section 6
 |---|---|
 | D-0026: attrition per step and a count in the figure caption | For each audit step, how many rows (entities) it removes, and the figure caption gives the count drawn. Not built: no `attrition` or caption count in `app/` or `libs/` (text search) |
 | D-0026 and D-1266: the first list of checks (`home_audit_steps.md` section 19, lines 576-582 and 601-618) | D-1266 (DECIDED IN PART) approves the checks named "in": counts, reach, large removal, used column, no effect or empty, later steps that summarise rows, incomplete removal (C3), technical block. Built or covered: reach (I2, the trial, section 11); used column (W4, refused, D-0927); no effect, in part ("removes no row" is said, D-0501; a repeat at the same place is warned, D-0819; an empty table or plot is not warned); technical block (B1). Not built: counts with entities as well as rows and entities that lose all their rows (I1); large removal (W1, default more than 20 % of rows or entities, a setting); later steps that summarise rows (C1, D-0820); incomplete removal (C3: the condition still matches elsewhere, also look-alike values such as `' S2'`, `'s2'`); the tick "I understand" on a warning, recorded and exported (source line 579). Not part of the approved first version: a group under 3 entities (W3) and the census (I3), named "later" in the list she saw; a plot losing a level (W2), never put to her. C2 was withdrawn by Eve on 2026-11-12. The order is settled (D-0820, D-0821, D-0845; task HOME-TRIAL-SENTENCES-1); W2, W3 and I3 are not approved and stay unbuilt (D-0501, D-0149) |
-| D-0023: the affected plot is the one whose Result data (T3) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
+| D-0023: the affected plot is the one whose table (the place it reads) content differs | Built in part as "table changed / no row changed" in the trial (section 11, D-0822); the per-line "picture changed" is not built |
 | ADR-099 (agreed 2026-11-11, `home_preview_filters.md` section 2): the Filters panel header names what it acts on, for example "Filters: T1 table of <name>" | Not built: no such header in `app/handlers/` (text search). The data badge says "N preview filter(s) on, not saved; they change this table only, never a plot" (`app/modules/view_badge.py:147`) |
 | D-1265: the reason box offers the tags already used as suggestions, if it does not cost much (DECIDED with its condition) | Not built |
 | D-0027: a read-only pop-up per node, in its own window, made by a pure function | The text area of "Path of the data" gives the node's facts (section 9); a pop-up in its own window is not built |
-| D-0199, D-0200: the node the user picks expresses the intent | A sample removed early in the lineage is removed everywhere after it; a year hidden only from one figure is a step at that plot's Result data (T3), and the report says so. The sentence goes into the user help with examples (D-0200); the help text is not written |
+| D-0199, D-0200: the node the user picks expresses the intent | A sample removed early in the lineage is removed everywhere after it; a year hidden only from one figure is a step for that plot only ("This step reaches" > "Only <plot>"), and the report says so. The sentence goes into the user help with examples (D-0200); the help text is not written |
 
 **Proposals and design intent: no decision of Eve, or conflicting records** (kept so they are not lost; none is to be built without her yes):
 
@@ -734,7 +735,7 @@ The numbers "(rules line N)" below are the line numbers of the rules files as th
   **Reactive dependency graph:**
 
   ```
-  active_group_tab ──► active_plot_subtab ──► T3 table of the plot
+  active_group_tab ──► active_plot_subtab ──► table the plot reads
                                             │
                           home_mode ───────►│──► plot render (Exploration: the Result; Audit: + audit steps)
                           audit_pipeline ──►│
