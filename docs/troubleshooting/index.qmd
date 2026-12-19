@@ -644,6 +644,23 @@ The file is always read as a tab-separated file; `source` accepts only `type` an
 
 ---
 
+## A place that cannot be written (D-1553; wording PROVISIONAL)
+
+### `app-folder-cannot-be-written` {#app-folder-cannot-be-written}
+
+**Problem:** one line of the form `<what> could not be written in <place>: <reason>. Suggestion: <what to do>`. The reason is told from the operating system's own error:
+the app has no right to write there, the folder is read-only, the disk is full or the quota is used up, or the system's own words. At the start the app stops with
+`Cannot start: the folder '<place>' cannot be made (...)` for the folders it builds in `user_data`; it starts with a warning when the sessions folder cannot be written
+(sessions cannot be saved); it starts with a console line when the stored tables cannot be cleaned (the first action that needs them says it again).
+In an export or an import the line is shown as an error notification, and an export hands over a zip that holds only `EXPORT_NOT_CREATED.txt`.
+
+**Fix:** give the user that runs the app the right to write in the place named (or make it writable, or free disk space when the reason is "disk is full"), or name
+another folder in `locations.user_data` of the deployment file. The system's temporary folder is a place of this kind: set the `TMPDIR` environment variable to a folder that can be written.
+
+**Source:** `app/shared/write_failure.py`, `app/modules/temp_folder.py`, `app/handlers/export_handlers.py`, `app/modules/session_manager.py`, `app/src/bootloader.py`.
+
+---
+
 ## Adding New Errors to This Catalog
 
 When a new `DeploymentError` is authored anywhere in the codebase:
