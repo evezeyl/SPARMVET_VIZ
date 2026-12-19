@@ -555,6 +555,28 @@ class TestThirdReviewCli:
         done = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--only", "recipes/r2.yaml", "--mapping", str(mapping), "--apply")
         assert done.stdout.count("REFUSED") >= 2 and "t2.yaml" in done.stdout and snapshot(tmp_path / "recipes") == before
 
+    def test_a_private_neighbour_is_never_opened_by_the_search_and_is_named_as_not_checked(self, tmp_path, monkeypatch):
+        mapping = self.shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").rename(tmp_path / "recipes" / "app_surveillance_n.yaml")
+        opened = []
+        def spy(real):
+            def read(self, *a, **k):
+                opened.append(str(self))
+                return real(self, *a, **k)
+            return read
+        for name in ("read_text", "read_bytes"):
+            monkeypatch.setattr(Path, name, spy(getattr(Path, name)))
+        monkeypatch.chdir(tmp_path)
+        code = cli.main(["--project-root", str(tmp_path), "--only", "recipes/r1.yaml", "--mapping", str(mapping)])
+        assert code == 0 and any(p.endswith("r1.yaml") for p in opened)
+        assert not any("app_surveillance_n" in p for p in opened)
+
+    def test_the_not_checked_line_names_the_private_neighbour(self, tmp_path):
+        mapping = self.shared(tmp_path)
+        (tmp_path / "recipes" / "r2.yaml").rename(tmp_path / "recipes" / "app_surveillance_n.yaml")
+        dry = run_cli(tmp_path, "--only", "recipes/r1.yaml", "--mapping", str(mapping))
+        assert "NOT CHECKED" in dry.stdout and "app_surveillance_n.yaml" in dry.stdout and "t2.yaml" in dry.stdout
+
     def test_a_recipe_that_includes_nothing_rewritten_is_not_refused_for_a_neighbour(self, tmp_path):
         project(tmp_path)
         (tmp_path / "recipes" / "other.yaml").write_text(OLD_RECIPE.replace("id: r", "id: other"), encoding="utf-8")

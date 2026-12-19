@@ -118,11 +118,11 @@ def apply_refusal(targets, project: Path, private_ok: bool = False):
     return None
 
 
-def shared_include_problems(outcomes: dict, private_ok: bool) -> tuple:
+def shared_include_problems(outcomes: dict) -> tuple:
     """({recipe: why it is refused}, notes). A file that a recipe of the run includes and that the run rewrites must be right for EVERY recipe that includes
     it: the folders of the recipes of the run (and their subfolders) are searched for other recipes that include it. One outside the run refuses the recipe
-    (both must be named in one command); one inside the run must plan exactly the same new text for it, or both are refused. A private recipe that is not
-    named is not opened in a normal run: it is named in a note instead. With --include-private (the person named her files) it is searched too."""
+    (both must be named in one command); one inside the run must plan exactly the same new text for it, or both are refused. A private recipe is opened
+    only when the person names it (--only FILE --include-private): one that is not named is listed in a NOT CHECKED line instead."""
     written = {}
     for path, out in outcomes.items():
         if out.refused is None:
@@ -137,7 +137,7 @@ def shared_include_problems(outcomes: dict, private_ok: bool) -> tuple:
         for candidate in sorted(folder.rglob("*.yaml")):
             if candidate.resolve() in in_run or candidate.name.endswith(".data.yaml"):
                 continue
-            if is_private(candidate) and not private_ok:
+            if is_private(candidate):
                 not_opened.append(candidate)
                 continue
             if is_recipe_file(candidate) and candidate not in others:
@@ -162,9 +162,11 @@ def shared_include_problems(outcomes: dict, private_ok: bool) -> tuple:
                        f"{'is refused' if out.refused else 'does not get the same new text for it'}: both would not be right afterwards; nothing was written")
                 for each in writers + [path]:
                     refused.setdefault(each, why)
-        if not_opened:
-            notes.append(f"NOT CHECKED: the private recipe(s) {', '.join(p.name for p in not_opened)} were not opened (a normal run never opens them), so it was "
-                         f"not checked whether they include {name}, which this run rewrites")
+    if not_opened:
+        names = sorted(Path(t).name for t in written)
+        notes.append(f"NOT CHECKED: the private recipe(s) {', '.join(p.name for p in not_opened)} were not opened (a private recipe is opened only when you "
+                     f"name it with --only FILE --include-private), so it was not checked whether they include one of the {len(names)} included file(s) this "
+                     f"run rewrites ({', '.join(names[:3])}{', ...' if len(names) > 3 else ''}); if one does, name it with --only too")
     return refused, notes
 
 
@@ -321,7 +323,7 @@ def main(argv=None) -> int:
                 out.refused, out.files = problem, {}
         outcomes[path] = out
     private_ok = bool(args.only and args.include_private)
-    shared, shared_notes = shared_include_problems(outcomes, private_ok)
+    shared, shared_notes = shared_include_problems(outcomes)
     for path, why in shared.items():
         outcomes[path].refused, outcomes[path].files = why, {}
     # a file included by two recipes that would get two different texts: both recipes are refused

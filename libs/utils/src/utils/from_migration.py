@@ -1170,7 +1170,8 @@ def starter_mapping(path, key: str) -> Tuple[Optional[str], List[str]]:
         return None, []
     text = (f"# STARTER MAPPING for {key}, written by migrate_from_keyword.py --write-mapping.\n"
             "# Every id and every ui_label below is a PROPOSAL made from what the recipe holds: rename them, they are yours to choose.\n"
-            "# Fill every `why: ''` (the reason this place exists) or delete the line: the migration refuses an empty one.\n"
+            "# Fill every `why: ''` below (the reason this place exists) or delete the line: the migration refuses an empty one. Only a place that several\n"
+            "# plots share has one; plots with the same steps but other comments get a place each, so that every comment is kept.\n"
             "# The tool never merges two tables and never moves a step by itself; add `join_merges` by hand only if you want it.\n"
             f"recipes:\n  {key}:\n    places:\n" + "\n".join(blocks) + "\n    plots:\n" + "\n".join(plot_lines) + "\n")
     return text, [f"{len(blocks)} place(s) proposed"]
@@ -1418,7 +1419,7 @@ def pending_problem(recipe: Path) -> Optional[str]:
     if problem:
         return problem
     give_up = (f"if you restored or changed it on purpose and want to keep it, delete {pending_file(recipe).name} and every file ending in {TEMP_SUFFIX} "
-               f"beside your files, then run again")
+               f"beside your files, move the {BACKUP_SUFFIX} files to another folder (they hold your originals), then run again")
     for target in plan["targets"]:
         path = Path(target["path"])
         if hashlib.sha256(target["new_text"].encode("utf-8")).hexdigest() != target["new_sha256"]:

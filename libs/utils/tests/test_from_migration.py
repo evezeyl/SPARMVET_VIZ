@@ -983,9 +983,11 @@ class TestThirdReviewInterrupted:
         path, out = TestWriting().setup(tmp_path)
         (tmp_path / "t2.yaml").write_text("steps: []\n# changed meanwhile\n", encoding="utf-8")
         before = snapshot(tmp_path)
-        with pytest.raises(fm.NotPlaced, match="t2.yaml changed after the plan"):
-            fm.write_outcome(path, out.files, out.order, originals=out.originals)
-        assert snapshot(tmp_path) == before
+        assert "t2.yaml changed after the plan" in fm.write_problem(out.files, originals=out.originals)              # the dry run says it too
+        for backup in (True, False):                                      # also without a copy, where nothing else would notice
+            with pytest.raises(fm.NotPlaced, match="t2.yaml changed after the plan"):
+                fm.write_outcome(path, out.files, out.order, backup=backup, originals=out.originals)
+            assert snapshot(tmp_path) == before
 
     def test_a_disk_error_while_finishing_says_how_many_are_written_and_the_next_run_finishes(self, tmp_path, monkeypatch):
         path, out, _ = self.interrupted(tmp_path, monkeypatch, ("fsync", 3))
