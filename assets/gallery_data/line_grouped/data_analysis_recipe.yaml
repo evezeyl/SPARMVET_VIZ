@@ -34,10 +34,10 @@ analysis_groups:
           Drawn with geom_line; x is year, y is mean_resistance, color is species.
         taxonomy: {family: Evolution, pattern: '1 Year, 1 Numeric, 1 Categorical', difficulty: Intermediate, show: trend,
           sample_size: medium+}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: mean_resistance, color: species}
         layers:
-          - {name: geom_line, params: {size: 1.0}}
-          - {name: geom_point, params: {size: 2}}
-          - {name: labs, params: {x: Year, y: Resistant isolates (%), color: Species}}
-          - {name: theme_minimal, params: {}}
+          - {name: plotnine_geom_line, params: {size: 1.0}}
+          - {name: plotnine_geom_point, params: {size: 2}}
+          - {name: plotnine_labs, params: {x: Year, y: Resistant isolates (%), color: Species}}
+          - {name: modif_theme_minimal, params: {}}

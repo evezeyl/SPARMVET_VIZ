@@ -24,7 +24,7 @@ data_schemas:
       resistance_rate: {type: Float64}
     tier1: {steps: []}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -37,12 +37,12 @@ analysis_groups:
           Drawn with geom_point; x is year, y is resistance_rate, color is species.
         taxonomy: {family: Correlation, pattern: '2 Numeric, 1 Categorical', difficulty: Simple, show: relationship,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {x: year, y: resistance_rate, color: species}
         layers:
-          - {name: geom_point, params: {alpha: 0.7, size: 2}}
-          - {name: geom_smooth, params: {method: lm, se: true, alpha: 0.15}}
-          - name: labs
+          - {name: plotnine_geom_point, params: {alpha: 0.7, size: 2}}
+          - {name: plotnine_geom_smooth, params: {method: lm, se: true, alpha: 0.15}}
+          - name: plotnine_labs
             params:
               title: Resistance trend with a linear fit
               x: Year

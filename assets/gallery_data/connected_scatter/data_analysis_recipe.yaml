@@ -27,7 +27,7 @@ data_schemas:
       steps:
         - {action: polars_sort, by: [drug_class, year], maintain_order: true}
 plot_defaults:
-  theme: theme_bw
+  theme: modif_theme_bw
 
 analysis_groups:
   example:
@@ -39,13 +39,13 @@ analysis_groups:
         description: >-
           Drawn with geom_path; x is resistance_rate, y is consumption_ddd, group is drug_class, color is drug_class; each point is labelled with its year.
         taxonomy: {family: Correlation, pattern: 2 Numeric, difficulty: Intermediate, show: trend, sample_size: any}
-        target_dataset: example
+        from: example
         mapping: {x: resistance_rate, y: consumption_ddd, group: drug_class, color: drug_class, label: year}
         layers:
-          - {name: geom_path, params: {size: 0.8, arrow: null}}
-          - {name: geom_point, params: {size: 3}}
-          - {name: geom_text, params: {size: 8, va: bottom, nudge_y: 0.04}}
-          - name: labs
+          - {name: plotnine_geom_path, params: {size: 0.8, arrow: null}}
+          - {name: plotnine_geom_point, params: {size: 3}}
+          - {name: plotnine_geom_text, params: {size: 8, va: bottom, nudge_y: 0.04}}
+          - name: plotnine_labs
             params:
               title: Antibiotic consumption and resistance, labelled by year
               x: Resistant isolates (%)

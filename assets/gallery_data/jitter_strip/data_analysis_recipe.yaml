@@ -34,10 +34,10 @@ analysis_groups:
           Drawn with geom_jitter; x is species, y is resistance_pct, color is species.
         taxonomy: {family: Comparison, pattern: '1 Numeric, 1 Categorical', difficulty: Simple, show: distribution,
           sample_size: individual points}
-        target_dataset: example
+        from: example
         mapping: {x: species, y: resistance_pct, color: species}
         layers:
-          - {name: geom_jitter, params: {width: 0.2, alpha: 0.6, size: 2, random_state: 0}}
-          - {name: labs, params: {x: Species, y: Resistant isolates (%)}}
-          - {name: guide_none, params: {mapping: color}}
-          - {name: theme_minimal, params: {}}
+          - {name: modif_geom_jitter, params: {width: 0.2, alpha: 0.6, size: 2, random_state: 0}}
+          - {name: plotnine_labs, params: {x: Species, y: Resistant isolates (%)}}
+          - {name: step_guide_none, params: {mapping: color}}
+          - {name: modif_theme_minimal, params: {}}
