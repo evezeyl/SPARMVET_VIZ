@@ -30,7 +30,7 @@ def _plots():
             raw = ConfigManager(str(folder / f"{data_analysis_recipe}.yaml")).raw_config
             for group in raw.get("analysis_groups", {}).values():
                 for plot_id, entry in group.get("plots", {}).items():
-                    yield pytest.param(folder, data_analysis_recipe, plot_id, entry["target_dataset"], id=f"{data_analysis_recipe}-{plot_id}")
+                    yield pytest.param(folder, data_analysis_recipe, plot_id, entry["from"], id=f"{data_analysis_recipe}-{plot_id}")
 
 
 @pytest.fixture(scope="module")
