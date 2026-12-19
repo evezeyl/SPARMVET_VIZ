@@ -713,10 +713,11 @@ Your answer (Eve, 2026-12-19): points 1 to 4 answered above. (5) a: add the filt
 
 It blocks nothing: the migration uses the proposed names as PROVISIONAL and you fix them when you review the demo recipes.
 - (1) The table of ids and labels per recipe: yes, or your corrections. The five least sure: one_row_per_sample (or sample_resistance), plasmid_counts (or plasmid_samples), samples_with_era (or samples_2023_2025), hits_by_virulence_count (or rows_by_virulence_count), percent_typed (or isolate_percent_typed).
+  Your answer (Eve, 2026-12-19) to (1): yes. The proposed ids and labels of all 20 places are accepted as PROVISIONAL, including the five least sure; she fixes them when she reviews the demo recipes.
 - (2) Some ids must be short (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one) because Windows limits the path length. (a) accept short ids, the label says the rest (recommended); (b) shorten the table ids (stored names change); (c) a longer limit (a smaller choice of folders on Windows).
 - (3) The place that keeps one row per sample takes the first gene hit of each sample, so its gene columns show one hit, not the whole sample. (a) the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)" (recommended, you read the label in Audit); (b) only a comment in the recipe.
 
-Your answer: ______
+Your answer (Eve, 2026-12-19): (1) yes, the proposed ids and labels are accepted as PROVISIONAL (she fixes them when she reviews the demo recipes). (2) a: accept short ids now (at most 15 characters in the PlasmidFinder table, 19 in the ResFinder one); the label says the rest. Her remarks: ids could be generated with the label the user-facing name; the real problem is WINDOWS path length, so a GOOD SOLUTION is needed at the refactor. READING, flagged: study then an id that is independent of the stored name (the author writes a readable id, the stored file name is made from a short code of it, the readable id kept inside the file; touches stored names), not decided. (3) a: the label says it: "One row per sample, with the multi-resistance flag (gene columns show the first hit only)".
 
 ## Counts
 
