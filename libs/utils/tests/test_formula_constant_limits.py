@@ -8,9 +8,10 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest libs/utils/tests/test_formula_con
 """
 import signal
 
+import polars as pl
 import pytest
 
-from utils.formula_check import MAX_CONSTANT_BITS, formula_problems
+from utils.formula_check import MAX_CONSTANT_BITS, evaluate_formula, formula_problems
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +41,7 @@ POWER_REFUSED = [
 @pytest.mark.parametrize("formula", POWER_REFUSED)
 def test_a_power_of_constants_that_would_be_too_large_is_refused(formula):
     problems = formula_problems(formula)
-    assert problems and "power of constants" in problems[0], problems
+    assert problems and "digits" in problems[0] and "smaller power" in problems[0], problems
 
 
 POWER_ALLOWED = [
@@ -88,7 +89,7 @@ def test_a_deep_chain_is_judged_quickly_and_a_growing_one_is_refused():
     small = "(" * 30 + "1**1" + ")**2" * 30           # stays 1
     assert formula_problems(small) == []
     growing = "(" * 30 + "2**2" + ")**2" * 30          # would be 2 ** (2 ** 31): refused after a few levels, never computed
-    assert any("power of constants" in p for p in formula_problems(growing))
+    assert any("digits" in p for p in formula_problems(growing))
 
 
 METHOD_REFUSED = ["'a'.replace('a','b')", "['a','b'].count('a')", "('a'+'b').replace('a','b')", "'a'.replace('a','bb').replace('b','cc')"]
@@ -103,3 +104,21 @@ def test_no_method_is_called_on_a_text_or_list_written_in_the_formula(formula):
 def test_a_method_on_a_literal_made_with_pl_lit_stays_allowed():
     assert formula_problems("pl.lit('a').str.replace('a', 'b')") == []
     assert formula_problems("pl.col('a').str.replace('a', 'b')") == []
+
+
+def test_a_negative_power_written_out_is_allowed_and_equals_plain_polars():
+    df = pl.DataFrame({"a": [1.0, 2.0, 4.0]})
+    assert evaluate_formula("10**-3") == 10 ** -3
+    assert df.select(evaluate_formula("pl.col('a') ** -2").alias("r")).equals(df.select((pl.col("a") ** -2).alias("r")))
+    assert df.select(evaluate_formula("pl.col('a') * 10**-3").alias("r")).equals(df.select((pl.col("a") * 10 ** -3).alias("r")))
+
+
+@pytest.mark.parametrize("formula", ["10**-3", "2**-100", "pl.col('a')**-1", "1e3**-2"])
+def test_negative_powers_up_to_the_same_size_are_allowed(formula):
+    assert formula_problems(formula) == []
+
+
+@pytest.mark.parametrize("formula", ["10**-101", "pl.col('a')**-1000", "10**-pl.col('a')", "10**(1+1)", "10**-True"])
+def test_a_larger_or_computed_exponent_is_refused_and_the_words_say_what_to_write(formula):
+    problems = formula_problems(formula)
+    assert problems and "written out, from -100 to 100" in problems[0], problems

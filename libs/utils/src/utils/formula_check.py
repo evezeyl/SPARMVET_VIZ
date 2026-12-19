@@ -354,6 +354,16 @@ def _constant_number(node: ast.AST):
     return None
 
 
+def _literal_exponent(node: ast.AST):
+    """The number of an exponent written out as a number, with or without a sign (`3`, `-3`, `2.5`); None for anything else (a name, a sum, a bool)."""
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        inner = _literal_exponent(node.operand)
+        return None if inner is None else (-inner if isinstance(node.op, ast.USub) else inner)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    return None
+
+
 class _Checker:
     """Walks the syntax tree; `kind` of an expression is 'module', 'expr', or a namespace name."""
 
@@ -505,16 +515,15 @@ class _Checker:
         if operator is ast.LShift:
             self.refuse("<< is not allowed")
         if operator is ast.Pow:
-            exponent = node.right
-            if not (isinstance(exponent, ast.Constant) and isinstance(exponent.value, (int, float))
-                    and abs(exponent.value) <= MAX_EXPONENT):
-                self.refuse(f"an exponent must be a constant number up to {MAX_EXPONENT}")
+            exponent = _literal_exponent(node.right)
+            if exponent is None or abs(exponent) > MAX_EXPONENT:
+                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), not a column or a calculation")
             else:
                 try:
                     _constant_number(node)
                 except _TooBig:
-                    self.refuse(f"a power of constants may not make a number of more than {MAX_CONSTANT_BITS} bits "
-                                "(the base is itself a power, or built from constants, and the result would be too large)")
+                    self.refuse(f"a power of numbers may not make a number of more than about {MAX_CONSTANT_BITS * 3010 // 10000} digits "
+                                "(the base is itself a power, or built from numbers, and the result would be too large); use a smaller power, or write the number out")
         if operator in (ast.Mult, ast.Mod):
             for side in (node.left, node.right):
                 if _constant_not_number(side):
@@ -707,10 +716,9 @@ class _FunctionChecker(ast.NodeVisitor):
 
     def visit_BinOp(self, node: ast.BinOp) -> None:
         if isinstance(node.op, ast.Pow):
-            exponent = node.right
-            if not (isinstance(exponent, ast.Constant) and isinstance(exponent.value, (int, float))
-                    and not isinstance(exponent.value, bool) and abs(exponent.value) <= MAX_EXPONENT):
-                self.refuse(f"an exponent must be a constant number up to {MAX_EXPONENT}")
+            exponent = _literal_exponent(node.right)
+            if exponent is None or abs(exponent) > MAX_EXPONENT:
+                self.refuse(f"an exponent must be a number written out, from -{MAX_EXPONENT} to {MAX_EXPONENT} (for example 3, -3 or 0.5), not a column or a calculation")
         elif not isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Mod, ast.FloorDiv)):
             self.refuse(f"the operator {type(node.op).__name__} is not allowed")
         self.visit(node.left)
