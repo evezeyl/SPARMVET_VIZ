@@ -59,8 +59,11 @@ def join(**keys):
 
 
 def recipe(*steps, tier2=()):
-    """The part of a recipe `extract_primary_keys` reads: one join with its tier-1 steps and its tier-2 steps."""
-    return {"joins": {"J": {"tier1": {"steps": list(steps)}, "tier2": {"steps": list(tier2)}}}}
+    """The part of a recipe `extract_primary_keys` reads: one join with its tier-1 steps and the steps of a named T2 (the old single `tier2` is refused by the check and never read, D-1280)."""
+    join = {"tier1": {"steps": list(steps)}}
+    if tier2:
+        join["tier2"] = {"t2": {"from": "J", "steps": list(tier2)}}
+    return {"joins": {"J": join}}
 
 
 def plotted(*join_steps):

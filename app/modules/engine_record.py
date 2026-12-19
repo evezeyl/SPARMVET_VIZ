@@ -23,6 +23,7 @@ from typing import Any, Dict, Iterable, Tuple
 
 from utils import engines
 from utils.recipe_graph import build_graph
+from utils import recipe_tiers
 from utils.recipe_tiers import NAMED_KINDS, collection_body
 
 # What a named place with no steps is recorded as: nothing ran, the place equals the one it reads.
@@ -40,7 +41,7 @@ def _place_record(raw: dict, graph: Any, node_id: str) -> dict:
     """One named place: its kind, the id of the place it reads, and the engine that ran it (`utils.engines.place_engine`, the one the build chooses with)."""
     node = graph.node(node_id)
     place = graph.place_entry(node_id)
-    return {"kind": node.kind, "reads": place.get("from"), "engine": engines.place_engine(raw, place) if place.get("steps") else NOT_RUN}
+    return {"kind": node.kind, "reads": place.get("from"), "engine": engines.place_engine(raw, place) if recipe_tiers.step_list({"place": place}, "place") else NOT_RUN}
 
 
 def engine_record(raw: dict, plots: Iterable[Tuple[str, Any]], drawn: Dict[str, dict]) -> dict:

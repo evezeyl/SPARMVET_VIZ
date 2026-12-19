@@ -45,8 +45,8 @@ class ReachPlan:
 
 
 def readers_of(graph: RecipeGraph, place: Optional[str]) -> List[str]:
-    """The plots built from `place` (it, or a table below it): the plots a step written there reaches (D-1475), in the order of the recipe. Empty for a node the graph does not have and for a figure."""
-    if graph is None or not place or not graph.has_node(place) or graph.node(place).kind == "P":
+    """The plots built from `place` (it, or a table below it): the plots a step written there reaches (D-1475), in the order of the recipe. Empty for a node the graph does not have, for a figure and for no graph (a screen with no recipe open)."""
+    if not isinstance(graph, RecipeGraph) or not place or not graph.has_node(place) or graph.node(place).kind == "P":
         return []
     return list(graph.plots_reading(place))
 

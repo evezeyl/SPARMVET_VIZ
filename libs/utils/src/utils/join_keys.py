@@ -316,7 +316,7 @@ def recipe_join_keys(raw: Any) -> List[str]:
         steps = list(recipe_tiers.step_list(join, "tier1"))
         for tier in recipe_tiers.NAMED_TIERS:                     # a join step may be written in a named T2 or T3 of the joined table (the old single `tier2` is refused, F02)
             for place in recipe_tiers.named_places(join, tier).values():
-                steps += [s for s in place.get("steps") or [] if isinstance(place.get("steps"), list)]
+                steps += recipe_tiers.step_list({"place": place}, "place")
         for step in steps:
             if isinstance(step, dict) and step.get("action") in JOIN_ACTIONS:
                 left, right = key_columns(step)
