@@ -262,7 +262,7 @@ def test_the_table_in_home_and_the_rerun_of_the_exported_recipe_give_the_rows_wr
     (step,) = translate_t3_node({"node_type": "filter_row", "params": row})
     world.write_data_analysis_recipe(steps_tier2=[step])
     keys = world.orch.compute_data_analysis_recipe_keys("tiny")
-    rerun = world.orch.materialize_tier2("tiny", "C", world.anchor, keys=keys).collect()
+    rerun = world.orch.materialize_tier2("tiny", "C_t2", world.anchor, keys=keys).collect()
     assert sorted(rerun["sample_id"].to_list()) == want
 
 
