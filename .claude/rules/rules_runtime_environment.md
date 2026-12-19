@@ -12,7 +12,6 @@ deps:
 
 ## 1. System & IDE Truths (Pinned Lifecycle)
 
-- **IDE Version:** Antigravity v1.19.6 (STABLE/PINNED).
 - **OS:** Fedora 43 KDE X1 (Velocifero Compute).
 - **Update Policy:** `update.mode: none` (DNF pinned). Do not attempt to upgrade generic apt/dnf OS layers outside of explicit commands.
 - **VENV Enforcement:** All execution MUST occur exclusively within the `./.venv/bin/python` environment at the project root.
@@ -102,4 +101,4 @@ non-`utils` cross-lib dependency.
 
 - The path to the active Python interpreter MUST be defined in the deployment file in config/deployment/ (e.g., `runtime: {python_interpreter: "./.venv/bin/python"}`).
 - UI components and scripts MUST fetch this path via the Bootloader rather than hardcoding environment-specific strings.
-- D-0263 decides to remove the interpreter key; the wording of this rule waits for Eve (ONE-PYTHON-RULE-WORDING-1); the code still requires it (`bootloader.py:1143-1149`; `deployment_template.yaml` holds it).
+- D-0263 decides to remove the interpreter key; the wording of this rule waits for Eve (ONE-PYTHON-RULE-WORDING-1); the code still requires it (`Bootloader.get_python_path`; `deployment_template.yaml` holds it).

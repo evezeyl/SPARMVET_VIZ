@@ -104,7 +104,7 @@ Design (`gallery_enabled` independent; the escape hatch editable only with `data
 Eight app features files exist (`config/app_features/`):
 - **Six standard app features files:** static, simple, advanced, standalone, developer, qa.
 - **Two demo app features files:** demo-vetinst (disabled reference), web-demo (minimal interaction).
-- **Note:** `qa` is a CI/headless-test app features with the same gates as `developer` plus `automation.ghost_save: false` for deterministic Playwright runs.
+- **Note:** `qa` is a CI/headless-test app features with the same gates as `developer` plus `automation.ghost_save.enabled: false` for deterministic Playwright runs.
 
 | Flag | static | demo-vetinst | simple | web-demo | advanced | standalone | developer | qa |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -133,7 +133,7 @@ Design (the other keys of an app features file: `data_analysis_recipe_selector.v
 `Bootloader._load_app_features_config` applies these resolution rules immediately after reading the YAML, before caching the config. `AppFeaturesValidator.validate()` warns about the same violations at startup (Rule 5). All call sites see already-resolved flags via `bootloader.is_enabled(flag)`.
 
 1. If `interactivity_enabled == False`:
-   - Force `t3_sandbox_enabled = False` (as built, `bootloader.py:760-769`)
+   - Force `t3_sandbox_enabled = False` (as built, the Group B loop of `Bootloader`)
    - Force `session_management_enabled = False`
    - Print `[Bootloader] WARNING: <flag>=True ignored — interactivity_enabled=False` for each overridden flag.
    - **`comparison_mode_enabled` is NOT forced: it is FATAL (D-1535; built, `AppFeaturesValidator` Rule 6b).** If `comparison_mode_enabled == True` and `interactivity_enabled == False`, judged on the flags of the file together with the deployment's `app_features_override`, the validator refuses the start with one plain line naming both flags (words PROVISIONAL: "comparison_mode_enabled is true but interactivity_enabled is false: comparison needs interactivity") and saying whether a value came from the override, as Rule 6 does. With the audit on as well, the one line is still this one, because of comparison. The Bootloader does not rewrite the value.
@@ -191,7 +191,7 @@ if app features in ("pipeline-exploration-advanced", "standalone", "developer"):
     tier_choices["T3"] = "My adjustments"
 ```
 
-**Corollary:** If a behavior needs gating but no flag exists, add a flag to all six templates and use that flag. Do not add an app features name check.
+**Corollary:** If a behavior needs gating but no flag exists, add a flag to every app features file and use that flag. Do not add an app features name check.
 
 **Verification Status:** Verified clean 2026-05-09 by manual grep of `app/handlers/ app/src/`. No runtime `app features ==` or `app features in (...)` comparisons found in control flow. All app features gating now uses `bootloader.is_enabled(flag)`. Task 25-O is **complete**. To catch future regressions, re-run at next release:
 ```bash

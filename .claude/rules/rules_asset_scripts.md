@@ -23,10 +23,10 @@ To ensure user accessibility directly from terminal windows:
 It is critical to logically segregate the tools created in this specific layer:
 
 - **A. Functional Assistants (Bootstrappers)**
-  - *Definition*: Scripts that generate permanent data analysis recipe files (`create_data_analysis_recipe.py`) or apply standards (`debug_apply_data_analysis_recipe_standards.py`).
+  - *Definition*: Scripts that generate permanent data analysis recipe files (`create_data_analysis_recipe.py`).
   - *Impact*: Direct modification or generation of foundational tracking and schema data (YAML/JSON).
 - **B. Suggestive Tools (Test Data / Synthesis)**
-  - *Definition*: Scripts meant solely to create mock TSVs (`create_test_data.py`) or synthetic relational models for verifying schemas without real patient data.
+  - *Definition*: Scripts meant solely to create mock TSVs (`gallery_synthetic_data.py`, `cgmlst_synthetic_data.py`) or synthetic relational models for verifying schemas without real patient data.
   - *Impact*: MUST be strictly scoped to outputting to `tmp/` or explicitly requested test data directories (`tests/data/`). Never to default raw data roots.
 
 ## 4. Data Priority Hierarchy
@@ -34,5 +34,5 @@ It is critical to logically segregate the tools created in this specific layer:
 When resolving sources for a pipeline script located in `assets/scripts/`, the script MUST obey the following fallback hierarchy to determine target files:
 
 1. **CLI Override**: Always prioritized first (e.g., explicitly given via `--data /path/to/my_data.tsv`).
-2. **Data analysis recipe Key**: Secondary priority (e.g., retrieving the location through `parse(data_analysis_recipe_yaml)['source']`).
+2. **The example-data file**: Secondary priority: the files listed in `<recipe id>.data.yaml` next to the recipe (a recipe names no data file, D-0967, D-1022; reader `utils.example_data.read_example_data`).
 3. **Default Skeleton/Fallback**: Lowest priority, mostly utilized when no variables are passed or during blind tests.

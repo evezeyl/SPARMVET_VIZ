@@ -53,7 +53,7 @@ app/
 ### Key Architectural Rules
 
 - **Two-Category Law (ADR-045):** `app/modules/` = pure Python (zero Shiny). `app/handlers/` = Shiny wiring only (never imported by headless scripts).
-- **Thin Orchestrator:** `server.py` ≤ 250 lines. No reactive outputs there — all in handlers.
+- **Thin Orchestrator:** `server.py` is wiring only, with no logic. No reactive outputs there — all in handlers.
 - **Data analysis recipe-Driven:** Home tabs, filter widgets, and data previews derive exclusively from data analysis recipe `analysis_groups` at runtime (ADR-004/ADR-043). No hardcoded tab names.
 - **Shiny Shell Stability (project_conventions.md §3a):** `@render.ui` shells that mount child `output_ui` slots MUST read only slowly-changing reactives (app features). Child sub-outputs are independent `@output @render.ui` functions.
 

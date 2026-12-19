@@ -2,9 +2,9 @@
 
 **Authority:** ADR-004, ADR-024, ADR-041  
 **Last updated:** 2026-05-04 (data analysis recipe modularisation sprint)  
-**Status:** Partly historical. The rules on `output_fields` / `final_contract` inheritance are HISTORICAL; the structure, the roles and the ctx_map are current (rewritten 2026-11-18 for the engine-keys change)
+**Status:** Partly historical. The rules on `output_fields` / `final_contract` inheritance are HISTORICAL; the sections on the navigator, the `ctx_map` and the field resolution in `server.py` are HISTORICAL too (removed with the old BLUEPRINT screen, BP-S21)
 
-> **HISTORICAL (superseded by data analysis recipe format 1, DEC23, 2026-11-13; this note 2026-11-18):** `output_fields` and `final_contract` are not keys of a data analysis recipe any more: the published columns of a join are its last `tier1` step (`polars_select` or `polars_drop`), and what a table publishes is its `input_fields` after its steps. Sections 1 (the second to fourth bullets), 4.1 and 4.2 (`output_fields` lines), 5.1, 5.2 and 5.4 (the inheritance protocol), 8.2 to 8.4 and 9 (the `output_fields` lines) describe the earlier format and are kept to explain why Blueprint resolves fields the way it does; they are not instructions. The current resolution is `resolve_fields_for_schema` in `libs/blueprint_arch/src/blueprint_arch/data_analysis_recipe_navigator.py`: (1) the `input_fields` file, (2) a join's fields are those of its ingredients (the columns its steps add or drop are not computed), (3) inline `input_fields`.
+> **HISTORICAL (superseded by data analysis recipe format 1, DEC23, 2026-11-13; this note 2026-11-18):** `output_fields` and `final_contract` are not keys of a data analysis recipe any more: the published columns of a join are its last `tier1` step (`polars_select` or `polars_drop`), and what a table publishes is its `input_fields` after its steps. Sections 1 (the second to fourth bullets), 4.1 and 4.2 (`output_fields` lines), 5.1, 5.2 and 5.4 (the inheritance protocol), 8.2 to 8.4 and 9 (the `output_fields` lines) describe the earlier format and are kept to explain why Blueprint resolves fields the way it does; they are not instructions. The navigator that resolved fields (`data_analysis_recipe_navigator.py`: sibling map, `ctx_map`, `resolve_fields_for_schema`) was removed with the old BLUEPRINT screen (BP-S21); the sections that name it, `_build_sibling_map`, `_do_load_component` or `server.py` describe removed code and are not instructions.
 >
 > **Also changed on 2026-11-17 (engine keys, D-0250, D-0252, D-0253):** a tier is its own key (`tier1`, `tier2`; there is no `wrangling` or join `steps` container) and a plot entry holds its content directly (there is no `spec:` and no `pre_plot_wrangling`); the sections below that name those keys were rewritten.
 
@@ -396,9 +396,9 @@ When implementing any feature that reads or displays field contracts:
 
 ---
 
-## 11. Orchestrator Materialization — Three Resolution Paths
+## 11. Orchestrator Materialization — Resolution Paths
 
-`DataOrchestrator.materialize_tier1(data_analysis_recipe_id, collection_id, output_path)` in `app/modules/orchestrator.py` resolves `collection_id` via three mutually exclusive paths:
+`DataOrchestrator.materialize_tier1(data_analysis_recipe_id, collection_id, output_path)` in `app/modules/orchestrator.py` resolves `collection_id` by these paths:
 
 ### Path A — Bare data_schema / additional_dataset / metadata_schema
 
@@ -417,11 +417,9 @@ if collection_spec is None and collection_id in ingredients:
 
 `collection_id` found in `joins`. Uses the declared `ingredients` list in declaration order, runs the step list, sinks to parquet.
 
-### Path C — Fallback (legacy)
+### Path C — Unknown id
 
-`collection_id` not found anywhere. Falls back to the first declared assembly. This is a compatibility path only — if `joins` is empty, raises `ValueError`.
-
-**Critical:** Path C should never be reached in a well-formed data analysis recipe. If it fires, the data analysis recipe has a `target_dataset` pointing to a non-existent collection.
+`collection_id` is neither a join nor a data schema of the recipe: `materialize_tier1` raises `DataAnalysisRecipeError`, naming the id and the known ones. No other table is built in its place. Such an id means a `target_dataset` that points to a collection the recipe does not have.
 
 ---
 
@@ -451,57 +449,9 @@ assembly_ingredients = {
 
 ---
 
-## 13. Join Key Dtype Normalisation
+## 13. Join key types
 
-Polars requires join key columns to have **matching dtypes** across left and right frames. The most common mismatch is `Categorical` (cat) vs `String` (str) — both represent string data but Polars treats them as incompatible for joins.
-
-### Problem
-
-An assembly that joins 5 ingredients where 4 use `Categorical` for `sample_id` and 1 uses `String` will raise:
-
-```
-polars.exceptions.SchemaError: type mismatch: 'sample_id' on left is String, on right is Categorical(...)
-```
-
-This is silent at data analysis recipe-writing time and only surfaces during materialization.
-
-### Solution (in orchestrator)
-
-Before calling `DataAssembler`, scan all steps for join keys and cast them to `String` on the appropriate ingredient frames:
-
-```python
-per_ingredient_cast: dict[str, set] = {ds_id: set() for ds_id in assembly_ingredients}
-base_cast: set = set()
-
-for step in step list:
-    right_id = step.get("right_ingredient")
-    sym = step.get("on")         # symmetric key used on both sides
-    left_on = step.get("left_on")   # asymmetric — left side only
-    right_on = step.get("right_on") # asymmetric — right side only
-
-    if sym:
-        cols = [sym] if isinstance(sym, str) else sym
-        base_cast.update(cols)
-        if right_id and right_id in per_ingredient_cast:
-            per_ingredient_cast[right_id].update(cols)
-    if left_on:
-        cols = [left_on] if isinstance(left_on, str) else left_on
-        base_cast.update(cols)
-    if right_on and right_id and right_id in per_ingredient_cast:
-        cols = [right_on] if isinstance(right_on, str) else right_on
-        per_ingredient_cast[right_id].update(cols)
-
-# Apply casts — first ingredient also receives base_cast columns
-for ds_id, lf in assembly_ingredients.items():
-    schema_names = set(lf.collect_schema().names())
-    cols_to_cast = per_ingredient_cast.get(ds_id, set())
-    if ds_id == next(iter(assembly_ingredients)):
-        cols_to_cast = cols_to_cast | base_cast
-    cast_exprs = [pl.col(col).cast(pl.String) for col in cols_to_cast if col in schema_names]
-    assembly_ingredients[ds_id] = lf.with_columns(cast_exprs) if cast_exprs else lf
-```
-
-This handles both symmetric (`on: sample_id`) and asymmetric (`left_on: VF_gene`, `right_on: Gene_name`) join keys across all steps. String is the safe common denominator — downstream consumers that need Categorical can re-cast.
+A join keeps the types the recipe declares; the orchestrator casts nothing. Differing key types fail: the checker reports J09 (types differ), J10 (key not declared on a side) and J11 (key lists of unequal length), and the build refuses them. A change of type is a `polars_cast` step written in the recipe; before a join it changes only the left table (ADR-102, which replaces the "Join key normalisation" of ADR-050).
 
 ---
 
