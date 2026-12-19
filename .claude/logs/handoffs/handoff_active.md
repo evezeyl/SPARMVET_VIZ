@@ -2,6 +2,7 @@
 
 ## OPEN STATE 2026-12-19 (coordinator b536ea45; read first, supersedes every block below)
 
+- **Gallery taxonomy (her answer 270, recorded 2026-12-19):** D-1585 to D-1589 decided (one filter "Question", sample-size bands, difficulty for the user, "(Faceted)" out and the visual tag "Panels", the filter "what a mark is"); D-0402 and D-0903 marked as replaced in part. Task GALLERY-TAXONOMY-2 sits beside GALLERY-PANEL-TAXONOMY-AND-CHECK. Waits for her reading of `.claude/design/studies/gallery_merged_2026-12/DIFFICULTY_TABLE.md`; the 34 recipes change only in the one correction pass after the migration.
 - **Crash of 2026-12-18 21:54:** the kernel log shows memory (30 GB) and swap full: test runs (about 8 GB) and VS Code (about 10 GB) ran together, and the tests ran inside the VS Code service group, so the OOM kill stopped VS Code and this session. Nothing ran from 22:22 to 07:20 on 2026-12-19.
 - **What prevents it now:** `assets/scripts/run_capped.py` (every test run in its own memory-limited scope, 8 GB; refuses to start below limit plus 3 GB free; `--heavy` = one heavy run at a time), `assets/scripts/machine_monitor.py` (one status line, OK/WARN/STOP, `--watch`), and the coordinator's page `.claude/workflows/eve-test-env.md` (steps, limits, leftovers rule D-1528). Merged 743e8891 (pushed). Limits D-1526; the one hook exception D-1527.
 - **dev:** at 2faa7a41, pushed. Records of 266, 267 and 259.5k: D-1519 to D-1535 (commits 09458bc9, 2faa7a41).
