@@ -1568,7 +1568,7 @@ class _Check:
         if table is None:
             return {"plot": pid, "table": "the table it reads", "named_place": "a named place"}
         place = ("a named T3 (under tier3:, with from: one of its named T2s)" if self.named_t2_of.get(table)
-                 else "a named T2 (under tier2:, with from: {table_id})")
+                 else f"a named T2 (under tier2:, with from: {table})")
         return {"plot": pid, "table": table, "named_place": place}
 
     def plot_content(self, plot: dict, path: str) -> None:

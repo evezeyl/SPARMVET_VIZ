@@ -230,8 +230,8 @@ def collection_bodies_in_order(raw: Any) -> Dict[str, Any]:
 PLOT_STEPS = "PS"
 NAMED_KINDS = ("T2", "T3", PLOT_STEPS)
 PLACE_KINDS = ("T1",) + NAMED_KINDS
-TIER_OF_HOLDER = {"named_t2": "tier2", "named_t3": "tier3"}     # the word of a form selection (its `holder`) for a named place -> the key it is written under (BLUEPRINT)
 TIER_OF_KIND = {"T1": "tier1", "T2": "tier2", "T3": "tier3", PLOT_STEPS: "tier3"}     # the key of the table the steps of a place are written under
+TIER_OF_HOLDER = {f"named_{kind.lower()}": TIER_OF_KIND[kind] for kind in ("T2", "T3")}     # derived: the word of a form selection (its `holder`) for a named place -> its key (BLUEPRINT)
 
 
 def plot_steps_places(body: Any) -> Dict[str, str]:
