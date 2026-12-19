@@ -11,8 +11,12 @@ from playwright.sync_api import Page
 from shiny.run import ShinyAppProc
 
 from app.tests.conftest import shiny_app  # noqa: F401 - re-exports fixture
+import pytest
+
 from app.tests.test_shiny_session_restore import OPEN_RECIPE, _RECORD_NOTICES, _seed
 from app.tests.test_shiny_smoke import _wait_shiny
+
+pytestmark = pytest.mark.usefixtures("no_stored_sessions")   # each test seeds its own session inside its body; an app-written register of the open recipe would be a second one (D-0999)
 
 ANSWERS_THE_SESSION_LIST = True      # no automatic "Continue" of the first listed session: this test looks at what the app says BEFORE the user picks (D-1339: a pick stays the open one, so the notice no longer comes after a Continue)
 

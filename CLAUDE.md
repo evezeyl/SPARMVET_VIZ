@@ -42,7 +42,7 @@ When one session coordinates other agents (subagents started with the Agent tool
 - **Start independent tasks together, in one message**, and give each worker its model (the `builder`, `builder-opus`, `scout`, `scribe`, `reviewer` agents carry it) and the effort of its tag. Wait for the reports; never repeat a running worker's job.
 - **Only the coordinator may be a Fable model, and only one Fable agent runs at a time.** A dispatched agent is never Fable. Reason: three Fable workers used the whole session quota in one batch, the work stopped until the quota came back, and the coordinator was blocked too.
 - **A dispatched agent runs on the model and effort of its task tag** (the table above; `haiku` or `sonnet` for almost everything). An `opus` worker only when the tag says `opus`, and then one at a time.
-- **At most 3 agents at once** (5 only for read-only work), each in its own git worktree and branch, on files no other agent edits. The `reviewer` reviews every diff; the coordinator merges one branch at a time and has the `reviewer` run the full headless suite and the selected browser tests before each merge; the full browser list runs on dev every night (D-0798).
+- **At most 3 agents at once** (5 only for read-only work), each in its own git worktree and branch, on files no other agent edits. The `reviewer` reviews every diff; the coordinator merges one branch at a time and has the `reviewer` run the full headless suite and the selected browser tests before each merge; the full browser list runs on dev, at any time of day (D-0798, D-1011).
 - **An agent only implements what is decided.** A choice that is open goes back to Eve with the options; the agents never decide.
 - A stopped agent is continued by a new agent of the right model **in the same worktree**, so that no work is lost.
 - **The coordinator only coordinates** (Eve, 2026-11-14): it writes the briefs, reads the reports, decides the order, merges, and reports to Eve. Everything another agent can do is handed to a lighter agent that reports back: writing code and tests, running the test suites and the audits (the controls), surveys, reviews of a diff, the records (`tasks.md`, the handoff, the dependency index), preparing files for Eve. The coordinator does a thing itself only when briefing it would cost more than doing it (a one-line fix, a merge). Reason: the coordinator is the most expensive model; its tokens are for judgement, not for work.
@@ -125,7 +125,7 @@ If any files are returned, triage them before any other work — see `.claude/wo
 | `changelog.md` | Breaking changes and notable renames — check if something breaks after refactor |
 | `blueprint_architect_ux_spec.md` | UX spec for Blueprint Architect (TubeMap, lineage navigation) |
 | `dependency_index.md` | Forward/backward dependency map between modules, rules, data analysis recipes |
-| `data_analysis_recipe_data_contract_rules.md` | `input_fields` / `output_fields` validation rules |
+| `data_analysis_recipe_data_contract_rules.md` | `input_fields` validation rules (`output_fields` is removed, D-0034) |
 | `protocol_tiered_data.md` | 3-Tier data lifecycle spec |
 | `decision_ledger.md` | The ledger of Eve's decisions: every decision with its number, date, status and source |
 | `test_quality_register.md` | The register of test quality: which tests can fail and which are weak |

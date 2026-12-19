@@ -78,7 +78,7 @@ def test_the_form_is_mounted_once_in_both_modes_and_the_bar_holds_one_button_try
     _enter_audit(page)
     expect(page.locator("#step_try")).to_have_count(1, timeout=15_000)
     assert set(_count_ids(page).values()) == {1}, f"an id of the form is mounted twice: {_count_ids(page)}"
-    assert page.locator("#step_try, #filter_try, #col_drop_try").count() == 1, "one button Try"
+    assert page.locator("#step_try").count() == 1, "one button Try"
     assert page.locator(".spv-stepbar #fb_col").count() == 0, "the form is in the Filters panel (the bar names the condition in words)"
     set_mode(page, "exploration")
     assert set(_count_ids(page).values()) == {1}, _count_ids(page)

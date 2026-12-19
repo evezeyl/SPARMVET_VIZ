@@ -142,9 +142,8 @@ t3_sandbox_enabled: true   (together with interactivity_enabled)
 `t3_sandbox_enabled`. A setup that breaks this does not start; the message names the two flags.
 
 **Effect if `interactivity_enabled: false`:** The Filters panel and the whole header strip are
-absent — no mode switch and no table selector at all. `t3_sandbox_enabled`, `comparison_mode_enabled` and
-`session_management_enabled` have no effect even if set to `true` (soft cascade — the
-bootloader silently forces them to `false` and logs a warning). `export_enabled` is unaffected
+absent — no mode switch and no table selector at all. `t3_sandbox_enabled` and `session_management_enabled` have no effect even if set to `true` (soft cascade — the
+bootloader forces them to `false` and logs a warning). `comparison_mode_enabled: true` is refused at start instead (the app does not start; D-1535). `export_enabled` is unaffected
 (Group A).
 
 ## Right Sidebar (part of Group B; requires `interactivity_enabled: true`)
@@ -214,7 +213,7 @@ If the `blueprint_agent:` block is missing or `backend: disabled`, the Bootloade
 | Flag | Depends on | Independent? | Cascade type |
 |---|---|---|---|
 | `interactivity_enabled` | Nothing | ✅ | — |
-| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | Soft for `interactivity_enabled`; **Fatal (D-0018)** for `t3_sandbox_enabled` |
+| `comparison_mode_enabled` | `interactivity_enabled` and `t3_sandbox_enabled` | — | **Fatal (D-1535)** for `interactivity_enabled`; **Fatal (D-0018)** for `t3_sandbox_enabled` |
 | `t3_sandbox_enabled` (the audit) | `comparison_mode_enabled`, `session_management_enabled`, `export_enabled` | — | **Fatal (D-0018)**: the audit requires comparison, sessions and export; comparison requires the audit |
 | `session_management_enabled` | `interactivity_enabled` | — | Soft |
 | `export_enabled` | Nothing (Group A — always safe, even a read-only app features can export) | ✅ | — |

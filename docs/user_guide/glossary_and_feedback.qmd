@@ -14,7 +14,7 @@ Here are the core terms you will encounter. If you ever see these words highligh
 *   **Tier 1**: The initial stage. It takes your raw Excel/CSV data and converts it into a super-fast Parquet file.
 *   **Tier 2**: The blueprint stage (Pre-computation). It applies the basic rules written in your Data analysis recipe to combine your Anchor and Ingredient data together into one unified table *before* you view it in the app.
 *   **Tier 3 ("Leaf")**: An in-session audit layer applied on top of T2 results — the table one plot is drawn from (T2 plus the plot's own tier-3 steps of the recipe); in Audit mode it also carries your audited steps. Scoped strictly to five node types: row filters, row exclusions, column drops, aesthetic overrides (color, shape, fill), and (gated) a YAML escape hatch. Does not modify the data analysis recipe. App features gated — not all users see it.
-*   **App features**: An app features that changes how the Dashboard looks. Some app features files lock down all editing features, while other app features files (like *Developer*) give you access to the advanced Test Lab and Wrangle Studio.
+*   **App features**: An app features that changes how the Dashboard looks. Some app features files lock down all editing features, while other app features files (like *Developer*) give you access to the advanced Test Lab and Blueprint Architect.
 
 ## Terms of the audit redesign (planned, not built yet)
 

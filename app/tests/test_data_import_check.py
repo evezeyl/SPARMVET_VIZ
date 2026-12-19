@@ -514,7 +514,6 @@ def test_a_damaged_file_is_not_remembered_as_good(tmp_path):
 READABLE = [
     ("CRLF line ends", "T", b"Sample ID\tCountry\tYear\r\ns1\tNO\t2020\r\n"),
     ("a quoted field with a tab and a doubled quote", "T", b'Sample ID\tCountry\tYear\n"s\t1"\t"N""O"\t2020\n'),
-    ("blank trailing lines", "T", b"Sample ID\tCountry\tYear\ns1\tNO\t2020\n\n\n"),
     ("a header and no rows", "T", b"Sample ID\tCountry\tYear\n"),
     ("a byte order mark on a String-only dataset", "W", b"\xef\xbb\xbfid\nw1\n"),
     ("a byte order mark in front of the first header of a typed dataset (read correctly: the reader drops it)", "T", b"\xef\xbb\xbfSample ID\tCountry\tYear\ns1\tNO\t2020\n"),

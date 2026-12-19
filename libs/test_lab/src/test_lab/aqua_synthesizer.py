@@ -2,7 +2,7 @@
 # @deps
 # provides: AquaSynthesizer class (propose_config, generate, save_config, load_config, list_scenarios)
 #           module helpers: clean_header, generate_fake_column, introduce_missing_values
-# consumes: polars, numpy, random, re, pathlib, datetime, argparse, yaml, typing (stdlib/third-party)
+# consumes: polars, numpy, random, re, pathlib, datetime, argparse, yaml, typing (stdlib/third-party), libs/utils/src/utils/read_note.py
 # consumed_by: libs/test_lab/tests/test_synthesizer.py
 # @end_deps
 #!/usr/bin/env python3
@@ -16,6 +16,8 @@ from typing import Dict, List, Optional, Union
 import numpy as np
 import polars as pl
 import yaml
+
+from utils.read_note import require_columns
 
 
 _PK_SUFFIXES = ("_id", "_pk", "_key", "_code", "_num", "_no")
@@ -135,6 +137,7 @@ class AquaSynthesizer:
 
     def _infer_from_tsv(self, path: Path) -> List[dict]:
         df = pl.read_csv(path, separator="\t", n_rows=100)
+        require_columns(path, df.width)                 # a comma file read as one column is refused (TL-READ-DELIM-1; retires with TL10)
         columns = []
         for col in df.columns:
             series = df[col]

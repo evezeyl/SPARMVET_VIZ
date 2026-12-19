@@ -43,7 +43,15 @@ PANELS = {"left": LEFT, "right": RIGHT}
 
 # The user spaces (the values of the input `sidebar_nav`)
 HOME = "Home"
-BLUEPRINT = "Wrangle Studio"
+BLUEPRINT = "Wrangle Studio"      # the VALUE of `sidebar_nav` (an internal key, never shown); the name the user sees is in SPACE_LABELS
+GALLERY = "Gallery"
+TEST_LAB = "Test Lab"
+
+# The name of each user space as the navigation shows it and as the help title says it: one place, so that they cannot differ.
+SPACE_LABELS = {HOME: "Home", BLUEPRINT: "Blueprint Architect", GALLERY: "Gallery", TEST_LAB: "Test Lab"}
+
+# The size of the help popup. Shiny accepts only "s", "m", "l" and "xl" (an unknown size is ignored). No design page names a size: PROVISIONAL.
+HELP_MODAL_SIZE = "l"
 
 
 def css_width(panel: PanelWidth) -> str:

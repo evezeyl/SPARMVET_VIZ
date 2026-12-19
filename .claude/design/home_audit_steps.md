@@ -387,7 +387,7 @@ The column "Today" was brought up to date on 2026-11-20 (slices A and B merged o
 | My view without sandbox flag | gone: without the sandbox flag only Exploration exists (slice B) | not offered |
 | `comparison_mode_enabled` | child of the sandbox flag, fatal check both ways (D-0018, built) | child of the sandbox flag |
 | Export | steps, T2, T3 data | + original T1/T2, audit T1/T2, attrition table, coverage, audit keys, forked recipe |
-| Filters panel | one form, two actions by mode (Apply in Exploration; Send to Audit in Audit mode while T3 is viewed); rows carry the key of their view (slice B) | same form, two actions (preview / audit step) |
+| Filters panel | one form, two actions by mode (Apply in Exploration; Send to Audit in Audit mode while T3 is viewed; since D-0878 the audit step is also offered at T1 and T2, and since FLOW-3 it is made with the step bar button Try); rows carry the key of their view (slice B) | same form, two actions (preview / audit step) |
 | `t3_translator` | plot-private fork, appends to tier-2 | + shared late insertion, + early source insertion |
 
 ## 14. Impact of the change and what must be retested

@@ -225,6 +225,8 @@ Every deployment defines the same three locations. All paths are relative to `pr
 
 `user_data` is written by the app (everything it stores, and every export). `data_analysis_recipes` is written when a recipe is uploaded or saved, so the folder must be writable (D-1098; the app stops at the start when it is not). `gallery` is read-only. A pipeline does not put its data in a folder of the deployment: it names its files in its `pipeline_data` file (section 3.1). The location `raw_data` of older deployment files is removed (D-1102): a file that still lists it is refused at the start with one plain line; delete the line. Ensure filesystem permissions reflect this.
 
+**When a place cannot be written (D-1553; wording PROVISIONAL).** The app does not test its places by writing a file at the start. Where it cannot run without a write (the folders it builds in `user_data` at the start), it stops at the start with one line that names the folder and the system's reason. Where it can go on (the sessions folder, the clean-up of stored tables at the start), it starts and says so: sessions then cannot be saved, with the cause in the warning. For the first write of an action (an export, an import of a session or a bundle) the action fails with one line that names the place, what could not be written, the cause in plain words (no right, read-only folder, disk full, or the system's own words) and what to do; the system's temporary folder is a place of this kind. A wrong cause is never named: a full disk is not called a permission problem, and a missing Quarto is only named when Quarto is missing.
+
 ---
 
 # 6. App features and Data analysis recipe — Two Independent Settings

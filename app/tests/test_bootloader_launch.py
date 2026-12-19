@@ -436,3 +436,13 @@ def test_a_deployment_that_still_lists_cache_stops_the_start_and_says_what_to_do
     with pytest.raises(SystemExit):
         Bootloader()
     assert "the location `cache` is removed: delete this line" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("display", ["QA / Test Harness", "Web Demo"])
+def test_a_display_name_is_not_a_launch_value(display, monkeypatch):
+    """The display name of an app features file is text for the screen: given as a launch value it is read as a path and the start stops."""
+    monkeypatch.chdir(REPO)
+    for var in ("SPARMVET_APP_FEATURES", "SPARMVET_PERSONA", "SPARMVET_PROFILE"):  # audit:allow-old-word
+        monkeypatch.delenv(var, raising=False)
+    with pytest.raises(SystemExit):
+        Bootloader(app_features=display)

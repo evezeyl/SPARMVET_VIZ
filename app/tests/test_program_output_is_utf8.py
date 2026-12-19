@@ -63,7 +63,7 @@ def test_quarto_error_text_with_a_bad_byte_gives_the_replacement_character():
     assert keywords.get("encoding") == "utf-8" and keywords.get("errors") == "replace"
     result = subprocess.run(
         [sys.executable, "-c", "import sys; sys.stderr.buffer.write(b'fail \\xff end')"],
-        capture_output=True, text=keywords["text"], encoding=keywords["encoding"], errors=keywords["errors"],
+        capture_output=True, text=True, encoding=keywords["encoding"], errors=keywords["errors"],
     )
     assert result.stderr == "fail � end"
 

@@ -152,13 +152,9 @@ The Data analysis recipe Bootstrapper generates **boilerplate only**.
 | Plot specs | No | User's responsibility |
 | `final_contract:` | No | Removed from the format (D-0034) |
 
-### 4b. Known bugs — fix in TL-BOOTSTRAP-FIX-1 before any TEST_LAB integration
+### 4b. Early bugs
 
-1. Writes `"plotting"` key instead of `"analysis_groups"` — produces silently broken data analysis recipes.
-2. Hardcodes `metadata_schema:` entry regardless of what was uploaded.
-3. Missing `joins: {}` stub — BLUEPRINT validation fails without it.
-
-Do not add new Bootstrapper features until TL-BOOTSTRAP-FIX-1 is complete.
+The three early bugs (a `plotting` key instead of `analysis_groups`, a fixed `metadata_schema`, no `joins: {}` stub) are fixed: `libs/test_lab/src/test_lab/bootstrapper.py` writes `metadata_schema` only when a metadata file is given and always writes `joins: {}`. The scaffold moves to BLUEPRINT (D-1163, D-1181, D-1188).
 
 ### 4c. ID cleaning id transformation injection
 
@@ -185,7 +181,7 @@ Adding composite-key support to `IDReconciliationEngine` or the TEST_LAB UI is a
 | Pure logic | `libs/test_lab/`, `libs/id_reconciliation/`, `libs/utils/src/utils/id_patterns.py` | Zero Shiny imports. Importable from headless scripts and tests. |
 | Shiny reactive wiring | `app/handlers/test_lab_handlers.py` | `@render.*`, `@reactive.Effect`, `@reactive.Calc` only. |
 
-`test_lab_studio.py` (under `app/modules/`) is a module-level orchestrator class analogous to `WrangleStudio`. It may hold Python state but MUST NOT import `shiny.reactive` or register `@render.*` functions. Those belong in `test_lab_handlers.py`.
+`test_lab_studio.py` (under `app/modules/`) is a module-level orchestrator class. It may hold Python state but MUST NOT import `shiny.reactive` or register `@render.*` functions. Those belong in `test_lab_handlers.py`.
 
 `libs/test_lab/` classes (`DataAnalysisRecipeBootstrapper`, `AquaSynthesizer`, `Anonymiser`, `DataReformatter`, `DataAnalysisRecipeScaffolder`, `XlsxExtractor`) must not reference Shiny types, including in `TYPE_CHECKING` blocks. There is no `TestLabSession` class in the library — `TestLabStudio` (`app/modules/test_lab_studio.py`, Tier 3) plays that per-interaction coordinator role, outside the library and outside the Two-Category Law boundary by design.
 

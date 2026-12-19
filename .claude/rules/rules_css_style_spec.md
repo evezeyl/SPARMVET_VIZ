@@ -97,7 +97,7 @@ These are the ONLY allowed values for informational banners (connected/error/bus
 
 ### 1g. Code Editor Surface (YAML / docstring blocks only)
 
-These two values are used **exclusively** for dark-mode code-display blocks in the Blueprint IDE: the YAML escape hatch read-only `<pre>`, the YAML editable `<textarea>`, and the action help docstring block. They are intentional (code-editor aesthetic — Catppuccin Mocha base) and must **not** be reused in any other context.
+These two values are used **exclusively** for dark-mode code-display blocks in the BLUEPRINT screen: the YAML escape hatch read-only `<pre>`, the YAML editable `<textarea>`, and the action help docstring block. They are intentional (code-editor aesthetic — Catppuccin Mocha base) and must **not** be reused in any other context.
 
 | Token | Hex | Only used for |
 |---|---|---|
@@ -146,7 +146,7 @@ Special cases (allowed and documented):
 
 | Component | Height | Where |
 |---|---|---|
-| Primary action buttons | `32px` | `#trial_add`, `#filter_add_row`, export buttons, etc. |
+| Primary action buttons | `32px` | the "Add to audit pipeline" buttons (`place_add_*`), `#filter_add_row`, export buttons, etc. |
 | Control buttons (compact) | `28px` | `.control-btn` header area |
 | Sidebar form inputs / selects | `26px` | `#nav_sidebar .form-select`, `.form-control` |
 | Theater header strip | `44px` min | `.theater-header-strip` |
@@ -175,7 +175,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#345beb` bg, `#2a4bc4` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `#trial_add` (Add to audit pipeline), `#filter_try`, `#col_drop_try`, `#btn_revert_sync`, `#btn_ingest`, `#restore_session`, `#btn_save_internal`, `#btn_autofill_meta`, `#btn_generate_data`, `#btn_apply_gallery_filters`
+- **IDs:** `place_add_*` (Add to audit pipeline), `#step_try` (Try), `#btn_ingest`, `#restore_session`, `#btn_apply_gallery_filters`
 
 ### Type 2 — Export / Upload / Ingest (Teal)
 
@@ -183,7 +183,7 @@ Add new buttons by finding the right type — never invent a new color.
 
 - **Color:** `#10a395` bg, `#0d8a7e` hover, white text
 - **Size:** `height: 32px`, `border-radius: 6px`, `font-weight: 600`
-- **IDs:** `#export_bundle_download`, `#filter_add_row`, `#btn_export`, `#btn_upload_replace`, `#btn_upload_append`, `#btn_import_data_analysis_recipe`, `#session_export_active`
+- **IDs:** `#export_bundle_download`, `#filter_add_row`, `#session_export_active`
 
 ### Type 3 — Discard / Delete / Reset (Amber)
 
@@ -199,7 +199,7 @@ The type number is kept so that the other numbers stay as they were; a step is a
 
 ### Type 5 — Disabled / Inactive (Grey)
 
-> Button is present but not actionable (e.g. `#trial_add` with no reason typed).
+> Button is present but not actionable (e.g. an "Add to audit pipeline" button with no reason typed).
 
 - **Color:** Bootstrap default disabled grey (`#b0b0b0` bg equivalent), cursor not-allowed
 - **Applied via:** `disabled` HTML attribute on the button element — CSS handles it natively.
@@ -262,10 +262,8 @@ When building any panel that shows a message history (e.g. Blueprint Agent chat)
 | Context | Collapsed bg | Expanded bg | Text color | Shadow on expand |
 |---|---|---|---|---|
 | `#nav_sidebar` | `#a0a0a0` | same | `#1a1a1a` | none |
-| Theater / WrangleStudio main | `#f8f9fa` | `#ffffff` | `#1a1a1a` | `none !important` |
 | Gallery Preview | `#f8f9fa` | `#ffffff` | `#345beb` | `none !important` |
 | Gallery Guidance note | `#fff3c4` | `#fff9c4` | `#345beb` | `none !important` |
-| Blueprint TubeMap | `#f8f9fa` | `#ffffff` | `#345beb` | `none !important` |
 | Data preview (`#acc_home_data`) | `#f8f9fa` | `#ffffff` | `#345beb` | — |
 
 All accordion buttons: `font-size: 0.85rem !important`, `font-weight: 700 !important`.  
@@ -407,7 +405,7 @@ Active tab is handled by Bootstrap (underline or highlight) — do not override 
 
 Applied to: plot sub-tabs within each analysis group accordion.
 
-### 10c. Navset Card Tab (Blueprint / WrangleStudio)
+### 10c. Navset Card Tab
 
 `#central_theater_tabs.card.navset-card-tab` — borderless, full-height, fills viewport.
 

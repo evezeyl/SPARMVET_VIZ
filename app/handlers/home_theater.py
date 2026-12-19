@@ -2798,7 +2798,7 @@ def define_server(input, output, session, *,
         perm = current_app_features.get()
         print(f"DEBUG: Rendering sidebar_nav_ui for App features: {perm}")
 
-        nav_items = [ui.nav_panel("Home", value="Home")]
+        nav_items = [ui.nav_panel(frame_widths.SPACE_LABELS[frame_widths.HOME], value=frame_widths.HOME)]
 
         # APP_FEATURES-1 (2026-04-30): gates consult the app features feature-flag system
         # via bootloader.is_enabled(...) instead of hardcoded app features names. This
@@ -2806,13 +2806,13 @@ def define_server(input, output, session, *,
         # — flags like gallery_enabled are documented as INDEPENDENT and can be
         # flipped per app features file in config/app_features/ without touching code here.
         if bootloader.is_enabled("blueprint_enabled"):
-            nav_items.append(ui.nav_panel("Blueprint Architect", value=frame_widths.BLUEPRINT))
+            nav_items.append(ui.nav_panel(frame_widths.SPACE_LABELS[frame_widths.BLUEPRINT], value=frame_widths.BLUEPRINT))
 
         if bootloader.is_enabled("test_lab_enabled"):
-            nav_items.append(ui.nav_panel("Test Lab", value="Test Lab"))
+            nav_items.append(ui.nav_panel(frame_widths.SPACE_LABELS[frame_widths.TEST_LAB], value=frame_widths.TEST_LAB))
 
         if bootloader.is_enabled("gallery_enabled"):
-            nav_items.append(ui.nav_panel("Gallery", value="Gallery"))
+            nav_items.append(ui.nav_panel(frame_widths.SPACE_LABELS[frame_widths.GALLERY], value=frame_widths.GALLERY))
 
         badge = (
             ui.h6(f"Active: {perm}",
@@ -2880,13 +2880,13 @@ def define_server(input, output, session, *,
         try:
             md_text = md_file.read_text(encoding="utf-8")
         except Exception:
-            md_text = f"No help available for **{ws}**."
+            md_text = f"No help available for **{frame_widths.SPACE_LABELS.get(ws, ws)}**."
         m = ui.modal(
             ui.markdown(md_text),
-            title=f"{ws} — Help",
+            title=f"{frame_widths.SPACE_LABELS.get(ws, ws)} — Help",
             easy_close=True,
             footer=ui.modal_button("Close"),
-            size="lg",
+            size=frame_widths.HELP_MODAL_SIZE,
         )
         ui.modal_show(m)
 

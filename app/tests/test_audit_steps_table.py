@@ -21,6 +21,7 @@ import polars as pl
 import pytest
 import yaml
 
+from app.modules.program_run import run_group
 from app.modules import audit_log as L
 from app.modules.app_root import app_folder
 from app.modules.audit_add import stamp_added
@@ -161,7 +162,7 @@ def test_the_report_with_the_steps_table_renders_in_html_word_and_pdf(tmp_path, 
     monkeypatch.undo()
     forms = ["html", "docx"] + (["pdf"] if (shutil.which("lualatex") or shutil.which("xelatex")) else [])
     for form in forms:
-        result = subprocess.run(["quarto", "render", "report.qmd", "--no-execute", "--to", form], cwd=work, capture_output=True, text=True, timeout=600)
+        result = run_group(["quarto", "render", "report.qmd", "--no-execute", "--to", form], cwd=work, encoding="utf-8", timeout=600)
         assert (work / f"report.{form}").exists(), (form, result.stderr[-1500:])
     assert "Samples removed" in (work / "report.html").read_text(encoding="utf-8")
 

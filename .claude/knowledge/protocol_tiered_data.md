@@ -14,15 +14,13 @@ We implemented a **Tiered Data Lifecycle** to drastically decouple the heavy rel
 - **Tier 1 (The Anchor)** represents the heavy, one-time generation of the fully joined dataset, strictly materialized to disk via Parquet.
 - **Tier 2 (The View)** represents the transient, ultra-fast queries run against the Parquet anchor using Predicate Pushdown and Lazy evaluation. This tier can hold data transformations necessary for the visualization (eg. long format transformation for the plot, aggregation, filtering, etc.). A filter in tier 2 is allowed (D-0818, D-0022).
 
-Because this is a fundamental architectural decision, we physically split the codebase logic into `persistence/` (for Tier 1) and `performance/` (for Tier 2) subpackages within the `transformer` library.
-
-Tier 3 is the data that is actually viewed by the user. It is a branch of data in Tier 1 where Tier 2 steps have been pre-implemented. In the UI, the user must have a toogle to switch data view of Tier 3 with or without Tier 2 steps activated. Default Tier step 2 is deactivated.
+Tier 3 is the table a plot reads: the plot entry's own `tier3` steps on top of its tier 2 table (`DataOrchestrator.materialize_tier3`, D-0343). The user chooses which table to view; there is no "My view" (D-0179).
 
 ## Consequences
 
 - **Memory Safety**: We no longer overflow RAM on large datasets (e.g., 200k+ rows).
 - **Speed**: UI interactions and VizFactory renderings shifted from minutes to milliseconds.
-- **Complexity**: Developers must now manage disk state (`session_anchor.parquet`) and ensure the "Short-Circuit Rule" correctly detects when to skip Tier 1 rebuilds.
+- **Complexity**: Developers must now manage disk state (the stored tables named by `app.shared.build.tier1_path_for`, `tier2_path_for`, `tier3_path_for`) and ensure the "Short-Circuit Rule" correctly detects when to skip Tier 1 rebuilds.
 
 ## Execution Directives
 
