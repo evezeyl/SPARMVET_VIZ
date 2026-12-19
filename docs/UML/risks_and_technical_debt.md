@@ -42,9 +42,6 @@ Still open:
 | Risk | Where | Task |
 |---|---|---|
 | IRIDA and Galaxy are not working integrations: `fetch_data` raises `NotImplementedError` / never run there | `libs/connector/src/connector/irida.py`, `galaxy.py` | tracked, not scheduled |
-| No Docker release yet; the Dockerfile pins Python 3.12 while development is on 3.14 | `assets/containers/Dockerfile:32` | `DOCKER-RELEASE-1` |
-| `help_registry.py` is imported by nothing; `exporter.py` is imported only by tests (the real export report is built in `export_handlers.py`) | import scan of `app/` | `HELP-FROM-DOCS-1` |
-| `libs/ingestion` has no `test_*.py`; only debug scripts, so `pytest libs` runs nothing there | `libs/ingestion/tests/` | F-11, `TEST-INGESTION-1` |
 | `GalleryViewer.submission_modal_ui()` was removed on 2026-11-18 (merge `4896670e`); `SubmissionExporter` (`app/modules/exporter.py`) was removed on 2026-11-14; still present and untouched: `GalleryManager.submit_example` | `libs/viz_gallery/src/viz_gallery/gallery_manager.py` | F-18, form removed |
 
 **Resolved 2026-11-07:** F-18's premise (the app never imports `viz_gallery`, so gallery logic
@@ -56,13 +53,6 @@ reads the already-built index. Two different responsibilities, not two copies of
 that don't exist — it could never have run) and `connector/adapter_A..D.py`/`adapter_metadata.py`
 (stub files whose own `@deps` block claimed importers that didn't actually import them) were
 confirmed as genuinely dead — zero real importers — and deleted. F-12.
-
-## A structural risk, not a bug
-
-`blueprint_handlers.py` plus `wrangle_studio.py` together are roughly 5,100 lines — by far the largest
-part of the app (`C4-COMP-APP`). No single bug is known there, but it is the part most likely to hide
-one, and the part most expensive to change safely. Worth a closer look before any large BLUEPRINT
-change.
 
 ## Already fixed, kept here as the lesson
 
