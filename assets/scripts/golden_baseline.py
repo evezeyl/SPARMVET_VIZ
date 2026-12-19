@@ -382,12 +382,12 @@ def component_examples():
 
 
 def build_component_pictures(drawings: int = 2, only: list[str] | None = None) -> dict:
-    """Per registered plot component: the pixels of the picture of its `yaml_example`, drawn by the factory on the table of the examples test."""
+    """Per registered plot component: the pixels of the picture of its `yaml_example`, drawn by the app's plot engines (`PlotEngines`) on the table of the examples test."""
     import warnings
     import matplotlib
     matplotlib.use("Agg")
     from viz_factory.registry import COMPONENT_SCHEMAS
-    from viz_factory.viz_factory import VizFactory
+    from app.shared.engines import PlotEngines
     module = component_examples()
     work = Path(tempfile.mkdtemp(prefix="golden_components_"))
     out: dict = {}
@@ -401,7 +401,7 @@ def build_component_pictures(drawings: int = 2, only: list[str] | None = None) -
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore")
-                    out[name] = draw_twice(lambda n=name: VizFactory().render(module.TABLE, module.recipe_of(n), "p"), work, name, drawings)
+                    out[name] = draw_twice(lambda n=name: PlotEngines().render(module.TABLE, {**module.recipe_of(n), "plot_engine": "python-plotnine"}, "p"), work, name, drawings)
             except BaseException as exc:  # noqa: BLE001 - an example that cannot be drawn is part of the baseline
                 out[name] = error_record(exc)
     finally:
