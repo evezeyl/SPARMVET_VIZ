@@ -908,7 +908,7 @@ GALLERY has no handoff (ADR-093: a user copies YAML by hand). BLUEPRINT's Galler
 | # | Point | Decided in | Where it is here |
 |---|---|---|---|
 | 1 | One flag `blueprint_enabled` for the whole user space; recipe `id` equals the file name | D-0007 | 13 |
-| 2 | BLUEPRINT may author a plot's tier 3 (the data step that goes to the plot); steps shared by several plots belong in tiers 1 or 2 (replaces ADR-082 section 4) | D-0063, D-0306 | 0.3 |
+| 2 | BLUEPRINT may author a named T3 (the data steps that go to a plot, which reads it with `from:`); a plot holds no steps (replaces ADR-082 section 4; D-1426 reconsiders D-0063's plot tier 3) | D-0063, D-1426, D-0306 | 0.3 |
 | 3 | One pure join-key rule in `libs/utils`, called by the build, the preview and the checker; the preview catches only the expected errors | D-0065, D-0068 | 4, 5 |
 | 4 | BLUEPRINT shows every warning and never blocks the building; errors and warnings look distinct; informing about undeclared file columns is BLUEPRINT's | D-0009, D-0059, D-0079, D-0374 | 5 |
 | 5 | The recipe graph is one in `libs/utils`; the navigator is rebuilt on it; no shim, no half fix | D-0031, D-0065 | 1.1, 9 |
@@ -998,7 +998,7 @@ GALLERY has no handoff (ADR-093: a user copies YAML by hand). BLUEPRINT's Galler
 | BLUEPRINT-UNDECLARED-COLUMNS (1269), BLUEPRINT-CAST-TO-INTEGER-WARNING (1274) | D-0374, D-0376: page 4 ("information that Eve decided BLUEPRINT gives"); not built; open (S13, S18) |
 | BLUEPRINT-JOIN-OUTER-OPTION (1303) | the Joint Designer retires (row 20); the join form takes `how` from the specification and the registry, where `outer` is not an action: retires with S21 |
 | BLUEPRINT-AGENT-API-1 (`tasks.md:362`) | the API backend of the helper: answered by D-1143 (the `anthropic` package, API key and CLI login, a toggle); built in S16 and S16b; open until then |
-| TIER3-WORDS-MIXUP-CHECK-1 (`tasks.md:952`) | a documentation task that waits for Eve's choice A, B or C (TIER3-READER-AND-TEXTS-1): the seven mix-ups of the two meanings of T3 in the old texts. The page keeps the two apart (the recipe's tier 3 is a plot's own steps, D-0306; HOME's T3 is the Result data at a plot, D-0662) and the words of 8.2 are read at S17; the task stays open for the old texts |
+| TIER3-WORDS-MIXUP-CHECK-1 (`tasks.md:952`) | a documentation task that waits for Eve's choice A, B or C (TIER3-READER-AND-TEXTS-1): the seven mix-ups of the two meanings of T3 in the old texts. The page keeps the two apart (since D-1426 the recipe's tier 3 is a named T3 that a plot reads; HOME has no plot place, a step is written at a named T3 or at "steps for this plot") and the words of 8.2 are read at S17; the task stays open for the old texts |
 | CONFIG-STEPS-WRITE-1 (`tasks.md:302`) | where BLUEPRINT and the tools write recipe steps: answered by D-1144 (BLUEPRINT's own folder and sessions) and D-1139 (one text writer); closes |
 | BLUEPRINT-SESSIONS-DESIGN, BLUEPRINT-REBUILD-STUDY (`tasks.md:38`) | named in the records of the rebuild: answered by sections 1.4 and 6.1 (D-1144) and by this page; the coordinator closes them |
 
