@@ -14,6 +14,7 @@ Run: PYTHONPATH=. ./.venv/bin/python -m pytest app/tests/test_export_audit_failu
 import io
 import zipfile
 
+import polars as pl
 import pytest
 
 from app.modules.export_audit_check import StepFailure, blocked_audit_notice, check_reads, is_step_fault
@@ -161,3 +162,48 @@ def test_a_step_the_copy_refuses_names_its_id_its_reason_its_place_and_its_plots
     if for_plot:
         assert for_plot in shown
     assert "The step: " in text
+
+
+# -------------------------------------------------------------------------------------------------- the three mutations the review left alive (FROM-EXPORT-FIX point 7)
+@pytest.mark.parametrize("error", [pl.exceptions.ComputeError("failed to write: No space left on device (os error 28)"),
+                                   pl.exceptions.ComputeError("could not read: Input/output error (os error 5)"),
+                                   MemoryError()], ids=["polars_disk_full", "polars_io", "memory"])
+def test_a_machine_fault_that_polars_words_is_not_a_fault_of_a_step(error):
+    """MUTATION K1: `is_step_fault` ignores the machine kind. A polars error that carries an operating-system error is the computer's, whatever its class."""
+    assert not is_step_fault(error)
+
+    def read():
+        raise error
+    with pytest.raises(type(error)):
+        check_reads([("place T1:T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
+
+
+def test_an_error_of_the_audit_that_was_caused_by_the_machine_is_the_machines():
+    """MUTATION K1 (the one that is not equivalent): `is_step_fault` answers by the type only. `AuditRunError` is the audit's own type, but built on a disk that is full it is a fault of
+    the computer, and the export must stop with the machine's line, not blame the step."""
+    from app.modules.audit_run import AuditRunError
+    error = AuditRunError("the table could not be written", "audit_1_1", "T1:T")
+    error.__cause__ = OSError(28, "No space left on device")
+    assert not is_step_fault(error)
+
+    def read():
+        raise error
+    with pytest.raises(AuditRunError):
+        check_reads([("place T1:T", "T1:T", None, read)], lambda e, n, p: e, {}, None, [])
+
+
+def test_the_notice_names_every_failure_it_is_given_not_only_the_first():
+    """MUTATION K2: the notice stops after the first failure."""
+    text = blocked_audit_notice([StepFailure("audit_1_1", "T1:T", "words one", step_words="step one", reason="why one", plots=["p_a"]),
+                                 StepFailure("audit_2_1", "T3:x", "words two", step_words="step two", reason="why two", plots=["p_b"], found_after="audit_1_1")])
+    for part in ("audit_1_1", "audit_2_1", "words one", "words two", "why one", "why two", "p_a", "p_b"):
+        assert part in text, part
+    assert text.count("Audit step ") == 2 and "Found after step" in text
+
+
+def test_the_probe_of_the_run_leaves_out_a_made_place_that_no_tried_step_fills(tmp_path, monkeypatch):
+    """MUTATION K3: the probe of `audit_run` keeps the empty place that only a later step fills. A working step at T1, then a failing step for one plot: the run tries the T1 step first,
+    with the place of the one-plot step still empty; that must not make the working step the culprit."""
+    nodes = [step("T1:T", op="ne", value=4, reason="the working step"), step("T2:c_t2", column="not_a_column", reason="the failing one-plot step", for_plot="p_plain")]
+    text = refused(tmp_path, monkeypatch, nodes, False).read("EXPORT_NOT_CREATED.txt").decode()
+    assert "the failing one-plot step" in text and "the working step" not in text and text.count("Audit step ") == 1, text
