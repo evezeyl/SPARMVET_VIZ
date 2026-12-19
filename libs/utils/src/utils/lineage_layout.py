@@ -37,6 +37,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from utils import display_names
+from utils import recipe_tiers
 from utils import step_effects
 from utils.lineage_data import ASOF, CONDITIONS, Lineage, LineageNode
 
@@ -220,6 +221,8 @@ _KIND_WORDS = {      # (one, several)
     ("result", "original"): ("result table", "result tables"), ("result", "joined"): ("result table", "result tables"),
     ("T2", "original"): ("named T2 of an original table", "named T2 of original tables"), ("T2", "joined"): ("named T2 of a joined table", "named T2 of joined tables"),
     ("T3", "original"): ("named T3 of an original table", "named T3 of original tables"), ("T3", "joined"): ("named T3 of a joined table", "named T3 of joined tables"),
+    (recipe_tiers.PLOT_STEPS, "original"): ("steps for one plot of an original table", "steps for one plot each, of original tables"),
+    (recipe_tiers.PLOT_STEPS, "joined"): ("steps for one plot of a joined table", "steps for one plot each, of joined tables"),
     ("source", "source"): ("file as received", "files as received"), ("P", "plot"): ("figure of a plot", "figures of plots"),
 }
 
@@ -299,7 +302,7 @@ def node_detail(lineage: Lineage, node: LineageNode, shown_steps: int = 6) -> Li
     def short(i: str) -> str:
         """A node in a path: the shown name, with "(T2)" or "(T3)" for a named place (the table's tier 1 and its named places do not share a name, but the tag says which tier)."""
         n = names[i]
-        return f"{n.shown} (T{n.tier})" if n.kind in ("T2", "T3") else n.shown
+        return f"{n.shown} (T{n.tier})" if n.kind in recipe_tiers.NAMED_KINDS else n.shown
     lines.extend(made_of_lines(node))
     lines.append(f"Id in the recipe: {node.name}")
     if node.columns is not None:

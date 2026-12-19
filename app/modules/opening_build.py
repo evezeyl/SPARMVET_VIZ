@@ -2,7 +2,7 @@
 """
 @deps
 provides: function:plan_places, function:build_plan, function:collections_of, function:run_opening, function:progress_text, function:opening_signature, function:large_plot_warning, function:check_store, function:stopped_text, function:orphan_tier3_files, function:sweep_orphan_tier3, class:BuildItem, class:OpeningResult, constant:LARGE_PLOT_ROWS
-consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for, stored_stem, STORED_SEPARATOR: the naming of the store, BP-S8b; the draw of a plot is draw_plot_proof of the same module, called by app/handlers/opening_handlers.py, BP-S8c), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), libs/utils/src/utils/table_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps)
+consumes: app/modules/orchestrator.py (materialize_tier1, materialize_tier2, materialize_tier3), app/shared/build.py (tier1_path_for, tier2_path_for, named_place_path_for, stored_stem, STORED_SEPARATOR: the naming of the store, BP-S8b; the draw of a plot is draw_plot_proof of the same module, called by app/handlers/opening_handlers.py, BP-S8c), libs/transformer/src/transformer/anchor.py (remove_tables_without_separator), libs/utils/src/utils/table_keys.py (DataAnalysisRecipeKeys), libs/utils/src/utils/build_failure.py (short_engine_text, machine_cause), app/shared/failure_kind.py (failure_kind), libs/utils/src/utils/recipe_tiers.py (plot_entries, tier2_steps, tier3_steps)
 consumed_by: app/modules/plan_composer.py (plan_places: the one order of the places), app/handlers/opening_handlers.py, app/tests/test_opening_build.py, app/tests/test_opening_failures.py
 doc: .claude/knowledge/decision_ledger.md (D-0326, D-0343, D-0335, D-0334, D-0336, D-0327), .claude/rules/rules_data_engine.md, .claude/rules/rules_data_analysis_recipe_structure.md#11
 @end_deps
@@ -12,7 +12,7 @@ The opening of a recipe in HOME: everything is built and stored by key before th
 What opening does, in order (`build_plan`, ONE function: a later piece that needs "the plan of every place" reads the same list):
 1. the Tier 1 table of every collection (every join, every table a plot reads and every table that holds a named place with steps);
 2. the table of every named T2 that has steps (a named place without steps equals the place it reads, D-1470: nothing extra is stored);
-3. the table of every named T3 that has steps (D-1473);
+3. the table of every named T3 that has steps (D-1473), then the table of every place "steps for this plot" (D-1612), which reads a named T3;
 4. every plot drawn once, from the table of the place its `from:` names, with the code HOME draws it with (D-0335): the proof that it draws. The picture is not stored and a plot
    holds no step and no table of its own (D-1426).
 
@@ -35,10 +35,10 @@ from typing import Callable, Iterable, Optional
 
 import polars as pl
 
-from app.shared.build import STORED_SEPARATOR, stored_stem, tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import STORED_SEPARATOR, named_place_path_for, stored_stem, tier1_path_for, tier2_path_for
 from app.shared.failure_kind import MACHINE, RECIPE, failure_kind
 from utils.build_failure import machine_cause, short_engine_text
-from utils.recipe_tiers import named_place_index, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
+from utils.recipe_tiers import PLOT_STEPS, named_place_index, place_kind, place_steps, plot_entries, plot_from, plot_table_of, schema_bodies
 
 # The number of rows a plot receives above which the app warns in plain words; nothing is refused (D-0336). The value is decided: 1,000,000 rows per plot
 # (D-0363, "provisional value is large enough"); the warning fires ABOVE it (more than 1,000,000), not at it. The TEXT of the warning (`large_plot_warning`)
@@ -88,14 +88,16 @@ def collections_of(raw: dict) -> list[str]:
 def plan_places(raw: dict) -> list[tuple[str, str, Optional[str]]]:
     """The places the opening builds, in the order it builds them, as (kind, ident, table): the ONE ordering (D-0326, D-0343, D-0335).
 
-    Tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every plot. A named place without steps has no place of its own: its table IS the
+    Tier 1 of every collection, then every named T2 with steps, then every named T3 with steps, then every place "steps for this plot" (it reads a named T3, D-1612; its kind
+    here is TIER3 too: it is built by the same call), then every plot. A named place without steps has no place of its own: its table IS the
     table of the place it reads (D-1470), so nothing extra is built or stored. `build_plan` adds the keys; the plan of every place (`app/modules/plan_composer.py`) reads the same order,
     so there is no second one."""
     collections = collections_of(raw)
     held = named_place_index(raw)
     places: list[tuple[str, str, Optional[str]]] = [(TIER1, c, None) for c in collections]
     places += [(TIER2, name, table) for name, (tier, table, _) in held.items() if tier == "tier2" and place_steps(raw, name)]
-    places += [(TIER3, name, table) for name, (tier, table, _) in held.items() if tier == "tier3" and place_steps(raw, name)]
+    of_tier3 = [(TIER3, name, table) for name, (tier, table, _) in held.items() if tier == "tier3" and place_steps(raw, name)]
+    places += sorted(of_tier3, key=lambda item: place_kind(raw, item[1]) == PLOT_STEPS)      # a stable sort: the order written, the places for one plot last
     places += [(PLOT, p, _plot_reads(raw, e)[1]) for p, e in plot_entries(raw).items()]
     return places
 
@@ -170,31 +172,32 @@ def check_store(anchors_dir: Path) -> None:
         pass
 
 
-def orphan_tier3_files(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
-    """The stored Tier 3 files of the tables of THIS recipe that no named T3 of the plan owns: a named T3 that was taken out of the recipe, or that lost its steps,
-    leaves `<recipe id>@<table>__T3_<named T3>.parquet` behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
+def orphan_tier3_files(anchors_dir: Path, recipe_id: str, raw: dict, plan: Iterable[BuildItem]) -> list:
+    """The stored Tier 3 files of the tables of THIS recipe that no place of the plan owns: a named T3 (or a place "steps for this plot") that was taken out of the recipe, or that
+    lost its steps, leaves `<recipe id>@<table>__T3_<id>.parquet` (`__PS_<id>`) behind (`rules_verification_testing.md` section 9: what a change made invalid is removed when the change is found).
 
     Only the files of this recipe are looked at (D-0771): the folder of the stored tables is shared by every recipe of the deployment, and a file that carries
     the id of another recipe, or no recipe id at all, belongs to nobody this opening can speak for. A file named like a table of the plan (a table whose own
-    name holds `__T3_`) is never an orphan."""
+    name holds `__T3_` or `__PS_`) is never an orphan."""
     anchors_dir = Path(anchors_dir)
     items = list(plan)
-    owned = {tier3_path_for(anchors_dir, recipe_id, i.target, i.ident).name for i in items if i.kind == TIER3}
+    owned = {named_place_path_for(raw, anchors_dir, recipe_id, i.ident).name for i in items if i.kind == TIER3}
     tables = {tier1_path_for(anchors_dir, recipe_id, i.ident) for i in items if i.kind == TIER1}
     tables |= {tier2_path_for(tier1_path_for(anchors_dir, recipe_id, i.target), i.ident) for i in items if i.kind == TIER2}
     names = {path.name for path in tables}
     found = []
-    for table in dict.fromkeys(collections):
-        for path in sorted(anchors_dir.glob(f"{glob_escape(stored_stem(recipe_id, table))}__T3_*.parquet")):
-            if path.name not in owned and path.name not in names:
-                found.append(path)
+    for table in collections_of(raw):
+        for kind in ("T3", PLOT_STEPS):
+            for path in sorted(anchors_dir.glob(f"{glob_escape(stored_stem(recipe_id, table))}__{kind}_*.parquet")):
+                if path.name not in owned and path.name not in names:
+                    found.append(path)
     return found
 
 
-def sweep_orphan_tier3(anchors_dir: Path, recipe_id: str, plan: Iterable[BuildItem], collections: Iterable[str]) -> list:
+def sweep_orphan_tier3(anchors_dir: Path, recipe_id: str, raw: dict, plan: Iterable[BuildItem]) -> list:
     """Remove the orphan Tier 3 files (`orphan_tier3_files`); the names removed. An OSError (a file that cannot be removed) is the machine's and goes up."""
     removed = []
-    for path in orphan_tier3_files(anchors_dir, recipe_id, plan, collections):
+    for path in orphan_tier3_files(anchors_dir, recipe_id, raw, plan):
         path.unlink(missing_ok=True)
         removed.append(path.name)
     return removed
@@ -244,7 +247,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
     plots_total = sum(1 for i in items if i.kind == PLOT)
     done_tables = done_plots = 0
     failed_tables: set = set()
-    failed_places: set = set()   # named T2 and named T3 that failed: what reads them is skipped
+    failed_places: set = set()   # named T2, named T3 and steps for one plot that failed: what reads them is skipped
     failed_plots: set = set()
     anchors_dir = Path(anchors_dir)
     told = lambda change: result.inputs_changed.append(change.text)   # noqa: E731
@@ -253,7 +256,7 @@ def run_opening(orchestrator, recipe_id: str, raw: dict, keys, anchors_dir: Path
         check_store(anchors_dir)
         from transformer.anchor import remove_tables_without_separator
         result.unnamed = remove_tables_without_separator(anchors_dir, STORED_SEPARATOR)
-        result.swept = sweep_orphan_tier3(anchors_dir, recipe_id, items, collections_of(raw))
+        result.swept = sweep_orphan_tier3(anchors_dir, recipe_id, raw, items)
     except OSError as error:
         result.stopped = stopped_text(recipe_id, error, anchors_dir, MACHINE)
         return result

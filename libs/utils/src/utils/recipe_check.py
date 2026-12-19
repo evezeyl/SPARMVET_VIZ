@@ -20,7 +20,7 @@ recipe, what is wrong and the fix, in the message style of spec P5.
 
 The `from:` form (FROM-KEYWORD-FORMAT, study `.claude/design/studies/from_keyword_2026-12/DESIGN.md` sections 3 and 6): a joined
 table lists what it reads in `from:` (the first is the base, D-1454), a table's `tier2:` and `tier3:` hold named places (D-1452, D-1455,
-D-1470), and a plot reads one place by its `from:` and holds no steps (D-1425, D-1426). Codes F01 to F09 judge it; the form before it is
+D-1470), and a plot reads one place by its `from:` and holds no steps (D-1425, D-1426). Codes F01 to F09 judge it, and F12 the place "steps for this plot", which only the audit writes (D-1612); the form before it is
 refused with F02 (old keys) and F06 (a plot that holds steps). F10 waits for question 264; F11 is a proposal and is not built.
 
 # @deps
@@ -241,7 +241,7 @@ class _Check:
         self.data_schema_ids: Set[str] = set()
         self.schema_bodies: Dict[str, Any] = {}
         self.audit_ids: Dict[str, str] = {}   # {audit id: where it stands}: an audit id is used once in the whole recipe
-        # The places a `from:` may name (one name space, D-1463), read before the checks: {id: kind} (table, join, t2, t3), {id: its table}, {id: its path},
+        # The places a `from:` may name (one name space, D-1463), read before the checks: {id: kind} (table, join, t2, t3, ps), {id: its table}, {id: its path},
         # {table: its named T2s}, and every (id, path) written, for the ids written twice (N02).
         self.place_kind: Dict[str, str] = {}
         self.place_table: Dict[str, str] = {}
@@ -464,9 +464,10 @@ class _Check:
         for table, path, _body in joins:
             write(table, "join", table, path)
         for table, path, body in owners + joins:
+            for_one_plot = recipe_tiers.plot_steps_places(body)
             for tier in recipe_tiers.NAMED_TIERS:
                 for name in recipe_tiers.named_places(body, tier):
-                    write(name, "t2" if tier == "tier2" else "t3", table, f"{path}.{tier}.{name}")
+                    write(name, "t2" if tier == "tier2" else ("ps" if name in for_one_plot else "t3"), table, f"{path}.{tier}.{name}")
 
     def from_cycles(self, raw: dict) -> None:
         """F04 (a guard of the graph, D-1469): no place reads itself through `from:`. The arrows: a joined table reads each table of its `from:`, a named T2
@@ -744,7 +745,9 @@ class _Check:
             else:
                 steps = place["steps"]
                 self.steps(steps, f"{where}.steps", tier, self.effective_engine("data_engine", place))
-            if named_t3:
+            if named_t3 and audit_place_id.is_audit_place_id(name) and isinstance(place.get("from"), str) and self.place_kind.get(place["from"], "t2") != "t2":
+                self.plot_steps_place(place, where, name, table_id)
+            elif named_t3:
                 self.named_t3_from(place, where, name, table_id)
             else:
                 self.named_t2_from(place, where, name, table_id)
@@ -781,6 +784,40 @@ class _Check:
             self.add("F05", f"{where}.from", f"{name} is a named T3 of {table_id}: it reads a named T2 of {table_id}, and {source!r} is {self.kind_words(source)}",
                      "write from: " + " or ".join(t2s))
 
+    def plot_steps_place(self, place: dict, where: str, name: str, table_id: Any) -> None:
+        """F12: the one shape of the place "steps for this plot" (D-1514, D-1612), judged in the profile `audit` only (AU05 refuses it everywhere else). Allowed: it reads a named T3 of its own
+        table that two or more plots read, ONE plot reads it, its id is the id of that plot's place, and every step in it is an audit step. Called for a `tier3` place with the id of an audit
+        place that does not read a named T2 (one that does is the plot's own empty T3, D-1469, judged as a named T3). One message for each place: the first thing that is wrong. No `ui_label` is
+        F07, no step F08. The words are PROVISIONAL."""
+        source = place["from"]
+        label = f"{name} (the steps for one plot, made by the audit)"
+        froms = {plot_id: recipe_tiers.plot_from(entry) for plot_id, entry in recipe_tiers.plot_entries(self.raw).items()}
+        plots = [plot_id for plot_id, reads in froms.items() if reads == name]
+        if self.place_kind[source] != "t3" or self.place_table[source] != table_id or audit_place_id.is_audit_place_id(source):
+            what = "the place of another plot" if audit_place_id.is_audit_place_id(source) else self.kind_words(source)
+            self.add("F12", f"{where}.from", f"{label} reads {source!r}, which is {what}; it may read only a named T3 of its own table {table_id}", "write the step through the audit, which makes the place")
+            return
+        if not plots:
+            self.add("F12", where, f"no plot reads {label}", f"remove it, or write from: {name} in the plot it was made for")
+            return
+        if len(plots) > 1:
+            self.add("F12", where, f"{label} is read by {len(plots)} plots: {', '.join(map(repr, plots))}; it holds the steps of ONE plot", f"write from: {source} in the other plots")
+            return
+        through = {own for own, parent in recipe_tiers.plot_steps_places(recipe_tiers.collection_body(self.raw, table_id)).items() if parent == source}
+        if len([plot_id for plot_id, reads in froms.items() if reads == source or reads in through]) < 2:
+            self.add("F12", where, f"{source!r} is read by the plot {plots[0]!r} only, so it needs no place of its own for that plot", f"write the steps in {source} itself, and from: {source} in the plot")
+            return
+        if not self.fits_the_plot(name, plots[0]):
+            self.add("F12", where, f"the id {name!r} is not the id of the place of the plot {plots[0]!r}, which reads it", f"name it {audit_place_id.audit_place_id(plots[0])}")
+            return
+        steps = place.get("steps")
+        if isinstance(steps, list) and any(not recipe_tiers.is_audit_step(step) for step in steps):
+            self.add("F12", f"{where}.steps", f"{label} holds a step that is not an audit step", "write the recipe's own steps in a named T2 or a named T3")
+
+    def fits_the_plot(self, name: str, plot_id: str) -> bool:
+        """True when `name` is the id of the place of this plot (`audit_for_<plot>`), or that id with `_2`, `_3`, ... when something else of the recipe has it (`step_for_one_plot`)."""
+        return audit_place_id.is_place_id_of_plot(name, plot_id, self.place_kind)
+
     def from_names_a_place(self, source: Any, where: str, who: str) -> bool:
         """F03: a `from:` value is the id of a place of the recipe (a table, a joined table, a named T2 or a named T3; one name space, D-1463). True when it is."""
         if not isinstance(source, str) or not source:
@@ -796,7 +833,7 @@ class _Check:
     def kind_words(self, name: str) -> str:
         """What a place is, in words, for the messages of F05."""
         kind, table = self.place_kind.get(name), self.place_table.get(name)
-        return {"table": "a table", "join": "a joined table", "t2": f"a named T2 of {table}", "t3": f"a named T3 of {table}"}.get(kind, "not a place")
+        return {"table": "a table", "join": "a joined table", "t2": f"a named T2 of {table}", "t3": f"a named T3 of {table}", "ps": "the place with the steps of one plot, which nothing else may read"}.get(kind, "not a place")
 
     def why(self, mapping: dict, path: str, code: str) -> None:
         """`why` (D-1424; the key name is PROVISIONAL): one line of text, shown in the lineage."""
@@ -1429,12 +1466,13 @@ class _Check:
                     tables.append(tid)
         # D-1463: tables, joined tables, named T2s and named T3s share ONE name space (a plot id does not: it has its own, P07); a named place id has the form
         # of a table id (D-1286). Two places with the very same id are refused here when one of them is a named place (two tables: S02; a table and a join: X1).
+        named = ("t2", "t3", "ps")
         seen: Dict[str, Tuple[str, str]] = {}
         for name, kind, path in self.place_written:
-            if kind in ("t2", "t3"):
+            if kind in named:
                 judge(name, path, "place id")
                 tables.append(name)
-            if name in seen and "t2" in (kind, seen[name][0]) or name in seen and "t3" in (kind, seen[name][0]):
+            if name in seen and (kind in named or seen[name][0] in named):
                 self.add("N02", path, f"the id {name!r} names two places, {seen[name][1]} and {path}: tables, joined tables and named places share one name space (D-1463), "
                          "so a from: would not know which one it reads", "rename one of them")
             seen.setdefault(name, (kind, path))
@@ -1684,7 +1722,7 @@ class _Tiers:
     """What the check could read of the tiers of one table or joined table: the steps of tier 1 and of each named place, in the order written.
 
     `named`: {place id: (tier, its steps or None when they cannot be read, its `from:` for a named T3)}. A segment is (place, path of its steps, its steps),
-    the place written as a node of the recipe graph (`T1:<table>`, `T2:<id>`, `T3:<id>`)."""
+    the place written as a node of the recipe graph (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>` for the steps of one plot)."""
     path: str
     table: Any
     tier1: Optional[list] = None
@@ -1695,7 +1733,15 @@ class _Tiers:
 
     def own_segment(self, name: str) -> Optional[Tuple[str, str, list]]:
         tier, steps, _source = self.named[name]
-        return None if steps is None else (f"T{tier[-1]}:{name}", f"{self.path}.{tier}.{name}.steps", steps)
+        kind = recipe_tiers.PLOT_STEPS if self.shared_t3_of(name) is not None else f"T{tier[-1]}"
+        return None if steps is None else (f"{kind}:{name}", f"{self.path}.{tier}.{name}.steps", steps)
+
+    def shared_t3_of(self, name: str) -> Optional[str]:
+        """The named T3 a place "steps for this plot" reads (`recipe_tiers.plot_steps_places`), None for any other place."""
+        tier, _steps, source = self.named[name]
+        parent = self.named.get(source) if tier == "tier3" and isinstance(source, str) else None
+        ids = audit_place_id.is_audit_place_id(name) and not audit_place_id.is_audit_place_id(source)
+        return source if ids and parent is not None and parent[0] == "tier3" else None
 
     def segments(self) -> List[Tuple[str, str, list]]:
         """Every place once: tier 1, then each named place whose steps can be read."""
@@ -1705,17 +1751,27 @@ class _Tiers:
 
     def chains(self) -> List[Tuple[List[Tuple[str, str, list]], int]]:
         """(chain, first): each chain of places as the engine runs it, and the position of the place whose steps are reported in it. Tier 1 alone; tier 1 then
-        a named T2; tier 1, the named T2 a named T3 reads, then the named T3 (a named T3 whose `from:` is not a named T2 of the table follows tier 1: F05 refuses it)."""
+        a named T2; tier 1, the named T2 a named T3 reads, then the named T3, and after it the place "steps for this plot" that reads that T3 (a named T3 whose `from:` is not a named T2 of the table follows tier 1: F05 refuses it)."""
         start = self.tier1_segment()
         found: List[Tuple[List[Tuple[str, str, list]], int]] = [([start], 0)]
-        for name, (tier, _steps, source) in self.named.items():
+        for name in self.named:
             own = self.own_segment(name)
             if own is None:
                 continue
-            parent = self.named.get(source) if tier == "tier3" and isinstance(source, str) else None
-            middle = self.own_segment(source) if parent is not None and parent[0] == "tier2" else None
-            found.append(([start, middle, own], 2) if middle is not None else ([start, own], 1))
+            before: List[Tuple[str, str, list]] = []
+            shared = self.shared_t3_of(name)
+            if shared is not None:
+                before = [segment for segment in (self._named_t2_before(shared), self.own_segment(shared)) if segment is not None]
+            elif self._named_t2_before(name) is not None:
+                before = [self._named_t2_before(name)]
+            found.append(([start, *before, own], 1 + len(before)))
         return found
+
+    def _named_t2_before(self, name: str) -> Optional[Tuple[str, str, list]]:
+        """The segment of the named T2 a named T3 reads; None when it reads no named T2 of the table or its steps cannot be read."""
+        tier, _steps, source = self.named[name]
+        parent = self.named.get(source) if tier == "tier3" and isinstance(source, str) else None
+        return self.own_segment(source) if parent is not None and parent[0] == "tier2" else None
 
 def _shown_value(value: Any) -> str:
     """A value of an old key as the text of its replacement: the ids of `ingredients` (`{dataset_id: A}`) joined by commas, any other value as written."""

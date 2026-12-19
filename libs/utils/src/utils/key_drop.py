@@ -173,12 +173,13 @@ class DropGate:
     def _node_name(self, node: str) -> str:
         """The name the user sees for a node id (`T1:ResFinder`, `T3:amr_heatmap`): the recipe's own label, without the tier tag."""
         _tier, _, ident = str(node).partition(":")
-        if self.graph is not None and self.graph.has_node(str(node)) and self.graph.node(str(node)).kind in ("T2", "T3"):
+        if self.graph is not None and self.graph.has_node(str(node)) and self.graph.node(str(node)).kind in recipe_tiers.NAMED_KINDS:
             return str(self.graph.place_entry(str(node)).get("ui_label") or "").strip() or ident      # a named place is named by its own ui_label
         return shown_name(self._shown, PLOT if str(node).startswith("P:") else TABLE, self.graph.node(str(node)).table if self.graph is not None and self.graph.has_node(str(node)) and self.graph.node(str(node)).kind == "T1" else ident)
 
     def _refusal_sentence(self, place: str, parts: List[Tuple[str, str]]) -> str:
-        tier = place[1] if len(place) > 1 and place[1].isdigit() else "1"
+        kind = place.partition(":")[0]
+        tier = recipe_tiers.tier_number(kind) if kind in recipe_tiers.TIER_OF_KIND else 1
         where = f"{self._node_name(place)} ({kind_tag(False)}, {short_tag(int(tier))})"
         names = ", ".join(repr(c) for c, _ in parts)
         if len(parts) == 1:

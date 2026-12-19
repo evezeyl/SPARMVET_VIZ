@@ -1,6 +1,6 @@
 """The names of a recipe against the path budget of Windows (D-1117, which refines D-1115).
 
-The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (a named T2: `...__T2_<id>.parquet`, a named T3: `...__T3_<id>.parquet`, D-1473) in the folders
+The app stores a table of a recipe as `<recipe id>@<table id>.parquet` (a named T2: `...__T2_<id>.parquet`, a named T3: `...__T3_<id>.parquet`, D-1473; the steps for one plot: `...__PS_<id>.parquet`, D-1612) in the folders
 `tables`, `audit_tables` and `audit_trial/<token>` of its own folder below the user data folder. Windows stops a full path at 259 characters, and `utils.path_length.USER_DATA_RELATIVE_BUDGET`
 is the longest path, counted below the user data folder, that the app may write. A recipe whose ids would make one of these paths longer fails at the first write with "No such file or
 directory", so the recipe is refused BEFORE that, in plain words, with the name that is too long and by how many characters (this check is in HOME's gate: `app/shared/gate.py` calls it through `name_check`, which HOME's callers hand in).
@@ -18,7 +18,7 @@ below is about the stored files of the app, and the bundle is extracted wherever
 
 A named place with no steps stores nothing, but the build still asks for the name of its file and removes it if found (`orchestrator`), so that name is judged in bytes for EVERY named T2 and T3
 (`place_stored_names`); only the path budget keeps counting what is stored. A plot stores nothing (D-1426). The files the export writes from the id of a named place (`T2_<id>.tsv`,
-`T3_<id>.tsv`, and the forms question 265 leaves open, counted at the longest of today's two suffixes) are judged in bytes like the plot files (`export_problem`).
+`T3_<id>.tsv`, `PS_<id>.tsv`, and the forms question 265 leaves open, counted at the longest of today's two suffixes) are judged in bytes like the plot files (`export_problem`).
 
 Pure: no Shiny. Consumed by: app/src/bootloader.py, app/modules/session_import.py and assets/scripts/recipe_pictures.py (they hand it to the gate of app/shared/gate.py as `name_check`), app/tests/test_name_budget.py.
 If deleted: a recipe with very long ids is listed and fails at the first write, with the path guard of `libs/transformer/src/transformer/anchor.py` as the only message.
@@ -28,7 +28,7 @@ from __future__ import annotations
 # @deps
 # provides: function:name_problem, function:longest_paths, function:place_stored_names
 # consumed_by: app/src/bootloader.py, app/modules/session_import.py, assets/scripts/recipe_pictures.py, app/tests/test_name_budget.py, app/tests/test_gate_equality.py
-# consumes: app/modules/export_names.py (plot_member_names: the files an export writes from a plot id), libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), app/shared/build.py (tier1_path_for, tier2_path_for, tier3_path_for)
+# consumes: app/modules/export_names.py (plot_member_names: the files an export writes from a plot id), libs/utils/src/utils/portable_names.py (name_length_problem: the byte and UTF-16 length of one stored name, D-1286), app/shared/build.py (tier1_path_for, named_place_path_for)
 # doc: .claude/knowledge/decision_ledger.md (D-1115, D-1117, D-1120, D-1126)
 # @end_deps
 
@@ -37,9 +37,9 @@ from typing import Optional
 
 from app.modules.app_root import app_folder
 from app.modules.export_names import PLACE_FILE_SUFFIXES, place_member_names, plot_member_names
-from app.shared.build import tier1_path_for, tier2_path_for, tier3_path_for
+from app.shared.build import named_place_path_for, tier1_path_for
 from utils import path_length, portable_names
-from utils.recipe_tiers import named_place_index, place_steps, plot_entries, schema_bodies
+from utils.recipe_tiers import named_place_index, place_kind, place_steps, plot_entries, schema_bodies
 
 _USER = Path("/U")                      # a user data folder of no length: the paths are measured after it (as `app/tests/test_runtime_paths.py` does)
 _EXPORT_ADDS = len("T3_data_") + len("_ERROR.txt")    # what the export adds around a plot id in its longest file name
@@ -53,7 +53,7 @@ def _after_user(path: Path) -> str:
 def longest_paths(raw: dict, recipe_id: str) -> list[tuple[str, str]]:
     """(the stored name, its path below the user data folder) of every table and every named place with steps that the app stores for the recipe, from the real naming functions, longest first.
 
-    A named T2 or T3 is measured per (table, place): its name is `<recipe>@<table>__T2_<id>` or `__T3_<id>` (D-1473). A plot stores nothing (D-1426)."""
+    A named T2 or T3 is measured per (table, place): its name is `<recipe>@<table>__T2_<id>` or `__T3_<id>` (D-1473); the steps for one plot are `__PS_<id>` (D-1612). A plot stores nothing (D-1426)."""
     collections = list(schema_bodies(raw)) + list((raw.get("joins") or {}))
     index = named_place_index(raw)
     found: list[tuple[str, str]] = []
@@ -66,33 +66,30 @@ def longest_paths(raw: dict, recipe_id: str) -> list[tuple[str, str]]:
             found.append((t1.name, _after_user(t1)))
             for place_id, (tier, table, _place) in index.items():
                 if table == collection and tier == "tier2" and place_steps(raw, place_id):
-                    t2 = tier2_path_for(t1, place_id)
+                    t2 = named_place_path_for(raw, folder, recipe_id, place_id)
                     found.append((t2.name, _after_user(t2)))
         if key != "tables":
-            continue                    # the data of a named T3 of an audit copy and of a trial is stored nowhere
-        for place_id, (tier, table, _place) in index.items():
+            continue                    # the data of a place of tier 3 of an audit copy and of a trial is stored nowhere
+        for place_id, (tier, _table, _place) in index.items():
             if tier == "tier3" and place_steps(raw, place_id):
-                t3 = tier3_path_for(folder, recipe_id, table, place_id)
+                t3 = named_place_path_for(raw, folder, recipe_id, place_id)
                 found.append((t3.name, _after_user(t3)))
     return sorted(found, key=lambda item: -len(item[1]))
 
 
 def place_stored_names(raw: dict, recipe_id: str) -> list[str]:
-    """The stored name of EVERY named T2 and named T3, with or without steps: the build asks for the name of a place with no steps too (it removes a file the place may have
+    """The stored name of EVERY named T2, named T3 and place "steps for this plot", with or without steps: the build asks for the name of a place with no steps too (it removes a file the place may have
     stored before, `orchestrator.materialize_tier2`, `materialize_tier3`, `_materialize_tier1`), so a name over the limit of the system fails there even when nothing is stored.
     Judged in bytes only: the path budget counts what is stored."""
     folder = app_folder(_USER, "tables")
-    names = []
-    for place_id, (tier, table, _place) in named_place_index(raw).items():
-        names.append((tier2_path_for(tier1_path_for(folder, recipe_id, table), place_id) if tier == "tier2" else tier3_path_for(folder, recipe_id, table, place_id)).name)
-    return names
+    return [named_place_path_for(raw, folder, recipe_id, place_id).name for place_id in named_place_index(raw)]
 
 
 def export_problem(raw: dict) -> Optional[tuple[str, str]]:
     """None, or (the problem, the tip) when a file name the export writes from a plot id or from the id of a named place is over 255 bytes (UTF-8) or 255 UTF-16 units, so that the
     bundle could not be extracted on Linux."""
-    for place_id, (tier, _table, _place) in named_place_index(raw).items():
-        for member in place_member_names("T2" if tier == "tier2" else "T3", place_id):
+    for place_id in named_place_index(raw):
+        for member in place_member_names(place_kind(raw, place_id), place_id):
             too_long = portable_names.name_length_problem(member)
             if too_long:
                 room = portable_names.MAX_NAME_BYTES - max(len(suffix) for suffix in PLACE_FILE_SUFFIXES) - len("T2_")

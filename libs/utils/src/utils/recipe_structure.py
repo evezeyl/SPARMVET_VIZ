@@ -34,6 +34,8 @@ from typing import Any, Optional
 
 import yaml
 
+from utils import recipe_tiers
+from utils.audit_place_id import AUDIT_PLACE_LABEL
 from utils.recipe_graph import GraphProblem, RecipeGraph, RecipeGraphError, build_graph
 from utils.recipe_loader import load_recipe
 from utils.recipe_tiers import METADATA_SCHEMA, NAMED_TIERS, SCHEMA_SECTIONS
@@ -433,15 +435,17 @@ def build_plot_lineage(plot_id: str, data_analysis_recipe_path: str, structure: 
         """The named places between the table and the plot, from the table down: [] when the plot reads the table itself."""
         chain = []
         node = read_node
-        while node is not None and structure.graph.node(node).kind in ("T2", "T3"):
+        while node is not None and structure.graph.node(node).kind in recipe_tiers.NAMED_KINDS:
             chain.append(structure.graph.node(node))
             parents = structure.graph.parents(node)
             node = parents[0] if parents else None
         return list(reversed(chain))
 
     def _place_label(node) -> str:
-        """`<id> / T2: <ui_label>` (or T3), the place's readable name from the recipe (D-1451)."""
+        """`<id> / T2: <ui_label>` (or T3), the place's readable name from the recipe (D-1451); the place "steps for this plot" the audit made is `<id> / <ui_label>` (its name says what it is)."""
         label = structure.graph.place_entry(node.id).get("ui_label")
+        if node.kind == recipe_tiers.PLOT_STEPS:
+            return f"{node.name} / {label or AUDIT_PLACE_LABEL}"
         return f"{node.name} / {node.kind}: {label}" if label else f"{node.name} / {node.kind}"
 
     def _place_rel(place_id: str) -> str:

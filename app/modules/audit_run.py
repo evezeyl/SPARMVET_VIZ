@@ -55,7 +55,7 @@ from transformer.anchor import read_anchor_if_key
 from utils.audit_copy import AuditStep, all_audit_steps, integrity_errors, with_audit_steps
 from utils.plan_book import PlanBook
 from utils import recipe_tiers
-from utils.recipe_graph import build_graph
+from utils.recipe_graph import RecipeGraph, build_graph
 
 # Where a table of the copy comes from.
 FROM_ORIGINAL = "original"      # the key equals the original's: read from the original's stored table
@@ -77,7 +77,7 @@ class AuditRunError(Exception):
 class PlaceRun:
     """One place that holds a stored table in the copy (a table's Tier 1, a named T2) in the original and in the copy: its keys, where the copy's table came from and the
     file that holds it. `source` is `original`, `audit store`, `built` (and `none` for a named place with no steps: it is the place it reads). `node` is the id of the place in the
-    graph (`T1:<table>`, `T2:<id>`). A named T3 is stored nowhere in a copy (`materialize_tier3`), so it has no entry here: `AuditRun.place_lazy` reads it."""
+    graph (`T1:<table>`, `T2:<id>`). `key_original` of a place the audit made is the key of the place it reads in the original. A named T3 and the steps for one plot are stored nowhere in a copy (`materialize_tier3`), so it has no entry here: `AuditRun.place_lazy` reads it."""
     node: str
     key_original: str
     key_audit: str
@@ -120,18 +120,18 @@ class AuditRun:
         return self.context.plot_lazy(plot_id, told)
 
     def place_lazy(self, node: str, told: Optional[Callable[[InputsChanged], None]] = None) -> Optional[pl.LazyFrame]:
-        """The place `node` (`T1:<table>`, `T2:<id>`, `T3:<id>`) as the copy builds it, LAZY; None when the copy leaves it as the original's (no audit step reaches it): the view then shows the
+        """The place `node` (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>`) as the copy builds it, LAZY; None when the copy leaves it as the original's (no audit step reaches it): the view then shows the
         original. A named T2 or T3 with no steps equals the place it reads (D-1470), so its audited table is that place's. This is the table HOME's views show in Audit mode."""
         if self.context is None:
             return None
         return self.context.audited_place(node, self.places, told)
 
     def audited_place_frames(self) -> Dict[str, pl.DataFrame]:
-        """The tables the copy changes, `{node id: frame}` for each table's Tier 1 and each named T2 or named T3 whose table the copy changes (a place the copy leaves as the original's has
+        """The tables the copy changes, `{node id: frame}` for each table's Tier 1 and each named place (a named T2, a named T3, the steps for one plot) whose table the copy changes (a place the copy leaves as the original's has
         no entry). The frames are collected. The export writes them beside the originals (PROVISIONAL form)."""
         found: Dict[str, pl.DataFrame] = {}
         for node in self.context.graph.nodes() if self.context is not None else ():
-            if node.startswith(("T1:", "T2:", "T3:")):
+            if self.context.graph.node(node).kind in recipe_tiers.PLACE_KINDS:
                 lazy = self.place_lazy(node)
                 if lazy is not None:
                     found[node] = lazy.collect()
@@ -203,7 +203,11 @@ def _stored(path: Path, meta_key: str, key: str) -> bool:
 
 class _Run:
     """The state of one run: the orchestrator, the original with its keys, the copy as a recipe, the two folders. Places are named by their node id in the graph of the copy
-    (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, D-1425, D-1473)."""
+    (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`, D-1425, D-1473, D-1612).
+
+    The copy may hold places the original does not have: the ones the audit made for ONE plot (an empty named T2 or T3, or the place beside a shared named T3; `utils.step_for_one_plot`). The
+    original's table of such a place is the table of the place it reads (`original_node`): what the plot read before the step. A method that is handed a recipe (`loaded`) reads the places from
+    THAT recipe (`graph_of`): the recipes tried to find the step that fails hold fewer places than the copy."""
 
     def __init__(self, orchestrator: DataOrchestrator, recipe_id: str, audit_recipe: dict, original_dir: Path, audit_dir: Path, original: LoadedDataAnalysisRecipe,
                  plans: PlanBook) -> None:
@@ -218,33 +222,46 @@ class _Run:
         self.keys_original = orchestrator.compute_data_analysis_recipe_keys(recipe_id, loaded=self.original)
         self.keys_audit = orchestrator.compute_data_analysis_recipe_keys(recipe_id, loaded=self.audit_loaded)
         self.graph = build_graph(self.audit_raw)
+        self.original_graph = build_graph(self.original.raw)
         self.changed: List[str] = []   # the builds whose inputs changed while they ran
 
     # -- where a stage of the copy is
     def key_of(self, node: str, keys: DataAnalysisRecipeKeys) -> str:
         """The key of the table of a place: the Tier 1 key of its table, or the key of the named T2 or named T3."""
-        found = self.graph.node(node)
-        return keys.tier1_key_of(found.name) if found.kind == "T1" else keys.place_key_of(found.name)
+        kind, _, name = node.partition(":")
+        return keys.tier1_key_of(name) if kind == "T1" else keys.place_key_of(name)
+
+    def graph_of(self, loaded: LoadedDataAnalysisRecipe) -> RecipeGraph:
+        """The graph of the recipe a build is handed: the copy's, or the one of a recipe tried on its own (`refuse`)."""
+        return self.graph if loaded is self.audit_loaded else build_graph(loaded.raw)
+
+    def original_node(self, node: str) -> str:
+        """The place of the ORIGINAL whose table `node` starts from: the place itself, or for a place the audit made the nearest place above it that the original has."""
+        while not self.original_graph.has_node(node):
+            node = self.graph.parents(node)[0]
+        return node
+
+    def original_key(self, node: str) -> str:
+        """The key of the original's table of a place (`original_node`)."""
+        return self.key_of(self.original_node(node), self.keys_original)
 
     def t1_dir(self, table: str, keys: DataAnalysisRecipeKeys, out_dir: Path) -> Path:
         """The folder of the Tier 1 table the copy reads for `table`: the original's folder when the key is the original's, else `out_dir`."""
         return self.original_dir if keys.tier1_key_of(table) == self.keys_original.tier1_key_of(table) else out_dir
 
-    def t2_node_read_by(self, node: str) -> Optional[str]:
-        """The named T2 a place reads or is: the place itself for a named T2, the named T2 a named T3 reads (its parent), else None (a table)."""
-        found = self.graph.node(node)
-        if found.kind == "T2":
-            return node
-        if found.kind == "T3":
-            parent = self.graph.parents(node)[0]
-            return parent if self.graph.node(parent).kind == "T2" else None
+    def t2_node_read_by(self, node: str, graph: RecipeGraph) -> Optional[str]:
+        """The named T2 a place is built on: the place itself for a named T2, the named T2 above a named T3 or above the steps for one plot, else None (a table)."""
+        while graph.node(node).kind in recipe_tiers.NAMED_KINDS:
+            if graph.node(node).kind == "T2":
+                return node
+            node = graph.parents(node)[0]
         return None
 
-    def t2_path(self, node: str, keys: DataAnalysisRecipeKeys, out_dir: Path) -> Path:
-        """Where the table of the named T2 `node` is stored in the copy: beside the original's Tier 1 table when its key is the original's, else in `out_dir`."""
-        found = self.graph.node(node)
-        folder = self.original_dir if keys.place_key_of(found.name) == self.keys_original.place_key_of(found.name) else out_dir
-        return tier2_path_for(tier1_path_for(folder, self.recipe_id, found.table), found.name)
+    def t2_path(self, node: str, keys: DataAnalysisRecipeKeys, out_dir: Path, graph: RecipeGraph) -> Path:
+        """Where the table of the named T2 `node` is stored in the copy: beside the original's Tier 1 table when it is the original's own named T2 with the same key, else in `out_dir`."""
+        found = graph.node(node)
+        same = self.original_graph.has_node(node) and keys.place_key_of(found.name) == self.keys_original.place_key_of(found.name)
+        return tier2_path_for(tier1_path_for(self.original_dir if same else out_dir, self.recipe_id, found.table), found.name)
 
     def has_steps(self, node: str) -> bool:
         return bool(recipe_tiers.place_steps(self.audit_raw, self.graph.node(node).name))
@@ -263,9 +280,10 @@ class _Run:
         path = tier1_path_for(self.original_dir, self.recipe_id, table)
         told = self.told(self.changed, f"the original's table '{table}'")
         self.orch.materialize_tier1(self.recipe_id, table, path, keys=self.keys_original, on_inputs_changed=told)
-        for child in self.graph.children(f"T1:{table}"):
-            if self.graph.node(child).kind == "T2" and recipe_tiers.place_steps(self.original.raw, self.graph.node(child).name):
-                self.orch.materialize_tier2(self.recipe_id, self.graph.node(child).name, path, keys=self.keys_original, on_inputs_changed=told)
+        for child in self.original_graph.children(f"T1:{table}"):
+            node = self.original_graph.node(child)
+            if node.kind == "T2" and recipe_tiers.place_steps(self.original.raw, node.name):
+                self.orch.materialize_tier2(self.recipe_id, node.name, path, keys=self.keys_original, on_inputs_changed=told)
 
     # -- the copy
     def copy_table(self, table: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path, changed: List[str]) -> List[PlaceRun]:
@@ -280,15 +298,16 @@ class _Run:
             self.orch.materialize_tier1(self.recipe_id, table, t1_path, keys=keys, loaded=loaded,
                                         on_inputs_changed=self.told(changed, f"the audit's table '{table}' (tier 1)"))
         found.append(PlaceRun(f"T1:{table}", k1o, k1c, source, t1_path))
-        for child in self.graph.children(f"T1:{table}"):
-            node = self.graph.node(child)
+        graph = self.graph_of(loaded)
+        for child in graph.children(f"T1:{table}"):
+            node = graph.node(child)
             if node.kind != "T2":
                 continue
-            k2o, k2c = self.keys_original.place_key_of(node.name), keys.place_key_of(node.name)
+            k2o, k2c = self.original_key(child), keys.place_key_of(node.name)      # a named T2 the audit made for one plot starts as the Tier 1 of its table
             if not recipe_tiers.place_steps(loaded.raw, node.name):
                 found.append(PlaceRun(child, k2o, k2c, NONE, None))
                 continue
-            path = tier2_path_for(tier1_path_for(self.original_dir if k2c == k2o else out_dir, self.recipe_id, table), node.name)
+            path = self.t2_path(child, keys, out_dir, graph)
             if k2c == k2o:
                 found.append(PlaceRun(child, k2o, k2c, FROM_ORIGINAL, path))
                 continue
@@ -300,24 +319,25 @@ class _Run:
 
     def place_frame(self, node: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path,
                     told: Optional[Callable[[InputsChanged], None]] = None) -> pl.LazyFrame:
-        """The lazy table of a place of the copy, over the tables the run placed (the table of a named T3 of a copy is stored nowhere, see `materialize_tier3`)."""
-        found = self.graph.node(node)
+        """The lazy table of a place of the copy, over the tables the run placed (the table of a named T3 of a copy, and of the steps for one plot, is stored nowhere, see `materialize_tier3`)."""
+        graph = self.graph_of(loaded)
+        found = graph.node(node)
         folder = self.t1_dir(found.table, keys, out_dir)
         if found.kind == "T1":
             return self.orch.materialize_tier1(self.recipe_id, found.name, tier1_path_for(folder, self.recipe_id, found.name), keys=keys, loaded=loaded, on_inputs_changed=told)
         if found.kind == "T2":
             return self.orch.materialize_tier2(self.recipe_id, found.name, tier1_path_for(folder, self.recipe_id, found.table), keys=keys, loaded=loaded,
-                                               tier2_path=self.t2_path(node, keys, out_dir), on_inputs_changed=told)
-        read = self.t2_node_read_by(node)
+                                               tier2_path=self.t2_path(node, keys, out_dir, graph), on_inputs_changed=told)
+        read = self.t2_node_read_by(node, graph)
         return self.orch.materialize_tier3(self.recipe_id, found.name, folder, keys=keys, loaded=loaded,
-                                           tier2_path=None if read is None else self.t2_path(read, keys, out_dir), on_inputs_changed=told)
+                                           tier2_path=None if read is None else self.t2_path(read, keys, out_dir, graph), on_inputs_changed=told)
 
     def audited_place(self, node: str, places: Dict[str, PlaceRun], told: Optional[Callable[[InputsChanged], None]] = None) -> Optional[pl.LazyFrame]:
         """The place `node` of the copy, LAZY, or None when the copy leaves it as the original's (the key is the original's)."""
         found = self.graph.node(node)
         if found.kind != "T1" and not self.has_steps(node):
             return self.audited_place(self.read_by_place(node), places, told)      # no steps: the place it reads (D-1470)
-        if self.key_of(node, self.keys_audit) == self.key_of(node, self.keys_original):
+        if self.key_of(node, self.keys_audit) == self.original_key(node):
             return None
         run = places.get(node)
         if run is not None and run.path is not None:
@@ -332,14 +352,16 @@ class _Run:
         return self.place_frame(node, self.audit_loaded, self.keys_audit, self.audit_dir, told)
 
     def original_place(self, node: str, told: Optional[Callable[[InputsChanged], None]] = None) -> pl.LazyFrame:
-        """The original's stored table of the place `node` (the original's tables are stored first by `ensure_original`); a named place with no steps is the place it reads."""
-        found = self.graph.node(node)
+        """The original's stored table of the place `node` (the original's tables are stored first by `ensure_original`); a named place with no steps is the place it reads, and a place the
+        audit made is the place of the original it starts from."""
+        node = self.original_node(node)
+        found = self.original_graph.node(node)
         if found.kind == "T1":
             return pl.scan_parquet(tier1_path_for(self.original_dir, self.recipe_id, found.name))
         if found.kind == "T2" and recipe_tiers.place_steps(self.original.raw, found.name):
             return pl.scan_parquet(tier2_path_for(tier1_path_for(self.original_dir, self.recipe_id, found.table), found.name))
         if found.kind == "T2":
-            return self.original_place(self.read_by_place(node), told)
+            return self.original_place(self.original_graph.parents(node)[0], told)
         return self.orch.materialize_tier3(self.recipe_id, found.name, self.original_dir, keys=self.keys_original, on_inputs_changed=told)
 
     def plot_lazy(self, plot_id: str, told: Optional[Callable[[InputsChanged], None]] = None) -> pl.LazyFrame:
@@ -348,11 +370,11 @@ class _Run:
 
     def original_plot(self, plot_id: str, told: Optional[Callable[[InputsChanged], None]] = None) -> pl.LazyFrame:
         """The lazy table a plot reads in the original, over the original's stored tables."""
-        return self.original_place(self.graph.plot_from(plot_id), told)
+        return self.original_place(self.original_graph.plot_from(plot_id), told)
 
     def plot_frame(self, plot_id: str, loaded: LoadedDataAnalysisRecipe, keys: DataAnalysisRecipeKeys, out_dir: Path, changed: List[str]) -> pl.DataFrame:
         """The table a plot reads in the copy, collected. The tables under it are those `copy_table` placed."""
-        return self.place_frame(self.graph.plot_from(plot_id), loaded, keys, out_dir, self.told(changed, f"the table of the plot '{plot_id}'")).collect()
+        return self.place_frame(self.graph_of(loaded).plot_from(plot_id), loaded, keys, out_dir, self.told(changed, f"the table of the plot '{plot_id}'")).collect()
 
     # -- an audit step that cannot be applied
     def refuse(self, error: BaseException, places: List[str], attempt: Callable[[LoadedDataAnalysisRecipe, DataAnalysisRecipeKeys, Path, List[str]], object]) -> None:
@@ -403,7 +425,7 @@ class _Run:
     def plot_places(self, plot_id: str) -> List[str]:
         """The places whose audit steps can break a plot: every place it is built from, the place its `from:` names included (an audit step there can take away a column that the plot needs).
         A plot holds no step of its own (D-1426)."""
-        return [n for n in self.graph.lineage_back(f"P:{plot_id}") if self.graph.node(n).kind in ("T1", "T2", "T3")]
+        return [n for n in self.graph.lineage_back(f"P:{plot_id}") if self.graph.node(n).kind in recipe_tiers.PLACE_KINDS]
 
     # -- the whole run
     def run(self) -> AuditRun:
@@ -412,8 +434,7 @@ class _Run:
             self.ensure_original(table)
         for table in self.graph.collections():
             above = [n for n in self.graph.lineage_back(f"T1:{table}") if self.graph.node(n).kind == "T1"]
-            named = [c for c in self.graph.children(f"T1:{table}") if self.graph.node(c).kind in ("T2", "T3")]
-            named += [d for c in named for d in self.graph.children(c) if self.graph.node(d).kind == "T3"]
+            named = [n for n in self.graph.nodes() if self.graph.node(n).kind in recipe_tiers.NAMED_KINDS and self.graph.node(n).table == table]
             candidates = above + [f"T1:{table}"] + named
             try:
                 for run in self.copy_table(table, self.audit_loaded, self.keys_audit, self.audit_dir, self.changed):
@@ -437,7 +458,7 @@ class _Run:
                 except AuditRunError as refused:
                     failures.append(refused)
                     continue
-            table_original = self.original_place(self.graph.plot_from(plot_id), self.told(self.changed, f"the original's table of the plot '{plot_id}'")).collect()
+            table_original = self.original_plot(plot_id, self.told(self.changed, f"the original's table of the plot '{plot_id}'")).collect()
             plots[plot_id] = PlotRun(plot_id, key_original, key_audit, False, not table_original.equals(table_audit))
         if failures:
             first = failures[0]

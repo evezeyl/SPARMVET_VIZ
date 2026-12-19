@@ -71,6 +71,7 @@ from transformer.anchor import read_anchor_if_key
 from app.modules.app_root import FOLDERS
 from utils.plan_book import PlanBook
 from utils.recipe_graph import RecipeGraph, build_graph
+from utils.recipe_tiers import NAMED_KINDS, PLACE_KINDS
 
 # The folder (beside `audit_tables`, in the app folder) that holds the trials, one sub-folder per `PlaceTrial` (a token).
 TRIAL_FOLDER = FOLDERS["audit_trial"]
@@ -107,7 +108,7 @@ class PlaceEffect:
 
 @dataclass(frozen=True)
 class ReachItem:
-    """A table or a plot built from a chosen place: `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>` or `P:<plot>`), `words`, `kind` ("table" or "plot") and `state` (`table changed` or `no row changed`)."""
+    """A table or a plot built from a chosen place: `node` (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>` or `P:<plot>`), `words`, `kind` ("table" or "plot") and `state` (`table changed` or `no row changed`)."""
     node: str
     words: str
     kind: str
@@ -128,7 +129,7 @@ class _Stored:
     signature: tuple
     run: Optional[AuditRun]
     result: TrialResult
-    changed: Set[str]          # the node ids (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `P:<plot>`) whose table the tried step changes
+    changed: Set[str]          # the node ids (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for one plot>`, `P:<plot>`) whose table the tried step changes
     pairs: Optional[dict] = None   # {place: (the table before the step, the table with it)} of the places the step is tried at (lazy, read from the trial's folder): the audit log's removed ids come from it
 
 
@@ -302,7 +303,7 @@ class PlaceTrial:
             if node_id not in reached:
                 continue
             node = graph.node(node_id)
-            if node.kind not in ("T1", "T2", "T3", "P") or (node.kind in ("T2", "T3") and not node.steps):
+            if node.kind not in (*PLACE_KINDS, "P") or (node.kind in NAMED_KINDS and not node.steps):
                 continue                                   # a named place with no steps is the place it reads again (one table, one line)
             before, after = self._pair(graph, run, audited_run, node_id)
             differs = not same_table(before, after)
@@ -330,7 +331,7 @@ class PlaceTrial:
 
     # -- the readers of `audit_place_view.Readers`
     def trial_place(self, node: str) -> Optional[Any]:
-        """The lazy table of the place `node` (`T1:<table>`, `T2:<id>`, `T3:<id>`) with the tried step, or None when there is no trial or the tried step does not change that place (the audited or the
+        """The lazy table of the place `node` (`T1:<table>`, `T2:<id>`, `T3:<id>`, `PS:<id>`) with the tried step, or None when there is no trial or the tried step does not change that place (the audited or the
         original answer then stands). A named place with no steps is the place it reads."""
         if not self._alive() or self._stored.run is None:
             return None

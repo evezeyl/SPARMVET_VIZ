@@ -147,6 +147,41 @@ def test_a_named_t3_reads_its_named_t2_and_two_plots_may_read_it():   # D-1466, 
     assert graph.nodes() == ["DS:A", "T1:A", "T2:a_two", "T3:a_three", "P:p", "P:q"]
 
 
+def _with_steps_for_p1(own=()):
+    """Two plots on the named T3 `n`; `p1` reads it through its own place "steps for this plot", written BEFORE `n` under `tier3`."""
+    mine = {**t3("n", list(own)), "ui_label": "steps for this plot"}
+    return recipe(schemas={"A": schema(["id", "a", "b"], tier2={"t": t2([])}, tier3={"audit_for_p1": mine, "n": t3("t", [])})}, plots={"p1": plot("audit_for_p1"), "p2": plot("n")})
+
+
+def test_the_place_steps_for_this_plot_stands_between_a_shared_t3_and_one_plot():   # D-1514, D-1612
+    graph = build_graph(_with_steps_for_p1())
+    node = graph.node("PS:audit_for_p1")
+    assert (node.kind, node.name, node.table, node.path) == ("PS", "audit_for_p1", "A", "data_schemas.A.tier3.audit_for_p1")
+    assert graph.parents("PS:audit_for_p1") == ["T3:n"] and graph.children("PS:audit_for_p1") == ["P:p1"]
+    assert graph.plot_from("p1") == "PS:audit_for_p1" and graph.plot_from("p2") == "T3:n"
+    assert graph.places() == ["T1:A", "T2:t", "T3:n", "PS:audit_for_p1"]          # parents first, whatever the order in the file
+    assert graph.place_entry("PS:audit_for_p1")["from"] == "n"
+    assert graph.lineage_back("P:p1") == ["DS:A", "T1:A", "T2:t", "T3:n", "PS:audit_for_p1"]
+    assert graph.lineage_forward("T3:n") == ["PS:audit_for_p1", "P:p1", "P:p2"]
+    # which plots a step at each place reaches: both through the shared T3, only p1 through its own place
+    assert [graph.plots_reading(nid) for nid in ("T1:A", "T2:t", "T3:n", "PS:audit_for_p1")] == [["p1", "p2"]] * 3 + [["p1"]]
+
+
+def test_the_steps_for_one_plot_change_the_columns_of_that_plot_only():
+    graph = build_graph(_with_steps_for_p1([{"action": "polars_drop", "columns": ["b"], "strict": True, "id": "audit_0a1b2c3d_1", "comment": "not needed"}]))
+    assert graph.columns_of("T3:n") == graph.columns_of("P:p2") == ("id", "a", "b")
+    assert graph.columns_of("PS:audit_for_p1") == graph.columns_of("P:p1") == ("id", "a")
+
+
+def test_a_place_for_one_plot_that_reads_another_tables_t3_or_another_such_place_is_no_place():   # D-1612: never nested, never across tables
+    other = recipe(schemas={"A": schema(["id"], tier2={"t": t2([])}, tier3={"n": t3("t", [])}), "B": schema(["id"], tier3={"audit_for_p1": t3("n", [])})}, plots={"p1": plot("audit_for_p1")})
+    nested = recipe(schemas={"A": schema(["id"], tier2={"t": t2([])}, tier3={"n": t3("t", []), "audit_for_p1": t3("n", []), "audit_for_p2": t3("audit_for_p1", [])})},
+                    plots={"p1": plot("audit_for_p1"), "p2": plot("audit_for_p2")})
+    for raw in (other, nested):
+        with pytest.raises(RecipeGraphError, match="a named T3 reads a named T2 of its own table"):
+            build_graph(raw)
+
+
 def test_several_named_t2s_of_one_table_are_siblings():   # D-1429
     raw = recipe({"A": schema(["id", "a"], tier2={"one": t2([SORT]), "two": t2([FILTER])})}, plots={"p": plot("one")})
     graph = build_graph(raw)

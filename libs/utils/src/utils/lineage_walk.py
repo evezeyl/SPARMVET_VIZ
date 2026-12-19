@@ -84,7 +84,7 @@ import heapq
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
-from utils import action_names, join_keys, step_effects as fx
+from utils import action_names, join_keys, recipe_tiers, step_effects as fx
 from utils.lineage_records import (
     Certainty, AGGREGATED, CANNOT_FOLLOW, CAST, CONSEQUENCE_DISAGREES, CREATED, FROM_PLAN, FROM_READING, GREY, GROUPED, JOIN_LINKED, KEY_NEEDED_LATER, LEVELS, LINEAGE,
     BUILD_FAILS, CLASH_NO_LONGER, JOIN_NOT_YET_FOLLOWED, NO_STEP_LIST, NOTE_AGGREGATED, NOTE_ANOTHER_TYPE, NOTE_DECLARED_ENTITY_KEY, NOTE_ONE_ROW_PER_GROUP, NOTE_RECOMPUTED, NOTE_UNREAD_STEP_PASSED,
@@ -98,7 +98,7 @@ from utils.recipe_graph import Node, RecipeGraph
 Occ = Tuple[str, int, str]          # (node id, number of steps applied, column name)
 PlanOrFailure = Union[Plan, PlanFailure]
 STEP_KINDS = ("filter", "drop")
-LEVEL_OF_KIND = {"DS": SOURCE, "T1": T1, "T2": T2, "T3": T3, "P": T3}
+LEVEL_OF_KIND = {"DS": SOURCE, "T1": T1, "T2": T2, "T3": T3, recipe_tiers.PLOT_STEPS: T3, "P": T3}
 # What a hop says of a step that changes the name of a column or writes its type, values or rows; and the note a change puts under the line (data only)
 HOW_OF_CHANGE = {fx.CHANGE_RENAME: RENAMED, fx.CHANGE_KEY_OTHER_NAME: RENAMED, fx.CHANGE_SUFFIX: RENAMED, fx.CHANGE_CAST: CAST,
                  fx.CHANGE_RECOMPUTE: RECOMPUTED, fx.CHANGE_AGGREGATE: AGGREGATED, fx.CHANGE_GROUP_KEY: GROUPED}
@@ -390,7 +390,7 @@ class LineageIndex:
         self.place_covers: Dict[str, List[str]] = {}
         for nid in g.nodes():
             node = g.node(nid)
-            if node.kind in ("T2", "T3") and not node.steps:
+            if node.kind in recipe_tiers.NAMED_KINDS and not node.steps:
                 place = self.place_of[g.parents(nid)[0]]       # a named place with no step is the place before it (D-0346, 259.5a)
             else:
                 place = nid
@@ -399,7 +399,7 @@ class LineageIndex:
             self.place_of[nid] = place
             self.place_covers[place].append(nid)
         # the node whose plan is the place's own table: the node the empty named places are folded into (a table's tier 1, or the named place before), else the node itself
-        self.place_last = {place: next(n for n in self.place_covers[place] if g.node(n).kind not in ("T2", "T3") or n == place) for place in self.place_first}
+        self.place_last = {place: next(n for n in self.place_covers[place] if g.node(n).kind not in recipe_tiers.NAMED_KINDS or n == place) for place in self.place_first}
         self.place_order = sorted(self.place_first, key=lambda p: self._order[self.place_first[p]])
         self._plots_below: Dict[str, FrozenSet[str]] = {}
         self._reach: Dict[str, Reach] = {}
@@ -411,7 +411,7 @@ class LineageIndex:
         for place in self.place_order:
             first = self.place_first[place]
             nodes = [first] + self.forward(first)
-            tables = {self.place_of[n] for n in nodes if g.node(n).kind in ("T1", "T2", "T3")}
+            tables = {self.place_of[n] for n in nodes if g.node(n).kind in recipe_tiers.PLACE_KINDS}
             self._reach[place] = Reach(frozenset(p for p in tables if self._plots_below[p]), frozenset(p for p in tables if not self._plots_below[p]),
                                        self._plots_below[place])
 
@@ -722,7 +722,7 @@ class LineageIndex:
             node = self.graph.node(nid)
             kids = self.graph.children(nid)
             there = self._plan[self.end(nid)]
-            if node.kind not in ("T1", "T2", "T3") or not kids or any(self.graph.node(k).kind != "P" for k in kids) or isinstance(there, PlanFailure):
+            if node.kind not in recipe_tiers.PLACE_KINDS or not kids or any(self.graph.node(k).kind != "P" for k in kids) or isinstance(there, PlanFailure):
                 continue
             names = sorted({o[2] for o, cost in reached.items() if cost == 0 and o[0] == nid and o[1] == len(node.steps) and there.has(o[2])})
             if len(names) == 1:

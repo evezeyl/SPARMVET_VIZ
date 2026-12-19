@@ -48,8 +48,8 @@ _SHORT = 48
 
 @dataclass(frozen=True)
 class LineageNode:
-    """One node. id: the graph's id (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `P:<plot>`; the `from:` form, FROM-KEYWORD-FORMAT S5). kind: `T1`, `T2`, `T3`, `P` (the figure of a plot) or `result`
-    (a table or place that nothing reads). tier: 1, 2 or 3 (the figure: 3). name: the table id for a tier 1, the id of the named place for T2 and T3, the plot id for a figure. table: the table the node belongs to
+    """One node. id: the graph's id (`T1:<table>`, `T2:<named T2>`, `T3:<named T3>`, `PS:<steps for this plot>`, `P:<plot>`; the `from:` form, FROM-KEYWORD-FORMAT S5). kind: `T1`, `T2`, `T3`, `PS`, `P` (the figure of a plot) or `result`
+    (a table or place that nothing reads). tier: 1, 2 or 3 (the figure: 3). name: the table id for a tier 1, the id of the named place for T2, T3 and PS, the plot id for a figure. table: the table the node belongs to
     (for a figure: the table of the place it reads). table_kind: `original`, `joined` or `plot`. what: one plain sentence. ui_label, description: the recipe's own words for the table or plot ("" when it gives none).
     choosable: whether an audit step can be written here; if not, `not_choosable_reason`. brings_metadata: a joined table that takes the metadata in (no arrow is drawn for it).
     shown: the name the app shows for the table or plot (`utils.display_names`: the ui_label, else the id with spaces; the id in brackets when two would be equal). n_steps: the steps of this node's own tier. columns: the engine's (name, type) pairs after the node's steps, or None; then `columns_note` says why (never guessed from the graph)."""
@@ -230,19 +230,19 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         raise TypeError("lineage_of reads the resolved recipe (a dictionary): it also needs the labels and the descriptions the graph does not keep")
     graph = build_graph(raw)
     all_ids = graph.nodes()
-    hidden = {nid for nid in all_ids if graph.node(nid).kind == "DS" or (graph.node(nid).kind in ("T1", "T2", "T3") and graph.node(nid).table == METADATA)}
+    hidden = {nid for nid in all_ids if graph.node(nid).kind == "DS" or (graph.node(nid).kind in recipe_tiers.PLACE_KINDS and graph.node(nid).table == METADATA)}
     has_metadata = f"T1:{METADATA}" in all_ids
 
     def drawn(nid: str) -> bool:
         node = graph.node(nid)
-        return nid not in hidden and (node.kind not in ("T2", "T3") or bool(node.steps))
+        return nid not in hidden and (node.kind not in recipe_tiers.NAMED_KINDS or bool(node.steps))
 
     def resolve(parent: str) -> Optional[str]:
         """The drawn node a parent stands for: itself, the place before it when a named place has no step (it equals that place), None when it is not drawn (a file, the metadata)."""
         if parent in hidden:
             return None
         node = graph.node(parent)
-        if node.kind in ("T2", "T3") and not node.steps:
+        if node.kind in recipe_tiers.NAMED_KINDS and not node.steps:
             return resolve(graph.parents(parent)[0])
         return parent
 
@@ -268,7 +268,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
 
     def shown_of(nid: str) -> str:
         g = graph.node(nid)
-        if g.kind in ("T2", "T3"):
+        if g.kind in recipe_tiers.NAMED_KINDS:
             return str(graph.place_entry(nid).get("ui_label") or "").strip() or g.name
         return display_names.shown_name(names, display_names.PLOT if g.kind == "P" else display_names.TABLE, g.name)
 
@@ -277,7 +277,7 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
         node = graph.node(nid)
         n = len(node.steps)
         columns, note = _columns_of(plans, nid, n)
-        body = recipe_tiers.plot_entry(raw, node.name) if node.kind == "P" else graph.place_entry(nid) if node.kind in ("T2", "T3") else recipe_tiers.collection_body(raw, node.name)
+        body = recipe_tiers.plot_entry(raw, node.name) if node.kind == "P" else graph.place_entry(nid) if node.kind in recipe_tiers.NAMED_KINDS else recipe_tiers.collection_body(raw, node.name)
         label = str(body.get("ui_label") or "") if isinstance(body, dict) else ""
         text = str(body.get("description") or "") if isinstance(body, dict) else ""
         choosable, reason = True, ""
@@ -291,12 +291,15 @@ def lineage_of(raw: Union[dict, RecipeGraph], plans: Optional[PlanBook] = None) 
             choosable, reason = False, "a figure is read-only: it is viewed here and is never a place for a step (the place the plot reads is, D-1456)"
         else:
             table_kind = "original" if node.collection_kind == "schema" else "joined"
-            tier = {"T1": 1, "T2": 2, "T3": 3}[node.kind]
+            tier = recipe_tiers.tier_number(node.kind)
             kind = node.kind
             if not children[nid]:
                 kind = "result"  # D-1365: a place that nothing reads is itself a result
             steps_words = _count(n, "step", "steps") if n else "no step"
-            if node.kind in ("T2", "T3"):
+            if node.kind == recipe_tiers.PLOT_STEPS:
+                readers = ", ".join(shown_of(c) for c in graph.children(nid))
+                what = f"Steps for the plot {readers} only, after {shown_of(graph.parents(nid)[0])} of table {shown_of(f'T1:{node.table}')} ({steps_words}). Made by the audit; no other plot reads it."
+            elif node.kind in recipe_tiers.NAMED_KINDS:
                 what = f"Named {node.kind} {shown_of(nid)} of table {shown_of(f'T1:{node.table}')} ({steps_words})."
             elif table_kind == "original":
                 what = f"Original table {shown_of(nid)}, after its T1 ({steps_words})."
