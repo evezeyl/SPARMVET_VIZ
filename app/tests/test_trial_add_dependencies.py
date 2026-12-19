@@ -30,7 +30,7 @@ from app.modules.audit_try import TrialRecord, condition_lines, world_of
 from app.modules.session_manager import make_audit_step
 from app.tests.test_trial_panel_dependencies import ROW, _flush, _peek, _set, _world
 
-PLACES = ("T1:ResFinder", "T2:ResFinder", "T3:amr_heatmap")
+PLACES = ("T1:ResFinder", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled")
 
 
 def _tried(places=PLACES):
@@ -144,7 +144,7 @@ def test_the_buttons_are_disabled_until_a_reason_is_typed_and_a_line_says_why(mo
 def test_the_entry_shows_the_counter_the_reason_box_the_initials_and_the_list_of_places(monkeypatch):
     w = _setup(monkeypatch)
     html = _out(w, "trial_entry_ui")
-    assert "written at 0 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T2:ResFinder, name of T3:amr_heatmap" in html and "Nothing is written at a pending place" in html
+    assert "written at 0 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T2:hits_by_gene_count, name of T3:hits_no_hit_labelled" in html and "Nothing is written at a pending place" in html
     assert 'id="trial_reason_0"' in html and 'id="trial_initials_0"' in html and 'id="trial_places_ui"' in html
     assert "trial_verified" not in html, "D-0782 point 2: the separate tick goes away"
 
@@ -163,27 +163,27 @@ def test_confirm_and_add_writes_only_that_place_marks_it_and_recomputes_the_tria
     _flush()
     _click(w, 0, 1)                                                      # the SECOND place: any place can be confirmed first
     nodes = _nodes(w)
-    assert [n["place"] for n in nodes] == ["T2:ResFinder"], "D-0780: one place at a time (MUTATION B1: every place is written)"
+    assert [n["place"] for n in nodes] == ["T2:hits_by_gene_count"], "D-0780: one place at a time (MUTATION B1: every place is written)"
     [n] = nodes
     assert n["id"] == "dec1" and n["reason"] == "poor sequencing quality" and n["applied_at"] == "2026-12-01T10:00:00"
     assert n["user_verified"] is True and n["verified_at"] and n["verified_by"] == "AB", "D-0782 point 2, D-0815, D-0677: one act records the mark with its moment and the initials"
     assert n["decision_places"] == list(PLACES) and n["rows_before"] == 10 and n["rows_after"] == 4
     applied_arg, tried_arg, reason_arg, only_arg = w.fake.calls[0]
-    assert applied_arg == [] and len(tried_arg) == 3 and reason_arg == "poor sequencing quality" and [x["place"] for x in only_arg] == ["T2:ResFinder"]
+    assert applied_arg == [] and len(tried_arg) == 3 and reason_arg == "poor sequencing quality" and [x["place"] for x in only_arg] == ["T2:hits_by_gene_count"]
     state = _peek(w.home_state)
     assert state["audit_saves_count"] == 1 and len(w.saved) == 1 and w.saved[0]["audit_pipeline"] == nodes, "the session is saved once, with the step"
     record = _peek(w.trial_state)
     assert record is not None, "the decision is not complete: the trial goes on"
-    assert record.places == ("T1:ResFinder", "T3:amr_heatmap") and [x["place"] for x in record.nodes] == ["T1:ResFinder", "T3:amr_heatmap"] and record.intended == PLACES
+    assert record.places == ("T1:ResFinder", "T3:hits_no_hit_labelled") and [x["place"] for x in record.nodes] == ["T1:ResFinder", "T3:hits_no_hit_labelled"] and record.intended == PLACES
     applied_in_recompute, tried_in_recompute = w.fake.tries[-1]
-    assert [x["place"] for x in applied_in_recompute] == ["T2:ResFinder"] and [x["place"] for x in tried_in_recompute] == ["T1:ResFinder", "T3:amr_heatmap"], \
+    assert [x["place"] for x in applied_in_recompute] == ["T2:hits_by_gene_count"] and [x["place"] for x in tried_in_recompute] == ["T1:ResFinder", "T3:hits_no_hit_labelled"], \
         "MUTATION B5: the trial of the pending places is computed on the new state (the first place is audited now)"
     # one click, ONE result line (section 14 of the contract, result lines): the counter and the recomputed trial are the two lines of one notice, never two notices that replace each other
-    assert len(w.notes) == 1 and "Step added to the audit pipeline at name of T2:ResFinder. Written at 1 of 3 places." in w.notes[0] and "recomputed on the new state" in w.notes[0]
+    assert len(w.notes) == 1 and "Step added to the audit pipeline at name of T2:hits_by_gene_count. Written at 1 of 3 places." in w.notes[0] and "recomputed on the new state" in w.notes[0]
     assert w.notes[0].index("Written at 1 of 3 places.") < w.notes[0].index("recomputed on the new state")
     assert _peek(w.pending) == [dict(ROW)], "the staged condition stays until the last place is written"
     html = _out(w, "trial_entry_ui")
-    assert "written at 1 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T3:amr_heatmap" in html and "name of T2:ResFinder" in html
+    assert "written at 1 of 3 places" in html and "Still pending: name of T1:ResFinder, name of T3:hits_no_hit_labelled" in html and "name of T2:hits_by_gene_count" in html
 
 
 def test_the_reason_is_locked_after_the_first_place_and_the_last_place_ends_the_decision(monkeypatch):
@@ -197,10 +197,10 @@ def test_the_reason_is_locked_after_the_first_place_and_the_last_place_ends_the_
     _click(w, 1, 0)                                                      # the first of the two places still pending
     _click(w, 2, 0)                                                      # the last one
     nodes = _nodes(w)
-    assert [n["place"] for n in nodes] == ["T1:ResFinder", "T2:ResFinder", "T3:amr_heatmap"] and {n["reason"] for n in nodes} == {"first and only reason"}
+    assert [n["place"] for n in nodes] == ["T1:ResFinder", "T2:hits_by_gene_count", "T3:hits_no_hit_labelled"] and {n["reason"] for n in nodes} == {"first and only reason"}
     assert _peek(w.trial_state) is None and _peek(w.pending) == [], "the decision is complete: the trial ends and the staged rows go"
     assert len(w.fake.calls) == 3 and len(w.saved) == 3 and _peek(w.home_state)["audit_saves_count"] == 3
-    assert w.fake.calls[2][3] and [x["place"] for x in w.fake.calls[2][3]] == ["T3:amr_heatmap"]
+    assert w.fake.calls[2][3] and [x["place"] for x in w.fake.calls[2][3]] == ["T3:hits_no_hit_labelled"]
 
 
 def test_a_click_on_a_place_already_written_or_a_second_click_adds_nothing(monkeypatch):
@@ -322,7 +322,7 @@ def test_discard_with_places_pending_asks_once_and_the_answer_decides(monkeypatc
     w.live.set("trial_discard", 1)
     _flush()
     assert _peek(w.trial_state) is not None, "asked, not ended"
-    assert len(w.modals) == 1 and "2 places have no step. Leave them out?" in str(w.modals[0]) and "name of T2:ResFinder" in str(w.modals[0])
+    assert len(w.modals) == 1 and "2 places have no step. Leave them out?" in str(w.modals[0]) and "name of T2:hits_by_gene_count" in str(w.modals[0])
     w.live.set("leave_pending_no", 1)
     _flush()
     assert _peek(w.trial_state) is not None, "'Keep going' leaves the trial as it was"
@@ -337,7 +337,7 @@ def test_another_end_of_the_trial_names_the_pending_places(monkeypatch):
     with reactive.isolate():
         w.mode.set(False)
     _flush()
-    assert len(w.notes) == 1 and "You left Audit mode" in w.notes[0] and "written at 1 of 3 places. It was NOT written at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0]
+    assert len(w.notes) == 1 and "You left Audit mode" in w.notes[0] and "written at 1 of 3 places. It was NOT written at: name of T2:hits_by_gene_count, name of T3:hits_no_hit_labelled" in w.notes[0]
 
 
 def test_a_new_try_with_places_pending_asks_the_same_question_before_it_replaces_the_trial(monkeypatch):
@@ -375,7 +375,7 @@ def test_every_other_end_names_the_places_not_written_in_one_notice(monkeypatch)
     w.notes.clear()
     w.pending.set([])                                                   # the staged condition changed
     _flush()
-    assert len(w.notes) == 1 and "NOT written at: name of T2:ResFinder, name of T3:amr_heatmap" in w.notes[0] and _peek(w.trial_state) is None
+    assert len(w.notes) == 1 and "NOT written at: name of T2:hits_by_gene_count, name of T3:hits_no_hit_labelled" in w.notes[0] and _peek(w.trial_state) is None
 
 
 # -- the optional note of a place (D-0782 point 1) --------------------------------------------------------------------------------------------------
@@ -392,7 +392,7 @@ def test_a_note_typed_for_a_pending_place_survives_the_recompute_and_lands_on_th
     assert "check the join key here" in _out(w, "trial_places_ui"), "the pending place's box shows the note again after the recompute (D-0050: never dropped silently)"
     _click(w, 1, 0)
     nodes = _nodes(w)
-    assert [(n["place"], n.get("place_note")) for n in nodes] == [("T1:ResFinder", None), ("T2:ResFinder", "check the join key here")]
+    assert [(n["place"], n.get("place_note")) for n in nodes] == [("T1:ResFinder", None), ("T2:hits_by_gene_count", "check the join key here")]
     assert all(n["reason"] == "r" for n in nodes), "the reason is still the one reason of the decision"
 
 
@@ -445,8 +445,8 @@ def test_each_place_written_is_a_record_of_the_log_with_the_ids_the_initials_and
     records = log.read()
     assert [r["event"] for r in records] == [L.EVENT_OPENED, L.EVENT_ADDED] and records[0]["recipe_sha256"] == "rs" and records[0]["data_batch_hash"] == "db"
     added = records[1]
-    assert added["place"] == "T2:ResFinder" and added["who"] == "AB" and added["marked"] == "user verified - marked" and added["reason"] == "poor sequencing quality"
-    assert added["removed_ids"] == {"column": "sample_id", "ids": ["S1", "S7"], "distinct": 2, "why": ""} and w.fake.asked == [("T2:ResFinder", ["sample_id"])]
+    assert added["place"] == "T2:hits_by_gene_count" and added["who"] == "AB" and added["marked"] == "user verified - marked" and added["reason"] == "poor sequencing quality"
+    assert added["removed_ids"] == {"column": "sample_id", "ids": ["S1", "S7"], "distinct": 2, "why": ""} and w.fake.asked == [("T2:hits_by_gene_count", ["sample_id"])]
     assert (added["rows_before"], added["rows_after"]) == (10, 4) and added["place_number"] == [1, 3] and added["decision_places"] == list(PLACES)
     assert "Step added to the audit pipeline at" in w.notes[0], "the log's own notice appears only when it could not be written"
     assert not any("audit log could not" in n for n in w.notes)
